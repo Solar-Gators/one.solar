@@ -113,10 +113,15 @@ test.describe('scheduling', () => {
     await dlg.locator('[name=from]').fill(await isoIn(page, 1));
     await dlg.locator('[name=until]').fill(await isoIn(page, 14));
     await expect(dlg.locator('[data-preview]')).toContainText('4 shifts');
+    // the length is sent (a field named "length" was read as the form's field count, so it was dropped)
+    await dlg.locator('[name=shift_length]').selectOption('120');
+    await expect(dlg.locator('[data-preview]')).toContainText('6:00 pm–8:00 pm');
     await dlg.locator('.ev-role-max').first().fill('1');
     await dlg.locator('[data-submit]').click();
     await expect(dlg).toHaveCount(0);
     await expect(page.locator('.ev-cov-stats')).toContainText('4 need people');
+    await expect(page.locator('.ev-series-list')).toContainText('6:00 pm–8:00 pm');
+    await expect(page.locator('.ev-shift').first()).toContainText('8:00 PM');
     await page.click('[data-publish]');
     await page.locator('dialog [data-submit]').click();
     await expect(page.locator('.ev-head')).toContainText('Published');

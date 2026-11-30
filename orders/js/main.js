@@ -193,7 +193,9 @@ function setAccountMenu(open) {
   document.getElementById('account-pop').hidden = !open;
   document.getElementById('account-btn').setAttribute('aria-expanded', String(open));
 }
-const closeMenus = () => (setMenu(false), setAccountMenu(false));
+/** Pop-up menus made with <details> (Events' "+ New" and its "⋯" menus): the top bar's stays put between pages. */
+const closePops = (except = null) => document.querySelectorAll('details.new-menu[open], details.ev-more[open]').forEach((d) => d !== except && (d.open = false));
+const closeMenus = () => (setMenu(false), setAccountMenu(false), closePops());
 function bindMenu() {
   // Finances, Sponsors and Admin have no page links in the top bar, so no Menu button.
   document.getElementById('menu-btn')?.addEventListener('click', () => setMenu(!document.body.classList.contains('nav-open')));
@@ -205,7 +207,11 @@ function bindMenu() {
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#menu-btn, #main-nav')) setMenu(false);
     if (!e.target.closest('.account-menu') || e.target.closest('#account-pop a')) setAccountMenu(false);
+    // Tapping outside a pop-up menu, or picking something in it, closes it.
+    const pop = e.target.closest('details.new-menu, details.ev-more');
+    closePops(pop && !e.target.closest('a, button:not(summary)') ? pop : null);
   });
+  window.addEventListener('hashchange', () => closePops());
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenus());
 }
 

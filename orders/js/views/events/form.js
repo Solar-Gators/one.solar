@@ -9,34 +9,13 @@ import { toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.j
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, invalidate, toast, attempt } from './kit.js';
 import { inviteMode, linkHint, bindInviteMode } from './pickers.js';
+import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 
 const TYPES = [['text', 'Text'], ['check', 'Yes / no (tick box)'], ['select', 'Pick one'], ['number', 'Number']];
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
 const check = (name, v, label, on, extra = '') => `<label class="pm-check"><input type="checkbox" name="${name}" value="${esc(v)}" ${on ? 'checked' : ''} ${extra}> ${esc(label)}</label>`;
 
-/** A searchable list of people with tick boxes. */
-export function peoplePicker(b, name, picked = [], { label = 'Find someone' } = {}) {
-  const on = new Set(picked);
-  return `<div class="ev-people" data-people="${name}">
-    <input type="search" class="ev-people-find" placeholder="${esc(label)}…" aria-label="${esc(label)}">
-    <div class="ev-people-list">${b.people.map((p) => `<label class="pm-check" data-name="${esc((p.full_name || p.email).toLowerCase())}">
-      <input type="checkbox" name="${name}" value="${esc(p.id)}" ${on.has(p.id) ? 'checked' : ''}> ${esc(p.full_name || p.email)}</label>`).join('')}</div>
-    <p class="hint" data-people-count></p></div>`;
-}
-export function bindPeoplePicker(root) {
-  root.querySelectorAll('[data-people]').forEach((box) => {
-    const count = () => {
-      const n = box.querySelectorAll('input[type=checkbox]:checked').length;
-      box.querySelector('[data-people-count]').textContent = n ? `${n} picked` : '';
-    };
-    box.querySelector('.ev-people-find').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      box.querySelectorAll('[data-name]').forEach((l) => (l.hidden = !!q && !l.dataset.name.includes(q) && !l.querySelector('input').checked));
-    });
-    box.addEventListener('change', count);
-    count();
-  });
-}
+export { peoplePicker, bindPeoplePicker } from './people.js';
 
 /** One sign-in question's row. */
 const questionRow = (q) => `<li class="ev-q" data-q="${esc(q.id || newQuestionId())}">
@@ -138,8 +117,8 @@ export async function renderEventForm(el, ctx) {
 
       <fieldset><legend>Hosts</legend>
       <div class="form-grid">
-        <div class="field span-2"><label for="ev-host">Host</label><select id="ev-host" name="host">${b.people.map((p) => opt(p.id, p.full_name || p.email, p.id === e.host_id)).join('')}</select></div>
-        <div class="field span-4"><span class="label">Co-hosts <span class="muted">(they can edit it and run check-in too)</span></span>${peoplePicker(b, 'cohost', e.cohosts || [], { label: 'Find a co-host' })}</div>
+        <div class="field span-2"><label for="ev-host">Host</label>${personSelect(b, 'host', e.host_id, { id: 'ev-host', placeholder: 'Pick the host' })}</div>
+        <div class="field span-4"><span class="label">Co-hosts <span class="muted">(they can edit it and run check-in too)</span></span>${peoplePicker(b, 'cohost', e.cohosts || [], { label: 'Add a co-host' })}</div>
       </div></fieldset>
 
       <fieldset><legend>Options</legend>
@@ -163,7 +142,8 @@ export async function renderEventForm(el, ctx) {
     </form>`;
 
   const form = el.querySelector('form');
-  bindPeoplePicker(form);
+  bindPeoplePicker(form, b);
+  bindPersonSelects(form, b);
   let dirty = false;
   guardLeaving(el, () => dirty);
   bindQuestions(form, () => (dirty = true));

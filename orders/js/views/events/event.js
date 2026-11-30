@@ -13,6 +13,7 @@ import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, c
   placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { personSelect, bindPersonSelects } from './people.js';
 import { projectsCard } from '../../related.js';
 
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
@@ -176,8 +177,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       ${tile(pct(s.turnout), 'turnout')}</section>
     ${host && !e.cancelled_at ? `<section class="card ev-add"><form class="ev-add-form" data-add>
       <label for="ev-add-person">Check someone in by hand</label>
-      <select id="ev-add-person" name="person"><option value="">Pick someone…</option>${b.people.filter((x) => !attOf.has(x.id))
-        .map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || x.email)}${invOf.has(x.id) ? '' : ' (not invited)'}</option>`).join('')}</select>
+      ${personSelect(b, 'person', '', { id: 'ev-add-person', placeholder: 'Pick someone', people: b.people.filter((x) => !attOf.has(x.id)) })}
       <button type="submit" class="btn">Check in</button></form></section>` : ''}
     <section class="card">
       <div class="ev-list-bar">
@@ -295,6 +295,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     const [head, ...body] = table();
     return downloadXlsx(`${name}.xlsx`, e.title, head, body);
   }));
+  bindPersonSelects(box, b, { people: b.people.filter((x) => !attOf.has(x.id)), hint: (x) => (invOf.has(x.id) ? '' : 'not invited') });
   box.querySelector('[data-add]')?.addEventListener('submit', async (x) => {
     x.preventDefault();
     const uid = x.target.elements.person.value;
