@@ -9,10 +9,16 @@ import { phase, whenText } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
 import { loadBase, needsDatabase, header, eventHref, categoryChip, phaseChip, personName, remember } from './kit.js';
 
+const TABS = [['events', 'Events'], ['polls', 'Find a time'], ['schedules', 'Shift schedules']];
+const tabsNav = (tab) => `<nav class="page-tabs" aria-label="Show">${TABS.map(([k, l]) => `<a href="#/events/all${k === 'events' ? '' : `?tab=${k}`}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</nav>`;
+
 export async function renderEventList(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
-  const [b, events, invitees, rsvps, attendance] = await Promise.all([loadBase(), ev.events(), ev.invitees(), ev.rsvps(), ev.attendance()]);
+  const tab = ctx.params.query?.get('tab') || 'events';
+  if (tab === 'polls' || tab === 'schedules') return renderOthers(el, tab);
+  const [b, allEvents, invitees, rsvps, attendance] = await Promise.all([loadBase(), ev.events(), ev.invitees(), ev.rsvps(), ev.attendance()]);
+  const events = allEvents.filter((e) => (e.kind || 'event') === 'event');
   const data = { events, invitees, rsvps, attendance, org: b.org, divisions: b.divisions, subsystems: b.subsystems };
   const filters = [{ key: 'category', label: 'Category', all: 'Every category', options: b.categories.filter((c) => !c.archived_at).map((c) => [c.id, c.name]) }];
   const values = rememberedFilters('events', filters);
@@ -21,6 +27,7 @@ export async function renderEventList(el, ctx) {
     .map(([k, l]) => `<button type="button" data-when="${k}" class="${state.when === k ? 'is-on' : ''}" aria-pressed="${state.when === k}">${l}</button>`).join('')}</div>`;
 
   el.innerHTML = `${takeFlash()}${header('All events', 'Every event you can see, with who came.')}
+    ${tabsNav('events')}
     ${listBar({ placeholder: 'Find an event…', filters, values, extra: seg })}
     <section class="card" data-list></section>`;
 
@@ -64,4 +71,26 @@ export async function renderEventList(el, ctx) {
   el.querySelector('[data-list-q]').addEventListener('input', (x) => ((state.q = x.target.value.trim().toLowerCase()), draw()));
   bindListBar(el, { id: 'events', filters, values, onChange: draw });
   draw();
+}
+
+/** Find-a-time polls and shift schedules I can see, newest first. */
+async function renderOthers(el, tab) {
+  const [b, rows] = await Promise.all([loadBase(), tab === 'polls' ? ev.polls() : ev.schedules()]);
+  const now = new Date();
+  const list = tab === 'polls' ? rows.filter((p) => !p.schedule_id) : rows;
+  const pollState = (p) => (p.closed_at || (p.deadline && new Date(p.deadline) <= now) ? ['gray', p.event_id ? 'Decided' : 'Closed'] : ['green', 'Open']);
+  const schState = (s) => (s.is_template ? ['purple', 'Template'] : { draft: ['gray', 'Draft'], published: ['green', 'Published'], closed: ['amber', 'Sign-up closed'] }[s.status]);
+  const chip = ([t, l]) => `<span class="chip-tone tone-${t}">${esc(l)}</span>`;
+  el.innerHTML = `${takeFlash()}${header(tab === 'polls' ? 'Find a time' : 'Shift schedules', tab === 'polls' ? 'Polls asking people when they\'re free.' : 'Shifts people sign up for or are given.')}
+    ${tabsNav(tab)}
+    <section class="card">${list.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>${tab === 'polls' ? 'Poll' : 'Schedule'}</th><th>Organizer</th><th>Made</th><th>Status</th></tr></thead><tbody>
+      ${list.map((x) => {
+        const href = tab === 'polls' ? `#/events/poll/${encodeURIComponent(x.id)}` : `#/events/s/${encodeURIComponent(x.id)}`;
+        return `<tr data-href="${href}"><td data-label="${tab === 'polls' ? 'Poll' : 'Schedule'}"><a href="${href}">${esc(x.title)}</a></td><td data-label="Organizer">${esc(x.host_id ? personName(b, x.host_id) : '')}</td>
+          <td data-label="Made">${esc(new Date(x.created_at).toLocaleDateString())}</td><td data-label="Status">${chip(tab === 'polls' ? pollState(x) : schState(x))}</td></tr>`;
+      }).join('')}</tbody></table></div>` : `<p class="empty">${tab === 'polls' ? 'No polls yet. Make one with + New → Find a time.' : 'No shift schedules yet. Make one with + New → Shift schedule.'}</p>`}</section>`;
+  el.addEventListener('click', (x) => {
+    const row = x.target.closest('tr[data-href]');
+    if (row && !x.target.closest('a, button')) location.hash = row.dataset.href;
+  });
 }

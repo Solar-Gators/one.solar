@@ -28,9 +28,12 @@ export function indexOf(data) {
 }
 
 /** The events the stats count: not cancelled, already started, and in the filters' categories, semester and dates. */
+/** Events, shifts or both (075): shifts count only when asked for; events are the default. */
+export const kindCounts = (e, kinds = 'events') => ((e.kind || 'event') === 'shift' ? kinds === 'shifts' || kinds === 'both' : kinds !== 'shifts');
+
 export function countedEvents(data, f = {}) {
   const now = f.now || new Date();
-  return (data.events || []).filter((e) => !e.cancelled_at && hasStarted(e, now)
+  return (data.events || []).filter((e) => !e.cancelled_at && hasStarted(e, now) && kindCounts(e, f.kinds)
     && (!f.categories?.length || f.categories.includes(e.category_id))
     && (!f.semester || semesterOf(e.starts_at) === f.semester)
     && (!f.from || e.starts_at.slice(0, 10) >= f.from)
@@ -100,7 +103,7 @@ export function personHistory(data, personId, f = {}) {
   const recs = indexOf(data);
   const opts = { now: f.now || new Date(), noIsExcused: f.noIsExcused !== false };
   return (data.events || []).filter((e) => recs.has(key(e.id, personId)))
-    .filter((e) => (!f.categories?.length || f.categories.includes(e.category_id)) && (!f.semester || semesterOf(e.starts_at) === f.semester)
+    .filter((e) => kindCounts(e, f.kinds) && (!f.categories?.length || f.categories.includes(e.category_id)) && (!f.semester || semesterOf(e.starts_at) === f.semester)
       && (!f.from || e.starts_at.slice(0, 10) >= f.from) && (!f.to || e.starts_at.slice(0, 10) <= f.to))
     .sort((a, z) => (a.starts_at < z.starts_at ? 1 : -1))
     .map((e) => ({ event: e, rec: recs.get(key(e.id, personId)), standing: standing(e, recs.get(key(e.id, personId)), opts) }));

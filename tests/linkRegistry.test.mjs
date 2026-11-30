@@ -75,7 +75,8 @@ await test('Orders and Inventory are registered, and the website can read the re
   assert.deepEqual(kinds, [
     { key: 'order', label: 'Order', add_label: 'Link an order' },
     { key: 'inventory', label: 'Inventory', add_label: 'Link an inventory item' },
-    { key: 'event', label: 'Event', add_label: 'Link an event' },              // 069
+    { key: 'event', label: 'Event', add_label: 'Link an event or shift' },     // 069 (075: shifts are events)
+    { key: 'schedule', label: 'Shifts', add_label: 'Link a shift schedule' },   // 075
     { key: 'sponsor', label: 'Sponsor', add_label: 'Link a sponsor' },
     { key: 'item', label: 'Related item', add_label: 'Link a related item' },
   ]);

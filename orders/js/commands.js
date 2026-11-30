@@ -28,8 +28,10 @@ export function registerAppCommands() {
     any(INV_PERMS) && cmd('inv-scan', 'Scan a label', 'inventory/#/inventory/scan', 'inventory qr barcode camera', '→'),
     any(PM_PERMS) && cmd('pm-mine', 'My work', 'projects/#/projects', 'projects tasks assigned', '→'),
     any(PM_PERMS) && cmd('pm-all', 'All projects', 'projects/#/projects/all', 'projects', '→'),
-    cmd('ev-mine', 'My events', 'events/#/events', 'events meetings rsvp', '→'),
+    cmd('ev-mine', 'My schedule', 'events/#/events', 'events meetings rsvp shifts schedule', '→'),
     any(['events.create']) && cmd('ev-new', 'New event', 'events/#/events/new', 'events meeting create'),
+    any(['events.create']) && cmd('ev-poll-new', 'Find a time (availability poll)', 'events/#/events/poll/new', 'when2meet availability poll meeting time'),
+    any(['events.create']) && cmd('ev-schedule-new', 'New shift schedule', 'events/#/events/schedule/new', 'shifts sign up schedule shop days volunteers'),
     any(['sponsors.view', 'sponsors.edit']) && cmd('sponsors', 'Sponsor board', 'sponsors/#/sponsors', 'sponsors donors', '→'),
     any(['finances.view', 'finances.edit']) && cmd('finances', 'Finances', 'finances/#/finances', 'money budget ledger treasurer', '→'),
     ...ADMIN_TABS.filter(([, , perms, , hidden]) => !hidden && any(perms))

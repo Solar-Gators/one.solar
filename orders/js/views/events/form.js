@@ -75,27 +75,32 @@ export async function renderEventForm(el, ctx) {
   if (missing) return (el.innerHTML = missing);
   const editing = ctx.params.id;
   const copyOf = ctx.params.query.get('copy');
-  const [b, templates, source] = await Promise.all([loadBase(), ev.templates().catch(() => []), editing || copyOf ? ev.event(editing || copyOf) : null]);
+  // From a "Find a time" poll's best time: its title, who's asked and the picked time (075).
+  const fromPoll = !editing && !copyOf ? ctx.params.query.get('poll') : null;
+  const [b, templates, source, poll] = await Promise.all([loadBase(), ev.templates().catch(() => []), editing || copyOf ? ev.event(editing || copyOf) : null,
+    fromPoll ? ev.poll(fromPoll).catch(() => null) : null]);
   if ((editing || copyOf) && !source) {
-    el.innerHTML = '<section class="card no-access"><h1>Event not found</h1><p>It may have been deleted, or you aren\'t invited to it.</p><a class="btn" href="#/events">My events</a></section>';
+    el.innerHTML = '<section class="card no-access"><h1>Event not found</h1><p>It may have been deleted, or you aren\'t invited to it.</p><a class="btn" href="#/events">My schedule</a></section>';
     return;
   }
   if (editing ? !runs(source) : !mayCreate()) {
     el.innerHTML = `<section class="card no-access"><h1>You can't ${editing ? 'edit this event' : 'create events'}</h1>
-      <p>${editing ? 'Only its host, its co-hosts or an Admin can.' : 'Your role needs "Create events". Leads and up have it; ask an Admin.'}</p><a class="btn" href="#/events">My events</a></section>`;
+      <p>${editing ? 'Only its host, its co-hosts or an Admin can.' : 'Your role needs "Create events". Leads and up have it; ask an Admin.'}</p><a class="btn" href="#/events">My schedule</a></section>`;
     return;
   }
   // Duplicate: the same event a week later.
   const week = (iso) => (iso ? new Date(new Date(iso).getTime() + 7 * 864e5).toISOString() : '');
   const e = source ? { ...source, ...(copyOf ? { title: source.title, starts_at: week(source.starts_at), ends_at: week(source.ends_at), host_id: auth.user?.id, cohosts: source.cohosts } : {}) }
     : { title: '', invite: { all: true }, ask_rsvp: true, allow_walkins: true, questions: [], host_id: auth.user?.id, cohosts: [] };
+  if (poll) Object.assign(e, { title: poll.title, notes: poll.notes || '', invite: poll.invite || { all: true }, cohosts: poll.cohosts || [],
+    starts_at: ctx.params.query.get('start') || '', ends_at: ctx.params.query.get('end') || '' });
   const inv = e.invite || {};
   const everyone = !!inv.all;
   const cats = b.categories.filter((c) => !c.archived_at || c.id === e.category_id);
   const divs = b.divisions.filter((d) => !d.archived_at);
 
   el.innerHTML = `${header(editing ? `Edit ${esc(source.title)}` : copyOf ? `Duplicate ${esc(source.title)}` : 'New event',
-    copyOf ? 'Same set-up, a week later. Change anything before saving.' : '')}
+    copyOf ? 'Same set-up, a week later. Change anything before saving.' : poll ? `From the poll "${esc(poll.title)}": the time you picked and the same people. Saving it closes the poll and tells them.` : '')}
     <form class="card ev-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
       <fieldset><legend>What and when</legend>
@@ -198,6 +203,7 @@ export async function renderEventForm(el, ctx) {
       const saved = await ev.save(editing || null, p);
       invalidate();
       releaseGuard();
+      if (poll) await ev.decidePoll(poll.id, saved.id).catch(() => null);
       setFlash(editing ? 'Saved.' : `Created "${saved.title}".`);
       location.hash = eventHref(saved.id);
     } catch (e2) {

@@ -119,7 +119,7 @@ export async function renderCheckin(el, ctx) {
   try {
     info = await ev.checkinInfo(id);
   } catch (err) {
-    el.innerHTML = `<section class="card no-access ev-phone"><h1>Can't check in</h1><p>${esc(friendly(err))}</p><a class="btn" href="#/events">My events</a></section>`;
+    el.innerHTML = `<section class="card no-access ev-phone"><h1>Can't check in</h1><p>${esc(friendly(err))}</p><a class="btn" href="#/events">My schedule</a></section>`;
     return;
   }
   const done = (at, late) => `<section class="card ev-phone ev-done" data-checked-in>

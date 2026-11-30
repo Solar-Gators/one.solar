@@ -1,0 +1,88 @@
+/**
+ * Events (075): the pieces the poll and schedule forms share with the event form: who's asked (the same
+ * everyone / divisions / subsystems / positions / people picker), and a shift's roles (name, how many, who may take it).
+ */
+import { esc } from '../../ui.js';
+import { peoplePicker, bindPeoplePicker } from './form.js';
+
+const check = (name, v, label, on) => `<label class="pm-check"><input type="checkbox" name="${name}" value="${esc(v)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
+const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
+
+/** The "who's asked" fieldset. prefix keeps two of them apart in one form. */
+export function inviteFields(b, invite = { all: true }, { prefix = 'inv', allLabel = 'Everyone on the team' } = {}) {
+  const inv = invite || {};
+  const everyone = !!inv.all;
+  const divs = b.divisions.filter((d) => !d.archived_at);
+  return `<div class="ev-invite" data-invite="${prefix}">
+    <div class="ev-invite-mode">
+      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="all" ${everyone ? 'checked' : ''}> ${esc(allLabel)}</label>
+      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="some" ${everyone ? '' : 'checked'}> Choose divisions, subsystems, positions or people</label>
+    </div>
+    <div class="ev-invite-some" ${everyone ? 'hidden' : ''}>
+      ${divs.length ? `<div class="field"><span class="label">Divisions and subsystems <span class="muted">(everyone in them)</span></span>
+        <div class="ev-org">${divs.map((d) => `<div class="ev-org-div">${check(`${prefix}-division`, d.id, d.name, (inv.divisions || []).includes(d.id))}
+          <div class="ev-org-subs">${b.subsystems.filter((s) => s.division_id === d.id && !s.archived_at).map((s) => check(`${prefix}-subsystem`, s.id, s.name, (inv.subsystems || []).includes(s.id))).join('')}</div></div>`).join('')}</div></div>`
+        : '<p class="hint">No divisions yet (Admin → CE divisions &amp; subsystems).</p>'}
+      <div class="field"><span class="label">Positions</span><div class="pm-checks">${b.positions.map((r) => check(`${prefix}-role`, r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
+      <div class="field"><span class="label">People</span>${peoplePicker(b, `${prefix}-person`, inv.people || [])}</div>
+    </div></div>`;
+}
+export function bindInvite(root, prefix = 'inv') {
+  const box = root.querySelector(`[data-invite="${prefix}"]`);
+  if (!box) return;
+  bindPeoplePicker(box);
+  box.querySelectorAll(`[name=${prefix}-mode]`).forEach((r) => r.addEventListener('change', () => {
+    box.querySelector('.ev-invite-some').hidden = box.querySelector(`[name=${prefix}-mode]:checked`).value === 'all';
+  }));
+}
+const picked = (root, name) => [...root.querySelectorAll(`[name="${name}"]:checked`)].map((i) => i.value);
+export function readInvite(root, prefix = 'inv') {
+  if (root.querySelector(`[name=${prefix}-mode]:checked`)?.value === 'all') return { all: true };
+  return { divisions: picked(root, `${prefix}-division`), subsystems: picked(root, `${prefix}-subsystem`), roles: picked(root, `${prefix}-role`), people: picked(root, `${prefix}-person`) };
+}
+export const pickedPeople = picked;
+
+/** Who may take a role, as one choice: anyone asked, a list, a division, a subsystem or a position. */
+function eligibleOptions(b, lists, current) {
+  const key = !current ? '' : current.lists?.[0] ? `list:${current.lists[0]}` : current.divisions?.[0] ? `division:${current.divisions[0]}`
+    : current.subsystems?.[0] ? `subsystem:${current.subsystems[0]}` : current.roles?.[0] ? `role:${current.roles[0]}` : '';
+  const group = (label, items) => (items.length ? `<optgroup label="${esc(label)}">${items.map(([v, l]) => opt(v, l, v === key)).join('')}</optgroup>` : '');
+  return opt('', 'Anyone asked', !key)
+    + group('Lists', lists.filter((l) => !l.archived_at).map((l) => [`list:${l.id}`, l.name]))
+    + group('Divisions', b.divisions.filter((d) => !d.archived_at).map((d) => [`division:${d.id}`, d.name]))
+    + group('Subsystems', b.subsystems.filter((s) => !s.archived_at).map((s) => [`subsystem:${s.id}`, s.name]))
+    + group('Positions', b.positions.map((r) => [`role:${r.key}`, r.label]));
+}
+const eligibleFrom = (v) => {
+  if (!v) return null;
+  const [k, id] = v.split(':');
+  return { [{ list: 'lists', division: 'divisions', subsystem: 'subsystems', role: 'roles' }[k]]: [id] };
+};
+const roleRow = (b, lists, r = {}) => `<li class="ev-role" data-role-id="${esc(r.id || '')}">
+  <input type="text" class="ev-role-name" maxlength="40" value="${esc(r.name ?? 'Anyone')}" placeholder="e.g. Helper" aria-label="Role">
+  <label class="ev-role-n">at least <input type="number" class="ev-role-min" min="0" max="500" value="${esc(r.min ?? r.min_people ?? 1)}" aria-label="At least"></label>
+  <label class="ev-role-n">at most <input type="number" class="ev-role-max" min="1" max="500" value="${esc(r.max ?? r.max_people ?? '')}" placeholder="any" aria-label="At most"></label>
+  <select class="ev-role-elig" aria-label="Who can take it">${eligibleOptions(b, lists, r.eligible)}</select>
+  <button type="button" class="btn btn-ghost btn-sm" data-role-remove aria-label="Remove role">✕</button>
+</li>`;
+export const rolesEditor = (b, lists, roles = [{ name: 'Anyone', min: 1, max: null }]) => `<div class="field"><span class="label">Each shift needs</span>
+  <ol class="ev-roles" data-roles>${roles.map((r) => roleRow(b, lists, r)).join('')}</ol>
+  <button type="button" class="btn btn-sm" data-role-add>+ Add a role</button>
+  <p class="hint">A role is a job on the shift (Helper, Machinist, Driver). "At most" empty: no limit. When a role is full, people can join its waitlist.</p></div>`;
+export function bindRoles(root, b, lists) {
+  const list = root.querySelector('[data-roles]');
+  root.querySelector('[data-role-add]').addEventListener('click', () => {
+    list.insertAdjacentHTML('beforeend', roleRow(b, lists, { name: '', min: 1 }));
+    list.lastElementChild.querySelector('.ev-role-name').focus();
+  });
+  list.addEventListener('click', (e) => {
+    if (e.target.closest('[data-role-remove]') && list.children.length > 1) e.target.closest('.ev-role').remove();
+  });
+}
+export const readRoles = (root) => [...root.querySelectorAll('.ev-role')].map((r) => ({
+  id: r.dataset.roleId || undefined,
+  name: r.querySelector('.ev-role-name').value.trim(),
+  min: r.querySelector('.ev-role-min').value === '' ? 0 : Number(r.querySelector('.ev-role-min').value),
+  max: r.querySelector('.ev-role-max').value === '' ? null : Number(r.querySelector('.ev-role-max').value),
+  eligible: eligibleFrom(r.querySelector('.ev-role-elig').value),
+})).filter((r) => r.name);
