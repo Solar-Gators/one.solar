@@ -29,7 +29,7 @@ function filtersOf(events) {
     semester: saved.semester === undefined ? (sems.includes(now) ? now : sems[0] || '') : saved.semester,
     categories: saved.categories || [], from: saved.from || '', to: saved.to || '',
     division: saved.division || '', subsystem: saved.subsystem || '', role: saved.role || '',
-    noIsExcused: saved.noIsExcused !== false, by: saved.by || 'division', threshold: saved.threshold ?? 75,
+    kinds: saved.kinds || 'events', noIsExcused: saved.noIsExcused !== false, by: saved.by || 'division', threshold: saved.threshold ?? 75,
     sort: saved.sort || 'name', dir: saved.dir || 'asc',
   };
 }
@@ -47,6 +47,7 @@ function filterBar(b, f, events, tab) {
   const on = activeFilters(f, tab);
   return `<form class="list-bar ev-stats-filters" data-filters>
     <label class="ev-sem">Semester <select name="semester" class="list-bar-select">${opt('', 'All time', !f.semester)}${sems.map((s) => opt(s, s, s === f.semester)).join('')}</select></label>
+    <label class="ev-sem">Count <select name="kinds" class="list-bar-select">${opt('events', 'Events', f.kinds === 'events')}${opt('shifts', 'Shifts', f.kinds === 'shifts')}${opt('both', 'Events and shifts', f.kinds === 'both')}</select></label>
     <details class="list-filter"><summary class="btn btn-sm${on ? ' is-on' : ''}" data-filter-sum>${filterLabel(on)}</summary>
     <div class="list-filter-pop ev-stats-pop">
     <label>From <input type="date" name="from" value="${esc(f.from)}"></label>
@@ -66,7 +67,7 @@ function filterBar(b, f, events, tab) {
 function readFilters(form, f) {
   const e = form.elements;
   Object.assign(f, {
-    semester: e.semester.value, from: e.from.value, to: e.to.value,
+    semester: e.semester.value, kinds: e.kinds?.value || 'events', from: e.from.value, to: e.to.value,
     division: e.division?.value ?? f.division, subsystem: e.subsystem?.value ?? f.subsystem, role: e.role?.value ?? f.role,
     categories: [...form.querySelectorAll('[name=category]:checked')].map((x) => x.value), noIsExcused: e.noIsExcused.checked,
     by: e.by?.value ?? f.by, threshold: e.threshold ? Number(e.threshold.value) || 0 : f.threshold,

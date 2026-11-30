@@ -65,6 +65,18 @@ export const header = (title, subtitle = '', actions = '') => `<div class="page-
   ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
 
 export const eventHref = (id, tab = '') => `#/events/e/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
+export const pollHref = (id, tab = '') => `#/events/poll/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
+export const scheduleHref = (id, tab = '') => `#/events/s/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
+/** Runs this poll or schedule: an organizer (host or co-host) or an Admin. */
+export const organizes = (x) => !!x && (x.host_id === auth.user?.id || (x.cohosts || []).includes(auth.user?.id) || auth.hasRole('admin'));
+/** "Tue, Dec 8" and "6:00 PM" in this browser's time zone. */
+export const dayText = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+export const timeText = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+export const spanText = (e) => `${timeText(e.starts_at)} – ${timeText(e.ends_at)}`;
+/** A local calendar day key ("2026-12-08") for grouping. */
+export const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** A tone chip. */
+export const tone = (t, text, attrs = '') => `<span class="chip-tone tone-${esc(t)}"${attrs ? ` ${attrs}` : ''}>${esc(text)}</span>`;
 export const categoryChip = (b, id) => {
   const c = b.categoryById.get(id);
   return c ? `<span class="chip-tone tone-${esc(c.color)} ev-cat">${esc(c.name)}</span>` : '';

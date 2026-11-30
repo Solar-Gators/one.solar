@@ -1,0 +1,164 @@
+/**
+ * "Find a time" polls (075): the slot grid, the heatmap and the best times. Pure: no DOM, no database
+ * (tests/eventsModules.test.mjs).
+ *
+ * A poll's grid is dates × slots in the team's time zone (poll.tz, Eastern): each day runs from day_start to
+ * day_end (minutes after midnight) in slot_min steps. A person's answer is one string per date, one character
+ * per slot: '0' not free, '1' free, '2' maybe (if needed).
+ */
+
+export const TEAM_TZ = 'America/New_York';
+export const NOT = '0';
+export const FREE = '1';
+export const MAYBE = '2';
+
+export const slotCount = (p) => Math.max(0, Math.floor((p.day_end - p.day_start) / p.slot_min));
+/** Minutes after midnight of slot i. */
+export const slotMinute = (p, i) => p.day_start + i * p.slot_min;
+
+/** "4:00 pm" (or "4 pm" when short) for minutes after midnight. */
+export function minuteLabel(m, { short = false } = {}) {
+  const h = Math.floor(m / 60) % 24;
+  const mm = m % 60;
+  const ap = h < 12 ? 'am' : 'pm';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  if (m === 1440) return 'midnight';
+  if (short && mm === 0) return `${h12} ${ap}`;
+  return `${h12}:${String(mm).padStart(2, '0')} ${ap}`;
+}
+/** "Mon", "Dec 7" for an ISO date (read as a calendar day, not a time). */
+export function dayParts(iso) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return {
+    weekday: d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+    date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+  };
+}
+
+/** How far a time zone is ahead of UTC at an instant, in minutes. */
+export function tzOffset(tz, ms) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute, +parts.second);
+  return Math.round((asUtc - ms) / 60000);
+}
+/** The instant (ms) of a wall-clock time (ISO date + minutes after midnight) in a time zone. Daylight saving included. */
+export function zonedToUtc(iso, minutes, tz = TEAM_TZ) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const wall = Date.UTC(y, m - 1, d, 0, minutes);
+  let t = wall - tzOffset(tz, wall) * 60000;
+  t = wall - tzOffset(tz, t) * 60000;   // twice: right on either side of a change
+  return t;
+}
+/** ISO date and minutes after midnight, in a time zone, for an instant. */
+export function utcToZoned(ms, tz = TEAM_TZ) {
+  const shifted = ms + tzOffset(tz, ms) * 60000;
+  const d = new Date(shifted);
+  return { date: d.toISOString().slice(0, 10), minutes: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+/** This browser's time zone, if it isn't the team's. */
+export function otherZone(tz = TEAM_TZ) {
+  try {
+    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!mine || mine === tz) return '';
+    return tzOffset(mine, Date.now()) === tzOffset(tz, Date.now()) ? '' : mine;
+  } catch { return ''; }
+}
+
+/** An empty answer for a poll: every slot '0'. */
+export const emptyMarks = (p) => Object.fromEntries(p.dates.map((d) => [d, NOT.repeat(slotCount(p))]));
+/** A saved answer brought in line with the poll (missing days filled with '0', other days dropped). */
+export function normalizeMarks(p, marks = {}) {
+  const n = slotCount(p);
+  return Object.fromEntries(p.dates.map((d) => {
+    const s = String(marks?.[d] || '');
+    return [d, s.length === n ? s : (s + NOT.repeat(n)).slice(0, n)];
+  }));
+}
+export const setSlot = (s, i, v) => s.slice(0, i) + v + s.slice(i + 1);
+
+/** For each date and slot: how many are free, how many maybe. rows: [{ marks }]. */
+export function heat(p, rows) {
+  const n = slotCount(p);
+  const out = {};
+  for (const d of p.dates) {
+    out[d] = Array.from({ length: n }, () => ({ free: 0, maybe: 0 }));
+    for (const r of rows) {
+      const s = r.marks?.[d] || '';
+      for (let i = 0; i < n; i++) {
+        if (s[i] === FREE) out[d][i].free++;
+        else if (s[i] === MAYBE) out[d][i].maybe++;
+      }
+    }
+  }
+  return out;
+}
+
+/** One person over a window of slots: 'yes' (free all of it), 'maybe' (free or maybe), or 'no'. */
+export function windowAnswer(marks, date, start, len) {
+  const s = marks?.[date] || '';
+  let any2 = false;
+  for (let i = start; i < start + len; i++) {
+    if (s[i] === MAYBE) any2 = true;
+    else if (s[i] !== FREE) return 'no';
+  }
+  return any2 ? 'maybe' : 'yes';
+}
+
+/**
+ * The best windows of the meeting's length: must-attend people who can't make it first (fewest), then the most
+ * free, then the most maybe, then earliest. Windows that overlap a better one on the same day are left out.
+ * rows: [{ user_id?, marks }]; required: ids. Returns [{ date, start, len, startMin, endMin, yes, maybe, no, missing }].
+ */
+export function bestTimes(p, rows, { required = [], limit = 5 } = {}) {
+  const n = slotCount(p);
+  const len = Math.max(1, Math.ceil((p.length_min || p.slot_min) / p.slot_min));
+  const req = new Set(required);
+  const all = [];
+  for (const d of p.dates) {
+    for (let s = 0; s + len <= n; s++) {
+      const w = { date: d, start: s, len, startMin: slotMinute(p, s), endMin: slotMinute(p, s + len), yes: [], maybe: [], no: [], missing: [] };
+      for (const r of rows) {
+        const a = windowAnswer(r.marks, d, s, len);
+        w[a].push(r.user_id ?? null);
+        if (a === 'no' && r.user_id && req.has(r.user_id)) w.missing.push(r.user_id);
+      }
+      // A required person who hasn't answered counts as missing too.
+      for (const id of req) if (!rows.some((r) => r.user_id === id)) w.missing.push(id);
+      all.push(w);
+    }
+  }
+  all.sort((a, z) => a.missing.length - z.missing.length || z.yes.length - a.yes.length || z.maybe.length - a.maybe.length
+    || (a.date < z.date ? -1 : a.date > z.date ? 1 : a.start - z.start));
+  const picked = [];
+  for (const w of all) {
+    if (picked.length >= limit) break;
+    if (!w.yes.length && !w.maybe.length) continue;
+    if (picked.some((x) => x.date === w.date && x.start < w.start + w.len && w.start < x.start + x.len)) continue;
+    picked.push(w);
+  }
+  return picked;
+}
+
+/** The dates from a run: every day from a to b (ISO), at most 31. */
+export function datesBetween(a, b) {
+  const out = [];
+  let t = Date.parse(`${a}T00:00:00Z`);
+  const end = Date.parse(`${b}T00:00:00Z`);
+  while (t <= end && out.length < 31) {
+    out.push(new Date(t).toISOString().slice(0, 10));
+    t += 864e5;
+  }
+  return out;
+}
+/** Given weekdays (0 = Sunday) for the next N weeks from a date. */
+export function weekdaysFor(fromIso, days, weeks) {
+  const out = [];
+  let t = Date.parse(`${fromIso}T00:00:00Z`);
+  const end = t + weeks * 7 * 864e5;
+  while (t < end && out.length < 31) {
+    if (days.includes(new Date(t).getUTCDay())) out.push(new Date(t).toISOString().slice(0, 10));
+    t += 864e5;
+  }
+  return out;
+}

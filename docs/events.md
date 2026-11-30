@@ -12,14 +12,16 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 
 | Page | Who | What it's for |
 | --- | --- | --- |
-| **My events** | every member | What you're invited to, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it); a **Check in now** card while an event's check-in is open; the events you host; and your own attendance this semester. |
+| **My schedule** | every member | **Needs you** (polls to answer, shifts to confirm, shifts offered to you); a **Check in now** card while check-in is open; **Coming up**: events you're invited to, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it), and your shifts, with clashes flagged; **Open sign-ups**; what you're running; and your own attendance this semester (events and shifts counted apart). |
 | **An event** | anyone invited | When, where, who's hosting, who's invited, the notes, your RSVP and whether you checked in. |
 | **An event → Attendance** | its hosts, and leads with *See attendance* | The numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
 | **An event → Log** | the same | Every change: created, edited, check-in opened / closed, who checked in (scanned or by hand, and by whom), undone, excused. |
 | **Check-in screen** | hosts | Full screen for a projector or a laptop at the door: a QR code that changes every 30 seconds, the same code in big letters to type, a countdown, how many are in and the last few names. **Close check-in** when everyone's in. |
-| **All events** | leads | Every event you can see, upcoming / past / everything, by category, with invited, came and turnout. |
-| **Stats** | *See attendance* | **People**, **Events** and **Divisions & subsystems** (below). |
-| **Settings** (categories & questions) | *Create events* | The categories (Town hall, Testing day, Workday, Outreach, Social, Other; add, rename, recolor, retire) and saved sets of sign-in questions. |
+| **All** | leads | Tabs: **Events** (every event you can see, upcoming / past / everything, by category, with invited, came and turnout), **Find a time** (polls) and **Shift schedules**. |
+| **Stats** | *See attendance* | **People**, **Events** and **Divisions & subsystems** (below). **Count** picks Events (the default), Shifts, or both. |
+| **Settings** | *Create events* | The categories (Town hall, Testing day, Workday, Outreach, Social, Other; add, rename, recolor, retire), saved sets of sign-in questions, and **lists of people** (e.g. trained machinists) a shift role can be limited to. |
+| **Find a time** | *Create events* to make one; anyone asked answers | See [Finding a time and shift schedules](#finding-a-time-and-shift-schedules-075). |
+| **Shift schedules** | *Create events* to make one; anyone asked signs up | The same. |
 
 ### Making an event
 
@@ -101,6 +103,73 @@ Admin → Roles & permissions changes who has them. Titles like President carry 
 does. Running an event (editing it, check-in, hand check-in, undo) is for its host, its co-hosts and Admins. Guests
 and former members can't use Events.
 
+## Finding a time and shift schedules (075)
+
+Three things stay separate: **availability** (when someone says they could come), **a commitment** (a place on a
+shift), and **attendance** (checking in). Saying you're free never puts you on a shift, and being on a shift isn't
+attendance until you check in. Nothing here feeds Solar Evals.
+
+### Find a time
+
+**+ New → Find a time**: a title, the days (click or drag on the calendar, or "Weekdays" for the next few weeks),
+the hours, the steps (15 / 30 / 60 min), the meeting's length, an optional deadline, who's asked (the same picker as
+events), who **must attend**, and options: allow **Maybe (if needed)**, show everyone's **names** to the people asked
+(off by default: they see counts only), email them, co-organizers.
+
+People answer by **dragging over the grid** (Free or Maybe brush; start on a painted slot to clear it; arrows and
+Space on a keyboard). It saves as they go. Times are always Eastern (the team's time); someone whose browser is in
+another zone gets a note. The organizers see the heatmap (filter by division, subsystem or must-attend), who hasn't
+answered, and the **best times**: anyone who must attend first, then the most free, then the most maybe.
+**Make it an event** opens the event form filled in (title, people, time); saving it closes the poll and tells the
+people asked.
+
+### Shift schedules
+
+**+ New → Shift schedule**: title, notes, who's asked, and how people get on shifts:
+
+| Mode | What happens |
+| --- | --- |
+| **They sign up** | Members pick shifts on the sign-up sheet. A full role has a waitlist; the first in line gets a place that opens (and is told). |
+| **I assign** | Organizers put people on shifts; they confirm (or say they can't). |
+| **Ask availability, I assign** | People say which shifts they can do (a shift poll); organizers assign, seeing who's free first. |
+| **Ask availability, suggest** | The same, and **Suggest** fills the gaps fairly (only free and eligible people; hardest shifts first; fewest hours first; never double-booked). Suggestions are visible only to organizers until **Send out**. |
+
+Rules: approve sign-ups, assignments need confirming, waitlist, swaps, no double-booking, sign-up opens / closes,
+cancel cut-off (hours before; after that, ask an organizer or give the shift away), at least / at most shifts each,
+late after N minutes, and sign-in questions. A schedule starts as a **draft** (organizers only) and is **published**
+to the people asked; **Close sign-up** stops new sign-ups.
+
+Shifts: **+ Add shifts** makes them from a repeat (once / daily / weekly on chosen days, every 1–4, from–until,
+start time and length, optionally split into shorter shifts, skipping the team's breaks from Workbench key dates)
+with a preview of how many; **+ One shift** adds one. Each shift has **roles** (Helper, Machinist, Driver…) with at
+least / at most, and who may take them (anyone asked, a list, a division, a subsystem or a position). Repeats keep
+wall-clock time (6 pm stays 6 pm when the clocks change). Changing a repeat changes all its shifts still to come,
+or only from a date on; a shift changed by itself leaves the repeat. People on a shift that moves are asked to
+confirm again; on one that's cancelled, they're told.
+
+Organizers work on **Coverage**: gaps first (or next 7 days, all, past), a bar per role, people as chips (click one
+to move, take off, approve), **+ assign** (people free for it first, with their hours so far and clashes),
+sign-ups to approve, and the repeats. **Sign-up sheet** is what members see. **People** shows shifts, hours and
+who's below the minimum. **Log** has every change. ⋯ → **Copy to new dates** or **Save as a template** (offered
+when making a new schedule).
+
+Members: **Sign up** / **Join waitlist**, **Cancel**, **Give it to someone** (anyone, or a person; you stay on it
+until it's taken), and **Take it** on shifts up for grabs.
+
+**Each shift is an event underneath** (`ev_events.kind = 'shift'`): the people on it are its invite list, so the
+check-in screen, hand check-in, late, excused, walk-ins and the attendance list all work as for events. A shift's
+page links back to its schedule; it's changed and cancelled from there. Stats count events only unless **Count** says
+Shifts or both.
+
+### Emails
+
+One kind, **Shifts and availability polls** (`event_schedule`): a poll or schedule that opens, a reminder a day
+before a poll's deadline (to those who haven't answered) and a day before a shift, being put on / moved / taken off
+a shift, a cancelled or moved shift, a waitlist place, a shift offered to you, and (to organizers) sign-ups to
+approve and "can't make it". Admin → Notifications turns it off or changes the wording. The timed ones run when
+someone opens Events (at most every 15 minutes); [`supabase/ops/cron_events.sql`](../supabase/ops/cron_events.sql)
+optionally runs them every 15 minutes from the database.
+
 ## How it's built
 
 - **Database** (`064_events.sql`): `ev_categories`, `ev_events` (the invite and sign-in questions are JSON on the
@@ -120,6 +189,17 @@ and former members can't use Events.
   in the browser from what the person may read. Styles: [`orders/css/events.css`](../orders/css/events.css).
 - **Invitation emails:** `event_invite` rows in the notification outbox, sent by `send-notifications` like the other
   apps' messages (the template is editable in Admin → Notifications).
+- **Scheduling** (`075_scheduling.sql`): `ev_polls`, `ev_poll_invitees`, `ev_availability` (one row per person and
+  poll; `marks` is `{ "YYYY-MM-DD": "0120…" }`, one character per slot: 0 not free, 1 free, 2 maybe; a shift poll is
+  `{ shiftId: "1" }`); `ev_schedules`, `ev_schedule_invitees`, `ev_series` (the repeat rule as JSON, plus skipped
+  dates), `ev_shift_roles`, `ev_commitments` (proposed / requested / pending / confirmed / waitlisted / declined /
+  cancelled; requested, pending and confirmed hold a place), `ev_swaps`, `ev_lists` / `ev_list_members`, and
+  `ev_schedule_state`. Shifts are `ev_events` rows with `kind = 'shift'`. The last place can't be taken twice: a sign-up
+  locks its role row (`for update`) and counts inside the lock, and a unique index allows one active place per person
+  per shift. Results hide names unless the person organizes the poll, has *See attendance*, or the poll shows names.
+  Pure logic in [`slots.js`](../orders/js/events/slots.js) (grid, heatmap, best times, time zones) and
+  [`shifts.js`](../orders/js/events/shifts.js) (coverage, repeats, eligibility, suggestions); pages
+  [`poll.js`](../orders/js/views/events/poll.js) and [`schedule.js`](../orders/js/views/events/schedule.js).
 
 ## Tests
 
@@ -129,6 +209,14 @@ and former members can't use Events.
 - [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs): standing, wording, CSV and every stat.
 - [`tests/e2e/events.spec.mjs`](../tests/e2e/events.spec.mjs): a lead makes an event, a member RSVPs and scans in,
   an old code is refused, the lead's list (answers, hand check-in, Undo, filters, CSV, log) and the stats.
+- [`tests/scheduling.test.mjs`](../tests/scheduling.test.mjs): polls (answers, privacy of names, deadlines, deciding),
+  schedules (draft / published, sign-up, waitlist and promotion, the last place, cut-off, limits, approval,
+  assignments, suggestions, moves, swaps), repeats (daylight saving, splits, every other week, "this and later",
+  skips), copies and templates, conflicts, people who leave, reminders, search and links. The tests run on a single
+  connection, so true concurrency isn't tested; the test checks the lock is there.
+- [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs) also covers slots, best times, time zones, role
+  fill, repeats, eligibility and suggestions; [`tests/e2e/scheduling.spec.mjs`](../tests/e2e/scheduling.spec.mjs)
+  clicks through a poll (answered by dragging, made into an event) and a schedule (sign-up, swap, coverage).
 
 ## Deploying
 
@@ -141,7 +229,9 @@ and former members can't use Events.
 4. Invitation emails go out only when a host ticks "Email the people invited" and notifications are on. Admin →
    Notifications → *Event invitations* turns them off, or changes their wording.
 
-No new secrets, buckets or GitHub settings.
+No new secrets, buckets or GitHub settings. Scheduling (075) deploys the same way: the migration applies on merge
+and `send-notifications` redeploys (it gained `event_schedule`). Optionally run
+[`supabase/ops/cron_events.sql`](../supabase/ops/cron_events.sql) once so reminders go out on quiet days too.
 
 ## Rolling back
 
@@ -151,10 +241,16 @@ No new secrets, buckets or GitHub settings.
 - **The database:** only on a database with no event data worth keeping: drop the `ev_*` tables and the `ev_*` /
   `evx_*` functions; delete the `events.*` permissions and their role grants; delete 064 from the migration ledger
   (041); set `REQUIRED_SCHEMA_VERSION` back to 63. Test it on a copy first.
+- **Scheduling only:** reverting the PR hides polls and schedules; shifts stay as events with `kind = 'shift'` and keep
+  their attendance. Undoing 075 itself is a hand-written script (drop its tables and functions, put back 064's
+  versions of the functions it replaced); don't, unless the data isn't worth keeping.
 
 ## Known limits
 
-- No repeating series: use **Duplicate** (a week later) for weekly events.
+- Events themselves don't repeat: use **Duplicate** (a week later). Shift schedules have repeats.
+- No Teams, Outlook or calendar (.ics) export yet; everything is in one.solar and its emails.
+- Times are Eastern for everyone (with a note for anyone whose browser is elsewhere).
+- A repeat makes at most 200 shifts at a time.
 - Saved views, list columns and stats filters are kept per browser, not shared between leads.
 - Only team members check in (no guests or visitors). Someone without a phone is checked in by a host.
 - The check-in screen needs to stay open (it fetches each new code); a host's laptop going to sleep stops it.

@@ -149,6 +149,26 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_answer_assignment": {
+  "args": "p_id uuid, p_yes boolean, p_note text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_answer_swap": {
+  "args": "p_swap uuid, p_yes boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_assign": {
+  "args": "p_role uuid, p_user uuid, p_proposed boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_cancel_commitment": {
+  "args": "p_id uuid, p_reason text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_check_in": {
   "args": "p_event uuid, p_code text, p_answers jsonb",
   "returns": "jsonb",
@@ -164,8 +184,48 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_clear_proposals": {
+  "args": "p_schedule uuid",
+  "returns": "integer",
+  "anon": false
+ },
+ "ev_copy_schedule": {
+  "args": "p_schedule uuid, p_start date, p_title text, p_template boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_decide_poll": {
+  "args": "p_poll uuid, p_event uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_decide_signup": {
+  "args": "p_id uuid, p_yes boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_delete_event": {
   "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_delete_poll": {
+  "args": "p_poll uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_delete_schedule": {
+  "args": "p_schedule uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_delete_series": {
+  "args": "p_series uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_delete_shift": {
+  "args": "p_event uuid",
   "returns": "void",
   "anon": false
  },
@@ -177,6 +237,41 @@
  "ev_invite_people": {
   "args": "p_invite jsonb",
   "returns": "SETOF uuid",
+  "anon": false
+ },
+ "ev_move_commitment": {
+  "args": "p_id uuid, p_role uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_my_conflicts": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_offer_swap": {
+  "args": "p_commitment uuid, p_to uuid, p_note text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_poll_results": {
+  "args": "p_poll uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_propose": {
+  "args": "p_schedule uuid, p_rows jsonb",
+  "returns": "integer",
+  "anon": false
+ },
+ "ev_publish_proposals": {
+  "args": "p_schedule uuid",
+  "returns": "integer",
+  "anon": false
+ },
+ "ev_publish_schedule": {
+  "args": "p_schedule uuid, p_status text, p_notify boolean",
+  "returns": "jsonb",
   "anon": false
  },
  "ev_remove_attendance": {
@@ -194,9 +289,29 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_run_scheduled": {
+  "args": "p_force boolean",
+  "returns": "integer",
+  "anon": false
+ },
  "ev_runs": {
   "args": "p_event uuid",
   "returns": "boolean",
+  "anon": false
+ },
+ "ev_runs_poll": {
+  "args": "p_poll uuid",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ev_runs_schedule": {
+  "args": "p_schedule uuid",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ev_save_availability": {
+  "args": "p_poll uuid, p_marks jsonb, p_note text",
+  "returns": "jsonb",
   "anon": false
  },
  "ev_save_category": {
@@ -209,8 +324,43 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_save_list": {
+  "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_poll": {
+  "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_roles": {
+  "args": "p_event uuid, p_roles jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_schedule": {
+  "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_series": {
+  "args": "p_id uuid, p jsonb, p_from date",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_shift": {
+  "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_save_template": {
   "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_schedule_conflicts": {
+  "args": "p_schedule uuid",
   "returns": "jsonb",
   "anon": false
  },
@@ -221,6 +371,16 @@
  },
  "ev_sees_all": {
   "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ev_sees_poll": {
+  "args": "p_poll uuid",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ev_sees_schedule": {
+  "args": "p_schedule uuid",
   "returns": "boolean",
   "anon": false
  },
@@ -239,9 +399,24 @@
   "returns": "void",
   "anon": false
  },
+ "ev_set_poll_open": {
+  "args": "p_poll uuid, p_open boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_sign_up": {
+  "args": "p_role uuid, p_note text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_sync": {
   "args": "",
   "returns": "integer",
+  "anon": false
+ },
+ "ev_withdraw_swap": {
+  "args": "p_swap uuid",
+  "returns": "void",
   "anon": false
  },
  "eval_answers_visible": {
@@ -544,9 +719,39 @@
   "returns": "jsonb",
   "anon": false
  },
+ "evx_apply_roles": {
+  "args": "p_event uuid, p_roles jsonb, p_replace boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "evx_check_place": {
+  "args": "p_role ev_shift_roles, p_user uuid, p_for_self boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "evx_clean_invite": {
+  "args": "p jsonb, p_lists boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "evx_code": {
   "args": "p_event uuid, p_window bigint",
   "returns": "text",
+  "anon": false
+ },
+ "evx_conflicts": {
+  "args": "p_user uuid, p_start timestamp with time zone, p_end timestamp with time zone, p_except uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "evx_eligible": {
+  "args": "p_eligible jsonb, p_user uuid",
+  "returns": "boolean",
+  "anon": false
+ },
+ "evx_generate_series": {
+  "args": "p_series uuid, p_from date",
+  "returns": "integer",
   "anon": false
  },
  "evx_log": {
@@ -554,9 +759,34 @@
   "returns": "void",
   "anon": false
  },
+ "evx_log_about": {
+  "args": "p_event uuid, p_poll uuid, p_schedule uuid, p_action text, p_user uuid, p_details jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "evx_not_a_shift": {
+  "args": "p_event uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "evx_notify": {
+  "args": "p_users uuid[], p_what text, p_details text, p_path text",
+  "returns": "void",
+  "anon": false
+ },
+ "evx_promote": {
+  "args": "p_role uuid",
+  "returns": "integer",
+  "anon": false
+ },
  "evx_questions": {
   "args": "p jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "evx_require_creator": {
+  "args": "",
+  "returns": "void",
   "anon": false
  },
  "evx_require_member": {
@@ -569,9 +799,44 @@
   "returns": "ev_events",
   "anon": false
  },
+ "evx_require_runs_poll": {
+  "args": "p_poll uuid",
+  "returns": "ev_polls",
+  "anon": false
+ },
+ "evx_require_runs_schedule": {
+  "args": "p_schedule uuid",
+  "returns": "ev_schedules",
+  "anon": false
+ },
+ "evx_rule_dates": {
+  "args": "p_rule jsonb",
+  "returns": "SETOF date",
+  "anon": false
+ },
+ "evx_shift_changed": {
+  "args": "p_event uuid, p_moved boolean, p_cancelled boolean, p_why text",
+  "returns": "void",
+  "anon": false
+ },
  "evx_sync_invitees": {
   "args": "p_event uuid",
   "returns": "uuid[]",
+  "anon": false
+ },
+ "evx_sync_poll_invitees": {
+  "args": "p_poll uuid",
+  "returns": "uuid[]",
+  "anon": false
+ },
+ "evx_sync_schedule_invitees": {
+  "args": "p_schedule uuid",
+  "returns": "uuid[]",
+  "anon": false
+ },
+ "evx_when": {
+  "args": "p_at timestamp with time zone, p_tz text",
+  "returns": "text",
   "anon": false
  },
  "first_last_key": {
@@ -1347,6 +1612,11 @@
  "save_sponsor_settings": {
   "args": "p_value jsonb",
   "returns": "void",
+  "anon": false
+ },
+ "search_events_extra": {
+  "args": "p_q text, p_limit integer",
+  "returns": "jsonb",
   "anon": false
  },
  "search_everything": {

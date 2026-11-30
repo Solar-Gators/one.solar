@@ -30,6 +30,8 @@ export const EVENTS = [
   { key: 'eval_update', app: 'Solar Evals', label: 'Evaluation updates', who: 'The CE when a member submits a self-eval; the member when their meeting is scheduled and when their eval is shared' },
   { key: 'event_invite', app: 'Events', label: 'Event invitations', emailOnly: true, emailOnlyWhy: 'Email only: invitations also show in Events', schema: 64,
     who: 'The people invited to an event, when its host ticks "Email the people invited" while saving it' },
+  { key: 'event_schedule', app: 'Events', label: 'Shifts and availability polls', emailOnly: true, emailOnlyWhy: 'Email only: these also show in My schedule', schema: 75,
+    who: 'People asked on a poll or shift schedule (when it opens, a reminder before the deadline), people put on, moved off or offered a shift, the next person on a waitlist, and the organizers when someone signs up for approval or cannot make it' },
   { key: 'sgaa_message', app: 'Alumni hub (SGAA)', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
     who: 'The contact an alum (or teammate) writes to on the alumni hub. Replying answers the alum directly. Every message is also kept on the hub (Messages)' },
 ];

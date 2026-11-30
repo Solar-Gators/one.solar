@@ -59,6 +59,7 @@ test.describe('events', () => {
   test('a lead creates a testing day for a division, with sign-in questions', async () => {
     await open(page, '/events/#/events', '.ev-head');
     await expect(page.locator('[data-nav="ev-stats"]')).toBeVisible();
+    await page.click('[data-new-menu] summary');
     await page.click('[data-nav="ev-new"]');
     await expect(page.locator('.ev-form')).toBeVisible();
     await page.fill('#ev-title', 'Battery testing day');

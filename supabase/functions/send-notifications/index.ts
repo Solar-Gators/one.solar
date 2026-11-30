@@ -68,6 +68,7 @@ const FALLBACK: Record<string, Template> = {
   eval_update: { subject: 'Solar Evals: {what}', body: 'Hi {first_name}, {details}' },
   project_update: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_invite: { subject: '{what}', body: 'Hi {first_name}, {details}' },
+  event_schedule: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   sgaa_message: {
     subject: 'Alumni hub: {what}',
     body: 'Hi {first_name}, {from_name} ({from_kind}) sent you a message on the alumni hub.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.',

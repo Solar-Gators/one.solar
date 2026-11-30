@@ -47,6 +47,33 @@ export const ev = {
   subsystems: () => rows(() => supabase.from('org_subsystems').select('*').order('sort').order('name').order('id')),
   personOrg: () => rows(() => supabase.from('person_org').select('user_id, division_id, subsystem_id, main').order('user_id').order('division_id')),
 
+  // ---- polls and shift schedules (075) ----
+  polls: () => rows(() => supabase.from('ev_polls').select('*').order('created_at', { ascending: false }).order('id')),
+  poll: async (id) => unwrap(await supabase.from('ev_polls').select('*').eq('id', id).maybeSingle()),
+  pollOfSchedule: async (scheduleId) => unwrap(await supabase.from('ev_polls').select('*').eq('schedule_id', scheduleId).maybeSingle()),
+  pollOfEvent: async (eventId) => unwrap(await supabase.from('ev_polls').select('id, title').eq('event_id', eventId).maybeSingle()),
+  myPollInvites: (userId) => rows(() => supabase.from('ev_poll_invitees').select('*').eq('user_id', userId).order('poll_id')),
+  myAvailability: (userId) => rows(() => supabase.from('ev_availability').select('poll_id, updated_at').eq('user_id', userId).order('poll_id')),
+  pollResults: (id) => call('ev_poll_results', { p_poll: id }),
+  schedules: () => rows(() => supabase.from('ev_schedules').select('*').order('created_at', { ascending: false }).order('id')),
+  schedule: async (id) => unwrap(await supabase.from('ev_schedules').select('*').eq('id', id).maybeSingle()),
+  scheduleInvitees: (id) => rows(() => supabase.from('ev_schedule_invitees').select('user_id').eq('schedule_id', id).order('user_id')),
+  mySchedules: (userId) => rows(() => supabase.from('ev_schedule_invitees').select('schedule_id').eq('user_id', userId).order('schedule_id')),
+  series: (scheduleId) => rows(() => supabase.from('ev_series').select('*').eq('schedule_id', scheduleId).order('created_at').order('id')),
+  shifts: (scheduleId) => rows(() => supabase.from('ev_events').select('*').eq('schedule_id', scheduleId).order('starts_at').order('id')),
+  /** Roles of these shifts (all I can see when no ids). */
+  roles: (eventIds = null) => rows(() => {
+    let q = supabase.from('ev_shift_roles').select('*');
+    if (eventIds) q = q.in('event_id', eventIds.length ? eventIds : ['00000000-0000-0000-0000-000000000000']);
+    return q.order('event_id').order('sort').order('id');
+  }),
+  commitments: (scheduleId) => rows(() => supabase.from('ev_commitments').select('*').eq('schedule_id', scheduleId).order('created_at').order('id')),
+  myCommitments: (userId) => rows(() => supabase.from('ev_commitments').select('*').eq('user_id', userId).order('created_at').order('id')),
+  swaps: () => rows(() => supabase.from('ev_swaps').select('*').eq('status', 'offered').order('created_at').order('id')),
+  lists: () => rows(() => supabase.from('ev_lists').select('*').order('name').order('id')),
+  listMembers: () => rows(() => supabase.from('ev_list_members').select('list_id, user_id').order('list_id').order('user_id')),
+  logFor: (kind, id) => rows(() => supabase.from('ev_log').select('*').eq(kind === 'poll' ? 'poll_id' : 'schedule_id', id).order('id', { ascending: false })),
+
   // ---- changing ----
   sync: () => call('ev_sync'),
   save: (id, p) => call('ev_save_event', { p_id: id, p }),
@@ -63,4 +90,36 @@ export const ev = {
   excuse: (eventId, userId, excused, note = '') => call('ev_set_excused', { p_event: eventId, p_user: userId, p_excused: excused, p_note: note }),
   saveCategory: (id, p) => call('ev_save_category', { p_id: id, p }),
   saveTemplate: (id, p) => call('ev_save_template', { p_id: id, p }),
+  // polls
+  savePoll: (id, p) => call('ev_save_poll', { p_id: id, p }),
+  setPollOpen: (id, open) => call('ev_set_poll_open', { p_poll: id, p_open: open }),
+  removePoll: (id) => call('ev_delete_poll', { p_poll: id }),
+  saveAvailability: (id, marks, note = '') => call('ev_save_availability', { p_poll: id, p_marks: marks, p_note: note }),
+  decidePoll: (id, eventId) => call('ev_decide_poll', { p_poll: id, p_event: eventId }),
+  // schedules and shifts
+  saveSchedule: (id, p) => call('ev_save_schedule', { p_id: id, p }),
+  publishSchedule: (id, status, notify = false) => call('ev_publish_schedule', { p_schedule: id, p_status: status, p_notify: notify }),
+  removeSchedule: (id) => call('ev_delete_schedule', { p_schedule: id }),
+  copySchedule: (id, start, title = null, template = false) => call('ev_copy_schedule', { p_schedule: id, p_start: start, p_title: title, p_template: template }),
+  saveShift: (id, p) => call('ev_save_shift', { p_id: id, p }),
+  saveRoles: (eventId, roles) => call('ev_save_roles', { p_event: eventId, p_roles: roles }),
+  removeShift: (id) => call('ev_delete_shift', { p_event: id }),
+  saveSeries: (id, p, from = null) => call('ev_save_series', { p_id: id, p, p_from: from }),
+  removeSeries: (id) => call('ev_delete_series', { p_series: id }),
+  // commitments
+  signUp: (roleId, note = '') => call('ev_sign_up', { p_role: roleId, p_note: note }),
+  cancelCommitment: (id, reason = '') => call('ev_cancel_commitment', { p_id: id, p_reason: reason }),
+  assign: (roleId, userId, proposed = false) => call('ev_assign', { p_role: roleId, p_user: userId, p_proposed: proposed }),
+  propose: (scheduleId, list) => call('ev_propose', { p_schedule: scheduleId, p_rows: list }),
+  publishProposals: (scheduleId) => call('ev_publish_proposals', { p_schedule: scheduleId }),
+  clearProposals: (scheduleId) => call('ev_clear_proposals', { p_schedule: scheduleId }),
+  answerAssignment: (id, yes, note = '') => call('ev_answer_assignment', { p_id: id, p_yes: yes, p_note: note }),
+  decideSignup: (id, yes) => call('ev_decide_signup', { p_id: id, p_yes: yes }),
+  move: (id, roleId) => call('ev_move_commitment', { p_id: id, p_role: roleId }),
+  offerSwap: (id, to = null, note = '') => call('ev_offer_swap', { p_commitment: id, p_to: to, p_note: note }),
+  answerSwap: (id, yes) => call('ev_answer_swap', { p_swap: id, p_yes: yes }),
+  withdrawSwap: (id) => call('ev_withdraw_swap', { p_swap: id }),
+  scheduleConflicts: (id) => call('ev_schedule_conflicts', { p_schedule: id }),
+  myConflicts: () => call('ev_my_conflicts'),
+  saveList: (id, p) => call('ev_save_list', { p_id: id, p }),
 };

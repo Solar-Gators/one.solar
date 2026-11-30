@@ -10,7 +10,7 @@ import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
 import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
-  placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate } from './kit.js';
+  placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { projectsCard } from '../../related.js';
 
@@ -35,7 +35,7 @@ export async function renderEvent(el, ctx) {
   const tab = ctx.params.parts[1] || '';
   const [b, e] = await Promise.all([loadBase(), ev.event(id)]);
   if (!e) {
-    el.innerHTML = '<section class="card no-access"><h1>Event not found</h1><p>It may have been deleted, or you aren\'t invited to it.</p><a class="btn" href="#/events">My events</a></section>';
+    el.innerHTML = '<section class="card no-access"><h1>Event not found</h1><p>It may have been deleted, or you aren\'t invited to it.</p><a class="btn" href="#/events">My schedule</a></section>';
     return;
   }
   const me = auth.user?.id;
@@ -48,13 +48,14 @@ export async function renderEvent(el, ctx) {
   const p = phase(e);
   const hostNames = [e.host_id, ...(e.cohosts || [])].filter(Boolean).map((x) => esc(personName(b, x)));
 
-  const actions = host ? `<a class="btn" href="${eventHref(id, 'edit')}">Edit</a>
-      ${mayCreate() ? `<a class="btn" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
+  const shift = e.kind === 'shift';
+  const actions = host ? `${shift ? `<a class="btn" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn" href="${eventHref(id, 'edit')}">Edit</a>`}
+      ${!shift && mayCreate() ? `<a class="btn" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
       ${!e.cancelled_at ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : ''}
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
         ${!e.cancelled_at ? `<button type="button" class="btn btn-ghost" data-checkin-toggle>${e.checkin_open ? 'Close check-in' : 'Open check-in (no screen)'}</button>` : ''}
-        <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : 'Cancel the event'}</button>
-        <button type="button" class="btn btn-ghost text-danger" data-delete-event>Delete</button></div></details>` : '';
+        <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : shift ? 'Cancel this shift' : 'Cancel the event'}</button>
+        ${shift ? '' : '<button type="button" class="btn btn-ghost text-danger" data-delete-event>Delete</button>'}</div></details>` : '';
 
   const myBlock = !myInvite && !myAtt ? (lead ? '' : '<p class="muted">You aren\'t invited to this event.</p>')
     : myAtt ? `<p class="ev-mine" data-me-in>✓ You checked in ${esc(fmtDateTime(myAtt.checked_in_at))}${myAtt.late ? ' (late)' : ''}.</p>`
@@ -64,14 +65,14 @@ export async function renderEvent(el, ctx) {
        ${e.ask_rsvp && p !== 'over' ? `<div class="ev-mine"><span>Are you going?</span> ${rsvpButtons(e, myRsvp)}</div>` : ''}
        ${p === 'over' && myInvite ? `<p>${standingChip(standing(e, { invited: true, excused: myInvite.excused, rsvp: myRsvp }))}</p>` : ''}`;
 
-  el.innerHTML = `${takeFlash()}${header(esc(e.title), `${categoryChip(b, e.category_id)} ${phaseChip(e)}`, actions)}
+  el.innerHTML = `${takeFlash()}${header(esc(e.title), `${shift ? '<span class="chip-tone tone-purple">Shift</span> ' : ''}${categoryChip(b, e.category_id)} ${phaseChip(e)}${shift ? ` <a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}`, actions)}
     ${e.cancelled_at ? `<div class="alert alert-error" role="status"><strong>Cancelled.</strong> ${esc(e.cancel_note || '')}</div>` : ''}
     <section class="card ev-info">
       <dl class="ev-facts">
         <div><dt>When</dt><dd>${esc(whenText(e, { year: true }))}</dd></div>
         ${e.location ? `<div><dt>Where</dt><dd>${esc(e.location)}</dd></div>` : ''}
         <div><dt>Hosted by</dt><dd>${hostNames.join(', ') || '—'}</dd></div>
-        <div><dt>Invited</dt><dd>${esc(inviteWords(b, e))}</dd></div>
+        <div><dt>${shift ? 'On it' : 'Invited'}</dt><dd>${shift ? `${invitees.length} ${invitees.length === 1 ? 'person' : 'people'}` : esc(inviteWords(b, e))}</dd></div>
         ${e.late_after_min !== null && e.late_after_min !== undefined ? `<div><dt>Late after</dt><dd>${e.late_after_min} min</dd></div>` : ''}
       </dl>
       ${e.notes ? `<div class="ev-notes">${renderRichText(e.notes)}</div>` : ''}
@@ -95,15 +96,16 @@ function bindHostActions(el, e, ctx) {
     if (await attempt(() => ev.setCheckin(e.id, !e.checkin_open), e.checkin_open ? 'Check-in closed' : 'Check-in is open')) ctx.rerender();
   });
   el.querySelector('[data-cancel-event]').addEventListener('click', async () => {
+    const save = (x) => (e.kind === 'shift' ? ev.saveShift(e.id, x) : ev.save(e.id, x));
     if (e.cancelled_at) {
-      if (await attempt(() => ev.save(e.id, { cancelled: false }), 'It\'s back on')) ctx.rerender();
+      if (await attempt(() => save({ cancelled: false }), 'It\'s back on')) ctx.rerender();
       return;
     }
     const note = await askText({ title: 'Cancel this event?', label: 'Why (shown to everyone invited; optional)', required: false, ok: 'Cancel the event' });
     if (note === null) return;
-    if (await attempt(() => ev.save(e.id, { cancelled: true, cancel_note: note }), 'Cancelled')) ctx.rerender();
+    if (await attempt(() => save({ cancelled: true, cancel_note: note }), 'Cancelled')) ctx.rerender();
   });
-  el.querySelector('[data-delete-event]').addEventListener('click', async () => {
+  el.querySelector('[data-delete-event]')?.addEventListener('click', async () => {
     const ok = await formDialog({ title: `Delete ${esc(e.title)}?`, danger: true, submit: 'Delete it',
       body: '<p>The event, its invitations, RSVPs, check-ins and log are deleted for good. To keep its attendance, cancel it instead.</p>',
       onSubmit: () => ev.remove(e.id) });
