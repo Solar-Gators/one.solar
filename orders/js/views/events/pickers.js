@@ -11,14 +11,16 @@ const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}
 /** The "who's asked" fieldset. prefix keeps two of them apart in one form. */
 export function inviteFields(b, invite = { all: true }, { prefix = 'inv', allLabel = 'Everyone on the team' } = {}) {
   const inv = invite || {};
-  const everyone = !!inv.all;
+  const mode = inviteMode(inv);
   const divs = b.divisions.filter((d) => !d.archived_at);
   return `<div class="ev-invite" data-invite="${prefix}">
     <div class="ev-invite-mode">
-      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="all" ${everyone ? 'checked' : ''}> ${esc(allLabel)}</label>
-      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="some" ${everyone ? '' : 'checked'}> Choose divisions, subsystems, positions or people</label>
+      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="all" ${mode === 'all' ? 'checked' : ''}> ${esc(allLabel)}</label>
+      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="link" ${mode === 'link' ? 'checked' : ''}> Anyone on the team with the link</label>
+      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, positions or people</label>
     </div>
-    <div class="ev-invite-some" ${everyone ? 'hidden' : ''}>
+    ${linkHint(mode, inv)}
+    <div class="ev-invite-some" ${mode === 'some' ? '' : 'hidden'}>
       ${divs.length ? `<div class="field"><span class="label">Divisions and subsystems <span class="muted">(everyone in them)</span></span>
         <div class="ev-org">${divs.map((d) => `<div class="ev-org-div">${check(`${prefix}-division`, d.id, d.name, (inv.divisions || []).includes(d.id))}
           <div class="ev-org-subs">${b.subsystems.filter((s) => s.division_id === d.id && !s.archived_at).map((s) => check(`${prefix}-subsystem`, s.id, s.name, (inv.subsystems || []).includes(s.id))).join('')}</div></div>`).join('')}</div></div>`
@@ -31,13 +33,30 @@ export function bindInvite(root, prefix = 'inv') {
   const box = root.querySelector(`[data-invite="${prefix}"]`);
   if (!box) return;
   bindPeoplePicker(box);
-  box.querySelectorAll(`[name=${prefix}-mode]`).forEach((r) => r.addEventListener('change', () => {
-    box.querySelector('.ev-invite-some').hidden = box.querySelector(`[name=${prefix}-mode]:checked`).value === 'all';
-  }));
+  bindInviteMode(box, `${prefix}-mode`);
 }
+/** Show the picker only for "Choose…", and the link hint only for the link. */
+export function bindInviteMode(box, name) {
+  const sync = () => {
+    const mode = box.querySelector(`[name=${name}]:checked`)?.value;
+    box.querySelector('.ev-invite-some').hidden = mode !== 'some';
+    const hint = box.querySelector('[data-link-hint]');
+    if (hint) hint.hidden = mode !== 'link';
+  };
+  box.querySelectorAll(`[name=${name}]`).forEach((r) => r.addEventListener('change', sync));
+}
+/** 'all' | 'link' | 'some' for an invite. */
+export const inviteMode = (inv = {}) => (inv?.all ? 'all' : inv?.link ? 'link' : 'some');
+/** Under the choices: where the link is, and who has joined by it. */
+export const linkHint = (mode, inv = {}) => {
+  const n = (inv?.joined || []).length;
+  return `<p class="hint" data-link-hint ${mode === 'link' ? '' : 'hidden'}>Nobody is emailed. After saving, copy the link from the page and share it; whoever on the team opens it is in.${n ? ` ${n} ${n === 1 ? 'person has' : 'people have'} joined so far.` : ''}</p>`;
+};
 const picked = (root, name) => [...root.querySelectorAll(`[name="${name}"]:checked`)].map((i) => i.value);
 export function readInvite(root, prefix = 'inv') {
-  if (root.querySelector(`[name=${prefix}-mode]:checked`)?.value === 'all') return { all: true };
+  const mode = root.querySelector(`[name=${prefix}-mode]:checked`)?.value;
+  if (mode === 'all') return { all: true };
+  if (mode === 'link') return { link: true };
   return { divisions: picked(root, `${prefix}-division`), subsystems: picked(root, `${prefix}-subsystem`), roles: picked(root, `${prefix}-role`), people: picked(root, `${prefix}-person`) };
 }
 export const pickedPeople = picked;

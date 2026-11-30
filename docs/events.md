@@ -161,6 +161,18 @@ check-in screen, hand check-in, late, excused, walk-ins and the attendance list 
 page links back to its schedule; it's changed and cancelled from there. Stats count events only unless **Count** says
 Shifts or both.
 
+### Anyone with the link (076)
+
+Who's invited (an event) or asked (a poll or schedule) can be **Anyone on the team with the link** instead of naming
+divisions, subsystems, positions or people. Nobody is emailed. After saving, the organizers see an **Invite link**
+box on the page: **Copy link**, and **New link** (the old link stops working; people who already joined stay).
+Whoever on the team opens it (signing in first if needed) is added, and from then on it's as if they'd been invited:
+RSVP and check-in, answering the poll, the sign-up sheet. Guests (accounts not accepted yet) can't join. The link
+doesn't let anyone in to a cancelled or finished event, a closed poll, or a schedule that's a draft (until published)
+or closed. Switching the invite to something else turns the link off but keeps who joined ("N who joined by link").
+Making an event from a poll brings the people who joined the poll along. A shift poll has no link of its own: share
+the schedule's.
+
 ### Emails
 
 One kind, **Shifts and availability polls** (`event_schedule`): a poll or schedule that opens, a reminder a day
@@ -200,6 +212,11 @@ optionally runs them every 15 minutes from the database.
   Pure logic in [`slots.js`](../orders/js/events/slots.js) (grid, heatmap, best times, time zones) and
   [`shifts.js`](../orders/js/events/shifts.js) (coverage, repeats, eligibility, suggestions); pages
   [`poll.js`](../orders/js/views/events/poll.js) and [`schedule.js`](../orders/js/views/events/schedule.js).
+- **Invite links** (`076_invite_links.sql`): the invite JSON gains `"link": true` and `"joined": [ids]`. `joined` is
+  only ever set by the database (`ev_join_link`); saving keeps the stored list whatever the browser sends
+  (`evx_keep_joined`). The secret is in `ev_links` (one per event / poll / schedule, readable by nobody); organizers
+  get it from `ev_invite_link(kind, id, new)`. The link is `events/#/events/join/<secret>`
+  ([`linkbox.js`](../orders/js/views/events/linkbox.js)).
 
 ## Tests
 
@@ -217,6 +234,9 @@ optionally runs them every 15 minutes from the database.
 - [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs) also covers slots, best times, time zones, role
   fill, repeats, eligibility and suggestions; [`tests/e2e/scheduling.spec.mjs`](../tests/e2e/scheduling.spec.mjs)
   clicks through a poll (answered by dragging, made into an event) and a schedule (sign-up, swap, coverage).
+- [`tests/inviteLinks.test.mjs`](../tests/inviteLinks.test.mjs): invite links for events, polls and schedules (only
+  organizers get the link, guests can't join, the browser can't set who joined, new link, link off, closed / draft /
+  cancelled); [`tests/e2e/inviteLinks.spec.mjs`](../tests/e2e/inviteLinks.spec.mjs) clicks through one.
 
 ## Deploying
 
@@ -232,6 +252,7 @@ optionally runs them every 15 minutes from the database.
 No new secrets, buckets or GitHub settings. Scheduling (075) deploys the same way: the migration applies on merge
 and `send-notifications` redeploys (it gained `event_schedule`). Optionally run
 [`supabase/ops/cron_events.sql`](../supabase/ops/cron_events.sql) once so reminders go out on quiet days too.
+Invite links (076) apply on merge as well; nothing to run by hand.
 
 ## Rolling back
 

@@ -60,6 +60,7 @@ import { renderEventStats, renderPersonStats } from './views/events/stats.js';
 import { renderEventSetup } from './views/events/setup.js';
 import { renderPollForm, renderPoll } from './views/events/poll.js';
 import { renderScheduleForm, renderSchedule } from './views/events/schedule.js';
+import { renderJoin } from './views/events/linkbox.js';
 import { errorBox, esc } from './ui.js';
 import { api } from './api.js';
 import { needsText, rolesWith } from './messages.js';
@@ -208,6 +209,7 @@ const ROUTES = [
   { pattern: /^\/events\/e\/([^/]+)\/screen$/, nav: 'ev-all', view: renderCheckinScreen },
   { pattern: /^\/events\/e\/([^/]+)(?:\/(log))?$/, nav: 'ev-all', view: renderEvent },
   { pattern: /^\/events\/checkin\/([^/]+)$/, nav: 'ev-mine', view: renderCheckin },
+  { pattern: /^\/events\/join\/([^/]+)$/, nav: 'ev-mine', view: renderJoin },
   { pattern: /^\/events\/stats\/person\/([^/]+)$/, nav: 'ev-stats', view: renderPersonStats, perm: ['events.attendance'] },
   { pattern: /^\/events\/stats(?:\/(events|groups))?$/, nav: 'ev-stats', view: renderEventStats, perm: ['events.attendance'] },
   { pattern: /^\/events\/poll\/new$/, nav: 'ev-new', view: renderPollForm, perm: ['events.create'] },

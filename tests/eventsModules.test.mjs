@@ -46,6 +46,9 @@ test('who\'s invited, in words', () => {
   assert.equal(inviteText({ divisions: ['d1'] }, names), 'Electrical');
   assert.equal(inviteText({ divisions: ['d1'], subsystems: ['s1'], roles: ['ce'], people: ['p1', 'p2'] }, names), 'Electrical, Battery, Chief Engineers, Mia and Max');
   assert.equal(inviteText({ people: ['p1', 'p2', 'p3'] }, names), '3 people');
+  assert.equal(inviteText({ link: true }, names), 'Anyone on the team with the link');
+  assert.equal(inviteText({ link: true, joined: ['p1', 'p2'] }, names), 'Anyone on the team with the link (2 joined)');
+  assert.equal(inviteText({ divisions: ['d1'], joined: ['p1'] }, names), 'Electrical and 1 who joined by link');
 });
 
 test('standing: came, late, excused (also "can\'t make it", unless turned off), missed, still invited', () => {

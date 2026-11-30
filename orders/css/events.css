@@ -299,3 +299,15 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
   .ev-slot { height: 22px; }
   .new-menu-pop { right: -8px; min-width: 240px; }
 }
+
+/* ---- 076: invite links ---- */
+.ev-link-box { display: flex; flex-direction: column; gap: 8px; }
+.ev-link-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ev-link-head h2 { margin: 0; font-size: 16px; }
+.ev-link-row { display: flex; gap: 8px; align-items: center; }
+.ev-link-url { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; color: var(--muted); }
+.ev-link-box .hint { margin: 0; }
+@media (max-width: 560px) {
+  .ev-link-row { flex-wrap: wrap; }
+  .ev-link-url { flex-basis: 100%; }
+}

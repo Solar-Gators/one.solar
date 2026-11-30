@@ -20,6 +20,7 @@ import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, ev
 import { inviteFields, bindInvite, readInvite, pickedPeople, rolesEditor, bindRoles, readRoles } from './pickers.js';
 import { peoplePicker, bindPeoplePicker, questionsEditor, bindQuestions, readQuestions } from './form.js';
 import { askAvailability, pollOpen } from './poll.js';
+import { linkBox, bindLinkBox } from './linkbox.js';
 
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
 const isoToday = () => new Date().toISOString().slice(0, 10);
@@ -32,6 +33,7 @@ const LOG_WORDS = {
   cancelled_own: 'cancelled their shift:', removed: 'took off', assigned: 'assigned', suggested: 'added suggestions', proposals_published: 'sent out the suggestions',
   confirmed: 'confirmed:', declined: 'said they can\'t make it:', signup_approved: 'approved the sign-up of', signup_declined: 'turned down the sign-up of',
   moved: 'moved', waitlist_promoted: 'gave a waitlist place to', swap_offered: 'offered their shift', swap_taken: 'took a shift:', swap_declined: 'turned down a swap:',
+  joined_link: 'joined by the invite link', link_reset: 'made a new invite link',
   poll_created: 'asked for availability', poll_closed: 'closed the availability poll', poll_reopened: 'reopened the availability poll', poll_edited: 'changed the availability poll',
 };
 
@@ -355,6 +357,7 @@ export async function renderSchedule(el, ctx) {
   const tabs = runs ? [['coverage', 'Coverage'], ['sheet', 'Sign-up sheet'], ['people', 'People'], ['log', 'Log']] : [];
   el.innerHTML = `${takeFlash()}${header(esc(s.title), `${categoryChip(b, s.category_id)} ${stateChip} <span>${esc(MODE_WORDS[s.mode])}${s.signup_closes_at ? ` · sign-up closes ${esc(fmtDateTime(s.signup_closes_at))}` : ''} · organized by ${esc(personName(b, s.host_id))}</span>`, actions)}
     ${s.status === 'draft' && runs && !s.is_template ? '<div class="alert alert-info" role="status">A draft: only organizers can see it. Add the shifts, then <strong>Publish</strong> so the people asked can see them.</div>' : ''}
+    ${runs && s.invite?.link && !s.is_template && s.status !== 'closed' ? linkBox('schedule', id, s.status === 'draft' ? 'The link works once the schedule is published.' : '') : ''}
     ${s.notes ? `<section class="card ev-notes-card"><p>${esc(s.notes)}</p></section>` : ''}
     ${tabs.length ? `<nav class="page-tabs" aria-label="This schedule">${tabs.map(([k, l]) => `<a href="${scheduleHref(id, k === 'coverage' ? '' : k)}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</nav>` : ''}
     <div data-body></div>`;
@@ -363,7 +366,10 @@ export async function renderSchedule(el, ctx) {
   else if (tab === 'log' && runs) await logTab(body, data);
   else if (tab === 'coverage' && runs) coverageTab(body, data, ctx);
   else sheetTab(body, data, ctx);
-  if (runs) bindTop(el, data, ctx);
+  if (runs) {
+    bindTop(el, data, ctx);
+    bindLinkBox(el);
+  }
 }
 
 function bindTop(el, { s }, ctx) {
