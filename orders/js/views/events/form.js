@@ -8,6 +8,7 @@ import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, invalidate, toast, attempt } from './kit.js';
+import { inviteMode, linkHint, bindInviteMode } from './pickers.js';
 
 const TYPES = [['text', 'Text'], ['check', 'Yes / no (tick box)'], ['select', 'Pick one'], ['number', 'Number']];
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
@@ -92,10 +93,13 @@ export async function renderEventForm(el, ctx) {
   const week = (iso) => (iso ? new Date(new Date(iso).getTime() + 7 * 864e5).toISOString() : '');
   const e = source ? { ...source, ...(copyOf ? { title: source.title, starts_at: week(source.starts_at), ends_at: week(source.ends_at), host_id: auth.user?.id, cohosts: source.cohosts } : {}) }
     : { title: '', invite: { all: true }, ask_rsvp: true, allow_walkins: true, questions: [], host_id: auth.user?.id, cohosts: [] };
-  if (poll) Object.assign(e, { title: poll.title, notes: poll.notes || '', invite: poll.invite || { all: true }, cohosts: poll.cohosts || [],
+  // People who joined the poll by its link come along to the event (as named people).
+  const carried = poll?.invite?.joined || [];
+  if (poll) Object.assign(e, { title: poll.title, notes: poll.notes || '',
+    invite: poll.invite ? { ...poll.invite, joined: undefined, people: [...new Set([...(poll.invite.people || []), ...carried])] } : { all: true }, cohosts: poll.cohosts || [],
     starts_at: ctx.params.query.get('start') || '', ends_at: ctx.params.query.get('end') || '' });
   const inv = e.invite || {};
-  const everyone = !!inv.all;
+  const mode = inviteMode(inv);
   const cats = b.categories.filter((c) => !c.archived_at || c.id === e.category_id);
   const divs = b.divisions.filter((d) => !d.archived_at);
 
@@ -115,10 +119,12 @@ export async function renderEventForm(el, ctx) {
 
       <fieldset><legend>Who's invited</legend>
         <div class="ev-invite-mode">
-          <label class="pm-check"><input type="radio" name="mode" value="all" ${everyone ? 'checked' : ''}> Everyone on the team</label>
-          <label class="pm-check"><input type="radio" name="mode" value="some" ${everyone ? '' : 'checked'}> Choose divisions, subsystems, positions or people</label>
+          <label class="pm-check"><input type="radio" name="mode" value="all" ${mode === 'all' ? 'checked' : ''}> Everyone on the team</label>
+          <label class="pm-check"><input type="radio" name="mode" value="link" ${mode === 'link' ? 'checked' : ''}> Anyone on the team with the link</label>
+          <label class="pm-check"><input type="radio" name="mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, positions or people</label>
         </div>
-        <div class="ev-invite-some" ${everyone ? 'hidden' : ''}>
+        ${linkHint(mode, inv)}
+        <div class="ev-invite-some" ${mode === 'some' ? '' : 'hidden'}>
           ${divs.length ? `<div class="field"><span class="label">Divisions and subsystems <span class="muted">(everyone in them)</span></span>
             <div class="ev-org">${divs.map((d) => `<div class="ev-org-div">${check('division', d.id, d.name, (inv.divisions || []).includes(d.id))}
               <div class="ev-org-subs">${b.subsystems.filter((s) => s.division_id === d.id && !s.archived_at).map((s) => check('subsystem', s.id, s.name, (inv.subsystems || []).includes(s.id))).join('')}</div></div>`).join('')}</div></div>`
@@ -163,7 +169,7 @@ export async function renderEventForm(el, ctx) {
   bindQuestions(form, () => (dirty = true));
   form.addEventListener('input', () => (dirty = true));
   form.addEventListener('change', () => (dirty = true));
-  form.querySelectorAll('[name=mode]').forEach((r) => r.addEventListener('change', () => (form.querySelector('.ev-invite-some').hidden = form.elements.mode.value === 'all')));
+  bindInviteMode(form, 'mode');
   form.querySelector('#ev-tpl')?.addEventListener('change', (x) => {
     const t = templates.find((y) => y.id === x.target.value);
     if (!t) return;
@@ -186,7 +192,7 @@ export async function renderEventForm(el, ctx) {
     const err = form.querySelector('.pm-dialog-error');
     if (!form.checkValidity()) return form.reportValidity();
     const f = form.elements;
-    const invite = f.mode.value === 'all' ? { all: true } : { divisions: picked('division'), subsystems: picked('subsystem'), roles: picked('role'), people: picked('person') };
+    const invite = f.mode.value === 'all' ? { all: true } : f.mode.value === 'link' ? { link: true, ...(carried.length ? { people: carried } : {}) } : { divisions: picked('division'), subsystems: picked('subsystem'), roles: picked('role'), people: picked('person') };
     if (f.ends.value && f.ends.value < f.starts.value) {
       err.innerHTML = errorBox(new Error('The end is before the start.'));
       return;

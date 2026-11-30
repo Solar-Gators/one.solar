@@ -12,6 +12,7 @@ import { eventStats, pct } from '../../events/stats.js';
 import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
   placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
+import { linkBox, bindLinkBox } from './linkbox.js';
 import { projectsCard } from '../../related.js';
 
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
@@ -23,7 +24,7 @@ const BASE_COLUMNS = [
 const DEFAULT_COLUMNS = ['name', 'place', 'status', 'rsvp', 'time'];
 const FILTERS = [['all', 'Everyone'], ['here', 'Came'], ['late', 'Late'], ['not', 'Not here'], ['excused', 'Excused'], ['walkin', 'Walk-ins']];
 const LOG_WORDS = {
-  created: 'created the event', edited: 'edited the event', cancelled: 'cancelled the event', uncancelled: 'brought the event back',
+  created: 'created the event', edited: 'edited the event', joined_link: 'joined by the invite link', link_reset: 'made a new invite link', cancelled: 'cancelled the event', uncancelled: 'brought the event back',
   checkin_opened: 'opened check-in', checkin_closed: 'closed check-in', checked_in: 'checked in', check_in_undone: 'undid the check-in of',
   check_in_restored: 'put back the check-in of', excused: 'excused', unexcused: 'took back the excuse of', marked_late: 'marked late:', marked_on_time: 'marked on time:',
 };
@@ -78,11 +79,13 @@ export async function renderEvent(el, ctx) {
       ${e.notes ? `<div class="ev-notes">${renderRichText(e.notes)}</div>` : ''}
       ${myBlock}
     </section>
+    ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
     <div data-projects-card></div>
     ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
       <div data-lead></div>` : ''}`;
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
+  bindLinkBox(el);
   projectsCard(el.querySelector('[data-projects-card]'), 'event', e.id);   // V2
   if (host) bindHostActions(el, e, ctx);
   if (!lead) return;

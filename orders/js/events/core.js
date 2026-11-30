@@ -56,6 +56,7 @@ export const fromLocalInput = (v) => (v ? new Date(v).toISOString() : '');
  */
 export function inviteText(invite = {}, names = {}) {
   if (!invite || invite.all) return 'Everyone on the team';
+  const joined = (invite.joined || []).length;
   const look = (map, id) => (map instanceof Map ? map.get(id) : map?.[id]) || '';
   const parts = [
     ...(invite.divisions || []).map((id) => look(names.division, id) || 'a division'),
@@ -65,6 +66,8 @@ export function inviteText(invite = {}, names = {}) {
   const people = invite.people || [];
   if (people.length && people.length <= 2) parts.push(...people.map((id) => look(names.person, id) || 'someone'));
   else if (people.length) parts.push(`${people.length} people`);
+  if (invite.link) parts.unshift(`Anyone on the team with the link${joined ? ` (${joined} joined)` : ''}`);
+  else if (joined) parts.push(`${joined} who joined by link`);
   if (!parts.length) return 'Nobody yet';
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }

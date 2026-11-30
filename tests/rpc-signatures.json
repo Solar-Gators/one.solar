@@ -234,9 +234,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_invite_link": {
+  "args": "p_kind text, p_id uuid, p_new boolean",
+  "returns": "text",
+  "anon": false
+ },
  "ev_invite_people": {
   "args": "p_invite jsonb",
   "returns": "SETOF uuid",
+  "anon": false
+ },
+ "ev_join_link": {
+  "args": "p_token text",
+  "returns": "jsonb",
   "anon": false
  },
  "ev_move_commitment": {

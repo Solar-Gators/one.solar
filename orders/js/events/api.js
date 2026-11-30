@@ -94,6 +94,9 @@ export const ev = {
   savePoll: (id, p) => call('ev_save_poll', { p_id: id, p }),
   setPollOpen: (id, open) => call('ev_set_poll_open', { p_poll: id, p_open: open }),
   removePoll: (id) => call('ev_delete_poll', { p_poll: id }),
+  // invite links (076): kind 'event' | 'poll' | 'schedule'
+  inviteLink: (kind, id, fresh = false) => call('ev_invite_link', { p_kind: kind, p_id: id, p_new: fresh }),
+  joinLink: (token) => call('ev_join_link', { p_token: token }),
   saveAvailability: (id, marks, note = '') => call('ev_save_availability', { p_poll: id, p_marks: marks, p_note: note }),
   decidePoll: (id, eventId) => call('ev_decide_poll', { p_poll: id, p_event: eventId }),
   // schedules and shifts
