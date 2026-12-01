@@ -167,8 +167,8 @@ export async function renderEventsHome(el, ctx) {
     <section class="card"><div class="card-head"><h2>My attendance</h2>
       ${thisSem.length ? `<p class="ev-summary" data-my-summary>${sem}: you came to <strong>${came}</strong> of ${thisSem.length - count('excused')} events${count('excused') ? ` (excused from ${count('excused')})` : ''}${count('late') ? `, ${count('late')} late` : ''}.</p>` : ''}
       ${pastShifts.length ? `<p class="ev-summary muted">Shifts this semester: checked in to ${shiftsCame} of ${pastShifts.length}.</p>` : ''}</div>
-      ${past.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Date</th><th>Event</th><th>Category</th><th>You</th></tr></thead><tbody>
-        ${past.map((e) => `<tr><td data-label="Date">${esc(new Date(e.starts_at).toLocaleDateString())}</td><td data-label="Event"><a href="${eventHref(e.id)}">${esc(e.title)}</a></td>
+      ${past.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Date</th><th>Event</th><th>Category</th><th>You</th></tr></thead><tbody>
+        ${past.map((e) => `<tr><td data-label="Date">${esc(new Date(e.starts_at).toLocaleDateString())}</td><td data-label="Event" class="cell-primary"><a href="${eventHref(e.id)}">${esc(e.title)}</a></td>
           <td data-label="Category">${categoryChip(b, e.category_id)}</td><td data-label="You">${standingChip(standing(e, recOf(e))) || '<span class="muted">—</span>'}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="empty">No past events yet.</p>'}</section>`;
 

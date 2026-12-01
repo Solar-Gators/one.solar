@@ -18,7 +18,8 @@ import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, eventHref, pollHref, personName, placeOf, attempt, toast, formDialog,
   tone, dayText, spanText, dayKey, categoryChip, remember } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople, rolesEditor, bindRoles, readRoles } from './pickers.js';
-import { peoplePicker, bindPeoplePicker, questionsEditor, bindQuestions, readQuestions } from './form.js';
+import { questionsEditor, bindQuestions, readQuestions } from './form.js';
+import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { askAvailability, pollOpen } from './poll.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 
@@ -94,8 +95,8 @@ export async function renderScheduleForm(el, ctx) {
         </div>
       </fieldset>
       <fieldset><legend>Organizers</legend><div class="form-grid">
-        <div class="field span-2"><label for="sc-host">Organizer</label><select id="sc-host" name="host">${b.people.map((p) => opt(p.id, p.full_name || p.email, p.id === s.host_id)).join('')}</select></div>
-        <div class="field span-4"><span class="label">Co-organizers <span class="muted">(they run it too, and every shift's check-in)</span></span>${peoplePicker(b, 'cohost', s.cohosts || [], { label: 'Find a co-organizer' })}</div>
+        <div class="field span-2"><label for="sc-host">Organizer</label>${personSelect(b, 'host', s.host_id, { id: 'sc-host', placeholder: 'Pick the organizer' })}</div>
+        <div class="field span-4"><span class="label">Co-organizers <span class="muted">(they run it too, and every shift's check-in)</span></span>${peoplePicker(b, 'cohost', s.cohosts || [], { label: 'Add a co-organizer' })}</div>
       </div></fieldset>
       <fieldset><legend>Sign-in questions <span class="muted">(asked at each shift's check-in)</span></legend>${questionsEditor(s.questions || [])}</fieldset>
       <div class="form-actions">
@@ -105,8 +106,9 @@ export async function renderScheduleForm(el, ctx) {
     </form>`;
 
   const form = el.querySelector('form');
-  bindInvite(form);
-  bindPeoplePicker(form);
+  bindInvite(form, 'inv', b);
+  bindPeoplePicker(form, b);
+  bindPersonSelects(form, b);
   bindQuestions(form);
   let dirty = false;
   guardLeaving(el, () => dirty);
@@ -175,7 +177,7 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
       <div class="row-fields"><label><span data-from-label>${r.freq === 'once' ? 'Day' : 'From'}</span> <input type="date" name="from" required value="${esc(r.from || isoToday())}"></label>
         <label data-until ${r.freq === 'once' ? 'hidden' : ''}>until <input type="date" name="until" value="${esc(r.until || '')}"></label></div>
       <div class="row-fields"><label>Starts <select name="start">${timeOptions(startMin)}</select></label>
-        <label>for <select name="length">${LENGTHS.map((m) => opt(m, lenWords(m), m === (r.length_min || 180))).join('')}</select></label>
+        <label>for <select name="shift_length">${LENGTHS.map((m) => opt(m, lenWords(m), m === (r.length_min || 180))).join('')}</select></label>
         <label>split into <select name="split">${opt('', 'one shift', !r.split_min)}${[60, 90, 120, 180, 240].map((m) => opt(m, `${lenWords(m)} shifts`, m === r.split_min)).join('')}</select></label></div>
       <p class="hint">Times are Eastern (the team's time); 6 pm stays 6 pm when the clocks change.</p>
       <div class="form-grid"><div class="field span-2"><label for="sr-label">Label <span class="muted">(optional)</span></label><input id="sr-label" name="label" maxlength="80" value="${esc(series?.label || '')}" placeholder="e.g. Layup"></div>
@@ -193,7 +195,7 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
         freq, every: Number(f.elements.every.value), days: [...f.querySelectorAll('[name=day]:checked')].map((x) => Number(x.value)),
         from: f.elements.from.value, until: freq === 'once' ? f.elements.from.value : f.elements.until.value,
         start: `${String(Math.floor(f.elements.start.value / 60)).padStart(2, '0')}:${String(f.elements.start.value % 60).padStart(2, '0')}`,
-        length_min: Number(f.elements.length.value), split_min: f.elements.split.value ? Number(f.elements.split.value) : null,
+        length_min: Number(f.elements.shift_length.value), split_min: f.elements.split.value ? Number(f.elements.split.value) : null,
       });
       const preview = () => {
         const rule = read();
@@ -652,9 +654,9 @@ function sheetTab(box, data, ctx) {
           }).join('')}
           ${mineHere ? `<div class="ev-sheet-mine">${tone(STATUS_TONES[mineHere.status], `You: ${STATUS_WORDS[mineHere.status]}${mineHere.status === 'waitlisted' ? ` #${mineHere.waitlist_pos}` : ''}`)} ${myRole ? `<span class="muted small">${esc(myRole.name)}</span>` : ''}
             ${mineHere.status === 'pending' ? `<button type="button" class="btn btn-sm btn-primary" data-confirm="${esc(mineHere.id)}">Confirm</button><button type="button" class="btn btn-sm" data-cant="${esc(mineHere.id)}">Can't</button>` : ''}
-            ${['confirmed', 'requested', 'waitlisted'].includes(mineHere.status) ? `<button type="button" class="btn btn-sm btn-ghost" data-cancel-mine="${esc(mineHere.id)}">${mineHere.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel'}</button>` : ''}
-            ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<span class="muted small">Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}</span> <button type="button" class="btn btn-sm btn-ghost" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>`
-              : `<button type="button" class="btn btn-sm btn-ghost" data-give="${esc(mineHere.id)}">Give it to someone</button>`) : ''}</div>` : ''}
+            ${['confirmed', 'requested', 'waitlisted'].includes(mineHere.status) ? `<button type="button" class="btn btn-sm" data-cancel-mine="${esc(mineHere.id)}">${mineHere.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel'}</button>` : ''}
+            ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<span class="muted small">Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}</span> <button type="button" class="btn btn-sm" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>`
+              : `<button type="button" class="btn btn-sm" data-give="${esc(mineHere.id)}">Give it to someone</button>`) : ''}</div>` : ''}
         </article>`;
       }).join('')}</div>`).join('') : '<p class="empty">No shifts here.</p>'}
     </section>`;
@@ -709,11 +711,11 @@ function peopleTab(box, data) {
   load.sort((a, z) => a.shifts - z.shifts || personName(b, a.user_id).localeCompare(personName(b, z.user_id)));
   const totalH = load.reduce((t, x) => t + x.hours, 0);
   box.innerHTML = `<section class="card"><p class="hint">${asked.length} people asked · ${Math.round(totalH * 10) / 10} hours given out${s.per_member_min ? ` · asked for at least ${s.per_member_min} shift${s.per_member_min === 1 ? '' : 's'} each` : ''}. Fewest shifts first.</p>
-    <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Name</th><th>Division / subsystem</th><th class="num">Shifts</th><th class="num">Hours</th><th class="num">To confirm</th>${data.poll ? '<th>Availability</th>' : ''}<th></th></tr></thead>
-    <tbody>${load.map((x) => `<tr><td data-label="Name">${esc(personName(b, x.user_id))}</td><td data-label="Division / subsystem">${esc(placeOf(b, x.user_id))}</td>
+    <div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Name</th><th>Division / subsystem</th><th class="num">Shifts</th><th class="num">Hours</th><th class="num">To confirm</th>${data.poll ? '<th>Availability</th>' : ''}<th></th></tr></thead>
+    <tbody>${load.map((x) => `<tr><td data-label="Name" class="cell-primary">${esc(personName(b, x.user_id))}</td><td data-label="Division / subsystem">${esc(placeOf(b, x.user_id))}</td>
       <td data-label="Shifts" class="num">${x.shifts}</td><td data-label="Hours" class="num">${x.hours}</td><td data-label="To confirm" class="num">${x.pending || ''}</td>
       ${data.poll ? `<td data-label="Availability">${answered.has(x.user_id) ? tone('green', 'Answered') : tone('gray', 'Not yet')}</td>` : ''}
-      <td>${x.under ? tone('amber', 'Below the minimum') : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+      <td data-label="">${x.under ? tone('amber', 'Below the minimum') : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
   void hoursOf;
 }
 

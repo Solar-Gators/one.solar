@@ -3,7 +3,7 @@
  * everyone / divisions / subsystems / positions / people picker), and a shift's roles (name, how many, who may take it).
  */
 import { esc } from '../../ui.js';
-import { peoplePicker, bindPeoplePicker } from './form.js';
+import { peoplePicker, bindPeoplePicker } from './people.js';
 
 const check = (name, v, label, on) => `<label class="pm-check"><input type="checkbox" name="${name}" value="${esc(v)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
@@ -29,10 +29,10 @@ export function inviteFields(b, invite = { all: true }, { prefix = 'inv', allLab
       <div class="field"><span class="label">People</span>${peoplePicker(b, `${prefix}-person`, inv.people || [])}</div>
     </div></div>`;
 }
-export function bindInvite(root, prefix = 'inv') {
+export function bindInvite(root, prefix = 'inv', b = null) {
   const box = root.querySelector(`[data-invite="${prefix}"]`);
   if (!box) return;
-  bindPeoplePicker(box);
+  bindPeoplePicker(box, b);
   bindInviteMode(box, `${prefix}-mode`);
 }
 /** Show the picker only for "Choose…", and the link hint only for the link. */

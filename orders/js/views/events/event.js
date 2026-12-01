@@ -13,6 +13,7 @@ import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, c
   placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { personSelect, bindPersonSelects } from './people.js';
 import { projectsCard } from '../../related.js';
 
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
@@ -176,8 +177,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       ${tile(pct(s.turnout), 'turnout')}</section>
     ${host && !e.cancelled_at ? `<section class="card ev-add"><form class="ev-add-form" data-add>
       <label for="ev-add-person">Check someone in by hand</label>
-      <select id="ev-add-person" name="person"><option value="">Pick someone…</option>${b.people.filter((x) => !attOf.has(x.id))
-        .map((x) => `<option value="${esc(x.id)}">${esc(x.full_name || x.email)}${invOf.has(x.id) ? '' : ' (not invited)'}</option>`).join('')}</select>
+      ${personSelect(b, 'person', '', { id: 'ev-add-person', placeholder: 'Pick someone', people: b.people.filter((x) => !attOf.has(x.id)) })}
       <button type="submit" class="btn">Check in</button></form></section>` : ''}
     <section class="card">
       <div class="ev-list-bar">
@@ -215,12 +215,12 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
   const draw = () => {
     const list = shown();
     const c = cols();
-    box.querySelector('[data-table]').innerHTML = list.length ? `<div class="table-wrap"><table class="table ev-table" data-fit><thead><tr>
+    box.querySelector('[data-table]').innerHTML = list.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable" data-fit><thead><tr>
       ${c.map(([k, l]) => `<th aria-sort="${state.sort === k ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="ev-sort" data-sort="${esc(k)}">${esc(l)}${state.sort === k ? (state.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}
       ${acts ? '<th><span class="visually-hidden">Actions</span></th>' : ''}</tr></thead><tbody>
-      ${list.map((r) => `<tr data-row="${esc(r.uid)}">${c.map(([k, l]) => `<td data-label="${esc(l)}">${k === 'status' ? standingChip(r.st) || '<span class="muted">—</span>'
+      ${list.map((r) => `<tr data-row="${esc(r.uid)}">${c.map(([k, l]) => `<td data-label="${esc(l)}"${k === 'name' ? ' class="cell-primary"' : ''}>${k === 'status' ? standingChip(r.st) || '<span class="muted">—</span>'
         : k === 'name' && seesAll() ? `<a href="#/events/stats/person/${esc(r.uid)}" class="ev-person">${esc(r.value.name)}</a>` : esc(r.value[k] || '')}</td>`).join('')}
-        ${acts ? `<td class="ev-row-actions">${rowActions(e, r, host)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        ${acts ? `<td class="ev-row-actions" data-label="">${rowActions(e, r, host)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       <p class="muted small" data-count>${list.length} of ${rows.length}</p>`
       : `<p class="empty">${rows.length ? 'Nobody matches.' : 'Nobody is invited yet.'}</p>`;
   };
@@ -295,6 +295,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     const [head, ...body] = table();
     return downloadXlsx(`${name}.xlsx`, e.title, head, body);
   }));
+  bindPersonSelects(box, b, { people: b.people.filter((x) => !attOf.has(x.id)), hint: (x) => (invOf.has(x.id) ? '' : 'not invited') });
   box.querySelector('[data-add]')?.addEventListener('submit', async (x) => {
     x.preventDefault();
     const uid = x.target.elements.person.value;

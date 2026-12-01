@@ -42,12 +42,12 @@ export async function renderEventList(el, ctx) {
     });
     setListCount(el, list.length, events.length, 'events');
     list.sort((a, z) => (state.when === 'upcoming' ? (a.starts_at < z.starts_at ? -1 : 1) : (a.starts_at < z.starts_at ? 1 : -1)));
-    el.querySelector('[data-list]').innerHTML = list.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr>
+    el.querySelector('[data-list]').innerHTML = list.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr>
       <th>When</th><th>Event</th><th>Category</th><th>Host</th><th class="num">Invited</th><th class="num">Came</th><th class="num">Turnout</th><th>Status</th></tr></thead><tbody>
       ${list.map((e) => {
         const s = eventStats(data, e);
         return `<tr data-href="${eventHref(e.id)}"><td data-label="When">${esc(whenText(e, { year: true }))}</td>
-          <td data-label="Event"><a href="${eventHref(e.id)}">${esc(e.title)}</a>${e.location ? `<div class="muted small">${esc(e.location)}</div>` : ''}</td>
+          <td data-label="Event" class="cell-primary"><a href="${eventHref(e.id)}">${esc(e.title)}</a>${e.location ? `<div class="muted small">${esc(e.location)}</div>` : ''}</td>
           <td data-label="Category">${categoryChip(b, e.category_id)}</td><td data-label="Host">${esc(e.host_id ? personName(b, e.host_id) : '')}</td>
           <td data-label="Invited" class="num">${s.invited}</td><td data-label="Came" class="num">${s.came}</td>
           <td data-label="Turnout" class="num">${phase(e) === 'upcoming' ? '<span class="muted">—</span>' : pct(s.turnout)}</td><td data-label="Status">${phaseChip(e)}</td></tr>`;
@@ -83,10 +83,10 @@ async function renderOthers(el, tab) {
   const chip = ([t, l]) => `<span class="chip-tone tone-${t}">${esc(l)}</span>`;
   el.innerHTML = `${takeFlash()}${header(tab === 'polls' ? 'Find a time' : 'Shift schedules', tab === 'polls' ? 'Polls asking people when they\'re free.' : 'Shifts people sign up for or are given.')}
     ${tabsNav(tab)}
-    <section class="card">${list.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>${tab === 'polls' ? 'Poll' : 'Schedule'}</th><th>Organizer</th><th>Made</th><th>Status</th></tr></thead><tbody>
+    <section class="card">${list.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>${tab === 'polls' ? 'Poll' : 'Schedule'}</th><th>Organizer</th><th>Made</th><th>Status</th></tr></thead><tbody>
       ${list.map((x) => {
         const href = tab === 'polls' ? `#/events/poll/${encodeURIComponent(x.id)}` : `#/events/s/${encodeURIComponent(x.id)}`;
-        return `<tr data-href="${href}"><td data-label="${tab === 'polls' ? 'Poll' : 'Schedule'}"><a href="${href}">${esc(x.title)}</a></td><td data-label="Organizer">${esc(x.host_id ? personName(b, x.host_id) : '')}</td>
+        return `<tr data-href="${href}"><td data-label="${tab === 'polls' ? 'Poll' : 'Schedule'}" class="cell-primary"><a href="${href}">${esc(x.title)}</a></td><td data-label="Organizer">${esc(x.host_id ? personName(b, x.host_id) : '')}</td>
           <td data-label="Made">${esc(new Date(x.created_at).toLocaleDateString())}</td><td data-label="Status">${chip(tab === 'polls' ? pollState(x) : schState(x))}</td></tr>`;
       }).join('')}</tbody></table></div>` : `<p class="empty">${tab === 'polls' ? 'No polls yet. Make one with + New → Find a time.' : 'No shift schedules yet. Make one with + New → Shift schedule.'}</p>`}</section>`;
   el.addEventListener('click', (x) => {

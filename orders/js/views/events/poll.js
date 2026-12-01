@@ -17,7 +17,7 @@ import { loadBase, needsDatabase, header, mayCreate, organizes, pollHref, schedu
   toast, formDialog, tone, dayText, spanText } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople } from './pickers.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
-import { peoplePicker, bindPeoplePicker } from './form.js';
+import { peoplePicker, bindPeoplePicker } from './people.js';
 
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
 const isoToday = () => new Date().toISOString().slice(0, 10);
@@ -113,12 +113,12 @@ export async function renderPollForm(el, ctx) {
       </div>
       <fieldset><legend>Who's asked</legend>${inviteFields(b, p.invite)}</fieldset>
       <fieldset><legend>Must attend <span class="muted">(optional)</span></legend>
-        <p class="hint">A time one of them can't make is never ranked above one they can.</p>${peoplePicker(b, 'required', p.required, { label: 'Find someone who must attend' })}</fieldset>
+        <p class="hint">A time one of them can't make is never ranked above one they can.</p>${peoplePicker(b, 'required', p.required, { label: 'Add someone who must attend' })}</fieldset>
       <fieldset><legend>Options</legend>
-        <label class="pm-check"><input type="checkbox" name="allow_maybe" ${p.allow_maybe ? 'checked' : ''}> Let people mark times as <em>maybe</em> (if needed)</label>
-        <label class="pm-check"><input type="checkbox" name="names_visible" ${p.names_visible ? 'checked' : ''}> Show everyone's names to the people asked <span class="muted">(otherwise they only see how many are free)</span></label>
+        <label class="pm-check"><input type="checkbox" name="allow_maybe" ${p.allow_maybe ? 'checked' : ''}> <span>Let people mark times as <em>maybe</em> (if needed)</span></label>
+        <label class="pm-check"><input type="checkbox" name="names_visible" ${p.names_visible ? 'checked' : ''}> <span>Show everyone's names to the people asked <span class="muted">(otherwise they only see how many are free)</span></span></label>
         <label class="pm-check"><input type="checkbox" name="notify" ${editing ? '' : 'checked'}> Email the people asked${editing ? ' (only those newly asked)' : ''}</label>
-        <div class="field"><span class="label">Co-organizers <span class="muted">(they can see names, edit and decide too)</span></span>${peoplePicker(b, 'cohost', p.cohosts || [], { label: 'Find a co-organizer' })}</div>
+        <div class="field"><span class="label">Co-organizers <span class="muted">(they can see names, edit and decide too)</span></span>${peoplePicker(b, 'cohost', p.cohosts || [], { label: 'Add a co-organizer' })}</div>
       </fieldset>
       <div class="form-actions">
         <a class="btn btn-ghost" href="${editing ? pollHref(editing) : '#/events'}">Cancel</a>
@@ -127,8 +127,8 @@ export async function renderPollForm(el, ctx) {
     </form>`;
 
   const form = el.querySelector('form');
-  bindInvite(form);
-  bindPeoplePicker(form);
+  bindInvite(form, 'inv', b);
+  bindPeoplePicker(form, b);
   let dirty = false;
   guardLeaving(el, () => dirty);
   form.addEventListener('input', () => (dirty = true));

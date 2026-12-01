@@ -136,6 +136,8 @@ body:not(.ready) main { visibility: hidden; }
 
 /* ---- "Waiting on you" (067): one list of what needs you, from every app ---- */
 .inbox { margin: 0 0 22px; padding: 14px 16px 10px; }
+/* Below the apps (home screen order): space them off the last card. */
+#more ~ .inbox, #more ~ .waiting, #more ~ #waiting-done { margin-top: 22px; }
 .inbox-head h2 { margin: 0 0 8px; font-size: var(--fs-md, 15px); display: flex; align-items: center; gap: 8px; }
 .inbox-n { min-width: 20px; padding: 1px 7px; border-radius: var(--r-pill, 999px); background: var(--orange); color: #fff; font-size: var(--fs-xs, 11px); font-weight: 700; text-align: center; }
 .inbox-list { list-style: none; margin: 0; padding: 0; }

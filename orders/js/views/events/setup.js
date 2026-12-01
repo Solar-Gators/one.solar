@@ -55,7 +55,7 @@ export async function renderEventSetup(el, ctx) {
     title: l ? `Edit ${esc(l.name)}` : 'New list', wide: true,
     body: `<div class="field"><label for="list-name">Name</label><input id="list-name" name="name" maxlength="60" required value="${esc(l?.name || '')}" placeholder="e.g. Trained machinists"></div>
       <div class="field"><span class="label">People</span>${peoplePicker(b, 'member', l ? membersOf(l.id) : [])}</div>`,
-    onOpen: (f) => bindPeoplePicker(f),
+    onOpen: (f) => bindPeoplePicker(f, b),
     onSubmit: (f) => ev.saveList(l?.id || null, { name: f.elements.name.value.trim(), members: [...f.querySelectorAll('[name=member]:checked')].map((i) => i.value) }),
   });
   const done = () => (invalidate(), ctx.rerender());

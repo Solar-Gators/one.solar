@@ -91,9 +91,9 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
   Object.assign(box.dataset, { sortKey: sortCol.key, sortDir: dir });   // what's shown, so a click flips it
   box.innerHTML =`<div class="ev-table-tools"><span class="muted small">${rows.length} ${rows.length === 1 ? 'row' : 'rows'}</span>
       <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button></div>
-    ${rows.length ? `<div class="table-wrap"><table class="table ev-table" data-fit><thead><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${c === sortCol ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+    ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable ev-stats-table" data-fit><thead><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${c === sortCol ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
       <button type="button" class="ev-sort" data-sort="${esc(c.key)}">${esc(c.label)}${c === sortCol ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
-      <tbody>${sorted.map((r) => `<tr ${onRow ? `data-href="${esc(onRow(r))}"` : ''}>${cols.map((c) => `<td data-label="${esc(c.label)}" class="${c.num ? 'num' : ''}">${c.html ? c.html(r) : esc(c.value(r) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      <tbody>${sorted.map((r) => `<tr ${onRow ? `data-href="${esc(onRow(r))}"` : ''}>${cols.map((c, i) => `<td data-label="${esc(c.label)}" class="${c.num ? 'num' : ''}${i ? '' : ' cell-primary'}">${c.html ? c.html(r) : esc(c.value(r) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       : `<p class="empty">${empty}</p>`}`;
   const plain = () => [cols.map((c) => c.label), ...sorted.map((r) => cols.map((c) => (c.export ? c.export(r) : c.value(r) ?? '')))];
   box.querySelector('[data-csv]').onclick = () => downloadFile(`${name}-${fileDate()}.csv`, toCsv(plain()));
@@ -221,8 +221,8 @@ export async function renderPersonStats(el, ctx) {
       <div class="ev-tile"><strong>${pct(row.rate)}</strong><span>all time</span></div>
       <div class="ev-tile"><strong>${row.came}</strong><span>came</span></div><div class="ev-tile"><strong>${row.excused}</strong><span>excused</span></div>
       <div class="ev-tile${row.missed ? ' is-bad' : ''}"><strong>${row.missed}</strong><span>missed</span></div></section>
-    <section class="card"><h2>Every event</h2>${history.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>When</th><th>Event</th><th>Category</th><th>Status</th><th>Note</th></tr></thead><tbody>
-      ${history.map((h) => `<tr><td data-label="When">${esc(whenText(h.event, { year: true }))}</td><td data-label="Event"><a href="${eventHref(h.event.id)}">${esc(h.event.title)}</a></td>
+    <section class="card"><h2>Every event</h2>${history.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>When</th><th>Event</th><th>Category</th><th>Status</th><th>Note</th></tr></thead><tbody>
+      ${history.map((h) => `<tr><td data-label="When">${esc(whenText(h.event, { year: true }))}</td><td data-label="Event" class="cell-primary"><a href="${eventHref(h.event.id)}">${esc(h.event.title)}</a></td>
         <td data-label="Category">${categoryChip(b, h.event.category_id)}</td><td data-label="Status">${standingChip(h.standing)}${h.rec.att?.walk_in ? ' <span class="muted small">walk-in</span>' : ''}</td>
         <td data-label="Note">${esc(h.rec.excused_note || (h.rec.rsvp?.answer === 'no' ? h.rec.rsvp.note : '') || '')}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="empty">Not invited to anything yet.</p>'}</section>`;
