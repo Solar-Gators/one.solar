@@ -29,6 +29,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBr
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
+import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 
@@ -381,6 +382,9 @@ function cardHTML(a, { edit = false, s = settings } = {}) {
 function draw() {
   drawAnnouncement();
   renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, onSignOut: signOut });
+  // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
+  if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
+  if (inbox) setInboxCount(inbox.length);
   $('#hello').innerHTML = greeting();
   $('#lede').innerHTML = me.alum === 'alum' && me.former
     ? `Welcome back! As a Solar Gators alum, your place is the <a href="${esc(appUrl('sgaa/'))}">alumni hub</a>: what the team needs, how to help, updates and events.`
@@ -448,7 +452,7 @@ function drawWelcome(shown) {
     <ul class="welcome-next">
       <li><a href="${esc(appUrl('help/'))}">Read the 2-minute guide</a>: what to do in your first week.</li>
       <li><a href="${esc(appUrl('account/'))}">Choose your notifications</a>: email or Teams, and for what.</li>
-      <li>Stuck, or something looks broken? Use <strong>Report a problem</strong> in your account menu (top right).</li>
+      <li>Stuck, or something looks broken? Use <strong>+ Create → Report a problem</strong>, or your name at the bottom of the sidebar.</li>
     </ul>`;
   $('#welcome-done').onclick = () => {
     try { localStorage.setItem(welcomeKey(), new Date().toISOString()); } catch {}

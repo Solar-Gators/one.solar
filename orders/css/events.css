@@ -75,13 +75,14 @@
 .ev-org-subs { display: flex; flex-direction: column; gap: 2px; padding-left: 22px; }
 /* Picking people (people.js): a box like a dropdown that opens the shared searchable picker; picked people as chips. */
 .ev-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--h-control);
-  padding: 5px 10px; border: 1px solid var(--control-border); border-radius: var(--r); background: var(--control-bg);
+  padding: 5px 30px 5px 10px; border: 1px solid var(--control-border); border-radius: var(--r);
+  background: var(--control-bg) var(--chevron) no-repeat right 10px center / 12px 12px;   /* the same chevron as every dropdown */
   font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .ev-select:focus-visible { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px var(--focus); }
 .ev-select[aria-expanded="true"] { border-color: var(--orange); }
 .ev-select-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-select-text.is-empty, .ev-people .ev-select-text { color: var(--muted); }
-.ev-select-caret { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+.ev-select-caret { display: none; }
 .ev-person-select { display: block; }
 .ev-people[data-people] { display: grid; gap: 6px; }
 .ev-chips { display: flex; flex-wrap: wrap; gap: 6px; }

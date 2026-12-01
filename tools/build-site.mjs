@@ -21,6 +21,7 @@ export const SITE_PATHS = [
   'hub/',
   'account/',
   'help/',
+  'inbox/',
   'sign-in/',
   'orders/',
   'finances/',

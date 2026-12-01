@@ -6,7 +6,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut } from './helpers.mjs';
+import { watch, open, signUp, signOut, createFromMenu } from './helpers.mjs';
 
 const TEST_PASS = ['il', 'fake', 'mode', 'only', '5521'].join('-');
 const LEAD = { name: 'Lia Lead', email: 'il-lead@ufl.edu', password: TEST_PASS };
@@ -44,8 +44,7 @@ test.describe('invite links', () => {
 
   test('a lead makes an event for anyone with the link and gets the link on its page', async () => {
     await open(page, '/events/#/events', '.ev-head');
-    await page.click('[data-new-menu] summary');
-    await page.click('[data-nav="ev-new"]');
+    await createFromMenu(page, '#/events/new');
     await page.fill('#ev-title', 'Recruiting mixer');
     await page.fill('#ev-start', await localInput(page, 3));
     await page.check('[name=mode][value=link]');

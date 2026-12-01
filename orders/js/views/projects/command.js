@@ -96,8 +96,8 @@ export function installCommands() {
   });
 }
 
-/** "C": a new item in the project I'm looking at, or pick the project first. */
-async function newItem() {
+/** "C" (and one.solar's "+ Create → Work item"): a new item in the project I'm looking at, or pick the project first. */
+export async function newItem() {
   const b = await loadBase();
   const key = currentProjectKey();
   let project = key ? b.projectByKey.get(key.toUpperCase()) : null;

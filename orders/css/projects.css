@@ -26,7 +26,7 @@
 .pm-mention { color: var(--blue); font-weight: 600; }
 .pm-rich { overflow-wrap: anywhere; }
 .pm-rich p:last-child { margin-bottom: 0; }
-.pm-unread { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--surface); color: var(--orange); font-size: 11px; font-weight: 700; }
+.new-cta .pm-unread { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--surface); color: var(--orange); font-size: 11px; font-weight: 700; }
 
 /* Dialogs and forms */
 .pm-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }

@@ -776,6 +776,11 @@ export const api = {
     }
     return data;
   },
+  /** "Waiting on you" from every app (067): [{ app, kind, title, note, href, count, due, urgent }], most urgent first. */
+  async myInbox() {
+    const { data, error } = await supabase.rpc('my_inbox', {});
+    return error || !Array.isArray(data) ? [] : data;
+  },
   /** New problem reports and errors in the last 24 hours (the Diagnostics badge). */
   async countRecentDiagnostics() {
     const since = new Date(Date.now() - 864e5).toISOString();

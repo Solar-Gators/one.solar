@@ -9,7 +9,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut, createFromMenu } from './helpers.mjs';
 
 const TEST_PASS = ['ev', 'fake', 'mode', 'only', '2208'].join('-');
 const LEAD = { name: 'Eve Lead', email: 'ev-lead@ufl.edu', password: TEST_PASS };
@@ -59,8 +59,7 @@ test.describe('events', () => {
   test('a lead creates a testing day for a division, with sign-in questions', async () => {
     await open(page, '/events/#/events', '.ev-head');
     await expect(page.locator('[data-nav="ev-stats"]')).toBeVisible();
-    await page.click('[data-new-menu] summary');
-    await page.click('[data-nav="ev-new"]');
+    await createFromMenu(page, '#/events/new');
     await expect(page.locator('.ev-form')).toBeVisible();
     await page.fill('#ev-title', 'Battery testing day');
     await page.selectOption('#ev-cat', { label: 'Testing day' });
