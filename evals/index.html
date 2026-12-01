@@ -8,6 +8,7 @@
 <meta name="description" content="Solar Gators semester member reviews: CE rubrics and evaluations, signed in with one.solar accounts.">
 <link rel="icon" href="../shared/assets/favicon.png">
 <link rel="apple-touch-icon" href="../shared/assets/apple-touch-icon.png">
+<link rel="manifest" href="../manifest.webmanifest">
 <script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/onesolar.css">
 <!-- Lato is only for the rubric pages, so they match the paper form. -->
@@ -727,7 +728,8 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 /* The one.solar Supabase project and links (../shared/config.js). The key is meant to be public:
    row-level security in the database protects the data. */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, signInUrl } from "../shared/onesolar.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, signInUrl, registerServiceWorker } from "../shared/onesolar.js";
+registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
 import { startErrorReporter } from "../shared/error-reporter.js";
@@ -1053,6 +1055,8 @@ function sendQueued(){ try { sb.functions?.invoke("send-notifications", {body:{}
 function showSignIn(msg=""){
   me = null; people = []; roleRows = []; permRows = []; evals = []; inbox = []; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
   types = []; groups = []; qnaires = []; setupView = {id:null, draft:null, dirty:false}; groupDrafts = {};
+  // One sign-in for all of one.solar (sign-in/), which comes back here. The local fake backend keeps its own form.
+  if (!FAKE) { location.replace(signInUrl(location.pathname + location.hash)); return; }
   $("#tabs").hidden = true; drawAccount();
   $("#layout").classList.add("nosb");
   $("#main").innerHTML = `<form class="signin" id="fSignIn">

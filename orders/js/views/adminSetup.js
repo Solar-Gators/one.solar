@@ -1,8 +1,8 @@
 /**
  * Admin pages for customizing the site without code:
- *   #/admin/display/lists —  columns, filters and default sort of each request list
+ *   #/settings/display/lists —  columns, filters and default sort of each request list
  *   #/admin/brand       — one.solar: logo and accent color (every app)
- *   #/admin/appearance  — Orders: status labels & colors, priority colors, dropdown colors
+ *   #/settings/appearance  — Orders: status labels & colors, priority colors, dropdown colors
  *   #/admin/history     — every settings / permissions change, with Restore
  */
 import { api } from '../api.js';
@@ -282,7 +282,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
               )
               .join('')}</tbody>
           </table></div>
-          <p class="muted small">Priority names are edited in <a href="#/admin/dropdowns">Dropdowns &amp; rules</a>.</p>
+          <p class="muted small">Priority names are edited in <a href="#/settings/dropdowns">Dropdowns &amp; rules</a>.</p>
           <label class="rule-toggle"><input type="checkbox" name="showDefaultPriority" ${a.showDefaultPriority ? 'checked' : ''}>
             <span>Show "${esc(config.defaultPriority || 'Normal')}" in lists too
               <span class="hint">Off: lists only tag requests that aren't the default priority, so urgent ones stand out.</span></span></label>
@@ -457,7 +457,7 @@ const WHAT = {
 // Which permission restoring each kind of version needs (the database checks it too).
 const RESTORE_PERM = {
   general: 'settings.edit', form: 'settings.edit', lists: 'site.customize', appearance: 'site.customize', layout: 'site.customize',
-  exports: 'site.customize', workflow: 'workflow.edit', notifications: 'workflow.edit', ledger: 'finances.edit', permissions: 'users.manage',
+  exports: 'site.customize', workflow: 'workflow.edit', notifications: 'site.admin', ledger: 'finances.edit', permissions: 'users.manage',
 };
 
 const PART = {

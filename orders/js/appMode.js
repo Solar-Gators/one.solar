@@ -9,9 +9,12 @@
  *   inventory/ #/inventory/… (050)
  *   projects/  #/projects/… (051)
  *   events/    #/events/… (064)
+ *   account/   #/account: My account & notifications, for all of one.solar
+ *   help/      #/help: Help and "Your first week", for all of one.solar
+ *   sign-in/   #/sign-in: the one sign-in page (every app sends signed-out people there, ?next= brings them back)
  *
- * My account, Help and Choose a new password work in every app. A link to another app's page
- * (an old email link to orders/#/sponsors/…, or Finances linking to a request) goes to that app.
+ * Choose a new password works in every app (an email link lands on the page it was asked from). A link to another
+ * app's page (an old orders/#/account or orders/#/sponsors/… link, or Finances linking to a request) goes to that app.
  */
 import { appUrl } from '../../shared/onesolar.js';
 
@@ -23,6 +26,9 @@ export const APPS = {
   inventory: { name: 'Inventory', home: '/inventory' },
   projects: { name: 'Workbench', home: '/projects' },
   events: { name: 'Events', home: '/events' },
+  account: { name: 'My account', home: '/account' },
+  help: { name: 'Help', home: '/help' },
+  signin: { name: 'Sign in', home: '/sign-in' },
 };
 
 export const APP = APPS[document.body.dataset.app] ? document.body.dataset.app : 'orders';
@@ -38,9 +44,16 @@ export function appOf(path) {
   if (/^\/inventory(\/|$)/.test(path)) return 'inventory';
   if (/^\/projects(\/|$)/.test(path)) return 'projects';
   if (/^\/events(\/|$)/.test(path)) return 'events';
-  if (/^\/(account|help|reset-password)$/.test(path)) return null;
+  if (path === '/account') return 'account';
+  if (path === '/help') return 'help';
+  if (path === '/sign-in') return 'signin';
+  if (path === '/reset-password') return null;
   return 'orders';
 }
 
+/** The folder an app lives in, when it isn't the app's key. */
+export const FOLDER = { signin: 'sign-in' };
+export const folderOf = (app) => FOLDER[app] || app;
+
 /** The full address of a page in whichever app it belongs to. */
-export const pageUrl = (path) => `${appUrl(`${appOf(path) || APP}/`)}#${path}`;
+export const pageUrl = (path) => `${appUrl(`${folderOf(appOf(path) || APP)}/`)}#${path}`;

@@ -461,6 +461,9 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .help-page h2:first-child, .help-preview h2:first-child { margin-top: 0; }
 .help-page h3 { font-size: 15px; margin: 14px 0 6px; }
 .help-page ul, .help-preview ul { padding-left: 20px; }
+.help-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 20px; margin: 12px 0 0; }
+.help-apps dt { font-weight: 600; }
+.help-apps dd { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .help-preview { min-height: 200px; margin: 0; }
 
 /* ---- Workflow rules, budgets, notifications (Admin → Workflow / Notifications) ---- */

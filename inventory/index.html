@@ -8,6 +8,8 @@
   <title>Inventory · one.solar</title>
   <link rel="icon" type="image/png" href="../shared/assets/favicon.png">
   <link rel="apple-touch-icon" href="../shared/assets/apple-touch-icon.png">
+  <!-- Installable as an app (PWA) for all of one.solar: ../manifest.webmanifest + ../sw.js. -->
+  <link rel="manifest" href="../manifest.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <!-- Light or dark before the page draws (shared by every one.solar app); the account menu's Appearance changes it (js/main.js applyTheme). -->
   <script src="../shared/theme.js"></script>
@@ -51,8 +53,8 @@
       <div class="account-menu signed-in-only">
         <button type="button" class="account-link" id="account-btn" aria-expanded="false" aria-controls="account-pop" aria-haspopup="true"></button>
         <div class="account-pop" id="account-pop" hidden>
-          <a href="#/account" data-nav="account">My account &amp; notifications</a>
-          <a href="#/help" data-nav="help" id="nav-help" hidden>Help</a>
+          <a href="../account/" data-nav="account">My account &amp; notifications</a>
+          <a href="../help/" data-nav="help" id="nav-help">Help</a>
           <div class="theme-pick" role="group" aria-label="Appearance">
             <span>Appearance</span>
             <div class="theme-options">

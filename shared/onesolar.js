@@ -17,10 +17,18 @@ export const appUrl = (path = '') => new URL(path, ROOT).href;
 export const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 /**
- * The shared sign-in page (Orders' accounts), which comes back to `back` afterwards.
- * `back` is a path on this site; it defaults to the current page.
+ * The one sign-in page for all of one.solar (sign-in/), which comes back to `back` afterwards.
+ * `back` is a path on this site, with an app page after "#" if needed; it defaults to the current page.
  */
-export const signInUrl = (back = location.pathname) => `${appUrl('orders/')}?next=${encodeURIComponent(back)}`;
+export const signInUrl = (back = location.pathname + location.hash) => `${appUrl('sign-in/')}?next=${encodeURIComponent(back)}`;
+
+/**
+ * The installable app (PWA) covers all of one.solar: ../manifest.webmanifest and the service worker at the site
+ * root (sw.js), so an installed app opens the home screen and every app works offline-first the same way.
+ */
+export function registerServiceWorker() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(appUrl('sw.js')).catch(() => {});
+}
 
 /** Is ?next= (where to go after signing in) a page on this site? See safe-next.js. */
 export { isSafeNext } from './safe-next.js';

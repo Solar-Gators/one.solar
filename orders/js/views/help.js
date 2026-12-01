@@ -1,11 +1,11 @@
 /**
- * Help page: "Your first week" for each of your roles (built in, U-1), then the team's own instructions,
- * written in Admin → one.solar → Banner & messages. The Help tab only appears once the team has written
- * theirs; the page itself is always there (the hub's "You're in" card links to it).
+ * Help (help/, for all of one.solar): "Your first week" for each of your roles (built in, U-1), what each app
+ * you can open is for, then the team's own instructions, written in Admin → one.solar → Banner & messages.
  */
 import { auth } from '../auth.js';
 import { esc, renderRichText } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { APPS as HUB_APPS } from '../../../hub/apps.js';
 
 /** Has the team written a Help page? (Decides whether the Help tab shows.) */
 export const hasHelp = (config) => String(config.appearance?.helpText || '').trim() !== '';
@@ -15,7 +15,10 @@ export const FIRST_WEEK = {
   member: ['Member', [
     'Ask for parts with a <a href="{orders/#/new}">New request</a>: one vendor per request, a link and price for every item.',
     'Keep an eye on <a href="{orders/#/requests}">Requests</a>: you get a message when yours is approved, ordered or sent back.',
+    'See what is assigned to you in <a href="{projects/}">Workbench → My work</a>, and keep the status of your items up to date.',
+    'Answer invitations and check in at meetings in <a href="{events/}">Events</a>.',
     'Fill out your self-eval in <a href="{evals/}">Solar Evals</a> when your Chief Engineer asks for it.',
+    'Pick which emails and Teams messages you get on <a href="{account/}">My account</a>.',
   ]],
   ce: ['Chief Engineer', [
     'Approve or send back requests in the <a href="{orders/#/approvals}">Queue</a>. Requests whose maker also approved them are marked “Self-approved”.',
@@ -49,6 +52,15 @@ export function firstWeekHTML(roles, url = appUrl) {
   }).join('');
 }
 
+/** Can this person open a home-screen app? (hub/apps.js access: 'public', 'signedIn' or a list of permissions.) */
+const canOpen = (a) => a.access === 'public' || a.access === 'signedIn' || (Array.isArray(a.access) && a.access.some((p) => auth.can(p)));
+
+/** "The apps": one line on each app this person can open, linked. */
+export function appsHTML(url = appUrl) {
+  const apps = HUB_APPS.filter((a) => a.section === 'apps' && canOpen(a));
+  return `<dl class="help-apps">${apps.map((a) => `<div><dt><a href="${esc(/^https?:/.test(a.href) ? a.href : url(a.href))}">${esc(a.name)}</a></dt><dd>${esc(a.blurb || '')}</dd></div>`).join('')}</dl>`;
+}
+
 export async function renderHelp(el, { config }) {
   const own = String(config.appearance?.helpText || '').trim();
   el.innerHTML = `
@@ -57,12 +69,17 @@ export async function renderHelp(el, { config }) {
       <h2>Your first week</h2>
       ${firstWeekHTML(auth.user?.roles || [])}
       <p class="muted small">Something not working? Use <strong>Report a problem</strong> in your account menu.</p>
+    </section>
+    <section class="card help-page" id="help-apps">
+      <h2>The apps</h2>
+      <p class="muted small">Every app uses the same one.solar account. Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (Mac: <kbd>⌘</kbd> + <kbd>K</kbd>) anywhere to find a request, part, person or page.</p>
+      ${appsHTML()}
     </section>`}
     ${
       own
         ? `<section class="card help-page">${renderRichText(own)}</section>`
         : auth.can('site.customize')
-          ? '<div class="empty">Add the team\'s own instructions in <a href="#/admin/text">Admin → one.solar → Banner &amp; messages</a>, and a Help tab appears for everyone.</div>'
+          ? '<div class="empty">Add the team\'s own instructions in <a href="../admin/#/admin/text">Admin → one.solar → Banner &amp; messages</a>; they show here for everyone.</div>'
           : ''
     }`;
 }

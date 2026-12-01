@@ -533,7 +533,7 @@ await test('everyone signed in can read the permission list', async () => {
     'inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage',
     'projects.view', 'projects.create', 'projects.manage', 'projects.kinds',
     'events.create', 'events.attendance',
-    'sgaa.edit', 'sgaa.messages', 'sgaa.alumni']);
+    'sgaa.edit', 'sgaa.messages', 'sgaa.alumni', 'site.admin']);
 });
 
 await test('members cannot change permissions', async () => {
@@ -711,7 +711,7 @@ await test('no roles means Member; unknown roles are refused', async () => {
 
 await test('Admin has every permission, including the new ones', async () => {
   const perms = (await db.query(`select string_agg(permission, ',' order by permission) as p from role_permissions where role = 'admin'`)).rows[0].p;
-  assert.equal(perms, 'evals.all,evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
+  assert.equal(perms, 'evals.all,evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.admin,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
 });
 
 await test('custom roles: create, rename, grant, and delete', async () => {
@@ -915,11 +915,28 @@ const review = (who, number, decision, comment = '') =>
     return rpc('review_request', [rows[0].id, decision, comment]);
   });
 
-await test('workflow settings need "Workflow, budgets & notifications" (Admin by default)', async () => {
+await test('workflow settings need "Workflow, budgets & notifications"; notification settings need "Run one.solar" (077)', async () => {
   await as(ce, () => rejects(rpc('update_settings', ['workflow', { rules: [] }]), /workflow.edit/));
-  await as(ce, () => rejects(rpc('update_settings', ['notifications', { enabled: true }]), /workflow.edit/));
+  await as(ce, () => rejects(rpc('update_settings', ['notifications', { enabled: true }]), /site.admin/));
   await as(admin, () => rejects(rpc('update_settings', ['workflow', { rules: {} }]), /must be a list/));
   await as(admin, () => rejects(rpc('update_settings', ['notifications', { siteUrl: 'example.com' }]), /https/));
+});
+
+await test('077: "Run one.solar" alone opens notifications and diagnostics, not approval rules', async () => {
+  const notifications = (await db.query(`select value from app_settings where key = 'notifications'`)).rows[0]?.value || {};
+  await db.exec(`insert into role_permissions (role, permission) values ('ce', 'site.admin')`);
+  try {
+    await as(ce, () => rpc('update_settings', ['notifications', notifications]));
+    await as(ce, () => rejects(rpc('update_settings', ['workflow', { rules: [] }]), /workflow.edit/));
+    await as(ce, () => rpc('purge_old_diagnostics', []));
+    assert.equal((await db.query(`select public.role_is_privileged('ce') as p`)).rows[0].p, true, 'only Admins hand out a position that can run the site');
+  } finally {
+    await db.exec(`delete from role_permissions where role = 'ce' and permission = 'site.admin'`);
+  }
+  // Every position that had workflow.edit got site.admin too (nobody lost a page).
+  const missing = (await db.query(`select role from role_permissions w where permission = 'workflow.edit'
+    and not exists (select 1 from role_permissions s where s.role = w.role and s.permission = 'site.admin')`)).rows;
+  assert.deepEqual(missing, []);
 });
 
 await test('no rules: any CE approves, as before', async () => {
@@ -1028,7 +1045,7 @@ await test('each step queues email / Teams messages for the right people', async
 await test('the outbox is private to workflow admins; test messages go to yourself', async () => {
   await as(member, async () => assert.equal((await db.query(`select * from notification_outbox`)).rows.length, 0));
   await as(member, () => rejects(db.query(`delete from notification_outbox`), /permission denied/));
-  await as(ce, () => rejects(rpc('queue_test_notification', ['email']), /workflow.edit/));
+  await as(ce, () => rejects(rpc('queue_test_notification', ['email']), /site.admin/));
   await as(admin, () => rpc('queue_test_notification', ['teams']));
   await as(admin, async () => {
     const { rows } = await db.query(`select event, email, channel from notification_outbox order by id desc limit 1`);

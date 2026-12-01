@@ -16,7 +16,12 @@ import { fileURLToPath } from 'node:url';
 export const SITE_PATHS = [
   'index.html',
   '.nojekyll',
+  'manifest.webmanifest',
+  'sw.js',
   'hub/',
+  'account/',
+  'help/',
+  'sign-in/',
   'orders/',
   'finances/',
   'sponsors/',

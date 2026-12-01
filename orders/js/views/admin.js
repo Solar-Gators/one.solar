@@ -2,8 +2,8 @@
  * Admin pages for users with users.manage / settings.edit (CE and Treasurer):
  *   #/admin/users      — see everyone, change roles (Admin role: Admins only), remove someone who left (035)
  *   #/admin/roles      — roles and what each can do (changing them: "Edit roles & permissions", Admins)
- *   #/admin/fields     — the request form's fields (see js/formFields.js)
- *   #/admin/dropdowns  — dropdown options and request rules
+ *   #/settings/fields     — the request form's fields (see js/formFields.js)
+ *   #/settings/dropdowns  — dropdown options and request rules
  *   #/admin/season     — team info and starting a new season
  * Shared: adminHeader() — the Admin title, section tabs and sub-tabs.
  */
@@ -19,7 +19,7 @@ import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
 
-const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit'];
+const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit', 'site.admin'];
 
 /**
  * Admin pages, each shown only with its permission, grouped by where they apply:
@@ -38,8 +38,8 @@ export const ADMIN_TABS = [
   ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
   ['text', 'Banner & messages', ['site.customize'], 'one.solar'],
   ['intros', 'Page intros', ['site.customize'], 'one.solar'],
-  ['notifications', 'Notifications', ['workflow.edit'], 'one.solar'],
-  ['diagnostics', 'Diagnostics', ['workflow.edit'], 'one.solar'],
+  ['notifications', 'Notifications', ['site.admin'], 'one.solar'],
+  ['diagnostics', 'Diagnostics', ['site.admin'], 'one.solar'],
   ['home', 'Home screen', ['site.customize'], 'one.solar'],
   ['org', 'CE divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
   ['fields', 'Request form', ['settings.edit'], 'Orders'],
@@ -52,13 +52,13 @@ export const ADMIN_TABS = [
   ['lists', 'Request lists', ['site.customize'], 'Orders', true],
   ['page', 'Request page', ['site.customize'], 'Orders', true],
   ['exports', 'Excel templates', ['site.customize'], 'Orders', true],
-  ['history', 'History', ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit'], 'one.solar', true],
+  ['history', 'History', ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'], 'one.solar', true],
 ];
 /** One line under the tabs: where this group's settings apply. */
 const GROUP_SCOPE = {
   'one.solar': 'Applies to every one.solar app.',
-  Orders: 'Only the Orders app: purchase requests.',
-  'Other apps': 'Sponsors, Finances, Solar Evals, Inventory and Workbench keep their own settings inside each app.',
+  Orders: 'Only the Orders app: purchase requests. Settings for every app are in Admin.',
+  'Other apps': 'Orders (its Settings tab), Sponsors, Finances, Solar Evals, Inventory, Workbench and Events keep their own settings inside each app.',
 };
 /** Where a hidden page lives. */
 const PARENT = { lists: 'display', page: 'display', exports: 'display' };
@@ -76,18 +76,21 @@ const HISTORY_KEYS = {
  */
 export function adminHeader(active, intro = '', actions = '') {
   const page = PARENT[active] || active;
-  const items = ADMIN_TABS.filter(([, , perms, , hidden]) => !hidden && perms.some((p) => auth.can(p)));
   const group = ADMIN_TABS.find(([key]) => key === page)?.[3];
+  // Orders' own settings live in the Orders app (#/settings/…); Admin keeps what applies to every app.
+  const orders = group === 'Orders';
+  const base = orders ? '#/settings/' : '#/admin/';
+  const items = ADMIN_TABS.filter(([, , perms, g, hidden]) => !hidden && (g === 'Orders') === orders && perms.some((p) => auth.can(p)));
   const groups = [...new Set(items.map((t) => t[3]))];
   const here = (on) => (on ? 'class="active" aria-current="page"' : '');
-  const tabs = groups
+  const tabs = orders ? '' : groups
     .map((g) => `<a href="#/admin/${items.find((t) => t[3] === g)[0]}" ${here(g === group && page !== 'history')}>${esc(g)}</a>`)
     .join('');
   const siblings = items.filter((t) => t[3] === group);
   const subnav = siblings.length > 1 && page !== 'history'
-    ? `<nav class="admin-subnav" aria-label="${esc(group)}">${siblings.map(([key, label]) => `<a href="#/admin/${key}" ${here(key === page)}>${esc(label)}${key === 'diagnostics' ? ' <span class="nav-count" data-diag-count hidden title="New in the last 24 hours"></span>' : ''}</a>`).join('')}</nav>`
+    ? `<nav class="admin-subnav" aria-label="${esc(orders ? 'Orders settings' : group)}">${siblings.map(([key, label]) => `<a href="${base}${key}" ${here(key === page)}>${esc(label)}${key === 'diagnostics' ? ' <span class="nav-count" data-diag-count hidden title="New in the last 24 hours"></span>' : ''}</a>`).join('')}</nav>`
     : '';
-  const jump = `<label class="admin-jump"><span class="sr-only">Admin page</span><select data-admin-jump>${page === 'history' ? '<option value="history" selected>History</option>' : ''}${groups
+  const jump = `<label class="admin-jump"><span class="sr-only">${orders ? 'Settings page' : 'Admin page'}</span><select data-admin-jump="${base}">${page === 'history' ? '<option value="history" selected>History</option>' : ''}${groups
     .map((g) => `<optgroup label="${esc(g)}">${items
       .filter((t) => t[3] === g)
       .map(([key, label]) => `<option value="${key}" ${key === page ? 'selected' : ''}>${esc(label)}</option>`)
@@ -95,11 +98,11 @@ export function adminHeader(active, intro = '', actions = '') {
     .join('')}</select></label>`;
   const canHistory = ADMIN_TABS.find((t) => t[0] === 'history')[2].some((p) => auth.can(p));
   const history = canHistory && HISTORY_KEYS[active]
-    ? `<a class="btn btn-sm" href="#/admin/history/${HISTORY_KEYS[active]}" title="Earlier versions of this page's settings">History</a>`
+    ? `<a class="btn btn-sm" href="${orders ? '../admin/' : ''}#/admin/history/${HISTORY_KEYS[active]}" title="Earlier versions of this page's settings">History</a>`
     : '';
   return `<div class="admin-top">
-    <div class="page-header admin-head"><div><h1>Admin</h1></div><div class="card-actions">${history}${actions}</div></div>
-    <nav class="tabs admin-tabs" aria-label="Admin">${tabs}</nav>
+    <div class="page-header admin-head"><div><h1>${orders ? 'Orders settings' : 'Admin'}</h1></div><div class="card-actions">${history}${actions}</div></div>
+    ${tabs ? `<nav class="tabs admin-tabs" aria-label="Admin">${tabs}</nav>` : ''}
     ${jump}${page !== 'history' && GROUP_SCOPE[group] ? `<p class="admin-scope" data-scope="${esc(group)}">${esc(GROUP_SCOPE[group])}</p>` : ''}${subnav}
     ${intro ? `<p class="admin-intro">${intro}</p>` : ''}
   </div>`;
@@ -110,7 +113,7 @@ export const adminTop = (key, intro, embedded) => (embedded ? `<p class="admin-i
 
 // The phone menu: pick a page to go there.
 document.addEventListener('change', (e) => {
-  if (e.target.matches?.('[data-admin-jump]')) location.hash = `#/admin/${e.target.value}`;
+  if (e.target.matches?.('[data-admin-jump]')) location.hash = `${e.target.dataset.adminJump || '#/admin/'}${e.target.value}`;
 });
 
 /** A short "how this works" note that opens on click, instead of a big box on every visit (ui.js → shared/help.js). */
@@ -752,8 +755,8 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
         <section class="card">
           <h2>Dropdown lists</h2>
           <p class="muted small">Every dropdown on the request form.</p>
-          ${about(`<p>To add a new dropdown, go to <a href="#/admin/fields">Request form</a>, add a field, and set its type to <strong>Dropdown</strong>. It then appears here.
-            Renaming an option doesn't change requests that already used the old one. Colors are under <a href="#/admin/appearance">Statuses &amp; colors</a>.</p>`)}
+          ${about(`<p>To add a new dropdown, go to <a href="#/settings/fields">Request form</a>, add a field, and set its type to <strong>Dropdown</strong>. It then appears here.
+            Renaming an option doesn't change requests that already used the old one. Colors are under <a href="#/settings/appearance">Statuses &amp; colors</a>.</p>`)}
           ${visibleLists.map(listBox).join('') || '<p class="muted">There are no dropdowns on the form.</p>'}
           ${
             hiddenLists.length
@@ -1055,7 +1058,7 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
 
   const optionsCell = (f) => {
     // Saved dropdowns: options are edited in one place, Dropdowns & rules.
-    if ((f.builtin && LIST_FIELDS[f.key]) || (f.type === 'select' && !f._new)) return `<a href="#/admin/dropdowns" class="small">Edit options</a>`;
+    if ((f.builtin && LIST_FIELDS[f.key]) || (f.type === 'select' && !f._new)) return `<a href="#/settings/dropdowns" class="small">Edit options</a>`;
     if (!f.builtin && f.type === 'select') {
       return `<textarea data-prop="options" rows="2" placeholder="One option per line" aria-label="Options for ${esc(f.label)}">${esc(
         (f.options || []).join('\n')

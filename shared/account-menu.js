@@ -69,7 +69,7 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, lin
         ${role ? roleBadge(role) : ''}
       </button>
       <div class="account-pop" hidden>
-        <a href="${esc(appUrl('orders/#/account'))}">My account &amp; notifications</a>
+        <a href="${esc(appUrl('account/'))}">My account &amp; notifications</a>
         ${links.map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join('')}
         <div class="theme-pick" role="group" aria-label="Appearance">
           <span>Appearance</span>

@@ -58,7 +58,7 @@ const canManage = () => !!(hub?.canEdit || hub?.canAlumni);
 /** Someone who could join as an alum: signed out, or signed in but not on the team and not an alum yet. */
 const couldJoin = () => !hub || ['anon', 'guest'].includes(hub.viewer);
 /** Where Orders keeps "My account" (name, password, email). */
-const accountUrl = () => appUrl('orders/#/account');
+const accountUrl = () => appUrl('account/');
 
 async function loadHub() {
   hub = await rpc('sgaa_hub');
