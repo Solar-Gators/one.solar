@@ -281,6 +281,43 @@ body.signed-out .footer { display: none; }
 .auth-resend { margin: -4px 0 14px; }
 .auth-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); }
 .auth-foot { text-align: center; }
+
+/* ---- Signed-out landing (sign-in, create account, reset, check your email): team panel + the card ---- */
+body:has(.os-landing) .topbar, body:has(.os-landing) .os-tabs { display: none; }
+main:has(.os-landing) { max-width: none; padding: 0; }
+.os-landing { min-height: 100vh; min-height: 100dvh; display: flex; flex-wrap: wrap; background: var(--bg); }
+.os-landing-hero { flex: 1 1 520px; min-width: 0; min-height: 520px; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 28px;
+  background: #0b2545; color: #fff; }
+.os-landing-brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-size: 16px; font-weight: 700; align-self: flex-start; }
+.os-landing-brand:hover { color: #fff; }
+.os-landing-brand .brand-accent { color: #ff9a5c; }
+.os-landing-logo { display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 6px; background: #fff; }
+.os-landing-logo img { height: 24px; width: auto; }
+/* Stands in for a photo of the car until there is one: a low sun over a road. */
+.os-landing-photo { position: relative; flex-grow: 1; min-height: 300px; border-radius: 10px; overflow: hidden;
+  background: linear-gradient(180deg, #0f325c 0%, #1b4a7d 55%, #c94f0c 100%); }
+.os-landing-sun { position: absolute; left: 50%; bottom: 18%; width: 180px; height: 180px; margin-left: -90px; border-radius: 50%;
+  background: radial-gradient(circle, #ffd29a 0%, #ff9a5c 45%, rgba(255, 154, 92, 0) 70%); }
+.os-landing-road { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #0b2545;
+  clip-path: polygon(0 100%, 42% 0, 58% 0, 100% 100%); opacity: .9; }
+.os-landing-copy { display: grid; gap: 8px; max-width: 520px; }
+.os-landing-copy p { margin: 0; font-size: 15px; line-height: 1.5; color: #c9d6e8; }
+.os-landing-copy .os-landing-title { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; color: #fff; }
+.os-landing-side { flex: 1 1 420px; min-width: 0; box-sizing: border-box; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.os-landing .auth-wrap { width: 100%; max-width: 380px; margin: 0; }
+.os-landing .auth-brand { display: none; }
+.os-landing .auth-card h1 { font-size: 20px; margin-bottom: 4px; }
+.os-landing .auth-sub { margin: 0 0 16px; }
+.os-landing .auth-card h1 + form, .os-landing .auth-card h1 + .alert, .os-landing .auth-card h1 + #auth-errors { margin-top: 14px; }
+.os-landing-links { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; font-size: 13px; }
+@media (max-width: 760px) {
+  /* Phones: the form first, under a short team band. */
+  .os-landing { flex-direction: column; flex-wrap: nowrap; }
+  .os-landing-hero { flex: none; min-height: 0; padding: 18px 16px; gap: 10px; }
+  .os-landing-photo, .os-landing-copy p:not(.os-landing-title) { display: none; }
+  .os-landing-copy .os-landing-title { font-size: 20px; }
+  .os-landing-side { flex: 1 0 auto; justify-content: flex-start; padding: 20px 16px 32px; }
+}
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--blue); cursor: pointer; text-decoration: underline; }
 .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
 
