@@ -293,13 +293,8 @@ main:has(.os-landing) { max-width: none; padding: 0; }
 .os-landing-brand .brand-accent { color: #ff9a5c; }
 .os-landing-logo { display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 6px; background: #fff; }
 .os-landing-logo img { height: 24px; width: auto; }
-/* Stands in for a photo of the car until there is one: a low sun over a road. */
-.os-landing-photo { position: relative; flex-grow: 1; min-height: 300px; border-radius: 10px; overflow: hidden;
-  background: linear-gradient(180deg, #0f325c 0%, #1b4a7d 55%, #c94f0c 100%); }
-.os-landing-sun { position: absolute; left: 50%; bottom: 18%; width: 180px; height: 180px; margin-left: -90px; border-radius: 50%;
-  background: radial-gradient(circle, #ffd29a 0%, #ff9a5c 45%, rgba(255, 154, 92, 0) 70%); }
-.os-landing-road { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #0b2545;
-  clip-path: polygon(0 100%, 42% 0, 58% 0, 100% 100%); opacity: .9; }
+.os-landing-photo { position: relative; flex-grow: 1; min-height: 300px; border-radius: 10px; overflow: hidden; background: #0f325c; }
+.os-landing-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 45% 60%; }
 .os-landing-copy { display: grid; gap: 8px; max-width: 520px; }
 .os-landing-copy p { margin: 0; font-size: 15px; line-height: 1.5; color: #c9d6e8; }
 .os-landing-copy .os-landing-title { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; color: #fff; }

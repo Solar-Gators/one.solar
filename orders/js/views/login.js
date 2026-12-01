@@ -42,7 +42,7 @@ function landing(el) {
         <span class="os-landing-logo"><img src="${esc(appUrl('shared/assets/solar-gators-logo.png'))}" alt="Solar Gators" width="800" height="237"></span>
         <span>one<span class="brand-accent">.solar</span></span>
       </a>
-      <div class="os-landing-photo" aria-hidden="true"><span class="os-landing-sun"></span><span class="os-landing-road"></span></div>
+      <div class="os-landing-photo"><img src="${esc(appUrl('shared/assets/landing-flare.jpg'))}" alt="Flare, the Solar Gators' solar car, on track" width="1400" height="700"></div>
       <div class="os-landing-copy">
         <p class="os-landing-title">The UF Solar Gators engineering hub</p>
         <p>Parts orders, work and timelines, inventory, events and evals for the team, with one account.</p>
@@ -54,6 +54,7 @@ function landing(el) {
   side.append(wrap);
   side.insertAdjacentHTML('beforeend', `<nav class="os-landing-links" aria-label="Public links">
       <a href="https://ufsolargators.org/" rel="noopener">Solar Gators website</a>
+      <a href="https://wiki.ufsolargators.org/" rel="noopener">Team wiki</a>
       <a href="${esc(appUrl('sgaa/'))}">Alumni hub</a>
     </nav>`);
 }
