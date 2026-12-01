@@ -5,10 +5,11 @@
  * Items live in a local array; typing updates the array and totals in place
  * (no re-render) so inputs keep focus. Adding/removing rows re-renders the rows.
  */
+import { openPicker } from './projects/pick.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, itemTotal, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
-import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest } from '../formFields.js';
+import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
 import { workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
@@ -272,6 +273,35 @@ export async function renderRequestForm(el, { config, params }) {
   };
   form.addEventListener('input', applyConditions);
   form.addEventListener('change', applyConditions);
+
+  // ---- 079: Budget line — picked from the budget's categories; it follows Subsystem until you pick one ----
+  const budgetFrom = config.workflow?.budgets?.defaultFrom || '';
+  const lineBox = form.querySelector('[data-rfield="budget_line"]');
+  const lineBtn = form.querySelector('[data-budget-pick]');
+  const setBudget = (v) => {
+    lineBox.value = v;
+    lineBtn.innerHTML = v ? esc(budgetPath(config, v)) : '<span class="muted">Pick a budget line…</span>';
+    lineBox.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const fromValue = () => (budgetFrom ? form.querySelector(`[data-rfield="${budgetFrom}"]`)?.value || '' : '');
+  const isCategory = (v) => budgetChoices(config).some((c) => c.value.toLowerCase() === String(v).trim().toLowerCase());
+  let budgetFollows = !!lineBox && (!lineBox.value || lineBox.value.toLowerCase() === fromValue().toLowerCase());
+  if (lineBox && budgetFollows && !lineBox.value && isCategory(fromValue())) setBudget(budgetChoices(config).find((c) => c.value.toLowerCase() === fromValue().toLowerCase()).value);
+  if (lineBox && budgetFrom) {
+    form.querySelector(`[data-rfield="${budgetFrom}"]`)?.addEventListener('change', () => {
+      if (!budgetFollows) return;
+      const v = fromValue();
+      setBudget(isCategory(v) ? budgetChoices(config).find((c) => c.value.toLowerCase() === v.toLowerCase()).value : '');
+    });
+  }
+  lineBtn?.addEventListener('click', async () => {
+    const options = budgetChoices(config).map((c) => ({ value: c.value, label: c.label }));
+    const v = await openPicker(lineBtn, { label: 'Budget line', options, value: lineBox.value, search: true, placeholder: 'Type a category', width: 340 });
+    if (v === undefined) return;
+    budgetFollows = false;
+    setBudget(v);
+    lineBtn.focus();
+  });
 
   const requestTotal = () => {
     // Request total = items (quantity × unit price) + shipping.

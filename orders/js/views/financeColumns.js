@@ -97,7 +97,7 @@ export function openColumnEditor(box, { sheet, sheets, rowsCount, config, onDone
         return `<span>The site's budget for this row's</span>
           <select data-set="by">${colOptions(others.filter((x) => ['select', 'text'].includes(x.type)), c.by, 'Choose a column')}</select>
           ${sumBox(c)}
-          <span class="hint">Same numbers as the Budgets card above the sheets${budgets.field ? `, set per ${esc(dropdowns.find((f) => f.key === budgets.field)?.label || budgets.field)}` : ''}. You can type a budget straight into this column.</span>`;
+          <span class="hint">Same numbers as the Budgets card above the sheets${budgets.field ? `, set per ${esc(dropdowns.find((f) => f.key === budgets.field)?.label || (budgets.field === 'budget_line' ? 'Budget line' : budgets.field))}` : ''}. You can type a budget straight into this column.</span>`;
       case 'orders': {
         const perRow = !!c.by;
         return `<span>Add up requests that are</span>

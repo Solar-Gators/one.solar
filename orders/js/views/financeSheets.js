@@ -356,7 +356,7 @@ export async function renderSheets(el, { config, rerender, reloadConfig }) {
     const budgets = structuredClone(workflowSettings(config).budgets);
     const field = formFieldOf(columns.find((c) => c.key === col.by));
     if (!hasBudgets(config) && field) budgets.field = field; // no budgets yet: follow this sheet's column
-    if (field && budgets.field !== field) {
+    if (field && budgets.field !== field && !(budgets.field === 'budget_line' && budgets.defaultFrom === field)) {   // 079: Budget line starts from it
       showError(new Error('The site\'s budgets are set per another field. Change "Budget by" in the Budgets card first.'));
       return;
     }

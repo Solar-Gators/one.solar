@@ -481,22 +481,6 @@ td .pm-ie { margin: -3px -6px; }
 @keyframes pm-spin { to { transform: rotate(360deg); } }
 
 /* the picker */
-.pm-pick { position: absolute; z-index: 1100; display: grid; gap: 6px; padding: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .18); max-height: min(420px, 70vh); }
-.pm-pick-q { width: 100%; padding: 6px 9px; font-size: 14px; }
-.pm-pick-list { display: grid; overflow-y: auto; max-height: 300px; }
-.pm-pick-opt { display: flex; gap: 8px; align-items: center; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
-.pm-pick-opt.is-at, .pm-pick-opt:hover { background: var(--surface-2); }
-.pm-pick-opt.is-current { font-weight: 600; }
-.pm-pick-hint { margin-left: auto; color: var(--muted); font-size: 12.5px; font-weight: 400; }
-.pm-pick-tick { margin-left: 6px; color: var(--orange); }
-.pm-pick-opt .pm-pick-hint + .pm-pick-tick { margin-left: 6px; }
-.pm-pick-group { padding: 6px 8px 2px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-.pm-pick-none { padding: 8px; color: var(--muted); font-size: 13.5px; }
-.pm-pick-extra:empty { display: none; }
-.pm-pick-date { display: grid; gap: 4px; padding: 6px 8px 4px; border-top: 1px solid var(--border-soft); font-size: 12.5px; color: var(--muted); }
-.pm-pick-num { display: flex; gap: 6px; padding: 6px 4px 2px; border-top: 1px solid var(--border-soft); }
-.pm-pick-num input { width: 100%; padding: 4px 8px; }
 
 /* pick several */
 .pm-pickbox { width: 16px; height: 16px; margin: 0 6px 0 0; flex: none; vertical-align: middle; cursor: pointer; accent-color: var(--orange); }
@@ -830,8 +814,6 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-wf-more > summary { cursor: pointer; font-weight: 700; }
 @media (max-width: 760px) { .pm-wf-lanes { grid-template-columns: 1fr; } .pm-wf-st-tools { opacity: 1; } }
 .pm-wf-node.is-current rect { stroke: var(--navy); stroke-width: 3.5; }
-.pm-pick-foot { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--border-soft); background: none; padding: 8px 10px; color: var(--link, var(--navy)); font: inherit; font-size: 13px; cursor: pointer; }
-.pm-pick-foot:hover, .pm-pick-foot:focus-visible { background: var(--surface-2); }
 .pm-settings select[data-wf-rule-pick] { width: auto; max-width: 100%; }
 /* W2: board cards, title first (like Jira): facts in the middle, type + key, priority and owner at the foot */
 .pm-card { gap: 5px; padding: 8px 10px; }

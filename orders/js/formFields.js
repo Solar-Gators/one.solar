@@ -19,6 +19,7 @@ export const FIELD_TYPES = [
   { key: 'yesno', label: 'Yes / No' },
   { key: 'url', label: 'Link' },
   { key: 'section', label: 'Section heading', requestOnly: true }, // groups fields; no answer
+  { key: 'budget', label: 'Budget line (categories from Finances → Budget)', requestOnly: true }, // 079
 ];
 
 /** Kinds of conditions for "show only when…" (same as field_visible() in the database). */
@@ -122,9 +123,51 @@ export const shown = (fields) => fields.filter((f) => !f.hidden);
 /** Fields that take an answer (everything except section headings). */
 export const answerable = (fields) => fields.filter((f) => f.type !== 'section');
 
+/**
+ * 079: the budget categories a request can count against (Finances → Budget, any depth), as
+ * [{ value, label: 'Powertrain › Battery Pack › Cells', depth }]. The answers of the field budgets start from
+ * (budgets.defaultFrom, usually Subsystem) are categories too.
+ */
+export function budgetChoices(config) {
+  const b = config?.workflow?.budgets || {};
+  const parents = b.parents || {};
+  const from = b.defaultFrom ? requestFields(config).find((f) => f.key === b.defaultFrom) : null;
+  const names = new Map();
+  const add = (n) => {
+    const v = String(n ?? '').trim();
+    if (v && !names.has(v.toLowerCase())) names.set(v.toLowerCase(), v);
+  };
+  (b.order || []).forEach(add);
+  Object.keys(b.amounts || {}).forEach(add);
+  Object.entries(parents).forEach(([c, p]) => (add(p), add(c)));
+  if (from) fieldOptions(from, config).forEach(add);
+  const up = Object.fromEntries(Object.entries(parents).map(([c, p]) => [c.trim().toLowerCase(), String(p).trim().toLowerCase()]));
+  const rank = new Map((b.order || []).map((n, i) => [String(n).trim().toLowerCase(), i]));
+  const chain = (k) => {
+    const out = [k];
+    for (let p = up[k], i = 0; p && i < 20 && !out.includes(p); p = up[p], i++) out.unshift(p);
+    return out;
+  };
+  return [...names.keys()]
+    .map((k) => ({ k, path: chain(k) }))
+    .sort((a, z) => {
+      for (let i = 0; i < Math.min(a.path.length, z.path.length); i++) {
+        if (a.path[i] === z.path[i]) continue;
+        const ra = rank.get(a.path[i]) ?? 1e6;
+        const rz = rank.get(z.path[i]) ?? 1e6;
+        return ra - rz || (names.get(a.path[i]) || a.path[i]).localeCompare(names.get(z.path[i]) || z.path[i]);
+      }
+      return a.path.length - z.path.length;
+    })
+    .map(({ k, path }) => ({ value: names.get(k), label: path.map((p) => names.get(p) || p).join(' › '), depth: path.length - 1 }));
+}
+/** "Powertrain › Battery Pack › Cells" for a category name (the name itself if it isn't in the budget). */
+export const budgetPath = (config, name) => budgetChoices(config).find((c) => c.value.toLowerCase() === String(name || '').trim().toLowerCase())?.label || String(name || '');
+
 export function fieldOptions(field, config) {
   if (field.builtin && LIST_FIELDS[field.key]) return config[LIST_FIELDS[field.key]] || [];
   if (field.type === 'yesno') return ['Yes', 'No'];
+  if (field.type === 'budget') return budgetChoices(config).map((c) => c.value);
   return field.options || [];
 }
 
@@ -155,6 +198,11 @@ export function renderInput(field, value, config, attrs = '') {
         .join('');
       return `<select ${attrs}>${blank}${opts}</select>`;
     }
+    case 'budget': {
+      // 079: a searchable list of the budget's categories (the form opens it); the answer travels in the hidden input.
+      const id = (attrs.match(/\bid="([^"]*)"/) || [])[1] || '';
+      return `<input type="hidden" value="${v}" ${attrs.replace(/\bid="[^"]*"/, '')}><button type="button" class="os-select" data-budget-pick${id ? ` id="${esc(id)}"` : ''} aria-haspopup="listbox">${value ? esc(budgetPath(config, value)) : '<span class="muted">Pick a budget line…</span>'}</button>`;
+    }
     case 'date':
       return `<input type="date" value="${v}" ${attrs}>`;
     case 'number':
@@ -169,8 +217,9 @@ export function renderInput(field, value, config, attrs = '') {
 }
 
 /** Read-only HTML for a value (detail page). */
-export function displayValue(field, value) {
+export function displayValue(field, value, config = null) {
   if (value === '' || value === null || value === undefined) return '—';
+  if (field.type === 'budget') return esc(config ? budgetPath(config, value) : value);
   if (field.key === 'unit_price') return fmtPrice(value);
   if (MONEY_FIELDS.has(field.key)) return fmtMoney(value);
   if (field.type === 'date') return fmtDate(value);
