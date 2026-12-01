@@ -11,9 +11,10 @@
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
+import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons, personChip } from '../ui.js';
-import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath } from '../formFields.js';
+import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
@@ -296,6 +297,7 @@ function wordingEditor(r, config) {
  * request are left out.
  */
 const isLong = (f) => f.type === 'textarea' || f.type === 'section';
+const canChangeBudgetLine = (config) => Number(config.schemaVersion) >= 79 && (auth.can('request.order') || auth.can('finances.edit'));
 function longFields(r, config) {
   const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && isLong(f));
   // A section heading with nothing long under it is left out (its short fields are in Properties).
@@ -315,8 +317,11 @@ function propsList(r, config) {
     ...fields.map((f) => {
       const value = getValue(r, f);
       const leadOnly = layout.leadOnly.has(`request:${f.key}`) ? ' <span class="field-tag" title="Only Chief Engineers and Treasurers see this">Leads</span>' : '';
-      const shown = f.key === 'requester' && value ? personChip(value) : displayValue(f, value);
-      return row(`${esc(f.label)}${leadOnly}`, `<span class="copy-wrap">${shown}${copyFor(f, value)}</span>`, f.key === 'needed_by' && isOverdue(r) ? 'overdue' : '');
+      const shown = f.key === 'requester' && value ? personChip(value) : displayValue(f, value, config);
+      // 079: the Treasurer can move the request to another budget line, at any time
+      const change = f.type === 'budget' && canChangeBudgetLine(config)
+        ? ` <button type="button" class="link-btn os-prop-edit" data-budget-line="${esc(value)}" title="Count this request against another budget category">Change</button>` : '';
+      return row(`${esc(f.label)}${leadOnly}`, `<span class="copy-wrap">${shown}${f.type === 'budget' ? '' : copyFor(f, value)}</span>${change}`, f.key === 'needed_by' && isOverdue(r) ? 'overdue' : '');
     }),
     row('Vendor', esc(r.vendors.join(', ') || '—')),
     o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
@@ -1082,6 +1087,25 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   });
   // Unsaved ticks: warn before leaving the page.
   unsavedTicks = () => (el.isConnected && el.querySelector('#items-body') ? ticked().length : 0);
+
+  // ---- 079: the Treasurer changes the budget line --------------------------------------
+  el.querySelector('[data-budget-line]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const options = budgetChoices(config).map((c) => ({ value: c.value, label: c.label }));
+    const v = await openPicker(btn, { label: 'Budget line', options, value: btn.dataset.budgetLine, search: true, placeholder: 'Type a category', width: 340 });
+    if (v === undefined || v.toLowerCase() === btn.dataset.budgetLine.toLowerCase()) return;
+    btn.disabled = true;
+    try {
+      const now = await api.setRequestBudgetLine(r.id, v);
+      setFlash(`${r.request_number} now counts against ${budgetPath(config, now)}.`);
+      rerender();
+    } catch (err) {
+      btn.disabled = false;
+      const box = el.querySelector('#action-errors');
+      if (box) box.innerHTML = errorBox(err);
+      else btn.insertAdjacentHTML('afterend', errorBox(err));
+    }
+  });
 
   // ---- Fix wording after submitting (019) -------------------------------------------
   el.querySelector('#fix-wording')?.addEventListener('click', (e) => {

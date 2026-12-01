@@ -990,3 +990,4 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   background: var(--surface) var(--chevron) no-repeat right 12px center; border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r, 6px); cursor: pointer; }
 .os-select:hover { border-color: var(--muted); }
 .os-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.os-prop-edit { margin-left: 6px; font-size: 12px; font-weight: 500; }
