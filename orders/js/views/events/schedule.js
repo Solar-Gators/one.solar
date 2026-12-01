@@ -654,9 +654,9 @@ function sheetTab(box, data, ctx) {
           }).join('')}
           ${mineHere ? `<div class="ev-sheet-mine">${tone(STATUS_TONES[mineHere.status], `You: ${STATUS_WORDS[mineHere.status]}${mineHere.status === 'waitlisted' ? ` #${mineHere.waitlist_pos}` : ''}`)} ${myRole ? `<span class="muted small">${esc(myRole.name)}</span>` : ''}
             ${mineHere.status === 'pending' ? `<button type="button" class="btn btn-sm btn-primary" data-confirm="${esc(mineHere.id)}">Confirm</button><button type="button" class="btn btn-sm" data-cant="${esc(mineHere.id)}">Can't</button>` : ''}
-            ${['confirmed', 'requested', 'waitlisted'].includes(mineHere.status) ? `<button type="button" class="btn btn-sm btn-ghost" data-cancel-mine="${esc(mineHere.id)}">${mineHere.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel'}</button>` : ''}
-            ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<span class="muted small">Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}</span> <button type="button" class="btn btn-sm btn-ghost" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>`
-              : `<button type="button" class="btn btn-sm btn-ghost" data-give="${esc(mineHere.id)}">Give it to someone</button>`) : ''}</div>` : ''}
+            ${['confirmed', 'requested', 'waitlisted'].includes(mineHere.status) ? `<button type="button" class="btn btn-sm" data-cancel-mine="${esc(mineHere.id)}">${mineHere.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel'}</button>` : ''}
+            ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<span class="muted small">Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}</span> <button type="button" class="btn btn-sm" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>`
+              : `<button type="button" class="btn btn-sm" data-give="${esc(mineHere.id)}">Give it to someone</button>`) : ''}</div>` : ''}
         </article>`;
       }).join('')}</div>`).join('') : '<p class="empty">No shifts here.</p>'}
     </section>`;
@@ -711,11 +711,11 @@ function peopleTab(box, data) {
   load.sort((a, z) => a.shifts - z.shifts || personName(b, a.user_id).localeCompare(personName(b, z.user_id)));
   const totalH = load.reduce((t, x) => t + x.hours, 0);
   box.innerHTML = `<section class="card"><p class="hint">${asked.length} people asked · ${Math.round(totalH * 10) / 10} hours given out${s.per_member_min ? ` · asked for at least ${s.per_member_min} shift${s.per_member_min === 1 ? '' : 's'} each` : ''}. Fewest shifts first.</p>
-    <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Name</th><th>Division / subsystem</th><th class="num">Shifts</th><th class="num">Hours</th><th class="num">To confirm</th>${data.poll ? '<th>Availability</th>' : ''}<th></th></tr></thead>
-    <tbody>${load.map((x) => `<tr><td data-label="Name">${esc(personName(b, x.user_id))}</td><td data-label="Division / subsystem">${esc(placeOf(b, x.user_id))}</td>
+    <div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Name</th><th>Division / subsystem</th><th class="num">Shifts</th><th class="num">Hours</th><th class="num">To confirm</th>${data.poll ? '<th>Availability</th>' : ''}<th></th></tr></thead>
+    <tbody>${load.map((x) => `<tr><td data-label="Name" class="cell-primary">${esc(personName(b, x.user_id))}</td><td data-label="Division / subsystem">${esc(placeOf(b, x.user_id))}</td>
       <td data-label="Shifts" class="num">${x.shifts}</td><td data-label="Hours" class="num">${x.hours}</td><td data-label="To confirm" class="num">${x.pending || ''}</td>
       ${data.poll ? `<td data-label="Availability">${answered.has(x.user_id) ? tone('green', 'Answered') : tone('gray', 'Not yet')}</td>` : ''}
-      <td>${x.under ? tone('amber', 'Below the minimum') : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+      <td data-label="">${x.under ? tone('amber', 'Below the minimum') : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
   void hoursOf;
 }
 

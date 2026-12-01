@@ -121,7 +121,11 @@ test.describe('scheduling', () => {
     await expect(dlg).toHaveCount(0);
     await expect(page.locator('.ev-cov-stats')).toContainText('4 need people');
     await expect(page.locator('.ev-series-list')).toContainText('6:00 pm–8:00 pm');
-    await expect(page.locator('.ev-shift').first()).toContainText('8:00 PM');
+    // 2 hours long, whatever time zone the browser is in (CI runs on UTC, so 6 pm team time shows as 11 PM)
+    const span = (await page.locator('.ev-shift').first().innerText()).match(/(\d+):(\d\d) ([AP]M) – (\d+):(\d\d) ([AP]M)/);
+    const mins = (h, m, ap) => ((+h % 12) + (ap === 'PM' ? 12 : 0)) * 60 + +m;
+    expect(span).not.toBeNull();
+    expect((mins(span[4], span[5], span[6]) - mins(span[1], span[2], span[3]) + 1440) % 1440).toBe(120);
     await page.click('[data-publish]');
     await page.locator('dialog [data-submit]').click();
     await expect(page.locator('.ev-head')).toContainText('Published');

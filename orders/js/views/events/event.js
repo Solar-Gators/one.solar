@@ -215,12 +215,12 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
   const draw = () => {
     const list = shown();
     const c = cols();
-    box.querySelector('[data-table]').innerHTML = list.length ? `<div class="table-wrap"><table class="table ev-table" data-fit><thead><tr>
+    box.querySelector('[data-table]').innerHTML = list.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable" data-fit><thead><tr>
       ${c.map(([k, l]) => `<th aria-sort="${state.sort === k ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="ev-sort" data-sort="${esc(k)}">${esc(l)}${state.sort === k ? (state.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}
       ${acts ? '<th><span class="visually-hidden">Actions</span></th>' : ''}</tr></thead><tbody>
-      ${list.map((r) => `<tr data-row="${esc(r.uid)}">${c.map(([k, l]) => `<td data-label="${esc(l)}">${k === 'status' ? standingChip(r.st) || '<span class="muted">—</span>'
+      ${list.map((r) => `<tr data-row="${esc(r.uid)}">${c.map(([k, l]) => `<td data-label="${esc(l)}"${k === 'name' ? ' class="cell-primary"' : ''}>${k === 'status' ? standingChip(r.st) || '<span class="muted">—</span>'
         : k === 'name' && seesAll() ? `<a href="#/events/stats/person/${esc(r.uid)}" class="ev-person">${esc(r.value.name)}</a>` : esc(r.value[k] || '')}</td>`).join('')}
-        ${acts ? `<td class="ev-row-actions">${rowActions(e, r, host)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        ${acts ? `<td class="ev-row-actions" data-label="">${rowActions(e, r, host)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       <p class="muted small" data-count>${list.length} of ${rows.length}</p>`
       : `<p class="empty">${rows.length ? 'Nobody matches.' : 'Nobody is invited yet.'}</p>`;
   };
