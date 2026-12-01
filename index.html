@@ -37,16 +37,26 @@
         </div>
         <button type="button" class="btn btn-sm" id="edit-open" hidden>✎ Edit home screen</button>
       </div>
-      <div class="search-wrap" id="search-wrap" hidden>
-        <label class="sr-only" for="search">Find an app</label>
-        <input type="search" id="search" placeholder="Find an app…  ( / )" autocomplete="off" spellcheck="false">
-      </div>
     </section>
     <section class="card welcome" id="welcome" aria-label="Welcome to the team" hidden></section>
+    <!-- Today (team members): the team at a glance, what's waiting on you, what's coming up, your requests, recent pages. -->
+    <div class="today" id="today" hidden>
+      <section class="today-stats" id="today-stats" aria-label="At a glance"></section>
+      <div class="today-cols">
+        <section class="today-card inbox" id="inbox" aria-label="Waiting on you" hidden></section>
+        <div class="today-side">
+          <section class="today-card" id="coming" aria-label="Coming up"></section>
+          <section class="today-card" id="my-requests" aria-label="Your open requests"></section>
+        </div>
+      </div>
+      <section class="today-recent" id="recent" aria-label="Recently visited" hidden></section>
+    </div>
+    <div class="search-wrap" id="search-wrap" hidden>
+      <label class="sr-only" for="search">Find an app</label>
+      <input type="search" id="search" placeholder="Find an app…  ( / )" autocomplete="off" spellcheck="false">
+    </div>
     <div id="apps" aria-label="Apps"></div>
     <div class="more" id="more"></div>
-    <!-- Below the apps, so the apps are the first thing you see. -->
-    <section class="card inbox" id="inbox" aria-label="Waiting on you" hidden></section>
     <p class="alert alert-success" id="waiting-done" role="status" hidden></p>
     <section class="card waiting" id="waiting" aria-label="Waiting to join the team" hidden></section>
   </main>

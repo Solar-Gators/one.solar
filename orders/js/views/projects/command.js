@@ -6,6 +6,7 @@
  * itself: it opens the same pickers and forms as clicking would.
  */
 import { esc } from '../../ui.js';
+import { noteVisit } from '../../../../shared/recent.js';
 import { pm } from '../../projects/api.js';
 import { loadBase, loadConfig, createItemDialog, itemHref, projectHref, can, formDialog } from './kit.js';
 import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
@@ -20,6 +21,7 @@ const RECENT = 'pm.recentItems';
 
 /** Remember an item I opened (for the command bar's "Recent"). */
 export function noteRecentItem(item) {
+  noteVisit({ id: item.key, title: item.title, href: `projects/#/projects/item/${item.key}`, app: 'projects' });
   try {
     const list = JSON.parse(localStorage.getItem(RECENT) || '[]').filter((x) => x.key !== item.key);
     localStorage.setItem(RECENT, JSON.stringify([{ key: item.key, title: item.title }, ...list].slice(0, 8)));

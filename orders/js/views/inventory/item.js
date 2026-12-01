@@ -3,6 +3,7 @@
  * suppliers, details and safety information, its label, its history (with Undo) and every change to its record.
  */
 import { esc, fmtDate, fmtDateTime, fmtMoney, takeFlash, setFlash } from '../../ui.js';
+import { noteVisit } from '../../../../shared/recent.js';
 import { inv } from '../../inventory/api.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { HAZARDS } from '../../inventory/core.js';
@@ -32,6 +33,7 @@ export async function renderInvItem(el, ctx) {
   const actions = actionsFor(item);
   const lastCount = totals.last_counted ? fmtDate(totals.last_counted) : 'never';
 
+  noteVisit({ id: item.sku, title: item.name, href: `inventory/#/inventory/items/${id}`, app: 'inventory' });
   el.innerHTML = `${takeFlash()}<div data-result></div>${header(esc(item.name),
     `<span class="mono">${esc(item.sku)}</span>${item.mpn ? ` · ${esc(item.manufacturer)} ${esc(item.mpn)}` : ''}${category ? ` · ${esc(category.name)}` : ''}
      ${item.status !== 'active' ? ` <span class="chip chip-tone tone-gray">${esc(item.status)}</span>` : ''}`,

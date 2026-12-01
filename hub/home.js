@@ -30,6 +30,7 @@ registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) op
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
+import { recentVisits } from '../shared/recent.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 
@@ -120,7 +121,7 @@ async function loadMe() {
   ]);
   me.perms = new Set((perms || []).map((p) => p.permission));
   me.roleLabel = roleLabelOf(me.roles, labels);   // same order as the other apps
-  await Promise.all([loadWaiting(), loadInbox()]);
+  await Promise.all([loadWaiting(), loadInbox(), loadToday()]);
 }
 
 // ---- "Waiting on you" (067): what needs me, from every app --------------------------------------
@@ -135,23 +136,93 @@ async function loadInbox() {
   if (!error && Array.isArray(data)) inbox = data.filter((r) => safeHref(r.href));
 }
 
+// ---- Today (078): the team at a glance, coming up, my requests, recently visited --------------------------
+
+let today = null;   // my_today(): null until loaded (signed out, not on the team, or the database is older than 078)
+async function loadToday() {
+  today = null;
+  if (!me.user || me.guest) return;
+  const { data, error } = await sb.rpc('my_today', {});
+  if (!error && data && typeof data === 'object') today = data;
+}
+
+const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances' };
+const ACTION = { request: 'Open', queue: 'Review', item: 'Open', notifications: 'Read', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up' };
+const tz = { timeZone: 'America/New_York' };
+const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
+const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
+const timeOnly = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
+const STATUS_FILL = { Draft: 0, Submitted: 25, 'Changes Requested': 25, Approved: 50, Ordered: 75, Received: 100 };
+
+/** The strip across the top: season, what's next, the team's requests, your work. Only what this person can see. */
+function statsHTML() {
+  const c = today?.counts || {};
+  const next = (today?.coming || [])[0];
+  const cell = (label, value, sub, href) => `<${href ? `a href="${esc(appUrl(href))}"` : 'div'} class="today-stat">
+      <span class="today-stat-label">${esc(label)}</span><span class="today-stat-value">${esc(value)}</span><span class="today-stat-sub">${esc(sub)}</span></${href ? 'a' : 'div'}>`;
+  return [
+    today?.season ? cell('Season', String(today.season).replace('-', '–'), 'the current season', '') : '',
+    cell('Next up', next ? whenShort(next.starts_at) : 'Nothing', next ? `${next.title}${next.kind === 'shift' ? ` · your shift${next.role ? `: ${next.role}` : ''}` : ''}` : 'in the next two weeks', next ? next.href : 'events/'),
+    c.open_requests != null ? cell('Open requests', c.open_requests, [c.to_approve ? `${c.to_approve} to approve` : '', c.to_order ? `${c.to_order} to order` : ''].filter(Boolean).join(' · ') || 'nothing to approve', 'orders/#/requests') : '',
+    c.my_work != null ? cell('Your work', c.my_work, c.my_overdue ? `${c.my_overdue} overdue` : 'nothing overdue', 'projects/#/projects') : '',
+  ].join('');
+}
+
+function comingHTML() {
+  const rows = today?.coming || [];
+  const going = { yes: 'you are going', maybe: 'maybe', no: "you can't make it", pending: 'waiting for approval', requested: 'waiting for approval', proposed: 'offered to you' };
+  return `<h2 class="today-card-head">Coming up</h2>${rows.length ? rows.map((r) => {
+    const d = new Date(r.starts_at);
+    const meta = [whenShort(r.starts_at) + (r.ends_at ? `–${timeOnly(r.ends_at)}` : ''), r.location, r.kind === 'shift' ? `your shift${r.role ? `: ${r.role}` : ''}` : '', going[r.going] || (r.kind === 'event' && !r.going ? 'not answered yet' : '')].filter(Boolean).join(' · ');
+    return `<a class="today-row today-event" href="${esc(appUrl(safeHref(r.href) || 'events/'))}">
+      <span class="today-date" aria-hidden="true"><span>${esc(d.toLocaleDateString('en-US', { month: 'short', ...tz }))}</span><b>${esc(d.toLocaleDateString('en-US', { day: 'numeric', ...tz }))}</b></span>
+      <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${esc(meta)}</span></span></a>`;
+  }).join('') : `<p class="today-empty">Nothing in the next two weeks. <a href="${esc(appUrl('events/'))}">Events</a></p>`}`;
+}
+
+function requestsHTML() {
+  const rows = today?.requests || [];
+  return `<h2 class="today-card-head">Your open requests<a class="today-head-link" href="${esc(appUrl('orders/#/requests'))}">All</a></h2>${rows.length ? rows.map((r) => `<a class="today-row today-req" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">
+      <span class="badge" data-status="${esc(r.status)}" style="--fill:${STATUS_FILL[r.status] ?? 0}%" title="${esc(r.status)}"></span>
+      <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta"><span class="today-id">${esc(r.number)}</span> · ${esc(r.status)}</span></span></a>`).join('')
+    : `<p class="today-empty">Nothing open. <a href="${esc(appUrl('orders/#/new'))}">New request</a></p>`}`;
+}
+
+function recentHTML() {
+  const rows = recentVisits().slice(0, 8);
+  return rows.length ? `<h2 class="today-label">Recently visited</h2><div class="today-chips">${rows.map((v) => `<a href="${esc(appUrl(safeHref(v.href) || ''))}">${v.id ? `<span class="today-id">${esc(v.id)}</span>` : ''}${esc(v.title)}</a>`).join('')}</div>` : '';
+}
+
+function drawToday() {
+  const box = $('#today');
+  box.hidden = editing || !today;
+  if (box.hidden) return;
+  $('#today-stats').innerHTML = statsHTML();
+  $('#coming').innerHTML = comingHTML();
+  const mine = $('#my-requests');
+  mine.hidden = !(today.requests || []).length && today.counts?.open_requests == null;
+  mine.innerHTML = requestsHTML();
+  const recent = recentHTML();
+  $('#recent').hidden = !recent;
+  $('#recent').innerHTML = recent;
+}
+
 function drawInbox() {
   const box = $('#inbox');
   box.hidden = editing || !inbox;
   if (box.hidden) return;
   let all = false;
   try { all = localStorage.getItem(INBOX_ALL) === '1'; } catch {}
-  const icon = (app) => APPS.find((a) => a.id === app)?.icon || '•';
   const rows = all ? inbox : inbox.slice(0, INBOX_SHOWN);
-  box.innerHTML = `<div class="inbox-head"><h2>Waiting on you${inbox.length ? ` <span class="inbox-n">${inbox.length}</span>` : ''}</h2></div>
+  box.innerHTML = `<h2 class="today-card-head">Waiting on you<span class="today-n inbox-n">${inbox.length}</span></h2>
     ${inbox.length
-      ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="inbox-row${r.urgent ? ' is-urgent' : ''}" href="${esc(appUrl(safeHref(r.href)))}">
-          <span class="inbox-ic" aria-hidden="true">${esc(icon(r.app))}</span>
-          <span class="inbox-text"><span class="inbox-title">${esc(r.title)}</span><span class="inbox-note">${esc(r.note)}</span></span>
-          ${r.urgent ? '<span class="inbox-flag">Needs action</span>' : ''}${r.count ? `<span class="inbox-count">${esc(r.count)}</span>` : ''}
-          <span class="inbox-go" aria-hidden="true">→</span></a></li>`).join('')}</ul>
-        ${inbox.length > INBOX_SHOWN ? `<button type="button" class="link-btn inbox-more" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : ''}`
-      : '<p class="inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
+      ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="today-row inbox-row today-wait${r.urgent ? ' is-urgent' : ''}" href="${esc(appUrl(safeHref(r.href)))}">
+          <span class="today-app app-${esc(r.app)}">${esc(APP_LABEL[r.app] || r.app)}</span>
+          <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(r.note)}</span></span>
+          ${r.count ? `<span class="today-count">${esc(r.count)}</span>` : ''}
+          <span class="btn btn-sm today-act">${esc(ACTION[r.kind] || 'Open')}</span></a></li>`).join('')}</ul>
+        <div class="today-card-foot">${inbox.length > INBOX_SHOWN ? `<button type="button" class="link-btn" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : '<span></span>'}<a href="${esc(appUrl('inbox/'))}">Open Inbox</a></div>`
+      : '<p class="today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
   $('#inbox-more')?.addEventListener('click', () => {
     try { localStorage.setItem(INBOX_ALL, all ? '0' : '1'); } catch {}
     drawInbox();
@@ -386,6 +457,7 @@ function draw() {
   if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
   if (inbox) setInboxCount(inbox.length);
   $('#hello').innerHTML = greeting();
+  // Today: the date and how much is waiting, under the greeting (team members).
   $('#lede').innerHTML = me.alum === 'alum' && me.former
     ? `Welcome back! As a Solar Gators alum, your place is the <a href="${esc(appUrl('sgaa/'))}">alumni hub</a>: what the team needs, how to help, updates and events.`
     : me.alum === 'pending'
@@ -394,6 +466,8 @@ function draw() {
     ? "Your one.solar access has ended: you're listed as a former member. If that's a mistake, ask an Admin. The public tools are below."
     : me.guest
     ? "You're signed up! Someone on the team needs to accept you before you can use the team's apps. Ask your Chief Engineer or anyone on the e-board. Until then, here are the public tools."
+    : me.user && inbox
+    ? `${dayLine()} · ${inbox.length ? `${inbox.length} ${inbox.length === 1 ? 'thing is' : 'things are'} waiting on you` : 'nothing is waiting on you'}`
     : me.user
     ? 'Everything Solar Gators, in one place. Pick an app.'
     : 'Solar Gators\' team apps, in one place. Sign in with your one.solar account to see everything you have access to.');
@@ -401,6 +475,7 @@ function draw() {
   document.body.classList.toggle('editing-home', editing);
   drawWaiting();
   drawInbox();
+  drawToday();
   if (editing) return drawEditing();
   drawWelcome(cardsOf(settings).filter((c) => sees(c)));
 

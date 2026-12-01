@@ -20,6 +20,25 @@ const PERMS = {
   treasurer: ['request.order', 'finances.view', 'finances.edit', 'sponsors.view'],
   coordinator: ['sponsors.view', 'sponsors.edit', 'finances.view'],
 };
+// "Today" (078): what my_today would return for each fake role.
+function todayFor(role) {
+  const at = (days, h) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+  const lead = ['admin', 'treasurer', 'officer', 'lead'].includes(role);
+  return {
+    season: '2026-2027',
+    coming: [
+      { kind: 'event', title: 'General body meeting', starts_at: at(1, 18), ends_at: at(1, 19), location: 'NEB 100', role: '', going: 'yes', href: 'events/#/events/e/1' },
+      { kind: 'shift', title: 'Shop day', starts_at: at(3, 10), ends_at: at(3, 14), location: 'Shop', role: 'Fabrication', going: 'yes', href: 'events/#/events/s/1' },
+      { kind: 'event', title: 'Sponsor dinner', starts_at: at(6, 19), ends_at: at(6, 21), location: '', role: '', going: null, href: 'events/#/events/e/2' },
+    ],
+    requests: [
+      { number: 'SG27-104', title: 'Battery spot welder tips', status: 'Submitted', updated_at: at(-1, 12) },
+      { number: 'SG27-097', title: 'M5 socket head screws', status: 'Ordered', updated_at: at(-3, 12) },
+    ],
+    counts: lead ? { open_requests: 14, to_approve: 3, to_order: 2, my_work: 6, my_overdue: 1 } : { my_work: 4, my_overdue: 0 },
+  };
+}
+
 // "Waiting on you" (067): what my_inbox would return for each fake role.
 function inboxFor(role) {
   const row = (app, kind, title, note, href, extra = {}) => ({ app, kind, title, note, href, count: null, due: null, urgent: false, ...extra });
@@ -96,6 +115,7 @@ export function createFakeClient(kind) {
   return {
     from: query,
     rpc: async (fn, { p_key, p_value, p_user } = {}) => {
+      if (fn === 'my_today') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? todayFor(role) : null, error: null };
       if (fn === 'my_inbox') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? inboxFor(role) : [], error: null };
       if (['waiting_guests', 'waiting_people', 'accept_member', 'decline_guest'].includes(fn)) {
         if (!PERMS[role].includes('people.accept')) return { data: null, error: { message: 'Your role does not allow this action (people.accept).' } };

@@ -9,6 +9,7 @@
  * Plus, for the Treasurer: private notes (the ledger line's), and deleting a request entirely (025).
  */
 import { api } from '../api.js';
+import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { auth } from '../auth.js';
 import {
@@ -751,6 +752,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   let r;
   try {
     r = await api.getRequest(params.id);
+    if (r) noteVisit({ id: r.request_number, title: r.title || 'Untitled request', href: `orders/#/requests/${r.request_number}`, app: 'orders' });
   } catch (err) {
     if (!/was not found/.test(err.message)) throw err;
     el.innerHTML = `<a class="back-link" href="#/requests">← All requests</a>
