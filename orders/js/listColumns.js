@@ -102,13 +102,21 @@ export function listSort(listName, config) {
  * Filters that can appear above the Requests list: "Everyone / My requests",
  * Status, and any dropdown or yes/no request field.
  */
+/** The Status filter's "Open" choice: everything not finished. */
+export const OPEN = '@open';
+const FINISHED = ['Received', 'Rejected', 'Cancelled'];
+
 export function availableFilters(config) {
   return [
     {
       key: 'owner', label: 'Whose requests', options: [['mine', 'My requests'], ['watching', 'Requests I watch'], ['self-approved', 'Self-approved']], all: 'Everyone',
       match: (r, v, ctx) => (v === 'watching' ? ctx.watching?.has(r.id) : v === 'self-approved' ? isSelfApproved(r) : r.created_by === ctx.userId),
     },
-    { key: 'status', label: 'Status', options: config.statuses.map((s) => [s, statusLabel(s)]), all: 'All statuses', match: (r, v) => r.status === v },
+    {
+      key: 'status', label: 'Status', options: [[OPEN, 'Open (not finished)'], ...config.statuses.map((s) => [s, statusLabel(s)])], all: 'All statuses',
+      match: (r, v) => (v === OPEN ? !FINISHED.includes(r.status) : r.status === v),
+      value: (r) => r.status,
+    },
     ...requestFields(config)
       .filter((f) => !f.hidden && (f.type === 'select' || f.type === 'yesno'))
       .map((f) => ({
@@ -117,6 +125,7 @@ export function availableFilters(config) {
         options: fieldOptions(f, config).map((o) => [o, o]),
         all: `Any ${f.label.toLowerCase()}`,
         match: (r, v) => String(getValue(r, f)) === v,
+        value: (r) => String(getValue(r, f) ?? ''),
       })),
   ];
 }

@@ -6,13 +6,13 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, requestTable, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs } from '../ui.js';
-import { listColumns, listSort, listFilters } from '../listColumns.js';
-import { listBar, bindListBar, rememberedFilters, setListCount } from '../listBar.js';
+import { listColumns, listSort, listFilters, OPEN } from '../listColumns.js';
+import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { bindPeek } from '../peek.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
-const state = { season: '', q: '', values: null, sort: null, sortFrom: '' };
+const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null };
 const PAGE = 100;
 
 /** Everything a search can match: IDs, names, vendors, items, part numbers, ticket #, custom answers. */
@@ -51,6 +51,33 @@ export async function renderRequestList(el, { config, rerender }) {
     state.sortFrom = defaultKey;
   }
 
+  // Views (tabs above the list): ready-made filter sets, each with its count. Only the filters this list shows.
+  const has = (k) => filters.some((f) => f.key === k);
+  const hasStatus = (s) => filters.find((f) => f.key === 'status')?.options.some(([v]) => v === s);
+  const views = [
+    has('status') && { key: 'open', label: 'All open', values: { status: OPEN } },
+    has('owner') && { key: 'mine', label: 'Mine', values: { owner: 'mine' } },
+    hasStatus('Submitted') && { key: 'approve', label: 'Waiting for approval', values: { status: 'Submitted' } },
+    hasStatus('Approved') && { key: 'order', label: 'To order', values: { status: 'Approved' } },
+    hasStatus('Ordered') && { key: 'ordered', label: 'Ordered', values: { status: 'Ordered' } },
+    { key: 'all', label: 'All', values: {} },
+  ].filter(Boolean);
+  const ctx = { userId: auth.user.id, watching };
+  const count = (values) => all.filter((r) => filters.every((f) => !values[f.key] || f.match(r, values[f.key], ctx))).length;
+  // Display → Group by: status (default) or any of the list's filters.
+  const groupOptions = filters.filter((f) => f.value && f.key !== 'owner').map((f) => [f.key, f.label]);
+  state.group ??= rememberedGroup('requests', groupOptions, groupOptions.some(([k]) => k === 'status') ? 'status' : '');
+  const groupFilter = () => filters.find((f) => f.key === state.group);
+  const grouping = () => {
+    const f = groupFilter();
+    if (!f) return null;
+    return {
+      of: f.value,
+      order: f.options.map(([v]) => v).filter((v) => v !== OPEN),
+      head: (k) => (f.key === 'status' ? statusBadge(k) : k ? esc(f.options.find(([v]) => v === k)?.[1] || k) : `<span class="muted">No ${esc(f.label.toLowerCase())}</span>`),
+    };
+  };
+
   // Your requests that need you: sent back for changes first, then drafts. Any season.
   const needsYou = [...mine].sort((a, b) => (a.status === b.status ? 0 : a.status === 'Changes Requested' ? -1 : 1));
   const needsYouStrip = needsYou.length
@@ -80,6 +107,7 @@ export async function renderRequestList(el, { config, rerender }) {
     ${needsYouStrip}
     ${isCurrent ? '' : `<div class="alert alert-info small">You're looking at <strong>${esc(season)}</strong>. <a href="#" id="back-current">Back to ${esc(config.season)}</a></div>`}
     ${listBar({
+      id: 'requests', views, count, group: groupOptions.length ? { options: groupOptions, value: state.group } : null,
       q: state.q, placeholder: 'Search ID, title, person, vendor, item, part #, ticket #…', filters, values: state.values, searchAttr: 'id="q"',
       extra: seasonList.length > 1 ? `<select id="season" class="list-bar-select" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : '',
     })}
@@ -88,7 +116,6 @@ export async function renderRequestList(el, { config, rerender }) {
   let limit = PAGE;
   const apply = () => {
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const ctx = { userId: auth.user.id, watching };
     const rows = all.filter(
       (r) => filters.every((f) => !state.values[f.key] || f.match(r, state.values[f.key], ctx)) && words.every((w) => r._search.includes(w))
     );
@@ -105,7 +132,8 @@ export async function renderRequestList(el, { config, rerender }) {
         sorted.slice(0, limit),
         columns,
         all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New Request”.' : 'No requests in this season.',
-        state.sort
+        state.sort,
+        grouping()
       ) + (rows.length > limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - limit)} more</button></p>` : '');
   };
 
@@ -114,7 +142,11 @@ export async function renderRequestList(el, { config, rerender }) {
     limit = PAGE;
     apply();
   });
-  bindListBar(el, { id: 'requests', filters, values: state.values, onChange: () => ((limit = PAGE), apply()) });
+  bindListBar(el, {
+    id: 'requests', filters, values: state.values, views, count,
+    onChange: () => ((limit = PAGE), apply()),
+    onGroup: (g) => ((state.group = g), apply()),
+  });
   el.querySelector('#results').addEventListener('click', (e) => {
     if (e.target.id !== 'more') return;
     limit += PAGE;

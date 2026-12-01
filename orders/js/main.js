@@ -7,7 +7,7 @@ import { startRouter } from './router.js';
 import { APP, APPS, homePath } from './appMode.js';
 import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
-import { mountFrame } from '../../shared/frame.js';
+import { mountFrame, updateCrumbs } from '../../shared/frame.js';
 import { registerAppCommands } from './commands.js';
 import { installShortcuts } from './shortcuts.js';
 
@@ -363,7 +363,7 @@ async function main() {
   fitTables(app);
   adminSideNav(app);
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (closeMenus(), updateChrome(), frame(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

@@ -201,7 +201,17 @@ export function isOverdue(r) {
  * Render a table of requests. Each column: { label, cell(r) => html, className }.
  * Rows link to the request detail page.
  */
-export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', sort = null) {
+/**
+ * group (optional): { of: (row) => key, order: [key, …], head: (key) => html } puts the rows under one header row per
+ * group (Linear-style), in `order` (keys not in it come after, blank last), keeping the sort inside each group.
+ */
+/** Initials in a small circle (Linear-style), for a person's name in lists and on record pages. */
+export const initials = (name) => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+export function personChip(name) {
+  return `<span class="os-person"><span class="os-avatar" aria-hidden="true">${esc(initials(name))}</span><span>${esc(name)}</span></span>`;
+}
+
+export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', sort = null, group = null) {
   if (!rows.length) return `<div class="empty">${esc(emptyMessage)}</div>`;
   if (sort) rows = sortRows(rows, columns, sort);
   const head = columns
@@ -229,14 +239,22 @@ export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', 
           )
           .join('')}</select></label></div>`
     : '';
-  const body = rows
-    .map(
-      (r) => `<tr class="clickable" data-href="#/requests/${esc(r.request_number)}">
+  const rowHTML = (r) => `<tr class="clickable" data-href="#/requests/${esc(r.request_number)}">
         ${columns.map((c) => `<td class="${c.className || ''}${c.primary ? ' cell-primary' : ''}" data-col="${esc(c.key)}" data-label="${c.primary ? '' : esc(c.label)}">${c.cell(r)}</td>`).join('')}
-      </tr>`
-    )
-    .join('');
-  return `${sortBar}<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      </tr>`;
+  let body;
+  if (group) {
+    const buckets = new Map();
+    for (const r of rows) {
+      const k = group.of(r) ?? '';
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(r);
+    }
+    const rank = (k) => (k === '' ? 1e9 : group.order.includes(k) ? group.order.indexOf(k) : 1e6);
+    body = [...buckets.keys()].sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b))).map((k) => `<tr class="list-group"><th colspan="${columns.length}" scope="colgroup">
+        <span class="list-group-name">${group.head(k)}</span><span class="list-group-n">${buckets.get(k).length}</span></th></tr>${buckets.get(k).map(rowHTML).join('')}`).join('');
+  } else body = rows.map(rowHTML).join('');
+  return `${sortBar}<div class="table-wrap"><table class="table stack-mobile request-cards${group ? ' is-grouped' : ''}" data-fit><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 // ---- Sorting ----------------------------------------------------------------
@@ -308,7 +326,7 @@ export const COLUMNS = {
       `<a class="cell-title title-link" href="#/requests/${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a> ${showPriorityInLists(r.priority) ? priorityTag(r.priority) : ''}${seasonTag(r)}`,
     sort: (r) => r.title,
   },
-  requester: { label: 'Requester', cell: (r) => esc(r.requester || '—'), sort: (r) => r.requester },
+  requester: { label: 'Requester', cell: (r) => (r.requester ? personChip(r.requester) : '—'), sort: (r) => r.requester },
   subsystem: { label: 'Subsystem', cell: (r) => optionChip('subsystem', r.subsystem), sort: (r) => r.subsystem },
   total: {
     label: 'Total',
