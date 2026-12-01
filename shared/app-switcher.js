@@ -42,11 +42,20 @@ export function rememberApps(cards, favs = []) {
 }
 
 /**
- * The apps this person can open, in the home screen's order (what it last showed them), for the switcher and the
- * sidebar. Before they've opened the home screen: hub/apps.js, by permission when `can` is given.
+ * The apps this person can open, for the switcher and the sidebar. With `can` (a permission check), it's every app in
+ * hub/apps.js they're allowed, in the home screen's order and with its names (what it last showed them, so admins'
+ * changes and added links carry over). Without it: what the home screen last showed, or the public apps.
  */
 export async function listApps({ can = null } = {}) {
-  return apps(can);
+  if (!can) return apps();
+  const { APPS } = await import('../hub/apps.js');
+  const allowed = APPS.filter((a) => a.access === 'public' || a.access === 'signedIn' || (Array.isArray(a.access) && a.access.some((p) => can(p))));
+  let saved = [];
+  try { saved = (JSON.parse(localStorage.getItem(KEY))?.apps || []).filter((a) => safeHref(a.href)); } catch {}
+  const order = (a) => { const i = saved.findIndex((s) => s.id === a.id); return i < 0 ? 1000 + allowed.indexOf(a) : i; };
+  const own = allowed.map((a) => ({ ...a, ...(saved.find((s) => s.id === a.id) || {}) })).sort((a, b) => order(a) - order(b));
+  const extra = saved.filter((s) => !APPS.some((a) => a.id === s.id));   // links admins added on the home screen
+  return [...own, ...extra];
 }
 
 async function apps(can = null) {

@@ -95,9 +95,11 @@ export function applyAccent(accent) {
     const darker = `#${[1, 3, 5].map((i) => Math.round(parseInt(accent.slice(i, i + 2), 16) * 0.85).toString(16).padStart(2, '0')).join('')}`;
     root.setProperty('--orange', accent);
     root.setProperty('--orange-dark', darker);
+    root.setProperty('--orange-strong', darker);   // behind white text (buttons)
+    root.setProperty('--orange-strong-hover', accent);
     root.setProperty('--focus', `${accent}55`);
     root.setProperty('--uf-orange', accent);
   } else {
-    ['--orange', '--orange-dark', '--focus', '--uf-orange'].forEach((v) => root.removeProperty(v));
+    ['--orange', '--orange-dark', '--orange-strong', '--orange-strong-hover', '--focus', '--uf-orange'].forEach((v) => root.removeProperty(v));
   }
 }

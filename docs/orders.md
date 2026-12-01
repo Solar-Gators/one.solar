@@ -253,7 +253,7 @@ Account menu (your name, top right) → **Appearance**: **Auto** follows your ph
 ## Installing it as an app
 
 one.solar can be installed like an app, with its own icon, opening the home screen in its own window without the browser bar. One install covers every app. It's the same site, so it updates by itself. (Until December 2026 only Orders could be installed; an Orders app installed before then still works, and reinstalling it gets the one that opens the home screen.)
-- **Android, or Chrome / Edge on a computer:** account menu (your name, top right) → **Install the app**, or the install icon in the address bar.
+- **Android, or Chrome / Edge on a computer:** account menu (your name, at the bottom of the sidebar) → **Install the app**, or the install icon in the address bar.
 - **iPhone / iPad:** open the site in Safari → Share (the square with the arrow) → **Add to Home Screen**.
 
 It needs a connection to load requests; offline it opens the last copy of the pages. (Files: `manifest.webmanifest` and `sw.js` at the site root, icons in `shared/assets/` from `python tools/make-icons.py`. `orders/sw.js` only removes the old Orders-only worker from devices that had it.)

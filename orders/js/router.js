@@ -19,6 +19,7 @@ import { renderHomeScreen, renderOtherApps } from './views/adminApps.js';
 import { renderWorkflow, renderNotifications } from './views/adminWorkflow.js';
 import { renderDiagnostics } from './views/diagnostics.js';
 import { renderHelp } from './views/help.js';
+import { renderOsInbox } from './views/osInbox.js';
 import { renderHome } from './views/home.js';
 import { renderRequestForm } from './views/requestForm.js';
 import { renderRequestList } from './views/requestList.js';
@@ -247,6 +248,7 @@ const ROUTES = [
   { pattern: /^\/admin\/notifications$/, nav: 'admin', view: renderNotifications, perm: tabPerms('notifications') },
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
+  { pattern: /^\/inbox$/, nav: 'inbox', view: renderOsInbox },
   { pattern: /^\/admin\/history(?:\/([\w,]+))?$/, nav: 'admin', view: renderHistory, perm: tabPerms('history') },
   // "Admin" opens the first tab this person can use.
   { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, group, hidden]) => !hidden && group !== 'Orders' && perms.some((p) => auth.can(p))) || ['users'])[0]}` },

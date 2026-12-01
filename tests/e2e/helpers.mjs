@@ -63,6 +63,12 @@ export async function signOut(page) {
   await expect(page.locator('#auth-form')).toBeVisible();
 }
 
+/** "+ Create" in the top bar (shared/frame.js), then the item whose link ends with `hrefEnd` (e.g. '#/events/new'). */
+export async function createFromMenu(page, hrefEnd) {
+  await page.click('.os-create-btn');
+  await page.click(`.os-create-pop a[href$="${hrefEnd}"]`);
+}
+
 /** Run SQL as the database owner (fake mode only). */
 export async function sql(page, query, params = []) {
   // Right after signing in, the sign-in page is still sending you back to the app: wait until it has loaded.

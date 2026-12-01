@@ -7,6 +7,7 @@ import { startRouter } from './router.js';
 import { APP, APPS, homePath } from './appMode.js';
 import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
+import { mountFrame } from '../../shared/frame.js';
 import { registerAppCommands } from './commands.js';
 import { installShortcuts } from './shortcuts.js';
 
@@ -284,6 +285,32 @@ function bindInstall() {
   });
 }
 
+/**
+ * The one.solar frame (shared/frame.js): the sidebar with every app, this app's pages under it, Create and Inbox.
+ * Mounted once someone is signed in; the sign-in page has none.
+ */
+let framed = false;
+function frame() {
+  if (framed || !auth.signedIn || APP === 'signin') return;
+  framed = true;
+  const member = !auth.isGuest;
+  mountFrame({
+    app: APP,
+    nav: document.getElementById('main-nav'),
+    account: document.querySelector('.topbar .account-menu'),
+    can: (p) => auth.can(p),
+    member,
+    inboxCount: async () => (await api.myInbox()).length,
+  });
+}
+
+/** "+ Create → Work item" from another app opens Workbench at #/projects?create=1: start the new item there. */
+function createFromLink() {
+  if (APP !== 'projects' || !auth.signedIn || !/[?&]create=1\b/.test(location.hash)) return;
+  history.replaceState(null, '', location.pathname + location.hash.replace(/[?&]create=1\b/, ''));
+  import('./views/projects/command.js').then((m) => m.newItem()).catch(() => {});
+}
+
 async function main() {
   if (!isConfigured) {
     app.innerHTML = `
@@ -336,7 +363,7 @@ async function main() {
   fitTables(app);
   adminSideNav(app);
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (closeMenus(), updateChrome(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (closeMenus(), updateChrome(), frame(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

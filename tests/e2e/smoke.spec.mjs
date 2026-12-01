@@ -211,13 +211,13 @@ test.describe('signed in as an Admin', () => {
     }
   });
 
-  test('the app switcher opens and goes to another app', async () => {
+  test('the sidebar lists the apps and goes to another app (shared/frame.js)', async () => {
     await open(page, '/orders/', '#main-nav a');
-    await page.locator('.os-switch-btn').click();
-    const pop = page.locator('#os-switch-pop');
-    await expect(pop).toBeVisible();
-    await expect(pop.locator('.os-switch-grid a').first()).toBeVisible();
-    await pop.locator('.os-switch-grid a', { hasText: 'Scope Map' }).first().click();
+    const side = page.locator('.os-side');
+    await expect(side.locator('.os-app.open #main-nav')).toBeVisible();   // Orders' own pages, under Orders
+    await expect(side.locator('.os-apps')).toContainText('Workbench');
+    await side.locator('details.os-more summary').click();
+    await side.locator('a', { hasText: 'Scope Map' }).first().click();
     await expect(page).toHaveURL(/\/scope-map\//);
     await expect(page.locator('#pageTitle')).toBeVisible();
   });

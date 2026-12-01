@@ -9,7 +9,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut } from './helpers.mjs';
+import { watch, open, signUp, signOut, createFromMenu } from './helpers.mjs';
 
 const TEST_PASS = ['sc', 'fake', 'mode', 'only', '3317'].join('-');
 const LEAD = { name: 'Sam Lead', email: 'sc-lead@ufl.edu', password: TEST_PASS };
@@ -47,8 +47,7 @@ test.describe('scheduling', () => {
 
   test('a lead sends a "Find a time" poll from + New', async () => {
     await open(page, '/events/#/events', '.ev-head');
-    await page.click('[data-new-menu] summary');
-    await page.click('[data-nav="ev-poll-new"]');
+    await createFromMenu(page, '#/events/poll/new');
     await expect(page.locator('.ev-poll-form')).toBeVisible();
     await page.fill('#pl-title', 'Design review');
     await page.click('[data-days-mode="weekdays"]');
@@ -99,8 +98,7 @@ test.describe('scheduling', () => {
 
   test('the lead makes a shift schedule, adds repeating shifts and publishes it', async () => {
     await open(page, '/events/#/events', '.ev-head');
-    await page.click('[data-new-menu] summary');
-    await page.click('[data-nav="ev-schedule-new"]');
+    await createFromMenu(page, '#/events/schedule/new');
     await expect(page.locator('.ev-form')).toBeVisible();
     await page.fill('#sc-title', 'Shop nights');
     await page.fill('#sc-cut', '0');

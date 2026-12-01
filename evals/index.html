@@ -81,7 +81,7 @@ main{padding:20px 24px 60px;min-width:0}
 .tb-t .meta{font-size:13px;color:var(--muted);margin-top:4px;max-width:80ch}
 .tb-t .meta b{color:var(--ink-2)}
 .tb-a{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-select.sel{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;font-size:13.5px;font-weight:700;max-width:100%}
+select.sel{max-width:100%}   /* looks: shared/onesolar.css (Controls), the same dropdown as every app */
 
 .banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border:1px solid var(--line);
   border-left:4px solid var(--orange);background:var(--panel);border-radius:10px;padding:11px 14px;margin-bottom:14px;font-size:14px}
@@ -734,6 +734,7 @@ import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
 import { startErrorReporter } from "../shared/error-reporter.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
+import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { toast as sharedToast } from "../shared/toast.js";
 
@@ -1093,6 +1094,8 @@ async function boot(session){
       $("#tabAssign").hidden = !can("evals.assign") || !setupReady;
       $("#tabSum").hidden = !can("evals.view");   // Summary: only people who can "See all evals"
       $("#tabs").hidden = false; drawAccount();
+      // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
+      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true });
       route();
     } catch (e) { showSignIn(e.message || String(e)); }
     finally { booting = null; }

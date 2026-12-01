@@ -42,6 +42,7 @@ export function fitTopbarNav(nav = document.querySelector('.topbar .nav'), { med
       if (more.parentNode !== nav) nav.append(more);
       more.hidden = true;
       if (!matchMedia(media).matches) return;
+      if (nav.closest('.os-side')) return;   // in the sidebar (shared/frame.js) every page has its own line
       const all = links();
       const folded = all.filter((a) => a.dataset.fold === 'always');
       folded.forEach((a) => a.classList.add('nav-folded'));
@@ -93,5 +94,6 @@ export function fitTopbarNav(nav = document.querySelector('.topbar .nav'), { med
   watcher = new MutationObserver((list) => { if (list.some((m) => m.target !== pop && !pop.contains(m.target))) soon(); });
   watcher.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   matchMedia(media).addEventListener?.('change', soon);
+  document.fonts?.ready.then(soon);   // Inter arrives after the first fit and is a little wider
   fit();
 }

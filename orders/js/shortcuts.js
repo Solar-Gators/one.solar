@@ -68,7 +68,9 @@ export function installShortcuts({ skip = () => false } = {}) {
     }
     if (k === 'c' || k === 'C') {
       const btn = [...document.querySelectorAll('#app [data-shortcut="create"]')].find(visible)
-        || [...document.querySelectorAll('.topbar .new-cta:not([data-nav="inv-scan"])')].find(visible);
+        || [...document.querySelectorAll('.topbar .new-cta:not([data-nav="inv-scan"])')].find(visible)
+        // With the sidebar (shared/frame.js) the app's own "+ New" button is folded into "+ Create" but still works.
+        || (document.body.classList.contains('os-framed') && document.querySelector('.topbar a.new-cta[href^="#/new"], .topbar a.new-cta[href$="/new"]'));
       if (btn) (e.preventDefault(), btn.click());
       return;
     }
