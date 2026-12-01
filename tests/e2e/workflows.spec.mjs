@@ -54,7 +54,7 @@ test.describe('workflows', () => {
 
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.locator('.alert-success, .os-toast').filter({ hasText: 'approved' }).first()).toBeVisible();
-    await expect(page.locator('.subtitle .self-approved')).toBeVisible(); // the maker approved it (B11)
+    await expect(page.locator('.os-record-meta .self-approved')).toBeVisible(); // the maker approved it (B11)
 
     await page.fill('#o-number', 'T-4242');
     await page.getByRole('button', { name: 'Mark as Ordered' }).click();

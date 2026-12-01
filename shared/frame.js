@@ -161,6 +161,38 @@ function createMenuHTML(items) {
   </div>`;
 }
 
+/**
+ * The breadcrumb in the top bar, after the app's name (Linear-style): "Orders / Requests / SG27-104".
+ * The middle part is the app's menu entry for this page (the sidebar link marked active); the last part is the
+ * record's ID or name: a page names it with data-crumb on any element (e.g. <h1 data-crumb="SG27-104">), otherwise a
+ * page under that menu entry uses its heading. Called after every page draws (main.js).
+ */
+export function updateCrumbs() {
+  const bar = document.querySelector('body.os-framed .topbar-inner');
+  if (!bar) return;
+  let box = bar.querySelector('.os-crumbs');
+  if (!box) {
+    box = document.createElement('nav');
+    box.className = 'os-crumbs';
+    box.setAttribute('aria-label', 'Breadcrumb');
+    bar.querySelector('.brand')?.after(box);
+  }
+  const main = document.getElementById('app');
+  const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
+  const nameOf = (a) => [...a.childNodes].filter((n) => n.nodeType === 3 || n.classList?.contains('os-row-label')).map((n) => n.textContent).join('').trim();
+  const section = link && !/^home$/i.test(nameOf(link)) ? link : null;
+  const named = [...(main?.querySelectorAll('[data-crumb]') || [])].find((x) => !x.closest('.peek'))?.dataset.crumb || '';
+  const heading = main?.querySelector('h1')?.textContent.trim() || '';
+  const linkHash = section ? (section.getAttribute('href') || '').replace(/^.*#/, '#') : '';
+  const deeper = section && linkHash && location.hash !== linkHash && location.hash.startsWith(linkHash.replace(/\/$/, '') + '/');
+  const last = named || (deeper && heading && heading !== nameOf(section) ? heading : '');
+  const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
+  box.innerHTML = [
+    section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
+    last ? `${sep}<span aria-current="page" class="${named ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
+  ].join('');
+}
+
 export async function mountFrame({ app = '', nav = null, account = null, can = () => true, member = true, inboxCount = null, onReport = null } = {}) {
   if (state) return state.refresh?.();
   const apps = await listApps({ can }).catch(() => []);
@@ -200,6 +232,7 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
       ${items.length ? `<div class="os-create"><button type="button" class="btn btn-primary btn-sm os-create-btn" aria-haspopup="true" aria-expanded="false">${icon('plus', 14)}<span>Create</span></button>${createMenuHTML(items)}</div>` : ''}
       ${member ? `<a class="os-bell" href="${esc(appUrl('inbox/'))}" aria-label="Inbox" title="Inbox">${icon('bell', 16)}<span class="os-count" data-os-inbox-count hidden></span></a>` : ''}`;
     bar.append(tools);
+    updateCrumbs();
     bar.querySelector('.os-menu').onclick = () => setDrawer(!document.body.classList.contains('os-side-open'));
   }
 

@@ -9,10 +9,58 @@
  * The filters picked are remembered per list in this browser (localStorage "onesolar:list:<id>"), so a list opens the
  * way it was left. extra: more controls placed after the Filter menu (e.g. a season picker); end: a button after the
  * count (e.g. "+ Add").
+ *
+ * Views (Linear-style tabs above the bar): views: [{ key, label, values }] are ready-made sets of filter choices;
+ * count(values) gives each one's number. "+ Save view" keeps the filters in use as a named view of your own (this
+ * browser, localStorage "onesolar:views:<id>"). A tab is marked when the filters in use are exactly its choices.
+ * Display menu: group: { options: [[value, label], …], value } adds "Group by" (remembered per list; read it back with
+ * rememberedGroup); bindListBar's onGroup(value) is called when it changes.
  */
 import { esc } from './ui.js';
 
 const KEY = (id) => `onesolar:list:${id}`;
+const VIEWS = (id) => `onesolar:views:${id}`;
+const GROUP = (id) => `onesolar:list:${id}:group`;
+
+/** "Group by" as it was left on this list ('' = no groups), if the list still offers it. */
+export function rememberedGroup(id, options, fallback = '') {
+  try {
+    const v = localStorage.getItem(GROUP(id));
+    if (v === null) return fallback;
+    return v === '' || options.some(([o]) => o === v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function savedViews(id) {
+  try {
+    const list = JSON.parse(localStorage.getItem(VIEWS(id)) || '[]');
+    return Array.isArray(list) ? list.filter((v) => v && v.label && v.values && typeof v.values === 'object') : [];
+  } catch {
+    return [];
+  }
+}
+function storeViews(id, list) {
+  try { localStorage.setItem(VIEWS(id), JSON.stringify(list)); } catch { /* private window: fine */ }
+}
+/** Two sets of filter choices are the same (blank = not filtered). */
+const same = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => (a[k] || '') === (b[k] || ''));
+
+/** The tabs above the bar: the list's views, then yours, then "+ Save view" when the filters in use aren't a view. */
+function viewsHTML(id, views, count, values, filters) {
+  const keys = new Set(filters.map((f) => f.key));
+  const only = (vals) => Object.fromEntries(Object.entries(vals).filter(([k]) => keys.has(k)));
+  const mine = savedViews(id).map((v, i) => ({ ...v, key: `saved:${i}`, saved: true, values: only(v.values) }));
+  const all = [...views, ...mine];
+  const current = only(values);
+  const on = filters.some((f) => values[f.key]);
+  const matched = all.some((v) => same(v.values, current));
+  return `<div class="list-views" role="group" aria-label="Views" data-list-views>
+      ${all.map((v) => `<span class="list-view${v.saved ? ' is-saved' : ''}"><button type="button" data-view="${esc(v.key)}" aria-pressed="${same(v.values, current)}">${esc(v.label)}${count ? `<span class="list-view-n">${count(v.values)}</span>` : ''}</button>${v.saved ? `<button type="button" class="list-view-x" data-unview="${esc(v.key)}" aria-label="Delete the ${esc(v.label)} view" title="Delete this view">×</button>` : ''}</span>`).join('')}
+      ${on && !matched ? '<button type="button" class="list-view-save" data-view-save>+ Save view</button>' : ''}
+    </div>`;
+}
 
 /** The filters remembered for this list (only keys and values the list still has). */
 export function rememberedFilters(id, filters) {
@@ -35,22 +83,24 @@ const chips = (filters, values) => filters.filter((f) => values[f.key]).map((f) 
   return `<span class="list-chip">${esc(f.label)}: <strong>${esc(label)}</strong><button type="button" data-unfilter="${esc(f.key)}" aria-label="Remove the ${esc(f.label)} filter">×</button></span>`;
 }).join('');
 
-export function listBar({ q = '', placeholder = 'Search…', filters = [], values = {}, extra = '', end = '', searchAttr = 'data-list-q' }) {
+export function listBar({ id = '', q = '', placeholder = 'Search…', filters = [], values = {}, extra = '', end = '', searchAttr = 'data-list-q', views = null, count = null, group = null }) {
   const on = filters.filter((f) => values[f.key]).length;
-  return `<div class="list-bar">
+  const display = group ? `<details class="list-display"><summary class="btn btn-sm">Display <span aria-hidden="true">▾</span></summary>
+        <div class="list-filter-pop"><label><span>Group by</span><select data-list-group aria-label="Group by"><option value="">No grouping</option>${group.options.map(([v, l]) => `<option value="${esc(v)}" ${group.value === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div></details>` : '';
+  return `${views ? viewsHTML(id, views, count, values, filters) : ''}<div class="list-bar">
       <input type="search" ${searchAttr} value="${esc(q)}" placeholder="${esc(placeholder)}" aria-label="Search" autocomplete="off">
       ${filters.length ? `<details class="list-filter"><summary class="btn btn-sm${on ? ' is-on' : ''}">Filter${on ? ` · ${on}` : ''} <span aria-hidden="true">▾</span></summary>
         <div class="list-filter-pop">${filters.map((f) => `<label><span>${esc(f.label)}</span><select data-filter="${esc(f.key)}" aria-label="${esc(f.label)}">
           <option value="">${esc(f.all)}</option>${f.options.map(([v, l]) => `<option value="${esc(v)}" ${values[f.key] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`).join('')}
           ${on ? '<button type="button" class="link-btn" data-unfilter="*">Clear all filters</button>' : ''}</div></details>` : ''}
-      ${extra}
+      ${extra}${display}
       <span class="list-chips" data-list-chips>${chips(filters, values)}</span>
       <span class="list-count muted" data-list-count></span>${end}
     </div>`;
 }
 
 /** Wire the bar: a filter change (menu, chip ×, Clear all) updates `values`, is remembered, and calls onChange(). */
-export function bindListBar(el, { id, filters, values, onChange }) {
+export function bindListBar(el, { id, filters, values, onChange, views = null, count = null, onGroup = null }) {
   const bar = el.querySelector('.list-bar');
   if (!bar) return;
   const redraw = () => {
@@ -65,9 +115,19 @@ export function bindListBar(el, { id, filters, values, onChange }) {
     const pop = bar.querySelector('.list-filter-pop');
     pop?.querySelector('[data-unfilter="*"]')?.remove();
     if (pop && on) pop.insertAdjacentHTML('beforeend', '<button type="button" class="link-btn" data-unfilter="*">Clear all filters</button>');
+    const tabs = views && el.querySelector('[data-list-views]');
+    if (tabs) tabs.outerHTML = viewsHTML(id, views, count, values, filters);
   };
   const changed = () => (remember(id, values), redraw(), onChange());
   bar.addEventListener('change', (e) => {
+    const g = e.target.closest('[data-list-group]');
+    if (g) {
+      try { localStorage.setItem(GROUP(id), g.value); } catch { /* private window: fine */ }
+      const menu = g.closest('details');
+      menu.open = false;
+      onGroup?.(g.value);
+      return;
+    }
     const s = e.target.closest('[data-filter]');
     if (!s) return;
     values[s.dataset.filter] = s.value;
@@ -82,12 +142,54 @@ export function bindListBar(el, { id, filters, values, onChange }) {
     else values[x.dataset.unfilter] = '';
     changed();
   });
+  if (views) {
+    el.addEventListener('click', (e) => {
+      const host = e.target.closest('[data-list-views]');
+      if (!host) return;
+      const x = e.target.closest('[data-unview]');
+      if (x) {
+        const i = Number(x.dataset.unview.split(':')[1]);
+        storeViews(id, savedViews(id).filter((_, j) => j !== i));
+        redraw();
+        return;
+      }
+      const save = e.target.closest('[data-view-save]');
+      if (save) {
+        save.outerHTML = '<form class="list-view-form" data-view-form><input type="text" maxlength="40" placeholder="Name this view" aria-label="Name this view" required><button type="submit" class="btn btn-sm">Save</button></form>';
+        host.querySelector('[data-view-form] input').focus();
+        return;
+      }
+      const b = e.target.closest('[data-view]');
+      if (!b) return;
+      const key = b.dataset.view;
+      const v = key.startsWith('saved:') ? savedViews(id)[Number(key.split(':')[1])] : views.find((w) => w.key === key);
+      if (!v) return;
+      for (const f of filters) values[f.key] = v.values[f.key] && f.options.some(([o]) => o === v.values[f.key]) ? v.values[f.key] : '';
+      changed();
+    });
+    el.addEventListener('submit', (e) => {
+      const form = e.target.closest('[data-view-form]');
+      if (!form) return;
+      e.preventDefault();
+      const label = form.querySelector('input').value.trim();
+      if (!label) return;
+      const picked = Object.fromEntries(filters.filter((f) => values[f.key]).map((f) => [f.key, values[f.key]]));
+      storeViews(id, [...savedViews(id), { label, values: picked }].slice(-12));
+      redraw();
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && e.target.closest('[data-view-form]')) {
+        e.stopPropagation();
+        redraw();
+      }
+    });
+  }
   // the menu closes on a click elsewhere or Esc (one listener for the whole page, however often lists redraw)
   const menu = bar.querySelector('.list-filter');
   menu?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); menu.open = false; menu.querySelector('summary').focus(); } });
   if (!outsideBound) {
     outsideBound = true;
-    document.addEventListener('click', (e) => document.querySelectorAll('details.list-filter[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+    document.addEventListener('click', (e) => document.querySelectorAll('details.list-filter[open], details.list-display[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
   }
 }
 let outsideBound = false;
