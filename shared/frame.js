@@ -31,6 +31,7 @@ export const ICONS = {
   inbox: 'M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z',
   today: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z',
   mywork: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM8 12l3 3l5-6',
+  people: 'M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c1.8.8 3 2.6 3 4.5',
   orders: 'M4 8l8-4l8 4v8l-8 4l-8-4zM4 8l8 4l8-4M12 12v8',
   projects: 'M12 4l8 4l-8 4l-8-4zM4 12l8 4l8-4M4 16l8 4l8-4',
   inventory: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
@@ -137,6 +138,7 @@ function sidebarHTML({ app, apps, member, can }) {
       ${member ? row({ href: appUrl('inbox/'), label: 'Inbox', ico: 'inbox', current: app === 'inbox', countAttr: 'data-os-inbox-count' }) : ''}
       ${row({ href: appUrl(''), label: 'Today', ico: 'today', current: app === 'today' })}
       ${member && projects ? row({ href: appUrl('projects/#/projects'), label: 'My work', ico: 'mywork', current: app === 'projects' && /^#\/projects\/?$/.test(location.hash || '') }) : ''}
+      ${member ? row({ href: appUrl('people/'), label: 'People', ico: 'people', current: app === 'people' }) : ''}
     </nav>
     ${team.length ? `<div class="os-head">Apps</div><nav class="os-apps" aria-label="Apps">${team.map(appRow).join('')}</nav>` : ''}
     ${more.length ? `<details class="os-more"${more.some((a) => a.id === app) ? ' open' : ''}><summary class="os-head">More</summary><nav aria-label="More">${more.map(appRow).join('')}</nav></details>` : ''}
@@ -189,7 +191,7 @@ export function updateCrumbs() {
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
   box.innerHTML = [
     section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
-    last ? `${sep}<span aria-current="page" class="${named ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
+    last ? `${sep}<span aria-current="page" class="${named && !/\s/.test(named) ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
   ].join('');
 }
 

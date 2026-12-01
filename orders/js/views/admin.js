@@ -7,6 +7,7 @@
  *   #/admin/season     — team info and starting a new season
  * Shared: adminHeader() — the Admin title, section tabs and sub-tabs.
  */
+import { personHref } from './people.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtDate, errorBox, setFlash, takeFlash, askText, about } from '../ui.js';
@@ -256,7 +257,7 @@ async function renderPeople(el, { rerender, config }, part) {
           ${people
             .map(
               (p) => `<tr data-user="${esc(p.id)}" ${flagOf(p) ? 'class="is-flagged"' : ''}>
-                <td class="cell-primary" data-label=""><strong>${esc(p.full_name || '—')}</strong>${p.id === me ? ' <span class="muted small">(you)</span>' : ''}${orgText(org, p.id) ? `<div class="muted small" title="Division & subsystems (Admin → Divisions & people)">${esc(orgText(org, p.id))}</div>` : ''}
+                <td class="cell-primary" data-label=""><a class="os-plink" href="${esc(personHref(p.id))}" title="Open their page"><strong>${esc(p.full_name || '—')}</strong></a>${p.id === me ? ' <span class="muted small">(you)</span>' : ''}${orgText(org, p.id) ? `<div class="muted small" title="Division & subsystems (Admin → Divisions & people)">${esc(orgText(org, p.id))}</div>` : ''}
                   ${flagOf(p) ? `<div class="rejoined-flag"><span class="flag-text">⚠ ${removedWhen(flagOf(p))}. Signed up again ${fmtDate(p.created_at)}.</span>
                     <span class="flag-actions"><button type="button" class="btn btn-sm" data-let-back="${esc(p.email)}">Let them back in</button>
                     ${!v44 || iAmAdmin ? `<button type="button" class="btn btn-sm btn-danger" data-remove="${esc(p.id)}">Remove again</button>` : ''}</span></div>` : ''}</td>

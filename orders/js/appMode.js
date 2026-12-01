@@ -12,6 +12,7 @@
  *   account/   #/account: My account & notifications, for all of one.solar
  *   help/      #/help: Help and "Your first week", for all of one.solar
  *   inbox/     #/inbox: what's waiting on you in every app (the bell)
+ *   people/    #/people, #/people/<id>: everyone on the team, and a page per person
  *   sign-in/   #/sign-in: the one sign-in page (every app sends signed-out people there, ?next= brings them back)
  *
  * Choose a new password works in every app (an email link lands on the page it was asked from). A link to another
@@ -30,6 +31,7 @@ export const APPS = {
   account: { name: 'My account', home: '/account' },
   help: { name: 'Help', home: '/help' },
   inbox: { name: 'Inbox', home: '/inbox' },
+  people: { name: 'People', home: '/people' },
   signin: { name: 'Sign in', home: '/sign-in' },
 };
 
@@ -49,6 +51,7 @@ export function appOf(path) {
   if (path === '/account') return 'account';
   if (path === '/help') return 'help';
   if (path === '/inbox') return 'inbox';
+  if (/^\/people(\/|$)/.test(path)) return 'people';
   if (path === '/sign-in') return 'signin';
   if (path === '/reset-password') return null;
   return 'orders';
