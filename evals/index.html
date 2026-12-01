@@ -274,6 +274,9 @@ table.list .none{color:var(--muted);text-align:center;padding:22px}
 .qrow .qi{font-weight:700;color:var(--orange);padding-top:9px;text-align:right}
 .qrow textarea.fi{resize:vertical;min-height:44px;line-height:1.4}
 .qrow .fi + .fi{margin-top:6px}
+.qrow .qhl{display:block;margin:8px 0 3px;font-size:12.3px;font-weight:600;color:var(--muted)}
+.qrow .qhw{margin-top:5px;font-size:12.5px;color:var(--amber, #b45309);line-height:1.4}
+.qrow .qhw[hidden]{display:none}
 .qrow .qb{display:flex;gap:4px;padding-top:4px}
 .qrow .qb .btn{padding:5px 9px;font-size:12.5px}
 .qsets{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:8px}
@@ -2516,7 +2519,11 @@ $("#main").addEventListener("input", e => {
   const t = e.target;
   if (section === "questions" && qDraft && (t.dataset.qtext != null || t.dataset.qhint != null)) {
     const q = qDraft[+(t.dataset.qtext ?? t.dataset.qhint)];
-    if (q) { if (t.dataset.qtext != null) q.text = t.value; else q.hint = t.value; qChanged(false); }
+    if (q) {
+      if (t.dataset.qtext != null) q.text = t.value;
+      else { q.hint = t.value; const w = $(`[data-qhw="${t.dataset.qhint}"]`); if (w) w.hidden = !longHint(t.value); }
+      qChanged(false);
+    }
     return;
   }
   if (section === "questions" && t.id === "qnName") { qName = t.value; qChanged(false); return; }
@@ -2986,12 +2993,14 @@ function renderQuestions(){
   const acts = !editable ? "" : `${shared && can("evals.templates") ? `<button class="btn btn-danger" data-act="qRemove"${used.length ? ` disabled title="Used by ${esc(listText(used))}"` : ""}>Remove</button>` : ""}
     ${qDirty ? `<button class="btn" data-act="qDiscard">Discard changes</button>` : ""}<button class="btn btn-primary" data-act="qSave"${qDirty || isNew ? "" : " disabled"}>${isNew ? "Create questionnaire" : "Save questions"}</button>`;
   let h = `<div class="qpick">${picks.map(p => `<button class="btn${p.k === qSel ? " on" : ""}" data-act="qTab" data-k="${esc(p.k)}">${esc(p.n)}</button>`).join("")}</div>`;
-  h += toolbarHTML(mineTab ? "Your self-eval questions" : isNew ? "New questionnaire" : shared.name, meta, acts, "var(--orange)");
+  h += toolbarHTML(mineTab ? "Questions your members answer" : isNew ? "New questionnaire" : shared.name, meta, acts, "var(--orange)");
   h += `<div class="banner note"><span class="bt">A draft self-eval always shows the latest questions. Once someone submits, theirs keeps the questions they answered, so changing these later doesn't affect it.</span></div>`;
   if (!mineTab && editable) h += `<div class="qe" style="margin-bottom:10px"><label class="fl" for="qnName">Name</label><input class="fi" id="qnName" value="${esc(qName)}" maxlength="60" placeholder="e.g. Officer self-eval" autocomplete="off"></div>`;
   h += `<div class="qe">${qDraft.map((q, i) => editable ? `<div class="qrow"><div class="qi">${i + 1}.</div><div>
       <textarea class="fi" data-qtext="${i}" rows="2" maxlength="500" placeholder="The question" aria-label="Question ${i + 1}">${esc(q.text)}</textarea>
-      <input class="fi" data-qhint="${i}" value="${esc(q.hint || "")}" maxlength="200" placeholder="Hint under it (optional), e.g. “Optional” or “A sentence or two”" aria-label="Hint for question ${i + 1}"></div>
+      <label class="qhl" for="qh-${i}">Hint shown under the question (optional)</label>
+      <input class="fi" id="qh-${i}" data-qhint="${i}" value="${esc(q.hint || "")}" maxlength="200" placeholder="e.g. “Optional” or “A sentence or two”">
+      <div class="qhw" data-qhw="${i}"${longHint(q.hint) ? "" : " hidden"}>${LONG_HINT_WORDS}</div></div>
       <div class="qb"><button class="btn" data-act="qMove" data-i="${i}" data-d="-1" title="Move up"${i ? "" : " disabled"}>↑</button>
         <button class="btn" data-act="qMove" data-i="${i}" data-d="1" title="Move down"${i < qDraft.length - 1 ? "" : " disabled"}>↓</button>
         <button class="btn btn-danger" data-act="qDel" data-i="${i}" title="Remove"${qDraft.length > 1 ? "" : " disabled"}>✕</button></div></div>`
@@ -3009,6 +3018,9 @@ function renderQuestions(){
   m.innerHTML = h;
 }
 const qSet = key => key === "default" ? defaultQs : key.startsWith("q:") ? (qnaire(key.slice(2))?.questions || []) : (qsets.find(s => s.owner_id === key)?.questions || []);
+/* A hint is a short note under a question ("Optional"). A long one is usually someone's answer typed in the wrong box. */
+const longHint = h => (h || "").trim().length > 40;
+const LONG_HINT_WORDS = `That's long for a hint. Everyone who answers this question sees it under the question, so it isn't the place for an answer. To fill in your own self-eval, use “Fill out my self-eval” on <a href="#/evals">Evaluations</a>.`;
 function qChanged(rerender = true){
   qDirty = true;
   if (rerender) { const y = window.scrollY; renderQuestions(); window.scrollTo({top:y}); return; }
@@ -3033,6 +3045,7 @@ function qAct(act, d){
 async function saveQuestions(){
   const list = qDraft.map(q => ({id:/^[a-z0-9][a-z0-9-]{0,39}$/.test(q.id) ? q.id : uid(), text:(q.text || "").trim(), hint:(q.hint || "").trim()})).filter(q => q.text);
   if (!list.length) { toast("Add at least one question."); return; }
+  if (list.some(q => longHint(q.hint)) && !confirm("Some hints are long. A hint shows under the question for everyone who answers it; it isn't an answer. Save anyway?")) return;
   try {
     if (qSel === "mine") {
       await call("eval_questions_save", {p:list});
