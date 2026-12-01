@@ -525,9 +525,9 @@ dialog::backdrop { background: #0b254566; }
 .list-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .list-bar input[type="search"] { flex: 1 1 240px; min-width: 0; max-width: 380px; }
 .list-bar-select { width: auto; }
-.list-filter { position: relative; }
-.list-filter > summary { list-style: none; cursor: pointer; user-select: none; }
-.list-filter > summary::-webkit-details-marker { display: none; }
+.list-filter, .list-display { position: relative; }
+:is(.list-filter, .list-display) > summary { list-style: none; cursor: pointer; user-select: none; }
+:is(.list-filter, .list-display) > summary::-webkit-details-marker { display: none; }
 .list-filter > summary.is-on { border-color: var(--blue); color: var(--blue); }
 .list-filter-pop { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 240px; display: grid; gap: 10px; padding: 12px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: 0 8px 28px rgba(0, 0, 0, .16); }
@@ -884,3 +884,52 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-crumbs .os-crumb-id { font: 600 13px var(--font-mono, monospace); }
 .os-crumb-sep { color: var(--border-strong, #9aa8b8); }
 @media (max-width: 760px) { .os-crumbs { display: none; } }
+
+/* ---- Record pages (approved record layout): the record down the middle, Properties and the rest on the side ---- */
+.os-record { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr; gap: 0; align-items: start;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg, 10px); }
+.os-record-main { grid-area: main; min-width: 0; padding: 22px 28px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; }
+.os-record-side { grid-area: side; min-width: 0; grid-template-columns: minmax(0, 1fr); align-self: stretch; padding: 20px; border-left: 1px solid var(--border); background: var(--surface-2);
+  border-radius: 0 var(--r-lg, 10px) var(--r-lg, 10px) 0; display: grid; gap: 20px; align-content: start; }
+.os-record-head { grid-area: head; min-width: 0; display: grid; gap: 8px; padding: 24px 28px 0; }
+.os-record-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.os-record-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
+.os-record-id { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.os-label { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.os-record-text .prewrap { font-size: 14px; line-height: 1.55; }
+.os-record-section-title h3 { margin: 4px 0 0; font-size: 15px; }
+.os-record-tools { display: flex; justify-content: flex-end; margin-bottom: -14px; }
+.os-record-block-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 8px; }
+.os-record-block-head .os-label { margin: 0; }
+.os-record-block-head .card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.os-record-block #items-body { border: 1px solid var(--border); border-radius: var(--r, 8px); overflow-x: auto; }
+.os-record-block #items-body > :is(.empty, p) { margin: 0; padding: 14px; }
+.os-record-activity .timeline { margin-top: 4px; }
+.os-props { display: grid; gap: 0; margin: 0; }
+.os-prop { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; min-height: 32px; gap: 8px; font-size: 13px; }
+.os-prop dt { color: var(--muted); font-weight: 400; margin: 0; }
+.os-prop dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.os-prop dd.overdue { color: var(--st-danger-fg); }
+/* Side sections read as one panel: flat, small headings (the action panel keeps its card, it's the thing to do) */
+.os-record-side > .card:not(.action-card), .os-record-side .os-related > div > .card, .os-record-side #request-files > .card {
+  background: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
+.os-record-side .card:not(.action-card) h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.os-record-side .card:not(.action-card) .card-head { margin-bottom: 6px; }
+.os-record-side .card:not(.action-card) .card-head h2 { margin: 0; }
+.os-related { display: grid; gap: 20px; }
+.os-related > div:empty, #request-files:empty { display: none; }
+/* Narrow (a phone, or the peek beside a list): one column — the header, the thing to do, the record, then the rest */
+@media (max-width: 900px) {
+  .os-record { display: flex; flex-direction: column; }
+  .os-record-head { order: 0; padding: 18px 16px 0; }
+  .os-record-side { display: contents; }
+  .os-record-side > .action-card { order: 1; margin: 16px 16px 0; }
+  .os-record-main { order: 2; padding: 18px 16px 20px; }
+  .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
+}
+.peek .os-record { display: flex; flex-direction: column; border: 0; }
+.peek .os-record-head { order: 0; padding: 4px 4px 0; }
+.peek .os-record-side { display: contents; }
+.peek .os-record-side > .action-card { order: 1; margin: 16px 4px 0; }
+.peek .os-record-main { order: 2; padding: 18px 4px 20px; }
+.peek .os-record-side > :not(.action-card) { order: 3; margin: 0 4px 20px; }

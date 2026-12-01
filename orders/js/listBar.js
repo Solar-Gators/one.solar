@@ -85,7 +85,7 @@ const chips = (filters, values) => filters.filter((f) => values[f.key]).map((f) 
 
 export function listBar({ id = '', q = '', placeholder = 'Search…', filters = [], values = {}, extra = '', end = '', searchAttr = 'data-list-q', views = null, count = null, group = null }) {
   const on = filters.filter((f) => values[f.key]).length;
-  const display = group ? `<details class="list-filter list-display"><summary class="btn btn-sm">Display <span aria-hidden="true">▾</span></summary>
+  const display = group ? `<details class="list-display"><summary class="btn btn-sm">Display <span aria-hidden="true">▾</span></summary>
         <div class="list-filter-pop"><label><span>Group by</span><select data-list-group aria-label="Group by"><option value="">No grouping</option>${group.options.map(([v, l]) => `<option value="${esc(v)}" ${group.value === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div></details>` : '';
   return `${views ? viewsHTML(id, views, count, values, filters) : ''}<div class="list-bar">
       <input type="search" ${searchAttr} value="${esc(q)}" placeholder="${esc(placeholder)}" aria-label="Search" autocomplete="off">
@@ -189,7 +189,7 @@ export function bindListBar(el, { id, filters, values, onChange, views = null, c
   menu?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); menu.open = false; menu.querySelector('summary').focus(); } });
   if (!outsideBound) {
     outsideBound = true;
-    document.addEventListener('click', (e) => document.querySelectorAll('details.list-filter[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+    document.addEventListener('click', (e) => document.querySelectorAll('details.list-filter[open], details.list-display[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
   }
 }
 let outsideBound = false;

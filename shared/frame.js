@@ -179,15 +179,16 @@ export function updateCrumbs() {
   }
   const main = document.getElementById('app');
   const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
-  const section = link && !/^home$/i.test(link.textContent.trim()) ? link : null;
-  const named = main?.querySelector('[data-crumb]')?.dataset.crumb || '';
+  const nameOf = (a) => [...a.childNodes].filter((n) => n.nodeType === 3 || n.classList?.contains('os-row-label')).map((n) => n.textContent).join('').trim();
+  const section = link && !/^home$/i.test(nameOf(link)) ? link : null;
+  const named = [...(main?.querySelectorAll('[data-crumb]') || [])].find((x) => !x.closest('.peek'))?.dataset.crumb || '';
   const heading = main?.querySelector('h1')?.textContent.trim() || '';
   const linkHash = section ? (section.getAttribute('href') || '').replace(/^.*#/, '#') : '';
   const deeper = section && linkHash && location.hash !== linkHash && location.hash.startsWith(linkHash.replace(/\/$/, '') + '/');
-  const last = named || (deeper && heading && heading !== section.textContent.trim() ? heading : '');
+  const last = named || (deeper && heading && heading !== nameOf(section) ? heading : '');
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
   box.innerHTML = [
-    section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(section.textContent.trim())}</a>` : `${sep}<span aria-current="page">${esc(section.textContent.trim())}</span>`) : '',
+    section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
     last ? `${sep}<span aria-current="page" class="${named ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
   ].join('');
 }

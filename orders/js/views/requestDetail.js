@@ -12,10 +12,7 @@ import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { auth } from '../auth.js';
-import {
-  STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO,
-  statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons,
-} from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons, personChip } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
@@ -292,32 +289,43 @@ function wordingEditor(r, config) {
 }
 
 /** Request fields except the title/priority (shown in the header). Long text goes full width. */
-function detailsGrid(r, config) {
-  // Fields and order from Admin → Request page; sections become headings; fields whose
-  // "show only when…" rule doesn't apply to this request are left out.
-  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r));
-  const cell = (f) => {
-    if (f.type === 'section') return `<div class="span-full detail-section"><h3>${esc(f.label)}</h3>${f.help ? `<p class="muted small">${esc(f.help)}</p>` : ''}</div>`;
+/**
+ * The request's fields, in the record layout: long text (and the section headings around it) reads down the main
+ * column; the short fields are the Properties list on the side, with the vendor, the ticket and dates once ordered,
+ * and the total. Fields and order from Admin → Request page; fields whose "show only when…" rule doesn't apply to this
+ * request are left out.
+ */
+const isLong = (f) => f.type === 'textarea' || f.type === 'section';
+function longFields(r, config) {
+  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && isLong(f));
+  // A section heading with nothing long under it is left out (its short fields are in Properties).
+  const shown = fields.filter((f, i) => f.type !== 'section' || (fields[i + 1] && fields[i + 1].type !== 'section'));
+  return shown.map((f) => {
+    if (f.type === 'section') return `<div class="os-record-section-title"><h3>${esc(f.label)}</h3>${f.help ? `<p class="muted small">${esc(f.help)}</p>` : ''}</div>`;
     const value = getValue(r, f);
-    const cls = f.key === 'needed_by' && isOverdue(r) ? 'overdue' : f.type === 'textarea' ? 'prewrap' : '';
     const leadOnly = layout.leadOnly.has(`request:${f.key}`) ? ' <span class="field-tag" title="Only Chief Engineers and Treasurers see this">Leads</span>' : '';
-    return `<div class="${f.type === 'textarea' ? 'span-full' : ''}"><dt>${esc(f.label)}${leadOnly}</dt><dd class="${cls}"><span class="copy-wrap">${displayValue(f, value)}${copyFor(f, value)}</span></dd></div>`;
-  };
-  // Vendors go before the first long-text field or section after the short ones.
-  const firstBig = fields.findIndex((f) => f.type === 'textarea' || f.type === 'section');
-  const vendors = `<div><dt>Vendor</dt><dd>${esc(r.vendors.join(', ') || '—')}</dd></div>`;
-  // Once ordered, the ticket and dates belong up here too, not only in the History.
+    return `<section class="os-record-text"><h2 class="os-label">${esc(f.label)}${leadOnly}</h2><div class="prewrap"><span class="copy-wrap">${value ? displayValue(f, value) : '<span class="muted">—</span>'}${value ? copyFor(f, value) : ''}</span></div></section>`;
+  }).join('');
+}
+function propsList(r, config) {
+  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f));
+  const row = (label, html, cls = '') => `<div class="os-prop"><dt>${label}</dt><dd class="${cls}">${html}</dd></div>`;
   const o = r.order || {};
-  const ordered = [
-    o.department_order_number &&
-      `<div><dt>Ticket #</dt><dd><span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span></dd></div>`,
-    o.order_date && `<div><dt>Ordered</dt><dd>${fmtDate(o.order_date)}</dd></div>`,
-    o.received_date && `<div><dt>Received</dt><dd>${fmtDate(o.received_date)}</dd></div>`,
-    o.received_notes && `<div><dt>Where</dt><dd>${esc(o.received_notes)}</dd></div>`,
-  ].filter(Boolean);
-  const html = fields.map(cell);
-  html.splice(firstBig < 0 ? html.length : firstBig, 0, vendors, ...ordered);
-  return `<dl class="meta-grid">${html.join('')}</dl>`;
+  return `<dl class="os-props">${[
+    ...fields.map((f) => {
+      const value = getValue(r, f);
+      const leadOnly = layout.leadOnly.has(`request:${f.key}`) ? ' <span class="field-tag" title="Only Chief Engineers and Treasurers see this">Leads</span>' : '';
+      const shown = f.key === 'requester' && value ? personChip(value) : displayValue(f, value);
+      return row(`${esc(f.label)}${leadOnly}`, `<span class="copy-wrap">${shown}${copyFor(f, value)}</span>`, f.key === 'needed_by' && isOverdue(r) ? 'overdue' : '');
+    }),
+    row('Vendor', esc(r.vendors.join(', ') || '—')),
+    o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
+    o.order_date && row('Ordered', fmtDate(o.order_date)),
+    o.received_date && row('Received', fmtDate(o.received_date)),
+    o.received_notes && row('Where', esc(o.received_notes)),
+    row('Total', `<span class="copy-wrap mono">${fmtMoney(r.total)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
+    r.season && row('Season', esc(r.season)),
+  ].filter(Boolean).join('')}</dl>`;
 }
 
 function historyCard(r) {
@@ -432,8 +440,8 @@ function historyCard(r) {
   // the moment they were recorded when known, else the end of that day.
   const key = (e) => String(e.sortAt || (e.dateOnly ? `${String(e.when || '9999').slice(0, 10)}T23:59:59` : e.when || '9999'));
   events.sort((a, b) => new Date(key(a)) - new Date(key(b)));
-  return `<section class="card">
-    <h2>History</h2>
+  return `<section class="os-record-activity" aria-label="Activity">
+    <h2 class="os-label">Activity</h2>
     <ol class="timeline">
       ${events
         .map(
@@ -777,28 +785,23 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   ]);
   const budget = budgetFor(config, r, summary);
   const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
-  const detailsCard = `<section class="card" id="details-card"><div class="card-head"><h2>Details</h2>${
-    canFixWording(r, config) ? '<button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button>' : ''
-  }</div><div id="details-body">${detailsGrid(r, config)}</div></section>`;
+  // The long fields (Justification, …); "Fix wording" swaps them for the editor.
+  const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;
+  const updated = r.updated_at || r.created_at;
 
   el.innerHTML = `
     ${takeFlash()}
-    <a class="back-link" href="#/requests">← All requests</a>
-    <div class="page-header">
-      <div>
-        <div class="eyebrow mono"><span class="copy-wrap">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span>${r.season ? ` <span class="muted">· ${esc(r.season)} season</span>` : ''}</div>
-        <h1>${esc(r.title || 'Untitled request')}</h1>
-        <p class="subtitle">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}</p>
-      </div>
-      <div class="big-total"><span class="muted small">Request total</span><span class="copy-wrap">${fmtMoney(r.total)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span></div>
-    </div>
-
-    <div class="detail-layout">
-      <div class="detail-main">
+    <div class="os-record">
+      <header class="os-record-head">
+        <div class="os-record-meta">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
+        <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
+        <div class="os-record-id muted small"><span class="copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span> · <span class="mono">${fmtMoney(r.total)}</span>${r.season ? ` · ${esc(r.season)} season` : ''}</div>
+      </header>
+      <div class="os-record-main">
         ${layout.itemsFirst ? '' : detailsCard}
-        <section class="card" id="items-card">
-          <div class="card-head">
-            <h2>Items (${r.items.length})${r.cost_changes.length ? ' <span class="field-tag" title="See History">Costs adjusted</span>' : ''}</h2>
+        <section class="os-record-block" id="items-card">
+          <div class="os-record-block-head">
+            <h2 class="os-label">Items (${r.items.length})${r.vendors.length ? ` · ${esc(r.vendors.join(', '))}` : ''}${r.cost_changes.length ? ' <span class="field-tag" title="See Activity">Costs adjusted</span>' : ''}</h2>
             <div class="card-actions">
               ${showCopy() && r.items.length ? `<button type="button" class="btn btn-sm" data-copy="${esc(itemsAsTable(r, config))}" data-copied-label="Copied ✓"
                 title="Copies every item as a table — paste into Excel, Sheets, or a form">Copy all items</button>` : ''}
@@ -810,15 +813,18 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
           <div id="items-body">${itemsTable(r, config)}</div>
         </section>
         ${layout.itemsFirst ? detailsCard : ''}
-      </div>
-      <aside class="detail-side">
-        ${actionPanel(r, config, { names, budget, purchase })}
-        <div id="inventory-panel"></div>
-        <div id="projects-panel"></div>
-        ${ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? treasurerNotesCard(r, purchase) : ''}
-        <div id="request-files"></div>
-        ${showWatchers && watchers ? watchersCard(r, watchers, people, names) : ''}
         ${historyCard(r)}
+      </div>
+      <aside class="os-record-side" aria-label="Details">
+        ${actionPanel(r, config, { names, budget, purchase })}
+        <section class="os-record-props" aria-label="Properties"><h2 class="os-label">Properties</h2>${propsList(r, config)}</section>
+        ${showWatchers && watchers ? watchersCard(r, watchers, people, names) : ''}
+        <div class="os-related" id="related">
+          <div id="inventory-panel"></div>
+          <div id="projects-panel"></div>
+        </div>
+        <div id="request-files"></div>
+        ${ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? treasurerNotesCard(r, purchase) : ''}
         ${isLead() ? ownerCard(r, people, names) : ''}
         ${deleteCard(r, config)}
       </aside>
