@@ -20,6 +20,7 @@ import { renderWorkflow, renderNotifications } from './views/adminWorkflow.js';
 import { renderDiagnostics } from './views/diagnostics.js';
 import { renderHelp } from './views/help.js';
 import { renderOsInbox } from './views/osInbox.js';
+import { renderPeople, renderPerson } from './views/people.js';
 import { renderHome } from './views/home.js';
 import { renderRequestForm } from './views/requestForm.js';
 import { renderRequestList } from './views/requestList.js';
@@ -249,6 +250,8 @@ const ROUTES = [
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
   { pattern: /^\/inbox$/, nav: 'inbox', view: renderOsInbox },
+  { pattern: /^\/people$/, nav: 'people', view: renderPeople },
+  { pattern: /^\/people\/([0-9a-fA-F-]{36})$/, nav: 'people', view: renderPerson },
   { pattern: /^\/admin\/history(?:\/([\w,]+))?$/, nav: 'admin', view: renderHistory, perm: tabPerms('history') },
   // "Admin" opens the first tab this person can use.
   { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, group, hidden]) => !hidden && group !== 'Orders' && perms.some((p) => auth.can(p))) || ['users'])[0]}` },
@@ -262,19 +265,32 @@ let renderToken = 0;
 let shownPath = null;   // W7: the page on screen, so a redraw of the same page never flashes placeholders
 
 /**
- * W7: grey placeholder shapes in the layout a Workbench page is about to show (a board's columns, or rows), drawn
- * when opening another page takes more than a moment, instead of a blank or stale page.
+ * Grey placeholder shapes in the layout the page is about to show, drawn when opening another page takes more than a
+ * moment, instead of a blank or stale page. Shaped like the approved list and record layouts: a record page (head,
+ * main column, side panel of properties), a board (columns of cards), or a list (title, toolbar, rows).
  */
+const RECORD_PAGE = /^\/(requests\/(?!new$)[^/]+|inventory\/items\/[0-9a-f-]{36}|projects\/item\/[^/]+|events\/e\/[0-9a-f-]{36}|sponsors\/[0-9a-f-]{36}|people\/[0-9a-f-]{36})$/;
 function placeholder(path) {
-  const board = /\/(board|boards)$/.test(path);
-  const row = (w) => `<div class="sk-row"><span class="sk sk-dot"></span><span class="sk" style="width:${w}%"></span><span class="sk sk-chip"></span></div>`;
+  const sk = (cls = '', w = '') => `<span class="sk${cls ? ` ${cls}` : ''}"${w ? ` style="width:${w}"` : ''}></span>`;
   const div = document.createElement('div');
   div.className = 'sk-page';
   div.setAttribute('aria-busy', 'true');
   div.setAttribute('aria-label', 'Loading');
-  div.innerHTML = `<span class="sk sk-title"></span><div class="sk-tabs">${'<span class="sk"></span>'.repeat(6)}</div>
-    ${board ? `<div class="sk-cols">${[3, 2, 1, 1].map((n) => `<div class="sk-col">${'<span class="sk sk-card"></span>'.repeat(n)}</div>`).join('')}</div>`
-      : [62, 48, 70, 40, 55, 66, 35, 58].map(row).join('')}`;
+  if (RECORD_PAGE.test(path)) {
+    const prop = (w) => `<div class="sk-prop">${sk('sk-label')}${sk('', w)}</div>`;
+    div.innerHTML = `<div class="sk-record">
+        <div class="sk-record-head">${sk('sk-title', '320px')}<div class="sk-chips">${sk('sk-chip')}${sk('sk-chip')}${sk('', '140px')}</div></div>
+        <div class="sk-record-main">${['92%', '86%', '64%'].map((w) => sk('', w)).join('')}<div class="sk-box">${[70, 55, 62, 48].map((w) => sk('', `${w}%`)).join('')}</div></div>
+        <div class="sk-record-side">${sk('sk-label')}${['70%', '55%', '62%', '48%', '66%', '40%'].map(prop).join('')}</div>
+      </div>`;
+  } else if (/\/(board|boards)$/.test(path)) {
+    div.innerHTML = `${sk('sk-title')}<div class="sk-bar">${sk('sk-search')}${sk('sk-chip')}${sk('sk-chip')}</div>
+      <div class="sk-cols">${[3, 2, 1, 1].map((n) => `<div class="sk-col">${sk('sk-label')}${sk('sk-card').repeat(n)}</div>`).join('')}</div>`;
+  } else {
+    const row = (w) => `<div class="sk-row">${sk('sk-code')}${sk('', `${w}%`)}${sk('sk-chip')}${sk('sk-meta')}</div>`;
+    div.innerHTML = `${sk('sk-title')}<div class="sk-bar">${sk('sk-search')}${sk('sk-chip')}${sk('sk-chip')}<span class="sk-grow"></span>${sk('sk-btn')}</div>
+      <div class="sk-table"><div class="sk-row sk-thead">${sk('sk-code')}${sk('', '18%')}${sk('sk-chip')}${sk('sk-meta')}</div>${[62, 48, 70, 40, 55, 66, 35, 58].map(row).join('')}</div>`;
+  }
   return div;
 }
 
@@ -284,7 +300,7 @@ export function startRouter(ctx, { onRender } = {}) {
     // A page that takes more than a moment shows a thin bar at the top (apps that style body.is-loading).
     const slow = setTimeout(() => token === renderToken && document.body.classList.add('is-loading'), 250);
     const path = (location.hash.replace(/^#/, '') || '').split('?')[0];
-    const sk = document.body.dataset.app === 'projects' && path !== shownPath
+    const sk = auth.signedIn && path !== shownPath
       ? setTimeout(() => token === renderToken && document.getElementById('app')?.replaceChildren(placeholder(path)), 300) : null;
     try {
       await renderPage(token);

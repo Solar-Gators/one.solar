@@ -222,6 +222,25 @@ test.describe('signed in as an Admin', () => {
     await expect(page.locator('#pageTitle')).toBeVisible();
   });
 
+  test('People: the sidebar opens the directory, a name opens their page, and its tabs switch (people/)', async () => {
+    await open(page, '/orders/', '#main-nav a');
+    await page.locator('.os-side .os-places a', { hasText: 'People' }).click();
+    await expect(page).toHaveURL(/\/people\//);
+    const row = page.locator('.os-people-row', { hasText: ADMIN.name || ADMIN.email }).first();
+    await expect(row).toBeVisible();
+    await row.click();
+    await expect(page).toHaveURL(/#\/people\/[0-9a-f-]{36}$/);
+    await expect(page.locator('.os-phead h1')).toBeVisible();
+    await expect(page.locator('.os-crumbs')).toContainText(await page.locator('.os-phead h1').innerText());
+    await expect(page.locator('.os-pstats')).toContainText('Open work');
+    await page.locator('.os-ptabs [data-tab="requests"]').click();
+    await expect(page).toHaveURL(/\?tab=requests$/);
+    await expect(page.locator('.os-ptabs [data-tab="requests"]')).toHaveAttribute('aria-selected', 'true');
+    // Admin → Users links each name to their page
+    await open(page, '/admin/#/admin/users', '#app table');
+    await expect(page.locator('#app table a.os-plink').first()).toHaveAttribute('href', /people\/#\/people\//);
+  });
+
   test('GatorWire and the CE Scope Map load while signed in', async () => {
     await open(page, '/gatorwire/', '#root > *');
     await open(page, '/scope-map/', '#pageTitle');

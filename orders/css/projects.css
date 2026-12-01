@@ -864,24 +864,6 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-oneline > h2 { margin: 0; font-size: 1rem; }
 .pm-oneline > .btn { margin-left: auto; }
 
-/* W7: placeholders while a page loads */
-.sk-page { display: grid; gap: 12px; padding-top: 8px; max-width: 100%; overflow: hidden; }
-.sk { display: block; height: 12px; border-radius: 6px; background: var(--surface-2, #eef1f5);
-  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface, #fff) 70%, transparent), transparent);
-  background-size: 200% 100%; background-repeat: no-repeat; animation: sk-shine 1.4s ease-in-out infinite; }
-.sk-title { width: 240px; max-width: 60%; height: 22px; }
-.sk-tabs { display: flex; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-.sk-tabs .sk { flex: 0 1 56px; min-width: 0; }
-.sk-row { display: grid; grid-template-columns: 16px 1fr 70px; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--border-soft, var(--border)); }
-.sk-row .sk-dot { width: 16px; height: 16px; border-radius: 4px; }
-.sk-row .sk-chip { height: 18px; border-radius: 999px; }
-.sk-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.sk-col { display: grid; gap: 8px; align-content: start; padding: 10px; border-radius: 10px; background: var(--surface-2, #eef1f5); min-height: 220px; }
-.sk-col .sk-card { height: 84px; border-radius: 8px; background-color: var(--surface, #fff); }
-@keyframes sk-shine { from { background-position: 150% 0; } to { background-position: -50% 0; } }
-@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
-@media (max-width: 760px) { .sk-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
 /* W8: Status on the timeline's work column */
 .pm-g-status { font-size: 11px; padding: 0 6px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-g-stat { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
