@@ -269,7 +269,7 @@ let shownPath = null;   // W7: the page on screen, so a redraw of the same page 
  * moment, instead of a blank or stale page. Shaped like the approved list and record layouts: a record page (head,
  * main column, side panel of properties), a board (columns of cards), or a list (title, toolbar, rows).
  */
-const RECORD_PAGE = /^\/(requests\/(?!new$)[^/]+|inventory\/items\/[0-9a-f-]{36}|projects\/item\/[^/]+|events\/[0-9a-f-]{36}|sponsors\/[0-9a-f-]{36}|people\/[0-9a-f-]{36})$/;
+const RECORD_PAGE = /^\/(requests\/(?!new$)[^/]+|inventory\/items\/[0-9a-f-]{36}|projects\/item\/[^/]+|events\/e\/[0-9a-f-]{36}|sponsors\/[0-9a-f-]{36}|people\/[0-9a-f-]{36})$/;
 function placeholder(path) {
   const sk = (cls = '', w = '') => `<span class="sk${cls ? ` ${cls}` : ''}"${w ? ` style="width:${w}"` : ''}></span>`;
   const div = document.createElement('div');

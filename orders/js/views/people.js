@@ -242,7 +242,7 @@ function tabBody(tab, p) {
   if (tab === 'events') {
     if (!p.attended) return cant;
     const upcoming = (p.shifts || []).filter((e) => new Date(e.starts_at).getTime() > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-    const ev = (e, meta) => `<a class="os-prow" href="${esc(appUrl(`events/#/events/${encodeURIComponent(e.id)}`))}">
+    const ev = (e, meta) => `<a class="os-prow" href="${esc(appUrl(`events/#/events/e/${encodeURIComponent(e.id)}`))}">
         <span class="os-prow-title">${esc(e.title)}</span><span class="os-prow-meta">${esc(meta)}</span><span class="os-prow-when">${esc(when(e.starts_at))}</span></a>`;
     return `${upcoming.length ? `<h3 class="os-label">Shifts coming up</h3><div class="os-plist">${upcoming.map((e) => ev(e, 'Shift')).join('')}</div>` : ''}
       <h3 class="os-label">Checked in</h3>
