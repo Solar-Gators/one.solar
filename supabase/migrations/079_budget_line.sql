@@ -20,6 +20,124 @@ select public.migration_begin(79);
 --   Nothing changes for a team that hasn't set up budgets: the field is added hidden.
 -- =============================================================================
 
+-- ---- 0. Form settings accept the new field type ----------------------------------------------------
+-- validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a
+-- category name, checked like text by clean_custom_fields).
+create or replace function public.validate_form_fields(p_fields jsonb, p_kind text)
+returns void
+language plpgsql immutable set search_path = public, pg_temp
+as $$
+declare
+  v_builtin text[] := case p_kind
+    when 'request' then array['title', 'requester', 'subsystem', 'priority', 'needed_by', 'justification']
+    else array['item_name', 'vendor', 'product_link', 'part_number', 'quantity', 'unit_price', 'shipping_cost', 'notes'] end;
+  v_locked text[] := array['title', 'item_name', 'quantity', 'unit_price'];
+  v_types  text[] := case p_kind
+    when 'request' then array['text', 'textarea', 'number', 'date', 'select', 'yesno', 'url', 'section', 'budget']
+    else array['text', 'textarea', 'number', 'date', 'select', 'yesno', 'url'] end;
+  v_what   text := case p_kind when 'request' then 'request' else 'item' end;
+  v_field  jsonb;
+  v_key    text;
+  v_label  text;
+  v_keys   text[] := '{}';
+  v_b      text;
+  v_cond   jsonb;
+begin
+  if coalesce(jsonb_typeof(p_fields), '') <> 'array' then
+    raise exception 'The % field list is missing.', v_what;
+  end if;
+  if jsonb_array_length(p_fields) > 80 then
+    raise exception 'Too many % fields (80 max).', v_what;
+  end if;
+
+  for v_field in select * from jsonb_array_elements(p_fields) loop
+    v_key := v_field ->> 'key';
+    v_label := trim(coalesce(v_field ->> 'label', ''));
+    if v_key is null or v_key !~ '^[a-z][a-z0-9_]{0,39}$' then
+      raise exception 'Invalid field key "%".', v_key;
+    end if;
+    if v_key = any(v_keys) then raise exception 'The field "%" appears twice.', v_key; end if;
+    v_keys := array_append(v_keys, v_key);
+    if v_label = '' then raise exception 'Every field needs a label.'; end if;
+
+    if v_key = any(v_builtin) then
+      if (v_field -> 'builtin') is distinct from 'true'::jsonb then
+        raise exception '"%" is a built-in field.', v_label;
+      end if;
+    else
+      if (v_field -> 'builtin') = 'true'::jsonb then
+        raise exception '"%" is not a built-in field.', v_label;
+      end if;
+      if not coalesce(v_field ->> 'type', '') = any(v_types) then
+        raise exception 'The field "%" has an unknown type.', v_label;
+      end if;
+      if v_field ->> 'type' = 'select'
+         and (coalesce(jsonb_typeof(v_field -> 'options'), '') <> 'array' or jsonb_array_length(v_field -> 'options') = 0) then
+        raise exception 'The dropdown "%" needs at least one option.', v_label;
+      end if;
+      if v_field ->> 'type' = 'section' and (v_field -> 'required') = 'true'::jsonb then
+        raise exception 'The section heading "%" can''t be required.', v_label;
+      end if;
+    end if;
+
+    if v_key = any(v_locked)
+       and ((v_field -> 'required') is distinct from 'true'::jsonb or (v_field -> 'hidden') = 'true'::jsonb or v_field ? 'showIf') then
+      raise exception '"%" must stay required and always shown.', v_label;
+    end if;
+
+    -- Condition: { field, op, value }
+    v_cond := v_field -> 'showIf';
+    if v_cond is not null and jsonb_typeof(v_cond) <> 'null' then
+      if jsonb_typeof(v_cond) <> 'object' or coalesce(v_cond ->> 'field', '') !~ '^[a-z][a-z0-9_]{0,39}$' then
+        raise exception 'The condition on "%" needs a field to check.', v_label;
+      end if;
+      if v_cond ->> 'field' = v_key then
+        raise exception '"%" can''t depend on itself.', v_label;
+      end if;
+      if coalesce(v_cond ->> 'op', '') not in ('equals', 'notEquals', 'isOneOf', 'isFilled', 'isEmpty') then
+        raise exception 'The condition on "%" has an unknown rule.', v_label;
+      end if;
+      if v_cond ->> 'op' in ('equals', 'notEquals', 'isOneOf') and coalesce(v_cond #>> '{value}', '') in ('', '[]') then
+        raise exception 'The condition on "%" needs a value to compare with.', v_label;
+      end if;
+    end if;
+
+    -- Limits
+    if v_field ? 'min' and coalesce(v_field ->> 'min', '') !~ '^-?\d*\.?\d+$' then
+      raise exception 'The minimum for "%" must be a number.', v_label;
+    end if;
+    if v_field ? 'max' and coalesce(v_field ->> 'max', '') !~ '^-?\d*\.?\d+$' then
+      raise exception 'The maximum for "%" must be a number.', v_label;
+    end if;
+    if v_field ? 'min' and v_field ? 'max' and (v_field ->> 'min')::numeric > (v_field ->> 'max')::numeric then
+      raise exception 'The minimum for "%" is more than its maximum.', v_label;
+    end if;
+    if v_field ? 'maxLength'
+       and (coalesce(v_field ->> 'maxLength', '') !~ '^\d+$' or (v_field ->> 'maxLength')::int not between 1 and 5000) then
+      raise exception 'The maximum length for "%" must be between 1 and 5000.', v_label;
+    end if;
+  end loop;
+
+  -- Conditions on request fields must point at a request field.
+  if p_kind = 'request' then
+    for v_field in select * from jsonb_array_elements(p_fields) where value ? 'showIf' and jsonb_typeof(value -> 'showIf') = 'object' loop
+      if not (v_field #>> '{showIf,field}') = any(v_keys) then
+        raise exception 'The condition on "%" refers to a field that doesn''t exist.', v_field ->> 'label';
+      end if;
+    end loop;
+  end if;
+
+  foreach v_b in array v_builtin loop
+    if not v_b = any(v_keys) then
+      raise exception 'The built-in field "%" can''t be removed — hide it instead.', v_b;
+    end if;
+  end loop;
+end;
+$$;
+
+
+
+
 -- ---- 1. The field, and budgets follow it ---------------------------------------------------------------
 do $$
 declare

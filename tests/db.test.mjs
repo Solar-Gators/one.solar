@@ -312,9 +312,10 @@ const withFields = async (edit) => {
 };
 const field = (list, key) => list.find((f) => f.key === key);
 
-await test('migration 002 adds default fields', async () => {
+await test('migration 002 adds default fields (and 079 the Budget line, after Subsystem)', async () => {
   const form = await currentForm();
-  assert.deepEqual(form.requestFields.map((f) => f.key), ['title', 'requester', 'subsystem', 'priority', 'needed_by', 'justification']);
+  assert.deepEqual(form.requestFields.map((f) => f.key), ['title', 'requester', 'subsystem', 'budget_line', 'priority', 'needed_by', 'justification']);
+  assert.equal(field(form.requestFields, 'budget_line').type, 'budget');
   assert.equal(field(form.itemFields, 'vendor').required, true);
 });
 
