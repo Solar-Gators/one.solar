@@ -17,7 +17,10 @@ Pushing straight to `main` is allowed while there's no ruleset (step 6 below is 
 still get the **CI** check, which is handy when more than one person is changing the code.
 
 **The two workflows** (`.github/workflows/`):
-- **`ci.yml` ("CI")** runs on every pull request and every push to a branch other than `main`.
+- **`ci.yml` ("CI")** runs on every pull request (once: a branch is tested through its pull request, not on each push as well; a newer push stops the older run).
+  - It runs as parallel jobs: `npm test` on one machine, and the browser tests split across 4 machines (`--shard=1/4` … `4/4`).
+  - The last job, **"Tests"**, is the check pull requests wait for. It fails unless every part passed. It runs even when a part failed, because a skipped required check counts as passed on GitHub.
+  - The browser tests start each new browser from a ready-made database: with `--fake`, `tools/dev-server.mjs` runs the stub and every migration once and serves the result at `/__fake/snapshot.tar.gz`, instead of each browser running all the migrations itself.
   - `npm ci` installs exactly what `package-lock.json` lists.
   - `npm test`:
     - every script parses;

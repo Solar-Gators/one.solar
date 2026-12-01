@@ -1,16 +1,18 @@
-# Tests for every pull request and every branch push, and the gate in front of every deploy
+# Tests for every pull request, and the gate in front of every deploy
 # (deploy.yml calls this workflow; nothing is published unless it passes).
 #
 #   npm test            syntax of every script, the published-site check, import/finance/notification
 #                       unit tests, and the database security + workflow tests (PGlite)
 #   npm run test:smoke  every app opens in a real browser on the fake backend with no JavaScript errors, and the
 #                       everyday workflows work (submit → approve → order, Finances, Sponsors, Evals)
+#
+# To be quicker, the browser tests are split across 4 machines (Playwright --shard) that run at the same time as
+# npm test. The last job, "Tests", is the one check pull requests wait for: it runs whatever happened before it and
+# fails unless every part passed. (A job that is merely skipped counts as passed on GitHub, so it must not be skipped.)
 name: CI
 
 on:
-  pull_request:
-  push:
-    branches-ignore: [main] # main is tested by deploy.yml, which calls this workflow
+  pull_request: # branches are tested through their pull request (testing each push as well ran everything twice)
   workflow_call:
     inputs:
       simulate_test_failure:
@@ -21,11 +23,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request stops the older run. The deploy's runs (workflow_call) are never cancelled.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: Tests
+  unit:
+    name: Unit, site and database tests
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # the full suite takes about 25-30 minutes now (90 tests); 30 cut it off (PRs #40, #43, #44)
+    timeout-minutes: 30
     steps:
       - name: Simulated test failure (requested)
         if: ${{ inputs.simulate_test_failure }}
@@ -46,19 +53,53 @@ jobs:
       - name: Unit, site and database tests
         run: npm test
 
+  smoke:
+    name: Browser tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
       - name: Install the test browser
         run: npx playwright install --with-deps chromium
 
       - name: Browser smoke and workflow tests
-        run: npm run test:smoke
+        run: npm run test:smoke -- --shard=${{ matrix.shard }}/4
         env:
           CI: 'true'
 
-      # Fake-backend data only (no member data), so the report is safe to keep in this public repo.
       - name: Keep the smoke-test report when it fails
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-test-report
+          name: smoke-test-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
+
+  test:
+    name: Tests
+    needs: [unit, smoke]
+    if: ${{ always() }} # must report a result even when a part failed (a skipped check would count as passed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        run: |
+          echo "Unit, site and database tests: ${{ needs.unit.result }}"
+          echo "Browser tests: ${{ needs.smoke.result }}"
+          if [ "${{ needs.unit.result }}" != "success" ] || [ "${{ needs.smoke.result }}" != "success" ]; then
+            echo "::error::Not every test passed."
+            exit 1
+          fi

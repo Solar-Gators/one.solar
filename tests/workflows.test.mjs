@@ -1,9 +1,11 @@
 /**
  * The GitHub Actions workflows keep their safety properties:
- *   - every pull request and branch push runs npm test and the browser smoke tests;
+ *   - every pull request runs npm test and all of the browser smoke tests (split across machines), and the
+ *     "Tests" check pull requests wait for fails unless every part passed;
  *   - the deploy publishes only after the tests pass (a failed or skipped test job stops it), and only once
  *     the repository variable PAGES_FROM_ACTIONS is "true";
- *   - nothing is allowed to keep going after a failure (no continue-on-error, no always()).
+ *   - nothing is allowed to keep going after a failure (no continue-on-error; the one always() is the "Tests"
+ *     check, which is there to fail when a part failed).
  *
  * The last test replays GitHub's documented rule ("a default status check of success() is applied unless
  * you include one of these functions"; a job runs only when the jobs it needs succeeded) over these files.
@@ -39,21 +41,45 @@ const runs = (job) => (job.steps || []).map((s) => s.run || s.uses || '').join('
 
 console.log('GitHub Actions workflows');
 
-test('CI runs on pull requests and branch pushes, and can be called by the deploy', () => {
+test('CI runs on pull requests (once each, not on branch pushes too), and can be called by the deploy', () => {
   assert.ok('pull_request' in ci.on);
-  assert.deepEqual(ci.on.push['branches-ignore'], ['main']);
+  assert.ok(!('push' in ci.on), 'a push to a branch with a pull request would run every test twice');
   assert.equal(ci.on.workflow_call.inputs.simulate_test_failure.type, 'boolean');
   assert.equal(ci.on.workflow_call.inputs.simulate_test_failure.default, false);
 });
 
 test('CI installs exactly from the lockfile and runs every test suite', () => {
-  const text = runs(ci.jobs.test);
-  for (const cmd of ['npm ci', 'npm test', 'npm run test:smoke']) assert.ok(text.includes(cmd), `missing "${cmd}"`);
-  assert.equal(ci.jobs.test.steps.find((s) => s.uses?.startsWith('actions/setup-node'))?.with['node-version-file'], '.nvmrc');
+  assert.ok(runs(ci.jobs.unit).includes('npm test'), 'missing "npm test"');
+  assert.ok(runs(ci.jobs.smoke).includes('npm run test:smoke'), 'missing "npm run test:smoke"');
+  for (const id of ['unit', 'smoke']) {
+    assert.ok(runs(ci.jobs[id]).includes('npm ci'), `${id}: missing "npm ci"`);
+    assert.equal(ci.jobs[id].steps.find((s) => s.uses?.startsWith('actions/setup-node'))?.with['node-version-file'], '.nvmrc');
+  }
+});
+
+test('the browser tests are split into shards that together run all of them', () => {
+  const { matrix } = ci.jobs.smoke.strategy;
+  const n = matrix.shard.length;
+  assert.deepEqual(matrix.shard, Array.from({ length: n }, (_, i) => i + 1));
+  assert.ok(!matrix.include && !matrix.exclude);
+  assert.ok(runs(ci.jobs.smoke).includes('npm run test:smoke -- --shard=${{ matrix.shard }}/' + n), 'each machine runs its own share, of exactly this many');
+});
+
+test('the "Tests" check fails unless every part passed, and is never skipped', () => {
+  const gate = ci.jobs.test;
+  assert.equal(gate.name, 'Tests');
+  const parts = Object.keys(ci.jobs).filter((id) => id !== 'test').sort();
+  assert.deepEqual(needsOf(gate).sort(), parts, 'it waits for every other job');
+  // A required check that is skipped (as a job is when something it needs failed) counts as passed on GitHub.
+  assert.equal(String(gate.if).replace(/\s+/g, ''), '${{always()}}');
+  const script = runs(gate);
+  for (const id of parts) assert.ok(script.includes('[ "${{ needs.' + id + '.result }}" != "success" ]'), `doesn't check ${id}`);
+  assert.match(script, /then\s+echo[^\n]*\n\s*exit 1\s*\n\s*fi/);
+  for (const id of parts) assert.doesNotMatch(String(ci.jobs[id].if || ''), /always\(\)|cancelled\(\)/, `ci.yml ${id} could run after a failure`);
 });
 
 test('the simulated failure is the first step and really fails', () => {
-  const first = ci.jobs.test.steps[0];
+  const first = ci.jobs.unit.steps[0];
   assert.match(first.if, /inputs\.simulate_test_failure/);
   assert.match(first.run, /exit 1/);
 });
