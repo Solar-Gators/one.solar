@@ -27,6 +27,38 @@ const returning = () => {
   try { return !!sessionStorage.getItem('sg-next'); } catch { return false; }
 };
 
+/**
+ * The signed-out landing (approved mockup): a navy panel about the team on the left, the sign-in card on the right.
+ * Wraps the .auth-wrap each screen draws; phones get the card first, with a short band above it.
+ */
+function landing(el) {
+  const wrap = el.querySelector('.auth-wrap');
+  if (!wrap) return;
+  const page = document.createElement('div');
+  page.className = 'os-landing';
+  page.innerHTML = `
+    <section class="os-landing-hero" aria-label="UF Solar Gators">
+      <a class="os-landing-brand" href="${esc(appUrl(''))}">
+        <span class="os-landing-logo"><img src="${esc(appUrl('shared/assets/solar-gators-logo.png'))}" alt="Solar Gators" width="800" height="237"></span>
+        <span>one<span class="brand-accent">.solar</span></span>
+      </a>
+      <div class="os-landing-photo"><img src="${esc(appUrl('shared/assets/landing-flare.jpg'))}" alt="Flare, the Solar Gators' solar car, on track" width="1400" height="700"></div>
+      <div class="os-landing-copy">
+        <p class="os-landing-title">The UF Solar Gators engineering hub</p>
+        <p>Parts orders, work and timelines, inventory, events and evals for the team, with one account.</p>
+      </div>
+    </section>
+    <section class="os-landing-side"></section>`;
+  wrap.replaceWith(page);
+  const side = page.querySelector('.os-landing-side');
+  side.append(wrap);
+  side.insertAdjacentHTML('beforeend', `<nav class="os-landing-links" aria-label="Public links">
+      <a href="https://ufsolargators.org/" rel="noopener">Solar Gators website</a>
+      <a href="https://wiki.ufsolargators.org/" rel="noopener">Team wiki</a>
+      <a href="${esc(appUrl('sgaa/'))}">Alumni hub</a>
+    </nav>`);
+}
+
 /** Friendlier wording for common Supabase auth errors. */
 function explain(err) {
   const msg = err?.message || '';
@@ -98,6 +130,7 @@ export async function renderLogin(el, { config }) {
       ${config.appearance?.signInMessage ? `<div class="auth-message">${renderRichText(config.appearance.signInMessage)}</div>` : ''}
       <p class="muted small auth-foot">${esc(config.teamName)} · ${esc(config.season)} season</p>
     </div>`;
+  landing(el);
 
   const switchMode = (next) => {
     mode = next;
@@ -201,6 +234,7 @@ function renderCheckEmail(el, { config }) {
       </div>
       <p class="muted small auth-foot">${esc(config.teamName)} · ${esc(config.season)} season</p>
     </div>`;
+  landing(el);
 
   const btn = el.querySelector('#c-resend');
   const errors = el.querySelector('#auth-errors');
@@ -261,6 +295,7 @@ function renderEmailLink(el, { config }) {
         <p class="muted small" style="margin-top:12px">This extra step stops email scanners from using up your link before you do.</p>
       </div>
     </div>`;
+  landing(el);
   el.querySelector('#link-go').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     emailLink.used = true;
