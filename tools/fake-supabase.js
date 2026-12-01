@@ -170,6 +170,25 @@ class Query {
     this.filters.push(`t.${col} <= $${this.params.length}`);
     return this;
   }
+  lt(col, value) {
+    this.params.push(value);
+    this.filters.push(`t.${col} < $${this.params.length}`);
+    return this;
+  }
+  gt(col, value) {
+    this.params.push(value);
+    this.filters.push(`t.${col} > $${this.params.length}`);
+    return this;
+  }
+  /** .not(col, 'is', null) and .not(col, 'eq', value), like supabase-js. */
+  not(col, op, value) {
+    if (op === 'is') this.filters.push(`t.${col} is not ${value === null ? 'null' : value ? 'true' : 'false'}`);
+    else if (op === 'eq') {
+      this.params.push(value);
+      this.filters.push(`t.${col} is distinct from $${this.params.length}`);
+    } else throw new Error(`fake-supabase: .not(..., '${op}') isn't supported`);
+    return this;
+  }
   order(col, { ascending = true } = {}) {
     this.orders.push(`t.${col} ${ascending ? 'asc' : 'desc'}`);
     return this;

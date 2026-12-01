@@ -2,6 +2,7 @@
  * One item: big quick-action buttons at the top (this is where a scanned label lands), where it is, its lots,
  * suppliers, details and safety information, its label, its history (with Undo) and every change to its record.
  */
+import { relatedPanel, inventoryWhereUsed } from '../../related.js';
 import { esc, fmtDate, fmtDateTime, fmtMoney, takeFlash, setFlash } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
 import { inv } from '../../inventory/api.js';
@@ -16,9 +17,9 @@ export async function renderInvItem(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
   const id = ctx.params.id;
-  const [b, item, stock, lots, parts, prefs, history, audit, receipts, reserved] = await Promise.all([
+  const [b, item, stock, lots, parts, prefs, history, audit, reserved] = await Promise.all([
     loadBase(), inv.item(id), inv.stock({ itemId: id }), inv.lots(id), inv.supplierParts(id), inv.myPrefs().catch(() => null),
-    loadHistory({ itemId: id }, 60), inv.audit(id).catch(() => []), inv.receipts({ itemId: id }).catch(() => []),
+    loadHistory({ itemId: id }, 60), inv.audit(id).catch(() => []),
     inv.reserved([id]).then((r) => r[id] || null).catch(() => null),   // 061
   ]);
   if (!item) {
@@ -100,8 +101,7 @@ export async function renderInvItem(el, ctx) {
       </section>
     </div>
 
-    ${receipts.some((r) => r.order_ref) ? `<section class="card"><div class="card-head"><h2>From Orders</h2></div><ul class="plain-list">
-      ${receipts.filter((r) => r.order_ref).map((r) => `<li>${esc(r.order_ref)} · ${esc(r.line_name)} · ${esc(qty(r.qty || r.qty_order, item))} ${r.destination === 'direct' ? 'used on arrival' : 'received'} ${esc(fmtDate(r.received_on))}${r.reversed_at ? ' <span class="chip chip-tone tone-gray">undone</span>' : ''}</li>`).join('')}</ul></section>` : ''}
+    <section class="card inv-where-used" data-where-used></section>
 
     <section class="card"><div class="card-head"><h2>History</h2><a class="btn btn-sm btn-ghost" href="#/inventory/activity?item=${esc(id)}">All</a></div>
       <div data-history>${historyList(history.groups, b)}</div></section>
@@ -110,6 +110,8 @@ export async function renderInvItem(el, ctx) {
       ${audit.length ? `<ul class="plain-list small">${audit.map((a) => `<li><strong>${esc(a.action)}</strong> by ${esc(a.actor_name || 'someone')} · ${esc(fmtDateTime(a.created_at))}
         <span class="muted">${esc(Object.keys(a.changes || {}).filter((k) => k !== 'id').join(', '))}</span></li>`).join('')}</ul>` : '<p class="empty">No changes recorded.</p>'}</details>`;
 
+  // Where used (approved record layout): Workbench items linked to it, and the requests that ordered it
+  inventoryWhereUsed(id).catch(() => []).then((rows) => relatedPanel(el.querySelector('[data-where-used]'), { kind: 'inventory', refId: id, rows, title: 'Where used' }));
   const reopen = (result, message) => {
     invalidate();
     if (message) setFlash(message);

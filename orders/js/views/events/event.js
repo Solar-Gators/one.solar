@@ -15,7 +15,7 @@ import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, c
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { personSelect, bindPersonSelects } from './people.js';
-import { projectsCard } from '../../related.js';
+import { relatedPanel } from '../../related.js';
 
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
 /** The attendance list's columns; sign-in questions are added as q:<id>. */
@@ -89,7 +89,7 @@ export async function renderEvent(el, ctx) {
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
   bindLinkBox(el);
-  projectsCard(el.querySelector('[data-projects-card]'), 'event', e.id);   // V2
+  relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'event', refId: e.id });   // the shared Related panel
   if (host) bindHostActions(el, e, ctx);
   if (!lead) return;
   const box = el.querySelector('[data-lead]');

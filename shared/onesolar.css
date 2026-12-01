@@ -991,3 +991,30 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-select:hover { border-color: var(--muted); }
 .os-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .os-prop-edit { margin-left: 6px; font-size: 12px; font-weight: 500; }
+
+/* ---- Related panel / Where used (approved record layout): linked records from other apps, as small cards ---- */
+.os-rel { display: grid; gap: 8px; }
+.os-rel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.os-rel-head .os-label { margin: 0; }
+.os-rel-add { font-size: 12px; font-weight: 500; text-decoration: none; }
+.os-rel-list { display: grid; gap: 6px; }
+.os-rel-card { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r, 6px); background: var(--surface);
+  color: var(--text); text-decoration: none; min-width: 0; }
+.os-rel-card:hover, .os-rel-card:focus-visible { border-color: var(--muted); background: var(--row-hover, var(--surface)); }
+.os-rel-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 11px; color: var(--muted); }
+.os-rel-app { font-weight: 600; }
+.os-rel-code { font: 500 11px var(--font-mono, monospace); }
+.os-rel-how { margin-left: auto; white-space: nowrap; }
+.os-rel-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-rel-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-rel-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); }
+.os-rel-dot.tone-green { background: var(--st-success-fg, #17803d); }
+.os-rel-dot.tone-blue { background: var(--blue, #1d4ed8); }
+.os-rel-dot.tone-amber { background: #a15c07; }
+.os-rel-dot.tone-red { background: var(--st-danger-fg, #b42318); }
+.os-rel-find { display: grid; gap: 6px; }
+.os-rel-find input { width: 100%; }
+.os-rel-results { display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+.os-rel-pick { text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: var(--r, 6px); font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+.os-rel-pick:hover, .os-rel-pick:focus-visible { background: var(--surface-2); }
+.inv-where-used:empty { display: none; }
