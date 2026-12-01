@@ -42,9 +42,33 @@ const STUB = `
   alter default privileges in schema public grant all on sequences to anon, authenticated;
 `;
 
+/**
+ * A brand-new browser (no local database yet) starts from the dev server's ready-made copy: the stub below with every
+ * migration already run (tools/dev-server.mjs builds it once from these same files). Running all the migrations in
+ * the browser takes many seconds on every new browser, which is most of the time of each browser test. If the copy
+ * can't be had, it runs them here as before.
+ */
+async function openDb(opts) {
+  const known = await (indexedDB.databases ? indexedDB.databases().then((l) => l.some((d) => d.name === '/pglite/sg-orders-fake'), () => true) : true);
+  if (!known) {
+    try {
+      const r = await fetch('/__fake/snapshot.tar.gz', { cache: 'no-store' });
+      if (r.ok) {
+        const db = new PGlite(DB_NAME, { ...opts, loadDataDir: await r.blob() });
+        await db.query('select 1');
+        return db;
+      }
+    } catch (e) {
+      console.warn('Fake backend: no ready-made database, running the migrations here.', e);
+      await new Promise((done) => { const d = indexedDB.deleteDatabase('/pglite/sg-orders-fake'); d.onsuccess = d.onerror = d.onblocked = done; });
+    }
+  }
+  return new PGlite(DB_NAME, opts);
+}
+
 const ready = (async () => {
   // Return `date` columns (type OID 1082) as "YYYY-MM-DD" strings, like PostgREST does.
-  const db = new PGlite(DB_NAME, { parsers: { 1082: (value) => value } });
+  const db = await openDb({ parsers: { 1082: (value) => value } });
   const { rows } = await db.query(`select to_regclass('public.requests') as t`);
   const fresh = !rows[0].t;
   if (fresh) await db.exec(STUB);
