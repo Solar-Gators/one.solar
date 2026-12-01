@@ -133,11 +133,11 @@ export const APPS = [
     blurb: 'Settings for all of one.solar (people, positions, the season, logo, notifications) and for each app.',
     href: 'admin/',
     icon: '⚙️',
-    access: ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit'],
+    access: ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit', 'site.admin'],
     links: [
       { label: 'Users', href: 'admin/#/admin/users', access: ['users.manage'] },
       { label: 'Roles & permissions', href: 'admin/#/admin/roles', access: ['users.manage'] },
-      { label: 'Notifications', href: 'admin/#/admin/notifications', access: ['workflow.edit'] },
+      { label: 'Notifications', href: 'admin/#/admin/notifications', access: ['site.admin'] },
     ],
   },
   {

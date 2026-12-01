@@ -38,27 +38,33 @@ function bindPasswordForm(el, onDone) {
 /** A UF address (also @something.ufl.edu): turned off soon after graduation. */
 export const SCHOOL_EMAIL = /@([\w-]+\.)*ufl\.edu$/i;
 
-/** The messages this person can get, worded for them. */
-function myEvents(config) {
+/**
+ * The messages this person can get, worded for them, grouped by the app they come from.
+ * Events' messages (064, 075) are email only and on unless the team turned them off (`onByDefault`).
+ */
+export function myEvents(config) {
   const me = auth.user.id;
   const namedInRule = (config.workflow?.rules || []).some((r) => !r.disabled && (r.then?.people || []).includes(me));
   const approver = auth.can('request.review') || auth.can('workflow.edit') || namedInRule;
+  const orders = (e) => ({ ...e, app: 'Orders' });
   return [
-    approver && { key: 'submitted', mine: 'A request needs your approval' },
-    auth.can('request.order') && { key: 'ready_to_order', mine: 'A request is approved and ready to order' },
-    { key: 'approved', mine: 'Your request was approved' },
-    { key: 'changes_requested', mine: 'Changes were requested on your request' },
-    { key: 'rejected', mine: 'Your request was rejected' },
-    { key: 'cancelled', mine: 'Your approved request was cancelled before ordering' },
-    { key: 'ordered', mine: 'Your request was ordered' },
-    { key: 'received', mine: 'Your request arrived' },
+    approver && orders({ key: 'submitted', mine: 'A request needs your approval' }),
+    auth.can('request.order') && orders({ key: 'ready_to_order', mine: 'A request is approved and ready to order' }),
+    orders({ key: 'approved', mine: 'Your request was approved' }),
+    orders({ key: 'changes_requested', mine: 'Changes were requested on your request' }),
+    orders({ key: 'rejected', mine: 'Your request was rejected' }),
+    orders({ key: 'cancelled', mine: 'Your approved request was cancelled before ordering' }),
+    orders({ key: 'ordered', mine: 'Your request was ordered' }),
+    orders({ key: 'received', mine: 'Your request arrived' }),
     (config.ledger?.showStepsInOrders === 'requester' || config.ledger?.showStepsInOrders === 'team') &&
-      { key: 'purchase_step', mine: 'Your approved request (or one you watch) moves to another purchasing step, e.g. "Request sent"' },
-    { key: 'items_changed', mine: 'The Treasurer changed the items on your request (e.g. something was out of stock)' },
-    { key: 'request_update', mine: 'A request you watch changes status' },
-    (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { key: 'sponsor_update', mine: 'A sponsor card you watch moves or gets a note' },
-    (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { key: 'project_update', mine: "Workbench: something is assigned to you, you're mentioned, someone asks for your approval, or a deadline is close (more choices in Projects → Inbox)" },
-    { key: 'eval_update', mine: 'Solar Evals: someone submits a self-eval to you, you\'re asked for input on an eval, or your own eval / eval meeting is ready' },
+      orders({ key: 'purchase_step', mine: 'Your approved request (or one you watch) moves to another purchasing step, e.g. "Request sent"' }),
+    orders({ key: 'items_changed', mine: 'The Treasurer changed the items on your request (e.g. something was out of stock)' }),
+    orders({ key: 'request_update', mine: 'A request you watch changes status' }),
+    (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: "Something is assigned to you, you're mentioned, someone asks for your approval, or a deadline is close (more choices in Workbench → Inbox)" },
+    { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll", onByDefault: true, channels: ['email'] },
+    { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: true, channels: ['email'] },
+    (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: 'A sponsor card you watch moves or gets a note' },
+    { app: 'Solar Evals', key: 'eval_update', mine: "Someone submits a self-eval to you, you're asked for input on an eval, or your own eval / eval meeting is ready" },
   ].filter(Boolean);
 }
 
@@ -156,9 +162,13 @@ export async function renderAccount(el, { config, rerender }) {
   // ---- Notifications: an overall switch per channel, then one row per event ----
   const CHANNELS = [['email', 'Email', 'notify_email'], ['teams', 'Teams', 'notify_teams']];
   const choices = structuredClone(user.notify_events || {});
-  const teamOn = (ev, ch) => notify.events?.[ev]?.[ch] === true;
-  const mineOn = (ev, ch) => choices[ev]?.[ch] !== false;
   const events = myEvents(config);
+  const teamOn = (ev, ch) => {
+    const e = events.find((x) => x.key === ev);
+    if (e?.channels && !e.channels.includes(ch)) return false;
+    return e?.onByDefault ? notify.events?.[ev]?.[ch] !== false : notify.events?.[ev]?.[ch] === true;
+  };
+  const mineOn = (ev, ch) => choices[ev]?.[ch] !== false;
 
   const drawNotify = () => {
     const box = (checked, attrs, disabled, title = '') =>
@@ -171,7 +181,7 @@ export async function renderAccount(el, { config, rerender }) {
             ${CHANNELS.map(([ch, label, col]) => `<td class="center">${box(user[col] !== false, `data-all="${ch}" aria-label="All ${label}"`, false)}</td>`).join('')}</tr>
           ${events
             .map(
-              (ev) => `<tr><td>${esc(ev.mine)}</td>
+              (ev, i) => `${ev.app !== events[i - 1]?.app ? `<tr class="group-row notify-app"><th colspan="${CHANNELS.length + 1}" scope="rowgroup">${esc(ev.app)}</th></tr>` : ''}<tr><td>${esc(ev.mine)}</td>
                 ${CHANNELS.map(([ch, label, col]) => {
                   const off = !teamOn(ev.key, ch);
                   return `<td class="center">${
@@ -183,7 +193,7 @@ export async function renderAccount(el, { config, rerender }) {
             .join('')}
         </tbody>
       </table></div>
-      <p class="muted small">— means your leads don't send that message by that channel (Admin → Approvals &amp; alerts → Notifications).</p>`;
+      <p class="muted small">— means that message isn't sent by that channel (your leads choose in Admin → Notifications; Events only sends email).</p>`;
   };
 
   const saved = async (fn) => {

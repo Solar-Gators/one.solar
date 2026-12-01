@@ -34,7 +34,7 @@ def icon(size, grid, path):
     im.resize((size, size), Image.LANCZOS).save(path)
 
 
-icon(192, 192 * 0.82, 'orders/assets/icon-192.png')
-icon(512, 512 * 0.82, 'orders/assets/icon-512.png')
-icon(512, 512 * 0.55, 'orders/assets/icon-maskable-512.png')  # stays inside the circle Android crops to
-print('Wrote orders/assets/icon-192.png, icon-512.png, icon-maskable-512.png')
+icon(192, 192 * 0.82, 'shared/assets/icon-192.png')
+icon(512, 512 * 0.82, 'shared/assets/icon-512.png')
+icon(512, 512 * 0.55, 'shared/assets/icon-maskable-512.png')  # stays inside the circle Android crops to
+print('Wrote shared/assets/icon-192.png, icon-512.png, icon-maskable-512.png')

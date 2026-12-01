@@ -138,7 +138,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
       run: () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'),
     },
     ...(getTheme() !== 'auto' ? [{ id: 'os-theme-auto', group: 'Actions', icon: '◐', title: 'Match my device (light / dark)', keywords: 'appearance theme auto', run: () => setTheme('auto') }] : []),
-    { id: 'os-account', title: 'My account & notifications', icon: '👤', href: appUrl('orders/#/account'), keywords: 'profile settings email password', group: 'Actions' },
+    { id: 'os-account', title: 'My account & notifications', icon: '👤', href: appUrl('account/'), keywords: 'profile settings email password', group: 'Actions' },
   ];
 
   function build() {

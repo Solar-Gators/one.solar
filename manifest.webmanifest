@@ -1,0 +1,16 @@
+{
+  "name": "one.solar",
+  "short_name": "one.solar",
+  "description": "UF Solar Gators' engineering hub: parts orders, work and timelines, inventory, events, evals, sponsors and finances.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "shared/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "shared/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "shared/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

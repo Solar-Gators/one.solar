@@ -30,15 +30,21 @@ export async function open(page, path, landmark) {
   await page.waitForTimeout(500);
 }
 
-/** Sign up on the Orders sign-in page (a Guest), then give the account roles directly in the fake database. */
+/**
+ * Sign up on the one.solar sign-in page (a Guest), coming back to Orders, then give the account roles directly in the
+ * fake database.
+ */
 export async function signUp(page, { name, email, password }, roles = []) {
-  await open(page, '/orders/', '#auth-form');
+  await open(page, '/orders/', '#auth-form');   // signed out: Orders sends you to sign-in/?next=/orders/
+  await expect(page).toHaveURL(/\/sign-in\//);   // (it keeps ?next= aside, then tidies the address)
   await page.locator('[data-mode="signup"]').first().click();
   await page.fill('#l-name', name);
   await page.fill('#l-email', email);
   await page.fill('#l-pass', password);
   await page.locator('#auth-form [type="submit"]').click();
   await expect(page.locator('#auth-form')).toHaveCount(0);
+  // …and back on Orders (the fake backend's fakeSql is there once its page has loaded).
+  await page.waitForFunction(() => location.pathname.startsWith('/orders/') && typeof window.fakeSql === 'function');
   for (const role of roles) {
     await page.evaluate(([e, r]) => window.fakeSql(
       `insert into profile_roles (user_id, role) select id, $2 from profiles where email = $1 on conflict do nothing`, [e, r]), [email, role]);
@@ -58,4 +64,8 @@ export async function signOut(page) {
 }
 
 /** Run SQL as the database owner (fake mode only). */
-export const sql = (page, query, params = []) => page.evaluate(([q, p]) => window.fakeSql(q, p), [query, params]);
+export async function sql(page, query, params = []) {
+  // Right after signing in, the sign-in page is still sending you back to the app: wait until it has loaded.
+  await page.waitForFunction(() => !location.pathname.startsWith('/sign-in/') && typeof window.fakeSql === 'function');
+  return page.evaluate(([q, p]) => window.fakeSql(q, p), [query, params]);
+}

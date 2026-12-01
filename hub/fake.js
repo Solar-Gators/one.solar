@@ -15,7 +15,7 @@ const PERMS = {
   guest: [],
   alumni: [],
   member: [],
-  admin: ['users.manage', 'workflow.edit', 'site.customize', 'settings.edit', 'request.review', 'request.order', 'finances.view', 'sponsors.view', 'people.accept'],
+  admin: ['users.manage', 'workflow.edit', 'site.admin', 'site.customize', 'settings.edit', 'request.review', 'request.order', 'finances.view', 'sponsors.view', 'people.accept'],
   ce: ['request.review', 'sponsors.view', 'evals.write', 'evals.view', 'people.accept'],
   treasurer: ['request.order', 'finances.view', 'finances.edit', 'sponsors.view'],
   coordinator: ['sponsors.view', 'sponsors.edit', 'finances.view'],

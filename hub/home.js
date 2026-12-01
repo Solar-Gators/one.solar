@@ -24,7 +24,9 @@
 // A namespace import, so a browser still holding an older cached apps.js (GitHub Pages caches files
 // for 10 minutes) gets the default sections instead of a blank page.
 import * as appList from './apps.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBrand } from '../shared/onesolar.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
+
+registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { startVersionCheck } from '../shared/version-check.js';
@@ -306,7 +308,7 @@ function sees(card, s = settings) {
 const PERM_WORDS = {
   'sponsors.view': 'see Sponsors', 'sponsors.edit': 'edit Sponsors', 'finances.view': 'see Finances', 'finances.edit': 'edit Finances',
   'request.review': 'review requests', 'request.order': 'order requests', 'evals.view': 'see evaluations', 'evals.write': 'write evaluations',
-  'users.manage': 'manage people', 'settings.edit': 'edit settings', 'site.customize': 'customize the site', 'seasons.manage': 'manage seasons', 'workflow.edit': 'edit approval rules',
+  'users.manage': 'manage people', 'settings.edit': 'edit settings', 'site.customize': 'customize the site', 'seasons.manage': 'manage seasons', 'workflow.edit': 'edit approval rules', 'site.admin': 'run one.solar',
   'inventory.view': 'see Inventory', 'inventory.use': 'use parts', 'inventory.receive': 'receive stock', 'inventory.count': 'count stock', 'inventory.manage': 'manage Inventory',
   'projects.view': 'see Workbench', 'projects.create': 'create projects', 'projects.manage': 'manage all projects',
   'events.create': 'create events', 'events.attendance': 'see attendance',
@@ -444,8 +446,8 @@ function drawWelcome(shown) {
       <button type="button" class="btn btn-sm btn-ghost" id="welcome-done">Got it</button></div>
     <p>You're on the team as <strong>${esc(me.roleLabel)}</strong>. ${apps.length ? `That opens ${apps.map((c) => `<a href="${esc(appUrl(safeHref(c.href) || '#'))}">${esc(c.name)}</a>`).join(', ')}.` : 'The apps below are the ones you can use.'}</p>
     <ul class="welcome-next">
-      <li><a href="${esc(appUrl('orders/#/help'))}">Read the 2-minute guide</a>: what to do in your first week.</li>
-      <li><a href="${esc(appUrl('orders/#/account'))}">Choose your notifications</a>: email or Teams, and for what.</li>
+      <li><a href="${esc(appUrl('help/'))}">Read the 2-minute guide</a>: what to do in your first week.</li>
+      <li><a href="${esc(appUrl('account/'))}">Choose your notifications</a>: email or Teams, and for what.</li>
       <li>Stuck, or something looks broken? Use <strong>Report a problem</strong> in your account menu (top right).</li>
     </ul>`;
   $('#welcome-done').onclick = () => {

@@ -10,7 +10,7 @@
  */
 import { auth } from './auth.js';
 import { renderLogin } from './views/login.js';
-import { emailLink } from './emailLink.js';
+import { emailLink, emailLinkProblem } from './emailLink.js';
 import { renderAccount, renderResetPassword } from './views/account.js';
 import { renderUsers, renderDivisionsPeople, renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders, ADMIN_TABS } from './views/admin.js';
 import { renderAppearance, renderBrand, renderHistory } from './views/adminSetup.js';
@@ -65,8 +65,8 @@ import { errorBox, esc } from './ui.js';
 import { api } from './api.js';
 import { needsText, rolesWith } from './messages.js';
 import { confirmLeave } from './leaveGuard.js';
-import { APP, APPS, appOf, homePath } from './appMode.js';
-import { appUrl } from '../../shared/onesolar.js';
+import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
+import { appUrl, signInUrl } from '../../shared/onesolar.js';
 
 // Either workflow permission lets you view both queues (actions are still limited by role).
 const LEADS = ['request.review', 'request.order'];
@@ -105,7 +105,7 @@ async function waitingPage() {
       events, and other alumni.</p>
     <div class="form-actions">
       <a class="btn btn-primary" href="${sgaa}">Go to the alumni hub</a>
-      <a class="btn" href="#/account">My account</a>
+      <a class="btn" href="${esc(appUrl('account/'))}">My account</a>
     </div>
   </section>`;
   }
@@ -151,7 +151,7 @@ async function waitingPage() {
     <div class="form-actions">
       <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
       <button type="button" class="btn" id="guest-check">Check again</button>
-      <a class="btn btn-ghost" href="#/account">My account</a>
+      <a class="btn btn-ghost" href="${esc(appUrl('account/'))}">My account</a>
     </div>
   </section>`;
 }
@@ -222,31 +222,37 @@ const ROUTES = [
   { pattern: /^\/export$/, nav: 'requests', view: renderExport },
   { pattern: /^\/admin\/users$/, nav: 'admin', view: renderUsers, perm: tabPerms('users') },
   { pattern: /^\/admin\/people$/, nav: 'admin', view: renderDivisionsPeople, perm: tabPerms('people') },
-  { pattern: /^\/admin\/fields$/, nav: 'admin', view: renderFormFields, perm: tabPerms('fields') },
+  { pattern: /^\/settings\/fields$/, nav: 'settings', view: renderFormFields, perm: tabPerms('fields') },
   { pattern: /^\/admin\/roles$/, nav: 'admin', view: renderRoles, perm: tabPerms('roles') },
-  { pattern: /^\/admin\/dropdowns$/, nav: 'admin', view: renderDropdowns, perm: tabPerms('dropdowns') },
+  { pattern: /^\/settings\/dropdowns$/, nav: 'settings', view: renderDropdowns, perm: tabPerms('dropdowns') },
   { pattern: /^\/admin\/season$/, nav: 'admin', view: renderSeason, perm: tabPerms('season') },
   // The old Settings page is now Dropdowns & rules + Team & season.
-  { pattern: /^\/admin\/settings$/, redirect: () => (auth.can('settings.edit') ? '#/admin/dropdowns' : '#/admin/season') },
-  { pattern: /^\/admin\/display(?:\/(lists|page|exports))?$/, nav: 'admin', view: renderDisplay, perm: tabPerms('display') },
+  { pattern: /^\/admin\/settings$/, redirect: () => (auth.can('settings.edit') ? '#/settings/dropdowns' : '#/admin/season') },
+  { pattern: /^\/settings\/display(?:\/(lists|page|exports))?$/, nav: 'settings', view: renderDisplay, perm: tabPerms('display') },
   // Old addresses of what are now sections of "Lists, layout & Excel".
-  { pattern: /^\/admin\/(lists|page|exports)$/, redirect: () => `#/admin/display/${location.hash.split('/').pop()}` },
-  { pattern: /^\/admin\/import$/, nav: 'admin', view: renderImportOrders, perm: tabPerms('import') },
-  { pattern: /^\/admin\/appearance$/, nav: 'admin', view: renderAppearance, perm: tabPerms('appearance') },
+  { pattern: /^\/(?:admin|settings)\/(lists|page|exports)$/, redirect: () => `#/settings/display/${location.hash.split('/').pop()}` },
+  { pattern: /^\/settings\/import$/, nav: 'settings', view: renderImportOrders, perm: tabPerms('import') },
+  { pattern: /^\/settings\/appearance$/, nav: 'settings', view: renderAppearance, perm: tabPerms('appearance') },
+  // Orders' own settings were Admin → Orders until 2026-12: old links open them in Orders.
+  { pattern: /^\/admin\/(fields|dropdowns|workflow|display|appearance|import)(\/\w+)?$/, redirect: () => location.hash.replace('#/admin/', '#/settings/') },
+  // "Settings" in Orders' menu opens the first page this person can use.
+  { pattern: /^\/settings$/, redirect: () => `#/settings/${(ADMIN_TABS.find(([, , perms, group, hidden]) => group === 'Orders' && !hidden && perms.some((p) => auth.can(p))) || ['fields'])[0]}` },
   { pattern: /^\/admin\/brand$/, nav: 'admin', view: renderBrand, perm: tabPerms('brand') },
   { pattern: /^\/admin\/intros$/, nav: 'admin', view: renderIntros, perm: tabPerms('intros') },
   { pattern: /^\/admin\/home$/, nav: 'admin', view: renderHomeScreen, perm: tabPerms('home') },
   { pattern: /^\/admin\/org$/, nav: 'admin', view: renderAdminOrg, perm: tabPerms('org') },
   { pattern: /^\/admin\/apps$/, nav: 'admin', view: renderOtherApps, perm: tabPerms('apps') },
   { pattern: /^\/admin\/text$/, nav: 'admin', view: renderTextBanner, perm: tabPerms('text') },
-  { pattern: /^\/admin\/workflow$/, nav: 'admin', view: renderWorkflow, perm: tabPerms('workflow') },
+  { pattern: /^\/settings\/workflow$/, nav: 'settings', view: renderWorkflow, perm: tabPerms('workflow') },
   { pattern: /^\/admin\/notifications$/, nav: 'admin', view: renderNotifications, perm: tabPerms('notifications') },
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
   { pattern: /^\/admin\/history(?:\/([\w,]+))?$/, nav: 'admin', view: renderHistory, perm: tabPerms('history') },
   // "Admin" opens the first tab this person can use.
-  { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, , hidden]) => !hidden && perms.some((p) => auth.can(p))) || ['users'])[0]}` },
+  { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, group, hidden]) => !hidden && group !== 'Orders' && perms.some((p) => auth.can(p))) || ['users'])[0]}` },
   { pattern: /^\/account$/, nav: 'account', view: renderAccount },
+  // Signed in already (or just now, with nowhere to go back to): the one.solar home screen.
+  { pattern: /^\/sign-in$/, view: async () => location.replace(appUrl('')) },
   { pattern: /^\/reset-password$/, view: renderResetPassword },
 ];
 
@@ -293,7 +299,7 @@ export function startRouter(ctx, { onRender } = {}) {
     // A page of another one.solar app (e.g. an old orders/#/sponsors/… link): open it there.
     const owner = appOf(path);
     if (owner && owner !== APP) {
-      location.replace(`${appUrl(`${owner}/`)}${location.search}#${path}${search ? `?${search}` : ''}`);
+      location.replace(`${appUrl(`${folderOf(owner)}/`)}${location.search}#${path}${search ? `?${search}` : ''}`);
       return;
     }
     let route = ROUTES.find((r) => r.pattern.test(path));
@@ -301,7 +307,12 @@ export function startRouter(ctx, { onRender } = {}) {
     // An unused email link (password reset / confirm email) gets its button page, even if someone is signed in here.
     if (emailLink.tokenHash && !emailLink.used) route = { view: renderLogin, bare: true };
     else if (auth.signedIn && auth.recovering) route = { view: renderResetPassword };
-    else if (!auth.signedIn) route = { view: renderLogin, bare: true };
+    else if (!auth.signedIn && APP !== 'signin' && !emailLinkProblem(false)) {
+      // One sign-in page for all of one.solar; it comes back here afterwards. (A broken email link stays here, so
+      // the sign-in form below can say what went wrong with it.)
+      location.replace(signInUrl(location.pathname + location.hash));
+      return;
+    } else if (!auth.signedIn) route = { view: renderLogin, bare: true };
     else if (!route) {
       location.hash = `#${homePath()}`;
       return;

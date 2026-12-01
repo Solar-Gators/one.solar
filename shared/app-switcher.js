@@ -41,13 +41,21 @@ export function rememberApps(cards, favs = []) {
   try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), apps: list, favs })); } catch {}
 }
 
-async function apps() {
+/**
+ * The apps this person can open, in the home screen's order (what it last showed them), for the switcher and the
+ * sidebar. Before they've opened the home screen: hub/apps.js, by permission when `can` is given.
+ */
+export async function listApps({ can = null } = {}) {
+  return apps(can);
+}
+
+async function apps(can = null) {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved?.apps?.length) return saved.apps.filter((a) => safeHref(a.href));
   } catch {}
   const { APPS } = await import('../hub/apps.js');
-  return APPS.filter((a) => a.access === 'public' || a.access === 'signedIn');
+  return APPS.filter((a) => a.access === 'public' || a.access === 'signedIn' || (can && Array.isArray(a.access) && a.access.some((p) => can(p))));
 }
 
 const external = (href) => /^https?:/i.test(href);

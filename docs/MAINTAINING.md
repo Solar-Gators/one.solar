@@ -7,7 +7,7 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 - **Accounts + database:** [Supabase](https://supabase.com) (free tier). It handles sign-in, stores the data, and enforces every permission.
 - **Live site:** https://one.ufsolargators.org/ (Orders at `/orders/`). The old `solar-gators.github.io/one.solar/` addresses redirect there.
 - **Changing the site:** push to `main` (or merge a pull request). The **Deploy site** workflow runs every test and publishes in about 5 minutes; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
-- **When something breaks for someone:** Admin → one.solar → **Diagnostics** lists errors pages hit and **Report a problem** messages (046), whether the website and database versions match, and failed notifications.
+- **When something breaks for someone:** Admin → one.solar → **Diagnostics** (needs **Run one.solar: notifications & diagnostics**, 077) lists errors pages hit and **Report a problem** messages (046), whether the website and database versions match, and failed notifications.
 - **Deleted by mistake:** sponsor cards and Finances records (sheets, rows, purchases, funding sources) can be put back from **Recently deleted** at the bottom of Sponsors or Finances for 90 days (047). Requests and settings have their own History / restore.
 
 **Permissions** live in the database (`permissions` and `role_permissions` tables), not in code:
@@ -49,7 +49,7 @@ In Supabase, go to **Authentication**:
   - **Reset Password:** `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery">Reset password</a>`
   - **Confirm signup:** `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Confirm your email</a>`
   - **Change Email Address:** `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email_change">Confirm your new email</a>` (My account → Email address; alumni switch off their UF address, migration 052)
-  - `{{ .RedirectTo }}` is the app page the person asked from (e.g. `https://one.ufsolargators.org/orders/`), so it has to be allowed under Redirect URLs above. The site handles both link styles, so emails sent before the change still work.
+  - `{{ .RedirectTo }}` is the page the person asked from (normally the sign-in page, `https://one.ufsolargators.org/sign-in/`; older emails point at `…/orders/`, which still works), so it has to be allowed under Redirect URLs above. The site handles both link styles, so emails sent before the change still work.
   - These emails (confirm, reset, change email) are sent by Supabase through **Emails → SMTP Settings**, not by one.solar's notification sender, so they never appear in Admin → one.solar → Notifications' log. To see whether one went out, open **Logs → Auth** and click the person's `/signup` line (`user_confirmation_requested`, status 200 = handed to the SMTP server). After signing up, people see **Check your email** (it can take a few minutes; check Junk and Outlook's Other tab) with **Send it again** (once a minute, Supabase's limit), and signing in before confirming offers the same button. Someone stuck on "Email not confirmed yet" on the home screen's waiting list can get a new one with **Resend email** there; only the newest link works. A personal Gmail as the SMTP server often lands in UF Junk; a transactional email service with an address on the team's domain delivers better.
 - **Secure email change** (**Authentication → Sign In / Providers → Email**): turn it **off**. When it's on, changing an email needs a link clicked in the old inbox too, and a graduate whose UF address is already turned off could never finish switching. Off, only the new address has to confirm.
 
@@ -145,8 +145,9 @@ orders/                  Orders; its js/ and css/ also run Finances, Sponsors an
     sheetImport.js       Reads old Excel order sheets (archive + this-season import)
     workflow.js          Approval rules + budgets (who approves, what's left)
     views/               One file per page (login, account, admin, requests, …)
-  manifest.webmanifest, sw.js, assets/   Installing it as an app
-finances/, sponsors/, admin/   index.html only: the same code as Orders, as its own app
+finances/, sponsors/, admin/, inventory/, projects/, events/   index.html only: the same code as Orders, as its own app
+account/, help/, sign-in/   index.html only: My account, Help and the one sign-in page, for every app (same code)
+manifest.webmanifest, sw.js   Installing one.solar as an app (covers every app, opens the home screen)
 evals/index.html         Solar Evals (one page: evaluations, forms, questionnaires, setup)
 gatorwire/index.html     GatorWire (a built file: upload new builds here)
 scope-map/index.html     CE Scope Map
@@ -174,7 +175,7 @@ tools/fake-supabase.js   Fake backend for Orders in local development
 
 Request IDs (`SG-001`, …) come from a database sequence, and the prefix is set in Settings. Totals are always calculated, never stored.
 
-**Excel export.** On **Requests → Download Excel → Download .xlsx**, the browser builds the file: one row per item, with request, approval, order, and delivery info repeated on each row. The header is bold, filtered, and frozen, and prices and dates are formatted. The columns follow the form fields: every shown request field, then every shown item field, then the approval, order, and delivery columns. Renaming or adding a field in **Admin → Orders → Request form** changes the export too.
+**Excel export.** On **Requests → Download Excel → Download .xlsx**, the browser builds the file: one row per item, with request, approval, order, and delivery info repeated on each row. The header is bold, filtered, and frozen, and prices and dates are formatted. The columns follow the form fields: every shown request field, then every shown item field, then the approval, order, and delivery columns. Renaming or adding a field in **Orders → Settings → Request form** changes the export too.
 
 ## Database updates
 
@@ -296,4 +297,4 @@ When the new leads take over (usually with **Admin → one.solar → Team & seas
 4. **GitHub:** give the new leads access to the `Solar-Gators/one.solar` repository.
 5. **Email (optional):** if you set up custom SMTP for sign-up and password-reset emails, make sure the account behind it isn't tied to someone who's graduating.
 6. **Notifications:** keep `CRON_SECRET` with the other secrets in the team's password manager. The Power Automate flow belongs to whoever built it. Add the new leads as co-owners (flow → **Share**) before the old owner's UF account goes away, or rebuild it and update `FLOW_URL`. Hand over the team Gmail's password too.
-7. **Workflow rules:** rules that name specific people (Admin → Orders → Approval rules) need updating when those people leave. A rule whose people are all gone falls back to "any Chief Engineer".
+7. **Workflow rules:** rules that name specific people (Orders → Settings → Approval rules) need updating when those people leave. A rule whose people are all gone falls back to "any Chief Engineer".

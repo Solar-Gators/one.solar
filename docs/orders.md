@@ -66,9 +66,9 @@ All of this can be changed in **Admin → one.solar → Roles & permissions**, a
 ### Requesting parts (everyone)
 1. Click **+ New Request** (top right, on every page).
 2. Fill in the request details: title, subsystem, needed-by date, priority, and why you need the items.
-3. Enter the **vendor** once, then add one row per item: name, link, quantity and unit price. Enter **shipping once for the whole order** (under the items), the way the vendor charges it. Totals update as you type. (Leads can switch to per-item shipping in Admin → Orders → Dropdowns & rules.)
+3. Enter the **vendor** once, then add one row per item: name, link, quantity and unit price. Enter **shipping once for the whole order** (under the items), the way the vendor charges it. Totals update as you type. (Leads can switch to per-item shipping in Orders → Settings → Dropdowns & rules.)
    - **Same for every item:** you still add a row for every item, but you can tick a field (the link, quantity, unit price, or any other required item field) to type it once for all rows, e.g. one shared Digi-Key or McMaster-Carr cart link.
-   - **One vendor per request:** each request is a single purchase. Buying from McMaster-Carr and Amazon? Submit two requests. (Leads can turn this rule off in Admin → Orders → Dropdowns & rules.)
+   - **One vendor per request:** each request is a single purchase. Buying from McMaster-Carr and Amazon? Submit two requests. (Leads can turn this rule off in Orders → Settings → Dropdowns & rules.)
 4. Click **Submit Request**, or **Save Draft** to finish later. Pressing Enter moves to the next box (and adds an item from the last one); it never submits. If something's missing, the box is outlined in red. Leaving the page with unsaved changes asks first.
 
 If the Chief Engineer requests changes, the request appears at the top of **Requests** under **Needs your action** (the Requests tab shows a count), with their comment. Click **Edit request**, fix it, and resubmit; the History then lists exactly what you changed.
@@ -103,7 +103,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 
 ### Ordering and delivery (Treasurer)
 - **Queue → To order & deliveries** has two lists: **To order** (approved) and **Awaiting delivery** (ordered). For the Treasurer, **Queue** opens here.
-- **Mark as Ordered:** record the order date, ticket / department order number (required unless turned off in Admin → Orders → Dropdowns & rules), and any notes.
+- **Mark as Ordered:** record the order date, ticket / department order number (required unless turned off in Orders → Settings → Dropdowns & rules), and any notes.
 - **Purchasing step:** while a request waits to be ordered, set where it is with MAE / ECE purchasing (Request sent, Dept approved, or a step of your own) from the request's **Place order** box or the **Step** dropdown in To order. It's the same step as on Finances. (Needs `025_treasurer_tools.sql`.)
 - **Cancel instead:** not ordering it after all (found spares, out of stock, plans changed), or the order fell through after it was ordered? On the request, open **Not ordering it after all?** (or **Order fell through? Cancel it**), say why, and **Cancel this request**. Choosing **Cancelled…** in a line's step on Finances does the same. The requester gets a message with the reason; it leaves the queue, stops counting toward the budget, and shows as Cancelled on Finances. **Put it back** undoes it, back to To order or Awaiting delivery, without messaging anyone. (Needs `024_cancel_approved.sql`; after ordering, `025`.)
 - **Items arriving:** while it's ordered, tick the items that came (or **All arrived**), with the date and an optional note ("1 bag short"). The request shows "2 of 5 arrived", and so does Awaiting delivery. When everything's in, mark the request Received as usual; that marks any items not ticked yet. The requester can tick items too. (Needs `025`.)
@@ -252,11 +252,11 @@ Account menu (your name, top right) → **Appearance**: **Auto** follows your ph
 
 ## Installing it as an app
 
-The site can be installed like an app, with its own icon, opening in its own window without the browser bar. It's the same site, so it updates by itself.
+one.solar can be installed like an app, with its own icon, opening the home screen in its own window without the browser bar. One install covers every app. It's the same site, so it updates by itself. (Until December 2026 only Orders could be installed; an Orders app installed before then still works, and reinstalling it gets the one that opens the home screen.)
 - **Android, or Chrome / Edge on a computer:** account menu (your name, top right) → **Install the app**, or the install icon in the address bar.
 - **iPhone / iPad:** open the site in Safari → Share (the square with the arrow) → **Add to Home Screen**.
 
-It needs a connection to load requests; offline it opens the last copy of the pages. (Files: `orders/manifest.webmanifest`, `orders/sw.js`, icons from `python tools/make-icons.py`.)
+It needs a connection to load requests; offline it opens the last copy of the pages. (Files: `manifest.webmanifest` and `sw.js` at the site root, icons in `shared/assets/` from `python tools/make-icons.py`. `orders/sw.js` only removes the old Orders-only worker from devices that had it.)
 
 ## Email and Teams notifications
 
@@ -296,7 +296,7 @@ Ask a Chief Engineer to **Request Changes**. The request comes back to you to ed
 No. The Treasurer can **Edit costs** at any point after approval, and the change and reason are recorded in the request's History for everyone to see.
 
 **Where are the old order sheets?**
-In **Requests → Archive**, once a lead has imported them (Admin → Orders → Import old orders). Each season is searchable, with every original column. This season's sheet is imported as regular requests instead, so it can keep moving through ordering and delivery.
+In **Requests → Archive**, once a lead has imported them (Orders → Settings → Import old orders). Each season is searchable, with every original column. This season's sheet is imported as regular requests instead, so it can keep moving through ordering and delivery.
 
 **Is our order data public?**
 No. The website's code is public on GitHub, but the order data lives in a private database. Only signed-in team members can see it, and the database itself enforces who can approve, order, or change anything.

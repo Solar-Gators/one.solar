@@ -1,8 +1,8 @@
 /**
  * More "customize without code" Admin pages (permission: Customize lists & appearance):
- *   #/admin/display/page     — what a request's page shows (layout settings)
- *   #/admin/display/exports  — Excel export templates
- *   #/admin/display          — the page holding those two and Request lists
+ *   #/settings/display/page     — what a request's page shows (layout settings)
+ *   #/settings/display/exports  — Excel export templates
+ *   #/settings/display          — the page holding those two and Request lists
  *   #/admin/text     — one.solar: announcement banner, sign-in message, Help page
  *   #/admin/intros   — Orders: the line under each Orders page's title
  */
@@ -470,12 +470,12 @@ const DISPLAY_SECTIONS = [
   ['exports', 'Excel templates', () => renderExportTemplates],
 ];
 
-/** #/admin/display/<section>: how requests are shown in lists, on their page, and in Excel. */
+/** #/settings/display/<section>: how requests are shown in lists, on their page, and in Excel. */
 export async function renderDisplay(el, ctx) {
   const [key, , view] = DISPLAY_SECTIONS.find((s) => s[0] === ctx.params.id) || DISPLAY_SECTIONS[0];
   el.innerHTML = `
     ${adminHeader(key)}
-    <nav class="segmented" aria-label="Section">${DISPLAY_SECTIONS.map(([k, label]) => `<a href="#/admin/display/${k}" ${k === key ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
+    <nav class="segmented" aria-label="Section">${DISPLAY_SECTIONS.map(([k, label]) => `<a href="#/settings/display/${k}" ${k === key ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
     <div id="display-body"></div>`;
   await view()(el.querySelector('#display-body'), { ...ctx, embedded: true });
 }
