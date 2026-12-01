@@ -1,5 +1,5 @@
 /**
- * The home screen's "Waiting on you" (migration 067, my_inbox) and the Ctrl/⌘ + K search (066, search_everything):
+ * The home screen's "Waiting on you" (migration 067, my_inbox), its Today parts (078, my_today) and the Ctrl/⌘ + K search (066, search_everything):
  * each person sees only their own to-dos and only the queues their role works, and search finds only what row-level
  * security lets them read. Run as real users against PGlite with every migration loaded.
  *
@@ -82,6 +82,36 @@ await test('sponsor follow-ups: due ones on open cards I lead; not closed cards,
   assert.deepEqual(titles(rows), ['Follow up with Acme Volts']);
   assert.equal(rows[0].urgent, true);
   assert.equal((await by(member, 'my_inbox')).filter((r) => r.app === 'sponsors').length, 0);
+});
+
+// ---- 078: Today (my_today) ----------------------------------------------------------------------------------
+await test('Today: my open requests (not finished ones, not other people), and the team counts', async () => {
+  await request('SG27-905', 'Old plate', 'Received', member);
+  const t = await by(member, 'my_today');
+  assert.deepEqual(t.requests.map((r) => r.number).sort(), ['SG27-901', 'SG27-902']);
+  assert.equal(t.season, season);
+  assert.equal(t.counts.to_approve, 1);
+  assert.equal(t.counts.to_order, 1);
+  assert.equal(t.counts.open_requests, 2);   // Submitted + Approved; drafts and sent-back ones aren't on their way
+  assert.equal((await by(ce, 'my_today')).requests.map((r) => r.number).sort().join(), 'SG27-903,SG27-904');
+});
+
+await test('Today: events I am invited to in the next two weeks, with my answer; not cancelled ones, not later ones', async () => {
+  const ev = async (title, days, extra = '') => (await db.query(
+    `insert into ev_events (title, starts_at, location${extra ? ', cancelled_at' : ''}) values ($1, now() + make_interval(days => $2), 'NEB 100'${extra ? ', now()' : ''}) returning id`, [title, days])).rows[0].id;
+  const soon = await ev('Shop night', 2);
+  const cancelled = await ev('Cancelled thing', 3, 'cancelled');
+  const later = await ev('Next month', 30);
+  for (const id of [soon, cancelled, later]) await db.query(`insert into ev_invitees (event_id, user_id) values ($1, $2)`, [id, member]);
+  await db.query(`insert into ev_rsvps (event_id, user_id, answer) values ($1, $2, 'yes')`, [soon, member]);
+  const t = await by(member, 'my_today');
+  assert.deepEqual(t.coming.map((c) => [c.kind, c.title, c.going, c.location]), [['event', 'Shop night', 'yes', 'NEB 100']]);
+  assert.equal(t.coming[0].href, `events/#/events/e/${soon}`);
+  assert.deepEqual((await by(ce, 'my_today')).coming, []);   // not invited
+});
+
+await test('Today: signed out gets nothing', async () => {
+  assert.equal(await by(null, 'my_today').catch(() => null), null);
 });
 
 await test('signed out: nothing', async () => {

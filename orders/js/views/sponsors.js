@@ -16,6 +16,7 @@
  * renaming or merging tags.
  */
 import { api } from '../api.js';
+import { noteVisit } from '../../../shared/recent.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, askText, introText, about } from '../ui.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
@@ -870,6 +871,7 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
   let card;
   try {
     card = await api.getSponsorCard(params.id);
+    if (card) noteVisit({ id: 'Sponsor', title: card.name, href: `sponsors/#/sponsors/${params.id}`, app: 'sponsors' });
   } catch (err) {
     el.innerHTML = `<a class="back-link" href="#/sponsors">← Sponsors board</a><div class="empty">${esc(err.message)}</div>`;
     return;

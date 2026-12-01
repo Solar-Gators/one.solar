@@ -5,6 +5,7 @@
  * undo a check-in, mark late or excused, and run check-in (the QR screen). Every change is in the log.
  */
 import { auth } from '../../auth.js';
+import { noteVisit } from '../../../../shared/recent.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, STANDING_LABELS } from '../../events/core.js';
@@ -36,6 +37,7 @@ export async function renderEvent(el, ctx) {
   const id = ctx.params.id;
   const tab = ctx.params.parts[1] || '';
   const [b, e] = await Promise.all([loadBase(), ev.event(id)]);
+  if (e) noteVisit({ id: 'Event', title: e.title, href: `events/#/events/e/${id}`, app: 'events' });
   if (!e) {
     el.innerHTML = '<section class="card no-access"><h1>Event not found</h1><p>It may have been deleted, or you aren\'t invited to it.</p><a class="btn" href="#/events">My schedule</a></section>';
     return;

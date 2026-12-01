@@ -1124,6 +1124,11 @@
   "returns": "text",
   "anon": false
  },
+ "my_today": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "name_key": {
   "args": "p_name text",
   "returns": "text",
