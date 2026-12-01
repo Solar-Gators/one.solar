@@ -28,7 +28,7 @@ import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
 import { loadExcelJS } from '../excel.js';
 import { bindKanbanDnd } from '../kanbanDnd.js';
-import { projectsCard } from '../related.js';
+import { relatedPanel } from '../related.js';
 import { listBar, bindListBar } from '../listBar.js';
 
 const STAGE_KINDS = [
@@ -1075,7 +1075,7 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
       </aside>
     </div>`;
 
-  projectsCard(el.querySelector('[data-projects-card]'), 'sponsor', card.id);   // V2
+  relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'sponsor', refId: card.id });   // the shared Related panel
   renderAttachments(el.querySelector('#card-files'), {
     kind: 'sponsor', ownerId: card.id, canEdit: editable, framed: true,
     hint: 'Add a logo, agreement or link',
