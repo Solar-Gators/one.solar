@@ -6,6 +6,7 @@
  */
 import { auth } from '../../auth.js';
 import { noteVisit } from '../../../../shared/recent.js';
+import { renderAttachments } from '../../attachments.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, STANDING_LABELS } from '../../events/core.js';
@@ -82,6 +83,7 @@ export async function renderEvent(el, ctx) {
       ${e.notes ? `<div class="ev-notes">${renderRichText(e.notes)}</div>` : ''}
       ${myBlock}
     </section>
+    <div data-event-files></div>
     ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
     <div data-projects-card></div>
     ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
@@ -89,6 +91,9 @@ export async function renderEvent(el, ctx) {
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
   bindLinkBox(el);
+  // 080: slides, sign-up sheets, photos (the shared files & links of every app); the people running it add them
+  renderAttachments(el.querySelector('[data-event-files]'), { kind: 'event', ownerId: e.id, framed: true, canEdit: host,
+    hint: 'Add slides, a sign-up sheet or photos' }).catch(() => {});
   relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'event', refId: e.id });   // the shared Related panel
   if (host) bindHostActions(el, e, ctx);
   if (!lead) return;

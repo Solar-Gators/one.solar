@@ -323,11 +323,11 @@ export const api = {
     unwrap(await supabase.rpc('save_finance_season', { p_season: season, p_fields: fields }));
   },
 
-  // ---- Files & links (migration 017): kind is 'sponsor' | 'request' | 'finance' | 'purchase' --------
+  // ---- Files & links (017; one place for every app): kind is 'sponsor' | 'request' | 'finance' | 'purchase' | 'item' | 'part' (080) | 'event' (080)
 
   /** Files and links of one sponsor card / request / Finances row, oldest first. Files get a 1-hour link (`href`). */
   async listAttachments(kind, ownerId) {
-    const column = { sponsor: 'sponsor_card_id', request: 'request_id', finance: 'finance_row_id', purchase: 'finance_purchase_id', item: 'pm_item_id' }[kind];
+    const column = { sponsor: 'sponsor_card_id', request: 'request_id', finance: 'finance_row_id', purchase: 'finance_purchase_id', item: 'pm_item_id', part: 'inventory_item_id', event: 'ev_event_id' }[kind];
     const { data, error } = await supabase.from('attachments').select('*').eq(column, ownerId).order('created_at');
     if (error) return null; // before migration 017
     const paths = data.filter((a) => a.path).map((a) => a.path);
