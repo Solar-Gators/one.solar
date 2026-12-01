@@ -54,6 +54,11 @@
   "returns": "SETOF text",
   "anon": false
  },
+ "budget_category_names": {
+  "args": "",
+  "returns": "TABLE(lower_name text, name text)",
+  "anon": false
+ },
  "budget_rename_parents": {
   "args": "p_from text, p_to text, p_deleting boolean",
   "returns": "void",
@@ -1672,6 +1677,11 @@
  "set_person_org": {
   "args": "p_user uuid, p_items jsonb",
   "returns": "void",
+  "anon": false
+ },
+ "set_request_budget_line": {
+  "args": "p_request_id uuid, p_line text, p_note text",
+  "returns": "text",
   "anon": false
  },
  "set_request_owner": {

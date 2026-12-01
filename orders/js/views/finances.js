@@ -39,7 +39,7 @@ const toAmount = (v) => {
 };
 
 /** The dropdowns budgets can follow (Cost center, Subsystem…). */
-const budgetFields = (config) => requestFields(config).filter((f) => f.type === 'select' && f.key !== 'priority' && !f.hidden);
+const budgetFields = (config) => requestFields(config).filter((f) => (f.type === 'select' || f.type === 'budget') && f.key !== 'priority' && !f.hidden);
 
 export async function renderFinances(el, ctx) {
   const { config, rerender, reloadConfig } = ctx;
@@ -314,6 +314,16 @@ function drawPurchases(box, s) {
       }
     }
     let value = t.value.trim();
+    // 079: a request's category is its Budget line, on the request itself (kept in its History).
+    if (f === 'category' && l.kind === 'request' && budgets.field === 'budget_line') {
+      try {
+        await api.setRequestBudgetLine(l.request.id, value);
+        return rerender();
+      } catch (err) {
+        showError(err);
+        return draw();
+      }
+    }
     // Typing the request's own answer again (or nothing) goes back to following it.
     if (f === 'category' && l.kind === 'request' && value.toLowerCase() === l.answer.toLowerCase()) value = '';
     if (f === 'amount') {

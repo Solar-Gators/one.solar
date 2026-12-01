@@ -13,7 +13,7 @@ import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { auth } from '../auth.js';
 import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons, personChip } from '../ui.js';
-import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields } from '../formFields.js';
+import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
@@ -328,6 +328,9 @@ function propsList(r, config) {
   ].filter(Boolean).join('')}</dl>`;
 }
 
+/** 079: a budget category as its path, with the config of the page being drawn. */
+let budgetPathFor = (name) => name;
+
 function historyCard(r) {
   const logged = r.events || []; // submitted / resubmitted / withdrawn / ordered / received (migration 013)
   const by = (kind) => [...logged].reverse().find((e) => e.kind === kind)?.actor_name;
@@ -368,6 +371,12 @@ function historyCard(r) {
       const prev = [...logged].filter((x) => x.kind === 'received' && x.created_at < e.created_at).pop();
       if (prev) events.push({ when: prev.created_at, text: `<strong>Marked received</strong> by ${esc(prev.actor_name || 'unknown')}`, kind: 'received' });
       events.push({ when: e.created_at, text: `<strong>Received undone</strong> by ${esc(e.actor_name || 'unknown')}: back to Ordered`, comment: e.note, kind: 'restored' });
+      continue;
+    }
+    if (e.kind === 'budget_line') {
+      // 079: the Treasurer moved the request to another budget line
+      const [from = '', to = ''] = e.changes || [];
+      events.push({ when: e.created_at, text: `<strong>Budget line changed</strong> by ${esc(e.actor_name || 'unknown')}: ${esc(budgetPathFor(from) || 'none')} → ${esc(budgetPathFor(to) || 'none')}`, comment: e.note || '', kind: 'edited' });
       continue;
     }
     if (e.kind === 'linked') {
@@ -770,6 +779,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     return;
   }
   layout = pageLayout(config);
+  budgetPathFor = (name) => (name ? budgetPath(config, name) : '');
   wholeOrderShipping = shippingPerRequest(config);
   // People (approvers' names, whose request it is) and the budget, for the side panel.
   const showWatchers = r.status !== STATUS.DRAFT;

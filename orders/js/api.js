@@ -260,6 +260,10 @@ export const api = {
     unwrap(await supabase.rpc('budget_rename_parents', { p_from: from, p_to: to, p_deleting: deleting }));
   },
   /** 058: move budget from one category to another, kept in the history. */
+  /** 079: the Treasurer changes a request's budget line ('' = back to its Subsystem). Returns the line it ends up on. */
+  async setRequestBudgetLine(requestId, line, note = '') {
+    return unwrap(await supabase.rpc('set_request_budget_line', { p_request_id: requestId, p_line: line, p_note: note }));
+  },
   async moveBudget(from, to, amount, note = '') {
     unwrap(await supabase.rpc('move_budget', { p_from: from, p_to: to, p_amount: amount, p_note: note }));
   },
