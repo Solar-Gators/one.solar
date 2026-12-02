@@ -320,6 +320,7 @@ async function main() {
         <code>js/site-config.js</code> — see the README's <strong>Setup</strong> section.</p>
       </div></div>`;
     document.body.classList.add('signed-out');
+    window.osBootDone?.(false);
     return;
   }
 

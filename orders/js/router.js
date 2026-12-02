@@ -343,6 +343,7 @@ export function startRouter(ctx, { onRender } = {}) {
     const guest = auth.signedIn && !auth.recovering && auth.isGuest && !GUEST_OK.test(path);
 
     document.body.classList.toggle('signed-out', !auth.signedIn);
+    if (!auth.signedIn) window.osBootDone?.(false);
     document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
 
     const match = route.pattern ? path.match(route.pattern) : [];
