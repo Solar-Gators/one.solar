@@ -1132,3 +1132,21 @@ a.os-person:hover > span:last-child { text-decoration: underline; }
 .os-watch-btn { margin-left: 6px; }
 .os-watch .error-text { margin: 4px 0 0; }
 [data-watch-panel]:empty, #watch-panel:empty, #card-watch:empty { display: none; }
+
+/* ---- Activity feed comments (082): boxed, with the writer's face, in the timeline; the box to write one ---- */
+.timeline > li.os-comment { display: flex; gap: 10px; align-items: flex-start; }
+.timeline > li.os-comment::before { display: none; }
+.os-comment-face { width: 24px; height: 24px; font-size: 10px; margin-left: -18px; position: relative; z-index: 1; box-shadow: 0 0 0 2px var(--surface); }
+.os-comment-face.is-me { background: var(--navy); color: var(--surface); margin-left: 0; box-shadow: none; }
+.os-comment-box { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; line-height: 1.5; }
+.os-comment-box.is-deleted { background: transparent; border-style: dashed; }
+.os-comment-head { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.os-comment-del { margin-left: auto; font-size: 12px; color: var(--muted); }
+.os-comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.os-comment-form { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; }
+.os-comment-write { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.os-comment-write textarea { width: 100%; min-height: 64px; resize: vertical; box-sizing: border-box; }
+.os-comment-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.os-comment-error:empty { display: none; }
+.os-comment-error { color: var(--st-danger-fg, #b42318); font-size: 13px; }
+[data-part-comments]:empty, [data-event-comments]:empty { display: none; }

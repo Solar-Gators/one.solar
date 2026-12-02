@@ -7,6 +7,7 @@
 import { auth } from '../../auth.js';
 import { noteVisit } from '../../../../shared/recent.js';
 import { renderAttachments } from '../../attachments.js';
+import { activityFeed } from '../../activity.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, STANDING_LABELS } from '../../events/core.js';
@@ -84,6 +85,7 @@ export async function renderEvent(el, ctx) {
       ${myBlock}
     </section>
     <div data-event-files></div>
+    <div class="card" data-event-comments></div>
     ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
     <div data-projects-card></div>
     ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
@@ -95,6 +97,8 @@ export async function renderEvent(el, ctx) {
   renderAttachments(el.querySelector('[data-event-files]'), { kind: 'event', ownerId: e.id, framed: true, canEdit: host,
     hint: 'Add slides, a sign-up sheet or photos' }).catch(() => {});
   relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'event', refId: e.id });   // the shared Related panel
+  // 082: comments, with @mentions (the shared Activity feed), for everyone who can see the event
+  activityFeed(el.querySelector('[data-event-comments]'), { kind: 'event', id: e.id, title: 'Comments' });
   if (host) bindHostActions(el, e, ctx);
   if (!lead) return;
   const box = el.querySelector('[data-lead]');

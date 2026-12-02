@@ -23,6 +23,7 @@ import { fmtNum } from '../inventory/core.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
+import { activityFeed } from '../activity.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
 let layout = null; // set on each render from the `layout` settings
@@ -337,7 +338,8 @@ function propsList(r, config) {
 /** 079: a budget category as its path, with the config of the page being drawn. */
 let budgetPathFor = (name) => name;
 
-function historyCard(r) {
+/** What happened to the request, for the Activity feed (activity.js puts comments in between). */
+function historyEntries(r) {
   const logged = r.events || []; // submitted / resubmitted / withdrawn / ordered / received (migration 013)
   const by = (kind) => [...logged].reverse().find((e) => e.kind === kind)?.actor_name;
   const events = [{ when: r.created_at, text: `Created by ${esc(r.requester || 'unknown')}` }];
@@ -451,24 +453,7 @@ function historyCard(r) {
     }
   }
   events.push(...costEvents(r));
-  // Sort by when it happened. Order / delivery dates are just dates, so they use
-  // the moment they were recorded when known, else the end of that day.
-  const key = (e) => String(e.sortAt || (e.dateOnly ? `${String(e.when || '9999').slice(0, 10)}T23:59:59` : e.when || '9999'));
-  events.sort((a, b) => new Date(key(a)) - new Date(key(b)));
-  return `<section class="os-record-activity" aria-label="Activity">
-    <h2 class="os-label">Activity</h2>
-    <ol class="timeline">
-      ${events
-        .map(
-          (e) => `<li class="tl-${esc(e.kind || 'created')}">
-            <div>${e.text}</div>
-            <div class="muted small">${e.dateOnly ? fmtDate(e.when) : fmtDateTime(e.when)}</div>
-            ${e.comment ? `<blockquote>${esc(e.comment)}</blockquote>` : ''}
-          </li>`
-        )
-        .join('')}
-    </ol>
-  </section>`;
+  return events;
 }
 
 /** CE or Treasurer: sees every queue, so explain which role can act. */
@@ -803,7 +788,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
           <div id="items-body">${itemsTable(r, config)}</div>
         </section>
         ${layout.itemsFirst ? detailsCard : ''}
-        ${historyCard(r)}
+        <div id="activity"></div>
       </div>
       <aside class="os-record-side" aria-label="Details">
         ${actionPanel(r, config, { names, budget, purchase })}
@@ -873,6 +858,9 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     canEdit: r.created_by === auth.user.id || isLead(),
     hint: 'Attach a quote, receipt or spec sheet',
   }).catch(() => {});
+
+  // ---- Activity: history and comments (the shared feed, 082) ----
+  activityFeed(el.querySelector('#activity'), { kind: 'request', id: r.id, history: historyEntries(r) });
 
   // ---- Watching (the shared panel, 081) ----
   if (showWatchers) watchPanel(el.querySelector('#watch-panel'), { kind: 'request', id: r.id, hint: 'Get an email / Teams message when this request changes status' });
