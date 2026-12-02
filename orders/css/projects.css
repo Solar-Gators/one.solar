@@ -334,7 +334,7 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-g-sum::before, .pm-g-sum::after { content: ""; position: absolute; top: -3px; width: 3px; height: 10px; border-radius: 1px; background: var(--g-muted); }
 .pm-g-sum::before { left: 0; }
 .pm-g-sum::after { right: 0; }
-.pm-g-today { position: absolute; top: 0; width: 2px; background: var(--orange); z-index: 1; }
+.pm-g-today { position: absolute; top: 0; width: 1px; background: var(--orange); z-index: 1; opacity: .85; }
 .pm-g-forecast { position: absolute; border: 1.5px dashed var(--g-muted); border-radius: 8px; z-index: 1; pointer-events: none; }
 .pm-g-forecast.is-late { border-color: var(--red); }
 .pm-g-baseline { position: absolute; height: 3px; border-radius: 2px; background: var(--g-muted); opacity: .6; z-index: 1; }
@@ -602,15 +602,29 @@ body.is-loading::after { content: ""; position: fixed; z-index: 2000; top: 0; le
 .pm-g-label.is-division { box-shadow: inset 4px 0 0 var(--dc, var(--navy)); }
 .pm-g-label.is-group-by { text-transform: none; }
 .pm-g-row.is-hover, .pm-g-label.is-hover { background-image: linear-gradient(color-mix(in srgb, var(--g-text) 7%, transparent), color-mix(in srgb, var(--g-text) 7%, transparent)); }
-.pm-g-vl.is-month { width: 1.5px; background: color-mix(in srgb, var(--g-month) 75%, var(--g-text) 25%); }
-.pm-g-vl.is-year { width: 2px; background: color-mix(in srgb, var(--g-month) 45%, var(--g-text) 55%); }
-.pm-g-bar.is-parent { background: color-mix(in srgb, var(--c) 30%, var(--g-bg)); box-shadow: inset 0 0 0 2px var(--c); }
+/* Declutter T6: faint week lines, month lines a little stronger, quarter and year lines strongest */
+.pm-g-vl { background: color-mix(in srgb, var(--g-line) 60%, transparent); }
+.pm-g-vl.is-month { width: 1px; background: var(--g-month); opacity: .7; }
+.pm-g-vl.is-quarter { width: 1.5px; opacity: 1; background: color-mix(in srgb, var(--g-month) 70%, var(--g-text) 30%); }
+.pm-g-vl.is-year { width: 2px; opacity: 1; background: color-mix(in srgb, var(--g-month) 45%, var(--g-text) 55%); }
+/* T6: something with work under it is a thin bracket in its colour; the work itself is the solid bars */
+.pm-g-bar.is-parent { background: color-mix(in srgb, var(--c) 55%, transparent); box-shadow: none; border-radius: 2px; overflow: visible; }
+.pm-g-bar.is-parent::before, .pm-g-bar.is-parent::after { content: ""; position: absolute; top: -3px; width: 3px; height: 14px; border-radius: 1px; background: var(--c); pointer-events: none; }
+.pm-g-bar.is-parent::before { left: 0; }
+.pm-g-bar.is-parent::after { right: 0; }
+.pm-g-bar.is-parent.is-overdue::after { background: var(--red); width: 3px; border-radius: 1px; top: -3px; bottom: auto; }
 .pm-g-bar.is-parent .pm-g-barlabel { color: var(--g-text); }
-.pm-g-bar.is-parent .pm-g-fill { background: color-mix(in srgb, var(--c) 45%, transparent); }
+.pm-g-bar.is-parent .pm-g-fill { background: var(--c); border-radius: 2px; }
 .pm-g-bar.is-overdue::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 5px; border-radius: 0 6px 6px 0; background: var(--red); pointer-events: none; }
 .pm-g-ms.is-overdue { box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 4px var(--red); }
-.pm-g-sum { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--g-muted) 55%, transparent); overflow: visible; }
-.pm-g-sum::before, .pm-g-sum::after { top: -3px; height: 12px; }
+.pm-g-sum { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--g-muted) 35%, transparent); overflow: visible; opacity: 1; }
+.pm-g-sum::before, .pm-g-sum::after { top: -3px; height: 10px; width: 2px; background: color-mix(in srgb, var(--g-muted) 70%, transparent); }
+.pm-g-sum-fill { opacity: .7; }
+/* T5: how far along a group is, small and grey at the end of its row on the left */
+.pm-g-done { font-size: 11.5px; font-weight: 500; color: var(--g-muted); white-space: nowrap; margin-right: 6px; }
+/* T7: "Today" in the header, over the thin line */
+.pm-g-head.is-floating { z-index: 9; box-shadow: 0 6px 12px -8px rgba(0, 0, 0, .28); }
+.pm-g-todaytag { position: absolute; bottom: 2px; transform: translateX(-50%); padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 15px; color: #fff; background: var(--orange); z-index: 3; pointer-events: auto; white-space: nowrap; }
 .pm-g-sum-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--g-muted); }
 .pm-g-sum.is-late, .pm-g-sum.is-late::before, .pm-g-sum.is-late::after { background: color-mix(in srgb, var(--red) 35%, transparent); }
 .pm-g-cycle.is-cut { border-left: 0; }
@@ -740,9 +754,6 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 /* C4: the timeline toolbar */
 .pm-g-zoom select { width: auto; padding-block: 2px; }
 .pm-g-when { display: inline-flex; gap: 6px; align-items: center; }
-/* C5: titles wrap to two lines on comfortable rows instead of being cut */
-.pm-gantt-wrap:not(.is-compact) .pm-g-label:not(.is-header) .pm-g-name { white-space: normal; align-items: center; }
-.pm-gantt-wrap:not(.is-compact) .pm-g-label:not(.is-header) .pm-g-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.2; font-size: 13.5px; text-overflow: clip; }
 .pm-g-keyhead[data-stick] { will-change: transform; }
 
 /* C6: Summary */
@@ -890,5 +901,5 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
   .container:has(.pm-gantt-wrap) { padding-inline: 12px; }
   .pm-g-label .pm-pickbox, .pm-g-label .pm-g-grip { display: none; }
   .pm-g-label { gap: 4px; --indent: 9px; }
-  .pm-gantt-wrap:not(.is-compact) .pm-g-label:not(.is-header) .pm-g-title { font-size: 12.5px; }
+  .pm-g-label:not(.is-header) .pm-g-title { font-size: 12.5px; }
 }
