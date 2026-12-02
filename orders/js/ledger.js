@@ -239,10 +239,19 @@ export function budgetTable(lines, amounts = {}, order = [], parents = {}) {
 const round = (n) => Math.round(n * 100) / 100;
 
 /** Funding: totals of expected and received, plus what the Sponsors board brought in (and has been promised). */
+/**
+ * A source's amounts with the sponsor cards that count toward it (086): their paid money adds to Received,
+ * and Expected is at least what's in plus what's committed (it usually already includes them, e.g. a drive's goal).
+ */
+export function fundAmounts(f) {
+  const received = round(num(f.received) + num(f.sponsorIn));
+  return { expected: round(Math.max(num(f.expected), received + num(f.sponsorDue))), received };
+}
+
 export function fundingTotals(funds = [], sponsorsReceived = 0, sponsorsPledged = 0) {
   // sponsors committed but not paid yet count as expected, not received
-  const expected = round(funds.reduce((s, f) => s + num(f.expected), 0) + sponsorsReceived + sponsorsPledged);
-  const received = round(funds.reduce((s, f) => s + num(f.received), 0) + sponsorsReceived);
+  const expected = round(funds.reduce((s, f) => s + fundAmounts(f).expected, 0) + sponsorsReceived + sponsorsPledged);
+  const received = round(funds.reduce((s, f) => s + fundAmounts(f).received, 0) + sponsorsReceived);
   return { expected, received };
 }
 

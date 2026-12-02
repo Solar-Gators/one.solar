@@ -878,7 +878,10 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
     return;
   }
   const { stages, kinds } = sponsorSettings(config);
-  const [{ all: people, viewers }, cards] = await Promise.all([boardPeople(), api.listSponsorCards()]);
+  // 086: the Finances funding source this card's money is part of (only for people who can see Finances)
+  const fundsOn = Number(config.schemaVersion) >= 86 && Boolean(card.season) && (auth.can('finances.view') || auth.can('finances.edit'));
+  const [{ all: people, viewers }, cards, funds] = await Promise.all([boardPeople(), api.listSponsorCards(), fundsOn ? api.listFunds(card.season) : []]);
+  const fundOf = funds.find((f) => f.id === card.fund_id);
   const nameOf = (id) => people.find((p) => p.id === id)?.full_name || 'Someone';
   const stageLabel = (k) => stages.find((s) => s.key === k)?.label || k;
   // Renewing makes sense once this season's ask is over (received, thanked, or not this year).
@@ -963,6 +966,9 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
               ${field('Type', editable ? `<select name="kind"><option value=""></option>${[...new Set([...kinds, ...(card.kind ? [card.kind] : [])])].map((k) => `<option ${k === card.kind ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>` : read(esc(card.kind)))}
               ${field('Amount ($)', editable ? input('amount', card.amount ?? '', 'inputmode="decimal" placeholder="e.g. 2500"') : read(card.amount !== null ? fmtMoney(card.amount) : ''))}
               ${field('Season', editable ? input('season', card.season, 'maxlength="9"') : read(esc(card.season)))}
+              ${fundsOn && (funds.length || card.fund_id) ? field('Counts toward <span class="muted small">(on Finances, if this money is part of a bigger source, like a donation drive)</span>', editable
+                ? `<select name="fund_id"><option value="">Nothing, it's on its own</option>${funds.map((f) => `<option value="${esc(f.id)}" ${f.id === card.fund_id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`
+                : read(esc(fundOf?.name || '')), true) : ''}
               ${hasCars(config) ? field('Car', editable ? `${input('car', card.car, 'maxlength="40" list="car-names" placeholder="e.g. Blaze"')}<datalist id="car-names">${carsOf(cards).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>` : read(esc(card.car))) : ''}
               ${field('Lead', editable ? `<select name="owner_id"><option value="">Nobody yet</option>${people.filter((p) => p.id === card.owner_id || viewers.some((v) => v.id === p.id)).map((p) => `<option value="${esc(p.id)}" ${p.id === card.owner_id ? 'selected' : ''}>${esc(p.full_name || p.email)}</option>`).join('')}</select>` : read(esc(card.owner_id ? nameOf(card.owner_id) : '')))}
               ${field('Follow up on', editable ? input('follow_up', card.follow_up ?? '', 'type="date"') : read(card.follow_up ? fmtDate(card.follow_up) : ''))}

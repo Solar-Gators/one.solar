@@ -1084,6 +1084,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .fund-cover-bar .is-in { background: var(--navy); }
 .fund-cover-bar .is-due { background: #b9c9e4; }
 .fund-rainy { display: grid; gap: 2px; }
+.fund-cards { margin-top: 3px; padding-left: 8px; white-space: normal; }
 .fund-rainy input { max-width: 160px; }
 .funds-table tr.fund-group th, .funds-table tr.fund-group td { background: var(--surface-2); font-size: 13px; font-weight: 600; text-align: left; }
 .funds-table tr.fund-group td.num { text-align: right; }
