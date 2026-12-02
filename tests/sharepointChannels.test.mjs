@@ -137,4 +137,59 @@ await test('the internal helpers are not callable from the API', async () => {
   await assert.rejects(as(null, () => db.query(`select sharepoint_note_channel('Documents', 'x')`)), /permission denied/);
 });
 
+// ---- 090: a deleted folder's files, and the weekly sweep ----
+const sweep = (channels, before, key = KEY) => as(null, async () =>
+  (await db.query(`select public.sharepoint_sync_sweep($1, 'Documents', $2::jsonb, $3) as r`, [key, JSON.stringify(channels), before])).rows[0].r);
+const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+
+await test('a deleted folder takes the files under it with it', async () => {
+  await many([
+    { id: '30', name: 'Old CAD', folder_path: 'Shared Documents/1F - Aero/', folder: 'true', change: 'created' },
+    { id: '31', ext: 'step', name: 'nose.step', folder_path: 'Shared Documents/1F - Aero/Old CAD/', change: 'seen' },
+    { id: '32', ext: 'step', name: 'tail.step', folder_path: 'Shared Documents/1F - Aero/Old CAD/v2/', change: 'seen' },
+    { id: '33', ext: 'pdf', name: 'keep.pdf', folder_path: 'Shared Documents/1F - Aero/Old CAD v2/', change: 'seen' },
+  ]);
+  await many([{ id: '30', change: 'deleted' }]);
+  assert.equal((await row('30')).last_change, 'deleted');
+  assert.equal((await row('31')).last_change, 'gone');
+  assert.equal((await row('32')).last_change, 'gone');
+  assert.equal((await row('33')).last_change, 'seen', 'a folder whose name only starts the same stays');
+});
+
+await test('the sweep marks files a re-scan did not find as gone; a file found again comes back', async () => {
+  const files = Array.from({ length: 5 }, (_, i) => ({ id: String(40 + i), ext: 'pdf', name: `f${i}.pdf`, folder_path: 'Shared Documents/1G - Sweep/', change: 'seen' }));
+  await many(files);
+  await db.query(`update sharepoint_files set scanned_at = now() - interval '7 days' where channel = '1G - Sweep'`);
+  // this week's scan finds four of the five
+  await many(files.slice(0, 4));
+  assert.equal(await sweep(['1G - Sweep'], ago(1)), 1);
+  assert.equal((await row('44')).last_change, 'gone');
+  assert.equal((await row('43')).last_change, 'seen');
+  assert.equal((await row('44')).changes, 0, 'not counted as a change');
+  // it turns up again (moved back, or the scan just missed it)
+  await many([files[4]]);
+  assert.equal((await row('44')).last_change, 'seen');
+});
+
+await test('a sweep that would empty most of a channel skips it; other channels are untouched', async () => {
+  await db.query(`update sharepoint_files set scanned_at = now() - interval '7 days' where channel = '1G - Sweep'`);
+  await many([{ id: '40', ext: 'pdf', name: 'f0.pdf', folder_path: 'Shared Documents/1G - Sweep/', change: 'seen' }]);
+  assert.equal(await sweep(['1G - Sweep'], ago(1)), 0, '4 of 5 missing: looks like a broken scan');
+  assert.equal((await row('41')).last_change, 'seen');
+  assert.equal((await row('1')).last_change, 'created', 'a channel not in the list is not swept');
+});
+
+await test('a real delete stays deleted when a re-scan lists the file', async () => {
+  await many([{ id: '41', change: 'deleted' }]);
+  await many([{ id: '41', ext: 'pdf', name: 'f1.pdf', folder_path: 'Shared Documents/1G - Sweep/', change: 'seen' }]);
+  assert.equal((await row('41')).last_change, 'deleted');
+});
+
+await test('the sweep needs the key and a recent cut-off', async () => {
+  await assert.rejects(sweep(['1G - Sweep'], ago(1), 'x'.repeat(40)), /Not allowed/);
+  await assert.rejects(sweep(['1G - Sweep'], ago(60 * 24 * 4)), /Bad sweep/);
+  await assert.rejects(sweep(['1G - Sweep'], new Date(Date.now() + 3600000).toISOString()), /Bad sweep/);
+  await assert.rejects(sweep([], ago(1)), /Bad sweep/);
+});
+
 console.log(`${passed} passed`);

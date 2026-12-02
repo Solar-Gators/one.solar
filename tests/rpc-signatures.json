@@ -1914,6 +1914,11 @@
   "returns": "integer",
   "anon": true
  },
+ "sharepoint_sync_sweep": {
+  "args": "p_key text, p_library text, p_channels jsonb, p_before timestamp with time zone",
+  "returns": "integer",
+  "anon": true
+ },
  "sharepoint_uid_of": {
   "args": "p_link text",
   "returns": "uuid",
