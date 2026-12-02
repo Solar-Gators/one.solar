@@ -15,6 +15,9 @@ import { fileURLToPath } from 'node:url';
 /** What the live site is made of: the home screen, every app folder, and what they share. */
 export const SITE_PATHS = [
   'index.html',
+  'robots.txt',
+  'sitemap.xml',
+  'googleb518a5924a89d524.html',   // Google Search Console ownership check: keep it, or the site stops being verified
   '.nojekyll',
   'manifest.webmanifest',
   'sw.js',
