@@ -3,7 +3,7 @@
  * table, funding totals, and reading the old Financials spreadsheet.   node tests/ledger.test.mjs
  */
 import assert from 'node:assert/strict';
-import { ledgerLines, budgetTable, fundingTotals, readFinancialsSheet, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
+import { ledgerLines, budgetTable, fundingTotals, fundAmounts, readFinancialsSheet, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
 import { isSelfApproved, selfApprovedTag } from '../orders/js/ui.js';
 
 let passed = 0;
@@ -81,6 +81,12 @@ test('budget table: spent, in the pipeline, left; cancelled lines and other seas
 test('funding totals include what the Sponsors board brought in', () => {
   assert.deepEqual(fundingTotals([{ expected: '31000', received: '31000' }, { expected: '8000', received: '' }], 2500), { expected: 41500, received: 33500 });
   assert.deepEqual(fundingTotals([{ expected: '1000', received: '' }], 2500, 4000), { expected: 7500, received: 2500 });   // committed sponsors: expected, not received
+  // 086: a sponsor card counting toward a source (Ford toward the Name-a-Cell drive) goes inside it, not on top
+  const drive = { expected: '10430', received: '', sponsorDue: 2500 };
+  assert.deepEqual(fundAmounts(drive), { expected: 10430, received: 0 });
+  assert.deepEqual(fundAmounts({ ...drive, sponsorDue: 0, sponsorIn: 2500 }), { expected: 10430, received: 2500 });
+  assert.deepEqual(fundAmounts({ expected: '', received: '100', sponsorIn: 500, sponsorDue: 300 }), { expected: 900, received: 600 });
+  assert.deepEqual(fundingTotals([drive], 0, 0), { expected: 10430, received: 0 });
 });
 
 test("reading the old Financials sheet: ledger with status colors, budgets, rainy day, notes", () => {

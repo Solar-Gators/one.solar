@@ -19,7 +19,7 @@ import { requestFields, fieldOptions } from '../formFields.js';
 import { workflowSettings, hasBudgets } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
 import { cellText } from '../sheetImport.js';
-import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, readFinancialsSheet, moveBudgetRow, budgetSibling, parseBudgetLines } from '../ledger.js';
+import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, fundAmounts, readFinancialsSheet, moveBudgetRow, budgetSibling, parseBudgetLines } from '../ledger.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { renderSheets } from './financeSheets.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
@@ -82,6 +82,17 @@ export async function renderFinances(el, ctx) {
   const lines = ledgerLines({ requests, purchases, field: budgets.field, season });
   const table = budgetTable(lines, budgets.amounts, budgets.order, Number(config.schemaVersion) >= 58 ? budgets.parents : {});
 
+  const fundIds = new Set(funds.map((f) => f.id));
+  const inSource = (c) => c.fund_id && fundIds.has(c.fund_id);
+  const sumOf = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
+  for (const f of funds) {
+    const mine = sponsors.cards.filter((c) => c.fund_id === f.id);
+    f.sponsorCards = mine;
+    f.sponsorIn = sumOf(mine.filter((c) => c.paid));
+    f.sponsorDue = sumOf(mine.filter((c) => !c.paid));
+  }
+  sponsors.received = sumOf(sponsors.cards.filter((c) => c.paid && !inSource(c)));
+  sponsors.pledged = sumOf(sponsors.cards.filter((c) => !c.paid && !inSource(c)));
   const funding = fundingTotals(funds, sponsors.received, sponsors.pledged);
   const seasonList = [...new Set([config.season, ...seasons, ...purchases.map((p) => p.season)])].filter(Boolean).sort().reverse();
   const field = budgetFields(config).find((f) => f.key === budgets.field);
@@ -163,15 +174,17 @@ const tile = (label, value, note, bad = false) => `<div class="fin-tile ${bad ? 
  * but not paid yet (cards in a stage like "Committed", which count as expected).
  */
 async function sponsorIncome(config, season) {
-  const none = { received: 0, pledged: 0 };
+  const none = { received: 0, pledged: 0, cards: [] };
   if (!auth.can('sponsors.view') && !auth.can('sponsors.edit')) return none;
   const stages = Array.isArray(config.sponsors?.stages) ? config.sponsors.stages : [];
   const paid = new Set(stages.filter((s) => ['received', 'done'].includes(s.kind)).map((s) => s.key));
   const promised = new Set(stages.filter((s) => (s.kind || 'open') === 'open' && /commit|pledge|promis/i.test(`${s.key} ${s.label}`)).map((s) => s.key));
   if (!paid.size && !promised.size) return none;
   const cards = (await api.listSponsorCards().catch(() => [])).filter((c) => c.season === season);
-  const sum = (set) => cards.filter((c) => set.has(c.stage)).reduce((s, c) => s + (Number(c.amount) || 0), 0);
-  return { received: sum(paid), pledged: sum(promised) };
+  // each counted card; ones that count toward a funding source (086) are split out after the sources load
+  const counted = cards.filter((c) => paid.has(c.stage) || promised.has(c.stage))
+    .map((c) => ({ id: c.id, name: c.name, amount: c.amount, fund_id: c.fund_id || null, paid: paid.has(c.stage) }));
+  return { received: 0, pledged: 0, cards: counted };
 }
 
 const stepChip = (key) => `<span class="step-chip step-${esc(stepOf(key).tone)}" title="${esc(stepOf(key).hint)}">${esc(stepOf(key).label)}</span>`;
@@ -876,13 +889,16 @@ function drawFunding(box, s) {
       ${st ? `<span class="fund-status is-${st.key}">${st.label}</span>` : ''}</div>`;
   };
   const outstanding = (e, r) => (e > r ? fmtMoney(e - r) : '<span class="muted">—</span>');
+  // sponsor cards counting toward this source (086), e.g. "Includes Ford: $2,500 committed"
+  const cardsLine = (f) => (f.sponsorCards?.length ? `<div class="fund-cards muted small">Includes ${f.sponsorCards.map((c) =>
+    `<a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>: ${fmtMoney(Number(c.amount) || 0)} ${c.paid ? 'received' : 'committed'}`).join(', ')}</div>` : '');
   const sourceRow = (f) => `<tr data-fund-row="${esc(f.id)}">
-      <td class="cell-primary" data-label="">${cell(f, 'name', 'aria-label="Source" maxlength="120"')}</td>
+      <td class="cell-primary" data-label="">${cell(f, 'name', 'aria-label="Source" maxlength="120"')}${cardsLine(f)}</td>
       <td data-label="Type">${cell(f, 'kind', 'list="fund-kinds" aria-label="Type" placeholder="Type"')}</td>
       <td class="num" data-label="Expected">${cell(f, 'expected', 'inputmode="decimal" placeholder="$" aria-label="Expected"')}</td>
       <td class="num" data-label="Received">${cell(f, 'received', 'inputmode="decimal" placeholder="$" aria-label="Received"')}</td>
-      <td class="num" data-label="Outstanding">${outstanding(n(f.expected), n(f.received))}</td>
-      <td data-label="Progress">${progress(n(f.expected), n(f.received))}</td>
+      <td class="num" data-label="Outstanding">${outstanding(fundAmounts(f).expected, fundAmounts(f).received)}</td>
+      <td data-label="Progress">${progress(fundAmounts(f).expected, fundAmounts(f).received)}</td>
       ${hasDates ? `<td data-label="Expected by">${cell(f, 'expected_on', 'type="date" class="date-quiet" required aria-label="Expected by"')}</td>
       <td data-label="Received on">${cell(f, 'received_on', 'type="date" class="date-quiet" required aria-label="Received on"')}</td>` : ''}
       <td data-label="Notes">${cell(f, 'notes', 'aria-label="Notes" placeholder="Add a note"')}</td>
@@ -890,12 +906,12 @@ function drawFunding(box, s) {
     </tr>`;
   const sponsorsShown = sponsors.received || sponsors.pledged;
   const sponsorRow = () => `<tr class="is-auto">
-      <td class="cell-primary" data-label=""><a href="#/sponsors">Sponsors board</a></td><td data-label="Type">Sponsorship</td>
+      <td class="cell-primary" data-label=""><a href="#/sponsors" title="Adds itself up from this season's sponsor cards: ${esc(fmtMoney(sponsors.received))} received${sponsors.pledged ? `, ${esc(fmtMoney(sponsors.pledged))} committed` : ''}. Cards that count toward a source above are added there instead.">Sponsors board</a></td><td data-label="Type">Sponsorship</td>
       <td class="num" data-label="Expected">${fmtMoney(sponsors.received + sponsors.pledged)}</td><td class="num" data-label="Received">${fmtMoney(sponsors.received)}</td>
       <td class="num" data-label="Outstanding">${outstanding(sponsors.received + sponsors.pledged, sponsors.received)}</td>
       <td data-label="Progress">${progress(sponsors.received + sponsors.pledged, sponsors.received)}</td>
       ${hasDates ? '<td></td><td></td>' : ''}
-      <td data-label="Notes" class="muted small">Adds itself up from this season's cards: ${fmtMoney(sponsors.received)} received${sponsors.pledged ? `, ${fmtMoney(sponsors.pledged)} committed` : ''}</td><td></td></tr>`;
+      <td data-label="Notes" class="muted small nowrap">From this season's cards</td><td></td></tr>`;
 
   // F4: grouped by type, with subtotals (when there's more than one type)
   const kindOf = (f) => String(f.kind || '').trim();
@@ -904,8 +920,8 @@ function drawFunding(box, s) {
   kinds.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const grouped = kinds.length > 1;
   const groupHead = (k, list, auto) => {
-    const e = list.reduce((x, f) => x + n(f.expected), 0) + (auto ? sponsors.received + sponsors.pledged : 0);
-    const r = list.reduce((x, f) => x + n(f.received), 0) + (auto ? sponsors.received : 0);
+    const e = list.reduce((x, f) => x + fundAmounts(f).expected, 0) + (auto ? sponsors.received + sponsors.pledged : 0);
+    const r = list.reduce((x, f) => x + fundAmounts(f).received, 0) + (auto ? sponsors.received : 0);
     return `<tr class="fund-group"><th scope="rowgroup" colspan="2">${esc(k || 'No type')}</th><td class="num" data-label="Expected">${fmtMoney(e)}</td>
       <td class="num" data-label="Received">${fmtMoney(r)}</td><td class="num" data-label="Outstanding">${outstanding(e, r)}</td><td colspan="${cols - 5}"></td></tr>`;
   };
