@@ -1119,7 +1119,7 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-settings')).toContainText('Used by Bug');
   });
 
-  test('073: an item (and what is under it) and a whole space can be deleted for good', async () => {
+  test('073: an item (and what is under it) can be deleted and put back (083); a whole space is deleted for good', async () => {
     await signIn(page, ADMIN);
     const type = await one(page, `select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'AERO' order by t.level, t.sort limit 1`);
     const top = (await rpc(page, 'pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: type.project_id, type_id: type.id, title: 'Throwaway' } })).data;
@@ -1130,10 +1130,16 @@ test.describe('projects', () => {
     await page.locator('.pm-more > summary').click();
     await page.locator('[data-delete-item]').click();
     await expect(dialog(page)).toContainText('the 1 item under it');
-    await expect(dialog(page)).toContainText("can't be undone");
+    await expect(dialog(page)).toContainText('Recently deleted');
     await save(page, 'Delete');
     await expect(page.locator('.os-toast')).toContainText(`Deleted ${top.key} and 1 item under it`);
     expect((await one(page, `select count(*)::int c from pm_items where title in ('Throwaway', 'Under it')`)).c).toBe(0);
+    // 083: it's in Recently deleted, and Put back brings both back
+    await open(page, '/inbox/#/deleted', '[data-restore]');
+    const row = page.locator('tr', { hasText: `${top.key} Throwaway (and 1 under it)` });
+    await row.locator('[data-restore]').click();
+    await expect(page.locator('.os-toast')).toContainText('is back');
+    expect((await one(page, `select count(*)::int c from pm_items where title in ('Throwaway', 'Under it')`)).c).toBe(2);
     // the whole space: type its key to confirm
     await open(page, '/projects/#/projects/p/AERO/settings/details', '[data-delete-space]');
     await page.locator('[data-delete-space]').click();

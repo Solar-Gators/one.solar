@@ -1204,6 +1204,11 @@
   "returns": "void",
   "anon": false
  },
+ "os_recently_deleted": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "os_watch": {
   "args": "p_kind text, p_id uuid, p_user uuid, p_on boolean",
   "returns": "void",
@@ -1327,6 +1332,11 @@
  "pm_mark_read": {
   "args": "p_ids bigint[]",
   "returns": "void",
+  "anon": false
+ },
+ "pm_may_delete_in": {
+  "args": "p_project uuid",
+  "returns": "boolean",
   "anon": false
  },
  "pm_may_edit_kinds": {

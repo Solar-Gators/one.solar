@@ -122,7 +122,7 @@ function bindHostActions(el, e, ctx) {
   });
   el.querySelector('[data-delete-event]')?.addEventListener('click', async () => {
     const ok = await formDialog({ title: `Delete ${esc(e.title)}?`, danger: true, submit: 'Delete it',
-      body: '<p>The event, its invitations, RSVPs, check-ins and log are deleted for good. To keep its attendance, cancel it instead.</p>',
+      body: '<p>The event, its invitations, RSVPs, check-ins and log are deleted. You can put it back from Recently deleted (in the sidebar) for 90 days. To keep its attendance where everyone sees it, cancel it instead.</p>',
       onSubmit: () => ev.remove(e.id) });
     if (!ok) return;
     invalidate();

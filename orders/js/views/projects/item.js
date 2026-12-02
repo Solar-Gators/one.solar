@@ -457,9 +457,9 @@ export async function renderItem(el, { config, params, rerender }) {
       const count = await attempt(() => pm.deleteItem(item.id, true));
       if (!count) return;
       const under = count.items - 1;
-      const ok = await formDialog({ title: `Delete ${esc(item.key)} for good?`, submit: 'Delete', danger: true,
+      const ok = await formDialog({ title: `Delete ${esc(item.key)}?`, submit: 'Delete', danger: true,
         body: `<p><strong>${esc(item.title)}</strong>${under ? ` and the <strong>${under} item${under === 1 ? '' : 's'} under it</strong>` : ''} will be deleted, with ${under ? 'their' : 'its'} comments, history, checklist, links and files.</p>
-          <p class="alert alert-error">This can't be undone. To keep it but get it out of the way, use Archive instead.</p>`,
+          <p class="muted">You (and anyone who can delete in this Space) can put it back from <a href="${esc(appUrl('inbox/#/deleted'))}">Recently deleted</a> for 90 days. To keep it but get it out of the way, use Archive instead.</p>`,
         onSubmit: () => pm.deleteItem(item.id) });
       if (!ok) return;
       setFlash(`Deleted ${item.key}${under ? ` and ${under} item${under === 1 ? '' : 's'} under it` : ''}.`);

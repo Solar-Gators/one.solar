@@ -11,7 +11,7 @@
  *   events/    #/events/… (064)
  *   account/   #/account: My account & notifications, for all of one.solar
  *   help/      #/help: Help and "Your first week", for all of one.solar
- *   inbox/     #/inbox: what's waiting on you in every app (the bell)
+ *   inbox/     #/inbox: what's waiting on you in every app (the bell); #/deleted: recently deleted, from every app
  *   people/    #/people, #/people/<id>: everyone on the team, and a page per person
  *   sign-in/   #/sign-in: the one sign-in page (every app sends signed-out people there, ?next= brings them back)
  *
@@ -50,7 +50,7 @@ export function appOf(path) {
   if (/^\/events(\/|$)/.test(path)) return 'events';
   if (path === '/account') return 'account';
   if (path === '/help') return 'help';
-  if (path === '/inbox') return 'inbox';
+  if (path === '/inbox' || path === '/deleted') return 'inbox';
   if (/^\/people(\/|$)/.test(path)) return 'people';
   if (path === '/sign-in') return 'signin';
   if (path === '/reset-password') return null;
