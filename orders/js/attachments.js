@@ -1,5 +1,6 @@
 /**
- * Files & links (migration 017), shared by sponsor cards, requests and Finances rows.
+ * Files & links (migration 017), one place for every app: sponsor cards, requests, Finances rows and purchases,
+ * Workbench items (069), Inventory parts and Events (080).
  * Stays out of the way: with nothing attached it's one small "📎 Add a file or link"
  * line (or nothing, for people who can't add); the add form only opens when asked.
  * Files go to a private storage bucket (10 MB each); links are just saved.
