@@ -43,6 +43,7 @@ export const ICONS = {
   gatorwire: 'M4 7h6v10H4zM14 7h6v10h-6zM10 12h4',
   scope: 'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M11 16v4',
   help: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 17h.01',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   admin: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',
   plus: 'M12 5v14M5 12h14',
@@ -135,7 +136,7 @@ function sidebarHTML({ app, apps, member, can }) {
     <button type="button" class="os-collapse" data-os-collapse aria-label="Collapse the sidebar" title="Collapse the sidebar ( [ )">${icon('collapse', 16)}</button>
     <button type="button" class="os-search" data-os-search>${icon('search', 15)}<span>Search</span><kbd>${esc(PALETTE_KEY)}</kbd></button>
     <nav class="os-places" aria-label="one.solar">
-      ${member ? row({ href: appUrl('inbox/'), label: 'Inbox', ico: 'inbox', current: app === 'inbox', countAttr: 'data-os-inbox-count' }) : ''}
+      ${member ? row({ href: appUrl('inbox/'), label: 'Inbox', ico: 'inbox', current: app === 'inbox' && !/^#\/deleted/.test(location.hash || ''), countAttr: 'data-os-inbox-count' }) : ''}
       ${row({ href: appUrl(''), label: 'Today', ico: 'today', current: app === 'today' })}
       ${member && projects ? row({ href: appUrl('projects/#/projects'), label: 'My work', ico: 'mywork', current: app === 'projects' && /^#\/projects\/?$/.test(location.hash || '') }) : ''}
       ${member ? row({ href: appUrl('people/'), label: 'People', ico: 'people', current: app === 'people' }) : ''}
@@ -144,6 +145,7 @@ function sidebarHTML({ app, apps, member, can }) {
     ${more.length ? `<details class="os-more"${more.some((a) => a.id === app) ? ' open' : ''}><summary class="os-head">More</summary><nav aria-label="More">${more.map(appRow).join('')}</nav></details>` : ''}
     <div class="os-grow"></div>
     <nav class="os-foot" aria-label="Help and settings">
+      ${member ? row({ href: appUrl('inbox/#/deleted'), label: 'Recently deleted', ico: 'trash', current: app === 'inbox' && /^#\/deleted/.test(location.hash || '') }) : ''}
       ${row({ href: appUrl('help/'), label: 'Help', ico: 'help', current: app === 'help' })}
       ${admin ? `<div class="os-app${app === 'admin' ? ' open' : ''}" data-app-id="admin">${row({ href: appUrl(admin.href), label: admin.name, ico: 'admin' })}${app === 'admin' ? '<div class="os-subs" data-os-subs></div>' : ''}</div>` : ''}
     </nav>

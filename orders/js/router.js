@@ -20,6 +20,7 @@ import { renderWorkflow, renderNotifications } from './views/adminWorkflow.js';
 import { renderDiagnostics } from './views/diagnostics.js';
 import { renderHelp } from './views/help.js';
 import { renderOsInbox } from './views/osInbox.js';
+import { renderOsDeleted } from './views/osDeleted.js';
 import { renderPeople, renderPerson } from './views/people.js';
 import { renderHome } from './views/home.js';
 import { renderRequestForm } from './views/requestForm.js';
@@ -250,6 +251,7 @@ const ROUTES = [
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
   { pattern: /^\/inbox$/, nav: 'inbox', view: renderOsInbox },
+  { pattern: /^\/deleted$/, nav: 'deleted', view: renderOsDeleted },
   { pattern: /^\/people$/, nav: 'people', view: renderPeople },
   { pattern: /^\/people\/([0-9a-fA-F-]{36})$/, nav: 'people', view: renderPerson },
   { pattern: /^\/admin\/history(?:\/([\w,]+))?$/, nav: 'admin', view: renderHistory, perm: tabPerms('history') },
