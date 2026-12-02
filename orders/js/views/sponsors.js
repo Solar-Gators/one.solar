@@ -29,6 +29,7 @@ import { toast } from '../../../shared/toast.js';
 import { loadExcelJS } from '../excel.js';
 import { bindKanbanDnd } from '../kanbanDnd.js';
 import { relatedPanel } from '../related.js';
+import { watchPanel } from '../watch.js';
 import { listBar, bindListBar } from '../listBar.js';
 
 const STAGE_KINDS = [
@@ -884,7 +885,6 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
   const finished = ['received', 'done', 'lost'].includes(stages.find((s) => s.key === card.stage)?.kind);
   const editable = canEdit();
   const me = auth.user.id;
-  const watching = card.watchers.includes(me);
   const renewedFrom = cards.find((c) => c.id === card.renewed_from);
   const renewals = cards.filter((c) => c.renewed_from === card.id);
   // The same sponsor on other cars and seasons (027).
@@ -938,7 +938,6 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
         ${outreach && canView && isOpen(stages, card) && !card.owner_id ? '<button type="button" class="btn btn-primary" id="claim" title="Become the lead, so nobody else emails them too">I\'ll reach out</button>' : ''}
         ${outreach && (editable || isLead) ? '<button type="button" class="btn" id="log-contact">✉ Log contact…</button>' : ''}
         ${outreach && isLead && isOpen(stages, card) ? '<button type="button" class="btn btn-ghost" id="unclaim">Stop reaching out</button>' : ''}
-        <button type="button" class="btn" id="watch">${watching ? '👁 Watching · Stop' : '👁 Watch'}</button>
         ${editable && nextSeason && finished && !renewals.some((r) => r.season === nextSeason) ? `<button type="button" class="btn" id="renew">Renew for ${esc(nextSeason)}</button>` : ''}
       </div>
     </div>
@@ -1052,18 +1051,7 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
             .join('')}</select>
             <p class="hint">For the same sponsor under another name, e.g. "Digikey" and "Digikey Parts Distributor".</p>` : ''}
         </section>` : ''}
-        <section class="card">
-          <h2>Watchers</h2>
-          <p class="muted small">Get an email / Teams message when this card moves or gets a note.</p>
-          <ul class="watcher-list">${card.watchers
-            .map((id) => `<li><span class="avatar">${esc(initials(nameOf(id)))}</span>${esc(nameOf(id))}${
-              editable || id === me ? ` <button type="button" class="icon-btn" data-unwatch="${esc(id)}" aria-label="Remove ${esc(nameOf(id))}">&times;</button>` : ''}</li>`)
-            .join('') || '<li class="muted small">Nobody yet.</li>'}</ul>
-          ${editable ? `<select id="add-watcher" aria-label="Add a watcher"><option value="">+ Add a watcher…</option>${viewers
-            .filter((p) => !card.watchers.includes(p.id))
-            .map((p) => `<option value="${esc(p.id)}">${esc(p.full_name || p.email)}</option>`)
-            .join('')}</select>` : ''}
-        </section>
+        <div id="card-watch" class="card"></div>
         <div id="card-files"></div>
         ${similar.length ? `<section class="card">
           <h2>Similar sponsors</h2>
@@ -1076,6 +1064,7 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
     </div>`;
 
   relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'sponsor', refId: card.id });   // the shared Related panel
+  watchPanel(el.querySelector('#card-watch'), { kind: 'sponsor', id: card.id, hint: 'Get an email / Teams message when this card moves or gets a note' });
   renderAttachments(el.querySelector('#card-files'), {
     kind: 'sponsor', ownerId: card.id, canEdit: editable, framed: true,
     hint: 'Add a logo, agreement or link',
@@ -1160,23 +1149,12 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
       }
       return;
     }
-    if (e.target.id !== 'add-watcher' || !e.target.value) return;
-    try {
-      await api.setSponsorWatch(card.id, e.target.value, true);
-      if (!dirty) rerender();
-    } catch (err) {
-      errors.innerHTML = errorBox(err);
-    }
   });
 
   el.addEventListener('click', async (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
     try {
-      if (btn.id === 'watch') {
-        await api.setSponsorWatch(card.id, me, !watching);
-        return rerender();
-      }
       if (btn.id === 'claim' || btn.id === 'unclaim') {
         if (dirty && !confirm('You have unsaved changes to the details. Continue anyway? (Your other changes will be lost.)')) return;
         await api.claimSponsorCard(card.id, btn.id === 'claim');
@@ -1195,10 +1173,6 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
         await api.setSponsorKey([btn.dataset.unlink], `solo:${btn.dataset.unlink}`);
         if (!dirty) rerender();
         return;
-      }
-      if (btn.dataset.unwatch) {
-        await api.setSponsorWatch(card.id, btn.dataset.unwatch, false);
-        return rerender();
       }
       if (btn.id === 'renew') {
         if (!confirm(`Add ${card.name} to the ${nextSeason} board? Contacts, notes, tips and watchers are copied; it starts at "${stages[0].label}".`)) return;

@@ -6,6 +6,7 @@ import { relatedPanel, inventoryWhereUsed } from '../../related.js';
 import { esc, fmtDate, fmtDateTime, fmtMoney, takeFlash, setFlash } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
 import { renderAttachments } from '../../attachments.js';
+import { activityFeed } from '../../activity.js';
 import { inv } from '../../inventory/api.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { HAZARDS } from '../../inventory/core.js';
@@ -109,6 +110,8 @@ export async function renderInvItem(el, ctx) {
 
     <div data-part-files></div>
 
+    <div class="card" data-part-comments></div>
+
     <details class="card inv-changes"><summary><h2>Changes to this item's record</h2></summary>
       ${audit.length ? `<ul class="plain-list small">${audit.map((a) => `<li><strong>${esc(a.action)}</strong> by ${esc(a.actor_name || 'someone')} · ${esc(fmtDateTime(a.created_at))}
         <span class="muted">${esc(Object.keys(a.changes || {}).filter((k) => k !== 'id').join(', '))}</span></li>`).join('')}</ul>` : '<p class="empty">No changes recorded.</p>'}</details>`;
@@ -182,5 +185,7 @@ export async function renderInvItem(el, ctx) {
   // 080: datasheets, drawings, supplier links (the shared files & links of every app)
   renderAttachments(el.querySelector('[data-part-files]'), { kind: 'part', ownerId: id, framed: true, canEdit: can.manage(),
     hint: 'Add a datasheet, drawing or supplier link' }).catch(() => {});
+  // 082: comments, with @mentions (the shared Activity feed); the part's history is its own card above
+  activityFeed(el.querySelector('[data-part-comments]'), { kind: 'part', id, title: 'Comments' });
   void HAZARDS;
 }

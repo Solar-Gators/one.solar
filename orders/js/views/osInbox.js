@@ -10,7 +10,7 @@ import { safeHref } from '../../../shared/app-switcher.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 
 const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances' };
-const KIND_ACTION = { request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor' };
+const KIND_ACTION = { request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', mention: 'Open the comment' };
 
 let filter = 'all';
 let picked = 0;
