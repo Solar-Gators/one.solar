@@ -238,9 +238,10 @@ export function budgetTable(lines, amounts = {}, order = [], parents = {}) {
 
 const round = (n) => Math.round(n * 100) / 100;
 
-/** Funding: totals of expected and received, plus what the Sponsors board brought in. */
-export function fundingTotals(funds = [], sponsorsReceived = 0) {
-  const expected = round(funds.reduce((s, f) => s + num(f.expected), 0) + sponsorsReceived);
+/** Funding: totals of expected and received, plus what the Sponsors board brought in (and has been promised). */
+export function fundingTotals(funds = [], sponsorsReceived = 0, sponsorsPledged = 0) {
+  // sponsors committed but not paid yet count as expected, not received
+  const expected = round(funds.reduce((s, f) => s + num(f.expected), 0) + sponsorsReceived + sponsorsPledged);
   const received = round(funds.reduce((s, f) => s + num(f.received), 0) + sponsorsReceived);
   return { expected, received };
 }
@@ -330,4 +331,61 @@ export function readFinancialsSheet(sheet) {
     }
   }
   return { purchases, budgets, rainyDay: rainyDay === '0' ? '' : rainyDay, notes: notes.join('\n') };
+}
+
+// ---- Budget tab: moving categories around, and adding several at once ----------------------------
+
+/**
+ * Move category `name` (with everything under it) next to `target` ('before' / 'after', taking target's
+ * parent) or into it ('into', as its last sub-category). `rows` is budgetTable().rows (in the order shown).
+ * Returns the new { parents, order }, or null when it can't go there (itself, or inside what's under it).
+ */
+export function moveBudgetRow(rows, parents, name, target, where) {
+  const named = rows.filter((r) => r.category !== '(no category)');
+  const k = norm(name);
+  const t = norm(target);
+  const i = named.findIndex((r) => norm(r.category) === k);
+  const j = named.findIndex((r) => norm(r.category) === t);
+  if (i < 0 || j < 0 || i === j || !['before', 'after', 'into'].includes(where)) return null;
+  const end = (list, at) => {
+    let e = at + 1;
+    while (e < list.length && list[e].depth > list[at].depth) e += 1;
+    return e;
+  };
+  const block = named.slice(i, end(named, i));
+  if (block.some((r) => norm(r.category) === t)) return null;
+  const rest = [...named.slice(0, i), ...named.slice(end(named, i))];
+  const tj = rest.findIndex((r) => norm(r.category) === t);
+  const pos = where === 'before' ? tj : end(rest, tj);
+  const order = [...rest.slice(0, pos), ...block, ...rest.slice(pos)].map((r) => r.category);
+  const parent = where === 'into' ? named[j].category : named[j].parent;
+  const next = Object.fromEntries(Object.entries(parents || {}).filter(([c]) => norm(c) !== k));
+  if (parent) next[named[i].category] = parent;
+  return { parents: next, order };
+}
+
+/** The category just before (dir -1) or after (dir 1) `name` under the same parent, or null. */
+export function budgetSibling(rows, name, dir) {
+  const named = rows.filter((r) => r.category !== '(no category)');
+  const i = named.findIndex((r) => norm(r.category) === norm(name));
+  if (i < 0) return null;
+  const me = named[i];
+  for (let x = i + dir; x >= 0 && x < named.length; x += dir) {
+    if (named[x].depth < me.depth) return null;
+    if (named[x].depth === me.depth) return norm(named[x].parent) === norm(me.parent) ? named[x].category : null;
+  }
+  return null;
+}
+
+/**
+ * "Name, amount" per line, for adding several categories at once: "Cells, 1200", "Cells; $1,200",
+ * "Cells<tab>1200", "Cells $1,200", or just "Cells" (no budget yet). Amounts come back as "1200.00" ('' for none).
+ */
+export function parseBudgetLines(text) {
+  return String(text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const m = line.match(/^(.+?)\s*(?:[,;\t]|\s(?=\$))\s*\$?\s*(-?[\d,]*\d(?:\.\d{1,2})?)\s*$/);
+    const name = (m ? m[1] : line).replace(/[,;\t\s]+$/, '').trim();
+    const amount = m ? Number(m[2].replace(/,/g, '')) : NaN;
+    return { name, amount: Number.isFinite(amount) ? amount.toFixed(2) : '' };
+  }).filter((x) => x.name);
 }

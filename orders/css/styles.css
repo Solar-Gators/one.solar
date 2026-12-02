@@ -1029,6 +1029,90 @@ a.step-link:hover { text-decoration: underline; }
 .fund-compare strong { font-size: 18px; }
 .fund-compare .is-bad strong { color: var(--red); }
 .fund-compare input { max-width: 160px; }
+
+/* Finances → Budget, tidied (B1–B9): a ⋯ menu per row, folding groups, drag to move, quiet cells, typing new rows in */
+.budget-tools { align-items: center; margin-bottom: 10px; }
+.budget-fold-all { margin-left: auto; font-size: 13px; color: var(--muted); }
+.budget-name { padding-left: calc(8px + var(--depth, 0) * 22px) !important; white-space: nowrap; }
+.budget-ledger .budget-name { min-width: 300px; }
+.budget-ledger .budget-bar-cell { width: 170px; min-width: 130px; }
+.budget-ledger .budget-note-cell { width: 22%; }
+.budget-chev { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 2px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 12px; cursor: pointer; vertical-align: middle; }
+button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
+.budget-grip { display: inline-block; width: 12px; margin-left: -14px; margin-right: 2px; color: var(--muted); font-size: 11px; letter-spacing: -2px; cursor: grab; opacity: 0; user-select: none; vertical-align: middle; }
+.budget-row:hover .budget-grip, .budget-row:focus-within .budget-grip { opacity: 1; }
+.budget-row.is-group > td { font-weight: 600; }
+.budget-row.is-group > td .budget-alloc, .budget-row.is-group > td input { font-weight: 400; }
+.budget-alloc { margin-left: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.budget-alloc.is-over { color: var(--red); font-weight: 600; }
+/* cells read as text until you point at them */
+.budget-ledger .budget-input { width: 116px; border-color: transparent; background: transparent; font-variant-numeric: tabular-nums; }
+.budget-ledger .budget-input:hover, .budget-ledger .budget-input.is-open { border-color: var(--border); }
+.budget-ledger .budget-input:focus { background: var(--surface, #fff); border-color: var(--blue); }
+.budget-ledger .budget-input:placeholder-shown { border-style: dashed; border-color: var(--border); }
+.budget-note-input { width: 100%; text-overflow: ellipsis; }
+.budget-pct { flex: none; min-width: 34px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.budget-pct.is-over { color: var(--red); font-weight: 600; }
+.budget-more-cell { width: 36px; text-align: right; }
+.budget-more { opacity: .45; }
+.budget-row:hover .budget-more, .budget-more:focus-visible, .budget-more[aria-expanded="true"] { opacity: 1; }
+.budget-add-link td { padding-top: 2px !important; padding-bottom: 6px !important; border-top: 0 !important; }
+.budget-add-link .link-btn { font-size: 13px; color: var(--muted); text-decoration: none; }
+.budget-add-link .link-btn:hover { color: var(--blue); text-decoration: underline; }
+.budget-new-row td { background: color-mix(in srgb, var(--blue) 5%, transparent); }
+.budget-new-row [data-new-name] { width: min(260px, 70%); padding: 5px 7px; }
+.budget-new-row .link-btn { margin-left: 8px; }
+/* dragging */
+.budget-row.is-dragging { opacity: .45; }
+.budget-row.drop-before > td { box-shadow: inset 0 2px 0 var(--blue); }
+.budget-row.drop-after > td { box-shadow: inset 0 -2px 0 var(--blue); }
+.budget-row.drop-into > td { background: color-mix(in srgb, var(--blue) 10%, transparent); }
+.budget-row.drop-into > td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+.budget-row.drop-no { cursor: not-allowed; }
+/* the ⋯ menu */
+.fin-menu { position: fixed; z-index: 70; min-width: 200px; display: grid; padding: 6px; background: var(--surface, #fff); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .16); }
+.fin-menu button { text-align: left; padding: 7px 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
+.fin-menu button:hover, .fin-menu button:focus-visible { background: var(--surface-2); outline: none; }
+.fin-menu button.is-danger { color: var(--red); }
+
+/* Finances → Funding (F1–F7) */
+.fund-cover { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.fund-cover-main { flex: 1 1 340px; display: grid; gap: 8px; }
+.fund-cover-main p { margin: 0; }
+.fund-cover-main .is-bad { color: var(--red); }
+.fund-cover-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-2); }
+.fund-cover-bar .is-in { background: var(--navy); }
+.fund-cover-bar .is-due { background: #b9c9e4; }
+.fund-rainy { display: grid; gap: 2px; }
+.fund-rainy input { max-width: 160px; }
+.funds-table tr.fund-group th, .funds-table tr.fund-group td { background: var(--surface-2); font-size: 13px; font-weight: 600; text-align: left; }
+.funds-table tr.fund-group td.num { text-align: right; }
+.funds-table td.num { font-variant-numeric: tabular-nums; }
+.funds-table input[type="date"] { width: 140px; }
+.funds-table input.date-quiet:invalid:not(:focus) { color: transparent; }
+.funds-table td.cell-primary input { min-width: 200px; }
+.funds-table td[data-label="Type"] input { min-width: 150px; }
+.funds-table tr.fund-group th { text-transform: none; letter-spacing: 0; color: var(--text); }
+.funds-table tr.fund-new td { background: color-mix(in srgb, var(--blue) 4%, transparent); }
+.funds-table tr.fund-new input { border-color: var(--border); border-style: dashed; }
+.fund-progress { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+.fund-bar { flex: 1; height: 6px; min-width: 50px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
+.fund-bar > span { display: block; height: 100%; background: var(--green, #2e7d32); }
+.fund-status { flex: none; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.fund-status.is-received { background: #e3f4e6; color: #1e6b2c; }
+.fund-status.is-partly { background: #fff1d6; color: #8a5a00; }
+.fund-status.is-expected { background: var(--surface-2); color: var(--muted); }
+[data-theme="dark"] .fin-menu { background: var(--surface); }
+[data-theme="dark"] .fund-status.is-received { background: #163d22; color: #9be0aa; }
+[data-theme="dark"] .fund-status.is-partly { background: #3d2e0d; color: #f5c96b; }
+[data-theme="dark"] .fund-cover-bar .is-in { background: #78a9ff; }
+[data-theme="dark"] .fund-cover-bar .is-due { background: #35618f; }
+@media (max-width: 760px) {
+  .budget-name { padding-left: 8px !important; white-space: normal; }
+  .budget-grip { display: none; }
+  .budget-more { opacity: 1; }
+  .budget-fold-all { margin-left: 0; }
+}
 #fin-notes { font-size: 14px; }
 @media (max-width: 640px) {
   .toolbar-end { margin-left: 0; width: 100%; }
