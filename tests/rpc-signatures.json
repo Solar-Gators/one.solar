@@ -1889,6 +1889,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "sharepoint_sync_record": {
+  "args": "p_key text, p_event jsonb",
+  "returns": "text",
+  "anon": true
+ },
  "start_new_season": {
   "args": "p_season text",
   "returns": "text",
