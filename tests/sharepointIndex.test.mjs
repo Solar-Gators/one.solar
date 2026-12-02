@@ -1,6 +1,6 @@
 /**
- * SharePoint index (migrations 087, 088): sharepoint_sync_record only works with the sync key, writes only
- * well-formed metadata, and the index is readable only with site.admin. Runs against PGlite with every migration loaded.
+ * SharePoint index (migrations 087, 088; 089 opens reading to members): sharepoint_sync_record only works with the sync key, writes only
+ * well-formed metadata, and the index is readable by members, not guests. Runs against PGlite with every migration loaded.
  *
  *   node tests/sharepointIndex.test.mjs
  */
@@ -41,6 +41,7 @@ async function person(email, roles) {
 }
 const admin = await person('sp-admin@ufl.edu', ['admin']);
 const member = await person('sp-mem@ufl.edu', ['member']);
+const guest = await person('sp-guest@ufl.edu', ['guest']);
 
 const KEY = 'k'.repeat(20) + 'test-sync-key-0123456789';
 const hash = createHash('sha256').update(KEY).digest('hex');
@@ -101,10 +102,11 @@ await test('088: links elsewhere and odd names are refused', async () => {
   await assert.rejects(record(KEY, { id: '201', name: 'x'.repeat(300) }), /Bad event/);
 });
 
-await test('nobody reads the key table; only site.admin reads the index', async () => {
+await test('nobody reads the key table; members (not guests) read the index (089)', async () => {
   await assert.rejects(as(admin, () => db.query(`select * from sharepoint_sync_keys`)), /permission denied/);
   await assert.rejects(as(null, () => db.query(`select * from sharepoint_files`)), /permission denied/);
-  assert.equal((await as(member, () => db.query(`select * from sharepoint_files`))).rows.length, 0);
+  assert.equal((await as(guest, () => db.query(`select * from sharepoint_files`))).rows.length, 0);
+  assert.equal((await as(member, () => db.query(`select * from sharepoint_files`))).rows.length, 1);
   assert.equal((await as(admin, () => db.query(`select * from sharepoint_files`))).rows.length, 1);
 });
 
