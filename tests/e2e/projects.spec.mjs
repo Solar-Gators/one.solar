@@ -535,7 +535,8 @@ test.describe('projects', () => {
     expect(outside.filter((o) => !o.inRow || !o.inChart)).toEqual([]);
     await openPop(page, 'show');
     await page.uncheck('[data-show="labels"]');
-    await expect(page.locator('.pm-g-right .pm-g-barlabel')).toHaveCount(0);
+    await expect(page.locator('.pm-g-right .pm-g-barlabel.is-out')).toHaveCount(0);   // names now only inside bars they fit in
+    expect(await page.locator('.pm-g-right .pm-g-barlabel').evaluateAll((ls) => ls.filter((l) => l.scrollWidth > l.clientWidth + 1).length)).toBe(0);
     await expect.poll(async () => (await chart()).w).toBeGreaterThan(pane - 400);   // not the old 900-pixel guess
     await tap(page, '[data-zoom-step="1"]');
     await expect(page.locator('[data-zoom-pick] option:checked')).toHaveText(/Custom|Fitted/);   // between presets

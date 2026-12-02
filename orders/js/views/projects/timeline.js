@@ -11,7 +11,7 @@
  *   Color by    kind (default), status, subsystem, owner or priority.
  *   Rows        group by (structure, owner, kind, status, subsystem, none), order (planned, start, end, what waits on
  *               what), pack rows that don't overlap in time, one row for a one-item project, hide rows outside the Fit.
- *   Show        dependencies, progress, labels on bars (and what they say), dates on summaries, item keys, owners, team
+ *   Show        empty spaces, dependencies, progress, names beside bars that don't fit them (and what bars say), dates on summaries, item keys, owners, team
  *               dates, car cycles; density. Light / dark follows the site.
  *   Filter      the usual filters, and "Only undated" (draw on a row to give an item its dates).
  *   Plan        the scheduling engine (projects/schedule.js): the FORECAST (dashed outline) from dependencies,
@@ -64,30 +64,34 @@ const clampPx = (n) => Math.min(PX_MAX, Math.max(PX_MIN, Number(n) || 18));
 const FITS = { all: 'Everything shown', cycle: 'This car cycle', '3m': 'Next 3 months', '6m': 'Next 6 months', '12m': 'Next 12 months' };
 let resizeTimer = 0;
 let onResize = null;
+let onPageScroll = null;
+window.addEventListener('scroll', () => onPageScroll?.(), { passive: true });
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => onResize?.(), 200);
 });
 const DENSITY = { comfortable: { row: 40, bar: 22 }, compact: { row: 30, bar: 16 } };
-const SHOW = { deps: 'Dependencies', progress: 'Progress', labels: 'Labels on bars', sums: 'Dates on summary bars', keys: 'Item keys', status: 'Status', owners: 'Owners', team: 'Team dates', cycles: 'Car cycles' };
+const SHOW = { empty: 'Empty spaces', deps: 'Dependencies', progress: 'Progress', labels: 'Names beside bars', sums: 'Dates on summary bars', keys: 'Item keys', status: 'Status', owners: 'Owners', team: 'Team dates', cycles: 'Car cycles' };
 /** What a bar's label says (Show → Labels on bars). */
 const BAR_TEXT = { name: 'Name', dates: 'Dates', both: 'Name and dates', owner: 'Owner', progress: 'Progress' };
 /** Rows, top to bottom: what they're grouped by, and the order inside a group. */
 const GROUP_BY = { structure: 'What\'s under what', owner: 'Owner', type: 'Kind of work', status: 'Status', subsystem: 'Subsystem', none: 'Nothing (one list)' };
 const SORT_BY = { rank: 'As planned', start: 'Start date', end: 'End date', deps: 'What waits on what' };
-const DEFAULTS = { px: 18, fit: '', colorBy: 'type', density: 'comfortable', labelW: 280, barText: 'name',
+const DEFAULTS = { px: 18, fit: 'all', colorBy: 'type', density: 'comfortable', labelW: 320, barText: 'name',
   groupBy: 'structure', sortBy: 'rank', pack: false, merge: true, hideOutside: false, closed: [], level: '',
-  show: { deps: true, progress: true, labels: false, sums: true, keys: false, status: false, owners: false, team: true, cycles: true },
+  show: { empty: false, deps: true, progress: true, labels: false, sums: true, keys: false, status: false, owners: false, team: true, cycles: true },
   plan: { forecast: false, critical: false, whatIf: false, baseline: '' } };
 
 const prefKey = (key) => `pm.gantt.${key || 'all'}`;
 function loadPrefs(key) {
-  const d = key ? DEFAULTS : { ...DEFAULTS, labelW: 340 };   // every project: room for the levels above the work
+  const d = key ? DEFAULTS : { ...DEFAULTS, labelW: 380 };   // every project: room for the levels above the work
   try {
     const p = JSON.parse(localStorage.getItem(prefKey(key)) || 'null');
     if (p) {
       // saved before zoom was a number: Weeks, Months or Season (now "Fit: everything shown")
       if (p.px === undefined && p.zoom) Object.assign(p, p.zoom === 'season' ? { fit: 'all' } : { px: p.zoom === 'month' ? 6 : 18 });
+      // saved before the decluttered timeline (v2): start fitted to the work, with the wider list, once
+      if (!(p.v >= 2)) Object.assign(p, { v: 2, fit: 'all', labelW: Math.max(Number(p.labelW) || 0, d.labelW) });
       return { ...d, ...p, show: { ...d.show, ...p.show }, plan: { ...d.plan, ...p.plan } };
     }
   } catch { /* private window: defaults */ }
@@ -95,7 +99,7 @@ function loadPrefs(key) {
 }
 function savePrefs(key, st) {
   try {
-    localStorage.setItem(prefKey(key), JSON.stringify({ px: st.px, fit: st.fit, colorBy: st.colorBy, density: st.density, labelW: st.labelW, show: st.show, plan: st.plan,
+    localStorage.setItem(prefKey(key), JSON.stringify({ v: 2, px: st.px, fit: st.fit, colorBy: st.colorBy, density: st.density, labelW: st.labelW, show: st.show, plan: st.plan,
       barText: st.barText, groupBy: st.groupBy, sortBy: st.sortBy, pack: st.pack, merge: st.merge, hideOutside: st.hideOutside, closed: [...st.closed], level: st.level }));
   } catch { /* not kept: fine */ }
 }
@@ -270,7 +274,7 @@ export async function renderTimeline(el, scope) {
   const live = scope.projectIds.filter((pid) => {
     const roots = kids.get(`root:${pid}`) || [];
     roots.forEach(mark);
-    return roots.some((r) => visible.has(r.id)) || (!shown && !st.undated && !hiding);   // an empty project shows too (e.g. next car's), unless filtering
+    return roots.some((r) => visible.has(r.id)) || (st.show.empty && !shown && !st.undated && !hiding);   // an empty space shows only with Show -> Empty spaces
   });
   const projectRows = (pid, depth) => {
     const roots = (kids.get(`root:${pid}`) || []).filter((r) => visible.has(r.id));
@@ -428,11 +432,14 @@ export async function renderTimeline(el, scope) {
   const dim = (i) => (st.only && col.get(i.id)?.name !== st.only ? ' is-dim' : '');
 
   // ---- the days shown, and how wide a day is
-  const workDays = [];   // the work itself (not today, not team dates): what "Fit: everything shown" fits
+  const workDays = [];   // everything the chart has to reach
+  const fitDays = [];    // the dated work itself (not today, team dates or guesses for undated items): what "Fit: everything shown" fits
   for (const i of rowItems) {
     const p = plan.byId.get(i.id);
     const t = target(i);
-    workDays.push(...[t.start, t.due, st.plan.forecast && p?.start, st.plan.forecast && p?.finish, baseline?.[i.id]?.start, baseline?.[i.id]?.due].filter(Boolean).map(toDay));
+    const its = [t.start, t.due, st.plan.forecast && p?.start, st.plan.forecast && p?.finish, baseline?.[i.id]?.start, baseline?.[i.id]?.due].filter(Boolean).map(toDay);
+    workDays.push(...its);
+    fitDays.push(...its);
   }
   for (const r of rows) {
     const s = r.header ? spanHeader(r.header) : r.item && r.children ? spanUnder(r.item) : null;
@@ -450,7 +457,7 @@ export async function renderTimeline(el, scope) {
   const season = seasonRow ? toDay(seasonRow.day) : null;
   // Fit: the dates to fill the width with (the chart still reaches everything shown; it scrolls to the start).
   // "Everything shown" is the work itself: today can be months before it (a tag at the edge says where).
-  const fitSpan = !st.fit ? null : st.fit === 'all' ? [workDays.length ? Math.min(...workDays) - 7 : first, last]
+  const fitSpan = !st.fit ? null : st.fit === 'all' ? (fitDays.length ? [Math.min(...fitDays) - 14, Math.max(...fitDays) + 21] : [first, last])
     : fixedWindow ? [...fixedWindow] : [first, last];
   if (fitSpan) {
     first = Math.min(first, fitSpan[0]);
@@ -559,10 +566,11 @@ export async function renderTimeline(el, scope) {
     }
     headRows = marks.some((m) => m.lane) ? 2 : 1;
     const keys = marks.map((m) => `<span class="pm-g-keyhead ${esc(m.cls)}${m.lane ? ' is-lane2' : ''}"${m.stick ? ` data-stick="${m.stick}"` : ''} style="${m.c ? `--c:${m.c};` : ''}left:${m.at}px${m.max ? `;max-width:${m.max}px` : ''}" title="${esc(m.title)}">${esc(m.text)}</span>`).join('');
-    return `<div class="pm-g-head" style="width:${width}px">${months}${weeks}${keys}</div>`;
+    const todayTag = tday >= first && tday <= last ? `<span class="pm-g-todaytag" style="left:${x(today) + px / 2}px" title="Today, ${esc(fmtDate(today))}">Today</span>` : '';
+    return `<div class="pm-g-head" style="width:${width}px">${months}${weeks}${keys}${todayTag}</div>`;
   };
   const gridLines = () => (7 * px >= 10 ? weekStarts.map((d) => `<div class="pm-g-vl" style="left:${(d - first) * px}px"></div>`).join('') : '')
-    + monthStarts.slice(1).map((d) => `<div class="pm-g-vl is-month${new Date(d * 864e5).getUTCMonth() === 0 ? ' is-year' : ''}" style="left:${(d - first) * px}px"></div>`).join('')
+    + monthStarts.slice(1).map((d) => `<div class="pm-g-vl is-month${new Date(d * 864e5).getUTCMonth() % 3 === 0 ? ' is-quarter' : ''}${new Date(d * 864e5).getUTCMonth() === 0 ? ' is-year' : ''}" style="left:${(d - first) * px}px"></div>`).join('')
     + (px >= 10 ? Array.from({ length: last - first + 1 }, (_, n) => (cal.isWork(first + n) ? '' : `<div class="pm-g-off" style="left:${n * px}px;width:${px}px"></div>`)).join('') : '');
 
   // ---- bars
@@ -594,14 +602,14 @@ export async function renderTimeline(el, scope) {
     const [l, w] = [x(s[0]), (toDay(s[1]) - toDay(s[0]) + 1) * px];
     const words = `${shortRange(s[0], s[1])}${info ? ` · ${info.pct}% done` : ''}${info?.late ? ` · ${info.late} late` : ''}`;
     return `<div class="pm-g-sum${info?.late ? ' is-late' : ''}" style="top:${top}px;left:${l}px;width:${w}px" title="${esc(`${title}: ${rangeText(s[0], s[1])}${info ? ` · ${info.pct}% done` : ''}${info?.late ? ` · ${info.late} late` : ''}`)}">${info && st.show.progress && info.pct ? `<span class="pm-g-sum-fill" style="width:${info.pct}%"></span>` : ''}</div>`
-      + (side && st.show.sums ? outLabel(words, side.top, l + w + 8, l - 8, { h: side.h, cls: ' is-sum' }) : '');
+      + (side && st.show.sums && !side.header ? outLabel(words, side.top, l + w + 8, l - 8, { h: side.h, cls: ' is-sum' }) : '');
   };
   const bar = (r, n) => {
     const top = tops[n];
     const h = rowH(r);
     if (r.header) {
       return `<div class="pm-g-row is-group is-${r.header.kind}" data-ri="${n}" style="top:${top}px;height:${h}px;width:${width}px"></div>`
-        + summary(spanHeader(r.header), top + h / 2 - 3, r.header.name, headerInfo(r.header), { top, h });
+        + summary(spanHeader(r.header), top + h / 2 - 2, r.header.name, headerInfo(r.header), { top, h, header: true });
     }
     if (r.lane) {
       // a packed row: each bar's label stops where the next bar starts
@@ -620,7 +628,7 @@ export async function renderTimeline(el, scope) {
       const info = infoOf((kids.get(i.id) || []).flatMap(leavesOf));
       // its own bar shows the span already: a bracket under it only when the work under it runs outside it
       if (!hasOwn) out += summary(u, top + ROW / 2 - 3, `Everything under ${i.key}`, info, { top, h: ROW });
-      else if (u && (u[0] < (t.start || t.due) || u[1] > (t.due || t.start))) out += summary(u, top + ROW - 6, `Everything under ${i.key}`, info);
+      else if (u && (u[0] < (t.start || t.due) || u[1] > (t.due || t.start))) out += summary(u, top + ROW / 2 + 8, `Everything under ${i.key}`, info);
     }
     return out + marks(i, top, Infinity, false, r.children > 0);
   };
@@ -665,11 +673,13 @@ export async function renderTimeline(el, scope) {
       const z = t.due || t.start;
       const w = (toDay(z) - toDay(a) + 1) * px;
       const words = barWords(i, a, z);
-      const fits = words.length * 6.6 + 16 < w;
+      const fits = !parent && !!words && words.length * 6.6 + 16 < w;
       const right = x(z) + px + 6;
-      out += `<div class="pm-g-bar is-${esc(i.category)}${crit}${dim(i)}${parent ? ' is-parent' : ''}${overdue ? ' is-overdue' : ''}${st.overrides[i.id] ? ' is-trying' : ''}${t.start && t.due ? '' : ' is-open'}" ${common} style="top:${y}px;left:${x(a)}px;width:${w}px;height:${BAR}px;--c:${c.hex}">
+      // T6: something with work under it is a thin bracket; the work itself is the solid bars
+      const [by, bh] = parent ? [top + ROW / 2 - 4, 8] : [y, BAR];
+      out += `<div class="pm-g-bar is-${esc(i.category)}${crit}${dim(i)}${parent ? ' is-parent' : ''}${overdue ? ' is-overdue' : ''}${st.overrides[i.id] ? ' is-trying' : ''}${t.start && t.due ? '' : ' is-open'}" ${common} style="top:${by}px;left:${x(a)}px;width:${w}px;height:${bh}px;--c:${c.hex}">
         ${st.show.progress && Number(i.progress) ? `<span class="pm-g-fill" style="width:${Number(i.progress)}%"></span>` : ''}
-        ${labels && fits ? `<span class="pm-g-barlabel">${esc(words)}</span>` : ''}
+        ${fits ? `<span class="pm-g-barlabel">${esc(words)}</span>` : ''}
         ${drag ? '<span class="pm-g-h pm-g-h-l"></span><span class="pm-g-h pm-g-h-r"></span>' : ''}${link}</div>`
         + (labels && !fits ? outLabel(words, top, right, x(a) - 6, { room: until - right - 4 }) : '');
     }
@@ -731,6 +741,11 @@ export async function renderTimeline(el, scope) {
     const s = scope.cfgOf(i)?.statusById.get(i.status_id);
     return s ? `<span class="chip-tone tone-${esc(s.color)} pm-g-status">${esc(s.name)}</span>` : '';
   };
+  /** T5: a group row's "how far along", small and grey at the end of its name (its bar is only its span). */
+  const doneText = (h) => {
+    const inf = headerInfo(h);
+    return inf && inf.pct ? `<span class="pm-g-done" title="${inf.pct}% of the work in ${esc(h.name)} is done">${inf.pct}% done</span>` : '';
+  };
   const label = (r, n) => {
     if (r.lane) {
       return `<div class="pm-g-label is-lane" data-ri="${n}" style="height:${ROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))"><span class="pm-g-grip is-empty"></span><span class="pm-g-toggle"></span>
@@ -746,17 +761,17 @@ export async function renderTimeline(el, scope) {
       if (h.kind === 'group') {
         return `<div class="pm-g-label is-group is-header is-level is-group-by" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">${toggle}
           <span class="pm-g-title">${esc(h.name)}</span>
-          <span class="pm-g-label-end">${late}<span class="muted small">${h.count} item${h.count === 1 ? '' : 's'}</span></span></div>`;
+          <span class="pm-g-label-end">${late}${doneText(h)}<span class="muted small">${h.count} item${h.count === 1 ? '' : 's'}</span></span></div>`;
       }
       if (h.kind !== 'project') {
         return `<div class="pm-g-label is-group is-header is-level is-${h.kind}" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))${h.kind === 'division' ? `;--dc:${divTone(h.id)}` : ''}">${toggle}
           <button type="button" class="pm-g-title pm-g-level" data-focus="${h.kind}:${esc(h.id)}" title="Show only ${esc(h.name)}">${esc(h.name)}</button>
-          <span class="pm-g-label-end">${late}<span class="muted small">${h.count} space${h.count === 1 ? '' : 's'}</span></span></div>`;
+          <span class="pm-g-label-end">${late}${doneText(h)}<span class="muted small">${h.count} space${h.count === 1 ? '' : 's'}</span></span></div>`;
       }
       return `<div class="pm-g-label is-group is-header" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">
         ${toggle}
         <a class="pm-g-title" href="${projectHref(h.key, 'timeline')}">${esc(h.name)}</a>${st.closed.has(pid) ? late : ''}
-        <span class="pm-g-label-end">${can(b, pid, 'create') ? `<button type="button" class="pm-g-more" data-add-root="${esc(pid)}" title="Add to ${esc(r.header.name)}" aria-label="Add to ${esc(r.header.name)}">+</button>` : ''}</span></div>`;
+        <span class="pm-g-label-end">${doneText(r.header)}${can(b, pid, 'create') ? `<button type="button" class="pm-g-more" data-add-root="${esc(pid)}" title="Add to ${esc(r.header.name)}" aria-label="Add to ${esc(r.header.name)}">+</button>` : ''}</span></div>`;
     }
     const i = r.item;
     const c = col.get(i.id);
@@ -764,7 +779,6 @@ export async function renderTimeline(el, scope) {
     return `<div class="pm-g-label${r.children ? ' is-group' : ''}${plan.byId.get(i.id)?.critical && st.plan.critical ? ' is-critical' : ''}${dim(i)}${st.selected === i.id ? ' is-selected' : ''}" data-row="${esc(i.id)}" data-ri="${n}" style="height:${ROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">
       ${mayEdit && i.category !== 'done' ? `<span class="pm-g-grip" data-grip="${esc(i.id)}" title="Drag onto another row: the middle puts it under that row, the top or bottom edge before or after it" aria-hidden="true">⋮⋮</span>` : '<span class="pm-g-grip is-empty"></span>'}
       ${pickBox(i)}${r.children ? `<button type="button" class="pm-g-toggle" data-toggle="${esc(i.id)}" aria-expanded="${!st.closed.has(i.id)}" aria-label="${st.closed.has(i.id) ? 'Show' : 'Hide'} what's under ${esc(i.key)}">${st.closed.has(i.id) ? '▸' : '▾'}</button>` : '<span class="pm-g-toggle"></span>'}
-      <span class="pm-g-dot${i.is_milestone ? ' is-ms' : ''}" style="--c:${c.hex}" title="${esc(c.name)}"></span>
       <span class="pm-g-name">${r.prefix ? `<a class="pm-g-prefix" href="${projectHref(r.prefix.key, 'timeline')}" title="${esc(r.prefix.name)}: its only item is ${esc(i.title)}">${esc(r.prefix.name)}</a><span class="pm-g-crumb-sep" aria-hidden="true">›</span>` : ''}${st.show.keys ? `<a class="pm-g-key" href="${itemHref(i.key)}">${esc(i.key)}</a>` : ''}<span class="pm-g-title${i.category === 'done' ? ' is-done' : ''}" ${mayEdit ? `data-rename="${esc(i.id)}" title="${esc(i.key)} ${esc(i.title)}${undated(i) ? ' (no dates yet: drag across its row)' : ''} (double-click to rename)"` : `title="${esc(i.key)} ${esc(i.title)}"`}>${esc(i.title)}</span></span>
       ${slipChip(i)}${(ordersFor.get(i.id) || []).length ? `<span class="pm-g-chip is-warn" title="${esc(ordersFor.get(i.id).map((w) => `${w.number} is ${w.status}, not ordered yet`).join('\n'))}">order ⚠</span>` : ''}
       <span class="pm-g-label-end">${st.show.status ? statusCell(i, r) : ''}${st.show.owners ? avatar(b, i.owner_id) : ''}<button type="button" class="pm-g-more" data-menu="${esc(i.id)}" aria-label="More for ${esc(i.key)}" title="More">⋯</button></span></div>`;
@@ -964,6 +978,22 @@ export async function renderTimeline(el, scope) {
       }
     };
   }
+  // T7: the date header stays in view under the top bar while the page scrolls past a tall chart (it can't be
+  // position: sticky: the chart scrolls sideways in its own box, which sticky can't see out of)
+  const gantt = el.querySelector('.pm-gantt');
+  const heads = gantt ? [...gantt.querySelectorAll('.pm-g-head')] : [];
+  onPageScroll = !heads.length ? null : () => {
+    if (!gantt.isConnected) return;   // drawn before it's on the page, or an older drawing (the next one replaces this)
+    const bar = document.querySelector('.topbar');
+    const under = bar && getComputedStyle(bar).position !== 'static' ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    const r = gantt.getBoundingClientRect();
+    const dy = Math.round(Math.max(0, Math.min(under - r.top, r.height - heads[0].offsetHeight * 2)));
+    for (const h of heads) {
+      h.style.transform = dy ? `translateY(${dy}px)` : '';
+      h.classList.toggle('is-floating', dy > 0);
+    }
+  };
+  requestAnimationFrame(() => onPageScroll?.());
   // the row under the mouse is highlighted across the list and the chart
   const leftPane = el.querySelector('.pm-g-left');
   const bodyPane = el.querySelector('.pm-g-body');
