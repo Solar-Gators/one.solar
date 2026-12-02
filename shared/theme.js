@@ -18,4 +18,20 @@
       s.setProperty('--orange', a); s.setProperty('--orange-dark', d); s.setProperty('--focus', a + '55'); s.setProperty('--uf-orange', a);
     }
   } catch (e) {}
+  // The sidebar frame (shared/frame.js) only mounts once sign-in is checked. If this device was signed in last time
+  // (localStorage "onesolar:framed", set by mountFrame), draw its outline now so pages don't flash the old top bar.
+  // osBootDone() takes it away: frame.js calls it when the real sidebar is up, the router when you turn out signed out.
+  var root = document.documentElement;
+  window.osBootDone = function (signedIn) {
+    root.classList.remove('os-boot', 'os-boot-mini');
+    if (signedIn === false) { try { localStorage.removeItem('onesolar:framed'); } catch (e) {} }
+  };
+  try {
+    var framedApp = !/\/(?:sign-in|evals|sgaa|gatorwire|scope-map)\//.test(location.pathname);   // pages without the sidebar
+    if (framedApp && localStorage.getItem('onesolar:framed') === '1') {
+      root.classList.add('os-boot');
+      if (localStorage.getItem('onesolar:side-mini') === '1') root.classList.add('os-boot-mini');
+      setTimeout(window.osBootDone, 15000);   // never stuck if something fails to load
+    }
+  } catch (e) {}
 })();

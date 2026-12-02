@@ -201,6 +201,8 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   if (state) return state.refresh?.();
   const apps = await listApps({ can }).catch(() => []);
   document.body.classList.add('os-framed');
+  try { localStorage.setItem('onesolar:framed', '1'); } catch {}
+  window.osBootDone?.(true);
 
   // ---- sidebar ----
   const side = document.createElement('aside');

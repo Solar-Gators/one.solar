@@ -454,6 +454,7 @@ function draw() {
   drawAnnouncement();
   renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, onSignOut: signOut });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
+  if (!me.user) window.osBootDone?.(false);
   if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
   if (inbox) setInboxCount(inbox.length);
   $('#hello').innerHTML = greeting();
