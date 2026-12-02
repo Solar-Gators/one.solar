@@ -1,5 +1,5 @@
 /**
- * SharePoint index (migration 087): sharepoint_sync_record only works with the sync key, writes only
+ * SharePoint index (migrations 087, 088): sharepoint_sync_record only works with the sync key, writes only
  * well-formed metadata, and the index is readable only with site.admin. Runs against PGlite with every migration loaded.
  *
  *   node tests/sharepointIndex.test.mjs
@@ -78,6 +78,27 @@ await test('names, paths and odd values are refused', async () => {
   await assert.rejects(record(KEY, { id: '5', change: 'renamed' }), /Bad event/);
   await assert.rejects(record(KEY, { id: '5', modified: 'not a date' }), /Bad event/);
   await assert.rejects(record(KEY, []), /Bad event/);
+});
+
+await test('088: name, folder and link are kept; a deletion keeps them', async () => {
+  const ev = { id: '200', ext: 'docx', name: 'Design review.docx', folder_path: 'Shared Documents/Electrical',
+    link: 'https://uflorida.sharepoint.com/teams/SolarGators/Shared%20Documents/Electrical/Design%20review.docx', change: 'created' };
+  assert.equal(await record(KEY, ev), 'ok');
+  assert.equal(await record(KEY, { id: '200', change: 'deleted' }), 'ok');
+  const row = (await db.query(`select * from sharepoint_files where item_id = '200'`)).rows[0];
+  assert.equal(row.name, 'Design review.docx');
+  assert.equal(row.folder_path, 'Shared Documents/Electrical');
+  assert.match(row.link, /^https:\/\/uflorida\.sharepoint\.com\//);
+  assert.equal(row.ext, 'docx');
+  assert.equal(row.last_change, 'deleted');
+  await db.query(`delete from sharepoint_files where item_id = '200'`);
+});
+
+await test('088: links elsewhere and odd names are refused', async () => {
+  await assert.rejects(record(KEY, { id: '201', link: 'https://evil.example.com/x' }), /Bad event/);
+  await assert.rejects(record(KEY, { id: '201', link: 'https://uflorida.sharepoint.com/a b' }), /Bad event/);
+  await assert.rejects(record(KEY, { id: '201', name: 'a/b.txt' }), /Bad event/);
+  await assert.rejects(record(KEY, { id: '201', name: 'x'.repeat(300) }), /Bad event/);
 });
 
 await test('nobody reads the key table; only site.admin reads the index', async () => {
