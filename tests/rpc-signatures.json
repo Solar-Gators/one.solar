@@ -494,6 +494,11 @@
   "returns": "void",
   "anon": false
  },
+ "eval_check_settings_039": {
+  "args": "s jsonb",
+  "returns": "void",
+  "anon": false
+ },
  "eval_check_settings_base": {
   "args": "s jsonb",
   "returns": "void",

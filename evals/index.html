@@ -831,7 +831,7 @@ const DEFAULT_SETTINGS = {
   form:{track:"master", variants:true, also:[]},
   questionnaire:{on:true, source:"evaluator", id:null},
   meeting:true, comments:true, assigned:false,
-  visibility:{answers:{evaluator:"final", input:"final", viewers:"final", extra:"never"},
+  visibility:{answers:{evaluator:"final", input:"final", viewers:"final", extra:"never", leads:"never"},
               eval:{subject:"shared", input:"final", viewers:"final", extra:"never"}, extraWho:{rule:"none"}},
   notify:{submitted:true, finished:false, meeting:true, shared:true, input:false}
 };
@@ -2871,6 +2871,11 @@ const rubricHasComments = e => (e.rubric?.pages || []).some(p => (p.boxes || [])
 
 /* A self-evaluation: the person fills it out; the evaluator (and others the type allows) read it. */
 function answersWhen(s){
+  const l = s.visibility.answers.leads;
+  const leads = !l || l === "never" ? "" : ` Your subsystem lead can read them ${l === "submitted" ? "as soon as you submit" : l === "final" ? "once the eval is finished" : "once the eval is shared"}.`;
+  return answersWhenEvaluator(s) + leads;
+}
+function answersWhenEvaluator(s){
   const w = s.visibility.answers.evaluator, ev = L(s, "evaluator");
   return w === "submitted" ? `Your ${ev} can read your answers as soon as you submit.`
     : w === "final" ? `Your ${ev} reads your answers once they've finished their own eval of you.`
@@ -3196,7 +3201,8 @@ function howItWorks(d){
   if (!s.questionnaire.on) steps.push(`${cap(ruleText(s.subjects))} ${s.subjects.rule === "person" ? "is" : "are"} evaluated. There's no self-eval.`);
   if (s.questionnaire.on) steps.push(`${cap(ruleText(s.subjects))} can fill out a self-eval: ${s.questionnaire.source === "questionnaire" ? `the “${esc(qnaire(s.questionnaire.id)?.name || "?")}” questionnaire` : `their ${ev}'s own questions`}.`
     + ` They pick their ${ev}${s.evaluators.rule === "person" ? ` (always ${esc(personName(s.evaluators.value) || "?")})` : ""}${s.input.on && s.input.pickedBy !== "evaluator" ? ` and their ${inp}` : ""}, and submit it.${s.notify.submitted ? ` The ${ev} is emailed.` : ""}`
-    + (v.answers.evaluator === "never" ? ` The ${ev} never sees the answers.` : ` The ${ev} sees the answers ${answers[v.answers.evaluator]}.`));
+    + (v.answers.evaluator === "never" ? ` The ${ev} never sees the answers.` : ` The ${ev} sees the answers ${answers[v.answers.evaluator]}.`)
+    + (v.answers.leads && v.answers.leads !== "never" ? ` Their subsystem leads see the answers ${answers[v.answers.leads]}.` : ""));
   steps.push(`${cap(ruleText(s.evaluators))} write${s.evaluators.rule === "person" ? "s" : ""} the eval${s.questionnaire.on ? ` (from the self-eval, or on their own)` : ""} on the <b>${esc(f ? f.name : "?")}</b> form${s.form.variants && f && variantsOf(f.id).length ? `, picking the ${esc(lc(L(s, "variant")))}` : ""}${alsoForms(s).length ? `, or on another form picked when it's started: ${esc(listText(alsoForms(s).map(trackLabel)))}` : ""}.`
     + (s.input.on ? ` ${s.input.pickedBy === "subject" ? `The ${sub} picks` : s.input.pickedBy === "evaluator" ? `The ${ev} picks` : `The ${sub} or ${ev} picks`} up to ${s.input.max} ${inp}${s.input.max > 1 ? "s" : ""} from ${ruleText(s.input)}${s.notify.input ? ", who are emailed" : ""}.`
       + (v.eval.input === "never" ? ` They don't see the eval.` : ` They can read it ${whenEval[v.eval.input]}${s.input.notes ? " and leave private notes for the " + ev : ""}.`) : " Nobody else gives input."));
@@ -3283,10 +3289,11 @@ function renderSetup(){
         <tr><td>${L2("evaluator")}</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.evaluator", ANS_LEVELS, v.answers.evaluator, "When") : '<span class="fixed">No self-eval</span>'}</td><td class="fixed">They write it</td></tr>
         <tr><td>${L2("input")}</td><td>${s.input.on && s.questionnaire.on ? pick("settings.visibility.answers.input", ANS_LEVELS, v.answers.input, "When") : '<span class="fixed">—</span>'}</td><td>${s.input.on ? pick("settings.visibility.eval.input", EVAL_LEVELS.input, v.eval.input, "When") : '<span class="fixed">No input</span>'}</td></tr>
         <tr><td>“See all evals”</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.viewers", ANS_LEVELS, v.answers.viewers, "When") : '<span class="fixed">—</span>'}</td><td>${pick("settings.visibility.eval.viewers", EVAL_LEVELS.viewers, v.eval.viewers, "When")}</td></tr>
+        <tr><td>Their subsystem leads</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.leads", ANS_LEVELS, v.answers.leads || "never", "When") : '<span class="fixed">—</span>'}</td><td class="fixed">Only if they give input</td></tr>
         <tr><td>Also: ${v.extraWho.rule === "none" ? "nobody" : esc(ruleText(v.extraWho))}</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.extra", ANS_LEVELS, v.answers.extra, "When") : '<span class="fixed">—</span>'}</td><td>${pick("settings.visibility.eval.extra", EVAL_LEVELS.extra, v.eval.extra, "When")}</td></tr>
       </tbody></table></div>
       ${srow("“Also” is", ruleHTML("settings.visibility.extraWho", v.extraWho, {none:"Nobody"}), "e.g. the e-board position, or a group of advisors.")}
-      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles (evals.view).</div></div>
+      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles (evals.view). Subsystem leads are people in the Subsystem Lead position who are in the same subsystem (Admin → Divisions &amp; people, or the subsystem on the self-eval).</div></div>
     <div class="card scard"><h3>Emails</h3><p class="sd">Sent only if notifications are on in Admin, and each person can still turn them off for themselves.</p>
       ${NOTIFY.map(([k, l, hint]) => srow(l, chk(`settings.notify.${k}`, s.notify[k], hint))).join("")}</div>
   </div>`;
