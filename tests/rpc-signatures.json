@@ -1889,9 +1889,34 @@
   "returns": "jsonb",
   "anon": false
  },
+ "sharepoint_channel_of": {
+  "args": "p_path text, p_name text, p_is_folder boolean",
+  "returns": "text",
+  "anon": true
+ },
+ "sharepoint_channel_set": {
+  "args": "p_library text, p_folder text, p_division uuid, p_subsystem uuid, p_hidden boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "sharepoint_name_key": {
+  "args": "p text",
+  "returns": "text",
+  "anon": true
+ },
  "sharepoint_sync_record": {
   "args": "p_key text, p_event jsonb",
   "returns": "text",
+  "anon": true
+ },
+ "sharepoint_sync_record_many": {
+  "args": "p_key text, p_events jsonb",
+  "returns": "integer",
+  "anon": true
+ },
+ "sharepoint_uid_of": {
+  "args": "p_link text",
+  "returns": "uuid",
   "anon": true
  },
  "start_new_season": {
