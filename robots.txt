@@ -1,0 +1,5 @@
+# one.solar: the home page and sign-in page are public; the team apps need an account.
+User-agent: *
+Allow: /
+
+Sitemap: https://one.ufsolargators.org/sitemap.xml
