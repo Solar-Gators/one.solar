@@ -19,7 +19,7 @@ import { requestFields, fieldOptions } from '../formFields.js';
 import { workflowSettings, hasBudgets } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
 import { cellText } from '../sheetImport.js';
-import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, readFinancialsSheet } from '../ledger.js';
+import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, readFinancialsSheet, moveBudgetRow, budgetSibling, parseBudgetLines } from '../ledger.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { renderSheets } from './financeSheets.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
@@ -58,7 +58,7 @@ export async function renderFinances(el, ctx) {
   }
 
   const budgets = workflowSettings(config).budgets;
-  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsIn] = await Promise.all([
+  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -81,7 +81,8 @@ export async function renderFinances(el, ctx) {
   }
   const lines = ledgerLines({ requests, purchases, field: budgets.field, season });
   const table = budgetTable(lines, budgets.amounts, budgets.order, Number(config.schemaVersion) >= 58 ? budgets.parents : {});
-  const funding = fundingTotals(funds, sponsorsIn);
+
+  const funding = fundingTotals(funds, sponsors.received, sponsors.pledged);
   const seasonList = [...new Set([config.season, ...seasons, ...purchases.map((p) => p.season)])].filter(Boolean).sort().reverse();
   const field = budgetFields(config).find((f) => f.key === budgets.field);
   const categories = [...new Set([
@@ -139,14 +140,14 @@ export async function renderFinances(el, ctx) {
     view.season = e.target.value;
     rerender();
   });
-  el.querySelector('#fin-download').addEventListener('click', () => download({ season, lines, table, funds, funding, sponsorsIn, seasonInfo }).catch(showError));
+  el.querySelector('#fin-download').addEventListener('click', () => download({ season, lines, table, funds, funding, sponsors, seasonInfo }).catch(showError));
   el.querySelector('#fin-import')?.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (file) importSpreadsheet(file, { config, season, requests, purchases, budgets, canBudget, reloadConfig, rerender }).catch(showError);
   });
 
-  const shared = { ...ctx, canEdit, canBudget, season, lines, table, funds, funding, sponsorsIn, seasonInfo, categories, budgets, fileCount, showError };
+  const shared = { ...ctx, canEdit, canBudget, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.tab === 'budget') drawBudget(box, shared);
   else if (view.tab === 'funding') drawFunding(box, shared);
@@ -157,14 +158,20 @@ export async function renderFinances(el, ctx) {
 const tile = (label, value, note, bad = false) => `<div class="fin-tile ${bad ? 'is-bad' : ''}">
   <span class="fin-tile-label">${esc(label)}</span><strong>${value}</strong>${note ? `<span class="muted small">${esc(note)}</span>` : ''}</div>`;
 
-/** Money the Sponsors board brought in this season (cards in a "received" or "done" stage). */
+/**
+ * Money from the Sponsors board this season: received (cards in a "received" or "done" stage) and committed
+ * but not paid yet (cards in a stage like "Committed", which count as expected).
+ */
 async function sponsorIncome(config, season) {
-  if (!auth.can('sponsors.view') && !auth.can('sponsors.edit')) return 0;
+  const none = { received: 0, pledged: 0 };
+  if (!auth.can('sponsors.view') && !auth.can('sponsors.edit')) return none;
   const stages = Array.isArray(config.sponsors?.stages) ? config.sponsors.stages : [];
   const paid = new Set(stages.filter((s) => ['received', 'done'].includes(s.kind)).map((s) => s.key));
-  if (!paid.size) return 0;
-  const cards = await api.listSponsorCards().catch(() => []);
-  return cards.filter((c) => c.season === season && paid.has(c.stage)).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+  const promised = new Set(stages.filter((s) => (s.kind || 'open') === 'open' && /commit|pledge|promis/i.test(`${s.key} ${s.label}`)).map((s) => s.key));
+  if (!paid.size && !promised.size) return none;
+  const cards = (await api.listSponsorCards().catch(() => [])).filter((c) => c.season === season);
+  const sum = (set) => cards.filter((c) => set.has(c.stage)).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+  return { received: sum(paid), pledged: sum(promised) };
 }
 
 const stepChip = (key) => `<span class="step-chip step-${esc(stepOf(key).tone)}" title="${esc(stepOf(key).hint)}">${esc(stepOf(key).label)}</span>`;
@@ -393,77 +400,181 @@ function drawPurchases(box, s) {
 
 // ---- Budget --------------------------------------------------------------------------------
 
+// Budget tab state kept while moving around: which groups are folded (in this browser), and where a row is
+// being added (B1, B4).
+const CLOSED_KEY = 'onesolar.finances.budgetClosed';
+const readClosed = () => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+};
+const saveClosed = (set) => {
+  try {
+    localStorage.setItem(CLOSED_KEY, JSON.stringify([...set]));
+  } catch {
+    /* private window: folding just isn't remembered */
+  }
+};
+let budgetAdding = null;   // null, or the category new ones go under ('' = top level)
+
+/** A small menu under a button (B2): entries [{ label, run, danger? }]. Arrow keys, Esc, a click elsewhere. */
+function rowMenu(btn, entries) {
+  document.querySelector('.fin-menu')?.remove();
+  const pop = document.createElement('div');
+  pop.className = 'fin-menu';
+  pop.setAttribute('role', 'menu');
+  pop.innerHTML = entries.map((x, n) => `<button type="button" role="menuitem" data-n="${n}"${x.danger ? ' class="is-danger"' : ''}>${esc(x.label)}</button>`).join('');
+  document.body.append(pop);
+  const r = btn.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  const h = pop.offsetHeight;
+  pop.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+  pop.style.top = `${r.bottom + 4 + h > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  const items = [...pop.querySelectorAll('button')];
+  items[0]?.focus();
+  const close = (back = false) => {
+    pop.remove();
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', away);
+    if (back) btn.focus();
+  };
+  const away = (e) => !pop.contains(e.target) && e.target !== btn && close();
+  setTimeout(() => document.addEventListener('mousedown', away));
+  pop.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    close();
+    entries[Number(b.dataset.n)].run();
+  });
+  pop.addEventListener('keydown', (e) => {
+    const at = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') (e.preventDefault(), close(true));
+    else if (e.key === 'ArrowDown') (e.preventDefault(), items[(at + 1) % items.length].focus());
+    else if (e.key === 'ArrowUp') (e.preventDefault(), items[(at - 1 + items.length) % items.length].focus());
+    else if (e.key === 'Tab') close();
+  });
+}
+
 function drawBudget(box, s) {
   const { table, canBudget, config, budgets, reloadConfig, rerender, showError } = s;
   const fields = budgetFields(config);
+  // Reordering and renaming / combining need migration 021; notes per category 025; categories inside categories 058.
+  const organize = Number(config.schemaVersion) >= 21;
+  const notesOn = Number(config.schemaVersion) >= 25;
+  const tree = Number(config.schemaVersion) >= 58;
+  const key = (c) => String(c || '').trim().toLowerCase();
+  const noteOf = (name) => Object.entries(CATEGORY_NOTES).find(([k]) => key(k) === key(name))?.[1] || '';
+  const named = table.rows.filter((r) => r.category !== '(no category)');
+  const parents = { ...(tree ? budgets.parents || {} : {}) };
+  const byName = new Map(table.rows.map((r) => [key(r.category), r]));
+  const cols = 7 + (notesOn ? 1 : 0);
+  const closed = readClosed();
+  if (budgetAdding !== null && budgetAdding && !byName.has(key(budgetAdding))) budgetAdding = null;
+
+  // B7: spent (dark) and in the pipeline (light), with how much of the budget that is
   const bar = (r) => {
     if (r.budget === null || r.budget <= 0) return '';
     const spent = Math.min(100, (r.spent / r.budget) * 100);
     const pipe = Math.min(100 - spent, (r.pipeline / r.budget) * 100);
-    return `<span class="budget-bar two-part" title="${Math.round(((r.spent + r.pipeline) / r.budget) * 100)}% used"><span class="bar-spent" style="width:${spent}%"></span><span class="bar-pipe" style="width:${pipe}%"></span></span>`;
+    const used = Math.round(((r.spent + r.pipeline) / r.budget) * 100);
+    return `<div class="budget-bar-row"><span class="budget-bar two-part" title="${fmtMoney(r.spent)} spent, ${fmtMoney(r.pipeline)} in the pipeline"><span class="bar-spent" style="width:${spent}%"></span><span class="bar-pipe" style="width:${pipe}%"></span></span>
+      <span class="budget-pct${used > 100 ? ' is-over' : ''}">${used}%</span></div>`;
   };
-  // Reordering and renaming / combining need migration 021; notes per category 025.
-  const organize = Number(config.schemaVersion) >= 21;
-  const notesOn = Number(config.schemaVersion) >= 25;
-  const key = (c) => String(c || '').trim().toLowerCase();
-  const noteOf = (name) => Object.entries(CATEGORY_NOTES).find(([k]) => key(k) === key(name))?.[1] || '';
-  const named = table.rows.filter((r) => r.category !== '(no category)');
-  // 058: categories inside categories, and moving money between them
-  const tree = Number(config.schemaVersion) >= 58;
-  const parents = { ...(tree ? budgets.parents || {} : {}) };
-  const actions = (r, i) => `<span class="category-actions">${organize
-    ? `<button type="button" class="icon-btn" data-move-category="${i}" data-dir="-1" title="Move up" aria-label="Move ${esc(r.category)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
-       <button type="button" class="icon-btn" data-move-category="${i}" data-dir="1" title="Move down" aria-label="Move ${esc(r.category)} down" ${i >= named.length - 1 ? 'disabled' : ''}>↓</button>
-       <button type="button" class="icon-btn" data-rename-category="${esc(r.category)}" title="Rename, or combine with another category" aria-label="Rename ${esc(r.category)}">✎</button>`
-    : ''}${tree ? `<button type="button" class="icon-btn" data-add-sub="${esc(r.category)}" title="Add a sub-category under ${esc(r.category)}" aria-label="Add a sub-category under ${esc(r.category)}">＋</button>
-       <button type="button" class="icon-btn" data-reparent="${esc(r.category)}" title="Put it under another category" aria-label="Put ${esc(r.category)} under another category">⤷</button>` : ''}<button type="button" class="icon-btn" data-delete-category="${esc(r.category)}" title="Delete this category" aria-label="Delete ${esc(r.category)}">&times;</button></span>`;
-  // what a parent's sub-budgets come to, next to its own budget
-  const allocation = (r) => (r.allocated === null || r.budget === null ? ''
-    : `<div class="hint budget-alloc${r.unallocated < 0 ? ' is-over' : ''}">Sub-budgets ${fmtMoney(r.allocated)} · ${r.unallocated < 0 ? `<strong>${fmtMoney(-r.unallocated)} more than its budget</strong>` : `${fmtMoney(r.unallocated)} not given out`}</div>`);
+  // B6: what a group's sub-budgets leave over, in one short line (the full figures on hover)
+  const allocation = (r) => {
+    if (r.allocated === null || r.budget === null || r.unallocated === 0) return '';
+    const tip = `Its sub-budgets add up to ${fmtMoney(r.allocated)} of its ${fmtMoney(r.budget)} budget`;
+    return r.unallocated < 0
+      ? ` <span class="budget-alloc is-over" title="${esc(tip)}">sub-budgets ${fmtMoney(-r.unallocated)} over</span>`
+      : ` <span class="budget-alloc" title="${esc(tip)}">${fmtMoney(r.unallocated)} not given out</span>`;
+  };
+  const money2 = (v) => (v === null ? '—' : v < 0 ? `${fmtMoney(-v)} over` : fmtMoney(v));
+
+  const row = (r) => {
+    const real = r.category !== '(no category)';
+    const open = !closed.has(key(r.category));
+    const chev = r.children
+      ? `<button type="button" class="budget-chev" data-toggle="${esc(r.category)}" aria-expanded="${open}" title="${open ? 'Fold' : 'Unfold'}" aria-label="${open ? 'Hide' : 'Show'} what's under ${esc(r.category)}">${open ? '▾' : '▸'}</button>`
+      : '<span class="budget-chev" aria-hidden="true"></span>';
+    const grip = canBudget && real && organize
+      ? `<span class="budget-grip" draggable="true" data-drag="${esc(r.category)}" title="Drag to move it${tree ? ', or onto another category to put it under that one' : ''}" aria-hidden="true">⋮⋮</span>`
+      : '';
+    return `<tr class="budget-row${r.left !== null && r.left < 0 ? ' is-over' : ''}${r.depth ? ' is-sub' : ''}${r.children ? ' is-group' : ''}" data-row="${esc(r.category)}">
+      <td class="cell-primary budget-name" data-label="" style="--depth:${r.depth}">${grip}${chev}<a href="#/finances" data-category="${esc(r.category)}" title="See its purchases">${esc(r.category)}</a>${allocation(r)}</td>
+      <td class="num" data-label="Budget">${canBudget && real
+        ? `<input class="budget-input" data-budget="${esc(r.category)}" value="${r.budget === null ? '' : esc(fmtMoney(r.budget))}" inputmode="decimal" placeholder="Set" aria-label="Budget for ${esc(r.category)}">`
+        : money(r.budget) || '—'}</td>
+      <td class="num" data-label="Spent">${fmtMoney(r.spent)}</td>
+      <td class="num" data-label="In the pipeline">${fmtMoney(r.pipeline)}</td>
+      <td class="num" data-label="Left"><strong>${money2(r.left)}</strong></td>
+      <td class="budget-bar-cell" data-label="Used">${bar(r)}</td>
+      ${notesOn ? `<td class="budget-note-cell" data-label="Notes">${!real ? ''
+        : s.canEdit ? `<input class="budget-note-input" data-category-note="${esc(r.category)}" value="${esc(noteOf(r.category))}" maxlength="500" placeholder="Add a note" aria-label="Note for ${esc(r.category)}" title="${esc(noteOf(r.category))}">`
+        : esc(noteOf(r.category))}</td>` : ''}
+      <td class="budget-more-cell" data-label="">${canBudget && real
+        ? `<button type="button" class="icon-btn budget-more" data-row-menu="${esc(r.category)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(r.category)}" title="Rename, add under it, move, delete…">⋯</button>` : ''}</td>
+    </tr>`;
+  };
+  // B1: typing new categories straight into the table, one after another
+  const addRow = (under, depth) => `<tr class="budget-new-row" data-new-under="${esc(under)}">
+      <td class="budget-name" style="--depth:${depth}"><span class="budget-chev" aria-hidden="true"></span><input data-new-name maxlength="80" placeholder="${under ? `New under ${esc(under)}` : 'New category'}" aria-label="${under ? `New category under ${esc(under)}` : 'New category'}"></td>
+      <td class="num"><input class="budget-input is-open" data-new-amount inputmode="decimal" placeholder="Budget" aria-label="Its budget"></td>
+      <td colspan="${cols - 2}" class="muted small">Enter adds it, ready for the next one · Esc when you're done <button type="button" class="link-btn" data-add-done>Done</button></td></tr>`;
+  const addLink = (under, depth) => `<tr class="budget-add-link"><td colspan="${cols}" class="budget-name" style="--depth:${depth}"><span class="budget-chev" aria-hidden="true"></span>
+      <button type="button" class="link-btn" data-add-under="${esc(under)}">+ Add under ${esc(under)}</button></td></tr>`;
+
+  // the rows shown (folded groups hide what's under them), with each open group's "+ Add under" after its last row
+  const body = [];
+  const stack = [];
+  let hideBelow = null;
+  const closeGroups = (depth) => {
+    while (stack.length && stack[stack.length - 1].depth >= depth) {
+      const g = stack.pop();
+      if (!canBudget || !tree) continue;
+      body.push(key(budgetAdding ?? '\u0000') === key(g.category) ? addRow(g.category, g.depth + 1) : addLink(g.category, g.depth + 1));
+    }
+  };
+  for (const r of table.rows) {
+    if (hideBelow !== null && r.depth > hideBelow) continue;
+    hideBelow = null;
+    closeGroups(r.depth);
+    body.push(row(r));
+    const folded = closed.has(key(r.category));
+    if (r.children && folded) hideBelow = r.depth;
+    else if (r.children || key(budgetAdding ?? '\u0000') === key(r.category)) stack.push(r);   // a leaf gets its first sub-category this way
+  }
+  closeGroups(0);
+  if (canBudget && budgetAdding === '') body.push(addRow('', 0));
+
   box.innerHTML = `
-    ${canBudget && tree ? `<div class="card-actions budget-tools">
+    ${canBudget ? `<div class="card-actions budget-tools">
+        <button type="button" class="btn btn-sm btn-primary" data-add-top>+ Add a category</button>
+        ${tree ? `<button type="button" class="btn btn-sm" data-add-several>Add several…</button>
         <button type="button" class="btn btn-sm" data-move-money ${named.some((r) => r.budget) ? '' : 'disabled title="Set a budget first"'}>Move money…</button>
-        <button type="button" class="btn btn-sm btn-ghost" data-from-org title="Adds each CE division as a category, with its subsystems under it (Admin → CE divisions & subsystems). Nothing that's already there changes.">Start from divisions &amp; subsystems</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-from-org title="Adds each CE division as a category, with its subsystems under it (Admin → CE divisions & subsystems). Nothing that's already there changes.">Start from divisions &amp; subsystems</button>` : ''}
+        ${table.rows.some((r) => r.children) ? `<span class="budget-fold-all"><button type="button" class="link-btn" data-fold="all">Fold all</button> · <button type="button" class="link-btn" data-fold="none">Unfold all</button></span>` : ''}
       </div>` : ''}
     <div class="table-wrap">
       <table class="table stack-mobile budget-ledger">
-        <thead><tr><th>Category</th><th class="num">Budget</th><th class="num">Spent</th><th class="num">In the pipeline</th><th class="num">Left</th><th></th>${notesOn ? '<th>Notes</th>' : ''}</tr></thead>
-        <tbody>${table.rows
-          .map(
-            (r, i) => `<tr class="${r.left !== null && r.left < 0 ? 'is-over' : ''}">
-              <td class="cell-primary" data-label=""${r.depth ? ` style="padding-left:${12 + r.depth * 18}px"` : ''}>${r.depth ? '<span class="muted" aria-hidden="true">↳ </span>' : ''}<a href="#/finances" data-category="${esc(r.category)}" title="See its purchases">${esc(r.category)}</a>${r.children ? ` <span class="muted small">(incl. ${r.children} under it)</span>` : ''}${allocation(r)}</td>
-              <td class="num" data-label="Budget">${canBudget && r.category !== '(no category)'
-                ? `<input class="budget-input" data-budget="${esc(r.category)}" value="${r.budget === null ? '' : r.budget.toFixed(2)}" inputmode="decimal" placeholder="Set" aria-label="Budget for ${esc(r.category)}">`
-                : money(r.budget) || '—'}</td>
-              <td class="num" data-label="Spent">${fmtMoney(r.spent)}</td>
-              <td class="num" data-label="In the pipeline">${fmtMoney(r.pipeline)}</td>
-              <td class="num" data-label="Left"><strong>${r.left === null ? '—' : r.left < 0 ? `${fmtMoney(-r.left)} over` : fmtMoney(r.left)}</strong></td>
-              <td class="budget-bar-cell" data-label=""><div class="budget-bar-row">${bar(r)}${canBudget && r.category !== '(no category)' ? actions(r, i) : ''}</div></td>
-              ${notesOn ? `<td class="budget-note-cell" data-label="Notes">${r.category === '(no category)' ? ''
-                : s.canEdit ? `<input class="budget-note-input" data-category-note="${esc(r.category)}" value="${esc(noteOf(r.category))}" maxlength="500" placeholder="Add a note" aria-label="Note for ${esc(r.category)}">`
-                : esc(noteOf(r.category))}</td>` : ''}
-            </tr>`
-          )
-          .join('') || `<tr><td colspan="${notesOn ? 7 : 6}" class="muted sheet-empty">No budgets yet.</td></tr>`}</tbody>
+        <thead><tr><th>Category</th><th class="num">Budget</th><th class="num">Spent</th><th class="num">In the pipeline</th><th class="num">Left</th><th>Used</th>${notesOn ? '<th>Notes</th>' : ''}<th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>${body.join('') || `<tr><td colspan="${cols}" class="muted sheet-empty">No budgets yet.${canBudget ? ' "+ Add a category" starts one.' : ''}</td></tr>`}</tbody>
         <tfoot><tr><td><strong>Total</strong></td><td class="num"><strong>${fmtMoney(table.total.budget)}</strong></td><td class="num"><strong>${fmtMoney(table.total.spent)}</strong></td>
-          <td class="num"><strong>${fmtMoney(table.total.pipeline)}</strong></td><td class="num"><strong>${!table.rows.some((r) => r.budget !== null) ? '—' : table.total.left < 0 ? `${fmtMoney(-table.total.left)} over` : fmtMoney(table.total.left)}</strong></td><td></td>${notesOn ? '<td></td>' : ''}</tr></tfoot>
+          <td class="num"><strong>${fmtMoney(table.total.pipeline)}</strong></td><td class="num"><strong>${!table.rows.some((r) => r.budget !== null) ? '—' : money2(table.total.left)}</strong></td><td></td>${notesOn ? '<td></td>' : ''}<td></td></tr></tfoot>
       </table>
     </div>
-    ${canBudget ? `<form class="budget-add" id="budget-add" novalidate>
-        <input id="new-category" list="fin-categories" placeholder="Add a category, e.g. Competition" aria-label="New category">
-        <input id="new-amount" inputmode="decimal" placeholder="Budget ($)" aria-label="Budget">
-        <button type="submit" class="btn btn-sm">Add</button>
-      </form>
-      <datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+    ${canBudget ? `<datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
       <details class="about"><summary>Budget settings</summary><div>
         <div class="field"><label for="budget-field">Requests count toward the budget of their</label>
           <select id="budget-field"><option value="">(choose a dropdown)</option>${fields.map((f) => `<option value="${esc(f.key)}" ${f.key === budgets.field ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>
         <label class="rule-toggle"><input type="checkbox" id="budget-block" ${budgets.block ? 'checked' : ''}>
           <span>Approving over budget needs a written reason <span class="hint">The approver has to say why; it's kept in the request's History.</span></span></label>
       </div></details>` : ''}
-    <p class="hint">Spent = ${STEPS.filter((x) => x.counts === 'spent' && !x.hidden).map((x) => x.label).join(', ')}. In the pipeline = approved but not ordered yet (${STEPS.filter((x) => x.counts === 'pipeline' && !x.hidden).map((x) => x.label).join(', ')}).</p>
+    <p class="hint">Spent = ${STEPS.filter((x) => x.counts === 'spent' && !x.hidden).map((x) => x.label).join(', ')}. In the pipeline = approved but not ordered yet (${STEPS.filter((x) => x.counts === 'pipeline' && !x.hidden).map((x) => x.label).join(', ')}).${canBudget && organize ? ' Drag ⋮⋮ to reorder; drop onto a category to put it under that one.' : ''}</p>
     ${about(`<p>Purchases added by hand count too; cancelled ones don't. The same budgets warn approvers before a request goes over.${notesOn && s.canEdit ? ' Notes are just for you (and whoever sees Finances).' : ''}
-      ${tree ? ' A category with others under it (↳) counts everything under it; approving checks its budget too. With "Approving over budget needs a written reason" on, sub-budgets also can\'t add up to more than their parent\'s.' : ''}</p>`, 'How budgets are counted', 'finances-budgets')}
+      ${tree ? ' A category with others under it counts everything under it; approving checks its budget too. With "Approving over budget needs a written reason" on, sub-budgets also can\'t add up to more than their parent\'s.' : ''}</p>`, 'How budgets are counted', 'finances-budgets')}
     ${tree ? '<details class="about" data-moves-box><summary>Money moves</summary><div data-moves><p class="muted small">Loading…</p></div></details>' : ''}`;
 
   // Money moves: who moved how much from where to where, and why (058).
@@ -488,10 +599,20 @@ function drawBudget(box, s) {
       await api.setBudgets({ ...budgets, ...next });
       await reloadConfig();
       await rerender();
+      return true;
     } catch (err) {
       showError(err);
+      return false;
     }
   };
+  const focusNew = () => requestAnimationFrame(() => document.querySelector('.budget-new-row [data-new-name]')?.focus());
+  const startAdding = async (under) => {
+    budgetAdding = under;
+    if (under && closed.delete(key(under))) saveClosed(closed);
+    await rerender();
+    focusNew();
+  };
+
   box.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.budget !== undefined) {
@@ -510,64 +631,144 @@ function drawBudget(box, s) {
     }
     if (t.id === 'budget-block') return saveBudgets({ block: t.checked });
   });
-  box.querySelector('#budget-add')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = box.querySelector('#new-category').value.trim();
-    const value = toAmount(box.querySelector('#new-amount').value);
-    if (!name || !value) return showError(new Error('Enter a category and its budget.'));
-    saveBudgets({ amounts: { ...(budgets.amounts || {}), [name]: value } });
+
+  // B1: Enter in the new row adds it and leaves a fresh row for the next one
+  const addOne = async (tr) => {
+    const under = tr.dataset.newUnder;
+    const name = tr.querySelector('[data-new-name]').value.trim();
+    const amount = toAmount(tr.querySelector('[data-new-amount]').value);
+    if (!name) return tr.querySelector('[data-new-name]').focus();
+    if (amount === null) return showError(new Error('The budget has to be a number, like 1200 or $1,200.50.'));
+    if (byName.has(key(name))) return showError(new Error(`There's already a category called "${name}". Use ⋯ → Move under… to put it somewhere else.`));
+    if (under && key(name) === key(under)) return showError(new Error('Pick a different name from the category it goes under.'));
+    if (!under && !amount) return showError(new Error('Give it a budget too: a category shows once it has a budget, a purchase or something under it.'));
+    const next = { order: [...named.map((r) => r.category), name] };   // new ones go last, in the order typed
+    if (amount) next.amounts = { ...(budgets.amounts || {}), [name]: amount };
+    if (under) next.parents = { ...parents, [name]: under };
+    if (await saveBudgets(next)) focusNew();
+  };
+  box.addEventListener('keydown', (e) => {
+    const tr = e.target.closest('.budget-new-row');
+    if (tr && e.key === 'Enter') (e.preventDefault(), addOne(tr));
+    else if (tr && e.key === 'Escape') (e.preventDefault(), (budgetAdding = null), rerender());
+    else if (e.target.matches('.budget-input:not([data-new-amount]), .budget-note-input') && e.key === 'Enter') (e.preventDefault(), e.target.blur());
   });
+
+  // Moving: up / down among its siblings (B8), "put under" (B2), and drag and drop (B3)
+  const moveTo = (name, target, where) => {
+    const next = moveBudgetRow(table.rows, parents, name, target, where);
+    if (!next) return showError(new Error(`"${name}" can't go inside what's under it.`));
+    return saveBudgets(tree ? next : { order: next.order });
+  };
+  const reparent = async (name) => {
+    const below = new Set([key(name)]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const [c, p] of Object.entries(parents)) if (below.has(key(p)) && !below.has(key(c))) (below.add(key(c)), (grew = true));
+    }
+    const options = named.filter((r) => !below.has(key(r.category)));
+    const now = Object.entries(parents).find(([c]) => key(c) === key(name))?.[1] || '';
+    const to = await pickDialog({ title: `Put "${name}" under…`, ok: 'Save',
+      body: `<div class="field"><label for="reparent-to">Category</label><select id="reparent-to" name="to">
+          <option value="">(nothing: a top-level category)</option>${options.map((r) => `<option value="${esc(r.category)}" ${key(r.category) === key(now) ? 'selected' : ''}>${esc(`${'— '.repeat(r.depth)}${r.category}`)}</option>`).join('')}</select></div>
+        <p class="hint">What's under "${esc(name)}" comes along.</p>`,
+      read: (f) => f.elements.to.value });
+    if (to === null) return;
+    const next = Object.fromEntries(Object.entries(parents).filter(([c]) => key(c) !== key(name)));
+    if (to) next[name] = to;
+    return saveBudgets({ parents: next });
+  };
+  const moveMoney = async (from = '') => {
+    const budgeted = named.filter((r) => r.budget);
+    const moved = await pickDialog({ title: 'Move money between categories', ok: 'Move it',
+      body: `<div class="form-grid">
+          <div class="field span-2"><label for="mm-from">From</label><select id="mm-from" name="from" required>${budgeted.map((r) => `<option value="${esc(r.category)}" ${key(r.category) === key(from) ? 'selected' : ''}>${esc(`${'— '.repeat(r.depth)}${r.category}`)} (${esc(fmtMoney(r.budget))})</option>`).join('')}</select></div>
+          <div class="field span-2"><label for="mm-to">To</label><input id="mm-to" name="to" list="fin-move-to" required placeholder="A category, or a new one"><datalist id="fin-move-to">${named.map((r) => `<option value="${esc(r.category)}">`).join('')}</datalist></div>
+          <div class="field span-2"><label for="mm-amount">Amount ($)</label><input id="mm-amount" name="amount" inputmode="decimal" required placeholder="250"></div>
+          <div class="field span-2"><label for="mm-note">Why</label><input id="mm-note" name="note" maxlength="500" placeholder="e.g. BMS needed more cells"></div></div>
+        <p class="hint">Both budgets change, and the move is kept under "Money moves" with who, when and why.</p>`,
+      read: async (f) => {
+        const amount = toAmount(f.elements.amount.value);
+        if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
+        await api.moveBudget(f.elements.from.value, f.elements.to.value.trim(), Number(amount), f.elements.note.value.trim());
+        return `Moved ${fmtMoney(Number(amount))} from ${f.elements.from.value} to ${f.elements.to.value.trim()}.`;
+      } });
+    if (!moved) return;
+    setFlash(moved);
+    await reloadConfig();
+    return rerender();
+  };
+  // B9: several at once, "Name, amount" per line
+  const addSeveral = async () => {
+    const done = await pickDialog({ title: 'Add several categories', ok: 'Add them',
+      body: `<div class="field"><label for="several-under">Under</label><select id="several-under" name="under">
+          <option value="">(nothing: top-level categories)</option>${named.map((r) => `<option value="${esc(r.category)}">${esc(`${'— '.repeat(r.depth)}${r.category}`)}</option>`).join('')}</select></div>
+        <div class="field"><label for="several-lines">One per line: name, budget</label><textarea id="several-lines" name="lines" rows="8" required placeholder="Cells, 1200&#10;Busbars, 250&#10;Fuses $40"></textarea>
+          <p class="hint">Pasting from a spreadsheet works too (a name column and an amount column). Sub-categories can leave the budget out.</p></div>`,
+      read: async (f) => {
+        const under = f.elements.under.value;
+        const list = parseBudgetLines(f.elements.lines.value);
+        if (!list.length) throw new Error('Type at least one name.');
+        const clash = list.filter((x) => byName.has(key(x.name)) || key(x.name) === key(under)).map((x) => x.name);
+        if (clash.length) throw new Error(`These are already categories: ${clash.join(', ')}.`);
+        const noBudget = under ? [] : list.filter((x) => !x.amount).map((x) => x.name);
+        if (noBudget.length) throw new Error(`Top-level categories need a budget: ${noBudget.join(', ')}.`);
+        const amounts = { ...(budgets.amounts || {}) };
+        const nextParents = { ...parents };
+        for (const x of list) {
+          if (x.amount) amounts[x.name] = x.amount;
+          if (under) nextParents[x.name] = under;
+        }
+        const order = [...named.map((r) => r.category), ...list.map((x) => x.name)];   // in the order pasted
+        await api.setBudgets({ ...budgets, amounts, order, ...(tree ? { parents: nextParents } : {}) });
+        return { under, text: `Added ${list.length} categor${list.length === 1 ? 'y' : 'ies'}${under ? ` under ${under}` : ''}.` };
+      } });
+    if (!done) return;
+    setFlash(done.text);
+    if (done.under && closed.delete(key(done.under))) saveClosed(closed);
+    await reloadConfig();
+    return rerender();
+  };
+
   box.addEventListener('click', async (e) => {
-    // 058: sub-categories, "put under", money moves, starting from the CE divisions
-    const sub = e.target.closest('[data-add-sub]');
-    if (sub) {
-      const name = await askText({ title: `A category under ${sub.dataset.addSub}`, label: 'Name', placeholder: 'e.g. Cells', ok: 'Add',
-        hint: 'Give it a budget next. What\'s spent in it also counts toward the category it\'s under.' });
-      if (!name?.trim()) return;
-      if (key(name) === key(sub.dataset.addSub)) return showError(new Error('Pick a different name from the category it goes under.'));
-      return saveBudgets({ parents: { ...parents, [name.trim()]: sub.dataset.addSub } });
-    }
-    const rep = e.target.closest('[data-reparent]');
-    if (rep) {
-      const name = rep.dataset.reparent;
-      const below = new Set([key(name)]);
-      for (let grew = true; grew;) {
-        grew = false;
-        for (const [c, p] of Object.entries(parents)) if (below.has(key(p)) && !below.has(key(c))) (below.add(key(c)), (grew = true));
-      }
-      const options = named.filter((r) => !below.has(key(r.category)));
-      const now = Object.entries(parents).find(([c]) => key(c) === key(name))?.[1] || '';
-      const to = await pickDialog({ title: `Put "${name}" under…`, ok: 'Save',
-        body: `<div class="field"><label for="reparent-to">Category</label><select id="reparent-to" name="to">
-            <option value="">(nothing: a top-level category)</option>${options.map((r) => `<option value="${esc(r.category)}" ${key(r.category) === key(now) ? 'selected' : ''}>${esc(`${'— '.repeat(r.depth)}${r.category}`)}</option>`).join('')}</select></div>
-          <p class="hint">What's under "${esc(name)}" comes along.</p>`,
-        read: (f) => f.elements.to.value });
-      if (to === null) return;
-      const next = Object.fromEntries(Object.entries(parents).filter(([c]) => key(c) !== key(name)));
-      if (to) next[name] = to;
-      return saveBudgets({ parents: next });
-    }
-    if (e.target.closest('[data-move-money]')) {
-      const budgeted = named.filter((r) => r.budget);
-      const moved = await pickDialog({ title: 'Move money between categories', ok: 'Move it',
-        body: `<div class="form-grid">
-            <div class="field span-2"><label for="mm-from">From</label><select id="mm-from" name="from" required>${budgeted.map((r) => `<option value="${esc(r.category)}">${esc(`${'— '.repeat(r.depth)}${r.category}`)} (${esc(fmtMoney(r.budget))})</option>`).join('')}</select></div>
-            <div class="field span-2"><label for="mm-to">To</label><input id="mm-to" name="to" list="fin-move-to" required placeholder="A category, or a new one"><datalist id="fin-move-to">${named.map((r) => `<option value="${esc(r.category)}">`).join('')}</datalist></div>
-            <div class="field span-2"><label for="mm-amount">Amount ($)</label><input id="mm-amount" name="amount" inputmode="decimal" required placeholder="250"></div>
-            <div class="field span-2"><label for="mm-note">Why</label><input id="mm-note" name="note" maxlength="500" placeholder="e.g. BMS needed more cells"></div></div>
-          <p class="hint">Both budgets change, and the move is kept under "Money moves" with who, when and why.</p>`,
-        read: async (f) => {
-          const amount = toAmount(f.elements.amount.value);
-          if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
-          await api.moveBudget(f.elements.from.value, f.elements.to.value.trim(), Number(amount), f.elements.note.value.trim());
-          return `Moved ${fmtMoney(Number(amount))} from ${f.elements.from.value} to ${f.elements.to.value.trim()}.`;
-        } });
-      if (!moved) return;
-      setFlash(moved);
-      await reloadConfig();
+    const t = e.target;
+    const fold = t.closest('[data-toggle]');
+    if (fold) {
+      const k = key(fold.dataset.toggle);
+      if (!closed.delete(k)) closed.add(k);
+      saveClosed(closed);
       return rerender();
     }
-    if (e.target.closest('[data-from-org]')) {
+    const all = t.closest('[data-fold]');
+    if (all) {
+      closed.clear();
+      if (all.dataset.fold === 'all') table.rows.filter((r) => r.children).forEach((r) => closed.add(key(r.category)));
+      saveClosed(closed);
+      return rerender();
+    }
+    if (t.closest('[data-add-top]')) return startAdding('');
+    const under = t.closest('[data-add-under]');
+    if (under) return startAdding(under.dataset.addUnder);
+    if (t.closest('[data-add-done]')) return ((budgetAdding = null), rerender());
+    if (t.closest('[data-add-several]')) return addSeveral();
+    if (t.closest('[data-move-money]')) return moveMoney();
+    const more = t.closest('[data-row-menu]');
+    if (more) {
+      const name = more.dataset.rowMenu;
+      const r = byName.get(key(name));
+      const up = organize && budgetSibling(table.rows, name, -1);
+      const down = organize && budgetSibling(table.rows, name, 1);
+      return rowMenu(more, [
+        tree && { label: 'Add a sub-category', run: () => startAdding(name) },
+        organize && { label: 'Rename, or combine with another…', run: () => moveCategory(name, 'rename', s) },
+        tree && { label: 'Move under…', run: () => reparent(name) },
+        up && { label: `Move up (above ${up})`, run: () => moveTo(name, up, 'before') },
+        down && { label: `Move down (below ${down})`, run: () => moveTo(name, down, 'after') },
+        tree && r?.budget && { label: 'Move money from here…', run: () => moveMoney(name) },
+        { label: 'Delete…', danger: true, run: () => moveCategory(name, 'delete', s) },
+      ].filter(Boolean));
+    }
+    if (t.closest('[data-from-org]')) {
       try {
         const { divisions, subsystems } = await api.orgTree();
         if (!divisions.length) return showError(new Error('There are no CE divisions yet. Add them in Admin → CE divisions & subsystems.'));
@@ -592,25 +793,54 @@ function drawBudget(box, s) {
         return showError(err);
       }
     }
-    const del = e.target.closest('[data-delete-category]');
-    if (del) return moveCategory(del.dataset.deleteCategory, 'delete', s);
-    const ren = e.target.closest('[data-rename-category]');
-    if (ren) return moveCategory(ren.dataset.renameCategory, 'rename', s);
-    const mv = e.target.closest('[data-move-category]');
-    if (mv) {
-      const names = named.map((r) => r.category);
-      const i = Number(mv.dataset.moveCategory);
-      const j = i + Number(mv.dataset.dir);
-      if (j < 0 || j >= names.length) return;
-      [names[i], names[j]] = [names[j], names[i]];
-      return saveBudgets({ order: names });
-    }
-    const a = e.target.closest('[data-category]');
+    const a = t.closest('[data-category]');
     if (!a) return;
     e.preventDefault();
     view.tab = 'purchases';
     view.category = a.dataset.category === '(no category)' ? '' : a.dataset.category;
     rerender();
+  });
+
+  // B3: drag ⋮⋮ onto a row: its top or bottom edge puts it before / after, the middle puts it under that row
+  let dragging = null;
+  const clearDrop = () => box.querySelectorAll('.drop-before, .drop-after, .drop-into, .drop-no').forEach((x) => x.classList.remove('drop-before', 'drop-after', 'drop-into', 'drop-no'));
+  const zone = (tr, e) => {
+    const r = tr.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    return !tree ? (y < 0.5 ? 'before' : 'after') : y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'into';
+  };
+  box.addEventListener('dragstart', (e) => {
+    const g = e.target.closest?.('[data-drag]');
+    if (!g) return;
+    dragging = g.dataset.drag;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragging);
+    const tr = g.closest('tr');
+    e.dataTransfer.setDragImage(tr, 16, tr.offsetHeight / 2);
+    tr.classList.add('is-dragging');
+  });
+  box.addEventListener('dragover', (e) => {
+    const tr = e.target.closest('tr[data-row]');
+    if (!dragging || !tr || tr.dataset.row === '(no category)') return;
+    e.preventDefault();
+    clearDrop();
+    const ok = tr.dataset.row !== dragging && moveBudgetRow(table.rows, parents, dragging, tr.dataset.row, zone(tr, e));
+    tr.classList.add(ok ? `drop-${zone(tr, e)}` : 'drop-no');
+    e.dataTransfer.dropEffect = ok ? 'move' : 'none';
+  });
+  box.addEventListener('dragleave', (e) => !box.contains(e.relatedTarget) && clearDrop());
+  box.addEventListener('drop', (e) => {
+    const tr = e.target.closest('tr[data-row]');
+    const name = dragging;
+    clearDrop();
+    if (!name || !tr || tr.dataset.row === name) return;
+    e.preventDefault();
+    moveTo(name, tr.dataset.row, zone(tr, e));
+  });
+  box.addEventListener('dragend', () => {
+    dragging = null;
+    clearDrop();
+    box.querySelectorAll('.is-dragging').forEach((x) => x.classList.remove('is-dragging'));
   });
 }
 
@@ -618,45 +848,112 @@ function drawBudget(box, s) {
 
 const FUND_KINDS = ['University allocation', 'Donations', 'Department', 'Sponsorship', 'Grant', 'Fundraiser', 'Other'];
 
+/** F2: where a source stands, worked out from its amounts. */
+function fundStatus(expected, received) {
+  const e = Number(expected) || 0;
+  const r = Number(received) || 0;
+  if (!e && !r) return null;
+  if (r >= e && r > 0) return { key: 'received', label: 'Received' };
+  if (r > 0) return { key: 'partly', label: 'Partly in' };
+  return { key: 'expected', label: 'Expected' };
+}
+
 function drawFunding(box, s) {
-  const { funds, funding, sponsorsIn, table, canEdit, seasonInfo, season, rerender, showError } = s;
-  const gap = funding.expected - table.total.budget;
-  const cell = (f, key, attrs = '') => (canEdit ? `<input data-fund="${esc(f.id)}" data-k="${key}" value="${esc(key === 'expected' || key === 'received' ? (f[key] === null ? '' : Number(f[key]).toFixed(2)) : f[key] || '')}" ${attrs}>` : esc(key === 'expected' || key === 'received' ? money(f[key]) : f[key] || ''));
-  box.innerHTML = `
-    <div class="table-wrap">
-      <table class="table stack-mobile funds-table">
-        <thead><tr><th>Source</th><th>Type</th><th class="num">Expected</th><th class="num">Received</th><th>Notes</th><th></th></tr></thead>
-        <tbody>${funds
-          .map(
-            (f) => `<tr>
-              <td class="cell-primary" data-label="">${cell(f, 'name', 'aria-label="Source"')}</td>
-              <td data-label="Type">${cell(f, 'kind', 'list="fund-kinds" aria-label="Type"')}</td>
-              <td class="num" data-label="Expected">${cell(f, 'expected', 'inputmode="decimal" placeholder="$" aria-label="Expected"')}</td>
-              <td class="num" data-label="Received">${cell(f, 'received', 'inputmode="decimal" placeholder="$" aria-label="Received"')}</td>
-              <td data-label="Notes">${cell(f, 'notes', 'aria-label="Notes"')}</td>
-              <td data-label="">${canEdit ? `<button type="button" class="icon-btn" data-delete-fund="${esc(f.id)}" aria-label="Delete source">&times;</button>` : ''}</td>
-            </tr>`
-          )
-          .join('')}
-          ${sponsorsIn ? `<tr class="is-auto"><td class="cell-primary" data-label=""><a href="#/sponsors">Sponsors board</a> <span class="muted small">(cards received this season)</span></td><td data-label="Type">Sponsorship</td>
-            <td class="num" data-label="Expected">${fmtMoney(sponsorsIn)}</td><td class="num" data-label="Received">${fmtMoney(sponsorsIn)}</td><td data-label="Notes" class="muted small">Adds itself up</td><td></td></tr>` : ''}
-          ${!funds.length && !sponsorsIn ? '<tr><td colspan="6" class="muted sheet-empty">No funding sources yet, e.g. the university allocation, donations, or money from ECE.</td></tr>' : ''}
-        </tbody>
-        <tfoot><tr><td><strong>Total</strong></td><td></td><td class="num"><strong>${fmtMoney(funding.expected)}</strong></td><td class="num"><strong>${fmtMoney(funding.received)}</strong></td><td></td><td></td></tr></tfoot>
-      </table>
-    </div>
-    ${canEdit ? '<button type="button" class="btn btn-sm" id="fund-add">+ Add a source</button>' : ''}
-    <datalist id="fund-kinds">${FUND_KINDS.map((k) => `<option value="${esc(k)}">`).join('')}</datalist>
-    <div class="fund-compare card">
-      <div><span class="muted small">Expected funds</span><strong>${fmtMoney(funding.expected)}</strong></div>
-      <div><span class="muted small">Total budget</span><strong>${fmtMoney(table.total.budget)}</strong></div>
-      ${table.total.budget
-        ? `<div class="${gap < 0 ? 'is-bad' : ''}"><span class="muted small">${gap < 0 ? 'Short by' : 'To spare'}</span><strong>${fmtMoney(Math.abs(gap))}</strong></div>`
-        : '<div><span class="muted small">To spare</span><strong>—</strong></div>'}
-      <div><span class="muted small">Rainy-day fund</span>${canEdit
-        ? `<input id="rainy-day" inputmode="decimal" value="${seasonInfo.rainy_day === null ? '' : Number(seasonInfo.rainy_day).toFixed(2)}" placeholder="$" aria-label="Rainy-day fund balance">`
+  const { funds, funding, sponsors, table, canEdit, seasonInfo, season, rerender, showError } = s;
+  const n = (v) => (v === null || v === undefined || v === '' ? 0 : Number(v));
+  const hasDates = Number(s.config.schemaVersion) >= 85;   // dates per source (085)
+  const cols = hasDates ? 10 : 8;
+  const cell = (f, k, attrs = '') => {
+    const amount = k === 'expected' || k === 'received';
+    if (!canEdit) return amount ? esc(money(f[k])) : k.endsWith('_on') ? esc(f[k] ? fmtDate(f[k]) : '') : esc(f[k] || '');
+    const value = amount ? (f[k] === null ? '' : fmtMoney(Number(f[k]))) : f[k] || '';
+    return `<input data-fund="${esc(f.id)}" data-k="${k}" value="${esc(value)}" ${attrs}>`;
+  };
+  // F1 / F2: how much of it is in, as a bar and a word
+  const progress = (e, r) => {
+    const st = fundStatus(e, r);
+    return `<div class="fund-progress">${e > 0 ? `<span class="fund-bar" title="${Math.round((r / e) * 100)}% received"><span style="width:${Math.min(100, (r / e) * 100)}%"></span></span>` : ''}
+      ${st ? `<span class="fund-status is-${st.key}">${st.label}</span>` : ''}</div>`;
+  };
+  const outstanding = (e, r) => (e > r ? fmtMoney(e - r) : '<span class="muted">—</span>');
+  const sourceRow = (f) => `<tr data-fund-row="${esc(f.id)}">
+      <td class="cell-primary" data-label="">${cell(f, 'name', 'aria-label="Source" maxlength="120"')}</td>
+      <td data-label="Type">${cell(f, 'kind', 'list="fund-kinds" aria-label="Type" placeholder="Type"')}</td>
+      <td class="num" data-label="Expected">${cell(f, 'expected', 'inputmode="decimal" placeholder="$" aria-label="Expected"')}</td>
+      <td class="num" data-label="Received">${cell(f, 'received', 'inputmode="decimal" placeholder="$" aria-label="Received"')}</td>
+      <td class="num" data-label="Outstanding">${outstanding(n(f.expected), n(f.received))}</td>
+      <td data-label="Progress">${progress(n(f.expected), n(f.received))}</td>
+      ${hasDates ? `<td data-label="Expected by">${cell(f, 'expected_on', 'type="date" class="date-quiet" required aria-label="Expected by"')}</td>
+      <td data-label="Received on">${cell(f, 'received_on', 'type="date" class="date-quiet" required aria-label="Received on"')}</td>` : ''}
+      <td data-label="Notes">${cell(f, 'notes', 'aria-label="Notes" placeholder="Add a note"')}</td>
+      <td data-label="">${canEdit ? `<button type="button" class="icon-btn" data-delete-fund="${esc(f.id)}" title="Delete" aria-label="Delete ${esc(f.name)}">&times;</button>` : ''}</td>
+    </tr>`;
+  const sponsorsShown = sponsors.received || sponsors.pledged;
+  const sponsorRow = () => `<tr class="is-auto">
+      <td class="cell-primary" data-label=""><a href="#/sponsors">Sponsors board</a></td><td data-label="Type">Sponsorship</td>
+      <td class="num" data-label="Expected">${fmtMoney(sponsors.received + sponsors.pledged)}</td><td class="num" data-label="Received">${fmtMoney(sponsors.received)}</td>
+      <td class="num" data-label="Outstanding">${outstanding(sponsors.received + sponsors.pledged, sponsors.received)}</td>
+      <td data-label="Progress">${progress(sponsors.received + sponsors.pledged, sponsors.received)}</td>
+      ${hasDates ? '<td></td><td></td>' : ''}
+      <td data-label="Notes" class="muted small">Adds itself up from this season's cards: ${fmtMoney(sponsors.received)} received${sponsors.pledged ? `, ${fmtMoney(sponsors.pledged)} committed` : ''}</td><td></td></tr>`;
+
+  // F4: grouped by type, with subtotals (when there's more than one type)
+  const kindOf = (f) => String(f.kind || '').trim();
+  const kinds = [...new Set([...funds.map(kindOf), ...(sponsorsShown ? ['Sponsorship'] : [])])];
+  const rank = (k) => (k === '' ? 1e6 : FUND_KINDS.indexOf(k) >= 0 ? FUND_KINDS.indexOf(k) : 100);
+  kinds.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const grouped = kinds.length > 1;
+  const groupHead = (k, list, auto) => {
+    const e = list.reduce((x, f) => x + n(f.expected), 0) + (auto ? sponsors.received + sponsors.pledged : 0);
+    const r = list.reduce((x, f) => x + n(f.received), 0) + (auto ? sponsors.received : 0);
+    return `<tr class="fund-group"><th scope="rowgroup" colspan="2">${esc(k || 'No type')}</th><td class="num" data-label="Expected">${fmtMoney(e)}</td>
+      <td class="num" data-label="Received">${fmtMoney(r)}</td><td class="num" data-label="Outstanding">${outstanding(e, r)}</td><td colspan="${cols - 5}"></td></tr>`;
+  };
+  const rows = grouped
+    ? kinds.map((k) => {
+      const list = funds.filter((f) => kindOf(f) === k);
+      const auto = k === 'Sponsorship' && sponsorsShown;
+      return groupHead(k, list, auto) + list.map(sourceRow).join('') + (auto ? sponsorRow() : '');
+    }).join('')
+    : funds.map(sourceRow).join('') + (sponsorsShown ? sponsorRow() : '');
+  // F3: type a new source straight into the last row
+  const newRow = canEdit ? `<tr class="fund-new">
+      <td class="cell-primary" data-label=""><input data-new-fund="name" maxlength="120" placeholder="+ Add a source, e.g. ECE department" aria-label="New source"></td>
+      <td data-label="Type"><input data-new-fund="kind" list="fund-kinds" placeholder="Type" aria-label="Its type"></td>
+      <td class="num" data-label="Expected"><input data-new-fund="expected" inputmode="decimal" placeholder="$" aria-label="Expected"></td>
+      <td colspan="${cols - 3}" class="muted small" data-label="">Enter adds it</td></tr>` : '';
+
+  // F5: does the money expected cover the budget?
+  const budget = table.total.budget;
+  const gap = funding.expected - budget;
+  const pct = (v) => Math.max(0, Math.min(100, (v / budget) * 100));
+  const cover = `<div class="fund-cover card">
+      <div class="fund-cover-main">
+        <p>${budget
+          ? `Expected funds cover <strong>${Math.round((funding.expected / budget) * 100)}%</strong> of the ${fmtMoney(budget)} budget · ${gap < 0
+            ? `<strong class="is-bad">short ${fmtMoney(-gap)}</strong>` : `<strong>${fmtMoney(gap)}</strong> to spare`}`
+          : `${fmtMoney(funding.expected)} expected. Set budgets on the Budget tab to see whether it covers them.`}
+          <span class="muted small">· ${fmtMoney(funding.received)} received so far</span></p>
+        ${budget ? `<span class="fund-cover-bar" title="Dark: received · light: expected, not in yet"><span class="is-in" style="width:${pct(funding.received)}%"></span><span class="is-due" style="width:${Math.max(0, pct(funding.expected) - pct(funding.received))}%"></span></span>` : ''}
+      </div>
+      <div class="fund-rainy"><label class="muted small" for="rainy-day">Rainy-day fund</label>${canEdit
+        ? `<input id="rainy-day" inputmode="decimal" value="${seasonInfo.rainy_day === null ? '' : esc(fmtMoney(Number(seasonInfo.rainy_day)))}" placeholder="$" aria-label="Rainy-day fund balance">`
         : `<strong>${money(seasonInfo.rainy_day) || '—'}</strong>`}</div>
     </div>`;
+
+  box.innerHTML = `${cover}
+    <div class="table-wrap">
+      <table class="table stack-mobile funds-table">
+        <thead><tr><th>Source</th><th>Type</th><th class="num">Expected</th><th class="num">Received</th><th class="num">Outstanding</th><th>Progress</th>${hasDates ? '<th>Expected by</th><th>Received on</th>' : ''}<th>Notes</th><th><span class="sr-only">Delete</span></th></tr></thead>
+        <tbody>${rows}
+          ${!funds.length && !sponsorsShown ? `<tr><td colspan="${cols}" class="muted sheet-empty">No funding sources yet, e.g. the university allocation, donations, or money from ECE.</td></tr>` : ''}
+          ${newRow}
+        </tbody>
+        <tfoot><tr><td><strong>Total</strong></td><td></td><td class="num"><strong>${fmtMoney(funding.expected)}</strong></td><td class="num"><strong>${fmtMoney(funding.received)}</strong></td>
+          <td class="num"><strong>${funding.expected > funding.received ? fmtMoney(funding.expected - funding.received) : '—'}</strong></td><td colspan="${cols - 5}"></td></tr></tfoot>
+      </table>
+    </div>
+    <datalist id="fund-kinds">${FUND_KINDS.map((k) => `<option value="${esc(k)}">`).join('')}</datalist>`;
 
   box.addEventListener('change', async (e) => {
     const t = e.target;
@@ -668,7 +965,7 @@ function drawFunding(box, s) {
           if (value === null) return showError(new Error(`"${t.value}" isn't a number.`));
         }
         await api.saveFund(t.dataset.fund, { [t.dataset.k]: value });
-        if (['expected', 'received'].includes(t.dataset.k)) await rerender();
+        if (['expected', 'received', 'kind'].includes(t.dataset.k)) await rerender();
       } else if (t.id === 'rainy-day') {
         const value = toAmount(t.value);
         if (value === null) return showError(new Error(`"${t.value}" isn't a number.`));
@@ -679,22 +976,34 @@ function drawFunding(box, s) {
       showError(err);
     }
   });
+  box.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.target.matches('[data-fund]:not([type="date"]), #rainy-day')) return (e.preventDefault(), e.target.blur());
+    const tr = e.target.closest('.fund-new');
+    if (!tr) return;
+    e.preventDefault();
+    const get = (k) => tr.querySelector(`[data-new-fund="${k}"]`).value.trim();
+    if (!get('name')) return tr.querySelector('[data-new-fund="name"]').focus();
+    const expected = toAmount(get('expected'));
+    if (expected === null) return showError(new Error(`"${get('expected')}" isn't a number.`));
+    try {
+      await api.saveFund(null, { season, name: get('name'), kind: get('kind'), ...(expected ? { expected } : {}) });
+      await rerender();
+      requestAnimationFrame(() => document.querySelector('.fund-new [data-new-fund="name"]')?.focus());
+    } catch (err) {
+      showError(err);
+    }
+  });
   box.addEventListener('click', async (e) => {
-    const btn = e.target.closest('button');
+    const btn = e.target.closest('[data-delete-fund]');
     if (!btn) return;
     try {
-      if (btn.id === 'fund-add') {
-        await api.saveFund(null, { season, name: 'New source' });
-        await rerender();
-        [...document.querySelectorAll('.funds-table [data-k="name"]')].pop()?.select();
-      } else if (btn.dataset.deleteFund) {
-        const id = btn.dataset.deleteFund;
-        await api.deleteFund(id);
-        await rerender();
-        toast('Deleted the funding source.', 'ok', {
-          undo: () => api.undoDelete('fund', id).then(rerender).catch((err) => toast(err.message, 'bad')),
-        });
-      }
+      const id = btn.dataset.deleteFund;
+      await api.deleteFund(id);
+      await rerender();
+      toast('Deleted the funding source.', 'ok', {
+        undo: () => api.undoDelete('fund', id).then(rerender).catch((err) => toast(err.message, 'bad')),
+      });
     } catch (err) {
       showError(err);
     }
@@ -723,7 +1032,7 @@ function drawNotes(box, s) {
 
 const FILLS = { gray: 'FFEEF1F4', pink: 'FFFFAAA4', lightgreen: 'FFC6E0B4', green: 'FF00B050', teal: 'FFB3E2E8', red: 'FFFF8A80', blue: 'FFC9DAFC', amber: 'FFF7DF9F', orange: 'FFFBCFB3', purple: 'FFD6CAFB' };
 
-async function download({ season, lines, table, funds, funding, sponsorsIn, seasonInfo }) {
+async function download({ season, lines, table, funds, funding, sponsors, seasonInfo }) {
   const ExcelJS = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const head = (ws) => {
@@ -765,9 +1074,14 @@ async function download({ season, lines, table, funds, funding, sponsorsIn, seas
 
   const wsF = wb.addWorksheet('Funding');
   wsF.columns = [{ header: 'Source', key: 'n', width: 28 }, { header: 'Type', key: 'k', width: 20 }, { header: 'Expected', key: 'e', width: 14 },
-    { header: 'Received', key: 'r', width: 14 }, { header: 'Notes', key: 'x', width: 40 }];
-  for (const f of funds) wsF.addRow({ n: f.name, k: f.kind, e: f.expected === null ? null : Number(f.expected), r: f.received === null ? null : Number(f.received), x: f.notes });
-  if (sponsorsIn) wsF.addRow({ n: 'Sponsors board', k: 'Sponsorship', e: sponsorsIn, r: sponsorsIn });
+    { header: 'Received', key: 'r', width: 14 }, { header: 'Expected by', key: 'eo', width: 13 }, { header: 'Received on', key: 'ro', width: 13 }, { header: 'Notes', key: 'x', width: 40 }];
+  for (const f of funds) {
+    wsF.addRow({ n: f.name, k: f.kind, e: f.expected === null ? null : Number(f.expected), r: f.received === null ? null : Number(f.received),
+      eo: f.expected_on || null, ro: f.received_on || null, x: f.notes });
+  }
+  if (sponsors.received || sponsors.pledged) {
+    wsF.addRow({ n: 'Sponsors board', k: 'Sponsorship', e: sponsors.received + sponsors.pledged, r: sponsors.received, x: sponsors.pledged ? `${fmtMoney(sponsors.pledged)} committed, not received yet` : '' });
+  }
   wsF.addRow({ n: 'Total', e: funding.expected, r: funding.received }).font = { bold: true };
   if (seasonInfo.rainy_day !== null) wsF.addRow({ n: 'Rainy-day fund', e: Number(seasonInfo.rainy_day) });
   ['e', 'r'].forEach((k) => (wsF.getColumn(k).numFmt = money));

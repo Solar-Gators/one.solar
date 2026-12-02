@@ -3,7 +3,7 @@
  * table, funding totals, and reading the old Financials spreadsheet.   node tests/ledger.test.mjs
  */
 import assert from 'node:assert/strict';
-import { ledgerLines, budgetTable, fundingTotals, readFinancialsSheet, setLedgerSettings, STEPS, stepOf } from '../orders/js/ledger.js';
+import { ledgerLines, budgetTable, fundingTotals, readFinancialsSheet, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
 import { isSelfApproved, selfApprovedTag } from '../orders/js/ui.js';
 
 let passed = 0;
@@ -80,6 +80,7 @@ test('budget table: spent, in the pipeline, left; cancelled lines and other seas
 
 test('funding totals include what the Sponsors board brought in', () => {
   assert.deepEqual(fundingTotals([{ expected: '31000', received: '31000' }, { expected: '8000', received: '' }], 2500), { expected: 41500, received: 33500 });
+  assert.deepEqual(fundingTotals([{ expected: '1000', received: '' }], 2500, 4000), { expected: 7500, received: 2500 });   // committed sponsors: expected, not received
 });
 
 test("reading the old Financials sheet: ledger with status colors, budgets, rainy day, notes", () => {
@@ -159,6 +160,28 @@ test('budget tree (058): sub-categories roll up, allocations compare with the pa
   assert.deepEqual(budgetTable(lines, { Aero: '40' }).rows.map((r) => [r.category, r.depth]), [['Aero', 0], ['Cells', 0], ['bms', 0], ['Electrical', 0]]);
   // a loop is cut instead of looping
   assert.equal(budgetTable([], {}, [], { A: 'B', B: 'A' }).rows.length, 2);
+});
+
+test('moving categories: before / after / into, with what is under them; never into itself', () => {
+  const amounts = { Motor: '7000', Electrical: '2600', Extraneous: '11300', Trailer: '1900', Redesign: '500', Competition: '14000' };
+  const parents = { Trailer: 'Extraneous', Redesign: 'Extraneous' };
+  const { rows } = budgetTable([], amounts, ['Motor', 'Electrical', 'Extraneous', 'Trailer', 'Redesign', 'Competition'], parents);
+  const names = (r) => budgetTable([], amounts, r.order, r.parents).rows.map((x) => `${'-'.repeat(x.depth)}${x.category}`);
+  assert.deepEqual(names(moveBudgetRow(rows, parents, 'Extraneous', 'Motor', 'before')), ['Extraneous', '-Trailer', '-Redesign', 'Motor', 'Electrical', 'Competition']);
+  assert.deepEqual(names(moveBudgetRow(rows, parents, 'Competition', 'Extraneous', 'into')), ['Motor', 'Electrical', 'Extraneous', '-Trailer', '-Redesign', '-Competition']);
+  assert.deepEqual(names(moveBudgetRow(rows, parents, 'Trailer', 'Motor', 'after')), ['Motor', 'Trailer', 'Electrical', 'Extraneous', '-Redesign', 'Competition']);
+  assert.equal(moveBudgetRow(rows, parents, 'Extraneous', 'Trailer', 'into'), null);
+  // up / down only among siblings
+  assert.equal(budgetSibling(rows, 'Trailer', -1), null);
+  assert.equal(budgetSibling(rows, 'Trailer', 1), 'Redesign');
+  assert.equal(budgetSibling(rows, 'Redesign', 1), null);
+  assert.equal(budgetSibling(rows, 'Competition', -1), 'Extraneous');
+});
+
+test('pasting several categories: "Name, amount" lines', () => {
+  assert.deepEqual(parseBudgetLines('Cells, 1200\nBusbars; $1,250.5\nWiring\t300\nFuses $40\n\nPhase 2\n'), [
+    { name: 'Cells', amount: '1200.00' }, { name: 'Busbars', amount: '1250.50' }, { name: 'Wiring', amount: '300.00' },
+    { name: 'Fuses', amount: '40.00' }, { name: 'Phase 2', amount: '' }]);
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
