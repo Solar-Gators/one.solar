@@ -22,6 +22,7 @@ import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { relatedPanel, requestRelated } from '../related.js';
+import { watchPanel } from '../watch.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
 let layout = null; // set on each render from the `layout` settings
@@ -745,31 +746,6 @@ function ownerCard(r, people, names) {
   </section>`;
 }
 
-/**
- * Watchers: people following this request. They get an email / Teams message when
- * its status changes. Anyone can watch; the requester and leads can add others.
- */
-function watchersCard(r, watchers, people, names) {
-  const me = auth.user.id;
-  const canManage = r.created_by === me || isLead();
-  const others = [...people]
-    .filter((p) => !watchers.includes(p.id))
-    .sort((a, b) => (a.full_name || a.email).localeCompare(b.full_name || b.email));
-  return `<section class="card watchers-card">
-    <div class="card-head"><h2>Watchers</h2>
-      <button type="button" class="btn btn-sm" id="watch-toggle">${watchers.includes(me) ? 'Stop watching' : 'Watch'}</button></div>
-    <p class="muted small">Get an email / Teams message when this request changes status.</p>
-    <ul class="watcher-list">${watchers
-      .map((id) => `<li><span class="avatar">${esc((names[id] || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase())}</span>${esc(names[id] || 'Someone')}${
-        canManage || id === me ? ` <button type="button" class="icon-btn" data-unwatch="${esc(id)}" aria-label="Remove ${esc(names[id] || 'watcher')}">&times;</button>` : ''}</li>`)
-      .join('') || '<li class="muted small">Nobody yet.</li>'}</ul>
-    ${canManage && others.length ? `<select id="add-watcher" aria-label="Add a watcher"><option value="">+ Add a watcher…</option>${others
-      .map((p) => `<option value="${esc(p.id)}">${esc(p.full_name || p.email)}</option>`)
-      .join('')}</select>` : ''}
-    <div id="watch-errors"></div>
-  </section>`;
-}
-
 export async function renderRequestDetail(el, { config, params, rerender }) {
   let r;
   try {
@@ -788,14 +764,13 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   wholeOrderShipping = shippingPerRequest(config);
   // People (approvers' names, whose request it is) and the budget, for the side panel.
   const showWatchers = r.status !== STATUS.DRAFT;
-  const [people, summary, watchers, purchase] = await Promise.all([
+  const [people, summary, purchase] = await Promise.all([
     isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
     isLead() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
       ? Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases().catch(() => [])])
           .then(([rows, purchases]) => budgetSummary(config, rows, purchases || []))
           .catch(() => [])
       : [],
-    showWatchers ? api.listRequestWatchers(r.id) : null, // null: before migration 016
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? api.getRequestPurchase(r.id) : null,
   ]);
   const budget = budgetFor(config, r, summary);
@@ -833,7 +808,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       <aside class="os-record-side" aria-label="Details">
         ${actionPanel(r, config, { names, budget, purchase })}
         <section class="os-record-props" aria-label="Properties"><h2 class="os-label">Properties</h2>${propsList(r, config)}</section>
-        ${showWatchers && watchers ? watchersCard(r, watchers, people, names) : ''}
+        ${showWatchers ? '<div id="watch-panel"></div>' : ''}
         <div class="os-related" id="related">
           <div id="inventory-panel"></div>
           <div id="projects-panel"></div>
@@ -899,21 +874,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     hint: 'Attach a quote, receipt or spec sheet',
   }).catch(() => {});
 
-  // ---- Watchers ----
-  const watch = async (userId, on) => {
-    try {
-      await api.setRequestWatch(r.id, userId, on);
-      await rerender();
-    } catch (err) {
-      el.querySelector('#watch-errors').innerHTML = errorBox(err);
-    }
-  };
-  el.querySelector('#watch-toggle')?.addEventListener('click', () => watch(auth.user.id, !watchers.includes(auth.user.id)));
-  el.querySelector('.watchers-card')?.addEventListener('click', (e) => {
-    const id = e.target.closest('[data-unwatch]')?.dataset.unwatch;
-    if (id) watch(id, false);
-  });
-  el.querySelector('#add-watcher')?.addEventListener('change', (e) => e.target.value && watch(e.target.value, true));
+  // ---- Watching (the shared panel, 081) ----
+  if (showWatchers) watchPanel(el.querySelector('#watch-panel'), { kind: 'request', id: r.id, hint: 'Get an email / Teams message when this request changes status' });
 
   el.querySelector('#owner-save')?.addEventListener('click', async (e) => {
     e.target.disabled = true;

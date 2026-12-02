@@ -1123,3 +1123,12 @@ a.os-person:hover > span:last-child { text-decoration: underline; }
   .os-prow-meta, .os-prow-when { text-align: left; min-width: 0; }
 }
 .os-plink { color: inherit; text-decoration: none; } .os-plink:hover { text-decoration: underline; }
+
+/* ---- Watching (081): the same panel on every record page ---- */
+.os-watch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.os-watch-face { width: 26px; height: 26px; font-size: 10px; text-decoration: none; }
+.os-watch-face:hover, .os-watch-face:focus-visible { outline: 2px solid var(--border); outline-offset: 1px; }
+.os-watch-face.is-me { background: var(--navy); color: var(--surface); }
+.os-watch-btn { margin-left: 6px; }
+.os-watch .error-text { margin: 4px 0 0; }
+[data-watch-panel]:empty, #watch-panel:empty, #card-watch:empty { display: none; }

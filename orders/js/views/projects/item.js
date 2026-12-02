@@ -22,6 +22,7 @@ import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems }
 import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
 import { alumniShareCard, bindAlumniShare } from './alumni.js';
+import { watchPanel } from '../../watch.js';
 
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
@@ -269,11 +270,13 @@ export async function renderItem(el, { config, params, rerender }) {
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
-        <h3>People</h3><dl class="pm-dl"><div><dt>Reporter</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div>
-          <div><dt>Watching</dt><dd>${watchers.map((id) => esc(personName(b, id))).join(', ') || '—'}</dd></div></dl>
-        <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p></section>${alumniCard}</aside>
+        <h3>People</h3><dl class="pm-dl"><div><dt>Reporter</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
+        <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p></section>
+        <div class="card pm-side-card" data-watch-panel></div>${alumniCard}</aside>
     </div>`;
   bindAlumniShare(el, { projectId: project.id, itemId: item.id, done: () => rerender() });
+  // 081: the Watching panel every record page has; the 👁 count in the header follows it
+  watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => rerender() });
   // 069: files on the item (the same files & links as Orders and Sponsors), filled in after the page shows
   const filesBox = el.querySelector('[data-files]');
   // C1: files sit in "Links & files"; the card says "nothing yet" only when there are no links, documents or files
