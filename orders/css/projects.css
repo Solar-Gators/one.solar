@@ -940,3 +940,10 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .sp-scope button[aria-selected=true] { background: var(--navy); color: var(--surface); }
 .sp-paste { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .sp-when { flex: none; white-space: nowrap; }
+/* the file-naming tip (A: big, no files yet; B: one line under the files; C: in the picker) */
+.sp-tip { display: flex; gap: 10px; align-items: flex-start; background: var(--st-info-bg); border: 1px solid var(--st-info-bd); color: var(--st-info-fg); border-radius: var(--radius); padding: 10px 12px; font-size: 14px; line-height: 1.5; }
+.sp-tip-icon { font-size: 18px; line-height: 1.2; }
+.sp-tip-actions { margin-top: 8px; }
+.sp-key { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; background: var(--surface); border: 1px solid var(--st-info-bd); border-radius: 5px; padding: 0 5px; color: var(--text); white-space: nowrap; }
+.sp-tip-line { margin: 8px 0 0; font-size: 13px; color: var(--st-info-fg); }
+.sp-tip-copy { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
