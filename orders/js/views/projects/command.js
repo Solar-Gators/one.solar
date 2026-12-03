@@ -16,7 +16,7 @@ const PAGES = [
   ['My work', '#/projects', 'm'], ['All spaces', '#/projects/all', 'p'], ['Inbox', '#/projects/inbox', 'i'], ['Boards', '#/projects/boards', 'b'],
   ['Timeline (every space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Dashboards', '#/projects/dashboards', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
 ];
-const TABS = [['Summary', ''], ['List', 'list'], ['Board', 'board'], ['Backlog', 'backlog'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['Documents', 'docs']];
+const TABS = [['Summary', ''], ['List', 'list'], ['Board', 'board'], ['Backlog', 'backlog'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['Documents', 'docs'], ['Files', 'files']];
 const RECENT = 'pm.recentItems';
 
 /** Remember an item I opened (for the command bar's "Recent"). */

@@ -41,6 +41,7 @@ export const ADMIN_TABS = [
   ['intros', 'Page intros', ['site.customize'], 'one.solar'],
   ['notifications', 'Notifications', ['site.admin'], 'one.solar'],
   ['diagnostics', 'Diagnostics', ['site.admin'], 'one.solar'],
+  ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
   ['home', 'Home screen', ['site.customize'], 'one.solar'],
   ['org', 'CE divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
   ['fields', 'Request form', ['settings.edit'], 'Orders'],

@@ -18,6 +18,7 @@ import { renderDisplay, renderTextBanner, renderIntros } from './views/adminPage
 import { renderHomeScreen, renderOtherApps } from './views/adminApps.js';
 import { renderWorkflow, renderNotifications } from './views/adminWorkflow.js';
 import { renderDiagnostics } from './views/diagnostics.js';
+import { renderAdminSharepoint } from './views/adminSharepoint.js';
 import { renderHelp } from './views/help.js';
 import { renderOsInbox } from './views/osInbox.js';
 import { renderOsDeleted } from './views/osDeleted.js';
@@ -249,6 +250,7 @@ const ROUTES = [
   { pattern: /^\/settings\/workflow$/, nav: 'settings', view: renderWorkflow, perm: tabPerms('workflow') },
   { pattern: /^\/admin\/notifications$/, nav: 'admin', view: renderNotifications, perm: tabPerms('notifications') },
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
+  { pattern: /^\/admin\/sharepoint$/, nav: 'admin', view: renderAdminSharepoint, perm: tabPerms('sharepoint') },
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
   { pattern: /^\/inbox$/, nav: 'inbox', view: renderOsInbox },
   { pattern: /^\/deleted$/, nav: 'deleted', view: renderOsDeleted },
