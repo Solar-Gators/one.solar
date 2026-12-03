@@ -31,6 +31,24 @@ const ago = (iso) => {
   if (d < 7) return `${Math.floor(d)} d ago`;
   return fmtDate(iso);
 };
+/**
+ * The naming tip: a file with the item's key in its name links to the item on its own. Shown big where it's needed
+ * most (an item with no files yet), as one line once there are files, and in the picker for next time.
+ */
+export async function copyKey(key) {
+  try {
+    await navigator.clipboard.writeText(key);
+    toast(`Copied ${key}. Put it in the file's name in SharePoint.`);
+  } catch {
+    prompt("Copy this and put it in the file's name in SharePoint:", key);
+  }
+}
+const keyChip = (key) => `<code class="sp-key">${esc(key)}</code>`;
+export const bigTip = (key) => `<div class="sp-tip"><span class="sp-tip-icon" aria-hidden="true">💡</span><div>
+    <strong>Link files without clicking anything:</strong> put ${keyChip(key)} in the file's name in SharePoint, like ${keyChip(`${key} holder BOM.xlsx`)}. It shows up here on its own, usually within a few minutes.
+    <div class="sp-tip-actions"><button type="button" class="btn btn-sm" data-sp-copy="${esc(key)}">Copy ${esc(key)}</button></div></div></div>`;
+export const lineTip = (key, text) => `<p class="sp-tip-line"><span aria-hidden="true">💡</span> ${text.replace('{key}', keyChip(key))} <button type="button" class="sp-tip-copy" data-sp-copy="${esc(key)}">Copy</button></p>`;
+
 /** One file as the panel shows it: { key, name, ext, where, link, uid, auto, unlinkId } */
 const fromIndex = (f, extra = {}) => ({ key: `f:${f.item_id}`, name: f.name, ext: f.ext, where: [f.channel, whereIn(f)].filter(Boolean).join(' / '), link: f.link, uid: f.uid, modified: f.modified_at, ...extra });
 
@@ -57,7 +75,7 @@ function previewHtml(f) {
 }
 
 /** A list of files with (on a laptop, when `preview`) a preview next to it; without one, each file opens in SharePoint. */
-function fileList(box, list, { canUnlink = false, onUnlink, empty, preview = true }) {
+function fileList(box, list, { canUnlink = false, onUnlink, empty, emptyHtml = '', after = '', preview = true }) {
   const phone = !preview || !roomForPreview();
   let picked = phone ? null : list[0]?.key || null;
   const draw = () => {
@@ -65,8 +83,9 @@ function fileList(box, list, { canUnlink = false, onUnlink, empty, preview = tru
     box.innerHTML = list.length
       ? `<div class="sp-split${phone ? ' is-phone' : ''}"><ul class="sp-list">${list.map((f) => rowHtml(f, { selected: f.key === picked, canUnlink, phone })).join('')}</ul>
         ${phone ? '' : `<div class="sp-preview" aria-live="polite">${previewHtml(sel)}</div>`}</div>
+        ${after}
         ${phone && preview ? '<p class="sp-phone-note muted small"><span aria-hidden="true">💻</span> Previews show on a laptop. Tap a file to open it in SharePoint.</p>' : ''}`
-      : `<p class="muted">${empty}</p>`;
+      : emptyHtml || `<p class="muted">${empty}</p>`;
   };
   box.onclick = async (e) => {
     const pick = e.target.closest('[data-sp-pick]');
@@ -75,6 +94,8 @@ function fileList(box, list, { canUnlink = false, onUnlink, empty, preview = tru
       picked = pick.dataset.spPick;
       return draw();
     }
+    const copy = e.target.closest('[data-sp-copy]');
+    if (copy) return void copyKey(copy.dataset.spCopy);
     const un = e.target.closest('[data-sp-unlink]');
     if (un && onUnlink) onUnlink(un.dataset.spUnlink);
   };
@@ -108,7 +129,8 @@ export async function renderItemFiles(card, ctx) {
   if (countEl) countEl.textContent = list.length ? String(list.length) : '';
   fileList(body, list, {
     canUnlink: mayLink,
-    empty: `Nothing yet. Put <strong>${esc(item.key)}</strong> in a file's name in SharePoint${mayLink ? ', or link one' : ''}.`,
+    emptyHtml: bigTip(item.key),
+    after: lineTip(item.key, 'Name a file with {key} and it links here on its own.'),
     onUnlink: async (id) => (await attempt(() => pm.removeResourceLink(id), 'Unlinked. The file is still in SharePoint.')) && onChange(),
   });
   card.querySelector('[data-sp-link]')?.addEventListener('click', async () => {
@@ -128,7 +150,8 @@ async function linkFileDialog(b, project, item, siteUrl) {
     body: `<div class="field"><label for="sp-q" class="sr-only">Search</label><input id="sp-q" name="q" type="search" placeholder="Search file names" autocomplete="off"></div>
       ${mine.length ? `<div class="pm-seg sp-scope" role="tablist" aria-label="Where to look"><button type="button" role="tab" data-sp-scope="space">This space's channel</button><button type="button" role="tab" data-sp-scope="all">All channels</button></div>` : ''}
       <ul class="sp-list sp-pick" data-sp-results aria-live="polite"></ul>
-      <p class="sp-paste">Can't find it? <button type="button" class="btn btn-sm btn-ghost" data-sp-paste>Paste a SharePoint link</button></p>`,
+      <p class="sp-paste">Can't find it? <button type="button" class="btn btn-sm btn-ghost" data-sp-paste>Paste a SharePoint link</button></p>
+      ${lineTip(item.key, "Next time: put {key} in the file name and you won't need this.")}`,
     onOpen(form, dialog) {
       const out = form.querySelector('[data-sp-results]');
       let rows = [];
@@ -154,6 +177,8 @@ async function linkFileDialog(b, project, item, siteUrl) {
       form.addEventListener('click', async (e) => {
         const s = e.target.closest('[data-sp-scope]');
         if (s) return void ((scope = s.dataset.spScope), run());
+        const cp = e.target.closest('[data-sp-copy]');
+        if (cp) return void copyKey(cp.dataset.spCopy);
         if (e.target.closest('[data-sp-paste]')) return void ((paste = true), dialog.close());
         const add = e.target.closest('[data-sp-add]');
         if (!add) return;

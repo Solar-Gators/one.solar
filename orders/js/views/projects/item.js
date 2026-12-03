@@ -267,8 +267,7 @@ export async function renderItem(el, { config, params, rerender }) {
 
         <section class="card sp-files" data-sp-files><div class="sp-head"><h2>Files <span class="muted" data-sp-count></span> ${infoTip(`Files in the team's SharePoint. A file with ${item.key} in its name links here on its own. Linking never moves or copies the file.`)}</h2>
           ${mayEdit || may('create') ? '<button type="button" class="btn btn-sm" data-sp-link>+ Link file</button>' : ''}</div>
-          <div data-sp-body><p class="muted">Loading files…</p></div>
-          <p class="hint">Files with <strong>${esc(item.key)}</strong> in the name link on their own.</p></section>
+          <div data-sp-body><p class="muted">Loading files…</p></div></section>
 
         <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
