@@ -18,6 +18,7 @@ import { bindInline, saveField } from './inline.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
 import { addDocDialog, docLink } from './docs.js';
+import { renderItemFiles, isSpDoc } from './spFiles.js';
 import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems } from '../../related.js';
 import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
@@ -59,6 +60,8 @@ export async function renderItem(el, { config, params, rerender }) {
   ]);
   const fromLive = relatedFrom.length ? (await describeLinks(relatedFrom.map((o) => ({ kind: 'item', ref_id: o.id })))).get('item') || new Map() : new Map();
   const liveChip = (d) => (d ? `${d.status ? `<span class="chip-tone tone-${esc(d.tone || 'gray')}">${esc(d.status)}</span>` : ''}${d.detail ? ` <span class="muted small">${esc(d.detail)}</span>` : ''}` : '');
+  // documents in SharePoint / Teams show in the Files card; other links (GitHub, Onshape…) stay in "Links & files"
+  const otherDocs = x.links.filter((l) => !isSpDoc(x.resources.find((q) => q.id === l.resource_id)));
   const kindLabel = (kind) => esc(linkKinds.find((k) => k.key === kind)?.label || kind);
   /** 061: an Inventory part's stock for this item: what it needs, and whether what's left after other open items is enough. */
   const partLine = (r, o) => {
@@ -251,7 +254,7 @@ export async function renderItem(el, { config, params, rerender }) {
             const d = fromLive.get(o.id);
             return `<li><span class="chip">${kindLabel('item')}</span> <a href="${itemHref(o.key)}">${esc(o.key)} · ${esc(o.title)}</a> ${liveChip(d)}</li>`;
           }).join('')}</ul>` : ''}
-          ${x.links.length ? `<ul class="pm-mini pm-docs">${x.links.map((l) => {
+          ${otherDocs.length ? `<ul class="pm-mini pm-docs">${otherDocs.map((l) => {
             const r = x.resources.find((q) => q.id === l.resource_id);
             return r ? `<li>${docLink(r)} ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-unlink-doc="${esc(l.id)}" aria-label="Remove from this item">✕</button>` : ''}</li>` : '';
           }).join('')}</ul>` : ''}
@@ -261,6 +264,11 @@ export async function renderItem(el, { config, params, rerender }) {
             ${mayEdit && linkKinds.length ? '<button type="button" data-add-ref="">A record from another app</button>' : ''}
             <button type="button" data-add-doc>A document (Teams or SharePoint link)</button>
             ${mayEdit ? '<button type="button" data-add-file>A file or link (upload)</button>' : ''}</div></details>` : ''}</section>
+
+        <section class="card sp-files" data-sp-files><div class="sp-head"><h2>Files <span class="muted" data-sp-count></span> ${infoTip(`Files in the team's SharePoint. A file with ${item.key} in its name links here on its own. Linking never moves or copies the file.`)}</h2>
+          ${mayEdit || may('create') ? '<button type="button" class="btn btn-sm" data-sp-link>+ Link file</button>' : ''}</div>
+          <div data-sp-body><p class="muted">Loading files…</p></div>
+          <p class="hint">Files with <strong>${esc(item.key)}</strong> in the name link on their own.</p></section>
 
         <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
@@ -281,7 +289,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const filesBox = el.querySelector('[data-files]');
   // C1: files sit in "Links & files"; the card says "nothing yet" only when there are no links, documents or files
   const linksEmpty = () => {
-    const none = !x.refs.length && !relatedFrom.length && !x.links.length && !filesBox.querySelector('.attach-list li, .attach-form');
+    const none = !x.refs.length && !relatedFrom.length && !otherDocs.length && !filesBox.querySelector('.attach-list li, .attach-form');
     const msg = el.querySelector('[data-links-empty]');
     if (msg) msg.hidden = !none;
   };
@@ -289,6 +297,8 @@ export async function renderItem(el, { config, params, rerender }) {
     .then(linksEmpty)
     .catch(() => (filesBox.innerHTML = '<p class="muted">Files couldn\'t be loaded.</p>'));
   new MutationObserver(linksEmpty).observe(filesBox, { childList: true, subtree: true });
+  // SharePoint files: named with the key, or linked (B, trimmed down); filled in after the page shows
+  renderItemFiles(el.querySelector('[data-sp-files]'), { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => rerender() });
 
   const again = () => rerender();
   const fresh = async (fn, done) => (await attempt(fn, done)) && again();

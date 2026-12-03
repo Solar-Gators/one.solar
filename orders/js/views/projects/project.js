@@ -41,6 +41,7 @@ const lazy = {
   timeline: () => import('./timeline.js').then((m) => m.renderTimeline),
   calendar: () => import('./calendar.js').then((m) => m.renderCalendar),
   docs: () => import('./docs.js').then((m) => m.renderDocs),
+  files: () => import('./spFiles.js').then((m) => m.renderSpaceFiles),
   settings: () => import('./settings.js').then((m) => m.renderSettings),
 };
 
@@ -59,8 +60,8 @@ export async function renderProject(el, ctx) {
   const scope = { b, project, cfg, cfgOf: () => cfg, statuses: cfg.statuses, types: cfg.types, fields: cfg.fields, projectIds: [project.id],
     rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b) };
   const newBtn = can(b, project.id, 'create') && !project.archived_at ? '<button type="button" class="btn btn-primary" data-new-item>New item</button>' : '';
-  // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings or Documents)
-  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, newBtn)}${['settings', 'docs'].includes(tab) ? '' : cycleSwitch(b)}<div data-body></div>`;
+  // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings, Documents or Files)
+  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, newBtn)}${['settings', 'docs', 'files'].includes(tab) ? '' : cycleSwitch(b)}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   el.querySelector('[data-new-item]')?.addEventListener('click', async () => {
     const item = await createItemDialog(b, cfg);

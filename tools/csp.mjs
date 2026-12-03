@@ -13,6 +13,7 @@
  *   style-src   'unsafe-inline'     style="" attributes and inline <style> blocks are everywhere.
  *   img-src     https:              logos and attachment previews can be links to other sites.
  *   connect-src the Supabase project (database, sign-in, storage, Edge Functions), https and wss.
+ *   frame-src   only UF's SharePoint: Workbench shows SharePoint's own preview of a file (embedview / embed.aspx).
  * GatorWire is a built bundle and isn't changed here.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -36,7 +37,7 @@ export function cspFor(url = supabaseUrl()) {
     "img-src 'self' data: blob: https:",
     `connect-src 'self' https://${host} wss://${host}`,
     "worker-src 'self' blob:",
-    "frame-src 'none'",
+    "frame-src https://uflorida.sharepoint.com",   // SharePoint's own embedded previews (Workbench Files), laptops only
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

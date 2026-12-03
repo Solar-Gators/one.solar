@@ -22,6 +22,7 @@ can set up a completely new kind of project without a developer.
 | **Timeline** | A Gantt chart like the team's roadmap slides: drag to plan (with Undo), click for details, draw dependencies, present or export. The forecast, baseline, critical path and what-ifs are under Plan. |
 | **Calendar** | Deadlines, milestones, starts and project events, by month, week or agenda. Drag a deadline to another day. |
 | **Documents** | The project's linked documents (Teams / SharePoint / OneDrive / GitHub / CAD…). |
+| **Files** | The recent files in the Space's SharePoint channel folder (Admin → SharePoint channels), a search, and *Open channel folder*. |
 | **Settings** | Details, People & roles, Work types & fields, Workflows, Rules. Forms open from a work type; Templates from Details. |
 | **Boards / Timeline / Calendar** (top menu) | The same views across every project you can see, for the car cycle chosen at the top. The Timeline has levels: Car → CE division → subsystem → project → work (see below). |
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every project. Leads change it. |
@@ -337,6 +338,26 @@ original in Microsoft 365.
 - The same model holds GitHub, Onshape / GrabCAD, Google Drive and other one.solar apps (GatorWire, Orders…).
 - `pm_resources.meta` is there for a later Graph sync (file ids, modified dates) without changing what's stored.
 
+## SharePoint files (index 087–090)
+
+The private sync (Solar-Gators/sharepoint-sync) keeps an index of the team's SharePoint Documents library: names,
+folders and links, never the files. With it:
+
+- **An item's Files card.** A file with the item's key in its name (like `BP-42 holder BOM.xlsx`) is linked on its
+  own (*Auto*). Others are linked with *+ Link file*: search the index (this Space's channel first, or all
+  channels), or *Paste a SharePoint link*. Linked files are the item's SharePoint documents, so they also show in
+  the Space's Documents; other links (GitHub, Onshape…) stay under *Links & files*.
+- **Preview, laptops only.** Picking a file shows SharePoint's own embedded view next to the list (Word, Excel and
+  PowerPoint via `Doc.aspx?action=embedview`, PDFs via `embed.aspx`), signed in as the viewer, so SharePoint still
+  decides who sees it. The page's CSP allows frames from `https://uflorida.sharepoint.com` only. On a phone the list
+  opens files in SharePoint and says previews are on a laptop. CAD files have no preview.
+- **A Space's Files tab.** The channel(s) mapped to its subsystem (or, for a division-wide Space, its division),
+  newest first, with *Open channel folder*.
+- **Admin → SharePoint channels** (site.admin): which subsystem or division each channel folder belongs to (new ones
+  are guessed from their name and marked *Guessed*), and *Hidden* to keep a channel out of one.solar.
+- Nothing is created, moved or edited in SharePoint from one.solar. Deleted files, and files a weekly re-scan no
+  longer finds, drop out of the lists.
+
 ### A tidier layout (C1–C10)
 
 - **Item page:** six cards. *Related work* holds the items under it and its dependencies (empty parts hide);
@@ -484,7 +505,8 @@ Said plainly, so nobody expects it:
   validators or scripts; rules have no branching ("else") and can't call other systems (no webhooks).
 - No live updates: a page shows what was there when it loaded and refuses a save made from stale data.
 - Files can be attached to items (10 MB each, the shared files bucket), but documents from Teams or SharePoint are
-  linked, not uploaded. No Microsoft Graph, so no file previews, permission checks or "recent files".
+  linked, not uploaded. Previews and "recent files" come from SharePoint itself and the index (see SharePoint files);
+  one.solar still can't create or edit files in SharePoint.
 - Calculated fields are display-only (not filterable or sortable in the database).
 - The timeline schedules forward only, in whole days, with one calendar per project; it has no resource levelling
   and no per-person calendars. Workload uses estimates and due dates, not hours actually spent.

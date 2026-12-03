@@ -136,7 +136,7 @@ export const header = (title, subtitle = '', actions = '') => `<div class="page-
   <div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
   ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
 
-const PROJECT_TABS = [['', 'Summary'], ['list', 'List'], ['board', 'Board'], ['backlog', 'Backlog'], ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['docs', 'Documents'], ['settings', 'Settings']];
+const PROJECT_TABS = [['', 'Summary'], ['list', 'List'], ['board', 'Board'], ['backlog', 'Backlog'], ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['docs', 'Documents'], ['files', 'Files'], ['settings', 'Settings']];
 /**
  * A project's top: name, key, and its tabs. Settings shows only to people who can change something there. Tabs the
  * project hides (V7, Settings → Details) are left out, but still open from a link (and show while open).

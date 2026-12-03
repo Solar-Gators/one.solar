@@ -160,6 +160,12 @@ class Query {
     this.filters.push(`t.${col} is ${value === null ? 'null' : value ? 'true' : 'false'}`);
     return this;
   }
+  /** Case-insensitive match: % and _ are wildcards and a backslash escapes them, as in Postgres (and PostgREST). */
+  ilike(col, pattern) {
+    this.params.push(pattern);
+    this.filters.push(`t.${col} ilike $${this.params.length}`);
+    return this;
+  }
   gte(col, value) {
     this.params.push(value);
     this.filters.push(`t.${col} >= $${this.params.length}`);

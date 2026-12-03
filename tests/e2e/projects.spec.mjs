@@ -707,7 +707,12 @@ test.describe('projects', () => {
     await expect(dialog(page).locator('#doc-title')).toHaveValue('Pack sizing v3');
     await expect(dialog(page).locator('#doc-cat')).toHaveValue('Analysis');
     await save(page, 'Link it');
-    const link = page.locator('.pm-docs a.pm-doc');
+    // a SharePoint document shows in the Files card (B, trimmed down), with an "Open in Excel" link to the original
+    const files = page.locator('.sp-files');
+    await expect(files.locator('.sp-row')).toContainText('Pack sizing v3');
+    await expect(page.locator('.pm-docs a.pm-doc')).toHaveCount(0);
+    const link = files.locator('.sp-preview-head a');
+    await expect(link).toHaveText(/Open in Excel/);
     await expect(link).toHaveAttribute('href', url);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', /noopener/);
