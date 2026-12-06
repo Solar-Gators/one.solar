@@ -87,6 +87,10 @@ Two layers:
    boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
    them or make your own.
 
+**Leads archive (091).** Archiving and restoring items also comes with leading a Space, without a role that
+deletes: the Space's lead, a Subsystem Lead in its subsystem, and a Chief Engineer in its division (Admin →
+Divisions & people) see Archive / Restore on its items. Deleting for good still needs *Archive and delete items*.
+
 A project the whole team can see gives everyone a role without being added (Viewer to start with; change it in
 Settings → Details). A **private** project is only for the people added to it. Nobody can hand out, or put on a role,
 something their own role can't do; whoever creates a project is its Project Administrator.

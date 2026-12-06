@@ -182,4 +182,42 @@ await test('a Space has no car; each item has one: given, else its parent\'s, el
   await rejects(by(batt, 'pm_update_item', now.id, null, { program_id: car6.id }), /car cycle doesn't exist, or it's archived/);
 });
 
+console.log('Leads archive (091)');
+
+await test('a Subsystem Lead in the subsystem, a Chief Engineer in the division and the Space\'s lead archive and restore; they can\'t delete', async () => {
+  const s = await space(battery);
+  const role = async (k) => (await one(`select public.eval_seed_key($1) as k`, [k])).k;
+  const lead = await person('sp-lead@ufl.edu', 'Lee Lead', ['member', await role('subsystem_lead')]);
+  const otherLead = await person('sp-lead2@ufl.edu', 'Pat Pe-lead', ['member', await role('subsystem_lead')]);
+  const ce = await person('sp-ce@ufl.edu', 'Cee Engineer', ['member', await role('ce')]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [lead, elec, battery]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [otherLead, elec, pe]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, null, true)`, [ce, elec]);
+  const caps = async (uid, id = s.id) => (await one(`select public.pmx_caps_for($1, $2) as c`, [id, uid])).c;
+  assert.ok((await caps(lead)).includes('archive'));
+  assert.ok(!(await caps(lead)).includes('delete'), 'archive only, not delete');
+  assert.ok((await caps(ce)).includes('archive'));
+  assert.ok(!(await caps(otherLead)).includes('archive'), 'a lead of another subsystem');
+  assert.ok(!(await caps(batt)).includes('archive'), 'a Contributor');
+  assert.ok((await caps(admin)).includes('archive'));
+
+  const task = (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [s.id])).id;
+  const item = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: task, title: 'Old idea' });
+  await rejects(by(batt, 'pm_archive_item', item.id, true), /Archive and delete items/);
+  await rejects(by(otherLead, 'pm_archive_item', item.id, true), /Archive and delete items/);
+  await by(lead, 'pm_archive_item', item.id, true);
+  assert.ok((await one(`select archived_at from pm_items where id = $1`, [item.id])).archived_at);
+  await by(ce, 'pm_archive_item', item.id, false);
+  assert.equal((await one(`select archived_at from pm_items where id = $1`, [item.id])).archived_at, null);
+  await rejects(by(lead, 'pm_delete_item', item.id, false), /Archive and delete items/);
+  // the bulk bar's Archive goes through the same check
+  const res = await by(lead, 'pm_bulk_update', [item.id], { archived: true });
+  assert.equal(res.changed, 1);
+
+  // a Space with no subsystem: its lead (project manager)
+  const loose = await by(admin, 'pm_save_project', null, { key: 'LEADS', name: 'Leads test', lead_id: aero, visibility: 'team' });
+  assert.ok((await caps(aero, loose.id)).includes('archive'));
+  assert.ok(!(await caps(batt, loose.id)).includes('archive'));
+});
+
 console.log(`\n${passed} spaces tests passed`);

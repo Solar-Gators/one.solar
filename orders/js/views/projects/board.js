@@ -241,7 +241,7 @@ export async function renderBoard(el, scope) {
         } });
       entries.push({ label: 'Add a related item', run: async () => (await refDialog(i, 'item')) && toast(`Related to ${i.key}.`) });
     }
-    if (can(b, i.project_id, 'delete')) {
+    if (can(b, i.project_id, 'archive')) {
       entries.push({ label: 'Archive', run: async () => confirm(`Archive ${i.key} and everything under it? It can be restored.`)
         && (await attempt(() => pm.archiveItem(i.id, true), `${i.key} is archived.`)) && scope.rerender() });
     }
