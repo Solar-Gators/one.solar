@@ -16,7 +16,7 @@ can set up a completely new kind of project without a developer.
 | **My work** | What's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; a menu on each item to move it along. "Copy what I finished" gives a plain list for a self-evaluation or report. |
 | **Projects** | Every project you can see, by car cycle, with how each is doing. **New project** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
 | **A project → Summary** | Progress three ways (each says how it's worked out), what's coming up, people, latest changes. |
-| **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. |
+| **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. ⋯ → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
 | **Board** | A kanban. Columns are a saved mapping of statuses (several statuses can share a column, each column can have a limit), swimlanes group the cards. Drag a card, or use its **Move** menu. |
 | **Backlog** | Unfinished work in priority order: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional. |
 | **Timeline** | A Gantt chart like the team's roadmap slides: drag to plan (with Undo), click for details, draw dependencies, present or export. The forecast, baseline, critical path and what-ifs are under Plan. |

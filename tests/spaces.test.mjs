@@ -220,4 +220,32 @@ await test('a Subsystem Lead in the subsystem, a Chief Engineer in the division 
   assert.ok(!(await caps(batt, loose.id)).includes('archive'));
 });
 
+console.log('Show archived items (092)');
+
+await test('the archived list has the item that was archived (not the ones under it), newest first, searchable, only in Spaces you can see', async () => {
+  const s = await space(battery);
+  const type = async (name) => (await one(`select id from pm_types where project_id = $1 and name = $2`, [s.id, name])).id;
+  const epic = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Epic'), title: 'Pack v1 wiring' });
+  await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Task'), title: 'Old harness', parent_id: epic.id });
+  await by(admin, 'pm_archive_item', epic.id, true);
+  const list = await by(batt, 'pm_archived', { project: s.id });
+  assert.equal(list.items[0].key, epic.key, 'newest archived first');
+  assert.ok(!list.items.some((i) => i.title === 'Old harness'), 'what\'s under it comes back with it, so it isn\'t listed');
+  assert.equal(list.items[0].under, 1);
+  assert.equal(list.total, list.items.length);
+  assert.deepEqual((await by(batt, 'pm_archived', { project: s.id, q: 'v1 WIR' })).items.map((i) => i.key), [epic.key]);
+  assert.equal((await by(batt, 'pm_archived', { project: s.id, q: 'nothing like this' })).total, 0);
+  // everything I can see, without a Space: an archived item in a private Space I'm not in isn't there
+  const pes = await space(pe);
+  const peTask = (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [pes.id])).id;
+  const hidden = await by(aero, 'pm_create_item', randomUUID(), { project_id: pes.id, type_id: peTask, title: 'PE secret' });
+  await by(admin, 'pm_archive_item', hidden.id, true);
+  assert.ok(!(await by(batt, 'pm_archived', {})).items.some((i) => i.id === hidden.id));
+  assert.ok((await by(aero, 'pm_archived', {})).items.some((i) => i.id === hidden.id));
+  // restoring takes it off the list
+  await by(admin, 'pm_archive_item', epic.id, false);
+  assert.ok(!(await by(batt, 'pm_archived', { project: s.id })).items.some((i) => i.id === epic.id));
+  await rejects(as(null, () => call('pm_archived', {})), /permission denied/);
+});
+
 console.log(`\n${passed} spaces tests passed`);

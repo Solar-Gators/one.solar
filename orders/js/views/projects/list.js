@@ -2,9 +2,9 @@
  * Projects → List: a searchable, sortable table of items (one project's, or everything I can see), a page at a
  * time from the database. Columns, sort and filter can be saved as a view; several items can be changed at once.
  */
-import { esc } from '../../ui.js';
+import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { filterBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, moreMenu, treeOrder } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, moreMenu, treeOrder, personName, itemHref, projectHref } from './kit.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker, readySearches } from './saved.js';
 import { recentItems } from './command.js';
 import { bindInline } from './inline.js';
@@ -54,6 +54,7 @@ export async function renderList(el, scope) {
     st.before = null;
   }
   st.shown = SHOW[show] ? show : '';
+  if (st.archived) return renderArchived(el, scope, st);
   const views = [...readySearches(recentItems().map((r) => r.key)), ...viewsFor(await loadViews(), 'list', project?.id)];
   if (st.view === undefined) applyView(st, pickView(views.filter((v) => !v.ready), null, b.me));
   const current = views.find((v) => v.id === st.view) || null;
@@ -78,7 +79,7 @@ export async function renderList(el, scope) {
 
   el.innerHTML = `<div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
       <div class="card-actions"><select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>
-        ${moreMenu([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)']])}</div></div>
+        ${moreMenu([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}</div></div>
     <p class="muted small" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
       ${page.items.length ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
       ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}</p>
@@ -108,6 +109,7 @@ export async function renderList(el, scope) {
     if (Array.isArray(picked) && picked.length) ((st.columns = picked), (st.dirty = true), scope.rerender());
   };
   el.querySelector('[data-tree]').onclick = () => ((st.tree = !st.tree), (st.dirty = true), scope.rerender());
+  el.querySelector('[data-show-archived]').onclick = () => ((st.archived = true), (st.apage = 0), (st.aq = ''), scope.rerender());
   // fold / unfold without reloading the page
   el.addEventListener('click', (e) => {
     const tog = e.target.closest('[data-tree-tog]');
@@ -136,6 +138,61 @@ export async function renderList(el, scope) {
     Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null });
     changed();
   });
+}
+
+/**
+ * 092: the List's "Show archived items" mode. Read-only: the items that were archived (not those archived with
+ * them under them), newest first, each with Restore for whoever can archive in its Space (leads, 091).
+ */
+async function renderArchived(el, scope, st) {
+  const { b, project } = scope;
+  st.apage ||= 0;
+  let page;
+  try {
+    page = await pm.archived({ project: project?.id || '', q: st.aq || '', limit: PAGE, offset: st.apage * PAGE });
+  } catch (err) {
+    el.innerHTML = `<div class="alert alert-error">${esc(err.message)}</div><p><button type="button" class="btn" data-back>Back to open items</button></p>`;
+    el.querySelector('[data-back]').onclick = () => ((st.archived = false), scope.rerender());
+    return;
+  }
+  const pages = Math.max(1, Math.ceil(page.total / PAGE));
+  const where = project ? `in ${esc(project.name)}` : 'you can see';
+  const row = (i) => {
+    const c = scope.cfgOf?.(i);
+    const space = b.projectById.get(i.project_id);
+    return `<tr data-item="${esc(i.id)}"><td data-label="Key"><a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a></td>
+      <td data-label="Title"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${Number(i.under) ? ` <span class="muted small">+${Number(i.under)} under it</span>` : ''}</td>
+      ${project ? '' : `<td data-label="Space"><a href="${projectHref(space?.key || '')}">${esc(space?.name || '')}</a></td>`}
+      <td data-label="Status">${esc(c?.statusById?.get(i.status_id)?.name || '—')}</td>
+      <td data-label="Owner">${i.owner_id ? esc(personName(b, i.owner_id)) : '<span class="muted">—</span>'}</td>
+      <td data-label="Archived">${esc(fmtDate(i.archived_at))}</td>
+      <td class="pm-archived-act">${can(b, i.project_id, 'archive') ? `<button type="button" class="btn btn-sm" data-restore="${esc(i.id)}" data-key="${esc(i.key)}">Restore</button>` : ''}</td></tr>`;
+  };
+  el.innerHTML = `<div class="pm-archived-bar"><span class="pm-archived-icon" aria-hidden="true">🗄</span>
+      <div class="pm-archived-text"><strong>Archived items ${where} · ${page.total}</strong><div class="muted small">Restore brings an item back with everything under it.</div></div>
+      <button type="button" class="btn btn-sm" data-back>Back to open items</button></div>
+    <div class="pm-archived-tools"><input type="search" data-aq placeholder="Search archived items" aria-label="Search archived items" value="${esc(st.aq || '')}">
+      <span class="muted small">Newest archived first</span></div>
+    ${page.items.length ? `<div class="table-wrap"><table class="pm-table pm-archived-table"><thead><tr><th>Key</th><th>Title</th>${project ? '' : '<th>Space</th>'}<th>Status</th><th>Owner</th><th>Archived</th><th><span class="sr-only">Restore</span></th></tr></thead>
+      <tbody>${page.items.map(row).join('')}</tbody></table></div>`
+    : `<div class="empty"><p><strong>${st.aq ? 'No archived items match.' : 'Nothing archived here.'}</strong></p><p>Items you archive show up here, so you can find them and bring them back.</p></div>`}
+    ${pages > 1 ? `<nav class="pm-pages" aria-label="Pages"><button type="button" class="btn btn-sm" data-apage="${st.apage - 1}" ${st.apage ? '' : 'disabled'}>← Previous</button>
+      <span>Page ${st.apage + 1} of ${pages}</span><button type="button" class="btn btn-sm" data-apage="${st.apage + 1}" ${st.apage + 1 < pages ? '' : 'disabled'}>Next →</button></nav>` : ''}`;
+
+  el.querySelector('[data-back]').onclick = () => ((st.archived = false), scope.rerender());
+  const q = el.querySelector('[data-aq]');
+  let timer;
+  q.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ((st.aq = q.value.trim()), (st.apage = 0), scope.rerender()), 300);
+  };
+  if (st.aq) (q.focus(), q.setSelectionRange(q.value.length, q.value.length));
+  el.querySelectorAll('[data-apage]').forEach((n) => (n.onclick = () => ((st.apage = Number(n.dataset.apage)), scope.rerender())));
+  el.querySelectorAll('[data-restore]').forEach((n) => (n.onclick = async () => {
+    n.disabled = true;
+    if (await attempt(() => pm.archiveItem(n.dataset.restore, false), `Restored ${n.dataset.key}.`)) scope.rerender();
+    else n.disabled = false;
+  }));
 }
 
 function applyView(st, v, id = null) {

@@ -164,6 +164,8 @@ export const pm = {
   updateItem: (id, version, p) => call('pm_update_item', { p_id: id, p_version: version, p }),
   bulkUpdate: (ids, p) => call('pm_bulk_update', { p_ids: ids, p }),
   archiveItem: (id, archived) => call('pm_archive_item', { p_id: id, p_archived: archived }),
+  /** 092: archived items (the ones archived, not those under them), newest first: { total, items } */
+  archived: (p) => call('pm_archived', { p }),
   /** 073; 083 keeps a copy for 90 days (Recently deleted). dryRun only counts what would go (the item and everything under it). */
   deleteItem: (id, dryRun = false) => call('pm_delete_item', { p_id: id, p_dry_run: dryRun }),
   deleteProject: (id, key) => call('pm_delete_project', { p_id: id, p_key: key }),

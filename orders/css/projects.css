@@ -947,3 +947,11 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .sp-key { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; background: var(--surface); border: 1px solid var(--st-info-bd); border-radius: 5px; padding: 0 5px; color: var(--text); white-space: nowrap; }
 .sp-tip-line { margin: 8px 0 0; font-size: 13px; color: var(--st-info-fg); }
 .sp-tip-copy { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+
+/* 092: List → Show archived items */
+.pm-archived-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
+.pm-archived-icon { font-size: 18px; }
+.pm-archived-text { flex: 1; min-width: 200px; }
+.pm-archived-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.pm-archived-tools input { max-width: 280px; }
+.pm-archived-act { text-align: right; white-space: nowrap; }
