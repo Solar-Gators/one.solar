@@ -28,7 +28,10 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
     pop.style.width = `${width}px`;
     pop.innerHTML = `${search ? `<input type="search" class="pm-pick-q" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off">` : ''}
       <div class="pm-pick-list" role="listbox" aria-label="${esc(label)}"></div><div class="pm-pick-extra"></div>`;
-    (anchor.closest('dialog[open]') || document.body).append(pop);   // inside a pop-up, so it's above it and can be clicked
+    const inDialog = anchor.closest('dialog[open]');
+    (inDialog || document.body).append(pop);   // inside a pop-up, so it's above it and can be clicked
+    // in a pop-up: placed against the window (a pop-up scrolls and would cut it off, and its corner isn't the page's)
+    if (inDialog) pop.style.position = 'fixed';
     const list = pop.querySelector('.pm-pick-list');
     const q = pop.querySelector('.pm-pick-q');
     let shown = options;
@@ -49,8 +52,10 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
       const r = anchor.getBoundingClientRect();
       const h = pop.offsetHeight;
       const below = window.innerHeight - r.bottom;
-      pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + window.scrollX}px`;
-      pop.style.top = `${(below < h + 12 && r.top > h + 12 ? r.top - h - 4 : r.bottom + 4) + window.scrollY}px`;
+      const sx = inDialog ? 0 : window.scrollX;
+      const sy = inDialog ? 0 : window.scrollY;
+      pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + sx}px`;
+      pop.style.top = `${(below < h + 12 && r.top > h + 12 ? r.top - h - 4 : r.bottom + 4) + sy}px`;
     };
     const state = {
       close(v) {

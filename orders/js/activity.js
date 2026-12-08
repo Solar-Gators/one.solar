@@ -9,7 +9,7 @@
 import { supabase } from './supabase.js';
 import { auth } from './auth.js';
 import { esc, fmtDate, fmtDateTime, initials } from './ui.js';
-import { openPicker } from './views/projects/pick.js';
+import { bindMentions } from './mentions.js';
 
 function unwrap({ data, error }) {
   if (error) throw new Error(error.message || 'Something went wrong.');
@@ -115,20 +115,7 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
     }
   });
   // "@": pick a person, and their name goes in
-  box.addEventListener('input', async (e) => {
-    const ta = e.target;
-    if (!ta.matches('textarea') || !String(e.inputType || '').startsWith('insert') || !String(e.data || '').endsWith('@')) return;
-    const at = ta.selectionStart;
-    if (ta.value[at - 1] !== '@' || (at > 1 && /\S/.test(ta.value[at - 2]))) return;   // "x@y" is an email address, not a mention
-    const people = await team().catch(() => []);
-    const options = people.filter((p) => p.full_name && p.id !== auth.user?.id)
-      .map((p) => ({ value: p.full_name, label: p.full_name, html: `<span class="pm-avatar" aria-hidden="true">${esc(initials(p.full_name))}</span> ${esc(p.full_name)}` }));
-    const name = await openPicker(ta, { label: 'Mention someone', options, search: true, placeholder: 'Find a person' });
-    ta.focus();
-    if (!name) return;
-    ta.value = `${ta.value.slice(0, at)}${name} ${ta.value.slice(at)}`;
-    ta.selectionStart = ta.selectionEnd = at + name.length + 1;
-  });
+  bindMentions(box, { people: team });
   box.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del-comment]');
     if (!del || !confirm('Delete this comment? It shows as "deleted" to everyone.')) return;

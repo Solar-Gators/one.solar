@@ -272,7 +272,7 @@ export async function renderItem(el, { config, params, rerender }) {
         <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
-          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea rows="2" placeholder="Add a comment. @First Last mentions someone. (M)" aria-label="Comment" required></textarea>
+          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-mentions required></textarea>
             <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
@@ -327,8 +327,8 @@ export async function renderItem(el, { config, params, rerender }) {
   el.querySelector('[data-rename-title]')?.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), renameTitle(e.currentTarget)));
   const editDescription = () => {
     const box = el.querySelector('[data-desc]');
-    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected">${esc(item.description || '')}</textarea>
-      <div class="hint">**bold**, - lists, [text](https://link) and @Name work here. Ctrl+Enter saves, Esc cancels.</div>
+    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-mentions>${esc(item.description || '')}</textarea>
+      <div class="hint">**bold**, - lists, [text](https://link) work here; type @ to mention someone. Ctrl+Enter saves, Esc cancels.</div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel-desc>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>`;
     const form = box.querySelector('form');
     const area = form.querySelector('textarea');
