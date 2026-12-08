@@ -51,6 +51,8 @@ export async function loadBase({ fresh = false } = {}) {
   if (!commandsOn) {
     commandsOn = true;
     import('./command.js').then((m) => m.installCommands()).catch(() => {});   // Ctrl+K and the shortcuts
+    // "@" in any Workbench text box (comments, description, "Done means", text fields) picks a person (093)
+    import('../../mentions.js').then((m) => m.bindMentions(document, { people: async () => (await loadBase()).people, selector: 'textarea[data-mentions]' })).catch(() => {});
   }
   if (!base || fresh) {
     base = Promise.all([pm.projects(), pm.programs(), api.listProfiles(), pm.divisions().catch(() => []), pm.subsystems().catch(() => []), pm.myCaps(), pm.myRoles(auth.user?.id),
@@ -279,7 +281,7 @@ export function fieldInput(key, ctx, { required = false } = {}) {
     const v = item.custom?.[f.key] ?? (item.id ? undefined : f.default_value) ?? '';
     const hint = esc(f.description || '');
     switch (f.type) {
-      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" ${req}>${esc(v)}</textarea>`, hint, true);
+      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-mentions ${req}>${esc(v)}</textarea>`, hint, true);
       case 'integer': return wrap(`<input id="${id}" name="${name}" type="number" step="1" ${f.validation?.min !== undefined ? `min="${esc(f.validation.min)}"` : ''} ${f.validation?.max !== undefined ? `max="${esc(f.validation.max)}"` : ''} value="${esc(v)}" ${req}>`, hint);
       case 'decimal': case 'currency': case 'duration': return wrap(`<input id="${id}" name="${name}" type="number" step="any" value="${esc(v)}" ${req}>`, hint || (f.type === 'duration' ? 'Hours' : ''));
       case 'date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(v)}" ${req}>`, hint);
@@ -296,8 +298,8 @@ export function fieldInput(key, ctx, { required = false } = {}) {
     }
   }
   switch (key) {
-    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" ${req}>${esc(item.description || '')}</textarea>`, '**bold**, - lists, [text](https://link) and @Name work here.', true);
-    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
+    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-mentions ${req}>${esc(item.description || '')}</textarea>`, '**bold**, - lists, [text](https://link) and @Name work here.', true);
+    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-mentions ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
     case 'priority': return wrap(`<select id="${id}" name="${name}">${PRIORITIES.map(([k, l]) => opt(k, l, (item.priority || 'medium') === k)).join('')}</select>`);
     case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required }), 'The one person accountable.');
     case 'collaborators': return wrap(peopleField(name, id, b, ctx.collaborators || [], { multi: true }));
@@ -537,7 +539,7 @@ export async function runMove(b, cfg, item, tr) {
     body: `${tr.description ? `<p class="muted">${esc(tr.description)}</p>` : ''}
       <div class="form-grid">${needs.keys.map((k) => fieldInput(k, { b, cfg, item, parents, collaborators: [] }, { required: needs.required.has(k) })).join('')}</div>
       <div class="field"><label for="pm-move-comment">Comment${needs.comment ? ' <span class="pm-req">*</span>' : ' (optional)'}</label>
-        <textarea id="pm-move-comment" name="comment" rows="3" ${needs.comment ? 'required' : ''}></textarea></div>`,
+        <textarea id="pm-move-comment" name="comment" rows="3" data-mentions ${needs.comment ? 'required' : ''}></textarea></div>`,
     onOpen: bindOrgPickers,
     onSubmit: (form) => send({ fields: readFields(form, cfg), comment: form.elements.comment.value.trim() }),
   });
