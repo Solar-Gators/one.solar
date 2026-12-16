@@ -89,7 +89,7 @@ test('funding totals include what the Sponsors board brought in', () => {
   assert.deepEqual(fundingTotals([drive], 0, 0), { expected: 10430, received: 0 });
 });
 
-test("reading the old Financials sheet: ledger with status colors, budgets, rainy day, notes", () => {
+test("reading the old Financials sheet: ledger with status colors, budgets, notes", () => {
   // A small copy of the real layout: title row, totals row, header row 3, ledger in B..I, budget table in J..M.
   const cells = {
     'J1': 'Rainy Day Funds Balance:', 'K1': '2128.75',
@@ -112,7 +112,7 @@ test("reading the old Financials sheet: ledger with status colors, budgets, rain
     'Spray guns|79.98|sent|Aero|6356',
   ]);
   assert.deepEqual(out.budgets, { Competition: '14000', Aero: '15000', Extraneous: '11300' });
-  assert.equal(out.rainyDay, '2128.75');
+  assert.ok(!('rainyDay' in out), 'the rainy-day balance in the old sheet is ignored');
   assert.equal(out.notes, '$13,970 minimum for competition\ncould get $5400 from ECE');
   assert.throws(() => readFinancialsSheet({ rows: 3, cols: 3, value: () => 'x', fill: () => '' }), /Item Description/);
 });
