@@ -270,7 +270,7 @@ const FILL_STEPS = {
  * Read the old "Financials" sheet. `sheet` is { rows, cols, value(r, c), fill(r, c) } with
  * 1-based rows / columns, value as text, fill as an ARGB like "FF00B050" (or '').
  * Finds the header row by its titles ("Item Description", "Cost", …), so moved columns
- * still work. Returns { purchases, budgets, rainyDay, notes }.
+ * still work. Returns { purchases, budgets, notes }.
  */
 export function readFinancialsSheet(sheet) {
   let header = 0;
@@ -324,13 +324,11 @@ export function readFinancialsSheet(sheet) {
     }
   }
 
-  // "Rainy Day … Balance:" and the notes under a "Notes" heading.
-  let rainyDay = '';
+  // The notes under a "Notes" heading.
   const notes = [];
   for (let r = 1; r <= sheet.rows; r++) {
     for (let c = 1; c <= sheet.cols; c++) {
       const v = String(sheet.value(r, c) ?? '').trim();
-      if (/rainy day/i.test(v) && !rainyDay) rainyDay = String(num(sheet.value(r, c + 1)));
       if (/^notes$/i.test(v) && c !== col.notes) {
         for (let rr = r + 1; rr <= sheet.rows; rr++) {
           const line = String(sheet.value(rr, c) ?? '').trim();
@@ -339,7 +337,7 @@ export function readFinancialsSheet(sheet) {
       }
     }
   }
-  return { purchases, budgets, rainyDay: rainyDay === '0' ? '' : rainyDay, notes: notes.join('\n') };
+  return { purchases, budgets, notes: notes.join('\n') };
 }
 
 // ---- Budget tab: moving categories around, and adding several at once ----------------------------

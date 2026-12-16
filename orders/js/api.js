@@ -314,10 +314,10 @@ export const api = {
   async deleteFund(id) {
     unwrap(await supabase.rpc('delete_fund', { p_id: id }));
   },
-  /** { rainy_day, notes } for a season (empty if nothing saved yet). */
+  /** { notes } for a season (empty if nothing saved yet). */
   async getFinanceSeason(season) {
     const { data } = await supabase.from('finance_seasons').select('*').eq('season', season).maybeSingle();
-    return data || { season, rainy_day: null, notes: '' };
+    return data || { season, notes: '' };
   },
   async saveFinanceSeason(season, fields) {
     unwrap(await supabase.rpc('save_finance_season', { p_season: season, p_fields: fields }));

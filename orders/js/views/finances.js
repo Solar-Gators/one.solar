@@ -4,8 +4,8 @@
  *                site, with the department steps (to submit → request sent → dept
  *                approved → ordered → received, or cancelled), M / E, order #, notes.
  *   Budget     — per category: budget, spent, in the pipeline, left.
- *   Funding    — where the money comes from (expected / received), the Sponsors
- *                board's income, and the rainy-day fund.
+ *   Funding    — where the money comes from (expected / received), and the
+ *                Sponsors board's income.
  *   Notes      — the Treasurer's planning notes for the season.
  *   Custom sheets — the free-form spreadsheets (js/views/financeSheets.js).
  * The math is in js/ledger.js. Viewing needs finances.view; changing, finances.edit.
@@ -126,7 +126,6 @@ export async function renderFinances(el, ctx) {
         ? tile('Left', fmtMoney(table.total.left), `${Math.round(((table.total.spent + table.total.pipeline) / table.total.budget) * 100)}% used`, table.total.left < 0)
         : tile('Left', '—', 'Set budgets on the Budget tab')}
       ${tile('Funds received', fmtMoney(funding.received), funding.expected ? `of ${fmtMoney(funding.expected)} expected` : 'Add sources in Funding')}
-      ${seasonInfo.rainy_day !== null ? tile('Rainy-day fund', fmtMoney(seasonInfo.rainy_day), 'Kept aside') : ''}
     </div>
 
     <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(([k, label]) => `<a href="#/finances" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
@@ -952,9 +951,6 @@ function drawFunding(box, s) {
           <span class="muted small">· ${fmtMoney(funding.received)} received so far</span></p>
         ${budget ? `<span class="fund-cover-bar" title="Dark: received · light: expected, not in yet"><span class="is-in" style="width:${pct(funding.received)}%"></span><span class="is-due" style="width:${Math.max(0, pct(funding.expected) - pct(funding.received))}%"></span></span>` : ''}
       </div>
-      <div class="fund-rainy"><label class="muted small" for="rainy-day">Rainy-day fund</label>${canEdit
-        ? `<input id="rainy-day" inputmode="decimal" value="${seasonInfo.rainy_day === null ? '' : esc(fmtMoney(Number(seasonInfo.rainy_day)))}" placeholder="$" aria-label="Rainy-day fund balance">`
-        : `<strong>${money(seasonInfo.rainy_day) || '—'}</strong>`}</div>
     </div>`;
 
   box.innerHTML = `${cover}
@@ -982,11 +978,6 @@ function drawFunding(box, s) {
         }
         await api.saveFund(t.dataset.fund, { [t.dataset.k]: value });
         if (['expected', 'received', 'kind'].includes(t.dataset.k)) await rerender();
-      } else if (t.id === 'rainy-day') {
-        const value = toAmount(t.value);
-        if (value === null) return showError(new Error(`"${t.value}" isn't a number.`));
-        await api.saveFinanceSeason(season, { rainy_day: value });
-        await rerender();
       }
     } catch (err) {
       showError(err);
@@ -994,7 +985,7 @@ function drawFunding(box, s) {
   });
   box.addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter') return;
-    if (e.target.matches('[data-fund]:not([type="date"]), #rainy-day')) return (e.preventDefault(), e.target.blur());
+    if (e.target.matches('[data-fund]:not([type="date"])')) return (e.preventDefault(), e.target.blur());
     const tr = e.target.closest('.fund-new');
     if (!tr) return;
     e.preventDefault();
@@ -1099,7 +1090,6 @@ async function download({ season, lines, table, funds, funding, sponsors, season
     wsF.addRow({ n: 'Sponsors board', k: 'Sponsorship', e: sponsors.received + sponsors.pledged, r: sponsors.received, x: sponsors.pledged ? `${fmtMoney(sponsors.pledged)} committed, not received yet` : '' });
   }
   wsF.addRow({ n: 'Total', e: funding.expected, r: funding.received }).font = { bold: true };
-  if (seasonInfo.rainy_day !== null) wsF.addRow({ n: 'Rainy-day fund', e: Number(seasonInfo.rainy_day) });
   ['e', 'r'].forEach((k) => (wsF.getColumn(k).numFmt = money));
   head(wsF);
   if (seasonInfo.notes) {
@@ -1442,7 +1432,6 @@ async function importSpreadsheet(file, { config, season, requests, purchases, bu
     ${budgetNames.length ? `<label class="rule-toggle"><input type="checkbox" name="budgets" ${canBudget ? 'checked' : 'disabled'}>
       <span><strong>Budgets for ${budgetNames.length} categories</strong> (${fmtMoney(Object.values(data.budgets).reduce((s, v) => s + Number(v), 0))})
         <span class="hint">${esc(budgetNames.join(', '))}. Replaces these categories' budgets.${canBudget ? '' : ' Only the Treasurer can set budgets.'}</span></span></label>` : ''}
-    ${data.rainyDay ? `<label class="rule-toggle"><input type="checkbox" name="rainy" checked><span><strong>Rainy-day fund:</strong> ${fmtMoney(Number(data.rainyDay))}</span></label>` : ''}
     ${data.notes ? `<label class="rule-toggle"><input type="checkbox" name="notes" ${notesThere ? '' : 'checked'}><span><strong>Notes</strong> (${data.notes.split('\n').length} lines), ${notesThere ? 'already in the season\'s notes' : 'added to the season\'s notes'}</span></label>` : ''}
     <div id="import-errors"></div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" id="import-cancel">Cancel</button><button type="submit" class="btn btn-primary">Import</button></div>
@@ -1473,12 +1462,7 @@ async function importSpreadsheet(file, { config, season, requests, purchases, bu
         await api.setBudgets({ ...budgets, field, amounts: { ...(budgets.amounts || {}), ...data.budgets } });
         await reloadConfig();
       }
-      if (pick('rainy') || pick('notes')) {
-        await api.saveFinanceSeason(season, {
-          ...(pick('rainy') ? { rainy_day: data.rainyDay } : {}),
-          ...(pick('notes') ? { notes: [current.notes, data.notes].filter(Boolean).join('\n\n') } : {}),
-        });
-      }
+      if (pick('notes')) await api.saveFinanceSeason(season, { notes: [current.notes, data.notes].filter(Boolean).join('\n\n') });
       close();
       setFlash(`Imported ${file.name}.`);
       view.tab = 'purchases';
