@@ -35,7 +35,7 @@ Copilot, Codex…) can be pointed at it. The human guide is the "Handing over on
   with `select public.migration_begin(N);` and end with `select public.migration_done(N, 'NNN_short_name.sql');`.
 - No `begin`/`commit` of its own, nothing that can't run in a transaction (`create index concurrently`, `vacuum`).
 - New tables: enable RLS and add policies; never grant anon/authenticated direct writes. New RPCs: `security
-  definer`, `set search_path = public, pg_temp`, check `has_permission(...)`, `revoke ... from public, anon`, then
+  definer`, `set search_path = public, pg_temp`, check `has_permission(...)`, `revoke ... from public, anon` (helpers the site never calls: `from public, anon, authenticated`), then
   `grant ... to authenticated`. Adding an argument to an existing RPC means a new function name (PostgREST
   matches by argument names), not an overload.
 - Register it: `REQUIRED_SCHEMA_VERSION` and `MIGRATIONS` in `orders/js/main.js`, `MIGRATIONS` in

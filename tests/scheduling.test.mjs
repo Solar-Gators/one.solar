@@ -38,6 +38,11 @@ async function as(db, uid, fn) {
 }
 const by = (db, uid, fn, ...args) => as(db, uid, async () =>
   (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r);
+/** A helper accounts can't call (094), run the way the functions that use it do: as the owner, on this person's behalf. */
+const internal = async (db, uid, fn, ...args) => {
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid]);
+  try { return (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r; } finally { await db.query(`select set_config('request.jwt.claim.sub', '', false)`); }
+};
 const rowsAs = (db, uid, sql, params = []) => as(db, uid, async () => (await db.query(sql, params)).rows);
 async function rejects(promise, pattern, code) {
   try { await promise; } catch (err) {
@@ -134,7 +139,7 @@ await test('closing locks answers, reopening allows them, both logged; a past de
   assert.ok(log.includes('poll_closed') && log.includes('poll_reopened'));
   const p2 = await by(db, lead, 'ev_save_poll', null, { title: 'Late', dates: [day(3)], invite: { people: [mia] }, deadline: new Date(Date.now() - 60000).toISOString() });
   await rejects(by(db, mia, 'ev_save_availability', p2.id, { [day(3)]: '111111111' }, ''), /closed/);
-  await by(db, lead, 'ev_run_scheduled', true);
+  await internal(db, lead, 'ev_run_scheduled', true);
   assert.ok((await db.query(`select closed_at from ev_polls where id = $1`, [p2.id])).rows[0].closed_at);
 });
 
@@ -439,7 +444,7 @@ await test('people who leave the team come off shifts still to come (the waitlis
   await by(db, zoe, 'ev_sign_up', role, '');
   await db.query(`delete from profile_roles where user_id = $1`, [kai]);
   await db.query(`insert into profile_roles (user_id, role) values ($1, 'alumni')`, [kai]);
-  await by(db, admin, 'ev_run_scheduled', true);
+  await internal(db, admin, 'ev_run_scheduled', true);
   assert.equal((await db.query(`select status from ev_commitments where event_id = $1 and user_id = $2`, [s6.id, kai])).rows[0].status, 'cancelled');
   assert.equal((await db.query(`select status from ev_commitments where event_id = $1 and user_id = $2`, [s6.id, zoe])).rows[0].status, 'confirmed');
 });
@@ -448,8 +453,8 @@ await test('reminders the day before a shift go once to the people on it', async
   const s7 = await by(db, lead, 'ev_save_shift', null, { schedule_id: sched.id, starts_at: new Date(Date.now() + 20 * 3600e3).toISOString(), ends_at: new Date(Date.now() + 22 * 3600e3).toISOString() });
   const role = (await db.query(`select id from ev_shift_roles where event_id = $1`, [s7.id])).rows[0].id;
   await by(db, mia, 'ev_sign_up', role, '');
-  await by(db, lead, 'ev_run_scheduled', true);
-  await by(db, lead, 'ev_run_scheduled', true);
+  await internal(db, lead, 'ev_run_scheduled', true);
+  await internal(db, lead, 'ev_run_scheduled', true);
   assert.equal((await outbox('Tomorrow: Shop shifts')).filter((r) => r.recipient_id === mia).length, 1);
 });
 

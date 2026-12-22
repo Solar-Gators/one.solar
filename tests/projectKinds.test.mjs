@@ -37,6 +37,11 @@ async function as(db, uid, fn) {
 }
 const by = (db, uid, fn, ...args) => as(db, uid, async () =>
   (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r);
+/** A helper accounts can't call (094), run the way the functions that use it do: as the owner, on this person's behalf. */
+const internal = async (db, uid, fn, ...args) => {
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid]);
+  try { return (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r; } finally { await db.query(`select set_config('request.jwt.claim.sub', '', false)`); }
+};
 async function rejects(promise, pattern, code) {
   try { await promise; } catch (err) {
     assert.match(err.message, pattern);
@@ -84,8 +89,8 @@ await test('leads (Subsystem Lead, Chief Engineer, E-board) and Admins may chang
   const perms = async (r) => (await db.query(`select 1 from role_permissions where role = $1 and permission = 'projects.kinds'`, [r])).rows.length;
   for (const r of ['subsystem_lead', 'ce', 'eboard', 'admin']) assert.equal(await perms(r), 1, r);
   for (const r of ['member', 'president', 'vp']) assert.equal(await perms(r), 0, r);
-  assert.equal(await by(db, lead, 'pm_may_edit_kinds'), true);
-  assert.equal(await by(db, member, 'pm_may_edit_kinds'), false);
+  assert.equal(await internal(db, lead, 'pm_may_edit_kinds'), true);
+  assert.equal(await internal(db, member, 'pm_may_edit_kinds'), false);
   await rejects(by(db, member, 'pm_save_kind', null, { name: 'Calc' }), /Only leads/, '42501');
 });
 
