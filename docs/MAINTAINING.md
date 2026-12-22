@@ -225,7 +225,7 @@ Supabase's API finds a function by **name and the names of the arguments sent**.
 3. Otherwise **a new function with a new name** (e.g. `…_checked`), keeping the old one for pages people still have open; remove the old one in a later migration.
 4. **A different result** (new columns): `drop function` + `create function` + the grants again, in the same file.
 
-`npm test` (`tests/rpc.test.mjs`) fails if a callable function gets a second version, if any callable signature changes without updating `tests/rpc-signatures.json` (`node tests/rpc.test.mjs --update`), or if any call in the website names a missing argument or function.
+`npm test` (`tests/rpc.test.mjs`) fails if a callable function gets a second version, if any callable signature changes without updating `tests/rpc-signatures.json` (`node tests/rpc.test.mjs --update`), or if any call in the website names a missing argument or function. It also fails if signed-in accounts can call a function that nothing on the site uses: Supabase lets every account run every new function, so close a helper with `revoke execute on function … from public, anon, authenticated;` in the migration that makes it (094 did this for the older ones).
 
 ## Email & Teams notifications
 

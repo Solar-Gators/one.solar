@@ -282,4 +282,13 @@ await test('invitation emails go to the people newly invited, only when asked an
   assert.equal(rows[0].payload.app_path, `events/#/events/e/${e.id}`);
 });
 
+await test('094: nobody can run the internal functions directly, guest or member', async () => {
+  const ev = (await db.query(`select id from ev_events limit 1`)).rows[0].id;
+  const attempts = [
+    ['evx_code', ev, 1], ['evx_shift_changed', ev, false, true, 'x'], ['evx_notify', [mia], 'x', 'x', '/events/'],
+    ['evx_log', ev, 'x', mia, {}], ['evx_sync_invitees', ev], ['ev_invite_people', { all: true }], ['is_admin', admin],
+  ];
+  for (const who of [guest, mia]) for (const [fn, ...args] of attempts) await rejects(by(db, who, fn, ...args), /permission denied for function/, '42501');
+});
+
 console.log(`\n${passed} passed`);

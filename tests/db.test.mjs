@@ -1721,7 +1721,7 @@ await test('Wording: typos can be fixed after submitting; nothing about the orde
 await test('Wording: fields an approval rule or budget looks at stay locked', async () => {
   const form = await currentForm();
   await as(ce, () => rpc('update_settings', ['form', { ...form, requestFields: [...form.requestFields, { key: 'c_project', label: 'Project', type: 'text' }] }]));
-  const keys = async () => (await as(member, () => rpc('wording_field_keys', []))).rows[0].result;
+  const keys = async () => (await rpc('wording_field_keys', [])).rows[0].result;
   assert.ok((await keys()).includes('c_project'));
   assert.ok(!(await keys()).includes('requester'));
   await setWorkflow({ rules: [{ name: 'Projects', when: { field: 'c_project', op: 'equals', value: 'Aero' }, then: { type: 'auto' } }] });

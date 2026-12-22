@@ -42,6 +42,11 @@ async function rejects(promise, pattern) {
 const call = async (fn, ...args) =>
   (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r;
 const by = (uid, fn, ...args) => as(uid, () => call(fn, ...args));
+/** A helper accounts can't call (094), run the way the functions that use it do: as the owner, on this person's behalf. */
+const internal = async (uid, fn, ...args) => {
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid]);
+  try { return await call(fn, ...args); } finally { await db.query(`select set_config('request.jwt.claim.sub', '', false)`); }
+};
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const sorted = (a) => (a || []).slice().sort();
 
@@ -68,7 +73,7 @@ const eboardOnly = await person('eb@ufl.edu', 'Eli Board', ['eboard']);
 const template = async (track) => (await one(
   `select t.id from eval_templates t join eval_tracks k on k.id = t.track_id where (k.id = $1 or k.parent_id = $1) and t.removed_at is null order by (k.id = $1), t.created_at limit 1`, [track])).id;
 const box = (role) => one(`select * from eval_chart where role = $1`, [role]);
-const assigned = async (type, uid) => sorted(await by(admin, 'eval_assigned_evaluators', type, uid));
+const assigned = async (type, uid) => sorted(await internal(admin, 'eval_assigned_evaluators', type, uid));
 
 console.log('Solar Evals evaluation chart (054)');
 

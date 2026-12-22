@@ -7,7 +7,9 @@
  *   (b) the signature of every callable function matches tests/rpc-signatures.json, so a signature change
  *       is always deliberate (node tests/rpc.test.mjs --update rewrites it after you check the diff);
  *   (c) every .rpc('name', { … }) / call("name", { … }) / checkedRpc('name', { … }) in the website names an existing function that the
- *       website may call, sends only argument names it has, and sends every argument without a default.
+ *       website may call, sends only argument names it has, and sends every argument without a default;
+ *   (d) nothing else is callable: Supabase lets signed-in accounts run every new function, so a helper that a
+ *       migration forgets to close can be run by anyone with an account, without the checks its callers make.
  *
  *   node tests/rpc.test.mjs [--update]
  */
@@ -108,6 +110,37 @@ await test(`(c) all ${calls.length} calls in the website match a callable functi
   }
   assert.deepEqual(problems, []);
   assert.ok(calls.length > 50, `only ${calls.length} calls found: is the pattern still right?`);
+});
+
+/** Callable on purpose although no page calls them. Each one checks the caller itself. */
+const CALLABLE_ANYWAY = {
+  set_role_permissions: 'saved roles before role_save; checks "Edit roles & permissions"',
+  eval_track_save: 'the old name of eval_form_save, which checks the permission',
+  sharepoint_sync_record: 'the SharePoint sync job; needs its key',
+  sharepoint_sync_record_many: 'the SharePoint sync job; needs its key',
+  sharepoint_sync_sweep: 'the SharePoint sync job; needs its key',
+};
+
+await test('(d) signed-in accounts can only call what the website, or row-level security, uses', async () => {
+  const pages = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html'], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n').filter((f) => f && !/^(tests|tools)\/|fake/.test(f)).map((f) => readFileSync(new URL(f, ROOT), 'utf8')).join('\n');
+  const inPages = new Set([...pages.matchAll(/(['"`])([a-z][a-z0-9_]+)\1/g)].map((m) => m[2]));
+  // Policies, security_invoker views and plain (not security definer) functions run as the person, so what they use must be callable.
+  const asPerson = (await db.query(`
+    select coalesce(qual, '') || ' ' || coalesce(with_check, '') as sql from pg_policies
+    union all select pg_get_viewdef(c.oid) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'`)).rows.map((r) => r.sql);
+  const plain = Object.fromEntries((await db.query(`
+    select proname, prosrc from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f' and not prosecdef`)).rows.map((r) => [r.proname, r.prosrc]));
+  const names = callable.map((f) => f.name);
+  const needed = new Set(names.filter((n) => inPages.has(n)));
+  const queue = [...asPerson, ...[...needed].map((n) => plain[n] || '')];
+  while (queue.length) {
+    const used = new Set([...queue.pop().matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)].map((m) => m[1]));
+    for (const n of names) if (used.has(n) && !needed.has(n)) { needed.add(n); queue.push(plain[n] || ''); }
+  }
+  assert.deepEqual(names.filter((n) => !needed.has(n) && !CALLABLE_ANYWAY[n]), [],
+    'These helpers can be run by any account. In the migration that makes them: revoke execute on function … from public, anon, authenticated;');
+  assert.deepEqual(Object.keys(CALLABLE_ANYWAY).filter((n) => !names.includes(n)), [], 'CALLABLE_ANYWAY names functions that no longer exist');
 });
 
 await db.close();

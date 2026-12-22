@@ -44,21 +44,6 @@
   "returns": "uuid",
   "anon": true
  },
- "budget_above": {
-  "args": "p_parents jsonb, p_name text",
-  "returns": "TABLE(name text, depth integer)",
-  "anon": false
- },
- "budget_below": {
-  "args": "p_parents jsonb, p_name text",
-  "returns": "SETOF text",
-  "anon": false
- },
- "budget_category_names": {
-  "args": "",
-  "returns": "TABLE(lower_name text, name text)",
-  "anon": false
- },
  "budget_rename_parents": {
   "args": "p_from text, p_to text, p_deleting boolean",
   "returns": "void",
@@ -66,11 +51,6 @@
  },
  "cancel_request": {
   "args": "p_id uuid, p_reason text",
-  "returns": "void",
-  "anon": false
- },
- "check_rubric": {
-  "args": "p jsonb",
   "returns": "void",
   "anon": false
  },
@@ -244,11 +224,6 @@
   "returns": "text",
   "anon": false
  },
- "ev_invite_people": {
-  "args": "p_invite jsonb",
-  "returns": "SETOF uuid",
-  "anon": false
- },
  "ev_join_link": {
   "args": "p_token text",
   "returns": "jsonb",
@@ -302,11 +277,6 @@
  "ev_rsvp": {
   "args": "p_event uuid, p_answer text, p_note text",
   "returns": "jsonb",
-  "anon": false
- },
- "ev_run_scheduled": {
-  "args": "p_force boolean",
-  "returns": "integer",
   "anon": false
  },
  "ev_runs": {
@@ -444,19 +414,9 @@
   "returns": "uuid",
   "anon": false
  },
- "eval_assigned_evaluators": {
-  "args": "p_type text, p_subject uuid",
-  "returns": "uuid[]",
-  "anon": false
- },
  "eval_change_evaluator": {
   "args": "p_eval uuid, p_to uuid, p_note text",
   "returns": "void",
-  "anon": false
- },
- "eval_chart_feedback": {
-  "args": "p_type text, p_subject uuid",
-  "returns": "uuid[]",
   "anon": false
  },
  "eval_chart_remove": {
@@ -474,47 +434,7 @@
   "returns": "void",
   "anon": false
  },
- "eval_check_inputs": {
-  "args": "s jsonb, p_new uuid[], p_old uuid[], p_by text, p_writer uuid",
-  "returns": "void",
-  "anon": false
- },
- "eval_check_ratings": {
-  "args": "p_rubric jsonb, p_ratings jsonb",
-  "returns": "void",
-  "anon": false
- },
- "eval_check_rule": {
-  "args": "r jsonb, what text, allowed text[]",
-  "returns": "void",
-  "anon": false
- },
- "eval_check_settings": {
-  "args": "s jsonb",
-  "returns": "void",
-  "anon": false
- },
- "eval_check_settings_039": {
-  "args": "s jsonb",
-  "returns": "void",
-  "anon": false
- },
- "eval_check_settings_base": {
-  "args": "s jsonb",
-  "returns": "void",
-  "anon": false
- },
- "eval_clean_questions": {
-  "args": "p jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
  "eval_default_questions": {
-  "args": "",
-  "returns": "jsonb",
-  "anon": false
- },
- "eval_default_settings": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -554,28 +474,8 @@
   "returns": "void",
   "anon": false
  },
- "eval_inputs_from": {
-  "args": "p jsonb",
-  "returns": "uuid[]",
-  "anon": false
- },
- "eval_latest_template": {
-  "args": "p_track text",
-  "returns": "uuid",
-  "anon": false
- },
- "eval_lbl": {
-  "args": "s jsonb, k text",
-  "returns": "text",
-  "anon": false
- },
  "eval_member_comment": {
   "args": "p_id uuid, p_text text",
-  "returns": "void",
-  "anon": false
- },
- "eval_notify_inputs": {
-  "args": "p_eval uuid, p_old uuid[], p_new uuid[]",
   "returns": "void",
   "anon": false
  },
@@ -604,11 +504,6 @@
   "returns": "uuid",
   "anon": false
  },
- "eval_require_evaluator": {
-  "args": "s jsonb, p_type_name text",
-  "returns": "void",
-  "anon": false
- },
  "eval_restore": {
   "args": "p_deletion uuid",
   "returns": "uuid",
@@ -617,11 +512,6 @@
  "eval_rule_check": {
   "args": "p_type text",
   "returns": "jsonb",
-  "anon": false
- },
- "eval_rule_match": {
-  "args": "p_rule jsonb, p_user uuid",
-  "returns": "boolean",
   "anon": false
  },
  "eval_save": {
@@ -644,39 +534,14 @@
   "returns": "void",
   "anon": false
  },
- "eval_self_visible": {
-  "args": "p_self uuid",
-  "returns": "boolean",
-  "anon": false
- },
  "eval_set_status": {
   "args": "p_id uuid, p_status text",
   "returns": "void",
   "anon": false
  },
- "eval_slug": {
-  "args": "p_name text",
-  "returns": "text",
-  "anon": false
- },
- "eval_stage_ok": {
-  "args": "p_status text, p_need text",
-  "returns": "boolean",
-  "anon": false
- },
  "eval_start_review": {
   "args": "p_self uuid",
   "returns": "uuid",
-  "anon": false
- },
- "eval_subject_account": {
-  "args": "e evals",
-  "returns": "uuid",
-  "anon": false
- },
- "eval_template_fits": {
-  "args": "p_track text, s jsonb",
-  "returns": "boolean",
   "anon": false
  },
  "eval_template_remove": {
@@ -699,24 +564,9 @@
   "returns": "integer",
   "anon": false
  },
- "eval_type_assigned": {
-  "args": "p_type text",
-  "returns": "boolean",
-  "anon": false
- },
  "eval_type_delete": {
   "args": "p_id text",
   "returns": "void",
-  "anon": false
- },
- "eval_type_for_new": {
-  "args": "p_type text",
-  "returns": "eval_types",
-  "anon": false
- },
- "eval_type_questions": {
-  "args": "s jsonb, p_ce uuid",
-  "returns": "jsonb",
   "anon": false
  },
  "eval_type_save": {
@@ -734,144 +584,9 @@
   "returns": "boolean",
   "anon": false
  },
- "evx_answers": {
-  "args": "p_questions jsonb, p_answers jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
- "evx_apply_roles": {
-  "args": "p_event uuid, p_roles jsonb, p_replace boolean",
-  "returns": "void",
-  "anon": false
- },
- "evx_check_place": {
-  "args": "p_role ev_shift_roles, p_user uuid, p_for_self boolean",
-  "returns": "void",
-  "anon": false
- },
- "evx_clean_invite": {
-  "args": "p jsonb, p_lists boolean",
-  "returns": "jsonb",
-  "anon": false
- },
- "evx_code": {
-  "args": "p_event uuid, p_window bigint",
-  "returns": "text",
-  "anon": false
- },
- "evx_conflicts": {
-  "args": "p_user uuid, p_start timestamp with time zone, p_end timestamp with time zone, p_except uuid",
-  "returns": "jsonb",
-  "anon": false
- },
- "evx_eligible": {
-  "args": "p_eligible jsonb, p_user uuid",
-  "returns": "boolean",
-  "anon": false
- },
- "evx_generate_series": {
-  "args": "p_series uuid, p_from date",
-  "returns": "integer",
-  "anon": false
- },
- "evx_log": {
-  "args": "p_event uuid, p_action text, p_user uuid, p_details jsonb",
-  "returns": "void",
-  "anon": false
- },
- "evx_log_about": {
-  "args": "p_event uuid, p_poll uuid, p_schedule uuid, p_action text, p_user uuid, p_details jsonb",
-  "returns": "void",
-  "anon": false
- },
- "evx_not_a_shift": {
-  "args": "p_event uuid",
-  "returns": "void",
-  "anon": false
- },
- "evx_notify": {
-  "args": "p_users uuid[], p_what text, p_details text, p_path text",
-  "returns": "void",
-  "anon": false
- },
- "evx_promote": {
-  "args": "p_role uuid",
-  "returns": "integer",
-  "anon": false
- },
- "evx_questions": {
-  "args": "p jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
- "evx_require_creator": {
-  "args": "",
-  "returns": "void",
-  "anon": false
- },
- "evx_require_member": {
-  "args": "",
-  "returns": "void",
-  "anon": false
- },
- "evx_require_runs": {
-  "args": "p_event uuid",
-  "returns": "ev_events",
-  "anon": false
- },
- "evx_require_runs_poll": {
-  "args": "p_poll uuid",
-  "returns": "ev_polls",
-  "anon": false
- },
- "evx_require_runs_schedule": {
-  "args": "p_schedule uuid",
-  "returns": "ev_schedules",
-  "anon": false
- },
- "evx_rule_dates": {
-  "args": "p_rule jsonb",
-  "returns": "SETOF date",
-  "anon": false
- },
- "evx_shift_changed": {
-  "args": "p_event uuid, p_moved boolean, p_cancelled boolean, p_why text",
-  "returns": "void",
-  "anon": false
- },
- "evx_sync_invitees": {
-  "args": "p_event uuid",
-  "returns": "uuid[]",
-  "anon": false
- },
- "evx_sync_poll_invitees": {
-  "args": "p_poll uuid",
-  "returns": "uuid[]",
-  "anon": false
- },
- "evx_sync_schedule_invitees": {
-  "args": "p_schedule uuid",
-  "returns": "uuid[]",
-  "anon": false
- },
- "evx_when": {
-  "args": "p_at timestamp with time zone, p_tz text",
-  "returns": "text",
-  "anon": false
- },
- "first_last_key": {
-  "args": "p_name text",
-  "returns": "text",
-  "anon": true
- },
  "fix_request_wording": {
   "args": "p_id uuid, p_request jsonb, p_items jsonb",
   "returns": "integer",
-  "anon": false
- },
- "fmt_money": {
-  "args": "p numeric",
-  "returns": "text",
   "anon": false
  },
  "graduate_person": {
@@ -1074,19 +789,9 @@
   "returns": "jsonb",
   "anon": false
  },
- "is_admin": {
-  "args": "p_user uuid",
-  "returns": "boolean",
-  "anon": true
- },
  "is_member": {
   "args": "p_user uuid",
   "returns": "boolean",
-  "anon": false
- },
- "ledger_step_kind": {
-  "args": "p_key text",
-  "returns": "text",
   "anon": false
  },
  "log_client_error": {
@@ -1134,20 +839,10 @@
   "returns": "jsonb",
   "anon": false
  },
- "my_name": {
-  "args": "",
-  "returns": "text",
-  "anon": false
- },
  "my_today": {
   "args": "",
   "returns": "jsonb",
   "anon": false
- },
- "name_key": {
-  "args": "p_name text",
-  "returns": "text",
-  "anon": true
  },
  "org_add_subsystems": {
   "args": "p_division uuid, p_names text[]",
@@ -1346,11 +1041,6 @@
  },
  "pm_may_delete_in": {
   "args": "p_project uuid",
-  "returns": "boolean",
-  "anon": false
- },
- "pm_may_edit_kinds": {
-  "args": "",
   "returns": "boolean",
   "anon": false
  },
@@ -1589,11 +1279,6 @@
   "returns": "uuid",
   "anon": false
  },
- "request_category": {
-  "args": "p_request_id uuid, p_field text",
-  "returns": "text",
-  "anon": false
- },
  "request_steps": {
   "args": "p_season text",
   "returns": "jsonb",
@@ -1814,16 +1499,6 @@
   "returns": "jsonb",
   "anon": true
  },
- "sgaa_insider": {
-  "args": "",
-  "returns": "boolean",
-  "anon": false
- },
- "sgaa_is_alum": {
-  "args": "p_user uuid",
-  "returns": "boolean",
-  "anon": false
- },
  "sgaa_my_profile": {
   "args": "",
   "returns": "jsonb",
@@ -1894,20 +1569,10 @@
   "returns": "jsonb",
   "anon": false
  },
- "sharepoint_channel_of": {
-  "args": "p_path text, p_name text, p_is_folder boolean",
-  "returns": "text",
-  "anon": true
- },
  "sharepoint_channel_set": {
   "args": "p_library text, p_folder text, p_division uuid, p_subsystem uuid, p_hidden boolean",
   "returns": "void",
   "anon": false
- },
- "sharepoint_name_key": {
-  "args": "p text",
-  "returns": "text",
-  "anon": true
  },
  "sharepoint_sync_record": {
   "args": "p_key text, p_event jsonb",
@@ -1922,11 +1587,6 @@
  "sharepoint_sync_sweep": {
   "args": "p_key text, p_library text, p_channels jsonb, p_before timestamp with time zone",
   "returns": "integer",
-  "anon": true
- },
- "sharepoint_uid_of": {
-  "args": "p_link text",
-  "returns": "uuid",
   "anon": true
  },
  "start_new_season": {
@@ -1982,11 +1642,6 @@
  "withdraw_request": {
   "args": "p_id uuid",
   "returns": "void",
-  "anon": false
- },
- "wording_field_keys": {
-  "args": "",
-  "returns": "text[]",
   "anon": false
  }
 }
