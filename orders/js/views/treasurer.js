@@ -13,6 +13,7 @@ import { budgetSummary, workflowSettings } from '../workflow.js';
 import { listColumns, listSort } from '../listColumns.js';
 import { rememberedSort } from './listSortState.js';
 import { bindPeek } from '../peek.js';
+import { withReceive, bindReceive } from './receiveButtons.js';
 
 export async function renderTreasurer(el, { config, rerender }) {
   const all = await api.listRequests([STATUS.APPROVED, STATUS.ORDERED]);
@@ -75,7 +76,8 @@ export async function renderTreasurer(el, { config, rerender }) {
       for (const key of always[name]) if (!columns.some((c) => c.key === key) && all.get(key)) columns.push(all.get(key));
     }
     const sort = rememberedSort(name, listSort(name, config), columns);
-    const draw = () => (box.innerHTML = requestTable(rows, columns, empty, sort));
+    const draw = () => (box.innerHTML = requestTable(rows, withReceive(columns, rows, config), empty, sort));
+    bindReceive(box, rerender);
     bindSorting(box, sort, columns, draw);
     bindPeek(box, { ctx: { config, rerender } });   // a click opens the request beside the list
     draw();

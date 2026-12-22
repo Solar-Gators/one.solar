@@ -8,7 +8,10 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 
 | Page | What it's for |
 | --- | --- |
-| **Inventory** (dashboard) | Low or out of stock, deliveries waiting to be received, lots expiring, items due for a count, recent activity. "Start an Orders request" makes a **draft** Orders request for what's low (one per supplier); it's approved and ordered as usual. |
+| **What we have** (the first page) | Everything on the shelves with big **Used 1** and **Add 1** buttons, **All gone**, **Edit**, and **+ Add item**. **Undo** fixes a slip. Chemicals, Running low, or Everything. Orders on their way are at the top with **Mark as received**. See [Made simple](#made-simple). |
+| **Count a shelf** | The first count: last time's items ([`presets.js`](../orders/js/inventory/presets.js)) as a checklist that only needs a number each, then anything else by name. What's usually in that place is listed to tap through. |
+| **More tools** | A list of the detailed pages below. |
+| **Overview** | Low or out of stock, deliveries waiting to be received, lots expiring, items due for a count, recent activity. "Start an Orders request" makes a **draft** Orders request for what's low (one per supplier); it's approved and ordered as usual. |
 | **Items** | The catalog: search by name, SKU, manufacturer or supplier part number; filter by category, location or state; download Excel; print labels. |
 | **An item** | Where it's kept (location, lot, quantity), big **Use / Put back / Receive / Move / Set aside / Release / Correct** buttons, lots and expiry, suppliers, safety information, its label, its history (with Undo) and every change to its record. A scanned label opens this page. |
 | **A location** | What's in it and in the places inside it, with Use / Move on each line. |
@@ -34,6 +37,26 @@ un-marks the line as arrived (if the request is still Ordered).
 and retest date on receipt; expired, damaged or suspect lots can't be used or released until fixed. Hazardous items
 show their hazard classes, SDS link and storage notes. This complements UF's official hazardous-material inventory
 and safety procedures; it doesn't replace them.
+
+### Made simple
+
+The first page is for someone in the shop with a phone and no time. It uses the same database functions as the detailed
+pages, so history, undo and permissions work the same ([`simple.js`](../orders/js/inventory/simple.js) has the rules):
+
+- **Used 1** takes from the lot that expires soonest (never an expired or set-aside one). A started container goes first: 8.5 → 8 → 7.
+  It's recorded as used for General shop; use an item's own page to say which division or subsystem it was for.
+- **Add 1** goes to the item's usual place. It asks for a place only if it has never had one, and for an expiry date only on
+  items tracked by lot.
+- **Where does it go?** shows the places as buttons, plus a few ready-made ones (`READY_PLACES` in
+  [`place.js`](../orders/js/views/inventory/place.js)) and **Other…** to type one. Making a new place needs "Manage inventory".
+- **Edit** changes the name, amount, place, category and low level in one form ("Manage inventory"); a different amount is
+  recorded as a correction, a different place as a move. Removing an item archives it, so its history stays.
+- **Low** means at the item's "reorder at" level (tap the Good / Low label to set it, with "Manage inventory"), or running
+  out within 21 days at the rate it was used over the last 90 (needs at least 3 uses over 2 weeks).
+- **Mark as received** (here, and on every ordered request in Orders: Home, Requests, Queue and its own page) puts the whole order into inventory and marks it Received.
+  A line matches an item by its link, the same part number, or exactly the same name; anything else becomes a new item, or
+  "Don't keep track of this". If someone without "Receive & move stock" marks an order arrived in Orders, it shows here for
+  two weeks as "Arrived, but not in inventory yet".
 
 ### Who can do what
 
@@ -86,6 +109,7 @@ When a Projects item links a part and says how many it needs, that many are **re
 
 - `node tests/inventory.test.mjs`: the database (permissions, stock rules, idempotency, undo, lots, Orders
   integration, counts, import, reports, access by role).
+- `node tests/inventorySimple.test.mjs`: the rules behind the first page.
 - `node tests/inventoryModules.test.mjs`: the pure modules, including a QR encode → decode round trip.
 - `npx playwright test tests/e2e/inventory.spec.mjs`: the whole flow in a browser on the fake backend.
 - All are part of `npm test` / `npm run test:smoke`.

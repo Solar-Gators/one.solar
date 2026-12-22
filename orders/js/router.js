@@ -33,6 +33,9 @@ import { renderFinances } from './views/finances.js';
 import { renderSponsors, renderSponsorCard } from './views/sponsors.js';
 import { renderExport } from './views/exportPage.js';
 import { renderArchive } from './views/archive.js';
+import { renderInvShelf } from './views/inventory/shelf.js';
+import { renderInvFirstCount } from './views/inventory/firstCount.js';
+import { renderInvTools } from './views/inventory/tools.js';
 import { renderInvDashboard } from './views/inventory/dashboard.js';
 import { renderInvItems } from './views/inventory/items.js';
 import { renderInvItem } from './views/inventory/item.js';
@@ -178,20 +181,23 @@ const ROUTES = [
   { pattern: /^\/sponsors\/([^/]+)$/, nav: 'sponsors', view: renderSponsorCard, perm: ['sponsors.view', 'sponsors.edit'] },
   { pattern: /^\/archive$/, nav: 'requests', view: renderArchive },
   // Inventory (050). Anyone with an Inventory permission can look; each page offers only what their role can do.
-  { pattern: /^\/inventory$/, nav: 'inv-home', view: renderInvDashboard, perm: INV_PERMS },
-  { pattern: /^\/inventory\/items$/, nav: 'inv-items', view: renderInvItems, perm: INV_PERMS },
-  { pattern: /^\/inventory\/items\/new$/, nav: 'inv-items', view: renderInvItemForm, perm: INV_PERMS },
-  { pattern: /^\/inventory\/items\/([^/]+)\/edit$/, nav: 'inv-items', view: renderInvItemForm, perm: INV_PERMS },
-  { pattern: /^\/inventory\/items\/([^/]+)$/, nav: 'inv-items', view: renderInvItem, perm: INV_PERMS },
-  { pattern: /^\/inventory\/locations\/([^/]+)$/, nav: 'inv-items', view: renderInvLocation, perm: INV_PERMS },
-  { pattern: /^\/inventory\/receive(?:\/([^/]+))?$/, nav: 'inv-receive', view: renderInvReceive, perm: INV_PERMS },
-  { pattern: /^\/inventory\/activity$/, nav: 'inv-activity', view: renderInvActivity, perm: INV_PERMS },
-  { pattern: /^\/inventory\/counts$/, nav: 'inv-counts', view: renderInvCounts, perm: INV_PERMS },
-  { pattern: /^\/inventory\/counts\/([^/]+)$/, nav: 'inv-counts', view: renderInvCount, perm: INV_PERMS },
-  { pattern: /^\/inventory\/reports$/, nav: 'inv-reports', view: renderInvReports, perm: INV_PERMS },
+  { pattern: /^\/inventory$/, nav: 'inv-home', view: renderInvShelf, perm: INV_PERMS },
+  { pattern: /^\/inventory\/first-count$/, nav: 'inv-first', view: renderInvFirstCount, perm: INV_PERMS },
+  { pattern: /^\/inventory\/tools$/, nav: 'inv-tools', view: renderInvTools, perm: INV_PERMS },
+  { pattern: /^\/inventory\/overview$/, nav: 'inv-tools', view: renderInvDashboard, perm: INV_PERMS },
+  { pattern: /^\/inventory\/items$/, nav: 'inv-tools', view: renderInvItems, perm: INV_PERMS },
+  { pattern: /^\/inventory\/items\/new$/, nav: 'inv-tools', view: renderInvItemForm, perm: INV_PERMS },
+  { pattern: /^\/inventory\/items\/([^/]+)\/edit$/, nav: 'inv-tools', view: renderInvItemForm, perm: INV_PERMS },
+  { pattern: /^\/inventory\/items\/([^/]+)$/, nav: 'inv-tools', view: renderInvItem, perm: INV_PERMS },
+  { pattern: /^\/inventory\/locations\/([^/]+)$/, nav: 'inv-tools', view: renderInvLocation, perm: INV_PERMS },
+  { pattern: /^\/inventory\/receive(?:\/([^/]+))?$/, nav: 'inv-tools', view: renderInvReceive, perm: INV_PERMS },
+  { pattern: /^\/inventory\/activity$/, nav: 'inv-tools', view: renderInvActivity, perm: INV_PERMS },
+  { pattern: /^\/inventory\/counts$/, nav: 'inv-tools', view: renderInvCounts, perm: INV_PERMS },
+  { pattern: /^\/inventory\/counts\/([^/]+)$/, nav: 'inv-tools', view: renderInvCount, perm: INV_PERMS },
+  { pattern: /^\/inventory\/reports$/, nav: 'inv-tools', view: renderInvReports, perm: INV_PERMS },
   { pattern: /^\/inventory\/setup(?:\/(\w+))?$/, nav: 'inv-setup', view: renderInvSetup, perm: [...INV_PERMS, 'settings.edit'] },
-  { pattern: /^\/inventory\/labels$/, nav: 'inv-items', view: renderInvLabels, perm: INV_PERMS },
-  { pattern: /^\/inventory\/scan$/, nav: 'inv-scan', view: renderInvScan, perm: INV_PERMS },
+  { pattern: /^\/inventory\/labels$/, nav: 'inv-tools', view: renderInvLabels, perm: INV_PERMS },
+  { pattern: /^\/inventory\/scan$/, nav: 'inv-tools', view: renderInvScan, perm: INV_PERMS },
   // Projects (051). Anyone who can open Projects gets the pages; what they can do in a project is their role in it.
   { pattern: /^\/projects$/, nav: 'pm-mine', view: renderMyWork, perm: PM_PERMS },
   { pattern: /^\/projects\/all$/, nav: 'pm-projects', view: renderProjects, perm: PM_PERMS },

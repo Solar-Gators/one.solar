@@ -126,6 +126,22 @@ export const inv = {
   async usage(from = null, to = null) {
     return unwrap(await supabase.rpc('inventory_usage', { p_from: from || null, p_to: to || null }));
   },
+  /**
+   * Things Orders says arrived since a date that never went into Inventory (someone without "Receive & move stock" marked
+   * them): { request id: { request_id, request_number, title, lines: [item name] } }.
+   */
+  async arrivedNotStored(since) {
+    const came = (await rows(() => supabase.from('request_items').select('id, request_id, item_name, arrived_on, arrived_via_inventory')
+      .gte('arrived_on', since).order('id'))).filter((l) => !l.arrived_via_inventory);
+    if (!came.length) return [];
+    const stored = new Set(unwrap(await supabase.from('inventory_receipts').select('request_item_id, reversed_at').in('request_item_id', came.map((l) => l.id)))
+      .filter((r) => !r.reversed_at).map((r) => r.request_item_id));
+    const left = came.filter((l) => !stored.has(l.id));
+    if (!left.length) return [];
+    const reqs = unwrap(await supabase.from('requests').select('id, request_number, title, status').in('id', [...new Set(left.map((l) => l.request_id))]));
+    return reqs.filter((r) => ['Ordered', 'Received'].includes(r.status))
+      .map((r) => ({ request_id: r.id, request_number: r.request_number, title: r.title, lines: left.filter((l) => l.request_id === r.id).map((l) => l.item_name) }));
+  },
   /** A request by its number (RSG-0042), for /inventory/receive/<number>. */
   async requestByNumber(number) {
     return unwrap(await supabase.from('requests').select('id, request_number, title, status').eq('request_number', number).maybeSingle());

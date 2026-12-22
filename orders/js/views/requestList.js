@@ -9,6 +9,7 @@ import { esc, requestTable, bindRowLinks, bindSorting, sortRows, statusBadge, se
 import { listColumns, listSort, listFilters, OPEN } from '../listColumns.js';
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { bindPeek } from '../peek.js';
+import { withReceive, bindReceive } from './receiveButtons.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
@@ -130,7 +131,7 @@ export async function renderRequestList(el, { config, rerender }) {
     results.innerHTML =
       requestTable(
         sorted.slice(0, limit),
-        columns,
+        withReceive(columns, sorted.slice(0, limit), config),
         all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New Request”.' : 'No requests in this season.',
         state.sort,
         grouping()
@@ -163,6 +164,7 @@ export async function renderRequestList(el, { config, rerender }) {
     rerender();
   });
 
+  bindReceive(el.querySelector('#results'), rerender);
   bindSorting(el.querySelector('#results'), state.sort, columns, apply);
   bindPeek(el.querySelector('#results'), { ctx: { config, rerender } });   // a click opens the request beside the list
   bindRowLinks(el);

@@ -13,6 +13,7 @@ export const IMPORT_FIELDS = [
   { key: 'category', label: 'Category', match: [/categ/i, /^type$/i, /^group$/i] },
   { key: 'qty', label: 'Quantity on hand', match: [/^(qty|quantity)$/i, /on ?hand/i, /^count(ed)?$/i, /qty|quantity|stock/i] },
   { key: 'unit', label: 'Unit', match: [/^units?$/i, /^uom$/i, /unit of measure/i] },
+  { key: 'decimals', label: 'Decimal places (0-4)', match: [/^decimals?( places)?$/i] },
   { key: 'location', label: 'Location code', match: [/^loc(ation)?( code)?$/i, /^bin$/i, /cabinet|shelf|where/i, /location/i] },
   { key: 'manufacturer', label: 'Manufacturer', match: [/^(mfr|mfg|manufacturer|brand|make)$/i, /manufact/i] },
   { key: 'mpn', label: 'Manufacturer part number', match: [/^mpn$/i, /mfr ?(part|p\/n|pn|#)/i, /manufacturer ?(part|p\/n|pn|#)/i] },
@@ -87,7 +88,7 @@ export function detectMapping(columns) {
   const used = new Set();
   const map = {};
   // Most specific first, so "Supplier part number" isn't taken as the name or the supplier.
-  const order = ['supplier_pn', 'mpn', 'reorder_point', 'reorder_qty', 'unit_cost', 'expires_on', 'sku', 'qty', 'unit', 'location', 'manufacturer',
+  const order = ['supplier_pn', 'mpn', 'reorder_point', 'reorder_qty', 'unit_cost', 'expires_on', 'sku', 'qty', 'unit', 'decimals', 'location', 'manufacturer',
     'supplier', 'supplier_url', 'category', 'lot', 'count_class', 'name', 'description'];
   for (const key of order) {
     const field = IMPORT_FIELDS.find((f) => f.key === key);
@@ -164,7 +165,7 @@ export function checkRows(sheet, mapping, ctx) {
     const existing = sku ? skuOf.get(sku) : null;
     const unit = existing ? existing.unit : normalizeUnit(v.unit, units) || 'ea';
     const unitRow = units.find((u) => u.code === unit);
-    const decimals = existing ? Number(existing.decimals) : unitRow && ['count', 'pair', 'set', 'kit'].includes(unitRow.dimension) ? 0 : unitRow?.dimension && !['length', 'mass', 'volume', 'area'].includes(unitRow.dimension) ? 0 : 2;
+    const decimals = existing ? Number(existing.decimals) : /^[0-4]$/.test(v.decimals || '') ? Number(v.decimals) : unitRow && ['count', 'pair', 'set', 'kit'].includes(unitRow.dimension) ? 0 : unitRow?.dimension && !['length', 'mass', 'volume', 'area'].includes(unitRow.dimension) ? 0 : 2;
 
     if (!existing) {
       if (!v.name) errors.push('A new item needs a name.');
@@ -218,7 +219,9 @@ export function checkRows(sheet, mapping, ctx) {
       supplier: v.supplier || '',
       supplier_pn: v.supplier_pn || '',
       supplier_url: v.supplier_url || '',
+      decimals: existing ? '' : v.decimals || '',
       location: code,
+      location_name: v.location || '',
       qty: qty === null || Number.isNaN(qty) ? '' : String(qty),
       lot: v.lot || '',
       expires_on: expires || '',

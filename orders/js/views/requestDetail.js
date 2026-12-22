@@ -20,6 +20,9 @@ import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, h
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
+import { arriveDialog, arrivedMessage } from './inventory/arrive.js';
+import { canAddToInventory } from './receiveButtons.js';
+import { confetti } from '../confetti.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
@@ -90,7 +93,7 @@ function arriveBar(r) {
 function itemsTable(r, config) {
   if (!r.items.length) return '<div class="empty">No items yet.</div>';
   const showArrived = arrivals(r);
-  const tick = canMarkArrived(r);
+  const tick = canMarkArrived(r) && !canAddToInventory(config);   // they have "It arrived", which puts it in inventory too
   const folded = r.items.length > ITEMS_SHOWN + 5; // not worth hiding just a few
   // Item name gets its own column with notes underneath; the other chosen fields follow.
   const fields = itemFieldsShown(config, r);
@@ -618,9 +621,12 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
     const treasurer = auth.can('request.order');
     const pickup = !treasurer && r.created_by === auth.user.id && Number(config.schemaVersion) >= 19;
     if (!treasurer && !pickup) {
+      if (canAddToInventory(config)) return arrivedCard();
       return waitingCard('Ordered', isLead() ? 'View only — only the <strong>Treasurer</strong> or the requester can mark this as Received.' : 'Waiting for delivery.');
     }
-    return `<section class="card action-card">
+    const toInventory = canAddToInventory(config);
+    return `${toInventory ? arrivedCard() : ''}<section class="card action-card">
+      ${toInventory ? '<details class="receive-only"><summary>Mark it received without adding it to inventory</summary>' : ''}
       <h2>${treasurer ? 'Delivery' : 'Picked it up?'}</h2>
       ${pickup ? '<p class="muted small">Got it from the receiving room yourself? Mark it received so the Treasurer knows it arrived.</p>' : ''}
       <form id="receive-form" novalidate>
@@ -635,8 +641,8 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
         </div>
         ${receiveNote(r, config)}
         <div id="action-errors"></div>
-        <button type="submit" class="btn btn-primary btn-block">Mark as Received</button>
-      </form>
+        <button type="submit" class="btn ${toInventory ? '' : 'btn-primary '}btn-block">${toInventory ? 'Received, not in inventory' : 'Mark as Received'}</button>
+      </form>${toInventory ? '</details>' : ''}
       ${cancelBox(r, config)}
     </section>`;
   }
@@ -656,6 +662,11 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
 
   return ''; // Rejected / Received: nothing left to do
 }
+
+/** People who can receive stock get one big button that puts the order into Inventory (and marks it Received). */
+const arrivedCard = () => `<section class="card action-card arrived-card"><h2>Is it here?</h2>
+  <button type="button" class="btn btn-primary btn-block btn-arrived" id="it-arrived">Mark as received</button>
+  <p class="muted small">Adds everything to inventory and marks this order received.</p></section>`;
 
 /** Ticked-but-unsaved items on the request page being shown (warned about before leaving). */
 let unsavedTicks = () => 0;
@@ -1012,6 +1023,22 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
   });
 
+  el.querySelector('#it-arrived')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const done = await arriveDialog(r);
+      if (!done) return;
+      setFlash(arrivedMessage(r.request_number, done));
+      await rerender();
+    } catch (err) {
+      setFlash(err.message, 'error');
+      await rerender();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   el.querySelector('#receive-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const where = e.target.received_notes;
@@ -1025,7 +1052,10 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     // Ticked boxes aren't saved until "Ticked ones arrived" is clicked: don't let Received swallow them.
     const unsaved = ticked().length;
     if (unsaved && !confirm(`You ticked ${unsaved} item${unsaved === 1 ? '' : 's'} but didn't click "Ticked ones arrived", so they aren't saved.\n\nMarking the whole request Received marks every item arrived. Do that anyway?\n\n(Cancel, then click "Ticked ones arrived" to save just those.)`)) return;
-    run(e.target, () => api.markReceived(r.id, Object.fromEntries(new FormData(e.target))),
+    run(e.target, async () => {
+      await api.markReceived(r.id, Object.fromEntries(new FormData(e.target)));
+      confetti();
+    },
       canUndoReceived(r, config) ? `${r.request_number} marked as received. Didn't mean to? Use "Undo received" on this page.` : `${r.request_number} marked as received.`);
   });
   el.querySelector('#undo-received')?.addEventListener('click', (e) => {

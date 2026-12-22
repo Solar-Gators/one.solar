@@ -7,6 +7,8 @@ import { api } from '../../api.js';
 import { inv } from '../../inventory/api.js';
 import { suggestedOrder } from '../../inventory/core.js';
 import { appUrl } from '../../../../shared/onesolar.js';
+import { esc } from '../../ui.js';
+import { formDialog } from './kit.js';
 
 /** items: overview rows. Returns [{ supplier, number, href, lines }]. */
 export async function startRestockRequests(items) {
@@ -27,7 +29,7 @@ export async function startRestockRequests(items) {
       action: 'draft',
       request: {
         title: `Restock: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`.slice(0, 200),
-        justification: `Low in Inventory: ${lines.map((l) => `${l.item.name} (${l.item.sku}) has ${l.item.available} ${l.item.unit} available, reorder point ${l.item.reorder_point}`).join('; ')}.`,
+        justification: `Low in Inventory: ${lines.map((l) => `${l.item.name} (${l.item.sku}) has ${l.item.available} ${l.item.unit} available${l.item.reorder_point === null ? '' : `, reorder point ${l.item.reorder_point}`}`).join('; ')}.`,
       },
       items: lines.map((l) => ({
         item_name: l.item.name,
@@ -48,4 +50,20 @@ export async function startRestockRequests(items) {
     made.push({ supplier: supplier || 'No supplier yet', number, href: appUrl(`orders/#/requests/${encodeURIComponent(number)}/edit`), lines: lines.length });
   }
   return made;
+}
+
+/** Ask, make the drafts, and return a notice (HTML) with links to them; null if cancelled. */
+export async function confirmRestock(picked) {
+  if (!picked.length) return null;
+  const made = await formDialog({
+    title: 'Start an Orders request',
+    body: `<p>This makes a <strong>draft</strong> request in Orders for ${picked.length === 1 ? `<strong>${esc(picked[0].name)}</strong>` : `${picked.length} items`} (one draft per supplier),
+      filled in from each item's preferred supplier. Check it, then submit it for approval as usual. Nothing is bought until it's approved and ordered.</p>`,
+    submit: 'Make the draft',
+    onSubmit: () => startRestockRequests(picked),
+  });
+  if (!made) return null;
+  return `<div class="alert alert-success" role="status">Draft request${made.length === 1 ? '' : 's'} made:
+    ${made.map((m) => `<a href="${esc(m.href)}">${esc(m.number)}</a> (${esc(m.supplier)}, ${m.lines} item${m.lines === 1 ? '' : 's'})`).join(', ')}.
+    Open ${made.length === 1 ? 'it' : 'each'} to check and submit it.</div>`;
 }

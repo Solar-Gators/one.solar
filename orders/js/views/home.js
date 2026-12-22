@@ -8,8 +8,9 @@ import { auth } from '../auth.js';
 import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stepTag, takeFlash, introText, helpOpen } from '../ui.js';
 import { shippingPerRequest } from '../formFields.js';
 import { sponsorFollowUps } from './sponsors.js';
+import { onTheWaySection, bindReceive } from './receiveButtons.js';
 
-export async function renderHome(el, { config }) {
+export async function renderHome(el, { config, rerender }) {
   const me = auth.user.id;
   const reviews = auth.can('request.review');
   const orders = auth.can('request.order');
@@ -18,7 +19,7 @@ export async function renderHome(el, { config }) {
     api.listMyRecent(me, 5),
     reviews || orders ? api.countByStatus(STATUS.SUBMITTED) : 0,
     reviews || orders ? api.countByStatus(STATUS.APPROVED) : 0,
-    orders ? api.countByStatus(STATUS.ORDERED) : 0,
+    api.listRequests([STATUS.ORDERED]),
     sponsorFollowUps(config),
   ]);
 
@@ -39,7 +40,6 @@ export async function renderHome(el, { config }) {
       })),
     ...(reviews && waiting ? [{ href: '#/approvals', title: `${plural(waiting, 'request')} waiting for approval`, note: 'Queue › To approve', count: waiting }] : []),
     ...(orders && toOrder ? [{ href: '#/treasurer', title: `${plural(toOrder, 'approved request')} to order`, note: 'Queue › To order', count: toOrder }] : []),
-    ...(orders && onTheWay ? [{ href: '#/treasurer', title: `${plural(onTheWay, 'order')} awaiting delivery`, note: 'Queue › Awaiting delivery', count: onTheWay }] : []),
     ...followUps.map((c) => ({ href: `#/sponsors/${c.id}`, title: `Follow up with ${c.name}`, note: `Sponsors · due ${fmtDate(c.follow_up)}` })),
   ];
 
@@ -67,6 +67,7 @@ export async function renderHome(el, { config }) {
 
     <div class="home-grid">
       <div class="home-main">
+        ${onTheWaySection(onTheWay, config)}
         <section class="card">
           <h2>Needs your attention</h2>
           ${
@@ -109,4 +110,5 @@ export async function renderHome(el, { config }) {
         return `<section class="card home-steps is-folded"><details data-help="orders-home-steps"${helpOpen('orders-home-steps') ? ' open' : ''}><summary><h2>How ordering works</h2></summary>${body}</details></section>`;
       })()}
     </div>`;
+  bindReceive(el, rerender);
 }
