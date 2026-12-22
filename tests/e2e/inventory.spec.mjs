@@ -194,6 +194,130 @@ test.describe('inventory', () => {
     expect(await stockOf(page)).toEqual({ total: 126, byLocation: { 'CAB-A': 98, 'CAB-B': 28 } });
   });
 
+  test('the main page: one tap uses one, taps share an Undo, All gone empties it, a first count adds things', async () => {
+    await open(page, '/inventory/#/inventory/first-count', '#fc-name');
+    await page.getByRole('button', { name: 'Cabinet A', exact: true }).click();
+    await page.fill('#fc-name', 'Acetone (1 gal)');
+    await expect(page.locator('[name="chem"]')).toBeChecked();
+    await page.fill('#fc-qty', '3.5');
+    await page.press('#fc-qty', 'Enter');
+    await expect(page.locator('[data-added]')).toContainText('Acetone (1 gal)');
+    await expect(page.locator('#fc-name')).toBeFocused();
+
+    await open(page, '/inventory/#/inventory', '.shelf-row');
+    const row = page.locator('.shelf-row', { hasText: 'Acetone' });
+    const have = async () => Number((await sql(page, `select coalesce(sum(s.qty), 0)::float8 q from inventory_stock s join inventory_items i on i.id = s.item_id where i.name = 'Acetone (1 gal)'`))[0].q);
+    await expect(row.locator('strong')).toHaveText('3.5 bottles');
+    await row.locator('.shelf-minus').click();   // finishes the open one
+    await row.locator('.shelf-minus').click();
+    await expect(row.locator('strong')).toHaveText('2 bottles');
+    await expect.poll(have).toBe(2);
+    await page.locator('.os-toast-undo').click();
+    await expect(page.locator('.os-toast')).toContainText('Undone');
+    await expect(row.locator('strong')).toHaveText('3.5 bottles');
+    await expect.poll(have).toBe(3.5);
+    await row.locator('.shelf-plus').click();
+    await expect.poll(have).toBe(4.5);
+    await row.locator('[data-gone]').click();
+    await expect(row.locator('.shelf-state')).toContainText('Out');
+    await expect.poll(have).toBe(0);
+  });
+
+  test('"It arrived" on an order puts it all in inventory: a new item is made, a known one is added to', async () => {
+    const [{ id }] = await sql(page, `insert into requests (title, status, season) values ('Resin restock', 'Ordered', (select season from requests limit 1)) returning id`);
+    await sql(page, `insert into order_information (request_id, order_date) values ($1, current_date)`, [id]);
+    await sql(page, `insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) values ($1, 0, 'acetone 1 gal', 'Store', 2, 20), ($1, 1, 'Epoxy resin', 'Store', 1, 80), ($1, 2, 'Pizza', 'Store', 1, 12)`, [id]);
+    await page.reload();   // already on this page
+    await expect(page.locator('[data-arrived]')).toBeVisible();
+    await page.click('[data-arrived]');
+    const d = dialog(page);
+    await expect(d.locator('[data-line]')).toHaveCount(3);
+    await expect(d.locator('[data-line]').nth(0).locator('[data-as] option:checked')).toContainText('Acetone (1 gal)');
+    await expect(d.locator('[data-line]').nth(1).locator('[data-chem]')).toBeChecked();
+    await d.locator('[data-line]').nth(2).locator('[data-as]').selectOption('skip');
+    await d.getByRole('button', { name: 'Cabinet A', exact: true }).click();
+    await d.getByRole('button', { name: 'Add to inventory' }).click();
+    await expect(page.locator('.os-confetti')).toBeAttached();
+    await expect(page.locator('.os-toast')).toContainText('2 items added to inventory');
+    await expect(page.locator('.os-confetti')).toHaveCount(0);   // and it clears itself
+    const rows = await sql(page, `select i.name, sum(s.qty)::float8 q from inventory_items i join inventory_stock s on s.item_id = i.id where i.name <> $1 group by i.name order by i.name`, [ITEM]);
+    expect(rows).toEqual([{ name: 'Acetone (1 gal)', q: 2 }, { name: 'Epoxy resin', q: 1 }]);
+    const [req] = await sql(page, 'select status from requests where id = $1', [id]);
+    expect(req.status).toBe('Received');
+    await expect(page.locator('[data-arrived]')).toHaveCount(0);
+  });
+
+  test('+ Add item and Edit on the main page; "Mark as received" from the list of requests', async () => {
+    await page.click('[data-new]');
+    await dialog(page).locator('#x-name').fill('Mixing cups');
+    await dialog(page).locator('#x-qty').fill('12');
+    await dialog(page).getByRole('button', { name: 'Cabinet B', exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'Add to inventory' }).click();
+    await expect(page.locator('.os-toast')).toContainText('Mixing cups added');
+    await page.click('[data-view="all"]');
+    await page.locator('.shelf-row', { hasText: 'Mixing cups' }).locator('[data-edit]').click();
+    await dialog(page).locator('#x-name').fill('Mixing cups, 8 oz');
+    await dialog(page).locator('#x-qty').fill('10.5');
+    await dialog(page).getByRole('button', { name: 'Cabinet A', exact: true }).click();
+    await dialog(page).locator('#x-low').fill('20');
+    await dialog(page).getByRole('button', { name: 'Save' }).click();
+    const row = page.locator('.shelf-row', { hasText: 'Mixing cups, 8 oz' });
+    await expect(row.locator('strong')).toHaveText('10.5');
+    await expect(row).toContainText('Cabinet A');
+    await expect(row.locator('.shelf-state')).toContainText('Low');
+
+    const [{ id }] = await sql(page, `insert into requests (title, status, season) values ('More cups', 'Ordered', (select season from requests limit 1)) returning id`);
+    await sql(page, `insert into order_information (request_id, order_date) values ($1, current_date)`, [id]);
+    await sql(page, `insert into request_items (request_id, position, item_name, quantity) values ($1, 0, 'Mixing cups 8 oz', 24)`, [id]);
+    await open(page, '/orders/#/home', '.on-the-way [data-received]');
+    await open(page, '/orders/#/requests', '.col-receive [data-received]');
+    await page.click('.col-receive [data-received]');
+    await expect(dialog(page).locator('[data-place]')).toBeHidden();   // it knows where these go
+    await dialog(page).getByRole('button', { name: 'Add to inventory' }).click();
+    await expect(page.locator('.os-toast')).toContainText('1 item added to inventory');
+    const [got] = await sql(page, `select sum(s.qty)::float8 q, (select status from requests where id = $1) status from inventory_stock s join inventory_items i on i.id = s.item_id where i.name = 'Mixing cups, 8 oz'`, [id]);
+    expect(got).toEqual({ q: 34.5, status: 'Received' });
+
+    await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
+    await row.locator('[data-edit]').click();
+    await dialog(page).locator('[data-remove]').click();
+    await dialog(page).locator('[data-remove]').click();
+    await expect(page.locator('.os-toast')).toContainText('removed from inventory');
+    await expect(row).toHaveCount(0);
+  });
+
+  test('Count a shelf: last time\'s items only need a number; places and categories make themselves', async () => {
+    await open(page, '/inventory/#/inventory/first-count', '.presets');
+    const row = (name) => page.locator('.presets li', { hasText: name });
+    await row('(28 oz)').locator('input').fill('8.5');
+    await row('(28 oz)').locator('input').press('Enter');
+    await expect(row('DP 460').locator('input')).toBeFocused();   // on to the next one, without waiting
+    await row('DP 460').locator('input').fill('0');
+    await row('DP 460').locator('input').press('Enter');
+    await expect(row('DP 460')).toContainText('✓ Added');
+    await expect(page.locator('[data-left]')).toHaveText('44 to go');
+    const got = await sql(page, `select i.name, i.manufacturer, c.name category, l.name place, coalesce((select sum(qty) from inventory_stock s where s.item_id = i.id), 0)::float8 q
+      from inventory_items i join inventory_categories c on c.id = i.category_id join inventory_locations l on l.id = i.default_location_id where c.name = 'Adhesives & Epoxies' order by i.name`);
+    expect(got).toEqual([
+      { name: '3M Scotch-Weld epoxy adhesive DP 460 (off-white) (13.5 fl oz)', manufacturer: '3M', category: 'Adhesives & Epoxies', place: 'Yellow Chemical Cabinet', q: 0 },
+      { name: 'Loctite PL 3X stronger adhesive premium (28 oz)', manufacturer: 'Loctite', category: 'Adhesives & Epoxies', place: 'Yellow Chemical Cabinet', q: 8.5 }]);
+    await page.reload();
+    await expect(page.locator('.presets li')).toHaveCount(44);
+    // Where things go: places to tap (this one was just made), a few ready-made ones, or type another.
+    const picks = page.locator('.first-count [data-pick-place]');
+    await expect(picks.filter({ hasText: 'Yellow Chemical Cabinet' })).toHaveCount(1);
+    await picks.filter({ hasText: 'Other…' }).click();
+    await page.fill('[name="place_name"]', 'Trailer');
+    await page.fill('#fc-name', 'Tie-down strap');
+    await page.press('#fc-name', 'Enter');
+    await expect(page.locator('[data-added]')).toContainText('Trailer');
+    await expect(picks.filter({ hasText: 'Trailer' })).toHaveAttribute('aria-pressed', 'true');
+    await picks.filter({ hasText: 'Office' }).click();
+    await page.fill('#fc-name', 'Printer paper');
+    await page.press('#fc-name', 'Enter');
+    await expect(page.locator('[data-added]')).toContainText('Office');
+  });
+
   test('a member can use parts but not receive or correct; a Guest can\'t open Inventory', async () => {
     // Same browser (the fake database lives in it): sign the lead out, then sign up as a member.
     await signOut(page);
@@ -204,7 +328,10 @@ test.describe('inventory', () => {
     await expect(member.locator('h1')).toContainText(ITEM);
     await expect(member.locator('.inv-actions [data-act="use"]')).toBeVisible();
     for (const act of ['receive', 'correct', 'release']) await expect(member.locator(`.inv-actions [data-act="${act}"]`)).toHaveCount(0);
-    await expect(member.locator('#main-nav [data-nav="inv-receive"]')).toBeHidden();
+    await expect(member.locator('#main-nav [data-nav="inv-first"]')).toBeHidden();
+    await member.goto('/inventory/#/inventory');
+    await expect(member.locator('.shelf-minus').first()).toBeVisible();
+    await expect(member.locator('[data-new], [data-edit], [data-arrived]')).toHaveCount(0);
     // The database refuses it too, whatever the page shows.
     const refused = await member.evaluate(async () => {
       const { supabase } = await import('/orders/js/supabase.js');

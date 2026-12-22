@@ -43,6 +43,18 @@ export const APPS = [
     ],
   },
   {
+    id: 'inventory',
+    section: 'apps',
+    name: 'Inventory',
+    blurb: 'What we have in the shop. Used one up? Tap −. Something arrived? One tap adds it.',
+    href: 'inventory/',
+    icon: '🧰',
+    access: ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'],
+    links: [
+      { label: 'Scan a label', href: 'inventory/#/inventory/scan' },
+    ],
+  },
+  {
     id: 'sponsors',
     section: 'apps',
     name: 'Sponsors',
@@ -59,19 +71,6 @@ export const APPS = [
     href: 'finances/',
     icon: '💵',
     access: ['finances.view', 'finances.edit'],
-  },
-  {
-    id: 'inventory',
-    section: 'apps',
-    name: 'Inventory',
-    blurb: 'What the shop has and where: take parts out for a subsystem, receive deliveries, count shelves.',
-    href: 'inventory/',
-    icon: '🧰',
-    access: ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'],
-    links: [
-      { label: 'Scan a label', href: 'inventory/#/inventory/scan' },
-      { label: 'Receive', href: 'inventory/#/inventory/receive', access: ['inventory.receive', 'inventory.manage'] },
-    ],
   },
   {
     id: 'projects',

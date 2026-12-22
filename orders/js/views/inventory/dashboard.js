@@ -1,12 +1,12 @@
 /**
- * Inventory's first page: what needs attention (low stock, deliveries to receive, lots expiring, counts due), the
+ * Inventory → Overview: what needs attention (low stock, deliveries to receive, lots expiring, counts due), the
  * quick ways in (scan a label, find an item), and what happened lately.
  */
 import { esc, fmtMoney, takeFlash } from '../../ui.js';
 import { needsReorder, suggestedOrder, lotLabel } from '../../inventory/core.js';
-import { loadBase, header, needsDatabase, stateChip, qty, itemHref, can, formDialog } from './kit.js';
+import { loadBase, header, needsDatabase, stateChip, qty, itemHref, can } from './kit.js';
 import { loadHistory, historyList, bindUndo } from './history.js';
-import { startRestockRequests } from './restock.js';
+import { confirmRestock } from './restock.js';
 
 const tile = (label, value, note, href, bad = false) => `<a class="fin-tile inv-tile ${bad ? 'is-bad' : ''}" href="${href}">
   <span class="fin-tile-label">${esc(label)}</span><strong>${value}</strong>${note ? `<span class="muted small">${esc(note)}</span>` : ''}</a>`;
@@ -23,7 +23,7 @@ export async function renderInvDashboard(el, ctx) {
   const lots = b.overview.lots || [];
   const history = await loadHistory({}, 15);
 
-  el.innerHTML = `${takeFlash()}<div data-made></div>${header('Inventory', `${items.length} item${items.length === 1 ? '' : 's'} · about ${fmtMoney(value)} on the shelves`,
+  el.innerHTML = `${takeFlash()}<div data-made></div>${header('Overview', `${items.length} item${items.length === 1 ? '' : 's'} · about ${fmtMoney(value)} on the shelves`,
     `<a class="btn" href="#/inventory/scan">Scan a label</a>${can.receive() ? '<a class="btn btn-primary" href="#/inventory/receive">Receive</a>' : ''}`)}
     <form class="inv-find" data-find role="search">
       <input type="search" name="q" placeholder="Find an item…" title="Search by name, SKU or part number" aria-label="Find an item by name, SKU or part number" autocomplete="off">
@@ -68,18 +68,8 @@ export async function renderInvDashboard(el, ctx) {
   el.querySelector('[data-all]')?.addEventListener('change', (e) => el.querySelectorAll('[data-pick]').forEach((c) => (c.checked = e.target.checked)));
   el.querySelector('[data-restock]')?.addEventListener('click', async () => {
     const picked = low.filter((i) => el.querySelector(`[data-pick="${CSS.escape(i.id)}"]`)?.checked);
-    if (!picked.length) return;
-    const made = await formDialog({
-      title: 'Start an Orders request',
-      body: `<p>This makes a <strong>draft</strong> request in Orders for ${picked.length} item${picked.length === 1 ? '' : 's'} (one draft per supplier),
-        filled in from each item's preferred supplier. Check it, then submit it for approval as usual. Nothing is bought until it's approved and ordered.</p>`,
-      submit: 'Make the draft',
-      onSubmit: () => startRestockRequests(picked),
-    });
-    if (!made) return;
-    el.querySelector('[data-made]').innerHTML = `<div class="alert alert-success" role="status">Draft request${made.length === 1 ? '' : 's'} made:
-      ${made.map((m) => `<a href="${esc(m.href)}">${esc(m.number)}</a> (${esc(m.supplier)}, ${m.lines} item${m.lines === 1 ? '' : 's'})`).join(', ')}.
-      Open ${made.length === 1 ? 'it' : 'each'} to check and submit it.</div>`;
+    const html = await confirmRestock(picked);
+    if (html) el.querySelector('[data-made]').innerHTML = html;
   });
   bindUndo(el, ctx.rerender);
 }

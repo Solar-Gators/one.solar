@@ -37,14 +37,11 @@
         <span class="menu-icon" aria-hidden="true"></span><span class="menu-label">Menu</span>
       </button>
 
-      <!-- Receive and Setup show only for roles that can use them (main.js updateChrome); the pages check too. -->
+      <!-- Count a shelf and Settings show only for roles that can use them (main.js updateChrome); the pages check too. -->
       <nav class="nav signed-in-only" id="main-nav" aria-label="Main">
-        <a href="#/inventory" data-nav="inv-home">Inventory</a>
-        <a href="#/inventory/items" data-nav="inv-items">Items</a>
-        <a href="#/inventory/receive" data-nav="inv-receive" data-perm="inventory.receive inventory.manage" hidden>Receive</a>
-        <a href="#/inventory/activity" data-nav="inv-activity">Activity</a>
-        <a href="#/inventory/counts" data-nav="inv-counts">Counts</a>
-        <a href="#/inventory/reports" data-nav="inv-reports">Reports</a>
+        <a href="#/inventory" data-nav="inv-home">What we have</a>
+        <a href="#/inventory/first-count" data-nav="inv-first" data-perm="inventory.receive inventory.manage" hidden>Count a shelf</a>
+        <a href="#/inventory/tools" data-nav="inv-tools">More tools</a>
         <a href="#/inventory/setup" data-nav="inv-setup" data-perm="inventory.manage settings.edit" hidden>Settings</a>
       </nav>
 

@@ -1685,3 +1685,39 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .budget-alloc { margin-top: 2px; }
 .budget-alloc.is-over { color: var(--red); }
 .budget-tools { margin-bottom: 10px; }
+
+/* "It arrived" (inventory/arrive.js): the button on an ordered request, and its window (Orders and Inventory) */
+.btn-arrived { min-height: 52px; font-size: 18px; }
+.receive-only > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.arrive-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; }
+.arrive-lines { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--border-soft); border-radius: var(--radius); }
+.arrive-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border-soft); }
+.arrive-line:first-child { border-top: 0; }
+.arrive-pick { display: flex; gap: 10px; align-items: center; font-size: 15px; overflow-wrap: anywhere; }
+.arrive-pick input { width: 20px; height: 20px; flex: none; }
+.arrive-qty { white-space: nowrap; color: var(--muted); }
+.arrive-qty input { width: 72px; font-size: 16px; text-align: right; }
+.arrive-as { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding-left: 30px; }
+.arrive-as > select { flex: 0 1 260px; min-width: 0; }
+.arrive-new { display: inline-flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.arrive-new select, .arrive-exp input { width: auto; }
+.arrive-line.is-off .arrive-as, .arrive-line.is-off .arrive-qty { display: none; }
+.arrive-line.is-off strong { color: var(--muted); font-weight: 400; }
+.arrive-line.is-done { opacity: .55; }
+.arrive-dialog [hidden] { display: none !important; }
+.place-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.place-pick { min-height: 44px; padding: 8px 16px; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--btn-bg); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.place-pick:hover { background: var(--btn-hover); }
+.place-pick[aria-pressed="true"] { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); font-weight: 600; }
+.inv-place [hidden] { display: none; }
+.inv-place input { min-height: 44px; font-size: 16px; }
+
+/* "Mark as received" on every ordered request (receiveButtons.js): Home, Requests, Queue */
+.btn-received { min-height: 44px; padding: 0 18px; font-size: 15px; white-space: nowrap; }
+.on-the-way { border-left: 4px solid var(--orange); }
+.on-the-way ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.on-the-way li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border-soft); }
+.on-the-way li > a:first-child { display: flex; flex-direction: column; min-width: 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.on-the-way .btn { flex: none; }
+.request-cards td.col-receive:empty { display: none; }
+@media (min-width: 761px) { .request-cards td.col-receive:empty { display: table-cell; } }

@@ -14,11 +14,11 @@
 const PERMS = {
   guest: [],
   alumni: [],
-  member: [],
-  admin: ['users.manage', 'workflow.edit', 'site.admin', 'site.customize', 'settings.edit', 'request.review', 'request.order', 'finances.view', 'sponsors.view', 'people.accept'],
-  ce: ['request.review', 'sponsors.view', 'evals.write', 'evals.view', 'people.accept'],
-  treasurer: ['request.order', 'finances.view', 'finances.edit', 'sponsors.view'],
-  coordinator: ['sponsors.view', 'sponsors.edit', 'finances.view'],
+  member: ['inventory.view', 'inventory.use'],
+  admin: ['users.manage', 'workflow.edit', 'site.admin', 'site.customize', 'settings.edit', 'request.review', 'request.order', 'finances.view', 'sponsors.view', 'people.accept', 'inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'],
+  ce: ['request.review', 'sponsors.view', 'evals.write', 'evals.view', 'people.accept', 'inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count'],
+  treasurer: ['request.order', 'finances.view', 'finances.edit', 'sponsors.view', 'inventory.view', 'inventory.use', 'inventory.receive'],
+  coordinator: ['sponsors.view', 'sponsors.edit', 'finances.view', 'inventory.view', 'inventory.use'],
 };
 // "Today" (078): what my_today would return for each fake role.
 function todayFor(role) {
