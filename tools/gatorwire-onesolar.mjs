@@ -4,18 +4,22 @@
  *
  *   npm run gatorwire
  *
- * It does three things:
+ * It does four things:
  *   1. The Share dialog lists every .json file in the repository to pick from (tools/gatorwire/file-picker.js),
  *      instead of a box where you type the file's exact name.
  *   2. The page loads ../shared/theme.js (the shared Light / Dark setting) and gatorwire/onesolar-skin.css + .js:
  *      the one.solar top bar above GatorWire's toolbar, and the one.solar light colours.
  *   3. It writes gatorwire/onesolar-light.css: a light version of every colour the build wrote straight into its
  *      styles (GatorWire's dark colours are already one.solar's dark ones).
+ *   4. Drawings are cleaned before they're shown, printed or exported (tools/gatorwire/clean-drawing.js and
+ *      gatorwire/purify.min.js, a copy of the dompurify package), and the page gets a Content-Security-Policy
+ *      (tools/csp.mjs) that runs only GatorWire's own script.
  *
  * The build is minified, so the names of its helpers change from build to build; they're found by what
  * the code looks like. If GatorWire's code changes so much that one can't be found, this stops and says which.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { withGatorwireCsp } from './csp.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const FILE = here('../gatorwire/index.html');
@@ -106,6 +110,24 @@ if (page.includes('onesolar-skin.css')) {
   page = page.slice(0, bodyEnd) + '  <script type="module" src="onesolar-skin.js"></script>\n  ' + page.slice(bodyEnd);
   console.log('one.solar look: hooked up.');
 }
+
+// ---- 2b. Clean drawings, and the Content-Security-Policy ----------------------------------------
+copyFileSync(here('../node_modules/dompurify/dist/purify.min.js'), here('../gatorwire/purify.min.js'));
+if (page.includes('function gwCleanDrawing(')) {
+  console.log('Drawing cleaner: already there.');
+} else {
+  // Every drawing goes through one function on its way to the screen, the printer and the exports.
+  const [show, name, arg, value] = find(/function (\w+)\((\w+)\)\{return (\2\.replace\(\/color-scheme:[^/]*\/g,`color-scheme: light`\))\}/, 'the function every drawing goes through');
+  const cleaner = readFileSync(here('./gatorwire/clean-drawing.js'), 'utf8').replace(/^\/\*[\s\S]*?\*\/\s*/, '').trim();
+  page = page.replace(show, () => `${cleaner}function ${name}(${arg}){return gwCleanDrawing(${value})}`);
+  // Shape labels are read as text: in a separate document, where nothing in them can run.
+  const [label, box, text] = find(/let (\w+)=document\.createElement\(`div`\);\1\.innerHTML=(\w+\.replace\(\/<br\\s\*\\\/\?>\/gi,`\r?\n`\));/, 'the shape label reader');
+  page = page.replace(label, () => `let ${box}=new DOMParser().parseFromString(${text},\`text/html\`).body;`);
+  const firstScript = page.indexOf('<script type="module">');
+  page = page.slice(0, firstScript) + '<script src="purify.min.js"></script>\n    ' + page.slice(firstScript);
+  console.log('Drawing cleaner: added.');
+}
+page = withGatorwireCsp(page); // last: it holds a fingerprint of the page's script
 writeFileSync(FILE, page);
 
 // ---- 3. Light colours for what the build wrote straight into its styles -----------------------

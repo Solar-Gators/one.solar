@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { buildSite } from '../tools/build-site.mjs';
-import { PAGES, cspMeta } from '../tools/csp.mjs';
+import { PAGES, cspMeta, gatorwireCspMeta } from '../tools/csp.mjs';
 
 let passed = 0;
 function test(name, fn) {
@@ -123,6 +123,16 @@ test('every app page carries the Content-Security-Policy, up to date (tools/csp.
     const html = readFileSync(join(out, page), 'utf8');
     assert.ok(html.indexOf(cspMeta()) < html.indexOf('<script'), `${page}: the policy must come before any script`);
   }
+});
+
+test('GatorWire cleans drawings, and its policy allows only its own script', () => {
+  const html = readFileSync(join(out, 'gatorwire/index.html'), 'utf8');
+  const lf = (s) => s.replace(/\r\n/g, '\n');
+  assert.ok(html.includes('return gwCleanDrawing('), 'run: npm run gatorwire');
+  assert.ok(html.includes(gatorwireCspMeta(html)), 'the policy is missing or out of date: npm run gatorwire');
+  assert.ok(html.indexOf(gatorwireCspMeta(html)) < html.indexOf('<script'), 'the policy must come before any script');
+  assert.equal(lf(readFileSync(join(out, 'gatorwire/purify.min.js'), 'utf8')),
+    lf(readFileSync(new URL('../node_modules/dompurify/dist/purify.min.js', import.meta.url), 'utf8')), 'purify.min.js differs from the dompurify package: npm run gatorwire');
 });
 
 rmSync(out, { recursive: true, force: true });
