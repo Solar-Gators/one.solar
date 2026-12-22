@@ -26,11 +26,12 @@ Skip the **Share** button and GatorWire works entirely offline, with no account 
 `gatorwire/index.html` is a built, single-file app. To put in a new build:
 
 1. Replace `gatorwire/index.html` with the new build.
-2. Run `npm run gatorwire` (from the repo folder), then commit both `gatorwire/index.html` and `gatorwire/onesolar-light.css`.
+2. Run `npm ci`, then `npm run gatorwire` (from the repo folder), then commit everything it changed in `gatorwire/`.
 
 `npm run gatorwire` ([`tools/gatorwire-onesolar.mjs`](../tools/gatorwire-onesolar.mjs)) makes the build fit one.solar, and it's safe to run more than once:
 - **Picking the shared file:** the Share dialog lists every `.json` file in the repository (with its size) to pick from, plus **A new file…** to start a separate project, instead of a box where you had to type the exact file name. **↻ Refresh** looks again. Private repositories are listed once you paste your token. (Code: [`tools/gatorwire/file-picker.js`](../tools/gatorwire/file-picker.js).)
 - **The Share button** (top right) is a real button with plainer words: **Share with the team** (orange, not shared yet), **View only · add a token to edit** (shared, no token), **Shared · up to date**, and so on. Click it to share, add your token or check for changes.
 - **The one.solar look:** the one.solar top bar (logo back to the home screen, and the shared Light / Dark switch) above GatorWire's toolbar, from [`gatorwire/onesolar-skin.css`](../gatorwire/onesolar-skin.css) and [`onesolar-skin.js`](../gatorwire/onesolar-skin.js). GatorWire's dark colours are already one.solar's; `gatorwire/onesolar-light.css` is generated with the light version of every colour the build writes into its styles.
+- **Safe drawings:** a project file could hide code in its drawing, so drawings are cleaned with [DOMPurify](https://github.com/cure53/DOMPurify) before they're shown, printed or exported, and the page's Content-Security-Policy runs only GatorWire's own script. (Code: [`clean-drawing.js`](../tools/gatorwire/clean-drawing.js), [`csp.mjs`](../tools/csp.mjs).) To update DOMPurify: `npm install -D --save-exact dompurify@latest`, then `npm run gatorwire`.
 
 The build is minified, so the tool finds the parts it changes by what the code looks like. If a future build is very different, it stops and says what it couldn't find. The longer-term fix is to move the file picker into GatorWire's own source.

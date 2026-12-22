@@ -107,7 +107,7 @@ Every app page carries a `<meta http-equiv="Content-Security-Policy">` written b
 - **Adding something from a new site** (a font, a script, an API): change `cspFor()` in `tools/csp.mjs`, run `node tools/csp.mjs`, and commit the updated pages. `npm test` fails if a page's policy is missing or out of date; `npm run test:smoke` fails if a page hits something the policy blocks.
 - **A new app** made with `tools/new-app.mjs` gets the policy automatically; add its page to `PAGES` in `tools/csp.mjs`.
 - **New Supabase project:** the policy is built from `shared/config.js`; run `node tools/csp.mjs` after changing the URL there.
-- GatorWire is a built bundle and doesn't carry it.
+- GatorWire has its own, stricter policy, which `npm run gatorwire` writes.
 
 ## Upgrading a library loaded from a CDN
 - `orders/js/supabase.js` (2.119.0), `hub/home.js` and `evals/index.html` (2.45.4) and `orders/js/excel.js` pin exact versions. `npm test` refuses `@2`-style ranges.

@@ -14,8 +14,9 @@
  *   img-src     https:              logos and attachment previews can be links to other sites.
  *   connect-src the Supabase project (database, sign-in, storage, Edge Functions), https and wss.
  *   frame-src   only UF's SharePoint: Workbench shows SharePoint's own preview of a file (embedview / embed.aspx).
- * GatorWire is a built bundle and isn't changed here.
+ * GatorWire has its own, stricter policy (gatorwireCsp below), written by npm run gatorwire.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +53,37 @@ export function withCsp(html, url) {
   // Keeps the line's own ending (a Windows checkout has CRLF), so --check only flags a real change.
   if (TAG.test(html)) return html.replace(TAG, (m) => `${m.match(/^[ \t]*/)[0]}${cspMeta(url)}${m.endsWith('\r\n') ? '\r\n' : '\n'}`);
   return html.replace(/([ \t]*)(<meta charset="utf-8">)(\r?\n)/i, (_, indent, charset, nl) => `${indent}${charset}${nl}${indent}${cspMeta(url)}${nl}`);
+}
+
+/**
+ * GatorWire's policy. It opens project files other people made, so no inline code runs except its own script, named by
+ * its SHA-256 (code hidden in a drawing can't match). It talks to GitHub (sharing) and frames Draw.io (Edit drawing).
+ */
+export function gatorwireCsp(html) {
+  const inline = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
+  if (inline.length !== 1) throw new Error(`gatorwire/index.html has ${inline.length} inline module scripts; expected 1`);
+  // Browsers read CRLF as LF, and a Windows checkout has CRLF.
+  const hash = createHash('sha256').update(inline[0][1].replace(/\r\n?/g, '\n')).digest('base64');
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'sha256-${hash}'`,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    "img-src 'self' data: blob: https:",   // a drawing can link to pictures
+    "connect-src 'self' https://api.github.com",
+    'frame-src https://embed.diagrams.net',
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
+
+export const gatorwireCspMeta = (html) => `<meta http-equiv="Content-Security-Policy" content="${gatorwireCsp(html)}" />`;
+
+export function withGatorwireCsp(html) {
+  const tag = gatorwireCspMeta(html);
+  if (TAG.test(html)) return html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, tag);
+  return html.replace(/([ \t]*)(<meta charset="utf-8" ?\/?>)(\r?\n)/i, (_, indent, charset, nl) => `${indent}${charset}${nl}${indent}${tag}${nl}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
