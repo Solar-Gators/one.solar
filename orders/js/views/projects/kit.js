@@ -33,9 +33,9 @@ let ranScheduled = false;
 let commandsOn = false;
 let unreadAt = 0;
 
-/** The unread count on the Inbox button (checked at most every 30 seconds). */
-export function refreshUnread(now = false) {
-  const badge = document.getElementById('pm-unread');
+/** The unread count next to "Workbench notices" (checked at most every 30 seconds). `root`: a page still being drawn. */
+export function refreshUnread(now = false, root = document) {
+  const badge = root.querySelector('#pm-unread');
   if (!badge || (!now && Date.now() - unreadAt < 30000)) return;
   unreadAt = Date.now();
   pm.unread().then((n) => {
@@ -134,8 +134,17 @@ export function dueChip(item) {
   const late = item.category !== 'done' && item.due_date < todayISO();
   return `<span class="pm-due${late ? ' is-late' : ''}" title="Due ${esc(fmtDate(item.due_date))}">${late ? '⚠ ' : ''}${esc(fmtDate(item.due_date))}${late ? ` (${esc(relDay(item.due_date))})` : ''}</span>`;
 }
-export const header = (title, subtitle = '', actions = '') => `<div class="page-header pm-head">
-  <div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
+/** A due date for a narrow column: "6 days late", "Today", or the date. */
+export function dueDays(item) {
+  if (!item.due_date) return '<span class="muted">None</span>';
+  const days = Math.round((Date.parse(item.due_date) - Date.parse(todayISO())) / 864e5);
+  const late = days < 0 && item.category !== 'done';
+  return `<span class="pm-due${late ? ' is-late' : ''}" title="Due ${esc(fmtDate(item.due_date))}">${late ? `${-days} day${days === -1 ? '' : 's'} late` : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : esc(fmtDate(item.due_date))}</span>`;
+}
+/** `crumb`: what the top bar calls this page, e.g. { name: 'Battery' } or { name: 'BATT-3', up: 'Battery', href: '#/projects/p/BATT' }. */
+export const crumbAttrs = (c) => (c ? ` data-crumb="${esc(c.name)}" data-crumb-up="${esc(c.up || '')}" data-crumb-href="${esc(c.href || '')}"` : '');
+export const header = (title, subtitle = '', actions = '', crumb = null) => `<div class="page-header pm-head">
+  <div><h1${crumbAttrs(crumb)}>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
   ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
 
 const PROJECT_TABS = [['', 'Summary'], ['list', 'List'], ['board', 'Board'], ['backlog', 'Backlog'], ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['docs', 'Documents'], ['files', 'Files'], ['settings', 'Settings']];
@@ -143,6 +152,8 @@ const PROJECT_TABS = [['', 'Summary'], ['list', 'List'], ['board', 'Board'], ['b
  * A project's top: name, key, and its tabs. Settings shows only to people who can change something there. Tabs the
  * project hides (V7, Settings → Details) are left out, but still open from a link (and show while open).
  */
+const FRONT_TABS = ['', 'list', 'board', 'timeline', 'files'];
+const moreTabs = (links) => (links ? `<details class="head-more tab-more"><summary>More <span aria-hidden="true">▾</span></summary><div class="head-more-pop">${links}</div></details>` : '');
 export const OPTIONAL_TABS = PROJECT_TABS.filter(([k]) => k && k !== 'settings');
 export function projectTop(b, project, active, actions = '') {
   const settings = ['configure', 'workflows', 'members', 'automations'].some((c) => can(b, project.id, c));
@@ -151,10 +162,14 @@ export function projectTop(b, project, active, actions = '') {
   // W9: the name opens a short list of other projects (recent first); picking one keeps the tab
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at).length;
   const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(active || '')}" aria-haspopup="menu" title="Switch to another space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
+  // the everyday tabs in view, the rest under More (the open one is always in view)
+  const tabs = PROJECT_TABS.filter(([k]) => (k !== 'settings' || settings) && (!hidden.includes(k) || k === active));
+  const front = tabs.filter(([k]) => FRONT_TABS.includes(k) || k === active);
+  const rest = tabs.filter((t) => !front.includes(t));
+  const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}>${label}</a>`;
   return `${header(`${name} <span class="pm-key">${esc(project.key)}</span>`,
-    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only its members can see this space">Private</span> ' : ''}${esc(project.description.split('\n')[0] || '')}`, actions)}
-  <nav class="pm-tabs" aria-label="${esc(project.name)}">${PROJECT_TABS.filter(([k]) => (k !== 'settings' || settings) && (!hidden.includes(k) || k === active))
-    .map(([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
+    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only its members can see this space">Private</span> ' : ''}${esc(project.description.split('\n')[0] || '')}`, actions, { name: project.name })}
+  <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${front.map(link).join('')}</div>${moreTabs(rest.map(link).join(''))}</nav>`;
 }
 
 /** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. */
@@ -196,7 +211,8 @@ export function ieInner(b, cfg, i, field, look = '') {
   switch (field) {
     case 'status': return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
     case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
-    case 'due': return dueChip(i) || `<span class="muted">${look === 'short' ? '—' : 'No due date'}</span>`;
+    case 'due': if (look === 'days') return dueDays(i);
+      return dueChip(i) || `<span class="muted">${look === 'short' ? '—' : 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
     case 'priority': return priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
     case 'type': return typeBadge(cfg?.typeById.get(i.type_id), look !== 'badge') || '<span class="muted">—</span>';
@@ -770,6 +786,10 @@ export function conditionDialog(b, current, ctx = {}, title = 'Filter') {
   });
 }
 
+/** What an item is held up by, short enough for a table ('' when nothing is). */
+export const waitingOn = (i) => [i.blocked ? `<span class="pm-wait is-bad" title="${esc(i.blocked_reason || 'Blocked')}">Blocked${i.blocked_reason ? `: ${esc(i.blocked_reason)}` : ''}</span>` : '',
+  Number(i.open_deps) ? `<span class="pm-wait" title="Can't finish until ${i.open_deps === 1 ? 'it does' : 'they do'}">${Number(i.open_deps)} item${Number(i.open_deps) === 1 ? '' : 's'}</span>` : ''].filter(Boolean).join(' ');
+
 /** Rows of items as a table. columns: keys from COLS. `cfgOf(item)` gives the item's project configuration (or null). */
 export { treeOrder };
 
@@ -779,6 +799,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
   const COLS = {
     key: ['Key', (i) => `<a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>`],
     title: ['Title', (i, c) => `${tree ? treeToggle(i, tree) : ''}${addUnder ? addUnder(c, i) : ''}${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}">${esc(i.title)}</a>${i.blocked ? ' <span class="chip-tone tone-red" title="Blocked">⛔ Blocked</span>' : ''}${Number(i.open_deps) ? ` <span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}`],
+    waiting: ['Waiting on', (i) => waitingOn(i)],
     status: ['Status', E('status')],
     owner: ['Owner', E('owner', 'name')],
     priority: ['Priority', E('priority')],
@@ -800,7 +821,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     return f?.type === 'url' ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Open</a>` : esc(Array.isArray(v) ? v.join(', ') : v === true ? 'Yes' : v);
   };
   const cols = columns.map((k) => (COLS[k] ? [k, ...COLS[k]] : k.startsWith('cf.') ? [k, k.slice(3).replace(/_/g, ' '), custom(k)] : null)).filter(Boolean);
-  return `<div class="table-wrap"><table class="pm-table"><thead><tr>${select ? '<th class="pm-sel-cell"><input type="checkbox" data-select-all aria-label="Select all"></th>' : ''}${cols
+  return `<div class="table-wrap"><table class="table pm-table"><thead><tr>${select ? '<th class="pm-sel-cell"><input type="checkbox" data-select-all aria-label="Select all"></th>' : ''}${cols
     .map(([k, label]) => `<th data-col="${esc(k)}">${esc(label)}</th>`).join('')}</tr></thead><tbody>${items.map((i) => {
     const c = cfgOf(i);
     const depth = tree?.depth.get(i.id) || 0;
@@ -813,7 +834,7 @@ const treeToggle = (i, tree) => (tree.kids.has(i.id)
   ? `<button type="button" class="pm-tree-tog" data-tree-tog="${esc(i.id)}" aria-expanded="${!tree.closed.has(i.id)}" aria-label="${tree.closed.has(i.id) ? 'Show' : 'Hide'} the items under ${esc(i.key)}">${tree.closed.has(i.id) ? '▸' : '▾'}</button>`
   : '<span class="pm-tree-tog is-leaf" aria-hidden="true"></span>');
 
-export const TABLE_COLUMNS = [['key', 'Key'], ['title', 'Title'], ['status', 'Status'], ['owner', 'Owner'], ['priority', 'Priority'], ['due_date', 'Due'], ['start_date', 'Start'],
+export const TABLE_COLUMNS = [['key', 'Key'], ['title', 'Title'], ['waiting', 'Waiting on'], ['status', 'Status'], ['owner', 'Owner'], ['priority', 'Priority'], ['due_date', 'Due'], ['start_date', 'Start'],
   ['project', 'Space'], ['subsystem', 'Subsystem'], ['estimate_hours', 'Estimate'], ['progress', 'Progress'], ['labels', 'Labels'], ['updated', 'Changed']];
 
 /** A configuration for items of several projects at once (cross-project pages): each item finds its own project's parts. */

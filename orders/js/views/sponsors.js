@@ -18,7 +18,7 @@
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, askText, introText, about } from '../ui.js';
+import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, askText, introText, about, moreMenu } from '../ui.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { renderAttachments } from '../attachments.js';
 import { readItemFile } from '../itemImport.js';
@@ -186,22 +186,20 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
         <h1>Sponsors</h1>
         <p class="subtitle">${introText('sponsors', 'Sponsorships and donations, from first contact to thank-you. Every season stays here for the next team.')}</p>
       </div>
-      <div class="card-actions sp-actions">
+      <div class="card-actions">
         ${canEdit() ? '<button type="button" class="btn btn-primary" id="new-card" data-shortcut="create">+ New sponsor</button>' : ''}
-        ${canEdit() && hasCars(config) ? '<button type="button" class="btn" id="sp-import">Import from spreadsheet…</button>' : ''}
-        ${canEdit() && outreach ? '<button type="button" class="btn" id="sp-tags">Tags</button>' : ''}
-        <button type="button" class="btn" id="sp-download" title="The sponsors shown (season, car and search filters apply)">Download .xlsx</button>
-        ${canEdit() ? '<button type="button" class="btn" id="board-settings" title="Stages, sponsor types, where received money goes">⚙ Settings</button>' : ''}
+        ${moreMenu([canEdit() && hasCars(config) ? '<button type="button" id="sp-import">Import from spreadsheet…</button>' : '',
+          canEdit() && outreach ? '<button type="button" id="sp-tags">Tags…</button>' : '',
+          '<button type="button" id="sp-download" title="The sponsors shown (season, car and search filters apply)">Download .xlsx</button>',
+          canEdit() ? '<button type="button" id="board-settings" title="Stages, sponsor types, where received money goes">Settings</button>' : ''])}
       </div>
     </div>
     <div id="settings-box"></div>
-    <div class="toolbar">
-      <div class="segmented" role="tablist" aria-label="View">
+    <div class="page-tabs" role="tablist" aria-label="View">
         <button type="button" role="tab" data-mode="board" aria-selected="${view.mode === 'board'}">Board</button>
         <button type="button" role="tab" data-mode="list" aria-selected="${view.mode === 'list'}">All sponsors</button>
         ${outreach ? `<button type="button" role="tab" data-mode="sponsors" aria-selected="${view.mode === 'sponsors'}">By sponsor</button>
         <button type="button" role="tab" data-mode="again" aria-selected="${view.mode === 'again'}">Ask again</button>` : ''}
-      </div>
     </div>
     ${listBar({ q: view.q, placeholder: 'Search names, contacts, tags, notes…', searchAttr: 'id="sp-q" data-list-q', filters, values: view, extra: `
       ${grouped ? '' : `<select id="sp-season" class="list-bar-select" aria-label="Season">
@@ -261,22 +259,24 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     const gifts = secured.filter((c) => isInKind(c.kind));
     const cash = secured.filter((c) => !isInKind(c.kind));
     const sum = (list) => list.reduce((total, c) => total + (Number(c.amount) || 0), 0);
-    const n = (label, value, hint) => `<div class="sp-stat" title="${esc(hint)}"><strong>${value}</strong><span>${esc(label)}</span></div>`;
-    return `<div class="sp-stats">
-      ${n('Targets', shown.filter((c) => stages.find((s) => s.key === c.stage)?.kind !== 'lost').length, 'Sponsors on the board, not counting "not this year"')}
-      ${n('Someone on it', shown.filter((c) => c.owner_id).length, 'Cards with a lead')}
-      ${n('Contacted', shown.filter((c) => c.contacted_on || c.stage !== first).length, 'Past the first stage, or a date contacted')}
-      ${n('Secured', secured.length, 'Committed, received or thanked')}
-      ${n('Raised', fmtMoney(sum(cash.filter(isIn))), 'Money received this season. Finances counts the same.')}
-      ${n('Committed', fmtMoney(sum(cash.filter((c) => !isIn(c)))), 'Money promised, not received yet')}
-      ${gifts.length ? n('Donated parts', fmtMoney(sum(gifts)), 'What in-kind gifts and discounts are worth (received or promised). Not money, so not in Raised.') : ''}
-    </div>`;
+    const n = (label, value, hint) => `<span title="${esc(hint)}">${esc(label)} <strong>${value}</strong></span>`;
+    const by = (count, words, hint) => `<span title="${esc(hint)}">${count} ${words}</span>`;
+    return { money: [n('Raised', fmtMoney(sum(cash.filter(isIn))), 'Money received this season. Finances counts the same.'),
+      n('Committed', fmtMoney(sum(cash.filter((c) => !isIn(c)))), 'Money promised, not received yet'),
+      gifts.length ? n('Donated parts', fmtMoney(sum(gifts)), 'What in-kind gifts and discounts are worth (received or promised). Not money, so not in Raised.') : ''].filter(Boolean).join(' · '),
+    counts: `<p class="sp-counts muted small">${[
+      by(shown.filter((c) => stages.find((s) => s.key === c.stage)?.kind !== 'lost').length, 'targets', 'Sponsors on the board, not counting "not this year"'),
+      by(shown.filter((c) => c.owner_id).length, 'with someone on it', 'Cards with a lead'),
+      by(shown.filter((c) => c.contacted_on || c.stage !== first).length, 'contacted', 'Past the first stage, or a date contacted'),
+      by(secured.length, 'secured', 'Committed, received or thanked')].join(' · ')}</p>` };
   };
   const byOrder = (a, b) => (view.sort === 'priority' ? (a.priority ?? 9) - (b.priority ?? 9) : 0) || a.position - b.position;
 
   const drawBoard = () => {
     const shown = cards.filter(matches);
-    body.innerHTML = `${outreach ? stats(shown) : ''}<div class="kanban">${stages
+    const sums = stats(shown);
+    el.querySelector('[data-list-count]').innerHTML = sums.money;
+    body.innerHTML = `${outreach ? sums.counts : ''}<div class="kanban sp-kanban">${stages
       .map((s) => {
         const list = shown.filter((c) => c.stage === s.key).sort(byOrder);
         const total = list.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);

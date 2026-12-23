@@ -12,10 +12,13 @@
 .btn.is-on { border-color: var(--orange); color: var(--orange); }
 
 /* A project's tabs */
-.pm-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--border); margin: 0 0 16px; }
-.pm-tabs a { padding: 9px 14px; text-decoration: none; color: var(--muted); font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; }
-.pm-tabs a:hover { color: var(--navy); }
-.pm-tabs a[aria-current="page"] { color: var(--navy); border-bottom-color: var(--orange); }
+.pm-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: 0 0 16px; }
+.pm-tabs-row { display: flex; gap: 2px; min-width: 0; overflow-x: auto; margin-bottom: -1px; }
+.tab-more > summary { padding: 9px 14px; color: var(--muted); font-weight: 600; }
+.tab-more > summary:hover { color: var(--navy); }
+.pm-tabs-row a { padding: 9px 14px; text-decoration: none; color: var(--muted); font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; }
+.pm-tabs-row a:hover { color: var(--navy); }
+.pm-tabs-row a[aria-current="page"] { color: var(--navy); border-bottom-color: var(--orange); }
 
 /* Small pieces */
 .pm-avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: var(--surface); font-size: 10.5px; font-weight: 700; flex: none; vertical-align: middle; }
@@ -60,6 +63,35 @@
 
 /* Tables */
 .pm-table { width: 100%; }
+.pm-table .chip-tone, .pm-table .pm-due { white-space: nowrap; }
+.pm-table td > a { text-decoration: none; }
+.pm-wait { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--muted); }
+.pm-wait.is-bad { color: var(--red); font-weight: 600; }
+
+/* My work: the same columns in every list on the page */
+.pm-mine { table-layout: fixed; }
+.pm-mine td { height: 40px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-mine th.pm-mine-space { width: 15%; }
+.pm-mine th.pm-mine-wait { width: 15%; }
+.pm-mine th.pm-mine-due { width: 118px; }
+.pm-mine th.pm-mine-status { width: 150px; }
+.pm-mine-title > a:first-of-type { color: var(--text); font-weight: 600; }
+.pm-mine-title .pm-keylink { color: var(--muted); font-size: 13px; }
+.pm-mine-group th { background: var(--surface); padding: 12px 12px 6px; font-size: 14px; color: var(--text); text-transform: none; letter-spacing: 0; }
+.pm-mine .pm-mine-group td { height: auto; }
+.pm-mine .is-bad .pm-mine-group th { color: var(--red); }
+.pm-mine .pm-sel-cell { display: none; width: 36px; }
+.is-picking .pm-mine .pm-sel-cell, .pm-mine:has(.pm-pickbox:checked) .pm-sel-cell { display: table-cell; }
+@media (max-width: 640px) {
+  .pm-mine thead { display: none; }
+  .pm-mine, .pm-mine tbody { display: block; }
+  .pm-mine tr[data-item] { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border-soft); }
+  .pm-mine .pm-mine-group, .pm-mine .pm-mine-group th { display: block; }
+  .pm-mine td { height: auto; padding: 0; border: 0; }
+  .pm-mine td.pm-mine-title { flex: 1 1 80%; white-space: normal; }
+  .pm-mine td:empty { display: none; }
+  .is-picking .pm-mine td.pm-sel-cell { display: block; }
+}
 .pm-table tr.is-done td:not(:first-child) a { color: var(--muted); }
 .pm-table progress { width: 70px; }
 .pm-bar-cell { width: 40%; }
@@ -102,7 +134,7 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-work-group.is-warn { border-left: 4px solid var(--orange); }
 .pm-work { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
 .pm-work:last-child { border-bottom: 0; }
-.pm-work-main { min-width: 0; }
+.pm-work-main { flex: 1; min-width: 0; }
 .pm-work-main > a { text-decoration: none; overflow-wrap: anywhere; }
 .pm-work-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 3px; }
 .pm-work-why { font-size: 13px; color: var(--red); margin-top: 3px; }
@@ -955,3 +987,6 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-archived-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .pm-archived-tools input { max-width: 280px; }
 .pm-archived-act { text-align: right; white-space: nowrap; }
+/* What I've been doing: under my work, its lists as wide as the one above */
+.pm-mine-more { margin-top: 22px; }
+.pm-mine-more .table-wrap { margin: 8px 0 0; }

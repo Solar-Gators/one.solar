@@ -157,6 +157,7 @@ test.describe('inventory', () => {
 
   test('a QR label opens the item, and a use can be recorded from it', async () => {
     await page.goto(itemUrl);
+    await page.click('.page-header .head-more > summary');
     await page.click('[data-print-label]');
     await expect(page.locator('.inv-label svg')).toHaveCount(1);
     // The address in the code (the QR round-trip itself is checked in tests/inventoryModules.test.mjs).

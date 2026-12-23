@@ -13,7 +13,7 @@ can set up a completely new kind of project without a developer.
 
 | Page | What it's for |
 | --- | --- |
-| **My work** | What's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; a menu on each item to move it along. "Copy what I finished" gives a plain list for a self-evaluation or report. |
+| **My work** | What's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; every list has the same columns (title, Space, what it's waiting on, due, status). **Select** shows tick boxes to change several. "Copy what I finished" gives a plain list for a self-evaluation or report. |
 | **Projects** | Every project you can see, by car cycle, with how each is doing. **New project** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
 | **A project → Summary** | Progress three ways (each says how it's worked out), what's coming up, people, latest changes. |
 | **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. ⋯ → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
@@ -28,7 +28,7 @@ can set up a completely new kind of project without a developer.
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every project. Leads change it. |
 | **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team); **Workload**; **Weekly review**. |
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
-| **Inbox** | Notices about items you own, collaborate on or watch, and your choices about what you're told. |
+| **Workbench notices** (My work → ⋯) | Notices about items you own, collaborate on or watch, and your choices about what you're told. |
 
 ### An item
 
@@ -383,7 +383,7 @@ folders and links, never the files. With it:
 - **My work:** Watching, Worked on, Viewed and Finished share one card with tabs.
 - **Settings:** five tabs. Fields sit under the work types; Forms and Templates open from there and from Details
   (their old links still work).
-- **Top menu:** My work, Projects, Timeline, Calendar, Dashboards, and *More* (Boards, Kinds of work, Templates),
+- **Menu:** Spaces, Timeline, Calendar, Dashboards, and *More* (Boards, Kinds of work, Templates),
   so it fits on one line down to 1120px wide.
 - **Help text:** one short line on the page; the longer explanation opens from the ⓘ next to the heading.
 

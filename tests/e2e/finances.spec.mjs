@@ -82,7 +82,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await page.locator('[data-filter="receipt"]').selectOption('missing');
   await expect(page.locator('#ledger-body tr')).toHaveCount(1);
   await shot('finances-purchases');
-  await page.locator('#ledger-body [data-refund]').click();
+  await page.locator('#ledger-panel [data-refund]').click();
   await page.fill('#rf-amount', '900');
   await page.locator('dialog[open] [type="submit"]').click();
   await expect(page.locator('dialog[open]')).toContainText('more than the $850.00');
@@ -114,6 +114,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await shot('finances-funding');
 
   // The download: cancelled ones on their own sheet, and a total that adds up
+  await page.locator('.page-header .head-more > summary').click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#fin-download').click()]);
   const bytes = [...(await import('node:fs')).readFileSync(await file.path())];
   const sheets = await page.evaluate(async (b) => {
@@ -146,8 +147,8 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
 
   // Sponsors counts the same
   await q(`update app_settings set value = value || jsonb_build_object('season', $1::text) where key = 'general'`, [season]);
-  await open(page, '/sponsors/', '.sp-stats');
-  const stat = (name) => page.locator('.sp-stat', { hasText: name });
+  await open(page, '/sponsors/', '.sp-kanban');
+  const stat = (name) => page.locator('.list-bar [data-list-count] span', { hasText: name });
   await expect(stat('Raised')).toContainText('$1,000.00');
   await expect(stat('Donated parts')).toContainText('$3,000.00');
   expect(problems).toEqual([]);

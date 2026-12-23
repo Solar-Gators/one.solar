@@ -39,16 +39,16 @@
 
       <!-- Templates shows only for roles that can create projects (main.js updateChrome); the pages check too. -->
       <nav class="nav signed-in-only" id="main-nav" aria-label="Main">
-        <a href="#/projects" data-nav="pm-mine">My work</a>
         <a href="#/projects/all" data-nav="pm-projects">Spaces</a>
         <a href="#/projects/timeline" data-nav="pm-timeline">Timeline</a>
         <a href="#/projects/calendar" data-nav="pm-calendar">Calendar</a>
         <a href="#/projects/dashboards" data-nav="pm-dash">Dashboards</a>
-        <!-- C9: the less-used pages always sit under "More ▾" on a laptop (data-fold="always", shared/nav-more.js); phones list them with the rest -->
-        <a href="#/projects/boards" data-nav="pm-boards" data-fold="always">Boards</a>
-        <a href="#/projects/kinds" data-nav="pm-kinds" data-fold="always">Kinds of work</a>
-        <a href="#/projects/templates" data-nav="pm-templates" data-perm="projects.create projects.manage" hidden data-fold="always">Templates</a>
-        <a href="#/projects/inbox" data-nav="pm-inbox">Workbench inbox <span class="nav-count pm-unread" id="pm-unread" hidden></span></a>
+        <!-- My work and Inbox are at the top of the sidebar; the less-used pages sit under More -->
+        <details class="os-fold"><summary>More</summary>
+          <a href="#/projects/boards" data-nav="pm-boards">Boards</a>
+          <a href="#/projects/kinds" data-nav="pm-kinds">Kinds of work</a>
+          <a href="#/projects/templates" data-nav="pm-templates" data-perm="projects.create projects.manage" hidden>Templates</a>
+        </details>
       </nav>
 
       <div class="account-menu signed-in-only">

@@ -4,7 +4,7 @@
  * from one, save a project's set-up as one, bring one into a project that's already running (after a preview
  * of exactly what would change; it only ever adds or updates), and export / import them as files.
  */
-import { esc, fmtDate, takeFlash, setFlash } from '../../ui.js';
+import { esc, fmtDate, takeFlash, setFlash, moreMenu } from '../../ui.js';
 import { auth } from '../../auth.js';
 import { pm } from '../../projects/api.js';
 import { needsDatabase, loadBase, invalidate, can, header, formDialog, attempt, toast, personName, projectHref } from './kit.js';
@@ -21,8 +21,8 @@ export async function renderTemplates(el, { config, rerender }) {
   const configurable = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'configure'));
 
   el.innerHTML = `${takeFlash()}${header('Templates', 'Reusable space set-ups. A new space starts from one; a running space can take parts of one.',
-    `<label class="btn">Import a file<input type="file" id="tpl-import" accept=".json,application/json" hidden></label>
-     ${configurable.length ? '<button type="button" class="btn btn-primary" id="tpl-new">Save a space as a template</button>' : ''}`)}
+    `${configurable.length ? '<button type="button" class="btn btn-primary" id="tpl-new">Save a space as a template</button>' : ''}<input type="file" id="tpl-import" accept=".json,application/json" hidden>
+     ${moreMenu(['<button type="button" id="tpl-import-pick">Import a file…</button>'])}`)}
     <div class="pm-project-grid">${templates.map((t) => `<section class="card pm-template" data-template="${esc(t.id)}">
       <h3>${esc(t.name)}</h3><p>${esc(t.description || 'No description.')}</p>
       <p class="muted small">Version ${t.version}${t.created_by ? ` · by ${esc(personName(b, t.created_by))}` : ' · built in'} · changed ${esc(fmtDate(t.updated_at))}</p>
@@ -73,6 +73,7 @@ export async function renderTemplates(el, { config, rerender }) {
       if (saved) (toast('Saved.'), rerender());
     }
   });
+  el.querySelector('#tpl-import-pick').onclick = () => el.querySelector('#tpl-import').click();
   el.querySelector('#tpl-import').onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -128,7 +129,7 @@ export function applyConfigDialog(b, projects, source, sourceName) {
       if (previewed !== key) {
         const res = await pm.applyConfig(form.elements.project.value, { ...source, parts, dry_run: true });
         const words = { add: 'Add', update: 'Update', same: 'No change' };
-        form.querySelector('[data-preview]').innerHTML = `<h3>What would change</h3>${res.changes.length ? `<div class="table-wrap"><table class="pm-table"><tbody>${res.changes
+        form.querySelector('[data-preview]').innerHTML = `<h3>What would change</h3>${res.changes.length ? `<div class="table-wrap"><table class="table pm-table"><tbody>${res.changes
           .map((c) => `<tr><td>${esc(words[c.action] || c.action)}</td><td>${esc(c.part)}</td><td>${esc(c.name)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing.</p>'}`;
         previewed = key;
         form.querySelector('[data-submit]').textContent = 'Apply these changes';

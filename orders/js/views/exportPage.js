@@ -29,7 +29,6 @@ export async function renderExport(el, { config, rerender }) {
     .join('');
 
   el.innerHTML = `
-    ${pageTabs('requests', 'export')}
     <div class="page-header">
       <div>
         <h1>Download Excel</h1>
@@ -43,6 +42,7 @@ export async function renderExport(el, { config, rerender }) {
         </select>
       </div>
     </div>
+    ${pageTabs('requests', 'export')}
 
     <div class="export-layout">
       <section class="card">

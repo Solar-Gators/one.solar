@@ -16,9 +16,10 @@ export function closePicker() {
 
 /**
  * A list to pick one thing from. options: [{ value, label, html?, hint?, group? }]. Resolves with the picked
- * value, or undefined if closed without picking. `extra(body, done)` can add something below the list (a date box).
+ * value, or undefined if closed without picking. `multi: [values]` ticks several and resolves with the ticked values on
+ * Save ({ off: 'why' } on an option keeps it as it is). `extra(body, done)` can add something below the list (a date box).
  */
-export function openPicker(anchor, { label = 'Pick', options = [], value, search = options.length > 7, placeholder = 'Type to filter', extra = null, width = 260 } = {}) {
+export function openPicker(anchor, { label = 'Pick', options = [], value, search = options.length > 7, placeholder = 'Type to filter', extra = null, width = 260, multi = null } = {}) {
   closePicker();
   return new Promise((resolve) => {
     const pop = document.createElement('div');
@@ -36,15 +37,17 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
     const q = pop.querySelector('.pm-pick-q');
     let shown = options;
     let at = Math.max(0, options.findIndex((o) => o.value === value));
+    const ticked = multi && new Set(multi);
     const draw = () => {
       const needle = (q?.value || '').trim().toLowerCase();
       shown = needle ? options.filter((o) => `${o.label} ${o.hint || ''}`.toLowerCase().includes(needle)) : options;
       at = Math.min(at, Math.max(shown.length - 1, 0));
       let group = null;
+      const isOn = (o) => (ticked ? ticked.has(o.value) : o.value === value);
       list.innerHTML = shown.map((o, n) => {
         const head = o.group && o.group !== group ? `<div class="pm-pick-group">${esc((group = o.group))}</div>` : '';
-        return `${head}<button type="button" role="option" class="pm-pick-opt${n === at ? ' is-at' : ''}${o.value === value ? ' is-current' : ''}" data-n="${n}" aria-selected="${o.value === value}">
-          ${o.html || esc(o.label)}${o.hint ? `<span class="pm-pick-hint">${esc(o.hint)}</span>` : ''}${o.value === value ? '<span class="pm-pick-tick" aria-hidden="true">✓</span>' : ''}</button>`;
+        return `${head}<button type="button" role="option" class="pm-pick-opt${n === at ? ' is-at' : ''}${isOn(o) ? ' is-current' : ''}" data-n="${n}" aria-selected="${isOn(o)}"${o.off ? ` aria-disabled="true" title="${esc(o.off)}"` : ''}>
+          ${ticked ? `<span class="pm-pick-box" aria-hidden="true">${isOn(o) ? '✓' : ''}</span>` : ''}${o.html || esc(o.label)}${o.hint ? `<span class="pm-pick-hint">${esc(o.hint)}</span>` : ''}${!ticked && isOn(o) ? '<span class="pm-pick-tick" aria-hidden="true">✓</span>' : ''}</button>`;
       }).join('') || '<div class="pm-pick-none">Nothing matches.</div>';
       list.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' });
     };
@@ -73,6 +76,20 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
     open = state;
     anchor.setAttribute?.('aria-expanded', 'true');
     draw();
+    const choose = (o) => {
+      if (!ticked) return state.close(o.value);
+      if (o.off) return;
+      if (!ticked.delete(o.value)) ticked.add(o.value);
+      at = shown.indexOf(o);
+      draw();
+    };
+    if (ticked) {
+      list.setAttribute('aria-multiselectable', 'true');
+      const foot = pop.querySelector('.pm-pick-extra');
+      foot.innerHTML = '<div class="pm-pick-save"><button type="button" class="btn btn-sm" data-pick-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary" data-pick-save>Save</button></div>';
+      foot.querySelector('[data-pick-cancel]').onclick = () => state.close(undefined);
+      foot.querySelector('[data-pick-save]').onclick = () => state.close([...ticked]);
+    }
     extra?.(pop.querySelector('.pm-pick-extra'), (v) => state.close(v));
     place();
     window.addEventListener('resize', place);
@@ -80,7 +97,7 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
     q?.addEventListener('input', () => ((at = 0), draw()));
     list.addEventListener('click', (e) => {
       const b = e.target.closest('[data-n]');
-      if (b) state.close(shown[Number(b.dataset.n)].value);
+      if (b) choose(shown[Number(b.dataset.n)]);
     });
     pop.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), state.close(undefined));
@@ -89,7 +106,7 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
         at = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
         draw();
         if (!q) list.querySelector('.is-at')?.focus();
-      } else if (e.key === 'Enter' && e.target.matches('.pm-pick-q') && shown[at]) (e.preventDefault(), state.close(shown[at].value));
+      } else if (e.key === 'Enter' && e.target.matches('.pm-pick-q') && shown[at]) (e.preventDefault(), choose(shown[at]));
     });
     (q || list.querySelector('.is-at') || list.querySelector('button'))?.focus();
   });

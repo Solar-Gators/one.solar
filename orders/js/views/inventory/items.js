@@ -2,7 +2,7 @@
  * Inventory → Items: the catalog. Search by name, SKU, manufacturer or supplier part number; filter by category,
  * location, state; download it; print labels for what's shown.
  */
-import { esc, takeFlash } from '../../ui.js';
+import { esc, takeFlash, moreMenu } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { locationAndChildren } from '../../inventory/core.js';
 import { loadBase, header, needsDatabase, stateChip, qty, itemHref, can, hazardChips } from './kit.js';
@@ -42,7 +42,7 @@ export async function renderInvItems(el, ctx) {
   const values = { category: state.category, location: state.location, show: state.show === 'active' ? '' : state.show };
   el.innerHTML = `${takeFlash()}${header('Items', 'Everything the shop keeps, and how much of it there is.',
     `${can.receive() ? '<a class="btn btn-primary" href="#/inventory/items/new" data-shortcut="create">Add an item</a>' : ''}
-     <button type="button" class="btn" data-download>Download Excel</button><button type="button" class="btn" data-labels>Print labels</button>`)}
+     ${moreMenu(['<button type="button" data-download>Download Excel</button>', '<button type="button" data-labels>Print labels</button>'])}`)}
     ${listBar({ q: state.q, placeholder: 'Search name, SKU, part number…', filters, values })}
     <div data-list></div>`;
 

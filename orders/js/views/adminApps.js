@@ -74,7 +74,7 @@ const OTHER_APPS = [
       ['Budgets', 'Each budget category and its amount for the season.', 'finances/'],
       ['Custom sheets', 'Extra spreadsheets the Treasurer keeps alongside the ledger.', 'finances/'],
     ],
-    where: 'On the Finances page: <strong>Edit steps…</strong> on Purchases, and the <strong>Budget</strong> and <strong>Custom sheets</strong> tabs.',
+    where: 'On the Finances page: <strong>⋯ → Edit purchase steps…</strong>, and the <strong>Budget</strong> and <strong>Custom sheets</strong> tabs.',
   },
   {
     icon: '📝', name: 'Solar Evals', perm: 'evals.write', who: 'Set up Solar Evals (Settings), Edit eval rubrics (Forms), Fill out evals (their own questions)',

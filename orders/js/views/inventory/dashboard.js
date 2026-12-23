@@ -2,7 +2,7 @@
  * Inventory → Overview: what needs attention (low stock, deliveries to receive, lots expiring, counts due), the
  * quick ways in (scan a label, find an item), and what happened lately.
  */
-import { esc, fmtMoney, takeFlash } from '../../ui.js';
+import { esc, fmtMoney, takeFlash, moreMenu } from '../../ui.js';
 import { needsReorder, suggestedOrder, lotLabel } from '../../inventory/core.js';
 import { loadBase, header, needsDatabase, stateChip, qty, itemHref, can } from './kit.js';
 import { loadHistory, historyList, bindUndo } from './history.js';
@@ -24,7 +24,7 @@ export async function renderInvDashboard(el, ctx) {
   const history = await loadHistory({}, 15);
 
   el.innerHTML = `${takeFlash()}<div data-made></div>${header('Overview', `${items.length} item${items.length === 1 ? '' : 's'} · about ${fmtMoney(value)} on the shelves`,
-    `<a class="btn" href="#/inventory/scan">Scan a label</a>${can.receive() ? '<a class="btn btn-primary" href="#/inventory/receive">Receive</a>' : ''}`)}
+    can.receive() ? `<a class="btn btn-primary" href="#/inventory/receive">Receive</a>${moreMenu(['<a href="#/inventory/scan">Scan a label</a>'])}` : '<a class="btn" href="#/inventory/scan">Scan a label</a>')}
     <form class="inv-find" data-find role="search">
       <input type="search" name="q" placeholder="Find an item…" title="Search by name, SKU or part number" aria-label="Find an item by name, SKU or part number" autocomplete="off">
       <button class="btn" type="submit">Find</button>

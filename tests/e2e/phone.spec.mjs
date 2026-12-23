@@ -21,9 +21,10 @@ test('on a phone: nothing covers a label, no tab hides off the edge, filters sit
   expect(status.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
   for (const top of others) expect(top).toBeGreaterThanOrEqual(status.y + status.height - 1);
 
-  // Admin → Users: role boxes in an even grid
-  await open(page, '/admin/#/admin/users', '.role-chips');
-  expect(await page.locator('.role-chips').first().evaluate((el) => getComputedStyle(el).display)).toBe('grid');
+  // Admin → Users: one short row per person, nothing off the side of the screen
+  await open(page, '/admin/#/admin/users', '[data-edit-roles]');
+  const edit = await page.locator('[data-edit-roles]').first().boundingBox();
+  expect(edit.x + edit.width).toBeLessThanOrEqual(page.viewportSize().width);
 
   // Events → Stats: the semester in view, the rest in Filter ▾
   await open(page, '/events/#/events/stats', '.ev-stats-filters');

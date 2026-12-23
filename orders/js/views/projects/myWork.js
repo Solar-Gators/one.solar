@@ -1,20 +1,21 @@
 /**
  * Projects → My work: what's on my plate, without needing to know how any project is set up. Overdue and due
  * soon first, what's blocked and why, what's waiting for my approval, and a quick way to move each item along.
+ * Every list has the same columns, so titles, dates and statuses line up down the whole page. Select shows tick boxes.
  * At the bottom: what I've worked on lately (changed in the last 30 days) and what I've opened lately on this device.
  */
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { relDay } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
-import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName } from './kit.js';
-import { askText } from '../../ui.js';
+import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn, refreshUnread } from './kit.js';
+import { askText, moreMenu } from '../../ui.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { recentItems } from './command.js';
 
-const view = { group: 'when', show: 'open', other: 'watching' };
+const view = { picking: false, group: 'when', show: 'open', other: 'watching' };
 
 export async function renderMyWork(el, { config, rerender }) {
   const missing = needsDatabase(config);
@@ -56,16 +57,20 @@ export async function renderMyWork(el, { config, rerender }) {
   const row = (i) => {
     const c = cfgOf(i);
     const p = b.projectById.get(i.project_id);
-    return `<li class="pm-work" data-item="${esc(i.id)}" tabindex="-1">${pickBox(i)}
-      <div class="pm-work-main">${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}"><strong>${esc(i.title)}</strong></a>
-        <div class="pm-work-meta"><a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a> · <a href="${projectHref(p?.key || '')}">${esc(p?.name || '')}</a>
-          ${ie(b, c, i, 'priority', 'quiet')} ${ie(b, c, i, 'due')}
-          ${i.owner_id && i.owner_id !== b.me ? `<span class="muted small">Owner: ${esc(personName(b, i.owner_id))}</span>` : ''}</div>
-        ${i.blocked ? `<div class="pm-work-why">⛔ Blocked${i.blocked_reason ? `: ${esc(i.blocked_reason)}` : ''}</div>` : ''}
-        ${Number(i.open_deps) ? `<div class="pm-work-why">⏳ Waiting on ${i.open_deps} other item${Number(i.open_deps) === 1 ? '' : 's'} to finish</div>` : ''}</div>
-      <div class="pm-work-act">${ie(b, c, i, 'status')}</div></li>`;
+    return `<tr data-item="${esc(i.id)}" tabindex="-1"><td class="pm-sel-cell">${pickBox(i)}</td>
+      <td class="pm-mine-title">${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}" title="${esc(i.title)}">${esc(i.title)}</a> <a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>${
+        ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}</td>
+      <td class="pm-mine-space"><a href="${projectHref(p?.key || '')}">${esc(p?.name || '')}</a></td>
+      <td class="pm-mine-wait">${waitingOn(i)}</td><td class="pm-mine-due">${ie(b, c, i, 'due', 'days')}</td><td class="pm-mine-status">${ie(b, c, i, 'status')}</td></tr>`;
   };
-  const block = ([title, list, tone]) => (list.length ? `<section class="card pm-work-group ${tone}"><h2>${esc(title)} <span class="muted">${list.length}</span></h2><ul class="pm-work-list">${list.map(row).join('')}</ul></section>` : '');
+  const HEAD = '<thead><tr><th class="pm-sel-cell"><span class="sr-only">Select</span></th><th>Title</th><th class="pm-mine-space">Space</th><th class="pm-mine-wait">Waiting on</th><th class="pm-mine-due">Due</th><th class="pm-mine-status">Status</th></tr></thead>';
+  const table = (body) => `<div class="table-wrap"><table class="table pm-table pm-mine">${HEAD}${body}</table></div>`;
+  // an item can be both overdue and blocked: it shows once, under the first that fits
+  const placed = new Set();
+  const block = ([title, list, tone]) => {
+    const rows = list.filter((i) => !placed.has(i.id) && placed.add(i.id));
+    return rows.length ? `<tbody class="${tone}"><tr class="pm-mine-group"><td class="pm-sel-cell"></td><th colspan="5" scope="rowgroup">${esc(title)} <span class="muted">${rows.length}</span></th></tr>${rows.map(row).join('')}</tbody>` : '';
+  };
   const approvalRow = (a, mineToDecide) => {
     const it = itemById.get(a.item_id);
     if (!it) return '';
@@ -77,18 +82,29 @@ export async function renderMyWork(el, { config, rerender }) {
   };
 
   el.innerHTML = `${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
-    `<a class="btn" href="#/projects/all">All spaces</a>`)}
+    `${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
+     <button type="button" class="btn btn-primary" data-new-mine data-shortcut="create">+ New item</button>${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>',
+       '<a href="#/projects/inbox">Workbench notices <span class="nav-count" id="pm-unread" hidden></span></a>'])}`)}
     <div class="pm-filters">
       <label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option>
         <option value="project" ${view.group === 'project' ? 'selected' : ''}>Space</option><option value="status" ${view.group === 'status' ? 'selected' : ''}>Status</option></select></label>
-      <a class="btn btn-sm" href="#/projects/list">Search all work</a>
     </div>
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
     ${toApprove.length ? `<section class="card pm-work-group is-warn"><h2>Waiting for your approval <span class="muted">${toApprove.length}</span></h2><ul class="pm-work-list">${toApprove.map((a) => approvalRow(a, true)).join('')}</ul></section>` : ''}
-    ${sections.map(block).join('') || (open.length ? '' : emptyState(b))}
+    ${open.length ? table(sections.map(block).join('')) : emptyState(b)}
     ${asked.length ? `<section class="card pm-work-group"><h2>You asked for approval <span class="muted">${asked.length}</span></h2><ul class="pm-work-list">${asked.map((a) => approvalRow(a, false)).join('')}</ul></section>` : ''}
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
-      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], row)}`;
+      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}`;
+  el.classList.toggle('is-picking', view.picking);
+  refreshUnread(true, el);
+  el.querySelector('[data-new-mine]').onclick = () => import('./command.js').then((m) => m.newItem());
+  el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
+    view.picking = !view.picking;
+    el.classList.toggle('is-picking', view.picking);
+    e.target.textContent = view.picking ? 'Done' : 'Select';
+    e.target.setAttribute('aria-pressed', String(view.picking));
+    if (!view.picking) document.querySelector('.pm-bulkbar [data-b="clear"]')?.click();
+  });
 
   el.querySelectorAll('[data-mw-tab]').forEach((t) => (t.onclick = () => {
     view.other = t.dataset.mwTab;
@@ -136,12 +152,12 @@ function emptyState(b) {
  * C7: what isn't yours to do right now, in one card: Watching, Worked on, Viewed, Finished (tabs; the last one
  * picked stays picked). "Copy what I finished" sits on the Finished tab.
  */
-function otherWork(tabs, row) {
+function otherWork(tabs, table) {
   const shown = tabs.filter(([, , list]) => list.length);
   if (!shown.length) return '';
   const on = shown.some(([k]) => k === view.other) ? view.other : shown[0][0];
-  return `<section class="card pm-work-group pm-other-work"><span role="tablist" class="pm-seg" aria-label="Other work">${shown.map(([k, l, list]) => `<button type="button" role="tab" data-mw-tab="${k}" aria-selected="${k === on}">${esc(l)} <span class="muted">${list.length}</span></button>`).join('')}</span>
+  return `<section class="pm-mine-more"><span role="tablist" class="pm-seg" aria-label="Other work">${shown.map(([k, l, list]) => `<button type="button" role="tab" data-mw-tab="${k}" aria-selected="${k === on}">${esc(l)} <span class="muted">${list.length}</span></button>`).join('')}</span>
     ${shown.map(([k, , list, note]) => `<div data-mw-pane="${k}" ${k === on ? '' : 'hidden'}>${note ? `<p class="muted small">${esc(note)}</p>` : ''}
       ${k === 'finished' ? '<p><button type="button" class="btn btn-sm" id="mw-summary" title="A plain list of what you finished, to paste into a self-evaluation or a report">Copy what I finished</button></p>' : ''}
-      <ul class="pm-work-list">${list.map(row).join('')}</ul></div>`).join('')}</section>`;
+      ${table(list)}</div>`).join('')}</section>`;
 }

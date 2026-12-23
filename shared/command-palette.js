@@ -82,7 +82,7 @@ const CSS = `
 /** This app's page links (the top bar's, or under the app in the sidebar) (what "Go to" offers), including ones folded into "More ▾". */
 function pageLinks() {
   const seen = new Set();
-  return [...document.querySelectorAll('.topbar .nav > a, .os-bar nav a, .os-subnav > a')]
+  return [...document.querySelectorAll('.topbar .nav > a, .os-bar nav a, .os-subnav a')]
     .filter((a) => !a.classList.contains('os-nav-apps') && !a.hidden && a.getAttribute('href') && a.textContent.trim())
     .map((a) => ({ title: a.textContent.replace(/\s+/g, ' ').trim(), href: a.href, el: a }))
     .filter((p) => !seen.has(p.title) && seen.add(p.title));

@@ -186,7 +186,7 @@ export async function renderWorkflows(el, scope) {
     ['steps', 'Step by step', 'Each status leads to the next one, or back one. For work that passes the same stages in order (design → review → release).'],
     ['custom', 'Custom', 'Tick exactly which moves are allowed.']];
   const ruled = (t) => !!rules(t);
-  const matrix = () => `<div class="table-wrap"><table class="pm-table pm-wf-matrix"><thead><tr><th>From ↓ &nbsp; To →</th>${m.statuses.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>
+  const matrix = () => `<div class="table-wrap"><table class="table pm-table pm-wf-matrix"><thead><tr><th>From ↓ &nbsp; To →</th>${m.statuses.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>
     ${[{ id: null, name: 'Any status' }, ...m.statuses].map((f) => `<tr><th>${esc(f.name)}</th>${m.statuses.map((to) => (f.id === to.id ? '<td class="muted">—</td>'
       : `<td><input type="checkbox" data-cell="${esc(f.id || '')}>${esc(to.id)}" ${m.transitions.some((t) => (t.from_status || null) === f.id && t.to_status === to.id) ? 'checked' : ''} aria-label="${esc(f.name)} to ${esc(to.name)}"></td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
   const catIx = (cat) => CATEGORIES.findIndex(([k]) => k === cat);
@@ -247,7 +247,7 @@ export async function renderWorkflows(el, scope) {
       <p class="hint" data-mode-hint></p>
       <div data-wf-matrix></div>
       <h3>Rules on moves</h3><p class="hint">Optional: who may make a move, what it needs first (fields, a comment, approval), and what happens right after.</p>
-      <div class="table-wrap"><table class="pm-table"><thead><tr><th>Move</th><th>From → to</th><th>Rules</th><th></th></tr></thead><tbody data-wf-moves></tbody></table></div>
+      <div class="table-wrap"><table class="table pm-table"><thead><tr><th>Move</th><th>From → to</th><th>Rules</th><th></th></tr></thead><tbody data-wf-moves></tbody></table></div>
       <p class="card-actions"><select data-wf-rule-pick aria-label="Add rules to a move"></select><button type="button" class="btn btn-sm" data-t-add>+ Move</button></p></section>
     <details class="card pm-wf-more" data-help="pm-wf-more"${helpOpen('pm-wf-more') ? ' open' : ''}><summary>Name, diagram and earlier versions</summary>
       <div class="form-grid"><div class="field span-2"><label for="wf-name">Name</label><input id="wf-name" type="text" maxlength="80" value="${esc(m.name)}"></div>

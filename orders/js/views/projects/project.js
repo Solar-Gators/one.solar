@@ -59,7 +59,7 @@ export async function renderProject(el, ctx) {
   const cfg = await loadConfig(b, project.id);
   const scope = { b, project, cfg, cfgOf: () => cfg, statuses: cfg.statuses, types: cfg.types, fields: cfg.fields, projectIds: [project.id],
     rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b) };
-  const newBtn = can(b, project.id, 'create') && !project.archived_at ? '<button type="button" class="btn btn-primary" data-new-item>New item</button>' : '';
+  const newBtn = can(b, project.id, 'create') && !project.archived_at ? '<button type="button" class="btn btn-primary" data-new-item>+ New item</button>' : '';
   // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings, Documents or Files)
   el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, newBtn)}${['settings', 'docs', 'files'].includes(tab) ? '' : cycleSwitch(b)}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
@@ -247,6 +247,6 @@ function progressCard(tops, bySub) {
   const both = tops && sub;
   return `<section class="card"><h2>Progress ${infoTip(`${tops ? `By ${esc(tops.name.toLowerCase())}: how many of the items directly under each one are done. ` : ''}${sub ? 'By subsystem: done, in progress and open items in each subsystem.' : ''}`)}</h2>
     ${both ? `<span role="tablist" class="pm-seg pm-prog-tabs"><button type="button" role="tab" data-prog-tab="top" aria-selected="${tab === 'top'}">By ${esc(tops.name.toLowerCase())}</button><button type="button" role="tab" data-prog-tab="sub" aria-selected="${tab === 'sub'}">By subsystem</button></span>` : ''}
-    ${tops ? `<table class="pm-table" data-prog-pane="top" ${tab === 'top' ? '' : 'hidden'}><tbody>${tops.rows}</tbody></table>` : ''}
-    ${sub ? `<table class="pm-table" data-prog-pane="sub" ${tab === 'sub' ? '' : 'hidden'}><tbody>${sub}</tbody></table>` : ''}</section>`;
+    ${tops ? `<table class="table pm-table" data-prog-pane="top" ${tab === 'top' ? '' : 'hidden'}><tbody>${tops.rows}</tbody></table>` : ''}
+    ${sub ? `<table class="table pm-table" data-prog-pane="sub" ${tab === 'sub' ? '' : 'hidden'}><tbody>${sub}</tbody></table>` : ''}</section>`;
 }
