@@ -429,6 +429,7 @@ const saveClosed = (set) => {
     /* private window: folding just isn't remembered */
   }
 };
+let budgetSaving = Promise.resolve();   // budget saves wait for the one before
 let budgetAdding = null;   // null, or the category new ones go under ('' = top level)
 
 /** A small menu under a button (B2): entries [{ label, run, danger? }]. Arrow keys, Esc, a click elsewhere. */
@@ -606,17 +607,22 @@ function drawBudget(box, s) {
     }
   });
 
-  const saveBudgets = async (next) => {
+  // `next`: what changes, or a function of the budgets as they are now (two amounts typed quickly are both kept).
+  // One save at a time; if someone else changed the budgets meanwhile, the database refuses it (095).
+  const saveBudgets = (next) => (budgetSaving = budgetSaving.then(async () => {
     try {
-      await api.setBudgets({ ...budgets, ...next });
+      const now = typeof next === 'function' ? workflowSettings(config).budgets : budgets;
+      await api.setBudgets({ ...now, ...(typeof next === 'function' ? next(now) : next) });
       await reloadConfig();
       await rerender();
       return true;
     } catch (err) {
-      showError(err);
+      if (!err.conflict) return (showError(err), false);
+      setFlash('The budgets were changed while this page was open. Here they are now: make your change again.', 'error');
+      await reloadConfig().then(rerender).catch(showError);
       return false;
     }
-  };
+  }));
   const focusNew = () => requestAnimationFrame(() => document.querySelector('.budget-new-row [data-new-name]')?.focus());
   const startAdding = async (under) => {
     budgetAdding = under;
@@ -630,10 +636,12 @@ function drawBudget(box, s) {
     if (t.dataset.budget !== undefined) {
       const value = toAmount(t.value);
       if (value === null) return showError(new Error(`"${t.value}" isn't a number.`));
-      const amounts = { ...(budgets.amounts || {}) };
-      if (value === '') delete amounts[t.dataset.budget];
-      else amounts[t.dataset.budget] = value;
-      return saveBudgets({ amounts });
+      return saveBudgets((now) => {
+        const amounts = { ...(now.amounts || {}) };
+        if (value === '') delete amounts[t.dataset.budget];
+        else amounts[t.dataset.budget] = value;
+        return { amounts };
+      });
     }
     if (t.id === 'budget-field') return saveBudgets({ field: t.value });
     if (t.dataset.categoryNote !== undefined) {
@@ -698,7 +706,7 @@ function drawBudget(box, s) {
           <div class="field span-2"><label for="mm-to">To</label><input id="mm-to" name="to" list="fin-move-to" required placeholder="A category, or a new one"><datalist id="fin-move-to">${named.map((r) => `<option value="${esc(r.category)}">`).join('')}</datalist></div>
           <div class="field span-2"><label for="mm-amount">Amount ($)</label><input id="mm-amount" name="amount" inputmode="decimal" required placeholder="250"></div>
           <div class="field span-2"><label for="mm-note">Why</label><input id="mm-note" name="note" maxlength="500" placeholder="e.g. BMS needed more cells"></div></div>
-        <p class="hint">Both budgets change, and the move is kept under "Money moves" with who, when and why.</p>`,
+        <p class="hint">Both budgets change, and so do the ones above them, so the team's total stays the same. The move is kept under "Money moves" with who, when and why.</p>`,
       read: async (f) => {
         const amount = toAmount(f.elements.amount.value);
         if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
@@ -1459,7 +1467,9 @@ async function importSpreadsheet(file, { config, season, requests, purchases, bu
         // No budgets yet: follow the sheet's likely column (Cost center, Subteam…), else Subsystem.
         const field = hasBudgets(config) ? budgets.field
           : budgetFields(config).find((f) => /cost\s*cent|subteam|subsystem/i.test(f.label))?.key || budgets.field;
-        await api.setBudgets({ ...budgets, field, amounts: { ...(budgets.amounts || {}), ...data.budgets } });
+        await reloadConfig();   // onto the budgets as they are now: the preview may have been open a while (095)
+        const now = workflowSettings(config).budgets;
+        await api.setBudgets({ ...now, field, amounts: { ...(now.amounts || {}), ...data.budgets } });
         await reloadConfig();
       }
       if (pick('notes')) await api.saveFinanceSeason(season, { notes: [current.notes, data.notes].filter(Boolean).join('\n\n') });
