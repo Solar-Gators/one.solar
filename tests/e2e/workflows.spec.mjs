@@ -64,7 +64,8 @@ test.describe('workflows', () => {
     await open(page, '/finances/', '#ledger-add');
     const line = page.locator('tr', { hasText: 'Flow test cells' });
     await expect(line).toContainText('$20.00');
-    await expect(line.locator('.self-approved')).toBeVisible();
+    await line.locator('[data-open]').click();
+    await expect(page.locator('#ledger-panel .self-approved')).toBeVisible();
 
     await open(page, '/orders/#/requests', '#app table');
     await expect(page.locator('#app tr', { hasText: 'Flow test cells' })).toContainText('Ordered');
@@ -93,6 +94,7 @@ test.describe('workflows', () => {
     await expect(page.locator('#app tr', { hasText: 'Flow step test' }).locator('.step-chip')).toHaveText('Request sent');
 
     await open(page, '/finances/', '#ledger-add');
+    await page.locator('.page-header .head-more > summary').click();
     await page.locator('#edit-steps').click();
     await page.selectOption('#steps-shown-to', 'requester');
     await page.getByRole('button', { name: 'Save steps' }).click();
@@ -149,13 +151,15 @@ test.describe('workflows', () => {
 
     await open(page, '/finances/', '#ledger-add');
     const line = page.locator('tr', { has: page.locator('[data-f="description"][value="Zip ties (hardware store)"]') });
-    await line.locator('[data-delete]').click();
+    await line.locator('[data-open]').click();
+    await page.locator('#ledger-panel [data-delete]').click();
     await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(0);
     // Undo on the toast puts it straight back
     await page.locator('.os-toast-undo').click();
     await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(1);
     // delete it again: Recently deleted still has it after the toast is gone
-    await line.locator('[data-delete]').click();
+    await line.locator('[data-open]').click();
+    await page.locator('#ledger-panel [data-delete]').click();
     await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(0);
     const fin = page.locator('#fin-deleted .recently-deleted');
     await fin.locator('summary').click();

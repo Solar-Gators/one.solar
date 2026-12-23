@@ -61,7 +61,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const most = Math.max(1, ...bySub.values());
     el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this uses the estimates on open items and their due dates.')}${cycleSwitch(b)}${tabs}${scopeBar}
       <section class="card"><h2>Open work by person and week due</h2>
-        <div class="table-wrap"><table class="pm-table pm-load"><thead><tr><th>Person</th><th>Items</th><th>Overdue</th>${w.weeks.map((x) => `<th>Week of ${esc(fmtDate(x))}</th>`).join('')}<th>No date</th><th>Total</th><th>Has (h/week)</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="table pm-table pm-load"><thead><tr><th>Person</th><th>Items</th><th>Overdue</th>${w.weeks.map((x) => `<th>Week of ${esc(fmtDate(x))}</th>`).join('')}<th>No date</th><th>Total</th><th>Has (h/week)</th></tr></thead><tbody>
           ${w.rows.filter((r) => r.items).map((r) => `<tr class="${r.id ? '' : 'pm-unassigned'}"><td>${r.id ? `${avatar(b, r.id)} ${esc(personName(b, r.id))}` : '<strong>No owner</strong>'}</td><td><a href="#/projects/list">${r.items}</a>${r.unestimated ? ` <span class="muted small">(${r.unestimated} not estimated)</span>` : ''}</td>
             <td class="${r.late ? 'is-late' : ''}">${r.late ? `${r.late} h` : ''}</td>${w.weeks.map((wk) => cell(r, wk)).join('')}<td>${r.undated ? `${r.undated} h` : ''}</td><td><strong>${Math.round(r.total * 10) / 10} h</strong></td><td>${r.hours ?? '<span class="muted">—</span>'}</td></tr>`).join('')
             || '<tr><td colspan="12" class="muted">No open items in scope.</td></tr>'}</tbody></table></div>
@@ -132,7 +132,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
         <span class="${total.overdue ? 'is-late' : ''}"><strong>${total.overdue}</strong> overdue</span><span class="${total.blocked ? 'is-late' : ''}"><strong>${total.blocked}</strong> blocked</span><span><strong>${total.unassigned}</strong> without an owner</span>
         <span><strong>${total.done}</strong> done</span></div>${progressBar(total)}
         <div class="pm-metrics">${[['by items', total.byCount], ['by effort', total.byEffort], ['by milestones', total.byMilestones]].map(([l, m]) => `<div class="pm-metric" title="${esc(m.how)}"><strong>${m.value === null ? '—' : `${m.value}%`}</strong><span>${l}</span><small>${esc(m.how)}</small></div>`).join('')}</div>`;
-      case 'projects': return projects.length ? `<div class="table-wrap"><table class="pm-table"><thead><tr><th>Space</th><th>Progress</th><th title="Items finished ÷ all items">Items</th><th title="Estimated hours finished ÷ all estimated hours">Effort</th><th title="Milestones reached ÷ all milestones">Milestones</th><th>Next milestone</th><th>Needs attention</th></tr></thead><tbody>${projects.map((p) => {
+      case 'projects': return projects.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Space</th><th>Progress</th><th title="Items finished ÷ all items">Items</th><th title="Estimated hours finished ÷ all estimated hours">Effort</th><th title="Milestones reached ÷ all milestones">Milestones</th><th>Next milestone</th><th>Needs attention</th></tr></thead><tbody>${projects.map((p) => {
         const pr = progressOf(groups.filter((g) => g.project_id === p.id));
         const why = attention(pr);
         const pct = (m) => (m.value === null ? '<span class="muted">—</span>' : `${m.value}%`);
@@ -141,7 +141,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
       }).join('')}</tbody></table></div>` : none('No spaces in scope.');
       case 'subsystems': {
         const keys = [...new Set(groups.map((g) => `${g.division_id || ''}|${g.subsystem_id || ''}`))];
-        return keys.length ? `<div class="table-wrap"><table class="pm-table"><thead><tr><th>CE division</th><th>Subsystem</th><th>Progress</th><th>Open</th><th>Overdue</th><th>Blocked</th></tr></thead><tbody>${keys.sort().map((k) => {
+        return keys.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>CE division</th><th>Subsystem</th><th>Progress</th><th>Open</th><th>Overdue</th><th>Blocked</th></tr></thead><tbody>${keys.sort().map((k) => {
           const [d, s] = k.split('|');
           const pr = progressOf(groups.filter((g) => (g.division_id || '') === d && (g.subsystem_id || '') === s));
           return `<tr><td>${esc(b.divisionById.get(d)?.name || '—')}</td><td>${esc(b.subsystemById.get(s)?.name || (d ? 'Whole division' : 'Not set'))}</td><td class="pm-bar-cell">${progressBar(pr)}</td><td>${pr.total - pr.done}</td>
@@ -182,7 +182,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
           const worst = late.sort((x, y) => y.days - x.days)[0];
           return { p, plan, late, worst, its };
         }).filter((r) => r.its.length);
-        return rows.length ? `<div class="table-wrap"><table class="pm-table"><thead><tr><th>Space</th><th>Forecast finish</th><th>Forecast to finish late</th><th>Worst slip</th><th>Critical path</th></tr></thead><tbody>${rows.map((r) => `<tr>
+        return rows.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Space</th><th>Forecast finish</th><th>Forecast to finish late</th><th>Worst slip</th><th>Critical path</th></tr></thead><tbody>${rows.map((r) => `<tr>
           <td><a href="${projectHref(r.p.key, 'timeline')}">${esc(r.p.name)}</a></td><td>${esc(fmtDate(r.plan.finish))}</td><td class="${r.late.length ? 'is-late' : ''}">${r.late.length} item${r.late.length === 1 ? '' : 's'}</td>
           <td>${r.worst ? `<a href="${itemHref(r.its.find((i) => i.id === r.worst.id).key)}">${esc(r.its.find((i) => i.id === r.worst.id).key)}</a> ${r.worst.days} working day${r.worst.days === 1 ? '' : 's'}` : '<span class="muted">—</span>'}</td>
           <td>${r.plan.critical.length ? r.plan.critical.slice(0, 5).map((id) => `<a href="${itemHref(r.its.find((i) => i.id === id).key)}">${esc(r.its.find((i) => i.id === id).key)}</a>`).join(' → ') + (r.plan.critical.length > 5 ? ' …' : '') : '<span class="muted">No chain yet</span>'}</td></tr>`).join('')}</tbody></table></div>

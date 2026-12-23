@@ -173,7 +173,7 @@ async function renderArchived(el, scope, st) {
       <button type="button" class="btn btn-sm" data-back>Back to open items</button></div>
     <div class="pm-archived-tools"><input type="search" data-aq placeholder="Search archived items" aria-label="Search archived items" value="${esc(st.aq || '')}">
       <span class="muted small">Newest archived first</span></div>
-    ${page.items.length ? `<div class="table-wrap"><table class="pm-table pm-archived-table"><thead><tr><th>Key</th><th>Title</th>${project ? '' : '<th>Space</th>'}<th>Status</th><th>Owner</th><th>Archived</th><th><span class="sr-only">Restore</span></th></tr></thead>
+    ${page.items.length ? `<div class="table-wrap"><table class="table pm-table pm-archived-table"><thead><tr><th>Key</th><th>Title</th>${project ? '' : '<th>Space</th>'}<th>Status</th><th>Owner</th><th>Archived</th><th><span class="sr-only">Restore</span></th></tr></thead>
       <tbody>${page.items.map(row).join('')}</tbody></table></div>`
     : `<div class="empty"><p><strong>${st.aq ? 'No archived items match.' : 'Nothing archived here.'}</strong></p><p>Items you archive show up here, so you can find them and bring them back.</p></div>`}
     ${pages > 1 ? `<nav class="pm-pages" aria-label="Pages"><button type="button" class="btn btn-sm" data-apage="${st.apage - 1}" ${st.apage ? '' : 'disabled'}>← Previous</button>

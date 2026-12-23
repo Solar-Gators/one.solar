@@ -1,11 +1,13 @@
 /**
  * Home (#/home): the landing page and the site's default page. Also opened by
  * clicking the logo or "Orders" in the header.
- * A welcome, what needs you right now, your latest requests, and how ordering works.
+ * What's waiting for your approval first (with what each would leave in its budget), what's on its way, anything else
+ * that needs you, your latest requests, and how ordering works.
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stepTag, takeFlash, introText, helpOpen } from '../ui.js';
+import { budgetSummary, budgetFor, waitingOnMe, workflowSettings } from '../workflow.js';
 import { shippingPerRequest } from '../formFields.js';
 import { sponsorFollowUps } from './sponsors.js';
 import { onTheWaySection, bindReceive } from './receiveButtons.js';
@@ -14,16 +16,35 @@ export async function renderHome(el, { config, rerender }) {
   const me = auth.user.id;
   const reviews = auth.can('request.review');
   const orders = auth.can('request.order');
-  const [mine, recent, waiting, toOrder, onTheWay, followUps] = await Promise.all([
+  const [mine, recent, submitted, toOrder, onTheWay, followUps] = await Promise.all([
     api.listMyUnfinished(me),
     api.listMyRecent(me, 5),
-    reviews || orders ? api.countByStatus(STATUS.SUBMITTED) : 0,
+    reviews || orders ? api.listRequests(STATUS.SUBMITTED) : [],
     reviews || orders ? api.countByStatus(STATUS.APPROVED) : 0,
     api.listRequests([STATUS.ORDERED]),
     sponsorFollowUps(config),
   ]);
 
-  const first = (auth.displayName || '').trim().split(/\s+/)[0];
+  // What approving each would leave in its budget (the same sum the approval page shows).
+  const approve = reviews ? submitted.filter(waitingOnMe) : [];
+  const waiting = submitted.length - approve.length;
+  const budgets = approve.length && workflowSettings(config).budgets.field
+    ? budgetSummary(config, await api.listRequests(null, { season: config.season }), await api.listPurchases().catch(() => [])) : [];
+  const after = (r) => {
+    const b = budgetFor(config, r, budgets);
+    if (!b) return '<span class="muted">No budget set</span>';
+    const left = b.amount - b.used - r.total;
+    return left < 0 ? `<span class="chip-tone tone-red" title="${esc(b.value)}">${fmtMoney(-left)} over</span>` : `<span title="${esc(b.value)}">${fmtMoney(left)} left</span>`;
+  };
+  const SHOW = 5;
+  const approvals = approve.length ? `<section class="home-block home-approve"><h2>Needs your approval <span class="muted">${approve.length}</span></h2>
+    <div class="table-wrap"><table class="table home-table">
+      <thead><tr><th>Request</th><th>Subsystem</th><th class="num">Total</th><th>Budget after</th><th><span class="sr-only">Review</span></th></tr></thead>
+      <tbody>${approve.slice(0, SHOW).map((r) => `<tr><td class="home-title"><a href="#/requests/${esc(r.request_number)}" title="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a></td>
+        <td class="home-vendor">${esc(r.subsystem || '—')}</td><td class="num">${fmtMoney(r.total)}</td><td>${after(r)}</td>
+        <td class="home-act"><a class="btn btn-sm" href="#/requests/${esc(r.request_number)}" aria-label="Review ${esc(r.request_number)}">Review</a></td></tr>`).join('')}</tbody></table></div>
+    ${approve.length > SHOW ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
+
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
   // What needs you: your own requests first, then the queues your role works.
@@ -38,7 +59,7 @@ export async function renderHome(el, { config, rerender }) {
           : 'Draft: not submitted yet',
         badge: statusBadge(r.status),
       })),
-    ...(reviews && waiting ? [{ href: '#/approvals', title: `${plural(waiting, 'request')} waiting for approval`, note: 'Queue › To approve', count: waiting }] : []),
+    ...(reviews && waiting ? [{ href: '#/approvals', title: `${plural(waiting, 'request')} waiting for someone else's approval`, note: 'Queue › To approve', count: waiting }] : []),
     ...(orders && toOrder ? [{ href: '#/treasurer', title: `${plural(toOrder, 'approved request')} to order`, note: 'Queue › To order', count: toOrder }] : []),
     ...followUps.map((c) => ({ href: `#/sponsors/${c.id}`, title: `Follow up with ${c.name}`, note: `Sponsors · due ${fmtDate(c.follow_up)}` })),
   ];
@@ -53,23 +74,17 @@ export async function renderHome(el, { config, rerender }) {
 
   el.innerHTML = `
     ${takeFlash()}
-    <section class="home-hero">
-      <div class="home-hero-text">
-        <p class="eyebrow">${esc(config.teamName)} · ${esc(config.season)} season</p>
-        <h1>${first ? `Hi ${esc(first)}, welcome to Orders` : 'Welcome to Orders'}</h1>
-        <p class="home-lead">${introText('home', 'Request parts for the team and follow them through approval, ordering and delivery.')}</p>
-      </div>
-      <div class="home-actions">
-        <a class="btn" href="#/requests">All requests</a>
-      </div>
-
-    </section>
-
+    <div class="page-header home-head">
+      <div><h1>Orders</h1>
+        <p class="subtitle">${esc(config.season)} season · ${introText('home', 'Request parts for the team and follow them through approval, ordering and delivery.')}</p></div>
+      <div class="card-actions"><a class="btn" href="#/requests">All requests</a><a class="btn btn-primary" href="#/new">+ New request</a></div>
+    </div>
+    ${approvals}
+    ${onTheWaySection(onTheWay, config)}
     <div class="home-grid">
       <div class="home-main">
-        ${onTheWaySection(onTheWay, config)}
-        <section class="card">
-          <h2>Needs your attention</h2>
+        ${tasks.length || !approve.length ? `<section class="card">
+          <h2>${approve.length ? 'Also waiting on you' : 'Needs your attention'}</h2>
           ${
             tasks.length
               ? `<ul class="task-list">${tasks
@@ -83,7 +98,7 @@ export async function renderHome(el, { config, rerender }) {
                   .join('')}</ul>`
               : '<p class="muted all-clear">You\'re all caught up. Nothing is waiting on you.</p>'
           }
-        </section>
+        </section>` : ''}
 
         <section class="card">
           <div class="card-head"><h2>Your latest requests</h2>${recent.length ? '<a class="small" href="#/requests">See all</a>' : ''}</div>

@@ -58,7 +58,7 @@ export async function renderKinds(el, { config, rerender }) {
   el.innerHTML = `${header('Kinds of work', 'One list for the whole team: the same name, icon and color in every space, so the timelines read the same everywhere.',
     mayEdit ? '<button type="button" class="btn btn-primary" data-new-kind>+ New kind of work</button>' : '')}
     <section class="card">
-      ${kinds.length ? `<div class="table-wrap"><table class="pm-table pm-kinds"><thead><tr><th>Kind</th><th>Where it sits</th><th>Shown in</th><th>Used by</th><th></th></tr></thead>
+      ${kinds.length ? `<div class="table-wrap"><table class="table pm-table pm-kinds"><thead><tr><th>Kind</th><th>Where it sits</th><th>Shown in</th><th>Used by</th><th></th></tr></thead>
         <tbody>${kinds.map(row).join('')}</tbody></table></div>` : '<p class="muted">No kinds of work yet.</p>'}
       <p class="hint">${mayEdit ? 'A new kind goes into every space at once. A space that doesn\'t use one can hide it (space Settings → Work types); each space also picks the kind\'s workflow there.'
         : 'Subsystem Leads, Chief Engineers, the E-board and Admins change this list. Ask one if your subsystem needs a new kind of work.'}</p>

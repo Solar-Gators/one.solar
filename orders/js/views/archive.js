@@ -67,13 +67,13 @@ export async function renderArchive(el, { config }) {
   ];
   const values = filters.values ||= rememberedFilters('archive', barFilters);
   el.innerHTML = `
-    ${pageTabs('requests', 'archive')}
     <div class="page-header">
       <div>
         <h1>Archive</h1>
         <p class="subtitle">${introText('archive', `Orders from past seasons (${seasons.map(esc).join(', ')}). Imported spreadsheet rows show every original column; requests made on this site open their full page.`)}</p>
       </div>
     </div>
+    ${pageTabs('requests', 'archive')}
     ${listBar({ q: filters.q, placeholder: 'Search anything: item, vendor, part #, person, ticket…', filters: barFilters, values })}
     <p class="muted small" id="summary"></p>
     <div id="results"></div>`;

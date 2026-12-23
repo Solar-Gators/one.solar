@@ -117,7 +117,7 @@ p { margin: 0 0 10px; }
 .footer { color: var(--muted); font-size: 12px; padding-top: 0; }
 
 .page-header {
-  display: flex; justify-content: space-between; align-items: flex-end;
+  display: flex; justify-content: space-between; align-items: flex-start;
   gap: 16px; margin-bottom: 14px; flex-wrap: wrap;
 }
 .subtitle { color: var(--muted); margin: 4px 0 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -623,7 +623,7 @@ dialog::backdrop { background: #0b254566; }
 .os-brand .brand-logo { height: 26px; }
 .os-brand .brand-divider { height: 18px; }
 .os-search {
-  display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 8px; padding: 0 10px; width: 100%;
+  display: flex; align-items: center; gap: 8px; flex: none; height: 32px; margin: 0 0 8px; padding: 0 10px; width: 100%;
   border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--muted); font: 500 13px var(--font); cursor: pointer;
 }
 .os-search span { flex: 1; text-align: left; white-space: nowrap; }
@@ -1178,3 +1178,27 @@ a.os-person:hover > span:last-child { text-decoration: underline; }
 .os-comment-error:empty { display: none; }
 .os-comment-error { color: var(--st-danger-fg, #b42318); font-size: 13px; }
 [data-part-comments]:empty, [data-event-comments]:empty { display: none; }
+
+/* "⋯" at the end of a page's name row (ui.js moreMenu): everything that isn't the main button */
+.page-header > .card-actions { align-items: center; }
+.head-more { position: relative; flex: none; display: inline-block; }
+.head-more > summary { list-style: none; cursor: pointer; }
+.head-more > summary::-webkit-details-marker { display: none; }
+.head-more-pop { position: fixed; z-index: 70; min-width: 210px; display: grid; padding: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .16); }
+.head-more-pop :is(a, button) { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 400; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.head-more-pop :is(a, button):is(:hover, :focus-visible) { background: var(--surface-2); outline: none; }
+.head-more-pop button:disabled { opacity: .5; cursor: not-allowed; }
+.head-more-pop .danger-link { color: var(--red); }
+
+/* The sidebar's "More" inside an app (Workbench: Boards, Kinds of work, Templates) */
+.os-fold > summary { display: flex; align-items: center; min-height: 28px; list-style: none; cursor: pointer; padding: 0 8px 0 34px; border-radius: var(--r); color: var(--muted); font-weight: 500; }
+.os-fold > summary::-webkit-details-marker { display: none; }
+.os-fold > summary::after { content: "▸"; margin-left: 6px; font-size: 11px; }
+.os-fold[open] > summary::after { content: "▾"; }
+.os-fold > summary:hover { background: var(--side-active); color: var(--navy); }
+
+/* The dropdown when it takes several */
+.pm-pick-box { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--border); border-radius: 4px; font-size: 11px; line-height: 13px; text-align: center; color: #fff; }
+.pm-pick-opt.is-current .pm-pick-box { background: var(--orange); border-color: var(--orange); }
+.pm-pick-opt[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.pm-pick-save { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 2px 0; border-top: 1px solid var(--border-soft); }

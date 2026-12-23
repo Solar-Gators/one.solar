@@ -124,14 +124,14 @@ async function people(el, { b, project, cfg, reload }) {
   const outside = b.people.filter((p) => !cfg.members.some((m) => m.user_id === p.id));
   el.innerHTML = `<section class="card"><h2>People</h2>
       <p class="muted">${project.visibility === 'team' ? 'The whole team can see this space. People listed here can do more, by their role.' : 'Only these people (and anyone who manages all spaces) can see this space.'}</p>
-      <div class="table-wrap"><table class="pm-table"><thead><tr><th>Person</th><th>Role in this space</th><th></th></tr></thead><tbody>${cfg.members.map((m) => `<tr data-user="${esc(m.user_id)}">
+      <div class="table-wrap"><table class="table pm-table"><thead><tr><th>Person</th><th>Role in this space</th><th></th></tr></thead><tbody>${cfg.members.map((m) => `<tr data-user="${esc(m.user_id)}">
         <td>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))}</td><td><select data-role aria-label="Role of ${esc(personName(b, m.user_id))}">${roleOpts(m.role_id)}</select></td>
         <td><button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button></td></tr>`).join('')}</tbody></table></div>
       <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: outside.map((p) => p.id) })}
         <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => r.key === 'contributor')?.id)}</select><button type="submit" class="btn">Add</button></form>
       <p class="hint">You can only hand out roles that can do no more than your own.</p></section>
     <section class="card"><h2>Roles</h2><p class="muted">What each role can do in this space. Change them, or make your own.</p>
-      <div class="table-wrap"><table class="pm-table pm-caps"><thead><tr><th>Can…</th>${cfg.roles.map((r) => `<th>${esc(r.name)}</th>`).join('')}</tr></thead><tbody>
+      <div class="table-wrap"><table class="table pm-table pm-caps"><thead><tr><th>Can…</th>${cfg.roles.map((r) => `<th>${esc(r.name)}</th>`).join('')}</tr></thead><tbody>
         ${CAPS.map(([cap, label, about]) => `<tr><td title="${esc(about)}">${esc(label)}<div class="muted small">${esc(about)}</div></td>${cfg.roles.map((r) => `<td><input type="checkbox" data-cap="${cap}" data-role-id="${esc(r.id)}" ${r.caps.includes(cap) ? 'checked' : ''}
           ${cap === 'view' || !mine.has(cap) || !r.caps.every((c) => mine.has(c)) ? 'disabled' : ''} aria-label="${esc(r.name)}: ${esc(label)}"></td>`).join('')}</tr>`).join('')}
         <tr><td></td>${cfg.roles.map((r) => `<td><button type="button" class="btn btn-sm btn-ghost" data-rename="${esc(r.id)}">Rename</button><button type="button" class="btn btn-sm btn-ghost" data-del-role="${esc(r.id)}">Delete</button></td>`).join('')}</tr></tbody></table></div>
@@ -173,7 +173,7 @@ async function types(el, { b, project, cfg, reload }) {
   const list = [...cfg.types].sort((x, y) => !!x.archived_at - !!y.archived_at || x.level - y.level || x.sort - y.sort);
   el.innerHTML = `<section class="card"><h2>Work-item types ${infoTip(`Each type has its own workflow, its own forms and its place in the hierarchy. The ones marked <span class="chip">Team</span> are on the whole team's list (<a href="#/projects/kinds">Kinds of work</a>): their name, icon and color are the same in every space, and only leads change them. You can still hide one here, and pick its workflow and what it goes under. Level 0 is the top (an epic); an item can go under any item of a lower-numbered level, or only under the types you name.`)}</h2>
     <p class="muted">The kinds of work this space has.</p>
-    <div class="table-wrap"><table class="pm-table"><thead><tr><th>Type</th><th>Level</th><th>Goes under</th><th>Workflow</th><th></th></tr></thead><tbody>${list.map((t) => `<tr class="${t.archived_at ? 'is-done' : ''}">
+    <div class="table-wrap"><table class="table pm-table"><thead><tr><th>Type</th><th>Level</th><th>Goes under</th><th>Workflow</th><th></th></tr></thead><tbody>${list.map((t) => `<tr class="${t.archived_at ? 'is-done' : ''}">
       <td>${typeBadge(t)} <strong>${esc(t.name)}</strong>${t.kind_id ? ' <span class="chip" title="On the whole team\'s list of kinds of work">Team</span>' : ''}${t.is_milestone ? ' <span class="chip">Milestone</span>' : ''}${t.archived_at ? ` <span class="chip-tone tone-gray">${t.kind_id ? 'Hidden here' : 'Archived'}</span>` : ''}<div class="muted small">${esc(t.description)}</div></td>
       <td>${t.level}</td><td>${t.parent_type_ids.length ? t.parent_type_ids.map((id) => esc(cfg.typeById.get(id)?.name || '')).join(', ') : t.level === 0 ? '<span class="muted">Top level</span>' : '<span class="muted">Anything higher up</span>'}</td>
       <td>${mayFlows ? `<a href="${projectHref(project.key, `settings/workflows/${t.workflow_id}`)}">${esc(flows.find((w) => w.id === t.workflow_id)?.name || '')}</a>` : esc(flows.find((w) => w.id === t.workflow_id)?.name || '')}
@@ -254,7 +254,7 @@ async function fields(el, { project, cfg, reload }) {
   const typeName = (t) => FIELD_TYPES.find(([k]) => k === t)?.[1] || t;
   const list = [...cfg.fields].sort((x, y) => !!x.archived_at - !!y.archived_at || x.sort - y.sort);
   el.innerHTML = `<section class="card" id="pm-all-fields"><h2>All fields ${infoTip('Every field can also be a list column, a filter and a board swimlane.')}</h2><p class="muted">Extra information kept on items. Put them on a type's <a href="${projectHref(project.key, 'settings/forms')}">form</a>.</p>
-    ${list.length ? `<div class="table-wrap"><table class="pm-table"><thead><tr><th>Field</th><th>Kind</th><th>On</th><th></th></tr></thead><tbody>${list.map((f) => `<tr class="${f.archived_at ? 'is-done' : ''}">
+    ${list.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Field</th><th>Kind</th><th>On</th><th></th></tr></thead><tbody>${list.map((f) => `<tr class="${f.archived_at ? 'is-done' : ''}">
       <td><strong>${esc(f.name)}</strong> <code class="muted small">${esc(f.key)}</code>${f.archived_at ? ' <span class="chip-tone tone-gray">Archived</span>' : ''}<div class="muted small">${esc(f.description)}</div></td>
       <td>${esc(typeName(f.type))}${f.options.length ? `<div class="muted small">${esc(f.options.slice(0, 6).join(', '))}${f.options.length > 6 ? '…' : ''}</div>` : ''}${f.type === 'formula' ? `<div class="muted small"><code>${esc(f.formula)}</code></div>` : ''}</td>
       <td>${f.type_ids.length ? f.type_ids.map((id) => esc(cfg.typeById.get(id)?.name || '')).join(', ') : '<span class="muted">Every type</span>'}</td>
@@ -442,7 +442,7 @@ async function rules(el, { b, project, cfg, reload }) {
     return base;
   };
   el.innerHTML = `<section class="card"><h2>Rules ${infoTip('Rules are built from lists, not code. Each run is logged below; a rule that fails never stops what the person was doing. Timed rules (due soon, overdue, on a schedule) are checked when someone opens Workbench, at most every half hour, or by the scheduled job if an Admin set it up. Rules can set each other off at most three deep, and a rule that runs 60 times in a minute is paused.')}</h2><p class="muted">"When this happens, if these things are true, do that."</p>
-      ${cfg.automations.length ? `<div class="table-wrap"><table class="pm-table"><thead><tr><th>Rule</th><th>When</th><th>Then</th><th>On</th><th></th></tr></thead><tbody>${cfg.automations.map((r) => `<tr class="${r.enabled ? '' : 'is-done'}">
+      ${cfg.automations.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Rule</th><th>When</th><th>Then</th><th>On</th><th></th></tr></thead><tbody>${cfg.automations.map((r) => `<tr class="${r.enabled ? '' : 'is-done'}">
         <td><strong>${esc(r.name)}</strong><div class="muted small">${r.last_run_at ? `Last ran ${esc(fmtDateTime(r.last_run_at))}` : 'Hasn\'t run yet'}</div></td>
         <td>${esc(trigger(r))}${r.conditions ? `<div class="muted small">if ${esc(filterText(r.conditions))}</div>` : ''}</td><td>${r.actions.length} action${r.actions.length === 1 ? '' : 's'}</td>
         <td><input type="checkbox" data-toggle-rule="${esc(r.id)}" ${r.enabled ? 'checked' : ''} aria-label="${esc(r.name)} is on"></td>
@@ -450,7 +450,7 @@ async function rules(el, { b, project, cfg, reload }) {
       <p><button type="button" class="btn btn-primary" data-new-rule>+ Rule</button></p>
       ${starters.length ? `<p class="muted small">Or start from a common one (you can change it before saving):</p><p>${starters.map((x) => `<button type="button" class="btn btn-sm" data-rule-template="${esc(x.key)}">${esc(x.label)}</button>`).join(' ')}</p>` : ''}
     </section>
-    <section class="card"><h2>Run log</h2>${runs.length ? `<div class="table-wrap"><table class="pm-table"><thead><tr><th>When</th><th>Rule</th><th>Result</th></tr></thead><tbody>${runs.map((r) => `<tr>
+    <section class="card"><h2>Run log</h2>${runs.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>When</th><th>Rule</th><th>Result</th></tr></thead><tbody>${runs.map((r) => `<tr>
       <td>${esc(fmtDateTime(r.created_at))}</td><td>${esc(cfg.automations.find((a) => a.id === r.rule_id)?.name || 'A deleted rule')}</td>
       <td><span class="chip-tone tone-${r.status === 'ok' ? 'green' : r.status === 'error' ? 'red' : 'amber'}">${r.status === 'ok' ? 'Ran' : r.status === 'error' ? 'Failed' : 'Skipped'}</span> ${esc(r.detail)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing has run yet.</p>'}</section>`;
   el.addEventListener('change', async (e) => {

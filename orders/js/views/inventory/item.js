@@ -3,7 +3,7 @@
  * suppliers, details and safety information, its label, its history (with Undo) and every change to its record.
  */
 import { relatedPanel, inventoryWhereUsed } from '../../related.js';
-import { esc, fmtDate, fmtDateTime, fmtMoney, takeFlash, setFlash } from '../../ui.js';
+import { esc, fmtDate, fmtDateTime, fmtMoney, takeFlash, setFlash, moreMenu } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
 import { renderAttachments } from '../../attachments.js';
 import { activityFeed } from '../../activity.js';
@@ -40,7 +40,7 @@ export async function renderInvItem(el, ctx) {
   el.innerHTML = `${takeFlash()}<div data-result></div>${header(esc(item.name),
     `<span class="mono">${esc(item.sku)}</span>${item.mpn ? ` · ${esc(item.manufacturer)} ${esc(item.mpn)}` : ''}${category ? ` · ${esc(category.name)}` : ''}
      ${item.status !== 'active' ? ` <span class="chip chip-tone tone-gray">${esc(item.status)}</span>` : ''}`,
-    `${can.manage() ? `<a class="btn" href="#/inventory/items/${esc(id)}/edit">Edit</a>` : ''}<button type="button" class="btn" data-print-label>Print label</button>`)}
+    `${can.manage() ? `<a class="btn" href="#/inventory/items/${esc(id)}/edit">Edit</a>` : ''}${moreMenu(['<button type="button" data-print-label>Print label</button>'])}`)}
     ${item.hazardous ? `<div class="alert alert-warning inv-safety"><strong>Hazardous.</strong> ${hazardChips(item.hazard_classes)}
       ${item.storage_notes ? `<div>Storage: ${esc(item.storage_notes)}</div>` : ''}${item.sds_url ? `<div><a href="${esc(item.sds_url)}" target="_blank" rel="noopener">Safety data sheet (SDS)</a></div>` : ''}
       <div class="small">This complements UF's official hazardous-material inventory and safety procedures; it doesn't replace them.</div></div>` : ''}

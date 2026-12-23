@@ -21,7 +21,6 @@ export async function renderApprovals(el, { config, rerender }) {
 
   el.innerHTML = `
     ${takeFlash()}
-    ${pageTabs('queue', 'approvals')}
     <div class="page-header">
       <div>
         <h1>To approve</h1>
@@ -29,6 +28,7 @@ export async function renderApprovals(el, { config, rerender }) {
         <p class="subtitle"><span>${rows.length} request${rows.length === 1 ? '' : 's'} awaiting review · ${fmtMoney(total)} total${mine.length ? ` · <strong>${mine.length} waiting on you</strong>` : ''}.</span></p>
       </div>
     </div>
+    ${pageTabs('queue', 'approvals')}
     ${auth.can('request.review') || mine.length ? '' : '<div class="alert alert-info">View only — only a <strong>Chief Engineer</strong> can approve, reject, or request changes.</div>'}
     ${mine.length && others.length ? '<h2 class="section-title">Waiting on you</h2>' : ''}
     <div id="queue"></div>

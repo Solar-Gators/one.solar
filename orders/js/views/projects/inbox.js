@@ -23,14 +23,14 @@ export async function renderInbox(el, { config, rerender }) {
   const unread = list.filter((n) => !n.read_at);
   const emailOn = config.notifications?.enabled && (config.notifications?.events?.project_update?.email || config.notifications?.events?.project_update?.teams);
 
-  el.innerHTML = `${header('Inbox', `${unread.length ? `${unread.length} unread` : 'Nothing new'}. The last 100 notices are kept here.`,
+  el.innerHTML = `${header('Workbench notices', `${unread.length ? `${unread.length} unread` : 'Nothing new'}. The last 100 notices are kept here.`,
     unread.length ? '<button type="button" class="btn" id="read-all">Mark all as read</button>' : '')}
     ${list.length ? `<ul class="pm-inbox">${list.map((n) => `<li class="${n.read_at ? '' : 'is-unread'}"><span class="pm-inbox-icon" aria-hidden="true">${ICON[n.kind] || '•'}</span>
       <div><a href="${keyOf.get(n.item_id) ? itemHref(keyOf.get(n.item_id)) : '#/projects'}" data-open="${n.id}"><strong>${esc(n.title)}</strong></a>
         ${n.body ? `<div class="muted">${esc(n.body)}</div>` : ''}<div class="muted small">${esc(keyOf.get(n.item_id) || '')} · ${esc(fmtDateTime(n.created_at))}</div></div></li>`).join('')}</ul>`
       : '<div class="empty"><p><strong>No notices yet.</strong></p><p>Notices show up here when something is assigned to you, when you\'re mentioned, and when items you\'re on change.</p></div>'}
     <details class="card" id="prefs"><summary><h2 style="display:inline;font-size:16px">What I get notified about</h2></summary>
-      <form id="prefs-form"><div class="table-wrap"><table class="pm-table"><thead><tr><th>When…</th><th>In this inbox</th><th>By email / Teams</th></tr></thead><tbody>${KINDS.map(([k, label, emailDefault]) => `<tr>
+      <form id="prefs-form"><div class="table-wrap"><table class="table pm-table"><thead><tr><th>When…</th><th>In this inbox</th><th>By email / Teams</th></tr></thead><tbody>${KINDS.map(([k, label, emailDefault]) => `<tr>
         <td>${esc(label)}</td><td><input type="checkbox" name="inapp:${k}" aria-label="In the inbox: ${esc(label)}" ${mine.notify?.[k]?.inapp === false ? '' : 'checked'}></td>
         <td><input type="checkbox" name="email:${k}" aria-label="By email: ${esc(label)}" ${(mine.notify?.[k]?.email ?? emailDefault) ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
         <p class="hint">${emailOn ? 'Email and Teams messages also follow your choices in My account & notifications.' : 'Email and Teams messages from Workbench are turned off for the team right now (an Admin can turn "Space updates" on in Admin → Notifications). The inbox always works.'}

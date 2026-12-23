@@ -374,6 +374,7 @@ test.describe('projects', () => {
     // the manager approves from My work; the manager was also told about the mention
     await signIn(page, MANAGER);
     await open(page, '/projects/#/projects', '[data-approve]');
+    await page.click('.page-header .head-more > summary');   // the notices link is in My work's ⋯
     await expect(page.locator('#pm-unread')).toBeVisible();
     await tap(page, '[data-approve]');
     await expect(toast(page)).toContainText('Approved');
@@ -1042,13 +1043,15 @@ test.describe('projects', () => {
     // car cycles (074): spaces last across cars; each item has its car, and the switcher filters the work
     const epicType = await one(page, `select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'BAT' and t.name = 'Epic'`);
     await rpc(page, 'pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: epicType.project_id, type_id: epicType.id, title: 'Before cars' } });   // no car cycles yet: no car
-    await open(page, '/projects/#/projects/all', '#new-program');
+    await open(page, '/projects/#/projects/all', '#new-project');
     await expect(page.locator('.pm-cycles')).toHaveCount(0);   // no switcher on the Spaces page
+    await page.click('.page-header .head-more > summary');
     await page.click('#new-program');
     await dialog(page).locator('#cy-name').fill('Car 7');
     await dialog(page).locator('#cy-start').fill('2025-08-20');
     await save(page);
     await expect(page.locator('.pm-cycle-chip', { hasText: 'Car 7' })).toBeVisible();
+    await page.click('.page-header .head-more > summary');
     await page.click('#new-program');
     await dialog(page).locator('#nc-name').fill('Car 8');
     await dialog(page).locator('#nc-start').fill('2027-01-11');

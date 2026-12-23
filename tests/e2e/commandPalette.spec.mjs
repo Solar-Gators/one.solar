@@ -18,7 +18,7 @@ test('Ctrl+K finds a request by number and opens it; actions follow permissions;
     values ('SG27-777', 'Nickel strip for the pack', 'Submitted', ${season}, 'Kai Palette')`);
   await sql(page, `insert into sponsor_cards (name, stage, season) values ('Acme Nickel Supply', 'prospect', ${season})`);
 
-  await open(page, '/orders/', '.home-hero');
+  await open(page, '/orders/', '.home-head');
   await page.keyboard.press('Control+k');
   await expect(pal(page)).toBeVisible();
   await expect(pal(page).locator('input')).toBeFocused();
@@ -56,7 +56,7 @@ test('someone without Sponsors access finds requests but not sponsors', async ({
   await signUp(page, { name: 'Mo Member', email: 'mo-member@ufl.edu', password: 'fake-only-palette-pass-2' }, ['member']);
   const season = `(select value ->> 'season' from app_settings where key = 'general')`;
   await sql(page, `insert into sponsor_cards (name, stage, season) values ('Zephyr Sponsor Co', 'prospect', ${season})`);
-  await open(page, '/orders/', '.home-hero');
+  await open(page, '/orders/', '.home-head');
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('zephyr');
   await expect(pal(page).locator('.os-pal-none')).toContainText('Nothing matches');

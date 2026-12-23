@@ -103,7 +103,7 @@ test.describe('signed in as an Admin', () => {
 
   test('Admin loads the Users page', async () => {
     await open(page, '/admin/#/admin/users', '#app table');
-    await expect(page.locator('#app')).toContainText(ADMIN.email);
+    await expect(page.locator(`tr[data-user] a[title^="${ADMIN.email}"]`)).toBeVisible();   // one line each: the email is on the name
   });
 
   test('Solar Evals loads', async () => {

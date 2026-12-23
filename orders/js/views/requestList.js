@@ -5,7 +5,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, requestTable, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs } from '../ui.js';
+import { esc, requestTable, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
 import { listColumns, listSort, listFilters, OPEN } from '../listColumns.js';
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { bindPeek } from '../peek.js';
@@ -98,13 +98,14 @@ export async function renderRequestList(el, { config, rerender }) {
 
   el.innerHTML = `
     ${takeFlash()}
-    ${pageTabs('requests', 'requests')}
     <div class="page-header">
       <div>
         <h1>Requests</h1>
         <p class="subtitle">${isCurrent ? introText('requests', `Purchase requests for the ${esc(season)} season.`) : `Past season: ${esc(season)}.`}</p>
       </div>
+      <div class="card-actions"><a class="btn btn-primary" href="#/new">+ New request</a>${moreMenu(['<a href="#/export">Download Excel</a>'])}</div>
     </div>
+    ${pageTabs('requests', 'requests')}
     ${needsYouStrip}
     ${isCurrent ? '' : `<div class="alert alert-info small">You're looking at <strong>${esc(season)}</strong>. <a href="#" id="back-current">Back to ${esc(config.season)}</a></div>`}
     ${listBar({

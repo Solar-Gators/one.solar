@@ -38,7 +38,6 @@ export async function renderTreasurer(el, { config, rerender }) {
 
   el.innerHTML = `
     ${takeFlash()}
-    ${pageTabs('queue', 'treasurer')}
     <div class="page-header">
       <div>
         <h1>To order &amp; deliveries</h1>
@@ -46,6 +45,7 @@ export async function renderTreasurer(el, { config, rerender }) {
         <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)}) · ${inTransit.length} awaiting delivery (${sum(inTransit)})${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}</span></p>
       </div>
     </div>
+    ${pageTabs('queue', 'treasurer')}
     ${auth.can('request.order') ? '' : '<div class="alert alert-info">View only — only the <strong>Treasurer</strong> can mark requests as Ordered or Received.</div>'}
 
     ${budgets.some((b) => b.over)

@@ -2,7 +2,7 @@
  * One location (a scanned cabinet or bin label lands here): what's in it and in the places inside it, with Use /
  * Move buttons per line, its sub-locations, and its history.
  */
-import { esc, takeFlash, setFlash } from '../../ui.js';
+import { esc, takeFlash, setFlash, moreMenu } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { locationAndChildren } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, qty, itemHref, locHref, locLabel, can, stockDialog, lotLabel, lotProblem } from './kit.js';
@@ -35,8 +35,7 @@ export async function renderInvLocation(el, ctx) {
 
   el.innerHTML = `${takeFlash()}${header(`${esc(loc.code)}${loc.name !== loc.code ? ` · ${esc(loc.name)}` : ''}`,
     `${parentChain.map((p) => `<a href="${locHref(p.id)}">${esc(p.code)}</a> › `).join('')}${esc(loc.kind)}${loc.archived_at ? ' · <span class="chip chip-tone tone-gray">archived</span>' : ''}`,
-    `<button type="button" class="btn" data-print-label>Print label</button>${can.manage() ? '<a class="btn" href="#/inventory/setup/locations">Edit locations</a>' : ''}
-     <a class="btn" href="#/inventory/items?location=${esc(id)}">As a list</a>`)}
+    `<a class="btn" href="#/inventory/items?location=${esc(id)}">As a list</a>${moreMenu(['<button type="button" data-print-label>Print label</button>', can.manage() ? '<a href="#/inventory/setup/locations">Edit locations</a>' : ''])}`)}
     ${loc.restrictions ? `<div class="alert alert-warning"><strong>Only for:</strong> ${esc(loc.restrictions)}</div>` : ''}
     ${loc.description ? `<p>${esc(loc.description)}</p>` : ''}
     ${children.length ? `<p class="inv-children">Inside: ${children.map((c) => `<a class="chip" href="${locHref(c.id)}">${esc(c.code)}</a>`).join(' ')}</p>` : ''}

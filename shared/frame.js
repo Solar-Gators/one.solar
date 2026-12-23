@@ -185,15 +185,19 @@ export function updateCrumbs() {
   const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
   const nameOf = (a) => [...a.childNodes].filter((n) => n.nodeType === 3 || n.classList?.contains('os-row-label')).map((n) => n.textContent).join('').trim();
   const section = link && !/^home$/i.test(nameOf(link)) ? link : null;
-  const named = [...(main?.querySelectorAll('[data-crumb]') || [])].find((x) => !x.closest('.peek'))?.dataset.crumb || '';
+  const mark = [...(main?.querySelectorAll('[data-crumb]') || [])].find((x) => !x.closest('.peek'));
+  const named = mark?.dataset.crumb || '';
+  // A page can say what it's inside (data-crumb-up / -href), instead of the menu entry: "Workbench / Battery / BATT-3".
+  const inside = mark?.dataset.crumbUp !== undefined ? { name: mark.dataset.crumbUp, href: mark.dataset.crumbHref } : null;
   const heading = main?.querySelector('h1')?.textContent.trim() || '';
   const linkHash = section ? (section.getAttribute('href') || '').replace(/^.*#/, '#') : '';
   const deeper = section && linkHash && location.hash !== linkHash && location.hash.startsWith(linkHash.replace(/\/$/, '') + '/');
   const last = named || (deeper && heading && heading !== nameOf(section) ? heading : '');
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
+  document.querySelectorAll('.os-subnav details').forEach((d) => { if (d.querySelector('a.active')) d.open = true; });
   box.innerHTML = [
-    section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
-    last ? `${sep}<span aria-current="page" class="${named && !/\s/.test(named) ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
+    inside ? (inside.name ? `${sep}<a href="${esc(inside.href)}">${esc(inside.name)}</a>` : '') : section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
+    last ? `${sep}<span aria-current="page" class="${/^[A-Z0-9]+-\d+$/i.test(named) ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
   ].join('');
 }
 

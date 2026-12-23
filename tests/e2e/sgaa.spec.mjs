@@ -134,12 +134,14 @@ test('alumni accounts: join with any email, approval, Graduated, switching email
 
   // Admin → Users: Graduated.
   await open(page, '/admin/#/admin/users', '#app table');
-  await page.click(`tr:has-text("${GRAD.email}") [data-graduate]`);
+  await page.click(`tr[data-user]:has-text("${GRAD.name}") .head-more > summary`);
+  await page.click(`tr[data-user]:has-text("${GRAD.name}") [data-graduate]`);
   await page.fill('#ask-text', 'Spring 2027');
   await page.click('.ask-dialog [type=submit]');
   await expect(page.locator('.os-toast')).toContainText(`${GRAD.name} is now an alum`);
-  await expect(page.locator(`tr:has-text("${GRAD.email}")`)).toContainText('Alum');
-  await expect(page.locator(`tr:has-text("${ALUM.email}")`)).toContainText('Alum');
+  await page.selectOption('#people-filter', 'former');
+  await expect(page.locator(`tr[data-user]:has-text("${GRAD.name}")`)).toContainText('Alum');
+  await expect(page.locator(`tr[data-user]:has-text("${ALUM.name}")`)).toContainText('Alum');
 
   // The graduate can still sign in; the hub asks them to switch from their UF address, and Orders changes it.
   await signIn(page, GRAD);

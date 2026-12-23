@@ -55,10 +55,10 @@ export async function renderEvent(el, ctx) {
   const hostNames = [e.host_id, ...(e.cohosts || [])].filter(Boolean).map((x) => esc(personName(b, x)));
 
   const shift = e.kind === 'shift';
-  const actions = host ? `${shift ? `<a class="btn" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn" href="${eventHref(id, 'edit')}">Edit</a>`}
-      ${!shift && mayCreate() ? `<a class="btn" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
-      ${!e.cancelled_at ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : ''}
+  const actions = host ? `${!e.cancelled_at ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : ''}
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
+        ${shift ? `<a class="btn btn-ghost" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn btn-ghost" href="${eventHref(id, 'edit')}">Edit</a>`}
+        ${!shift && mayCreate() ? `<a class="btn btn-ghost" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
         ${!e.cancelled_at ? `<button type="button" class="btn btn-ghost" data-checkin-toggle>${e.checkin_open ? 'Close check-in' : 'Open check-in (no screen)'}</button>` : ''}
         <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : shift ? 'Cancel this shift' : 'Cancel the event'}</button>
         ${shift ? '' : '<button type="button" class="btn btn-ghost text-danger" data-delete-event>Delete</button>'}</div></details>` : '';

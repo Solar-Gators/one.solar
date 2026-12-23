@@ -12,7 +12,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
 import { requestFields, fieldOptions } from '../formFields.js';
@@ -130,8 +130,9 @@ export async function renderFinances(el, ctx) {
           : esc(season)} season${canEdit ? '' : ' · view only'}${introText('finances', '') ? ` · ${introText('finances', '')}` : ''}</p>
       </div>
       <div class="card-actions">
-        ${canEdit ? `<label class="btn btn-sm">Import from spreadsheet…<input type="file" id="fin-import" accept=".xlsx" hidden></label>` : ''}
-        <button type="button" class="btn btn-sm" id="fin-download">Download .xlsx</button>
+        ${canEdit ? '<button type="button" class="btn btn-primary" id="ledger-add" data-shortcut="create">+ Add a purchase</button><input type="file" id="fin-import" accept=".xlsx" hidden>' : ''}
+        ${moreMenu([canEdit ? '<button type="button" id="fin-import-pick">Import from spreadsheet…</button>' : '', '<button type="button" id="fin-download">Download .xlsx</button>',
+          canEdit && Number(config.schemaVersion) >= 25 ? '<button type="button" id="edit-steps" title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : ''])}
       </div>
     </div>
 
@@ -171,6 +172,18 @@ export async function renderFinances(el, ctx) {
     rerender();
   });
   el.querySelector('#fin-download').addEventListener('click', () => download({ season, lines, table, funds, funding, sponsors, seasonInfo }).catch(showError));
+  el.querySelector('#fin-import-pick')?.addEventListener('click', () => el.querySelector('#fin-import').click());
+  el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
+  el.querySelector('#ledger-add')?.addEventListener('click', async () => {
+    try {
+      const id = await api.savePurchase(null, { season, purchased_on: new Date().toISOString().slice(0, 10), category: view.tab === 'purchases' ? view.category || '' : '' });
+      Object.assign(view, { tab: 'purchases', sort: 'newest', status: '', q: '', receipt: '', open: `p:${id}` });
+      await rerender();
+      document.querySelector(`tr[data-purchase="${CSS.escape(id)}"] [data-f="description"]`)?.focus();
+    } catch (err) {
+      showError(err);
+    }
+  });
   el.querySelector('#fin-import')?.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -265,26 +278,53 @@ function drawPurchases(box, s) {
     return input(l, 'category', l.category, `list="fin-categories" placeholder="${esc(l.answer || 'Category')}" aria-label="Category" ${moved ? 'class="is-moved"' : ''}
       title="${esc(moved ? `Moved here by the Treasurer. The request says ${l.answer ? `"${l.answer}"` : 'nothing'}; clear this box to go back to it.` : 'From the request. Type another category to count it there instead.')}"`);
   };
+  // One line per purchase; what's needed less often (order number, notes, files, refunds) is in the panel beside it.
   const row = (l) => {
     const own = l.kind === 'own';
     const files = s.fileCount(l);
-    return `<tr data-line="${esc(l.key)}" class="step-row-${esc(stepOf(l.status).tone)} ${l.status === 'cancelled' ? 'is-cancelled' : ''}">
-      <td class="ledger-status" data-label="Status">${statusCell(l)}</td>
+    return `<tr data-line="${esc(l.key)}"${l.purchaseId ? ` data-purchase="${esc(l.purchaseId)}"` : ''} class="step-row-${esc(stepOf(l.status).tone)} ${l.status === 'cancelled' ? 'is-cancelled' : ''}">
       <td class="ledger-desc cell-primary" data-label="">${own && canEdit
-        ? input(l, 'description', l.description, 'placeholder="What was bought" aria-label="Description"')
-        : own ? esc(l.description) : `<a href="#/requests/${esc(l.number)}"><span class="mono small">${esc(l.number)}</span> ${esc(l.description)}</a>${selfApprovedTag(l.request)}`}</td>
+        ? input(l, 'description', l.description, `placeholder="What was bought" aria-label="Description" title="${esc(l.description)}"`)
+        : own ? `<span class="ledger-name">${esc(l.description)}</span>` : `<span class="ledger-name" title="${esc(`${l.number} ${l.description}`)}">${esc(l.description)} <span class="mono small muted">${esc(l.number)}</span></span>`}</td>
+      <td class="ledger-status" data-label="Status">${statusCell(l)}</td>
       <td class="num ledger-cost" data-label="Cost">${own && canEdit ? input(l, 'amount', l.amount === null ? '' : fmtMoney(l.amount), 'inputmode="decimal" placeholder="$" aria-label="Cost"') : money(l.amount)}</td>
-      <td class="ledger-dept" data-label="M/E">${canEdit ? input(l, 'dept', l.dept, 'list="fin-depts" maxlength="20" aria-label="M/E"') : esc(l.dept)}</td>
       <td class="ledger-cat" data-label="Category">${categoryCell(l)}</td>
-      <td class="ledger-order" data-label="Order #">${own && canEdit ? input(l, 'order_number', l.orderNumber, 'aria-label="Order #"') : esc(l.orderNumber || '—')}</td>
       <td class="nowrap ledger-date" data-label="Date">${own && canEdit ? input(l, 'purchased_on', l.date, 'type="date" class="date-quiet" required aria-label="Date"') : l.date ? fmtDate(l.date) : '—'}</td>
-      <td class="ledger-notes" data-label="Notes">${canEdit ? input(l, 'notes', l.notes, 'aria-label="Notes"') : esc(l.notes)}</td>
-      <td class="ledger-actions" data-label="">
-        <button type="button" class="row-files ${files ? 'has-files' : ''}" data-files title="${files ? `${files} file(s)` : 'Attach a receipt or file'}" aria-label="Files">📎${files ? `<span>${files}</span>` : ''}</button>
-        ${canEdit && SPENT.has(l.status) && l.amount > 0 ? '<button type="button" class="icon-btn" data-refund title="Record a refund…" aria-label="Record a refund">↩</button>' : ''}
-        ${own && canEdit ? '<button type="button" class="icon-btn" data-delete title="Delete" aria-label="Delete purchase">&times;</button>' : ''}
-      </td>
+      <td class="ledger-actions" data-label=""><button type="button" class="ledger-open" data-open aria-label="Order number, notes and files for ${esc(l.number || l.description || 'this purchase')}" title="Order number, notes and files">${files ? `📎${files}` : ''}<span aria-hidden="true">›</span></button></td>
     </tr>`;
+  };
+
+  /** The panel for the picked line (under 1100px it slides over the page, and × closes it). */
+  const panel = (l) => {
+    const own = l.kind === 'own';
+    const files = s.fileCount(l);
+    const vendors = own ? '' : [...new Set((l.request.items || []).map((i) => i.vendor).filter(Boolean))].join(', ');
+    const line = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+    return `<div class="ledger-panel-head"><h2>${esc(l.description || 'New purchase')}</h2><button type="button" class="icon-btn" data-panel-close aria-label="Close">&times;</button></div>
+      ${own ? '' : `<p><a href="#/requests/${esc(l.number)}">Open ${esc(l.number)}</a>${selfApprovedTag(l.request)}</p>`}
+      <dl>
+        ${line('Order #', own && canEdit ? input(l, 'order_number', l.orderNumber, 'aria-label="Order #"') : esc(l.orderNumber || '—'))}
+        ${vendors ? line('Vendor', esc(vendors)) : ''}
+        ${own ? '' : line('Asked by', esc(l.request.requester || '—'))}
+        ${line('<abbr title="Who orders it: M is MAE, E is ECE, A is other">M/E</abbr>', canEdit ? input(l, 'dept', l.dept, 'list="fin-depts" maxlength="20" aria-label="M/E"') : esc(l.dept || '—'))}
+        ${line('Notes', canEdit ? `<textarea data-f="notes" rows="3" aria-label="Notes">${esc(l.notes || '')}</textarea>` : esc(l.notes || '—'))}
+        ${line('Files', `<button type="button" class="btn btn-sm" data-files>📎 ${files ? `${files} file${files === 1 ? '' : 's'}` : 'Attach a receipt'}</button>`)}
+      </dl>
+      ${canEdit && (own || (SPENT.has(l.status) && l.amount > 0)) ? `<div class="ledger-panel-foot">
+        ${SPENT.has(l.status) && l.amount > 0 ? '<button type="button" class="btn btn-sm" data-refund>Record a refund…</button>' : ''}
+        ${own ? '<button type="button" class="btn btn-sm btn-ghost danger-link" data-delete>Delete</button>' : ''}</div>` : ''}`;
+  };
+  /** Show a line in the panel. slide: also bring it into view where it covers the page (a tap on ›). */
+  const openLine = (l, slide = false) => {
+    const box2 = box.querySelector('#ledger-panel');
+    const same = l && box2.dataset.line === l.key;
+    if (l) view.open = l.purchaseId ? `p:${l.purchaseId}` : l.key;
+    box.querySelectorAll('#ledger-body tr').forEach((tr) => tr.classList.toggle('is-selected', !!l && tr.dataset.line === l.key));
+    if (!same) {
+      box2.dataset.line = l ? l.key : '';
+      box2.innerHTML = l ? panel(l) : '<p class="muted">Pick a purchase to see its order number, notes and files.</p>';
+    }
+    box2.classList.toggle('is-open', !!l && (slide || (same && box2.classList.contains('is-open'))));
   };
 
   const draw = () => {
@@ -292,9 +332,11 @@ function drawPurchases(box, s) {
     const total = list.filter((l) => l.status !== 'cancelled').reduce((sum, l) => sum + (l.amount || 0), 0);
     box.querySelector('#ledger-body').innerHTML = list.length
       ? list.map(row).join('')
-      : `<tr><td colspan="9" class="muted sheet-empty">${lines.length ? 'Nothing matches.' : 'No purchases yet this season. Approved requests show up here on their own.'}</td></tr>`;
+      : `<tr><td colspan="6" class="muted sheet-empty">${lines.length ? 'Nothing matches.' : 'No purchases yet this season. Approved requests show up here on their own.'}</td></tr>`;
     box.querySelector('[data-list-count]').textContent = `${list.length === lines.length ? lines.length : `${list.length} of ${lines.length}`} · ${fmtMoney(total)}`;
     box.querySelector('[data-list-count]').title = 'Total not counting cancelled';
+    box.querySelector('#ledger-panel').dataset.line = '-';
+    openLine(list.find((l) => view.open === l.key || (l.purchaseId && view.open === `p:${l.purchaseId}`)) || list[0]);
   };
 
   const noReceipt = (l) => SPENT.has(l.status) && l.amount > 0 && !s.fileCount(l);
@@ -304,24 +346,27 @@ function drawPurchases(box, s) {
   const counts = Object.fromEntries(STEPS.map((x) => [x.key, lines.filter((l) => l.status === x.key).length]));
   box.innerHTML = `
     <div class="step-strip">${STEPS.filter((x) => !x.hidden || counts[x.key]).map((x) => `<button type="button" class="step-pill step-${esc(x.tone)} ${view.status === x.key ? 'is-on' : ''}" data-step="${esc(x.key)}" title="${esc(x.hint)}">
-      ${esc(x.label)} <strong>${counts[x.key]}</strong></button>`).join('')}${canEdit && v >= 25 ? '<button type="button" class="btn btn-sm btn-ghost" id="edit-steps" title="Rename, recolor, hide or add steps">Edit steps…</button>' : ''}</div>
+      ${esc(x.label)} <strong>${counts[x.key]}</strong></button>`).join('')}</div>
     ${listBar({ q: view.q, placeholder: 'Search description, order #, notes…', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
       extra: `<select id="ledger-sort" class="list-bar-select" aria-label="Sort">${SORTS.map(([k, l]) => `<option value="${k}" ${k === view.sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`,
-      end: canEdit ? '<button type="button" class="btn btn-sm btn-primary" id="ledger-add" data-shortcut="create">+ Add a purchase</button>' : '' })}
-    <div class="table-wrap sheet-wrap">
-      <table class="table ledger-table stack-mobile" data-fit>
-        <thead><tr><th>Status</th><th>Description</th><th class="num">Cost</th><th>M/E</th><th>Category</th><th>Order #</th><th>Date</th><th>Notes</th><th></th></tr></thead>
-        <tbody id="ledger-body"></tbody>
-      </table>
+    })}
+    <div class="ledger-split">
+      <div class="table-wrap">
+        <table class="table ledger-table stack-mobile">
+          <thead><tr><th>Description</th><th>Status</th><th class="num">Cost</th><th>Category</th><th>Date</th><th><span class="sr-only">More</span></th></tr></thead>
+          <tbody id="ledger-body"></tbody>
+        </table>
+      </div>
+      <aside class="ledger-panel" id="ledger-panel" aria-label="The picked purchase"></aside>
     </div>
     <p class="hint">Requests show up here once they're approved. Add a purchase for anything bought outside the site (a PayPal invoice, a quote over the phone).
       ${s.canEdit && Number(s.config.schemaVersion) >= 20 ? "Change a request's Category to count it toward another budget; clear it to go back to what the request says." : ''}
-      M/E is who orders it: <strong>M</strong> MAE, <strong>E</strong> ECE, <strong>A</strong> other.</p>
+</p>
     <datalist id="fin-depts">${DEPTS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</datalist>
     <datalist id="fin-categories">${categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`;
 
   bindListBar(box, { id: 'finances-purchases', filters, values: view, onChange: draw });
-  const lineOf = (node) => lines.find((l) => l.key === node.closest('tr[data-line]')?.dataset.line);
+  const lineOf = (node) => lines.find((l) => l.key === node.closest('[data-line]')?.dataset.line);
   const save = async (l, fields) => {
     try {
       if (l.purchaseId) await api.savePurchase(l.purchaseId, fields);
@@ -374,10 +419,13 @@ function drawPurchases(box, s) {
       if (value === null) return showError(new Error(`"${t.value}" isn't a number.`));
       t.value = value;
     }
+    const fresh = !l.purchaseId;
     if (await save(l, { [f]: value })) {
+      if (fresh && l.purchaseId) view.open = `p:${l.purchaseId}`;
       if (f === 'dept_status') return rerender(); // totals and tiles change
       if (f === 'amount' || f === 'category') return rerender();
       l[{ dept: 'dept', notes: 'notes', description: 'description', order_number: 'orderNumber', purchased_on: 'date' }[f]] = value;
+      if (f === 'description') box.querySelector('#ledger-panel h2').textContent = value || 'New purchase';
     }
   });
   box.addEventListener('input', (e) => {
@@ -394,22 +442,11 @@ function drawPurchases(box, s) {
       return draw();
     }
     const btn = e.target.closest('button');
-    if (!btn) return;
-    if (btn.id === 'edit-steps') return editSteps(s);
-    if (btn.id === 'ledger-add') {
-      try {
-        await api.savePurchase(null, { season: s.season, purchased_on: new Date().toISOString().slice(0, 10), category: view.category || '' });
-        view.sort = 'newest';
-        view.status = '';
-        await rerender();
-        document.querySelector('.ledger-table [data-f="description"]')?.focus();
-      } catch (err) {
-        showError(err);
-      }
-      return;
-    }
+    if (!btn) return void (e.target.closest('#ledger-body') && !e.target.closest('a, input, select') && lineOf(e.target) && openLine(lineOf(e.target), true));
+    if (btn.hasAttribute('data-panel-close')) return box.querySelector('#ledger-panel').classList.remove('is-open');
     const l = lineOf(btn);
     if (!l) return;
+    if (btn.hasAttribute('data-open')) return openLine(l, true);
     if (btn.hasAttribute('data-files')) {
       if (l.kind === 'own' && !l.purchaseId) return;
       openAttachmentsDialog({
@@ -447,6 +484,11 @@ function drawPurchases(box, s) {
         showError(err);
       }
     }
+  });
+  // editing a cell shows that purchase in the panel
+  box.addEventListener('focusin', (e) => {
+    const l = e.target.closest('#ledger-body') && lineOf(e.target);
+    if (l) openLine(l);
   });
   draw();
 }

@@ -4,7 +4,7 @@
  * on each space and across Workbench picks which car's work shows. "New space" starts from a template (the whole
  * configuration: types, workflow, fields, forms, boards, rules, starter items).
  */
-import { esc, fmtDate, setFlash, takeFlash } from '../../ui.js';
+import { esc, fmtDate, setFlash, takeFlash, moreMenu } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { progressOf, attention } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
@@ -49,7 +49,7 @@ export async function renderProjects(el, { config, rerender }) {
   };
 
   el.innerHTML = `${takeFlash()}${header('Spaces', 'Every space you can see. What you can change in each one depends on your role in it.',
-    `${canCreateProjects() ? `<button type="button" class="btn" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button><button type="button" class="btn btn-primary" id="new-project">New space</button>` : ''}`)}
+    `${canCreateProjects() ? `<button type="button" class="btn btn-primary" id="new-project">+ New space</button>${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
         ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}
       <span class="hint">Spaces last across cars; pick a car at the top of a space to see its work.</span></div>` : ''}

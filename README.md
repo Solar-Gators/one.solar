@@ -78,7 +78,7 @@ The old addresses (`/Orders-Form/…`, `/Custom-Apps/…`) still work: those rep
   `howItWorks(html, { id })`; in the Orders family `about(html)` from `ui.js`). Nothing is removed, just folded.
 - **Settings in the same place.** Each app's own settings are its last tab, called **Settings**, shown only to people
   who can change them: Inventory, Events and Solar Evals have it in their tabs, Orders' Settings tab opens Admin →
-  Orders, and Sponsors has a **⚙ Settings** button at the end of its row. Team-wide settings stay in Admin.
+  Orders, and Sponsors has **⋯ → Settings…**. Team-wide settings stay in Admin.
 - **Keyboard shortcuts**, the same in every app: **C** new (the page's button marked `data-shortcut="create"`),
   **/** search this page, **J** / **K** move through a list's rows and **Enter** opens one, **?** lists them
   ([`orders/js/shortcuts.js`](orders/js/shortcuts.js); Projects has these and more).

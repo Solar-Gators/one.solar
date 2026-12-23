@@ -77,7 +77,7 @@ export async function renderDocs(el, scope) {
       <select data-where aria-label="Linked to"><option value="">Linked anywhere</option><option value="project" ${view.where === 'project' ? 'selected' : ''}>The space itself</option>
         <option value="items" ${view.where === 'items' ? 'selected' : ''}>Items</option>${subs.map((s) => `<option value="${esc(s)}" ${view.where === s ? 'selected' : ''}>${esc(b.subsystemById.get(s)?.name || 'Subsystem')}</option>`).join('')}</select></div>
       ${canAdd ? '<div class="card-actions"><button type="button" class="btn btn-primary" data-add-doc>Link a document</button></div>' : ''}</div>
-    ${shown.length ? `<div class="table-wrap"><table class="pm-table"><thead><tr><th>Document</th><th>Category</th><th>Linked to</th><th>Added</th><th></th></tr></thead><tbody>${shown.map((r) => `<tr>
+    ${shown.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Document</th><th>Category</th><th>Linked to</th><th>Added</th><th></th></tr></thead><tbody>${shown.map((r) => `<tr>
         <td data-label="Document">${docLink(r)}</td><td data-label="Category">${esc(r.category || '—')}</td>
         <td data-label="Linked to">${linksOf(r).map((l) => (l.item_id ? (itemById.get(l.item_id) ? `<a href="${itemHref(itemById.get(l.item_id).key)}">${esc(itemById.get(l.item_id).key)}</a>` : '')
           : esc(l.subsystem_id ? b.subsystemById.get(l.subsystem_id)?.name || 'A subsystem' : 'The space'))).filter(Boolean).join(', ')}</td>
