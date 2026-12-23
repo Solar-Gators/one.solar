@@ -92,6 +92,7 @@ git revert <commit>
 ```
 
 Push that on a branch and merge its pull request (or press **Revert** on the merged pull request on GitHub). It goes through the same tests and deploy. A revert puts back the website only: a migration that ran stays, so undo one with a new, higher-numbered migration.
+If the pull request had a migration in it, keep that file when you revert: the **Tests** check refuses to delete it.
 
 **Emergency, when the tests themselves are broken or GitHub is slow:**
 - Actions → **Deploy site** → open the last green run from before the bad change → **Re-run all jobs**. That re-tests and re-publishes that older commit. Then revert the bad commit properly as above, so the next deploy doesn't bring it back.

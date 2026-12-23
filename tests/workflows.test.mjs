@@ -53,6 +53,7 @@ test('CI runs on pull requests (once each, not on branch pushes too), and can be
 test('CI installs exactly from the lockfile and runs every test suite', () => {
   assert.ok(runs(ci.jobs.unit).includes('npm test'), 'missing "npm test"');
   assert.ok(runs(ci.jobs.smoke).includes('node tests/run-browser.mjs'), 'missing "node tests/run-browser.mjs"');
+  assert.equal(ci.jobs.unit.steps.find((s) => s.uses?.startsWith('actions/checkout'))?.with?.['fetch-depth'], 2, 'migrationHistory.test.mjs needs the commit before');
   for (const id of ['unit', 'smoke']) {
     assert.ok(runs(ci.jobs[id]).includes('npm ci'), `${id}: missing "npm ci"`);
     assert.equal(ci.jobs[id].steps.find((s) => s.uses?.startsWith('actions/setup-node'))?.with['node-version-file'], '.nvmrc');

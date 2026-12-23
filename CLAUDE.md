@@ -28,12 +28,18 @@ document: [docs/README.md](docs/README.md).
 line with the current version, so don't search the migrations. Every view file starts with a comment saying what it does.
 Search the big files (`timeline.js`, `kit.js`, `finances.js`, `admin.js`, `evals/index.html`) instead of reading them whole.
 
+## How to work
+Project skills, in the order they come up: `plan-feature` (an idea → an approved spec), `ui-proposal` (before a visual change),
+`database-change`, `finish-change` (before saying "done"). The `permissions-reviewer` agent checks who can see or change what.
+A typo or an obvious bug goes straight to the fix, then `finish-change`. Why things are the way they are:
+[docs/decisions/](docs/decisions/README.md).
+
 ## Never
 - Put a secret in the repo: the Supabase service_role / `sb_secret_` key, the database password, `CRON_SECRET`, SMTP
   passwords, the Power Automate `FLOW_URL`. (The publishable key in `shared/config.js` is public and fine.) The repo is
   public: everything committed is visible to anyone.
 - Commit spreadsheets, `data/`, exports or anyone's personal data (they're in `.gitignore`; keep it that way).
-- Edit or renumber a migration that has already run. Fix things with a new, higher-numbered file.
+- Edit or renumber a migration that has already run (a hook and a test refuse it). Add a new, higher-numbered file.
 - Run SQL against the live database, or change Supabase / GitHub settings, yourself. Write the SQL or the steps, and the
   person runs or clicks them.
 - Weaken or skip a test to make it pass, or add `continue-on-error`. The tests are what protects the live site.

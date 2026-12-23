@@ -225,7 +225,8 @@ want; it reads the code, makes the change, runs the tests and opens the pull req
    database inside your browser. Nothing touches the real data, so try anything.
 
 **The rules the AI follows** are in [`CLAUDE.md`](CLAUDE.md), with a short `CLAUDE.md` in the folders that need their own
-(database, tests, Workbench, Inventory, Events, Solar Evals). Claude Code reads them automatically: no secrets in
+(database, tests, Workbench, Inventory, Events, Solar Evals). Claude Code reads them automatically, along with
+the ways of working in `.claude/skills/` and the limits in `.claude/settings.json`: no secrets in
 the repo, never edit a migration that already ran, never run SQL on the live database itself, tests must pass,
 changes go through a PR. Keep that file up to date when you learn something the hard way.
 

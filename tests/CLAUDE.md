@@ -10,7 +10,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Changed | Run |
 | --- | --- |
 | Any `.js` or `.html` | `node tests/run-all.mjs syntax site` |
-| A migration | `node tests/run-all.mjs migrations rpc schemaDocs tableProtection` and the app's row |
+| A migration | `node tests/run-all.mjs migration rpc schemaDocs tableProtection` and the app's row |
 | Shared look (`shared/`, `orders/css/`) or the top bar | `smoke`, `layouts`, `phone`, `lists` specs |
 | Orders, approvals | `node tests/run-all.mjs db bugFixes`; `workflows`, `lists` specs |
 | Finances, budgets | `node tests/run-all.mjs ledger finance budget`; `finances` spec |
@@ -24,7 +24,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Comments, mentions, watching, Inbox, links between apps | `node tests/run-all.mjs comments mentions watch inbox link` |
 | Notification emails | `node tests/run-all.mjs notify` |
 | Workflows in `.github/`, or how tests are run | `node tests/run-all.mjs workflows` |
-| Guides (`docs/`, any `CLAUDE.md`) | `node tests/run-all.mjs guides` |
+| Guides (`docs/`, any `CLAUDE.md`), or `.claude/` | `node tests/run-all.mjs guides assistant` |
 
 ## Writing one
 - Database: copy the top of `watch.test.mjs` (`freshDb`, `as(uid, fn)`, `person(email, name, roles)`). Test what each
