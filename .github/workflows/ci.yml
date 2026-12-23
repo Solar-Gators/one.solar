@@ -41,6 +41,8 @@ jobs:
           exit 1
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # this change and main just before it (tests/migrationHistory.test.mjs compares them)
 
       - uses: actions/setup-node@v4
         with:

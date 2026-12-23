@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(supabase *)",
+      "Bash(npx supabase *)",
+      "Bash(psql *)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh repo delete *)",
+      "PowerShell(supabase *)",
+      "PowerShell(npx supabase *)",
+      "PowerShell(psql *)",
+      "PowerShell(gh secret *)",
+      "PowerShell(gh variable *)",
+      "PowerShell(gh repo edit *)",
+      "PowerShell(gh repo delete *)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Edit(/gatorwire/**)",
+      "Edit(/docs/reference/schema/**)",
+      "Edit(/supabase/checks/040_baseline_check.sql)"
+    ],
+    "ask": [
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f *)",
+      "Bash(git push --delete *)",
+      "Bash(git push * --delete *)",
+      "Bash(gh workflow run *)",
+      "Bash(gh release *)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git push * -f *)",
+      "PowerShell(git push --delete *)",
+      "PowerShell(git push * --delete *)",
+      "PowerShell(gh workflow run *)",
+      "PowerShell(gh release *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-migrations.mjs"
+            ],
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

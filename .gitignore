@@ -9,8 +9,12 @@ node_modules/
 # Old V1 (Node server) local data file.
 data/
 
-# Local editor/tool settings
-.claude/
+# Claude Code: what the team shares is committed; everything else in there is one person's own
+.claude/*
+!.claude/settings.json
+!.claude/skills/
+!.claude/agents/
+!.claude/hooks/
 
 # Solar Evals local stand-in database (test accounts)
 evals/dev/

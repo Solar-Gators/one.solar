@@ -9,7 +9,9 @@
 | How do emails and Teams messages work? | [MAINTAINING.md → Email & Teams](MAINTAINING.md#email--teams-notifications) |
 | Which parts should a page be built from? | [design/ui-standards.md](design/ui-standards.md) |
 | What is in the database, and where is this function? | [reference/schema/](reference/schema/README.md) (generated) |
+| Why is it done this way? | [decisions/](decisions/README.md) |
 | How do I change the database safely? | [supabase/CLAUDE.md](../supabase/CLAUDE.md) |
+| What was agreed for a larger feature? | [specs/](specs/README.md) |
 | Which tests do I run? | [tests/CLAUDE.md](../tests/CLAUDE.md) |
 | How do records in two apps link to each other? | [integrations.md](integrations.md) |
 
