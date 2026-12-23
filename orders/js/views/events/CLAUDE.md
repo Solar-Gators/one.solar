@@ -1,0 +1,28 @@
+# Events: file map and traps
+
+Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database:
+[events.md](../../../../docs/reference/schema/events.md). Look: [ui-standards.md](../../../../docs/design/ui-standards.md).
+
+| File | What it is |
+| --- | --- |
+| `home.js`, `list.js` | My schedule; all events |
+| `event.js`, `form.js`, `checkin.js` | One event and its attendance list; making one; the rotating QR code |
+| `poll.js` | "Find a time" |
+| `schedule.js` | Shift schedules |
+| `stats.js` | Who came to what |
+| `setup.js` | Categories, saved questions, lists of people |
+| `linkbox.js` | "Anyone on the team with the link" |
+| `people.js`, `pickers.js` | Picking people (`peoplePicker`, `personSelect`), and who's invited: use these in any form |
+| `kit.js` | Shared: the team, categories; dialogs come from Workbench's `kit.js` |
+
+No page, tested in Node, in `orders/js/events/`: `core.js`, `stats.js`, `slots.js` (poll grid, time zones), `shifts.js`
+(coverage, repeats, suggestions). `api.js` there holds every read and database call (`ev.…`).
+
+## Traps
+- **A shift is an event** (`ev_events.kind = 'shift'`). Anything that lists events has to decide whether shifts belong.
+- **Times** are stored as moments. Polls and schedules each have their own time zone (`tz`); use the helpers in `slots.js`,
+  and test around the clock change.
+- **Who's invited** is a rule (divisions, positions, people) worked out into `ev_invitees`. `ev_sync` brings the lists up to date when
+  Events opens (at most every 5 minutes), so someone who just joined a division may not be on one yet.
+- **Secrets** (`ev_secrets`, `ev_links`) are readable by nobody. Never add them to a policy or a result.
+- **The last place on a shift** is protected by a row lock in the database, not by the page.

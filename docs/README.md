@@ -1,0 +1,24 @@
+# Which document answers what
+
+| Question | Read |
+| --- | --- |
+| I'm taking over one.solar | [README → Handing over](../README.md#handing-over-onesolar-read-this-if-youre-the-new-admin) |
+| How do I set it up, or run it on my computer? | [MAINTAINING.md](MAINTAINING.md) |
+| How does a change reach the live site? How do I undo one? | [RELEASING.md](RELEASING.md) |
+| Something was lost or broken. Where are the backups? | [RECOVERY.md](RECOVERY.md) |
+| How do emails and Teams messages work? | [MAINTAINING.md → Email & Teams](MAINTAINING.md#email--teams-notifications) |
+| Which parts should a page be built from? | [design/ui-standards.md](design/ui-standards.md) |
+| What is in the database, and where is this function? | [reference/schema/](reference/schema/README.md) (generated) |
+| How do I change the database safely? | [supabase/CLAUDE.md](../supabase/CLAUDE.md) |
+| Which tests do I run? | [tests/CLAUDE.md](../tests/CLAUDE.md) |
+| How do records in two apps link to each other? | [integrations.md](integrations.md) |
+
+**One page per app:** [Orders, Finances, Sponsors, Admin](orders.md) · [Workbench](projects.md) · [Inventory](inventory.md) ·
+[Events](events.md) · [Solar Evals](solar-evals.md) · [Alumni hub](sgaa.md) · [GatorWire](gatorwire.md)
+
+**Before changing an app's code**, read the short `CLAUDE.md` in its folder. It is written for AI assistants, but it's the
+quickest way in for a person too: [Workbench](../orders/js/views/projects/CLAUDE.md) ·
+[Inventory](../orders/js/views/inventory/CLAUDE.md) · [Events](../orders/js/views/events/CLAUDE.md) ·
+[Solar Evals](../evals/CLAUDE.md)
+
+Each fact lives in one place; the others link to it. `node tests/run-all.mjs guides` checks the links and file names.

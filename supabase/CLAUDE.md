@@ -1,0 +1,40 @@
+# Database: rules for changing it
+
+What exists now: [docs/reference/schema/](../docs/reference/schema/README.md) (tables, read rules, and where each function's
+current version is). Don't piece it together from `migrations/`: that's the history, and most functions were replaced later.
+
+## A new migration
+1. `migrations/NNN_short_name.sql`: the next free number, lowercase and underscores. Check open pull requests for the same number.
+2. First statement `select public.migration_begin(N);`, last `select public.migration_done(N, 'NNN_short_name.sql');`.
+3. No `begin` / `commit`, and nothing that can't run in a transaction (`create index concurrently`, `vacuum`). Write it so
+   it can be run again after a failure (`create or replace`, `if not exists`, `on conflict do nothing`).
+4. Register it: `REQUIRED_SCHEMA_VERSION` and `MIGRATIONS` in `orders/js/main.js`, `MIGRATIONS` in
+   `tools/fake-supabase.js`, `SCHEMA_VERSION` in `shared/version.js`.
+5. `npm run schema`. Added or changed a function the site calls? Also `node tests/rpc.test.mjs --update`, and read that diff.
+6. Add `tests/<feature>.test.mjs`, then run `node tests/run-all.mjs migrations rpc schemaDocs tableProtection <feature>`.
+
+It runs on the live database the moment the pull request merges, before the new pages are live. So the pages people have
+open now must keep working: add first, remove in a later migration.
+
+## Tables
+- `enable row level security`, a read policy, and `revoke` the rest: nobody writes to a table directly. New tables are
+  open to everyone by default in Supabase, so forgetting this is a leak. `tests/tableProtection.test.mjs` catches it.
+- A new table's name must match an app in `APPS` in `tools/schema-docs.mjs`.
+
+## Functions
+- `security definer`, `set search_path = public, pg_temp`, and check the permission first (`has_permission('…')`, or the
+  app's own check: `pmx_need`, `inv_require`, `evx_require_…`, `sgaa_require`).
+- `revoke execute … from public, anon`, then `grant execute … to authenticated`. A helper the site never calls:
+  `revoke … from public, anon, authenticated`.
+- **Copy the current version before replacing one.** Starting from an older copy silently undoes later fixes. The
+  reference gives its file and line.
+- **A new argument means a new function name.** Supabase finds functions by name and argument names; two versions of one
+  name make every call fail (PGRST203).
+- Error codes the pages understand: `OS409` someone else changed it first, `OS410` already imported, `OS412` already
+  exists, `OS422` not enough in stock, `OS428` something required is missing.
+
+## Emails and Teams
+`functions/send-notifications/index.ts` sends what's in `notification_outbox`; tested by `tests/notify.test.mjs`. It is
+redeployed at the merge.
+
+More, including doing it by hand: [docs/MAINTAINING.md → Database updates](../docs/MAINTAINING.md#database-updates).

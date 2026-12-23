@@ -1,0 +1,60 @@
+# How one.solar looks and works
+
+The parts every page is built from. Use them instead of making another, so a change in one place changes every app.
+
+**A visual change needs a yes first.** Show the person what it looks like now, what it would look like, and how a tool
+people know (Linear, Attio, Vercel, Railway, Raycast, Jira) handles the same thing. Then wait. Approving one page doesn't
+approve the others.
+
+## Colours, sizes, dark mode
+[`shared/onesolar.css`](../../shared/onesolar.css) starts with every variable. Never write a hex colour in a page or an
+app's stylesheet: dark mode only follows the variables.
+- **Surfaces and text:** `--bg`, `--surface`, `--surface-2`, `--border`, `--border-soft`, `--text`, `--muted`.
+- **Meaning:** `--st-info-…`, `--st-success-…`, `--st-warning-…`, `--st-danger-…` (`-bg`, `-fg`, `-bd`). Orange is the
+  brand: the main button and the active tab, not a warning.
+- **A colour people pick** (statuses, kinds of work) is one of the named tones, `tone-blue` and so on (`COLOR_TONES` in
+  [`ui.js`](../../orders/js/ui.js)).
+- **Sizes:** text `--fs-xs` to `--fs-xl`, corners `--r-sm` / `--r` / `--r-lg`, controls `--h-control`.
+
+## A page
+- **Header:** `.page-header`: the name on the left; on the right **one** main button, then `moreMenu([...])` ("⋯") with
+  the rest. One main (orange) button per page.
+- **Explanations** go behind one "How this works" line: `howItWorks()` in [`shared/help.js`](../../shared/help.js).
+- **Tabs:** `.page-tabs`. Too many? The rest go in a "More ▾" tab, as in Workbench.
+- **Nothing here yet:** `.empty`, saying what to do next.
+- **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js).
+
+## Lists and tables
+- `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
+- Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
+- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page.
+- On a phone a table becomes one card per row: `.stack-mobile`, with `data-label` on each cell.
+
+## Picking and typing
+- **People: always a box you can type into.** Never a list of tick boxes, and never a plain `<select>` of the whole team.
+  `openPicker` in [`pick.js`](../../orders/js/views/projects/pick.js); in a form `peoplePicker` (several) or `personSelect`
+  (one) in [`events/people.js`](../../orders/js/views/events/people.js).
+- **One line of text:** `askText()` in `ui.js`, not the browser's `prompt()`.
+- **"@" in a text box** picks a person: `bindMentions` in [`mentions.js`](../../orders/js/mentions.js).
+- **A pop-up form** in Workbench and Events: `formDialog` in Workbench's `kit.js`.
+- Many older pages still ask "Are you sure?" with the browser's own `confirm()`. A replacement hasn't been approved yet;
+  don't invent one on a single page.
+
+## Saying what happened
+- **Done:** `toast('Saved')` in [`shared/toast.js`](../../shared/toast.js), with **Undo** wherever it can be undone. Prefer
+  Undo to asking first.
+- **Went wrong:** `errorBox(err)` next to what failed, in plain words: what happened, and what to do now.
+- **Deleted things** can be put back for 90 days (Recently deleted). Say so.
+
+## Record pages (a request, a part, an event, an item)
+The same three parts are ready for any app: watching ([`watch.js`](../../orders/js/watch.js)), Activity with comments
+([`activity.js`](../../orders/js/activity.js)) and Related records ([`related.js`](../../orders/js/related.js),
+[integrations.md](../integrations.md)). Every record has its own address, so it can be copied and sent.
+
+## Phones and keyboards
+- Look at 375 px wide. Nothing may scroll sideways except a table or a tab row; buttons people tap are at least 38 px high.
+- Everything clickable works with the keyboard and shows focus; an icon-only button has an `aria-label`.
+
+## Words
+Written for a student who joined last week. Short sentences, no database words, sentence case, buttons that say what they
+do ("Add sponsor", not "Submit"). The brand is one.solar, lowercase. Workbench has **Spaces** and **items**.

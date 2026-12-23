@@ -46,7 +46,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** The git-tracked files that belong on the site (paths relative to the repo root, forward slashes). */
 export function siteFiles() {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
-  return tracked.filter((f) => SITE_PATHS.some((p) => (p.endsWith('/') ? f.startsWith(p) : f === p)));
+  // Notes for people and assistants changing the code (CLAUDE.md in an app's folder) aren't part of the site.
+  return tracked.filter((f) => !f.endsWith('.md') && SITE_PATHS.some((p) => (p.endsWith('/') ? f.startsWith(p) : f === p)));
 }
 
 export function buildSite({ out = join(ROOT, '_site'), version = '' } = {}) {
