@@ -49,8 +49,9 @@ export const plainEmail = (s: unknown) => {
   return /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[^\s@<>",;:]+$/.test(v) && v.length <= 254 ? v : '';
 };
 
-/** The team logo under every message: the copy the website itself serves (needs Website address in Admin). */
-export const logoUrl = (siteUrl: string) => (siteUrl ? `${siteUrl.replace(/#.*$/, '').replace(/\/?$/, '/')}assets/solar-gators-logo.png` : '');
+/** The team logo under every message: the copy the website itself serves (needs Website address in Admin, which is the
+    Orders app's address; the shared files are one folder up). */
+export const logoUrl = (siteUrl: string) => (siteUrl ? `${siteUrl.replace(/#.*$/, '').replace(/\/?$/, '/').replace(/\/orders\/$/, '/')}shared/assets/solar-gators-logo.png` : '');
 
 const FALLBACK: Record<string, Template> = {
   submitted: { subject: '{request_number} needs your approval', body: '{requester} submitted "{title}": {total} from {vendor}.' },

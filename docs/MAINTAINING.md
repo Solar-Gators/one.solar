@@ -6,7 +6,7 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 - **Website:** plain HTML/CSS/JavaScript on **GitHub Pages**. No server; the deploy only copies the site's files after the tests pass (see [RELEASING.md](RELEASING.md)).
 - **Accounts + database:** [Supabase](https://supabase.com) (free tier). It handles sign-in, stores the data, and enforces every permission.
 - **Live site:** https://one.ufsolargators.org/ (Orders at `/orders/`). The old `solar-gators.github.io/one.solar/` addresses redirect there.
-- **Changing the site:** push to `main` (or merge a pull request). The **Deploy site** workflow runs every test and publishes in about 5 minutes; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
+- **Changing the site:** open a pull request; it can merge once its **Tests** check passes. The **Deploy site** workflow then runs every test again and publishes, about 15 minutes after the merge; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
 - **When something breaks for someone:** Admin → one.solar → **Diagnostics** (needs **Run one.solar: notifications & diagnostics**, 077) lists errors pages hit and **Report a problem** messages (046), whether the website and database versions match, and failed notifications.
 - **Deleted by mistake:** sponsor cards and Finances records (sheets, rows, purchases, funding sources) can be put back from **Recently deleted** at the bottom of Sponsors or Finances for 90 days (047). Requests and settings have their own History / restore.
 
@@ -35,7 +35,7 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 ### 1. Create the Supabase project
 1. Sign up at https://supabase.com. Create a **team organization** (e.g. "UF Solar Gators") so the project isn't tied to one student's personal account, then invite the other leads.
 2. **New project** → any name → pick a strong database password and save it somewhere safe.
-3. Open **SQL Editor → New query**. Paste each file in [`supabase/migrations/`](../supabase/migrations) **in order** (`001_…`, then `002_…`, …) and click **Run** after each one. Together they create every table, permission, and security rule.
+3. Open **SQL Editor → New query**. Run every file in [`supabase/migrations/`](../supabase/migrations) **in order**. Together they create every table, permission, and security rule. To do it in a few pastes instead of one per file, `node tools/bundle-migrations.mjs 1 40` writes several into one file (then 41 onwards, in batches). After that, set up [automatic updates](#automatic-once-set-up-below).
 
 ### 2. Configure sign-in
 In Supabase, go to **Authentication**:
@@ -76,7 +76,7 @@ Push this folder to a GitHub repository, then follow [RELEASING.md → One-time 
 
 ## Running locally
 
-You need [Node.js](https://nodejs.org) 18+. It's only used for the local server and tests; the site itself has no dependencies.
+You need [Node.js](https://nodejs.org) 22 (the version in `.nvmrc`, which GitHub uses too). It's only used for the local server and tests; the site itself has no dependencies.
 
 ```bash
 npm install
@@ -104,7 +104,7 @@ await fakeReset()   // wipe local data
 npm test
 ```
 
-`npm test` runs every test file in `tests/`. `npm run test:import` checks spreadsheet column recognition against the real headers of the 2024-25, 2025-26, and 2026-27 sheets. `npm run test:db` runs every file in `supabase/migrations/` in PGlite and checks the security rules as different users, e.g. "a Member can't approve", "a Chief Engineer can't mark ordered", "you can't edit someone else's draft", and "non-UF emails can't sign up". Run it after any database change. `tests/notify.test.mjs` checks how notification messages are written (placeholders, email HTML, the Teams card). `tests/site.test.mjs` checks what GitHub Pages publishes (only the site, no broken local links, exact CDN versions) and `tests/workflows.test.mjs` checks that the GitHub Actions workflows only deploy after the tests pass.
+`npm test` runs every `*.test.mjs` file in `tests/`, a few at a time. A new file is picked up by itself. `node tests/run-all.mjs events` runs only the files with "events" in their name. `npm run test:import` checks spreadsheet column recognition against the real headers of the 2024-25, 2025-26, and 2026-27 sheets. `npm run test:db` runs only the files that build the database: every file in `supabase/migrations/` in PGlite and checks the security rules as different users, e.g. "a Member can't approve", "a Chief Engineer can't mark ordered", "you can't edit someone else's draft", and "non-UF emails can't sign up". Run it after any database change. `tests/tableProtection.test.mjs` fails if any table lacks row-level security or can be written to directly. `tests/notify.test.mjs` checks how notification messages are written (placeholders, email HTML, the Teams card). `tests/site.test.mjs` checks what GitHub Pages publishes (only the site, no broken local links, exact CDN versions) and `tests/workflows.test.mjs` checks that the GitHub Actions workflows only deploy after the tests pass.
 
 ```bash
 npx playwright install chromium   # once per computer
@@ -153,8 +153,8 @@ gatorwire/index.html     GatorWire (a built file: upload new builds here)
 scope-map/index.html     CE Scope Map
 supabase/migrations/     Database changes, in order: tables, security, permissions, workflow (all apps)
 supabase/functions/send-notifications/index.ts   Sends queued email / Teams messages
-tests/db.test.mjs        Database security + workflow tests
-tests/notify.test.mjs    Notification message tests
+tests/*.test.mjs         Unit and database tests, one file per feature (run-all.mjs runs them all)
+tests/e2e/               Browser tests on the fake backend
 tools/dev-server.mjs     Local static server for every app (+ --fake)
 tools/fake-supabase.js   Fake backend for Orders in local development
 ```
@@ -183,7 +183,7 @@ New features sometimes need a database change. These live in `supabase/migration
 
 ### Automatic (once set up below)
 Supabase's GitHub integration (Supabase → **Settings → Integrations → GitHub**, repository `Solar-Gators/one.solar`, **Deploy to production** on, branch `main`) runs every new file in `supabase/migrations/` when it reaches `main`, and redeploys the functions listed in `supabase/config.toml` (with **Verify JWT** off for send-notifications). It keeps its own list of what ran, in `supabase_migrations.schema_migrations`; our ledger (`schema_migrations`, below) still records and guards every file too.
-- **Put database changes through a pull request**, so the tests (which build the whole database from the migrations) pass *before* it reaches `main`. A push straight to `main` would migrate the live database while the tests are still running.
+- **Put database changes through a pull request**, so the tests (which build the whole database from the migrations) pass *before* it reaches `main`. The database changes as soon as the pull request merges; the website follows about 15 minutes later, when its tests have passed again. So the pages that are live now must keep working with the new database.
 - **Back up first** (see [RECOVERY.md](RECOVERY.md)) before merging anything that changes or removes data.
 - After merging: Supabase → **Settings → Integrations → GitHub** (or the commit's checks on GitHub) shows the run; the "Database update needed" banner goes away; `select * from schema_migrations order by version desc limit 3;` shows the new file.
 - **If it fails:** nothing from that file is kept (each file is one transaction). Fix it in a new commit and merge again. Never edit a file that already ran: add the next number instead.
@@ -201,7 +201,7 @@ Supabase's GitHub integration (Supabase → **Settings → Integrations → GitH
 5. **Then** merge the website change that needs it. The website must never need something the database doesn't have yet.
 6. With automatic migrations set up, a file run by hand must also be added to Supabase's history (run `supabase/ops/record_migration_history.sql` again), or the integration will try to run it again on the next push (it's refused by our ledger, and that deploy shows as failed).
 
-**Where the live database is:** 041–049 were applied by hand on 2026-11-14. **050 (Inventory)** is written and tested locally but not applied yet: it goes in through the usual PR → Supabase GitHub integration (see docs/inventory.md → Deploying). **051 (Projects)** is written and tested locally and not applied yet either: it goes in the same way (see docs/projects.md). **052 (the alumni hub, SGAA)** goes in the same way too, plus a few Supabase settings by hand (see docs/sgaa.md → Deploying). **053 (Solar Evals assignments)** and **054 (the evaluation chart)** go in the same way, with nothing to set by hand (see docs/solar-evals.md → The evaluation chart). **055 (see every eval, for troubleshooting)** too. **056 (people in divisions & subsystems)** and **057 (filling them in from Solar Evals)** too. **058 (budget categories inside categories, moving money)**, **059 (changing an eval's evaluator, deleting a wrong eval)** and **060 (what a project spends)** and **061 (team dates, parts reserved for projects, orders not placed in time)** and **062 (a "Season start" team date, for the timeline's week numbers)** and **063 (team-wide kinds of work, car cycles)** too. **064 (Events: invitations, QR check-in, attendance)** too (see docs/events.md). **065 (Solar Evals guardrails: who a type is not for, only the assigned evaluator, the rules check)** too (see docs/solar-evals.md). The next new migration is **066**.
+**Where the live database is:** Admin → one.solar → **Diagnostics** shows the live database's number next to the one the website needs. Or run `select max(version) from schema_migrations;` in the SQL Editor. The next new migration is one more than the last file in `supabase/migrations/`.
 
 **The ledger (from 041).** `schema_migrations` lists every migration. 001–040 are marked `baseline`: they were run by hand before the ledger existed and are *not individually verified*; `schema_baseline` records how the database compared with the repo when the ledger started. From 041 on, each file records itself as its **last** statement. Postgres runs the whole file as one transaction, so if anything fails, nothing is kept and nothing is recorded: fix the problem and run the same file again. Running a file twice, or skipping one, is refused with a message saying which to run.
 

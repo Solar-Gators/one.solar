@@ -8,17 +8,18 @@ links redirect there. Publishing has gone through the tested deploy below since 
 ## How a change reaches the live site
 
 ```
-push to main (or merge a pull request) ──► Deploy site: tests ──► build ──► deploy ──► live in ~5 minutes
-                                                  │
-                                       red = nothing is published; the site stays on the last good version
+pull request ──► Tests ──► merge ──► Deploy site: tests again ──► build ──► deploy ──► live ~15 minutes later
+                   │         │                       │
+      red = can't merge      │            red = nothing is published; the site stays on the last good version
+                             └─► new files in supabase/migrations/ run on the live database at once
 ```
 
-Pushing straight to `main` is allowed while there's no ruleset (step 6 below is optional). Pull requests
-still get the **CI** check, which is handy when more than one person is changing the code.
+`main` is protected by a ruleset: every change goes through a pull request, and **Tests** must pass before it can merge.
+No approval from a second person is needed, so the tests are what protects the site: never weaken one to get a change in.
 
 **The two workflows** (`.github/workflows/`):
 - **`ci.yml` ("CI")** runs on every pull request (once: a branch is tested through its pull request, not on each push as well; a newer push stops the older run).
-  - It runs as parallel jobs: `npm test` on one machine, and the browser tests split across 4 machines (`--shard=1/4` … `4/4`).
+  - It runs as parallel jobs: `npm test` on one machine, and the browser tests shared between 4 machines by how long each file takes (`node tests/run-browser.mjs 1/4` … `4/4`).
   - The last job, **"Tests"**, is the check pull requests wait for. It fails unless every part passed. It runs even when a part failed, because a skipped required check counts as passed on GitHub.
   - The browser tests start each new browser from a ready-made database: with `--fake`, `tools/dev-server.mjs` runs the stub and every migration once and serves the result at `/__fake/snapshot.tar.gz`, instead of each browser running all the migrations itself.
   - `npm ci` installs exactly what `package-lock.json` lists.
@@ -31,7 +32,7 @@ still get the **CI** check, which is handy when more than one person is changing
     - the database security and workflow tests.
   - `npm run test:smoke` (`tests/e2e/`): every app opens in Chromium on the fake backend with no JavaScript errors (Content-Security-Policy violations count as errors), signed out and as an Admin; the app switcher and tabs work; and the everyday workflows: submit → approve → order → Finances, a Finances purchase, a sponsor card, Recently deleted, an eval draft, and what a Guest or a new member sees.
 - **`deploy.yml` ("Deploy site")** runs on every push to `main`. It runs the same tests first; **if they fail, nothing is built or published.**
-  - **Build:** `tools/build-site.mjs` copies only the site: `index.html`, `hub/`, `orders/`, `finances/`, `sponsors/`, `admin/`, `evals/`, `gatorwire/`, `scope-map/` and `shared/`. It adds `version.json` (the commit) so you can tell what's live.
+  - **Build:** `tools/build-site.mjs` copies only the site: the home page, one folder per app, `hub/` and `shared/` (the list is `PUBLISH` in that file). It adds `version.json` (the commit) so you can tell what's live.
   - **Not published:** `docs/`, `supabase/`, `tools/`, `tests/`, `README.md` and the package files. They stay readable on GitHub.
   - **Deploy:** publishes to GitHub Pages, only once the switch below is done.
 
@@ -50,7 +51,7 @@ Kept for reference, or for setting up a copy of the site.
 5. **Prove the gate (do this once):**
    - Actions → **Deploy site** → **Run workflow** → tick **"Fail the tests on purpose"**.
    - Expected: **test** fails, **build** and **deploy** show as *skipped*, and `version.json` doesn't change.
-6. **Protect `main` (optional; not turned on as of 2026-11-14):** Settings → Rules → Rulesets → New branch ruleset.
+6. **Protect `main` (on):** Settings → Rules → Rulesets → New branch ruleset.
    - Target: the default branch.
    - Turn on **Require a pull request before merging** with 0 required approvals (one developer can merge their own).
    - Turn on **Require status checks to pass** and add the check **Tests** (it appears after the first CI run).
@@ -58,15 +59,15 @@ Kept for reference, or for setting up a copy of the site.
    - Leave yourself in the bypass list only if you accept using it for emergencies.
 7. **Check the environment:** Settings → Environments → `github-pages`. Its deployment branches should allow only `main`. GitHub sets this when you choose "GitHub Actions"; confirm it.
 
-With a ruleset, direct pushes to `main` are refused: push a branch, open a pull request, and merge it when **Tests** is green.
+Direct pushes to `main` are refused: push a branch, open a pull request, and merge it when **Tests** is green.
 
 **Custom domain** (`one.ufsolargators.org`): a `CNAME` record at Cloudflare pointing to `solar-gators.github.io`, set to **DNS only** (grey cloud; the proxy stops GitHub issuing the certificate). Settings → Pages → Custom domain, with **Enforce HTTPS** ticked. If the domain changes, also update Supabase → Authentication → URL Configuration and Admin → one.solar → Notifications → Website address.
 
 ## Releasing a change
 1. Run `npm test`.
 2. Run `npm run test:smoke`. (Run `npx playwright install chromium` once on a new computer.)
-3. Push to `main`, or push a branch and merge its pull request when **CI** is green.
-4. **Deploy site** runs: tests, build, deploy (about 5 minutes).
+3. Push a branch, open a pull request, and merge it when **Tests** is green (`gh pr merge --auto` merges it by itself then).
+4. **Deploy site** runs: tests, build, deploy (about 15 minutes).
 5. **Check it's live:**
    - Actions → Deploy site → the run is green, and the **deploy** job shows the page URL. A red **test** job means nothing was published: open it, expand the failed step, and fix the test or the code.
    - `https://one.ufsolargators.org/version.json` shows the commit.
@@ -80,17 +81,17 @@ With a ruleset, direct pushes to `main` are refused: push a branch, open a pull 
    5. GatorWire and the CE Scope Map open.
    6. The ⊞ app switcher jumps between apps.
    7. Sign out from one app signs you out of the others.
-7. If the change needs a database update, run it **before** pushing (see MAINTAINING.md). The site must never need something the database doesn't have yet.
+7. A database update in the pull request runs by itself when it merges, before the new pages are live. So it must also work with the pages that are live now (see MAINTAINING.md → Database updates).
 
 ## Reverting a front-end change
 
-**Normal (about 5 minutes):**
+**Normal (about 30 minutes: the tests run on the pull request, then again before publishing):**
 
 ```bash
 git revert <commit>
 ```
 
-Then push it to `main` (or through a pull request). The revert goes through the same tests and deploy.
+Push that on a branch and merge its pull request (or press **Revert** on the merged pull request on GitHub). It goes through the same tests and deploy. A revert puts back the website only: a migration that ran stays, so undo one with a new, higher-numbered migration.
 
 **Emergency, when the tests themselves are broken or GitHub is slow:**
 - Actions → **Deploy site** → open the last green run from before the bad change → **Re-run all jobs**. That re-tests and re-publishes that older commit. Then revert the bad commit properly as above, so the next deploy doesn't bring it back.

@@ -8,7 +8,8 @@ Copilot, Codex…) can be pointed at it. The human guide is the "Handing over on
   `.github/workflows/deploy.yml` only after `ci.yml` ("Tests") passes.
 - One Supabase project (Postgres + Auth + Storage + one Edge Function). Reads go through Row Level Security;
   every write is a `security definer` function (RPC) that checks permissions itself.
-- Apps: Orders, Finances, Sponsors and Admin share `orders/js/` (each app's `index.html` sets `data-app`);
+- Apps: Orders, Finances, Sponsors, Admin, Inventory, Workbench (`projects/`), Events, People and Inbox share
+  `orders/js/` (each app's `index.html` sets `data-app`);
   Solar Evals is `evals/`; the alumni hub (SGAA) is `sgaa/`; the home screen is `index.html` + `hub/`. Docs are in `docs/`.
 
 ## How changes ship
@@ -39,7 +40,8 @@ Copilot, Codex…) can be pointed at it. The human guide is the "Handing over on
   `grant ... to authenticated`. Adding an argument to an existing RPC means a new function name (PostgREST
   matches by argument names), not an overload.
 - Register it: `REQUIRED_SCHEMA_VERSION` and `MIGRATIONS` in `orders/js/main.js`, `MIGRATIONS` in
-  `tools/fake-supabase.js`, `SCHEMA_VERSION` in `shared/version.js`. Add tests to `tests/db.test.mjs`. If you add
+  `tools/fake-supabase.js`, `SCHEMA_VERSION` in `shared/version.js`. Add tests: one `tests/<feature>.test.mjs` per feature (`npm test` finds it by
+  itself). If you add
   or change an RPC, run `node tests/rpc.test.mjs --update`.
 - Tell the person what the migration does and point them at the file before it merges.
 

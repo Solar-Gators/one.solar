@@ -14,8 +14,10 @@
  *   node tests/workflows.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pick, ranSomething } from './run-all.mjs';
+import { shares, SECONDS } from './run-browser.mjs';
 
 const require = createRequire(import.meta.url);
 // The YAML parser that ships inside @playwright/test (pinned in package.json), so no extra dependency.
@@ -50,7 +52,7 @@ test('CI runs on pull requests (once each, not on branch pushes too), and can be
 
 test('CI installs exactly from the lockfile and runs every test suite', () => {
   assert.ok(runs(ci.jobs.unit).includes('npm test'), 'missing "npm test"');
-  assert.ok(runs(ci.jobs.smoke).includes('npm run test:smoke'), 'missing "npm run test:smoke"');
+  assert.ok(runs(ci.jobs.smoke).includes('node tests/run-browser.mjs'), 'missing "node tests/run-browser.mjs"');
   for (const id of ['unit', 'smoke']) {
     assert.ok(runs(ci.jobs[id]).includes('npm ci'), `${id}: missing "npm ci"`);
     assert.equal(ci.jobs[id].steps.find((s) => s.uses?.startsWith('actions/setup-node'))?.with['node-version-file'], '.nvmrc');
@@ -62,7 +64,21 @@ test('the browser tests are split into shards that together run all of them', ()
   const n = matrix.shard.length;
   assert.deepEqual(matrix.shard, Array.from({ length: n }, (_, i) => i + 1));
   assert.ok(!matrix.include && !matrix.exclude);
-  assert.ok(runs(ci.jobs.smoke).includes('npm run test:smoke -- --shard=${{ matrix.shard }}/' + n), 'each machine runs its own share, of exactly this many');
+  assert.ok(runs(ci.jobs.smoke).includes('node tests/run-browser.mjs ${{ matrix.shard }}/' + n), 'each machine runs its own share, of exactly this many');
+  const all = shares(n);
+  const onDisk = readdirSync(new URL('./e2e/', import.meta.url), { recursive: true }).filter((f) => /\.(spec|test)\.m?js$/.test(f)).sort();
+  assert.deepEqual(all.flatMap((s) => s.files).sort(), onDisk, 'every browser test file runs, on exactly one machine');
+  assert.ok(all.every((s) => s.files.length), 'no machine is idle');
+  assert.deepEqual(Object.keys(SECONDS).filter((k) => !onDisk.includes(`${k}.spec.mjs`)), [], 'run-browser.mjs lists a file that is gone');
+});
+
+test('"npm test" runs every test file: none has to be added to a list', () => {
+  const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(scripts.test, 'node tests/run-all.mjs');
+  const onDisk = readdirSync(new URL('./', import.meta.url), { recursive: true }).map(String).filter((f) => f.endsWith('.test.mjs')).sort();
+  assert.deepEqual(pick([]), onDisk);
+  assert.ok(onDisk.includes('inbox.test.mjs') && onDisk.length > 50);
+  assert.ok(!ranSomething('0 passed') && !ranSomething('') && ranSomething('8 passed') && ranSomething('279 files parse'));
 });
 
 test('the "Tests" check fails unless every part passed, and is never skipped', () => {
