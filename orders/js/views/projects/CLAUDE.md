@@ -1,0 +1,47 @@
+# Workbench: file map and traps
+
+People see "Workbench" and "Spaces"; the code, addresses (`/projects/`) and database (`pm_*`) still say projects. A Space
+is a row in `pm_projects`, normally one per subsystem. How a Space works (kinds of work, statuses, fields, forms, rules)
+is data edited in the pages, never code.
+
+Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the section you need). Database:
+[workbench.md](../../../../docs/reference/schema/workbench.md). Look: [ui-standards.md](../../../../docs/design/ui-standards.md).
+
+## Pages
+| File | What it is |
+| --- | --- |
+| `myWork.js` | My work: the first page |
+| `projects.js`, `project.js` | The list of Spaces; one Space's top and tabs, which hands each tab a `scope` |
+| `item.js` | One item's page |
+| `list.js`, `board.js`, `backlog.js`, `calendar.js` | The same items, four ways |
+| `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present) |
+| `dashboards.js` | Widgets, Workload, Weekly review |
+| `docs.js`, `spFiles.js` | Linked documents; SharePoint files |
+| `settings.js`, `workflowEditor.js`, `templates.js`, `kinds.js` | A Space's settings; its workflows; reusable set-ups; the team's kinds of work |
+| `cycles.js` | Car cycles and the car switcher |
+| `inbox.js`, `alumni.js` | Workbench notices; sharing an item with the alumni hub |
+
+## Shared by every page: use these, don't write another
+| File | What it gives |
+| --- | --- |
+| `kit.js` | `loadBase`, `loadConfig`, `can(b, projectId, ability)`, `header`, `formDialog`, `itemTable`, `filterBar`, `peopleField`, `openMenu`, `attempt`. Search its `// ----` headings |
+| `pick.js` | `openPicker` and the pickers for people, status and dates |
+| `inline.js` (through `kit.js` → `ie()`) | Change a field where it shows, save, Undo |
+| `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; Ctrl+K and shortcuts |
+
+No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (abilities, field types, wording),
+`schedule.js` (forecast), `links.js`, `formula.js`. `api.js` there holds every read and database call (`pm.…`).
+
+## Traps
+- **After a save** call `invalidate(projectId)`, or the page keeps showing the old set-up.
+- **Permission** is the person's role *in that Space*: `can(b, item.project_id, 'edit')`. `auth.can('projects.…')` is only
+  for team-wide things. The database checks again with `pmx_need`.
+- **In-place edits** save one field without a version check; the full edit form sends the version and handles `OS409`.
+- **A status change is a move** through the workflow (`pm_transition` / `runMove`), never a field edit: it may need fields,
+  a comment or an approval.
+- **New built-in field?** It needs `BUILTIN_FIELDS` in `core.js`, `fieldInput` and `readFields` in `kit.js`, `inline.js` if it
+  can be changed in place, and `pm_create_item` / `pm_update_item` in the database.
+- **Database messages say "project"**; `friendly()` turns them into "Space". Show errors through it.
+- `pm_visible()` decides what a person can read. Reuse it in every new policy.
+- An item's address is `#/projects/item/BAT-24`. Lists open it in the side panel (`orders/js/peek.js`), so `item.js` draws
+  inside a panel too: look things up in the `el` it is given, not in `document`.

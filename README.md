@@ -211,7 +211,7 @@ Most changes to one.solar were written with [Claude Code](https://claude.com/cla
 want; it reads the code, makes the change, runs the tests and opens the pull request. You stay the reviewer.
 
 **Set up once (Windows, Mac or Linux):**
-1. Install [Git](https://git-scm.com/), [Node.js 20+](https://nodejs.org/), and the [GitHub CLI](https://cli.github.com/)
+1. Install [Git](https://git-scm.com/), [Node.js 22](https://nodejs.org/), and the [GitHub CLI](https://cli.github.com/)
    (`winget install GitHub.cli` on Windows), then `gh auth login`.
 2. Install Claude Code: the Claude desktop app (Code tab), or `npm install -g @anthropic-ai/claude-code` and run `claude`.
 3. Get the code and the tools:
@@ -224,7 +224,8 @@ want; it reads the code, makes the change, runs the tests and opens the pull req
 4. Try it: `npm run dev:fake`, then open http://localhost:5173/. Fake mode runs the whole site with a pretend
    database inside your browser. Nothing touches the real data, so try anything.
 
-**The rules the AI follows** are in [`CLAUDE.md`](CLAUDE.md). Claude Code reads it automatically: no secrets in
+**The rules the AI follows** are in [`CLAUDE.md`](CLAUDE.md), with a short `CLAUDE.md` in the folders that need their own
+(database, tests, Workbench, Inventory, Events, Solar Evals). Claude Code reads them automatically: no secrets in
 the repo, never edit a migration that already ran, never run SQL on the live database itself, tests must pass,
 changes go through a PR. Keep that file up to date when you learn something the hard way.
 

@@ -314,7 +314,7 @@ Tell the Chief Engineer or Treasurer, or open an issue on this GitHub repository
 
 ---
 
-*Maintaining the site (setup, database updates, running it locally, how the code works): see [docs/MAINTAINING.md](docs/MAINTAINING.md).*
+*Maintaining the site (setup, database updates, running it locally, how the code works): see [MAINTAINING.md](MAINTAINING.md).*
 
 ## Divisions & subsystems for people (056)
 

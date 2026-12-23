@@ -217,6 +217,8 @@ The check ignores line endings (a file pasted from Windows stores CRLF in functi
 - Start with `select public.migration_begin(N);` and end with `select public.migration_done(N, 'NNN_name.sql');`. `npm test` checks both, and that the app's lists (`orders/js/main.js` `REQUIRED_SCHEMA_VERSION` + `MIGRATIONS`, `tools/fake-supabase.js` `MIGRATIONS`) include it.
 - Write it so it can simply be run again after a failure (`create or replace`, `if not exists`, `on conflict do nothing`).
 - Don't remove or rename anything the live website still uses in the same release: add first, remove in a later migration.
+- Run `npm run schema` and commit the pages it updates in `docs/reference/schema/`.
+- The short checklist is in [supabase/CLAUDE.md](../supabase/CLAUDE.md).
 
 ### Changing a database function
 Supabase's API finds a function by **name and the names of the arguments sent**. Postgres treats `f(a, b)` and `f(a, b, c)` as *two* functions, and `create or replace` with a new argument list **adds a second one**, after which every call fails (PGRST203). So:

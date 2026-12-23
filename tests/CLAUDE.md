@@ -1,0 +1,35 @@
+# Tests: what to run, and how they work
+
+- `*.test.mjs`: Node, no network. Database tests build the whole database in memory (PGlite). `npm test` runs all of them
+  (2 to 4 minutes); `node tests/run-all.mjs events rpc` runs the files with those words in their names.
+- `e2e/*.spec.mjs`: a real browser on the fake backend. `npx playwright test tests/e2e/events.spec.mjs`. All of them take
+  over 20 minutes on one computer: run what you touched and let GitHub run the rest. One Playwright command at a time per folder.
+
+A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
+
+| Changed | Run |
+| --- | --- |
+| Any `.js` or `.html` | `node tests/run-all.mjs syntax site` |
+| A migration | `node tests/run-all.mjs migrations rpc schemaDocs tableProtection` and the app's row |
+| Shared look (`shared/`, `orders/css/`) or the top bar | `smoke`, `layouts`, `phone`, `lists` specs |
+| Orders, approvals | `node tests/run-all.mjs db bugFixes`; `workflows`, `lists` specs |
+| Finances, budgets | `node tests/run-all.mjs ledger finance budget`; `finances` spec |
+| Sponsors | `node tests/run-all.mjs sponsor`; `workflows` spec |
+| Workbench | `node tests/run-all.mjs project spaces workbench`; `projects` spec (7 minutes), `phone` spec |
+| Inventory | `node tests/run-all.mjs inventory`; `inventory` spec |
+| Events | `node tests/run-all.mjs events scheduling invite`; `events`, `scheduling`, `inviteLinks` specs |
+| Solar Evals | `node tests/run-all.mjs eval`; the `eval…` specs |
+| Alumni hub | `node tests/run-all.mjs sgaa`; `sgaa` spec |
+| People, roles, Admin | `node tests/run-all.mjs db people`; `smoke`, `onboarding` specs |
+| Comments, mentions, watching, Inbox, links between apps | `node tests/run-all.mjs comments mentions watch inbox link` |
+| Notification emails | `node tests/run-all.mjs notify` |
+| Workflows in `.github/`, or how tests are run | `node tests/run-all.mjs workflows` |
+| Guides (`docs/`, any `CLAUDE.md`) | `node tests/run-all.mjs guides` |
+
+## Writing one
+- Database: copy the top of `watch.test.mjs` (`freshDb`, `as(uid, fn)`, `person(email, name, roles)`). Test what each
+  role is **refused**, not only what works.
+- Browser: `e2e/helpers.mjs` has `watch` (fails on any console error or call to the real Supabase), `open`, `signUp` and
+  `signOut`; `window.fakeSql('…')` runs SQL in the page's own database.
+- Say why in the test's name. Wait for something on the page rather than for a number of seconds.
+- `projects.spec.mjs` is one long story: each step needs the ones before it, so it can't be run by picking one test.

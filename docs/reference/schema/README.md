@@ -1,0 +1,26 @@
+# Database reference
+
+What the database looks like now, one page per app. Generated from every file in `supabase/migrations/` by `npm run schema`;
+`npm test` fails if it is out of date. Don't edit these pages.
+
+| Page | Tables | Functions |
+| --- | --- | --- |
+| [Workbench](workbench.md) | 36 | 122 |
+| [Events](events.md) | 21 | 92 |
+| [Solar Evals](evals.md) | 14 | 79 |
+| [Inventory](inventory.md) | 16 | 61 |
+| [Alumni hub](alumni.md) | 8 | 34 |
+| [Sponsors](sponsors.md) | 3 | 23 |
+| [Finances](finances.md) | 7 | 31 |
+| [People, roles and settings](people.md) | 12 | 65 |
+| [Orders](orders.md) | 13 | 60 |
+| [Shared by every app](shared.md) | 11 | 53 |
+
+**How to read a page**
+- **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.
+- **Read:** the row-level security rule: which rows a signed-in person can load. Nobody writes to a table directly.
+- **Functions:** arguments are sent with a `p_` in front (`p_id`), left out here. `097:120` = the current version is in migration 097, line 120.
+  Older versions in earlier files no longer count.
+- **needs** lists the permissions named in the function itself (`Space role: edit` = an ability of the person's role in that Space). A helper it calls may check more, so read the function before relying on it.
+
+Looking for one name? `grep -rn "name" docs/reference/schema/` finds it in one step.

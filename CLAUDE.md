@@ -1,58 +1,62 @@
 # one.solar: rules for AI coding assistants
 
-Claude Code reads this file automatically at the start of every session in this repo. Other assistants (Cursor,
-Copilot, Codex…) can be pointed at it. The human guide is the "Handing over one.solar" section of README.md.
+Claude Code reads this at the start of every session, and reads the `CLAUDE.md` in a folder when it works there. Other
+assistants (Cursor, Copilot, Codex…) can be pointed at both. For people: README.md → "Handing over one.solar".
 
 ## What this is
-- Static site (no build step, plain ES modules) on GitHub Pages at https://one.ufsolargators.org/, deployed by
-  `.github/workflows/deploy.yml` only after `ci.yml` ("Tests") passes.
-- One Supabase project (Postgres + Auth + Storage + one Edge Function). Reads go through Row Level Security;
-  every write is a `security definer` function (RPC) that checks permissions itself.
-- Apps: Orders, Finances, Sponsors, Admin, Inventory, Workbench (`projects/`), Events, People and Inbox share
-  `orders/js/` (each app's `index.html` sets `data-app`);
-  Solar Evals is `evals/`; the alumni hub (SGAA) is `sgaa/`; the home screen is `index.html` + `hub/`. Docs are in `docs/`.
+- A static site (plain ES modules, no build step) on GitHub Pages: https://one.ufsolargators.org/
+- One Supabase project (Postgres, Auth, Storage, one Edge Function). Reads go through row-level security; every write is
+  a database function that checks permissions itself. The pages only hide what a person can't use.
 
-## How changes ship
-- Work on a branch, open a pull request, turn on auto-merge (`gh pr merge --auto --squash`). It merges itself
-  when the required "Tests" check passes. Push straight to `main` only when the person says so.
-- On merge, GitHub Pages republishes the site, and Supabase's GitHub integration runs any new file in
-  `supabase/migrations/` and redeploys the functions listed in `supabase/config.toml`.
-- Commit or push only when the person asks.
+## Where things are
+| App | Code | Guide |
+| --- | --- | --- |
+| Orders, Finances, Sponsors, Admin, People, Inbox | `orders/js/` (`views/`, `api.js`) | [docs/orders.md](docs/orders.md) |
+| Workbench ("Projects" in code and addresses) | `orders/js/views/projects/`, `orders/js/projects/` | [its CLAUDE.md](orders/js/views/projects/CLAUDE.md) |
+| Inventory | `orders/js/views/inventory/`, `orders/js/inventory/` | [its CLAUDE.md](orders/js/views/inventory/CLAUDE.md) |
+| Events | `orders/js/views/events/`, `orders/js/events/` | [its CLAUDE.md](orders/js/views/events/CLAUDE.md) |
+| Solar Evals | `evals/` | [its CLAUDE.md](evals/CLAUDE.md) |
+| Alumni hub (SGAA) | `sgaa/` | [docs/sgaa.md](docs/sgaa.md) |
+| Home screen, top bar, search, colours | `index.html`, `hub/`, `shared/` | [docs/design/ui-standards.md](docs/design/ui-standards.md) |
+| Database | `supabase/migrations/` | [its CLAUDE.md](supabase/CLAUDE.md), [docs/reference/schema/](docs/reference/schema/README.md) |
+| Tests | `tests/` | [its CLAUDE.md](tests/CLAUDE.md) |
+
+Each app's `index.html` sets `data-app`; `orders/js/appMode.js` and `router.js` decide which page shows. Every other
+document: [docs/README.md](docs/README.md).
+
+**Read less.** For a table or database function, open its page in `docs/reference/schema/`: it names the migration and
+line with the current version, so don't search the migrations. Every view file starts with a comment saying what it does.
+Search the big files (`timeline.js`, `kit.js`, `finances.js`, `admin.js`, `evals/index.html`) instead of reading them whole.
 
 ## Never
-- Put a secret in the repo: the Supabase service_role / `sb_secret_` key, the database password, `CRON_SECRET`,
-  SMTP passwords, the Power Automate `FLOW_URL`. The anon / publishable key in `shared/config.js` is public and fine.
-  The repo is public: everything committed is visible to anyone.
+- Put a secret in the repo: the Supabase service_role / `sb_secret_` key, the database password, `CRON_SECRET`, SMTP
+  passwords, the Power Automate `FLOW_URL`. (The publishable key in `shared/config.js` is public and fine.) The repo is
+  public: everything committed is visible to anyone.
 - Commit spreadsheets, `data/`, exports or anyone's personal data (they're in `.gitignore`; keep it that way).
 - Edit or renumber a migration that has already run. Fix things with a new, higher-numbered file.
-- Run SQL against the live database, or change Supabase / GitHub settings, yourself. Write the SQL or the steps,
-  and the person runs or clicks them.
-- Weaken or skip a test to make it pass, or add `continue-on-error`.
-- Hand-edit `gatorwire/` (a built bundle) or the generated `supabase/checks/040_baseline_check.sql`.
+- Run SQL against the live database, or change Supabase / GitHub settings, yourself. Write the SQL or the steps, and the
+  person runs or clicks them.
+- Weaken or skip a test to make it pass, or add `continue-on-error`. The tests are what protects the live site.
+- Hand-edit a generated file: `gatorwire/`, `docs/reference/schema/`, `supabase/checks/040_baseline_check.sql`.
 - Put real passwords anywhere; test accounts only ever exist in fake mode (`npm run dev:fake`).
 
-## Database changes
-- New file `supabase/migrations/NNN_short_name.sql` (next free number, lowercase/underscores). It must start
-  with `select public.migration_begin(N);` and end with `select public.migration_done(N, 'NNN_short_name.sql');`.
-- No `begin`/`commit` of its own, nothing that can't run in a transaction (`create index concurrently`, `vacuum`).
-- New tables: enable RLS and add policies; never grant anon/authenticated direct writes. New RPCs: `security
-  definer`, `set search_path = public, pg_temp`, check `has_permission(...)`, `revoke ... from public, anon` (helpers the site never calls: `from public, anon, authenticated`), then
-  `grant ... to authenticated`. Adding an argument to an existing RPC means a new function name (PostgREST
-  matches by argument names), not an overload.
-- Register it: `REQUIRED_SCHEMA_VERSION` and `MIGRATIONS` in `orders/js/main.js`, `MIGRATIONS` in
-  `tools/fake-supabase.js`, `SCHEMA_VERSION` in `shared/version.js`. Add tests: one `tests/<feature>.test.mjs` per feature (`npm test` finds it by
-  itself). If you add
-  or change an RPC, run `node tests/rpc.test.mjs --update`.
-- Tell the person what the migration does and point them at the file before it merges.
+## Ask the person first
+- Any change to how a page looks or works that they didn't ask for. Show it (a mockup or screenshots) and wait.
+- Deleting data, or changing who may see or do something, how money is counted, or what members' data is shown.
+- Before a migration merges: say in plain words what it does, and point at the file.
+
+## How changes ship
+- Branch, pull request, then `gh pr merge --auto --merge` once the person has agreed to the change: it merges itself when
+  **Tests** passes. `main` accepts nothing else. Commit or push only when asked.
+- At the merge, Supabase runs any new migration on the live database and redeploys the functions in
+  `supabase/config.toml`. The site follows about 15 minutes later, after the tests pass again.
 
 ## Before saying something is done
-- `npm test` (unit + database tests, all in Node, no network) and `npm run test:smoke` (Playwright on the fake
-  backend; `npx playwright install chromium` once) must pass. New site files must be `git add`ed (or
-  `git add -N`) or the site check won't see them.
-- For anything visible, run `npm run dev:fake`, open it, and check the page (and the browser console) yourself.
-- Changed a page's `<head>` or the Supabase URL? Run `node tools/csp.mjs`.
+- Run the tests for what you touched ([tests/CLAUDE.md](tests/CLAUDE.md)); GitHub runs all of them.
+- For anything visible: `npm run dev:fake`, open it, look at it in light, dark and phone width, and read the console.
+- `git add` new site files (or `git add -N`), or the site check won't see them.
+- Changed a page's `<head>` or the Supabase address? `node tools/csp.mjs`. Changed behaviour? Update its page in `docs/`.
 
 ## Style
-- Plain words in the UI, written for students who aren't programmers. Brand is "one.solar" (lowercase).
+- Plain words in the pages, written for students who aren't programmers. The brand is "one.solar" (lowercase).
 - Match the code around you; small, readable functions; comments explain why.
-- Update the docs in `docs/` when behaviour changes.
