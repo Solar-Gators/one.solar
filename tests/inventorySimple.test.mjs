@@ -5,7 +5,7 @@
  *   node tests/inventorySimple.test.mjs
  */
 import assert from 'node:assert/strict';
-import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, datedLot, placeCode } from '../orders/js/inventory/simple.js';
+import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, unitsPer, datedLot, placeCode } from '../orders/js/inventory/simple.js';
 import { PRESETS, presetsLeft, presetNamed } from '../orders/js/inventory/presets.js';
 
 let passed = 0;
@@ -79,6 +79,16 @@ test('an ordered line: its link, one part-number match, or exactly the same name
   assert.equal(matchLine({ item_name: 'PL 3X' }, items), null);
   assert.equal(matchLine({ item_name: 'Old' }, items), null);
   assert.equal(matchLine({ item_name: '' }, items), null);
+});
+
+test('packs: the line\'s own link, else the pack size saved with the part number, else one for one', () => {
+  const suggest = [{ item_id: 'a', pack_qty: 100 }, { item_id: 'b', pack_qty: 12 }];
+  assert.equal(unitsPer({ suggest }, 'a'), 100);
+  assert.equal(unitsPer({ suggest }, 'b'), 12);
+  assert.equal(unitsPer({ suggest }, 'c'), 1);
+  assert.equal(unitsPer({ link: { item_id: 'a', units_per: 50 } }, 'a'), 50);
+  assert.equal(unitsPer({ link: { item_id: 'a', units_per: 50 } }, 'c'), 1);
+  assert.equal(unitsPer({}, 'a'), 1);
 });
 
 test('words, units, lots and place codes', () => {

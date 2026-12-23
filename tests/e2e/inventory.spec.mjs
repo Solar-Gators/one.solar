@@ -286,6 +286,29 @@ test.describe('inventory', () => {
     await expect(row).toHaveCount(0);
   });
 
+  test('"Mark as received" counts packs: 2 packs of 100 are 200, at the price of one', async () => {
+    await sql(page, `insert into inventory_items (sku, name, unit, default_location_id) select 'NUT-M5', 'M5 lock nut', 'ea', id from inventory_locations where code = 'CAB-A'`);
+    await sql(page, `insert into inventory_supplier_parts (item_id, supplier, supplier_pn, pack_qty) select id, 'McMaster', 'NUT-100PK', 100 from inventory_items where sku = 'NUT-M5'`);
+    const [{ id }] = await sql(page, `insert into requests (title, status, season) values ('Nuts', 'Ordered', (select season from requests limit 1)) returning id`);
+    await sql(page, `insert into order_information (request_id, order_date) values ($1, current_date)`, [id]);
+    await sql(page, `insert into request_items (request_id, position, item_name, part_number, vendor, quantity, unit_price) values ($1, 0, 'Lock nuts, pack of 100', 'NUT-100PK', 'McMaster', 2, 10)`, [id]);
+    const got = async () => (await sql(page, `select i.unit_cost::float8 cost, (select sum(qty)::float8 from inventory_stock s where s.item_id = i.id) q,
+      (select status from requests where id = $1) status from inventory_items i where i.sku = 'NUT-M5'`, [id]))[0];
+    // One pack now, the other later: the second time it goes by the line's own link.
+    for (const [packs, adds, want] of [['1', 100, { cost: 0.1, q: 100, status: 'Ordered' }], ['1', 100, { cost: 0.1, q: 200, status: 'Received' }]]) {
+      await open(page, '/inventory/#/inventory', '.shelf-row');
+      await page.reload();
+      await page.click(`[data-arrived="${id}"]`);
+      const line = dialog(page).locator('[data-line]');
+      await line.locator('[data-qty]').fill(packs);
+      await line.locator('[data-qty]').press('Tab');
+      await expect(line.locator('[data-home]')).toHaveText(`Packs of 100: adds ${adds}. Goes in Cabinet A`);
+      await dialog(page).getByRole('button', { name: 'Add to inventory' }).click();
+      await expect(page.locator('.os-toast')).toContainText('added to inventory');
+      expect(await got()).toEqual(want);
+    }
+  });
+
   test('Count a shelf: last time\'s items only need a number; places and categories make themselves', async () => {
     await open(page, '/inventory/#/inventory/first-count', '.presets');
     const row = (name) => page.locator('.presets li', { hasText: name });
