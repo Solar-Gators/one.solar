@@ -1208,7 +1208,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
   await as(treasurer, () => rejects(rpc('set_budgets', [{ ...budgets, amounts: { Aero: 'lots' } }]), /must be a dollar amount/));
   await as(treasurer, () => rpc('set_budgets', [budgets]));
   const wf = (await db.query(`select value from app_settings where key = 'workflow'`)).rows[0].value;
-  assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [] });
+  assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [], rev: 1 });   // 095: rev goes up with each change
   assert.ok(Array.isArray(wf.rules)); // the rules are left alone
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], unit_price: 400 }]));
   await rejects(review(ce, number, 'approve'), /over its budget.*add a note saying why/);
@@ -1631,7 +1631,7 @@ await test('Budget categories inside categories; approving checks every budget a
   await as(treasurer, () => rpc('move_budget', ['mechanical', 'Aero', 150, 'Wing molds cost more']));
   await as(treasurer, () => rpc('move_budget', ['Aero', 'Spares', 25.5, '']));   // a new category gets the money
   const b = await budgetsNow();
-  assert.deepEqual(b.amounts, { Mechanical: '350.00', Aero: '224.50', Spares: '25.50' });
+  assert.deepEqual(b.amounts, { Mechanical: '474.50', Aero: '224.50', Spares: '25.50' });   // 095: Aero is part of Mechanical, so the total is still 500
   assert.deepEqual(b.parents, { Aero: 'Mechanical' });   // moving money doesn't move categories
   const moves = (await as(treasurer, () => db.query(`select from_name, to_name, amount::float a, note, moved_by_name from budget_moves order by moved_at, amount desc`))).rows;
   assert.deepEqual(moves, [

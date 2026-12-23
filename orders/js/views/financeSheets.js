@@ -340,6 +340,7 @@ export async function renderSheets(el, { config, rerender, reloadConfig }) {
     }
   };
 
+  let budgetSaving = Promise.resolve();
   /** Budget cells change the site's budgets (the Budgets card uses the same numbers). */
   const saveBudget = async (input) => {
     const row = rows.find((r) => r.id === input.dataset.budgetRow);
@@ -380,7 +381,7 @@ export async function renderSheets(el, { config, rerender, reloadConfig }) {
   };
 
   el.addEventListener('change', (e) => {
-    if (e.target.matches('[data-budget-row]')) saveBudget(e.target);
+    if (e.target.matches('[data-budget-row]')) budgetSaving = budgetSaving.then(() => saveBudget(e.target));   // one at a time (095)
     else if (e.target.matches('[data-row][data-key]')) save(e.target);
   });
 
