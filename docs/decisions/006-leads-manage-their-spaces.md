@@ -5,5 +5,5 @@
 **Why:** The people who run a subsystem shouldn't need an Admin to change how its Space works.
 
 **What it means**
-- **Agreed, not built yet.** Today leads can archive and restore items in their own Spaces (091).
-- It covers their own subsystem or division only, and is checked in the database.
+- Leads do everything in their own Spaces except delete for good, and move, hide or archive the Space (098).
+- It covers their own subsystem or division only, and is checked in the database. So leads can't add themselves to a new one.

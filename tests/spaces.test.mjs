@@ -248,4 +248,203 @@ await test('the archived list has the item that was archived (not the ones under
   await rejects(as(null, () => call('pm_archived', {})), /permission denied/);
 });
 
+console.log('Leads manage their Spaces (098)');
+
+await test('a Subsystem Lead, a Chief Engineer and the project manager run their own Space, and nobody else does', async () => {
+  const role = async (k) => (await one(`select public.eval_seed_key($1) as k`, [k])).k;
+  const [subLead, ceRole] = [await role('subsystem_lead'), await role('ce')];
+  const who = {
+    lead: await person('lm-lead@ufl.edu', 'Lena Lead', ['member', subLead]), ce: await person('lm-ce@ufl.edu', 'Cal Chief', ['member', ceRole]),
+    pm: await person('lm-pm@ufl.edu', 'Pam Manager'),
+  };
+  const no = {
+    otherLead: await person('lm-lead2@ufl.edu', 'Olga Other', ['member', subLead]), otherCe: await person('lm-ce2@ufl.edu', 'Otto Other', ['member', ceRole]),
+    noPlace: await person('lm-lead3@ufl.edu', 'Nia Nowhere', ['member', subLead]), contributor: await person('lm-con@ufl.edu', 'Cory Contributor'),
+    guest: await person('lm-guest@ufl.edu', 'Gia Guest', ['guest']), former: await person('lm-former@ufl.edu', 'Fay Former', []),
+  };
+  const newbie = await person('lm-new@ufl.edu', 'Nat New');
+  const aeroDiv = (await one(`insert into org_divisions (name) values ('Aerodynamics') returning id`)).id;
+  const cells = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Cells') returning id`, [elec])).id;
+  const shell = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Shell') returning id`, [aeroDiv])).id;
+  const s = await space(cells);
+  const put = (u, d, x) => db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [u, d, x]);
+  await put(who.lead, elec, cells); await put(who.ce, elec, null); await put(no.contributor, elec, cells);
+  await put(no.otherLead, elec, pe); await put(no.otherCe, aeroDiv, null); await put(no.former, elec, cells); await put(no.guest, elec, cells);
+  await by(admin, 'pm_save_project', s.id, { lead_id: who.pm });
+
+  const cfg = async () => ({
+    wf: await one(`select * from pm_workflows where project_id = $1 and archived_at is null order by created_at limit 1`, [s.id]),
+    contributor: (await one(`select id from pm_roles where project_id = $1 and key = 'contributor'`, [s.id])).id,
+    adminRole: (await one(`select id from pm_roles where project_id = $1 and key = 'admin'`, [s.id])).id,
+    managerRole: (await one(`select id from pm_roles where project_id = $1 and key = 'manager'`, [s.id])).id,
+  });
+  const { wf, contributor, adminRole, managerRole } = await cfg();
+  const exported = await by(admin, 'pm_export_config', s.id, false);
+  const flow = async () => {
+    const w = await one(`select version from pm_workflows where id = $1`, [wf.id]);
+    const e = exported.workflows.find((x) => x.id === wf.id);
+    return { ...e, version: w.version };
+  };
+  let i = 0;
+  const things = async (u) => ({
+    field: () => by(u, 'pm_save_field', s.id, null, { name: `Field ${++i}`, key: `field_${i}`, type: 'text' }),
+    workflow: async () => by(u, 'pm_save_workflow', s.id, wf.id, await flow()),
+    rule: () => by(u, 'pm_save_automation', s.id, null, { name: `Rule ${++i}`, trigger: 'created', actions: [{ type: 'add_label', label: 'new' }] }),
+    member: () => by(u, 'pm_set_member', s.id, newbie, contributor),
+    details: () => by(u, 'pm_save_project', s.id, { description: `Changed ${++i}` }),
+  });
+  for (const [name, u] of Object.entries(who)) {
+    for (const [what, go] of Object.entries(await things(u))) await go().catch((e) => { throw new Error(`${name} / ${what}: ${e.message}`); });
+    const caps = (await one(`select public.pmx_caps_for($1, $2) as c`, [s.id, u])).c;
+    assert.ok(!caps.includes('delete') && !caps.includes('space'), name);
+  }
+  for (const [name, u] of Object.entries(no)) {
+    for (const [what, go] of Object.entries(await things(u))) {
+      const err = await go().then(() => null, (e) => e);
+      assert.ok(err && (err.code === '42501' || /accepted/.test(err.message)), `${name} / ${what} should be refused: ${err?.message}`);
+    }
+  }
+
+  // what a lead can't do
+  const { lead } = who;
+  const item = await by(lead, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [s.id])).id, title: 'Keep me' });
+  await rejects(by(lead, 'pm_delete_item', item.id, false), /Archive and delete items/);
+  for (const p of [{ subsystem_id: shell }, { subsystem_id: null }, { visibility: 'private' }, { archived: true }]) {
+    await rejects(by(lead, 'pm_save_project', s.id, p), /Move, hide or archive the Space/);
+  }
+  const now = await one(`select * from pm_projects where id = $1`, [s.id]);
+  await by(lead, 'pm_save_project', s.id, { subsystem_id: now.subsystem_id, division_id: now.division_id, visibility: 'team', archived: false, lead_id: now.lead_id });   // the page sends them all, unchanged
+  for (const r of [adminRole, managerRole]) await rejects(by(lead, 'pm_set_member', s.id, newbie, r), /can do more than yours/);
+  await rejects(by(lead, 'pm_save_role', s.id, null, { name: 'Sneaky', caps: ['view', 'delete'] }), /your own role can't do/);
+  await rejects(by(lead, 'pm_save_role', s.id, null, { name: 'Sneaky', caps: ['view', 'space'] }), /your own role can't do/);
+  await rejects(by(lead, 'pm_save_role', s.id, adminRole, { name: 'Administrator', caps: ['view'] }), /can do more than yours/);
+
+  // a settings role of their own gives a lead (or whoever they give it to) nothing extra
+  const mine = await by(lead, 'pm_save_role', s.id, null, { name: 'Set-up', caps: ['view', 'configure', 'members'] });
+  await by(lead, 'pm_set_member', s.id, lead, mine.id);
+  await rejects(by(lead, 'pm_save_project', s.id, { archived: true }), /Move, hide or archive the Space/);
+  await by(lead, 'pm_set_member', s.id, newbie, mine.id);
+  await rejects(by(newbie, 'pm_save_project', s.id, { visibility: 'private' }), /Move, hide or archive the Space/);
+  await rejects(by(newbie, 'pm_save_project', s.id, { lead_id: newbie }), /can do more in this Space than you can/);
+  await rejects(by(newbie, 'pm_save_project', s.id, { lead_id: null }), /can do more in this Space than you can/);
+  await by(lead, 'pm_save_project', s.id, { lead_id: newbie });
+  // an Admin still does all of it
+  await by(admin, 'pm_save_project', s.id, { visibility: 'private' });
+  await rejects(by(who.ce, 'pm_save_field', s.id, null, { name: 'Hidden', key: 'hidden', type: 'text' }), /can't see it/);   // leading doesn't open a private Space
+  await by(admin, 'pm_save_project', s.id, { visibility: 'team', archived: true });
+  await by(admin, 'pm_save_project', s.id, { archived: false });
+});
+
+await test('a lead who is also a Project Manager (a role that deletes) can\'t turn that into moving, hiding or archiving the Space', async () => {
+  const s = await one(`select p.* from pm_projects p join org_subsystems o on o.id = p.subsystem_id where o.name = 'Cells' and p.archived_at is null`);
+  const lead = (await one(`select id from profiles where email = 'lm-lead@ufl.edu'`)).id;
+  const mgr = await one(`select id, name, caps, sort from pm_roles where project_id = $1 and key = 'manager'`, [s.id]);
+  const was = (await one(`select role_id from pm_members where project_id = $1 and user_id = $2`, [s.id, lead])).role_id;
+  await by(admin, 'pm_set_member', s.id, lead, mgr.id);
+  const caps = async () => (await one(`select public.pmx_caps_for($1, $2) as c`, [s.id, lead])).c;
+  assert.ok((await caps()).includes('delete') && (await caps()).includes('configure') && !(await caps()).includes('space'));
+  await rejects(by(lead, 'pm_save_role', s.id, mgr.id, { name: mgr.name, caps: [...mgr.caps, 'configure'] }), /your own role can't do/);
+  await rejects(by(lead, 'pm_save_role', s.id, null, { name: 'Pair', caps: ['view', 'configure', 'delete'] }), /your own role can't do/);
+  const pair = await by(admin, 'pm_save_role', s.id, null, { name: 'Pair', caps: ['view', 'configure', 'delete'] });
+  await rejects(by(lead, 'pm_set_member', s.id, lead, pair.id), /can do more than yours/);
+  await rejects(by(lead, 'pm_save_project', s.id, { team_role_id: pair.id }), /can do more than yours/);
+  await rejects(by(lead, 'pm_delete_role', pair.id), /can do more than yours/);
+  const cfg = await by(lead, 'pm_export_config', s.id, false);
+  cfg.roles = cfg.roles.map((r) => (r.key === 'manager' ? { ...r, caps: [...r.caps, 'configure'] } : r));
+  cfg.roles.push({ id: randomUUID(), key: 'pair2', name: 'Pair 2', caps: ['view', 'configure', 'delete'], sort: 50 });
+  await rejects(by(lead, 'pm_apply_config', s.id, { config: cfg, parts: ['roles'] }), /can do more than yours/);
+  await by(lead, 'pm_apply_config', s.id, { config: cfg, parts: ['workflows'] });
+  assert.ok(!(await caps()).includes('space'));
+  assert.deepEqual((await one(`select caps from pm_roles where id = $1`, [mgr.id])).caps, mgr.caps);
+  assert.ok(!(await one(`select caps from pm_roles where project_id = $1 and key = 'pair2'`, [s.id])).caps.includes('delete'));
+  await rejects(by(lead, 'pm_save_project', s.id, { archived: true }), /Move, hide or archive the Space/);
+  await by(lead, 'pm_save_role', s.id, mgr.id, { name: 'Manager', caps: mgr.caps });   // the rest of that role is still theirs to change
+  // two roles that are each fine don't add up to it either: "configure" on Contributor or the team's role, "delete" from Project Manager
+  const con = await one(`select id, name, caps from pm_roles where project_id = $1 and key = 'contributor'`, [s.id]);
+  await by(lead, 'pm_save_role', s.id, con.id, { name: con.name, caps: [...con.caps, 'configure'] });
+  await by(lead, 'pm_save_project', s.id, { team_role_id: con.id });
+  assert.ok((await caps()).includes('delete') && !(await caps()).includes('space'));
+  await rejects(by(lead, 'pm_save_project', s.id, { visibility: 'private' }), /Move, hide or archive the Space/);
+  await by(lead, 'pm_save_role', s.id, con.id, { name: con.name, caps: con.caps });
+  await by(lead, 'pm_save_project', s.id, { team_role_id: s.team_role_id });
+  await by(admin, 'pm_set_member', s.id, lead, was);
+  await db.query(`delete from pm_roles where project_id = $1 and (key = 'pair2' or name = 'Pair')`, [s.id]);
+  await db.query(`update pm_roles set name = $2 where id = $1`, [mgr.id, mgr.name]);
+});
+
+await test('whoever makes a Space can archive it, whatever the template\'s roles say; unticking a box takes away what came with it', async () => {
+  const cfg = await by(admin, 'pm_export_config', (await space(battery)).id, false);
+  cfg.roles = cfg.roles.map((r) => (r.key === 'admin' ? { ...r, caps: r.caps.filter((c) => !['delete', 'archive', 'space'].includes(c)) } : r));
+  const chief = (await one(`select id from profiles where email = 'lm-ce2@ufl.edu'`)).id;
+  const made = await by(chief, 'pm_save_project', null, { key: 'OWNED', name: 'Owned', visibility: 'team', config: cfg });
+  await by(chief, 'pm_save_project', made.id, { archived: true });
+  await by(chief, 'pm_save_project', made.id, { archived: false });
+  const r = await by(admin, 'pm_save_role', made.id, null, { name: 'All', caps: ['view', 'delete', 'archive', 'configure', 'space'] });
+  assert.deepEqual((await by(admin, 'pm_save_role', made.id, r.id, { name: 'All', caps: ['view', 'archive', 'configure', 'space'] })).caps.sort(), ['configure', 'view']);
+});
+
+await test('a subsystem that moves to another division is led by that division\'s Chief Engineer', async () => {
+  const sub = await one(`select * from org_subsystems where name = 'Cells'`);
+  const s = await space(sub.id);
+  const [oldCe, newCe] = await Promise.all(['lm-ce@ufl.edu', 'lm-ce2@ufl.edu'].map(async (e) => (await one(`select id from profiles where email = $1`, [e])).id));
+  const other = (await one(`select id from org_divisions where name = 'Aerodynamics'`)).id;
+  const leads = async (u) => (await one(`select public.pmx_leads_space($1, $2) as r`, [s.id, u])).r;
+  assert.deepEqual([await leads(oldCe), await leads(newCe)], [true, false]);
+  await db.query(`update org_subsystems set division_id = $2 where id = $1`, [sub.id, other]);
+  assert.deepEqual([await leads(oldCe), await leads(newCe)], [false, true]);
+  const lead = (await one(`select id from profiles where email = 'lm-lead@ufl.edu'`)).id;
+  await by(lead, 'set_person_org', lead, JSON.stringify([{ subsystem_id: sub.id }]));   // the place they had, not a new one
+  // a Chief Engineer who was in that subsystem leads by division, so for them the new division is a new place
+  await db.query(`delete from person_org where user_id = $1`, [oldCe]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [oldCe, sub.division_id, sub.id]);
+  await rejects(by(oldCe, 'set_person_org', oldCe, JSON.stringify([{ subsystem_id: sub.id }])), /add you to Cells/);
+  await db.query(`update org_subsystems set division_id = $2 where id = $1`, [sub.id, sub.division_id]);
+});
+
+await test('importing a set-up can\'t give roles more than the importer has', async () => {
+  const lead = (await one(`select id from profiles where email = 'lm-lead@ufl.edu'`)).id;
+  const s = await one(`select p.* from pm_projects p join org_subsystems o on o.id = p.subsystem_id where o.name = 'Cells' and p.archived_at is null`);
+  const roles = () => all(`select key, name, array(select unnest(caps) order by 1) caps from pm_roles where project_id = $1 order by key`, [s.id]);
+  const before = await roles();
+  const cfg = await by(lead, 'pm_export_config', s.id, false);
+  const evil = structuredClone(cfg);
+  evil.roles.find((r) => r.key === 'contributor').caps = ['view', 'delete', 'space', 'configure', 'members'];
+  evil.roles.push({ id: randomUUID(), key: 'boss', name: 'Boss', caps: ['view', 'edit', 'delete', 'space'], sort: 9 });
+  evil.team_role = evil.roles.find((r) => r.key === 'admin').id;
+  await rejects(by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['roles'] }), /it can do more than yours/);
+  assert.deepEqual(await roles(), before);
+  // the same id twice, to reach the Administrator role under another name
+  const twice = structuredClone(cfg);
+  twice.roles.push({ ...twice.roles.find((r) => r.key === 'admin'), key: 'zzz', name: 'Taken over', caps: ['view'] });
+  await rejects(by(lead, 'pm_apply_config', s.id, { config: twice, parts: ['roles'] }), /can do more than yours|duplicate key/);
+  assert.deepEqual(await roles(), before);
+  // with the workflows, they come along: the Space keeps its own, a new one is cut down
+  const preview = await by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['workflows', 'settings'], dry_run: true });
+  assert.equal(preview.changes.find((c) => c.part === 'roles' && c.name === 'Contributor').action, 'same');
+  await by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['workflows', 'settings'] });
+  const after = await roles();
+  assert.deepEqual(after.filter((r) => r.key !== 'boss'), before);
+  assert.deepEqual(after.find((r) => r.key === 'boss').caps, ['edit', 'view']);
+  assert.equal((await one(`select team_role_id from pm_projects where id = $1`, [s.id])).team_role_id, s.team_role_id);
+  // an Admin's import still changes them
+  await by(admin, 'pm_apply_config', s.id, { config: evil, parts: ['roles'] });
+  assert.ok((await roles()).find((r) => r.key === 'contributor').caps.includes('delete'));
+});
+
+await test('upgrading: a custom role or template that could move a Space without deleting keeps that; other roles stay as they were', async () => {
+  const roles = [{ key: 'admin', caps: ['view', 'members', 'configure', 'delete'] }, { key: 'setup', caps: ['view', 'configure'] }, { key: 'viewer', caps: ['view'] }];
+  const d = await freshDb({ before: async (x, file) => {
+    if (!file.startsWith('098_')) return;
+    await x.query(`insert into pm_projects (key, name) values ('OLD', 'Old')`);
+    for (const r of roles) await x.query(`insert into pm_roles (project_id, key, name, caps) values ((select id from pm_projects where key = 'OLD'), $1, $1, $2)`, [r.key, r.caps]);
+    await x.query(`insert into pm_templates (name, config) values ('Old template', $1), ('No roles', '{"format": 1}')`, [JSON.stringify({ format: 1, roles })]);
+  } });
+  const want = { admin: roles[0].caps, setup: ['view', 'configure', 'space'], viewer: ['view'] };
+  const got = (await d.query(`select key, caps from pm_roles where project_id = (select id from pm_projects where key = 'OLD')`)).rows;
+  assert.deepEqual(Object.fromEntries(got.map((r) => [r.key, r.caps])), want);
+  const tpl = (await d.query(`select config from pm_templates where name = 'Old template'`)).rows[0].config;
+  assert.deepEqual(Object.fromEntries(tpl.roles.map((r) => [r.key, r.caps])), want);
+  assert.deepEqual((await d.query(`select config from pm_templates where name = 'No roles'`)).rows[0].config, { format: 1 });
+});
+
 console.log(`\n${passed} spaces tests passed`);

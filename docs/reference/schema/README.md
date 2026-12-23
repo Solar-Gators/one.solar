@@ -5,14 +5,14 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [Workbench](workbench.md) | 36 | 122 |
+| [Workbench](workbench.md) | 36 | 125 |
 | [Events](events.md) | 21 | 92 |
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 16 | 61 |
 | [Alumni hub](alumni.md) | 8 | 34 |
 | [Sponsors](sponsors.md) | 3 | 23 |
 | [Finances](finances.md) | 7 | 31 |
-| [People, roles and settings](people.md) | 12 | 65 |
+| [People, roles and settings](people.md) | 12 | 66 |
 | [Orders](orders.md) | 13 | 60 |
 | [Shared by every app](shared.md) | 11 | 53 |
 

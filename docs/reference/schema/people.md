@@ -95,7 +95,7 @@ Read: `is_member()`
 - `restore_settings_version(id bigint)` → void · 008:275 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 042:37
 - `set_permission_matrix(matrix jsonb)` → void · 035:182 · needs `roles.edit` · Save the whole grid at once: { "ce": ["request.review", ...], "treasurer": [...] }. All roles change together…
-- `set_person_org(user uuid, items jsonb)` → void · 056:65
+- `set_person_org(user uuid, items jsonb)` → void · 098:395 · needs `people.subsystems` · 056's, with the check on leads
 - `set_role_permissions(role text, permissions text[])` → void · 035:153 · needs `roles.edit` · Permission grid saves: same as 005, now also recorded in the settings history.
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 044:226 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
@@ -105,7 +105,7 @@ Read: `is_member()`
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (22)
+## Helpers, only used inside the database (23)
 
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
@@ -114,10 +114,11 @@ Read: `is_member()`
 - `is_former_member(user uuid)` → bool · 044:32
 - `log_role_change(target uuid, old text[], new text[], via text, note text)` → void · 042:96
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
-- `person_org_fill(user uuid)` → bool · 057:38
+- `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
 - `person_org_fill_all_internal()` → int · 057:62
 - `person_org_match(division text, subsystem text, OUT division_id uuid, OUT subsystem_id uuid)` → record · 057:19
 - `person_org_may_edit(user uuid, division uuid)` → bool · 056:50 · needs `users.manage` / `people.subsystems`
+- `person_org_needs_other(user uuid)` → bool · 098:387
 - `profile_for_name(name text)` → uuid · 048:99
 - `record_permissions_snapshot()` → void · 008:253
 - `require_permission(permission text)` → void · 001:239

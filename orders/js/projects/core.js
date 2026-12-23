@@ -21,6 +21,9 @@ export const CAPS = [
   ['members', 'Members and roles', 'Add people, change their role, and edit roles.'],
 ];
 
+/** What a role's abilities add up to (the database's pmx_role_gives, 098): some come with others and have no tick box. */
+export const roleGives = (caps) => [...caps, ...(caps.includes('delete') ? ['archive', ...(caps.includes('configure') ? ['space'] : [])] : [])];
+
 export const PRIORITIES = [['urgent', 'Urgent', 'red-strong'], ['high', 'High', 'orange'], ['medium', 'Medium', 'blue'], ['low', 'Low', 'gray']];
 export const CATEGORIES = [['todo', 'To do'], ['doing', 'In progress'], ['done', 'Done']];
 export const TONES = ['gray', 'blue', 'green', 'teal', 'amber', 'orange', 'red', 'pink', 'purple', 'navy'];
