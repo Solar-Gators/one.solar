@@ -31,6 +31,7 @@ import { bindKanbanDnd } from '../kanbanDnd.js';
 import { relatedPanel } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { listBar, bindListBar } from '../listBar.js';
+import { isInKind } from '../ledger.js';
 
 const STAGE_KINDS = [
   ['open', 'Working on it'],
@@ -256,13 +257,19 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
   const stats = (shown) => {
     const first = stages[0]?.key;
     const secured = shown.filter((c) => ['received', 'done'].includes(stages.find((s) => s.key === c.stage)?.kind) || /commit/i.test(c.stage));
+    const isIn = (c) => ['received', 'done'].includes(stages.find((s) => s.key === c.stage)?.kind);
+    const gifts = secured.filter((c) => isInKind(c.kind));
+    const cash = secured.filter((c) => !isInKind(c.kind));
+    const sum = (list) => list.reduce((total, c) => total + (Number(c.amount) || 0), 0);
     const n = (label, value, hint) => `<div class="sp-stat" title="${esc(hint)}"><strong>${value}</strong><span>${esc(label)}</span></div>`;
     return `<div class="sp-stats">
       ${n('Targets', shown.filter((c) => stages.find((s) => s.key === c.stage)?.kind !== 'lost').length, 'Sponsors on the board, not counting "not this year"')}
       ${n('Someone on it', shown.filter((c) => c.owner_id).length, 'Cards with a lead')}
       ${n('Contacted', shown.filter((c) => c.contacted_on || c.stage !== first).length, 'Past the first stage, or a date contacted')}
       ${n('Secured', secured.length, 'Committed, received or thanked')}
-      ${n('Raised', fmtMoney(secured.reduce((sum, c) => sum + (Number(c.amount) || 0), 0)), 'Amounts of the secured cards')}
+      ${n('Raised', fmtMoney(sum(cash.filter(isIn))), 'Money received this season. Finances counts the same.')}
+      ${n('Committed', fmtMoney(sum(cash.filter((c) => !isIn(c)))), 'Money promised, not received yet')}
+      ${gifts.length ? n('Donated parts', fmtMoney(sum(gifts)), 'What in-kind gifts and discounts are worth (received or promised). Not money, so not in Raised.') : ''}
     </div>`;
   };
   const byOrder = (a, b) => (view.sort === 'priority' ? (a.priority ?? 9) - (b.priority ?? 9) : 0) || a.position - b.position;

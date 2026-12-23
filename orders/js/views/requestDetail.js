@@ -16,7 +16,7 @@ import { auth } from '../auth.js';
 import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons, personChip } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
-import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
+import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
@@ -481,9 +481,10 @@ function budgetNote(r, config, budget) {
   const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
   const over = after > budget.amount;
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
-  return `<div class="budget-note ${over ? 'is-over' : ''}">
+  const near = !over && budget.amount > 0 && after >= budget.amount * NEAR;
+  return `<div class="budget-note ${over ? 'is-over' : near ? 'is-near' : ''}">
     <strong>${esc(budget.value)} budget:</strong> ${fmtMoney(budget.used)} of ${fmtMoney(budget.amount)} used · ${budget.remaining >= 0 ? `${fmtMoney(budget.remaining)} left` : `already ${fmtMoney(-budget.remaining)} over`}
-    ${r.status === STATUS.SUBMITTED ? `<br>Approving this makes it ${fmtMoney(after)}${over ? ` — <strong>${fmtMoney(after - budget.amount)} over</strong>${blocks ? '. To approve it anyway, add a note below saying why.' : '.'}` : '.'}` : ''}
+    ${r.status === STATUS.SUBMITTED ? `<br>Approving this makes it ${fmtMoney(after)}${over ? ` — <strong>${fmtMoney(after - budget.amount)} over</strong>${blocks ? '. To approve it anyway, add a note below saying why.' : '.'}` : near ? `, <strong>${Math.round((after / budget.amount) * 100)}% of the budget</strong>.` : '.'}` : ''}
   </div>`;
 }
 

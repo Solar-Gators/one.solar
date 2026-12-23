@@ -3,7 +3,7 @@
  * table, funding totals, and reading the old Financials spreadsheet.   node tests/ledger.test.mjs
  */
 import assert from 'node:assert/strict';
-import { ledgerLines, budgetTable, fundingTotals, fundAmounts, readFinancialsSheet, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
+import { isInKind, ledgerLines, budgetTable, fundingTotals, fundAmounts, readFinancialsSheet, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
 import { isSelfApproved, selfApprovedTag } from '../orders/js/ui.js';
 
 let passed = 0;
@@ -166,6 +166,11 @@ test('budget tree (058): sub-categories roll up, allocations compare with the pa
   assert.deepEqual(budgetTable(lines, { Aero: '40' }).rows.map((r) => [r.category, r.depth]), [['Aero', 0], ['Cells', 0], ['bms', 0], ['Electrical', 0]]);
   // a loop is cut instead of looping
   assert.equal(budgetTable([], {}, [], { A: 'B', B: 'A' }).rows.length, 2);
+});
+
+test('donated parts, services and discounts aren\'t money', () => {
+  for (const k of ['In-kind (parts or services)', 'in kind', 'Inkind', 'Discount', 'Donated parts']) assert.equal(isInKind(k), true, k);
+  for (const k of ['Sponsorship', 'Donation', 'Donations', 'Grant', 'University allocation', '', null]) assert.equal(isInKind(k), false, String(k));
 });
 
 test('moving categories: before / after / into, with what is under them; never into itself', () => {

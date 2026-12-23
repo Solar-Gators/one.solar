@@ -16,10 +16,10 @@ import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, renderRichText, 
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
 import { requestFields, fieldOptions } from '../formFields.js';
-import { workflowSettings, hasBudgets } from '../workflow.js';
+import { workflowSettings, hasBudgets, NEAR } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
 import { cellText } from '../sheetImport.js';
-import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, fundAmounts, readFinancialsSheet, moveBudgetRow, budgetSibling, parseBudgetLines } from '../ledger.js';
+import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, fundAmounts, readFinancialsSheet, moveBudgetRow, budgetSibling, parseBudgetLines, isInKind, SPENT } from '../ledger.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { renderSheets } from './financeSheets.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
@@ -28,8 +28,9 @@ const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Fun
 const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['status', 'By status'], ['category', 'By category'], ['cost', 'Highest cost']];
 
 // Kept while moving around the app.
-const view = { tab: 'purchases', season: '', q: '', status: '', category: '', sort: 'newest' };
+const view = { tab: 'purchases', season: '', q: '', status: '', category: '', receipt: '', sort: 'newest' };
 
+const todayLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const money = (n) => (n === null || n === undefined || n === '' ? '' : fmtMoney(Number(n)));
 const toAmount = (v) => {
   const s = String(v ?? '').trim();
@@ -57,8 +58,10 @@ export async function renderFinances(el, ctx) {
     return renderSheets(el.querySelector('#fin-tab'), ctx);
   }
 
-  const budgets = workflowSettings(config).budgets;
-  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors] = await Promise.all([
+  // 097: the budgets in use are this season's; an earlier season shows the ones it ended with (or none, if none were kept)
+  const thisSeason = season === config.season || Number(config.schemaVersion) < 97;
+  const inUse = workflowSettings(config).budgets;
+  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors, filed, last] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -66,7 +69,12 @@ export async function renderFinances(el, ctx) {
     api.attachmentCounts('purchase'),
     api.attachmentCounts('request'),
     sponsorIncome(config, season),
+    thisSeason ? null : api.seasonBudgets(season),
+    thisSeason && canBudget && Number(config.schemaVersion) >= 97 ? api.lastSeasonBudgets(season) : null,
   ]);
+  const budgets = thisSeason ? inUse : { ...inUse, ...(filed || {}), amounts: filed?.amounts || {}, field: inUse.field };
+  const hasAmount = new Set(Object.keys(budgets.amounts || {}).map((k) => k.trim().toLowerCase()));
+  const copyFrom = last && { season: last.season, count: Object.keys(last.budgets.amounts || {}).filter((k) => !hasAmount.has(k.trim().toLowerCase())).length };
   // "+ Add a purchase" saves a blank row right away; one left untouched for an hour was
   // abandoned, so tidy it away instead of showing an empty line forever.
   if (canEdit) {
@@ -88,12 +96,21 @@ export async function renderFinances(el, ctx) {
   for (const f of funds) {
     const mine = sponsors.cards.filter((c) => c.fund_id === f.id);
     f.sponsorCards = mine;
-    f.sponsorIn = sumOf(mine.filter((c) => c.paid));
-    f.sponsorDue = sumOf(mine.filter((c) => !c.paid));
+    // cash only: donated parts are added up on their own (in a source that is itself in-kind, everything is)
+    const counted = mine.filter((c) => isInKind(f.kind) || !c.inKind);
+    f.sponsorIn = sumOf(counted.filter((c) => c.paid));
+    f.sponsorDue = sumOf(counted.filter((c) => !c.paid));
   }
-  sponsors.received = sumOf(sponsors.cards.filter((c) => c.paid && !inSource(c)));
-  sponsors.pledged = sumOf(sponsors.cards.filter((c) => !c.paid && !inSource(c)));
-  const funding = fundingTotals(funds, sponsors.received, sponsors.pledged);
+  const cashCards = sponsors.cards.filter((c) => !c.inKind && !inSource(c));
+  sponsors.received = sumOf(cashCards.filter((c) => c.paid));
+  sponsors.pledged = sumOf(cashCards.filter((c) => !c.paid));
+  const funding = fundingTotals(funds.filter((f) => !isInKind(f.kind)), sponsors.received, sponsors.pledged);
+  const gifts = fundingTotals(funds.filter((f) => isInKind(f.kind)));
+  const inKindFund = new Set(funds.filter((f) => isInKind(f.kind)).map((f) => f.id));
+  const giftCards = sponsors.cards.filter((c) => c.inKind && !inKindFund.has(c.fund_id));
+  funding.inKind = gifts.received + sumOf(giftCards.filter((c) => c.paid));
+  funding.inKindExpected = gifts.expected + sumOf(giftCards);
+  funding.onHand = funding.received - table.total.spent;
   const seasonList = [...new Set([config.season, ...seasons, ...purchases.map((p) => p.season)])].filter(Boolean).sort().reverse();
   const field = budgetFields(config).find((f) => f.key === budgets.field);
   const categories = [...new Set([
@@ -125,7 +142,10 @@ export async function renderFinances(el, ctx) {
       ${table.total.budget
         ? tile('Left', fmtMoney(table.total.left), `${Math.round(((table.total.spent + table.total.pipeline) / table.total.budget) * 100)}% used`, table.total.left < 0)
         : tile('Left', '—', 'Set budgets on the Budget tab')}
-      ${tile('Funds received', fmtMoney(funding.received), funding.expected ? `of ${fmtMoney(funding.expected)} expected` : 'Add sources in Funding')}
+      ${tile('Funds received', fmtMoney(funding.received), [funding.expected ? `of ${fmtMoney(funding.expected)} expected` : 'Add sources in Funding', funding.inKind ? `plus ${fmtMoney(funding.inKind)} in donated parts` : ''].filter(Boolean).join(', '))}
+      ${funding.received
+        ? tile('Cash on hand', fmtMoney(funding.onHand), table.total.pipeline ? `Received minus spent. ${fmtMoney(table.total.pipeline)} more is approved` : 'Received minus spent', funding.onHand < 0)
+        : tile('Cash on hand', '—', 'Enter what was received in Funding')}
     </div>
 
     <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(([k, label]) => `<a href="#/finances" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
@@ -154,10 +174,10 @@ export async function renderFinances(el, ctx) {
   el.querySelector('#fin-import')?.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
-    if (file) importSpreadsheet(file, { config, season, requests, purchases, budgets, canBudget, reloadConfig, rerender }).catch(showError);
+    if (file) importSpreadsheet(file, { config, season, requests, purchases, budgets: inUse, canBudget: canBudget && thisSeason, reloadConfig, rerender }).catch(showError);
   });
 
-  const shared = { ...ctx, canEdit, canBudget, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
+  const shared = { ...ctx, canEdit, canBudget: canBudget && thisSeason, thisSeason, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.tab === 'budget') drawBudget(box, shared);
   else if (view.tab === 'funding') drawFunding(box, shared);
@@ -182,7 +202,7 @@ async function sponsorIncome(config, season) {
   const cards = (await api.listSponsorCards().catch(() => [])).filter((c) => c.season === season);
   // each counted card; ones that count toward a funding source (086) are split out after the sources load
   const counted = cards.filter((c) => paid.has(c.stage) || promised.has(c.stage))
-    .map((c) => ({ id: c.id, name: c.name, amount: c.amount, fund_id: c.fund_id || null, paid: paid.has(c.stage) }));
+    .map((c) => ({ id: c.id, name: c.name, amount: c.amount, fund_id: c.fund_id || null, paid: paid.has(c.stage), inKind: isInKind(c.kind) }));
   return { received: 0, pledged: 0, cards: counted };
 }
 
@@ -191,7 +211,7 @@ const stepChip = (key) => `<span class="step-chip step-${esc(stepOf(key).tone)}"
 // ---- Purchases ---------------------------------------------------------------------------
 
 function drawPurchases(box, s) {
-  const { canEdit, categories, rerender, showError } = s;
+  const { canEdit, categories, budgets, rerender, showError } = s;
   const lines = s.lines;
   const order = STEPS.map((x) => x.key);
 
@@ -201,6 +221,7 @@ function drawPurchases(box, s) {
       (l) =>
         (!view.status || l.status === view.status) &&
         (!view.category || l.category.toLowerCase() === view.category.toLowerCase()) &&
+        (!view.receipt || (view.receipt === 'missing' ? noReceipt(l) : s.fileCount(l) > 0)) &&
         words.every((w) => [l.description, l.number, l.category, l.dept, l.orderNumber, l.notes].join(' ').toLowerCase().includes(w))
     );
     const by = {
@@ -260,6 +281,7 @@ function drawPurchases(box, s) {
       <td class="ledger-notes" data-label="Notes">${canEdit ? input(l, 'notes', l.notes, 'aria-label="Notes"') : esc(l.notes)}</td>
       <td class="ledger-actions" data-label="">
         <button type="button" class="row-files ${files ? 'has-files' : ''}" data-files title="${files ? `${files} file(s)` : 'Attach a receipt or file'}" aria-label="Files">📎${files ? `<span>${files}</span>` : ''}</button>
+        ${canEdit && SPENT.has(l.status) && l.amount > 0 ? '<button type="button" class="icon-btn" data-refund title="Record a refund…" aria-label="Record a refund">↩</button>' : ''}
         ${own && canEdit ? '<button type="button" class="icon-btn" data-delete title="Delete" aria-label="Delete purchase">&times;</button>' : ''}
       </td>
     </tr>`;
@@ -275,7 +297,9 @@ function drawPurchases(box, s) {
     box.querySelector('[data-list-count]').title = 'Total not counting cancelled';
   };
 
-  const filters = [{ key: 'category', label: 'Category', all: 'All categories', options: categories.map((c) => [c, c]) }];
+  const noReceipt = (l) => SPENT.has(l.status) && l.amount > 0 && !s.fileCount(l);
+  const filters = [{ key: 'category', label: 'Category', all: 'All categories', options: categories.map((c) => [c, c]) },
+    { key: 'receipt', label: 'Receipt', all: 'With or without', options: [['missing', 'Missing (bought, no file attached)'], ['has', 'Has a file']] }];
   if (!view.remembered) Object.assign(view, rememberedFilters('finances-purchases', filters), { remembered: true });
   const counts = Object.fromEntries(STEPS.map((x) => [x.key, lines.filter((l) => l.status === x.key).length]));
   box.innerHTML = `
@@ -395,6 +419,23 @@ function drawPurchases(box, s) {
         canEdit: l.kind === 'request' ? auth.can('request.order') || auth.can('request.review') : canEdit,
         onChange: () => {},
       });
+    } else if (btn.hasAttribute('data-refund')) {
+      const done = await pickDialog({ title: `Refund for ${l.number || `"${l.description}"`}`, ok: 'Record it',
+        body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(l.amount.toFixed(2))}"></div>
+            <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayLocal()}"></div>
+            <div class="field span-2"><label for="rf-note">Why</label><input id="rf-note" name="note" maxlength="300" placeholder="e.g. Two cells arrived damaged"></div></div>
+          <p class="hint">Adds a line of its own with a minus amount${l.category ? `, so ${esc(l.category)} gets it back` : ''}. The original purchase stays as it was.</p>`,
+        read: async (f) => {
+          const amount = toAmount(f.elements.amount.value);
+          if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
+          if (Number(amount) > l.amount) throw new Error(`That's more than the ${fmtMoney(l.amount)} it cost.`);
+          await api.savePurchase(null, { season: s.season, description: `Refund: ${l.number ? `${l.number} ` : ''}${l.description}`.slice(0, 200), amount: `-${amount}`, category: l.category,
+            dept: l.dept, order_number: l.orderNumber, purchased_on: f.elements.date.value || todayLocal(), dept_status: 'received', notes: f.elements.note.value.trim() });
+          return `Refund of ${fmtMoney(Number(amount))} recorded.`;
+        } });
+      if (!done) return;
+      setFlash(done);
+      return rerender();
     } else if (btn.hasAttribute('data-delete')) {
       try {
         await api.deletePurchase(l.purchaseId);
@@ -494,7 +535,7 @@ function drawBudget(box, s) {
     const pipe = Math.min(100 - spent, (r.pipeline / r.budget) * 100);
     const used = Math.round(((r.spent + r.pipeline) / r.budget) * 100);
     return `<div class="budget-bar-row"><span class="budget-bar two-part" title="${fmtMoney(r.spent)} spent, ${fmtMoney(r.pipeline)} in the pipeline"><span class="bar-spent" style="width:${spent}%"></span><span class="bar-pipe" style="width:${pipe}%"></span></span>
-      <span class="budget-pct${used > 100 ? ' is-over' : ''}">${used}%</span></div>`;
+      <span class="budget-pct${used > 100 ? ' is-over' : used >= NEAR * 100 ? ' is-near' : ''}">${used}%</span></div>`;
   };
   // B6: what a group's sub-budgets leave over, in one short line (the full figures on hover)
   const allocation = (r) => {
@@ -562,12 +603,17 @@ function drawBudget(box, s) {
   closeGroups(0);
   if (canBudget && budgetAdding === '') body.push(addRow('', 0));
 
+  const copy = canBudget && s.copyFrom?.count ? s.copyFrom : null;
+  const blank = !Object.keys(budgets.amounts || {}).length;
   box.innerHTML = `
+    ${s.thisSeason ? '' : `<p class="hint">${s.filed ? `${esc(s.season)}'s budgets, as they were when that season ended.` : `No budgets were kept for ${esc(s.season)}. From now on they're kept when a new season starts.`}</p>`}
+    ${copy && blank ? `<div class="alert alert-info">${esc(s.season)} has no budget amounts yet. <button type="button" class="btn btn-sm btn-primary" data-copy-last>Copy ${esc(copy.season)}'s amounts</button></div>` : ''}
     ${canBudget ? `<div class="card-actions budget-tools">
         <button type="button" class="btn btn-sm btn-primary" data-add-top>+ Add a category</button>
         ${tree ? `<button type="button" class="btn btn-sm" data-add-several>Add several…</button>
         <button type="button" class="btn btn-sm" data-move-money ${named.some((r) => r.budget) ? '' : 'disabled title="Set a budget first"'}>Move money…</button>
         <button type="button" class="btn btn-sm btn-ghost" data-from-org title="Adds each CE division as a category, with its subsystems under it (Admin → CE divisions & subsystems). Nothing that's already there changes.">Start from divisions &amp; subsystems</button>` : ''}
+        ${copy && !blank ? `<button type="button" class="btn btn-sm btn-ghost" data-copy-last title="Only fills in categories without an amount. Nothing you've set changes.">Copy ${copy.count} more from ${esc(copy.season)}</button>` : ''}
         ${table.rows.some((r) => r.children) ? `<span class="budget-fold-all"><button type="button" class="link-btn" data-fold="all">Fold all</button> · <button type="button" class="link-btn" data-fold="none">Unfold all</button></span>` : ''}
       </div>` : ''}
     <div class="table-wrap">
@@ -772,6 +818,16 @@ function drawBudget(box, s) {
     if (t.closest('[data-add-done]')) return ((budgetAdding = null), rerender());
     if (t.closest('[data-add-several]')) return addSeveral();
     if (t.closest('[data-move-money]')) return moveMoney();
+    if (t.closest('[data-copy-last]')) {
+      try {
+        const filled = await api.copySeasonBudgets(copy.season);
+        setFlash(`Filled in ${filled} budget${filled === 1 ? '' : 's'} from ${copy.season}. Change any that are different this season.`);
+        await reloadConfig();
+        return await rerender();
+      } catch (err) {
+        return showError(err);
+      }
+    }
     const more = t.closest('[data-row-menu]');
     if (more) {
       const name = more.dataset.rowMenu;
@@ -898,7 +954,7 @@ function drawFunding(box, s) {
   const outstanding = (e, r) => (e > r ? fmtMoney(e - r) : '<span class="muted">—</span>');
   // sponsor cards counting toward this source (086), e.g. "Includes Ford: $2,500 committed"
   const cardsLine = (f) => (f.sponsorCards?.length ? `<div class="fund-cards muted small">Includes ${f.sponsorCards.map((c) =>
-    `<a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>: ${fmtMoney(Number(c.amount) || 0)} ${c.paid ? 'received' : 'committed'}`).join(', ')}</div>` : '');
+    `<a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>: ${fmtMoney(Number(c.amount) || 0)} ${c.paid ? 'received' : 'committed'}${c.inKind ? ' in donated parts' : ''}`).join(', ')}</div>` : '');
   const sourceRow = (f) => `<tr data-fund-row="${esc(f.id)}">
       <td class="cell-primary" data-label="">${cell(f, 'name', 'aria-label="Source" maxlength="120"')}${cardsLine(f)}</td>
       <td data-label="Type">${cell(f, 'kind', 'list="fund-kinds" aria-label="Type" placeholder="Type"')}</td>
@@ -970,7 +1026,8 @@ function drawFunding(box, s) {
           ${newRow}
         </tbody>
         <tfoot><tr><td><strong>Total</strong></td><td></td><td class="num"><strong>${fmtMoney(funding.expected)}</strong></td><td class="num"><strong>${fmtMoney(funding.received)}</strong></td>
-          <td class="num"><strong>${funding.expected > funding.received ? fmtMoney(funding.expected - funding.received) : '—'}</strong></td><td colspan="${cols - 5}"></td></tr></tfoot>
+          <td class="num"><strong>${funding.expected > funding.received ? fmtMoney(funding.expected - funding.received) : '—'}</strong></td><td colspan="${cols - 5}"></td></tr>
+          ${funding.inKindExpected ? `<tr class="subtotal"><td colspan="2">Donated parts, services and discounts <span class="muted small">(not money, so not in the total)</span></td><td class="num">${fmtMoney(funding.inKindExpected)}</td><td class="num">${fmtMoney(funding.inKind)}</td><td colspan="${cols - 4}"></td></tr>` : ''}</tfoot>
       </table>
     </div>
     <datalist id="fund-kinds">${FUND_KINDS.map((k) => `<option value="${esc(k)}">`).join('')}</datalist>`;
@@ -1064,19 +1121,28 @@ async function download({ season, lines, table, funds, funding, sponsors, season
     { header: 'Status', key: 'status', width: 16 }, { header: 'Item Description', key: 'description', width: 48 },
     { header: 'Cost', key: 'amount', width: 12 }, { header: 'M/E', key: 'dept', width: 6 }, { header: 'Category', key: 'category', width: 18 },
     { header: 'Order #', key: 'order', width: 12 }, { header: 'Request', key: 'number', width: 10 }, { header: 'Date', key: 'date', width: 12 },
-    { header: 'Notes', key: 'notes', width: 48 },
+    { header: 'Notes', key: 'notes', width: 48 }, { header: 'Vendor', key: 'vendor', width: 22 }, { header: 'Requested by', key: 'requester', width: 22 },
   ];
-  for (const l of [...lines].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
-    const row = ws.addRow({
+  const byDate = [...lines].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const cancelled = byDate.filter((l) => l.status === 'cancelled');
+  const wsC = cancelled.length ? wb.addWorksheet('Cancelled') : null;   // kept apart, so adding up Purchases is right
+  if (wsC) wsC.columns = ws.columns.map(({ header, key, width }) => ({ header, key, width }));
+  for (const l of byDate) {
+    const row = (l.status === 'cancelled' ? wsC : ws).addRow({
+      vendor: (l.request?.vendors || []).join(', '), requester: l.request?.requester || '',
       status: stepOf(l.status).label, description: l.description, amount: l.amount, dept: l.dept, category: l.category,
       order: l.orderNumber, number: l.number || '', date: l.date ? new Date(`${l.date}T00:00:00Z`) : null, notes: l.notes,
     });
     row.getCell('status').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: FILLS[stepOf(l.status).tone] } };
   }
-  ws.getColumn('amount').numFmt = money;
-  ws.getColumn('date').numFmt = 'mm/dd/yyyy';
-  ws.autoFilter = { from: 'A1', to: 'I1' };
-  head(ws);
+  for (const w of [ws, wsC].filter(Boolean)) {
+    w.getColumn('amount').numFmt = money;
+    w.getColumn('date').numFmt = 'mm/dd/yyyy';
+    w.autoFilter = { from: 'A1', to: `K${w.rowCount}` };
+    head(w);
+  }
+  const last = ws.rowCount;
+  if (last > 1) ws.addRow({ status: 'Total', amount: { formula: `SUM(C2:C${last})`, result: byDate.filter((l) => l.status !== 'cancelled').reduce((t, l) => t + (l.amount || 0), 0) } }).font = { bold: true };
 
   const wsB = wb.addWorksheet('Budget');
   wsB.columns = [{ header: 'Category', key: 'c', width: 22 }, { header: 'Budget', key: 'b', width: 14 }, { header: 'Spent', key: 's', width: 14 },
@@ -1097,7 +1163,8 @@ async function download({ season, lines, table, funds, funding, sponsors, season
   if (sponsors.received || sponsors.pledged) {
     wsF.addRow({ n: 'Sponsors board', k: 'Sponsorship', e: sponsors.received + sponsors.pledged, r: sponsors.received, x: sponsors.pledged ? `${fmtMoney(sponsors.pledged)} committed, not received yet` : '' });
   }
-  wsF.addRow({ n: 'Total', e: funding.expected, r: funding.received }).font = { bold: true };
+  wsF.addRow({ n: 'Total (money)', e: funding.expected, r: funding.received }).font = { bold: true };
+  if (funding.inKindExpected) wsF.addRow({ n: 'Donated parts, services, discounts', e: funding.inKindExpected, r: funding.inKind, x: 'Not money, so not in the total' });
   ['e', 'r'].forEach((k) => (wsF.getColumn(k).numFmt = money));
   head(wsF);
   if (seasonInfo.notes) {
