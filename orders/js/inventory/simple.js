@@ -109,6 +109,15 @@ export function matchLine(line, items) {
   return same.length === 1 ? same[0].id : null;
 }
 
+/**
+ * How many of an item one ordered unit holds (a pack of 100 screws → 100): what the line is already linked with, else the
+ * pack size saved with that supplier part number, else 1.
+ */
+export function unitsPer(line, itemId) {
+  const n = Number(line.link?.item_id === itemId ? line.link.units_per : line.suggest?.find((s) => s.item_id === itemId)?.pack_qty);
+  return n > 0 ? n : 1;
+}
+
 /** The lot for something with an expiry date: named by the day it came in (nobody has to find a lot number). */
 export const datedLot = (today, expires) => ({ lot_code: `In ${today}${expires ? `, exp ${expires}` : ''}`, expires_on: expires || '' });
 

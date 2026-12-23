@@ -8,7 +8,7 @@
 import { esc } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
-import { matchLine, soundsLikeChemical, guessUnit, plainQty, datedLot, putInto } from '../../inventory/simple.js';
+import { matchLine, unitsPer, soundsLikeChemical, guessUnit, plainQty, datedLot, putInto } from '../../inventory/simple.js';
 import { can, loadBase, invalidate, formDialog, newOpId } from './kit.js';
 import { placeField, bindPlace } from './place.js';
 import { confetti } from '../../confetti.js';
@@ -56,7 +56,11 @@ export async function arriveDialog(request) {
     li.classList.toggle('is-off', !here);
     li.querySelector('[data-new]').hidden = as !== 'new';
     const home = homeOf(as);
-    li.querySelector('[data-home]').textContent = home ? `Goes in ${b.locById.get(home)?.name || b.locById.get(home)?.code}` : '';
+    const l = lines.find((x) => x.line_id === li.dataset.line);
+    const per = item ? unitsPer(l, as) : 1;
+    li.querySelector('[data-home]').textContent = [
+      per !== 1 ? `Packs of ${fmtNum(per)}: adds ${plainQty(Number(li.querySelector('[data-qty]').value) * per, item.unit)}.` : '',
+      home ? `Goes in ${b.locById.get(home)?.name || b.locById.get(home)?.code}` : ''].filter(Boolean).join(' ');
     li.querySelector('[data-exp]').hidden = !(as === 'new' ? li.querySelector('[data-chem]').checked : item?.track_lots);
   };
 
@@ -109,7 +113,7 @@ export async function arriveDialog(request) {
             }));
             made.set(l.line_id, itemId);
           }
-          if (as !== 'skip' && l.link?.item_id !== itemId) await inv.linkOrderLine(l.line_id, itemId, 1);
+          if (as !== 'skip' && l.link?.item_id !== itemId) await inv.linkOrderLine(l.line_id, itemId, unitsPer(l, itemId));
           const r = await inv.receiveOrder(ops.get(l.line_id), {
             line_id: l.line_id, qty, destination: as === 'skip' ? 'non_inventory' : 'stock', location_id: as === 'skip' ? null : place,
             ...(as !== 'skip' && lots ? { lot: datedLot(today(), expires) } : {}),

@@ -53,7 +53,7 @@ pages, so history, undo and permissions work the same ([`simple.js`](../orders/j
   recorded as a correction, a different place as a move. Removing an item archives it, so its history stays.
 - **Low** means at the item's "reorder at" level (tap the Good / Low label to set it, with "Manage inventory"), or running
   out within 21 days at the rate it was used over the last 90 (needs at least 3 uses over 2 weeks).
-- **Mark as received** (here, and on every ordered request in Orders: Home, Requests, Queue and its own page) puts the whole order into inventory and marks it Received.
+- **Mark as received** (here, and on every ordered request in Orders: Home, Requests, Queue and its own page) puts the whole order into inventory and marks it Received. Something sold in packs is counted by the pack size saved with its supplier part number (2 packs of 100 add 200), and the window says so.
   A line matches an item by its link, the same part number, or exactly the same name; anything else becomes a new item, or
   "Don't keep track of this". If someone without "Receive & move stock" marks an order arrived in Orders, it shows here for
   two weeks as "Arrived, but not in inventory yet".
