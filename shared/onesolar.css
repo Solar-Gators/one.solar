@@ -183,6 +183,7 @@ input, select, textarea {
 }
 input, select { min-height: var(--h-control); line-height: 20px; }
 input[type="checkbox"], input[type="radio"] { min-height: 0; padding: 0; }
+input:where([type="checkbox"], [type="radio"]) { width: auto; }   /* (any size an app gives them still wins) */
 td input, td select { min-height: 0; }   /* inside table rows, each app's own compact sizes */
 textarea { resize: vertical; padding: 6px 10px; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px var(--focus); }
@@ -686,6 +687,7 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
 .os-create-pop a:hover, .os-create-pop button:hover, .os-create-pop :focus-visible { background: var(--side-active); outline: none; }
 .os-create-where { font-size: 12px; color: var(--muted); font-weight: 400; }
 .os-create-sep { height: 1px; background: var(--border-soft); margin: 6px 4px; }
+.os-find { display: none; place-items: center; width: 38px; height: 38px; border: 0; background: none; color: var(--text); cursor: pointer; }
 .os-bell { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--side-row); }
 .os-bell:hover { border-color: var(--control-border); color: var(--navy); }
 .os-bell .os-count { position: absolute; top: -6px; right: -7px; }
@@ -697,7 +699,7 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
   body.os-framed { padding-left: 0; }
   .os-side { transform: translateX(-100%); transition: transform .18s ease-out; box-shadow: none; }
   body.os-side-open .os-side { transform: none; box-shadow: var(--shadow-pop); }
-  .os-menu { display: inline-grid; }
+  .os-menu, .os-find { display: inline-grid; }
   body.os-framed .topbar .brand-logo { display: block !important; height: 26px; }
   body.os-framed .topbar .brand-app { display: none; }
   body.os-framed .topbar .brand { pointer-events: auto; }
@@ -719,6 +721,7 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
   .os-tabs .os-tab-create span { display: none; }
   .os-tabs .os-count { position: absolute; top: 6px; left: calc(50% + 6px); }
   .os-menu, body.os-framed .topbar .os-bell { display: none; }
+  body.os-framed .os-tools { order: 9; margin-left: auto; }   /* search, at the right edge */
   .os-create-pop { position: fixed; top: auto; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 8px); left: 12px; right: 12px; width: auto; }
   body.os-framed .topbar .os-create-btn { display: none; }
 }
@@ -1129,6 +1132,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-prow-code { flex: none; width: 76px; font: 500 12px var(--font-mono, ui-monospace, monospace); color: var(--muted); }
 .os-prow-title { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-prow-meta { flex: none; max-width: 160px; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-prow-when.overdue { color: var(--red); }
 .os-prow-when { flex: none; min-width: 70px; text-align: right; color: var(--text-2, var(--muted)); font-size: 12px; }
 .os-pnote { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px; border: 1px solid var(--border);
   border-radius: var(--r-lg, 8px); background: var(--surface); }

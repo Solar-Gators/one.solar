@@ -92,8 +92,9 @@ deletes: the Space's lead, a Subsystem Lead in its subsystem, and a Chief Engine
 Divisions & people) see Archive / Restore on its items. Deleting for good still needs *Archive and delete items*.
 
 **Mentions everywhere (093).** Typing `@` in any Workbench text box (a comment, the comment asked for when moving
-an item, the description, *Done means*, a long-text field, the new-item form) opens the people picker; the person
-goes in as `@First Last`. The database finds the names when the text is saved (`pmx_mentioned`, triggers on
+an item, the description, *Done means*, a long-text field, the new-item form) opens a short list of people that
+narrows as you keep typing the name (↑ ↓, then Enter or Tab; Esc leaves the text alone); the person goes in as
+`@First Last`. The database finds the names when the text is saved (`pmx_mentioned`, triggers on
 `pm_items` and `pm_comments`) and tells only the people newly mentioned, who can see the item, as *mentioned*
 (Inbox, and email if they get those). Saving the same text again tells nobody; `@Ana Li` isn't also `@Ana`.
 

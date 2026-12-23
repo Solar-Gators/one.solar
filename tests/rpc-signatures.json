@@ -694,6 +694,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "inventory_finish_order": {
+  "args": "p_request uuid",
+  "returns": "text",
+  "anon": false
+ },
  "inventory_import": {
   "args": "p_op uuid, p jsonb",
   "returns": "jsonb",

@@ -1061,7 +1061,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   el.querySelector('#undo-received')?.addEventListener('click', (e) => {
     const auto = r.items.filter((i) => i.arrived_with_request).length;
     if (!confirm(`Undo received for ${r.request_number}? It goes back to Ordered (Awaiting delivery).${
-      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}`)) return;
+      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}`)) return;
     let n = 0;
     run(e.target.closest('section'), async () => (n = await api.undoReceived(r.id)),
       () => `${r.request_number} is back to Ordered.${n ? ` ${n} item${n === 1 ? '' : 's'} back to not arrived; the ones you ticked off are still ticked.` : ''}`);

@@ -65,7 +65,14 @@ export async function renderHelp(el, { config }) {
   const own = String(config.appearance?.helpText || '').trim();
   el.innerHTML = `
     <div class="page-header"><div><h1>Help</h1></div></div>
-    ${auth.isGuest ? '' : `<section class="card help-page first-week" id="first-week">
+    ${auth.isGuest ? `<section class="card help-page" id="help-waiting">
+      <h2>Waiting to be let in</h2>
+      <p>one.solar is where the Solar Gators order parts, plan work, run events and keep track of the team. It opens once someone on the team accepts your account.</p>
+      <ol><li><strong>Confirm your email.</strong> Click the link in the message one.solar sent you.</li>
+        <li><strong>Tell a Chief Engineer or an Admin that you signed up.</strong> They accept you from their home page. Your subsystem lead can pass it on.</li>
+        <li><strong>Come back here and reload.</strong> The apps show up on the left, and this page lists what to do in your first week.</li></ol>
+      <p class="muted small">Not on the team yet? Come to a meeting first and say hello; whoever runs it can point you to the right person.</p>
+    </section>` : `<section class="card help-page first-week" id="first-week">
       <h2>Your first week</h2>
       ${firstWeekHTML(auth.user?.roles || [])}
       <p class="muted small">Something not working? Use <strong>Report a problem</strong> in your account menu.</p>

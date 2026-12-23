@@ -8,7 +8,7 @@
 import { esc } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
 import { pm } from '../../projects/api.js';
-import { loadBase, loadConfig, createItemDialog, itemHref, projectHref, can, formDialog } from './kit.js';
+import { loadBase, loadConfig, createItemDialog, itemHref, projectHref, can, formDialog, toast } from './kit.js';
 import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
 
 
@@ -105,7 +105,7 @@ export async function newItem() {
   let project = key ? b.projectByKey.get(key.toUpperCase()) : null;
   if (!project || !can(b, project.id, 'create')) {
     const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
-    if (!mine.length) return;
+    if (!mine.length) return void toast('You can\'t add items to any Space yet. Ask a lead or an Admin to add you to one.', 'bad');
     if (mine.length === 1) project = mine[0];
     else {
       const id = await openCommandBar({ mode: 'project', title: 'New item in which space?' });

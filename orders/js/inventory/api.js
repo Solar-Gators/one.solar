@@ -158,6 +158,8 @@ export const inv = {
   adjust: async (op, p) => unwrap(await supabase.rpc('inventory_adjust', { p_op: op, p })),
   quarantine: async (op, p) => unwrap(await supabase.rpc('inventory_quarantine', { p_op: op, p })),
   reverse: async (op, target, reason) => unwrap(await supabase.rpc('inventory_reverse', { p_op: op, p_target: target, p_reason: reason })),
+  /** 096: everything on this order is in Inventory already; mark the order itself Received. */
+  finishOrder: async (requestId) => unwrap(await supabase.rpc('inventory_finish_order', { p_request: requestId })),
   receiveOrder: async (op, p) => unwrap(await supabase.rpc('inventory_receive_order', { p_op: op, p })),
   linkOrderLine: async (lineId, itemId, unitsPer) =>
     unwrap(await supabase.rpc('inventory_link_order_line', { p_line: lineId, p_item: itemId, p_units_per: unitsPer })),

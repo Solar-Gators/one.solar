@@ -26,6 +26,41 @@ export function quickAdd(b, ctx = {}, { placeholder = '+ Add an item', label = '
     <button type="button" class="btn btn-sm btn-ghost pm-qa-more" data-qa-more title="The full form (Shift+Enter)">More…</button></form>`;
 }
 
+/**
+ * After an item is added the page redraws, and the box typed in is replaced. Put the cursor (and anything typed since)
+ * in the same box on the new page, so the next title can be typed straight away.
+ */
+async function keepTyping(form, redraw) {
+  const under = form.closest('.pm-add-under-row') ? JSON.parse(form.dataset.qa || '{}').parent_id : '';
+  const old = form.querySelector('input[type=text]');
+  let typed = '';
+  const move = () => {
+    if (old.isConnected) return void (typed = old.value);
+    const away = document.activeElement && document.activeElement !== document.body;
+    if (away) return;   // they've gone on to something else
+    let next = [...document.querySelectorAll('.pm-qa')].find((f) => f.dataset.qa === form.dataset.qa);
+    if (!next && under) {
+      document.querySelector(`[data-add-under="${CSS.escape(under)}"]`)?.click();   // the line under that row, opened again
+      next = [...document.querySelectorAll('.pm-qa')].find((f) => f.dataset.qa === form.dataset.qa);
+    }
+    const input = next?.querySelector('input[type=text]');
+    if (!input) return;
+    if (typed && !input.value) input.value = typed;
+    input.focus();
+  };
+  const watch = new MutationObserver(move);
+  watch.observe(document.body, { childList: true, subtree: true });
+  const keep = () => (typed = old.value);
+  old.addEventListener('input', keep);
+  try {
+    await redraw();
+  } finally {
+    watch.disconnect();
+    old.removeEventListener('input', keep);
+    move();
+  }
+}
+
 const bound = new WeakSet();
 /** Make every quick-add line in `root` work. done(item): after one is added (redraw). */
 export function bindQuickAdd(root, { b, done }) {
@@ -72,17 +107,22 @@ export function bindQuickAdd(root, { b, done }) {
           toast(friendly(err, made), 'bad');
         }
       } });
-      done(made);
+      input.disabled = false;
+      input.focus();
+      await keepTyping(form, () => done(made));
     } catch (err) {
       // a required field this kind of item needs: the full form, with what was typed
       if (err.needs?.length) {
         const made = await createItemDialog(b, cfg, { ...given, title });
         if (made) (input.value = '', done(made));
-      } else toast(friendly(err), 'bad');
+      } else {
+        toast(friendly(err), 'bad');
+        input.disabled = false;
+        input.focus();
+      }
     } finally {
       input.disabled = false;
       form.classList.remove('is-saving');
-      if (input.isConnected) input.focus();
     }
   };
   root.addEventListener('submit', (e) => {
