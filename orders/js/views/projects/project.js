@@ -101,12 +101,13 @@ export async function renderAcross(el, ctx) {
 
 /** A project's front page: how it's doing (three ways, each explained), what's coming, who's in it, what just happened. */
 async function summary(el, { b, project, cfg, rerender }) {
-  const [rollup, upcoming, events, docs, alumniCard, spend, late] = await Promise.all([
+  const [rollup, upcoming, events, docs, alumniCard, spend, late, whole] = await Promise.all([
     pm.rollup(), pm.search({ project: project.id, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, { any: [{ f: 'milestone' }, { f: 'due', op: 'within', v: 14 }, { f: 'overdue' }] }] }, sort: 'due', limit: 12 }),
     pm.events({ projectIds: [project.id], limit: 15 }), pm.resources(project.id).catch(() => []),
     project.archived_at ? '' : alumniShareCard({ projectId: project.id, mayEdit: can(b, project.id, 'edit'), what: 'this space', heading: 'h2', compact: true }),
     pm.projectSpend(project.id).catch(() => null),   // 060
     pm.orderWarnings(project.id).catch(() => []),   // 061
+    project.subsystem_id ? pm.subsystemSpend(project.id).catch(() => null) : null,   // 097
   ]);
   const [week, tops] = await Promise.all([weekNumbers(project), topProgress(project, cfg)]);
   const keyOf = new Map((await pm.itemsByIds([...new Set(events.map((e) => e.item_id).filter(Boolean))])).map((i) => [i.id, i.key]));
@@ -144,7 +145,7 @@ async function summary(el, { b, project, cfg, rerender }) {
       <ul class="pm-mini">${cfg.members.map((m) => `<li>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))} <span class="muted">${esc(roleName(m))}</span></li>`).join('')}</ul>
       ${can(b, project.id, 'members') ? `<p><a href="${projectHref(project.key, 'settings/people')}">Add people or change roles</a></p>` : ''}
     </section>
-    ${spendCard(b, project, spend, late)}
+    ${spendCard(b, project, spend, late, whole)}
     ${alumniCard}
     <section class="card pm-wide"><h2>Latest</h2>
       ${events.length ? `<ul class="pm-activity">${events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(e.summary)}${keyOf.get(e.item_id) && !e.summary.includes(keyOf.get(e.item_id)) ? ` <a href="${itemHref(keyOf.get(e.item_id))}">${esc(keyOf.get(e.item_id))}</a>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nothing has happened yet.</p>'}
@@ -179,7 +180,7 @@ async function summary(el, { b, project, cfg, rerender }) {
  * added up: spent (ordered or received), committed (approved, not ordered yet) and waiting (submitted), next to
  * the project's own budget.
  */
-function spendCard(b, project, spend, late = []) {
+function spendCard(b, project, spend, late = [], whole = null) {
   if (!spend) return '';
   const sum = (sts) => spend.filter((r) => sts.includes(r.status)).reduce((s, r) => s + (Number(r.total) || 0), 0);
   const spent = sum(['Ordered', 'Received']);
@@ -188,13 +189,16 @@ function spendCard(b, project, spend, late = []) {
   const budget = project.settings?.budget ?? null;
   const left = budget === null ? null : budget - spent - committed;
   const mayEdit = can(b, project.id, 'configure');
-  if (!spend.length && budget === null && !mayEdit && !late.length) return '';
-  if (!spend.length && budget === null && !late.length) {
+  const all = whole?.count
+    ? `<p><strong>All of ${esc(whole.name)}'s orders in ${esc(whole.season)}:</strong> ${esc(fmtMoney(whole.spent))} spent · ${esc(fmtMoney(whole.committed))} committed · ${esc(fmtMoney(whole.waiting))} waiting for approval <span class="muted small">(${whole.count} request${whole.count === 1 ? '' : 's'}, linked to an item here or not)</span></p>` : '';
+  if (!spend.length && budget === null && !mayEdit && !late.length && !all) return '';
+  if (!spend.length && budget === null && !late.length && !all) {
     return `<section class="card pm-oneline"><h2>Orders &amp; budget</h2><span class="muted small">No Orders requests linked and no budget set.</span>
       <button type="button" class="btn btn-sm btn-ghost" data-project-budget>Set budget…</button></section>`;
   }
   return `<section class="card"><h2>Orders &amp; budget</h2>
     ${late.length ? `<div class="alert alert-warning"><strong>Not ordered in time:</strong><ul class="pm-mini">${late.map((w) => `<li><a href="${itemHref(w.key)}">${esc(w.key)}</a> ${esc(w.title)} ${w.start < todayISO() ? 'started' : 'starts'} ${esc(fmtDate(w.start))}; <a href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(w.number)}`))}">${esc(w.number)}</a> is ${esc(w.status)}.</li>`).join('')}</ul></div>` : ''}
+    ${all}${all ? '<p class="muted small">Linked to items in this space:</p>' : ''}
     <div class="pm-nums"><span><strong>${esc(fmtMoney(spent))}</strong> spent</span><span><strong>${esc(fmtMoney(committed))}</strong> committed</span><span><strong>${esc(fmtMoney(waiting))}</strong> waiting for approval</span></div>
     <p>${budget === null ? '<span class="muted">No space budget set.</span>'
       : `Budget <strong>${esc(fmtMoney(budget))}</strong> · <span class="${left < 0 ? 'is-late' : ''}">${left < 0 ? `${esc(fmtMoney(-left))} over` : `${esc(fmtMoney(left))} left`}</span>`}

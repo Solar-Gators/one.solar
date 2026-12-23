@@ -111,6 +111,9 @@ export function waitingOnMe(request) {
 /** A request's answer to a field: built-in at the top level, custom in `data`. */
 const answer = (r, key) => String(r?.[key] ?? r?.data?.[key] ?? '').trim();
 
+/** How much of a budget can be used before it's worth a warning. */
+export const NEAR = 0.8;
+
 /**
  * Budget use for the current season: one row per budgeted value,
  * { value, amount, used, pending, remaining, over }. `used` counts Approved,
@@ -137,7 +140,7 @@ export function budgetSummary(config, requests, purchases = []) {
       );
       const used = sum(mine.filter((r) => spent.includes(r.status))) + own.reduce((s, p) => s + (Number(p.amount) || 0), 0);
       const pending = sum(mine.filter((r) => r.status === STATUS.SUBMITTED));
-      return { value, amount: Number(amount), used, pending, remaining: Number(amount) - used, over: used > Number(amount) };
+      return { value, amount: Number(amount), used, pending, remaining: Number(amount) - used, over: used > Number(amount), near: used <= Number(amount) && used >= Number(amount) * NEAR };
     });
 }
 
@@ -171,6 +174,7 @@ function below(tree, name) {
 export function budgetFor(config, request, summary) {
   const { field } = workflowSettings(config).budgets;
   if (!field) return null;
+  if (request.season && config.season && request.season !== config.season) return null;   // 097: these are this season's budgets
   const tree = budgetParents(config);
   const chain = [];
   for (let v = answer(request, field).trim().toLowerCase(), n = 0; v && n < 50 && !chain.includes(v); v = tree[v], n++) chain.push(v);

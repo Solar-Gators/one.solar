@@ -839,6 +839,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
         <li>Move ${esc(general.season)}'s requests into the <strong>Archive</strong>, where they're searchable with their full history.</li>
         <li>Keep anything still waiting on approval, ordering, or delivery in the <strong>Approvals</strong> and <strong>Treasurer</strong> queues, labeled ${esc(general.season)}, until it's finished.</li>
         <li>Open <strong>Finances</strong> and the <strong>Sponsors</strong> board on ${esc(nextSeason)}. Earlier seasons stay one click away in their season pickers, and <strong>Ask again</strong> on the board brings back past sponsors.</li>
+        <li>File ${esc(general.season)}'s <strong>budgets</strong> away and start ${esc(nextSeason)} with the same categories and no amounts. On <strong>Finances → Budget</strong>, the Treasurer can copy ${esc(general.season)}'s amounts.</li>
       </ul>
       <p class="muted small">Solar Evals goes by semester, so it isn't affected.</p>
       <p class="muted small">Also remember: give next year's Chief Engineer and Treasurer their roles in <a href="#/admin/users">Users</a>, and add them to the Supabase project and GitHub repo.</p>

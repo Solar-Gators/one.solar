@@ -54,6 +54,9 @@ export async function renderTreasurer(el, { config, rerender }) {
           .map((b) => `<strong>${esc(b.value)}</strong> by ${fmtMoney(-b.remaining)}`)
           .join(', ')}. <a href="#/finances">See budgets in Finances</a></div>`
       : ''}
+    ${budgets.some((b) => b.near)
+      ? `<p class="hint">Nearly used up: ${budgets.filter((b) => b.near).map((b) => `<strong>${esc(b.value)}</strong> ${Math.round((b.used / b.amount) * 100)}%, ${fmtMoney(b.remaining)} left`).join(' · ')}</p>`
+      : ''}
 
     <h2 class="section-title">To order</h2>
     ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}

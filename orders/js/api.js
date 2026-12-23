@@ -247,6 +247,20 @@ export const api = {
     unwrap(await supabase.rpc('delete_request', { p_id: id }));
   },
 
+  /** 097: an earlier season's budgets as they were ({ amounts, parents, order }), or null if none were kept. */
+  async seasonBudgets(season) {
+    const { data, error } = await supabase.from('season_budgets').select('budgets').eq('season', season).maybeSingle();
+    return error ? null : data?.budgets || null;
+  },
+  /** 097: the latest season before this one with budgets kept: { season, budgets } or null. */
+  async lastSeasonBudgets(before) {
+    const { data, error } = await supabase.from('season_budgets').select('season, budgets').lt('season', before).order('season', { ascending: false }).limit(1);
+    return error ? null : data?.[0] || null;
+  },
+  /** 097: fill in the amounts this season doesn't have yet from an earlier one's. Returns how many. */
+  async copySeasonBudgets(from) {
+    return unwrap(await supabase.rpc('copy_season_budgets', { p_from: from }));
+  },
   /** Treasurer: budgets { field, amounts: { option: dollars }, block }. */
   async setBudgets(budgets) {
     unwrap(await supabase.rpc('set_budgets', { p_budgets: budgets }));

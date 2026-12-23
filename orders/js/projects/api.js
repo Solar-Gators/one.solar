@@ -127,6 +127,8 @@ export const pm = {
   },
   rollup: () => call('pm_rollup'),
   /** 060: the Orders requests linked to this project's items, with totals. */
+  /** 097: everything the Space's subsystem ordered this season (null: the Space isn't a subsystem's). */
+  subsystemSpend: (projectId) => call('pm_subsystem_spend', { p_project: projectId }),
   projectSpend: (projectId) => call('pm_project_spend', { p_project: projectId }),
   // other one.solar apps: linked records are described through the link registry (../related.js, 068)
   inventoryByIds: async (ids) => {

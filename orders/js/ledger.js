@@ -238,6 +238,12 @@ export function budgetTable(lines, amounts = {}, order = [], parents = {}) {
 
 const round = (n) => Math.round(n * 100) / 100;
 
+/**
+ * Parts, services and discounts a sponsor or donor gives instead of money. They're worth something, but can't pay for
+ * an order, so Finances and Sponsors keep them apart from cash. By the type: "In-kind (parts or services)", "Discount"…
+ */
+export const isInKind = (kind) => /in[\s-]?kind|discount|donated (parts|goods|services)/i.test(String(kind || ''));
+
 /** Funding: totals of expected and received, plus what the Sponsors board brought in (and has been promised). */
 /**
  * A source's amounts with the sponsor cards that count toward it (086): their paid money adds to Received,
