@@ -163,7 +163,7 @@ You don't need to be a programmer to run this. Day to day it runs itself; you st
 | Database updates | New tables and functions for new features | `supabase/migrations/`, run automatically by Supabase when they reach `main` |
 | Notifications | Email / Teams messages | The `send-notifications` Edge Function, run every 5 minutes by a scheduled job (`cron`) |
 | The address | `one.ufsolargators.org` | A CNAME DNS record (Cloudflare, for `ufsolargators.org`) pointing at `solar-gators.github.io` |
-| Backups | A nightly copy of the database | A separate **private** repo running `docs/ops/nightly-backup.yml` ([docs/RECOVERY.md](docs/RECOVERY.md)) |
+| Backups | A nightly copy of the database | The **private** repo [one.solar-ops](https://github.com/Solar-Gators/one.solar-ops) ([docs/RECOVERY.md](docs/RECOVERY.md)) |
 
 ### The handover checklist (old admin and new admin, together)
 
@@ -234,7 +234,7 @@ changes go through a PR. Keep that file up to date when you learn something the 
 2. Ask it to **show you** before shipping: *"Run it in fake mode and take a screenshot"*, or open
    http://localhost:5173/ yourself.
 3. *"Run `npm test` and `npm run test:smoke`."* Both must pass.
-4. *"Open a PR with auto-merge."* (Or for a tiny website-only fix you've checked: *"push to main"*.)
+4. *"Open a PR with auto-merge."*
 5. **If there's a database migration** (a new file in `supabase/migrations/`): read what it does in plain words
    (ask the AI to explain it), and make sure there's a recent backup. It runs on the live database the moment
    the PR merges.

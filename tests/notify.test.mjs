@@ -3,6 +3,7 @@
  * Node runs the TypeScript file directly (type stripping, Node 22.18+).
  */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { fill, render, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail } from '../supabase/functions/send-notifications/index.ts';
 
 let passed = 0;
@@ -148,11 +149,15 @@ test('a Reply-To is only ever one plain address (no header injection, no names)'
 
 test('the team logo sits under the email and the Teams card (when the website address is set)', () => {
   const m = render({ event: 'approved', payload }, settings);
-  const logo = 'https://solar-gators.github.io/Orders-Form/assets/solar-gators-logo.png';
+  const logo = 'https://solar-gators.github.io/Orders-Form/shared/assets/solar-gators-logo.png';
   assert.equal(m.logo, logo);
   assert.match(emailHtml(m), new RegExp(`<img src="${logo}"`));
   const card = flowPayload({ email: 'member@ufl.edu', channel: 'teams' }, m).attachments[0].content;
   assert.deepEqual(card.body.at(-1), { type: 'Image', url: logo, altText: 'Solar Gators', width: '120px', spacing: 'Large' });
+  // the address saved in Admin is the Orders app's; the file has to be where the site really keeps it
+  const live = render({ event: 'approved', payload }, { ...settings, siteUrl: 'https://one.ufsolargators.org/orders/' }).logo;
+  assert.equal(live, 'https://one.ufsolargators.org/shared/assets/solar-gators-logo.png');
+  assert.ok(existsSync(new URL(`..${new URL(live).pathname}`, import.meta.url)), 'the site has no such file');
   const bare = render({ event: 'approved', payload }, { templates: settings.templates }); // no website address yet
   assert.equal(bare.logo, '');
   assert.doesNotMatch(emailHtml(bare), /<img/);

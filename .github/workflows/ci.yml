@@ -6,7 +6,7 @@
 #   npm run test:smoke  every app opens in a real browser on the fake backend with no JavaScript errors, and the
 #                       everyday workflows work (submit → approve → order, Finances, Sponsors, Evals)
 #
-# To be quicker, the browser tests are split across 4 machines (Playwright --shard) that run at the same time as
+# To be quicker, the browser tests are shared between 4 machines (tests/run-browser.mjs) that run at the same time as
 # npm test. The last job, "Tests", is the one check pull requests wait for: it runs whatever happened before it and
 # fails unless every part passed. (A job that is merely skipped counts as passed on GitHub, so it must not be skipped.)
 name: CI
@@ -76,7 +76,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Browser smoke and workflow tests
-        run: npm run test:smoke -- --shard=${{ matrix.shard }}/4
+        run: node tests/run-browser.mjs ${{ matrix.shard }}/4
         env:
           CI: 'true'
 
