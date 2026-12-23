@@ -57,8 +57,8 @@ The old addresses (`/Orders-Form/…`, `/Custom-Apps/…`) still work: those rep
   included). [`shared/app-switcher.js`](shared/app-switcher.js); one line per app: `mountAppSwitcher()`.
 - **The command palette.** **Ctrl + K** / **⌘ K** in every app (and on the home screen): type to go to any page or
   app, start something ("New request", "Add an inventory item", "Admin: Users"…, only what you're allowed to do), or
-  find a request (by number or title), inventory item, sponsor, project, work item or event. The search is one
-  database function, `search_everything` (migration 066), that runs as you, so it only finds what you could open.
+  find a person, a request (by number or title), inventory item, sponsor, project, work item or event. The search is one
+  database function, `search_everything` (migration 066; people since 096), that runs as you, so it only finds what you could open.
   [`shared/command-palette.js`](shared/command-palette.js), mounted by `mountAppSwitcher({ supabase })`; the Orders
   family's actions are in [`orders/js/commands.js`](orders/js/commands.js) (`registerCommands([...])`). Projects keeps
   its own Ctrl + K bar, which ends with "Search all of one.solar".

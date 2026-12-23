@@ -116,7 +116,7 @@ async function loadMe() {
     me.alum = a?.status || null;   // 'alum', 'pending' (signed up on "Join as an alum") or 'declined'
   }
   const [{ data: perms }, { data: labels }] = await Promise.all([
-    sb.from('role_permissions').select('permission').in('role', me.roles),
+    sb.from('role_permissions').select('permission').in('role', me.roles.some((r) => r !== 'guest' && r !== 'alumni') ? [...me.roles, 'member'] : me.roles),   // 096: everyone on the team has Member's
     sb.from('roles').select('key, label, sort').in('key', me.roles),
   ]);
   me.perms = new Set((perms || []).map((p) => p.permission));

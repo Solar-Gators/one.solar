@@ -654,8 +654,16 @@ await test('guests, former members and the signed-out world see nothing and can 
 await test('a member without inventory permissions can\'t read or change anything', async () => {
   await db.exec(`insert into roles (key, label, sort) values ('no_inv', 'No inventory', 90);`);
   const outsider = await person('inv-outsider@ufl.edu', 'Olly Outsider', ['no_inv']);
+  // 096: any role on the team can do what Member can (see stock), and no more; a guest sees and changes nothing.
+  assert.ok((await as(outsider, () => all(`select * from inventory_stock`))).length > 0);
+  assert.equal((await as(guest, () => all(`select * from inventory_stock`))).length, 0);
+  await as(guest, () => rejects(call('inventory_consume', op(), { item_id: conn, location_id: cabA, qty: 1, use_for: 'general' }), /hasn't been accepted/));
+  await as(guest, () => rejects(call('inventory_receive', op(), { item_id: conn, location_id: cabA, qty: 1 }), /hasn't been accepted/));
+  // Taken away from Member, it's gone for every role that doesn't have it itself.
+  await db.exec(`delete from role_permissions where role = 'member' and permission in ('inventory.view', 'inventory.use')`);
   assert.equal((await as(outsider, () => all(`select * from inventory_stock`))).length, 0);
   await as(outsider, () => rejects(call('inventory_consume', op(), { item_id: conn, location_id: cabA, qty: 1, use_for: 'general' }), /needs "Use stock" or "Manage inventory"/));
+  await db.exec(`insert into role_permissions (role, permission) values ('member', 'inventory.view'), ('member', 'inventory.use')`);
   await as(outsider, () => rejects(call('inventory_receive', op(), { item_id: conn, location_id: cabA, qty: 1 }), /can't do this/));
   // Members (view + use) can't add stock, move it, count, correct it, change items or the organization.
   await as(member, () => rejects(call('inventory_receive', op(), { item_id: conn, location_id: cabA, qty: 1 }), /can't do this/));

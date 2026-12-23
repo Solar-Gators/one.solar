@@ -808,7 +808,7 @@ async function loadMe(session){
   if (!roles.length) roles = ["guest"];
   const guest = roles.every(r => r === "guest" || r === "alumni");   // not on the team: not accepted yet (040) or deactivated (044)
   const former = roles.includes("alumni");
-  const perms = (await rows(sb.from("role_permissions").select("permission").in("role", roles))).map(p => p.permission);
+  const perms = (await rows(sb.from("role_permissions").select("permission").in("role", guest ? roles : [...roles, "member"]))).map(p => p.permission);
   const labels = await rows(sb.from("roles").select("key, label, sort")).catch(() => []);
   // Shown under your name in the top bar, in the same order as the other one.solar apps: "Chief Engineer +2".
   const roleLabel = roleLabelOf(roles, labels);
@@ -963,7 +963,7 @@ const L = (s, k) => s?.labels?.[k] || DEFAULT_SETTINGS.labels[k];
 const lc = s => String(s || "").toLowerCase();
 const typeName = e => typeById(e?.type_id)?.name || "Member eval";
 const stageOk = (status, need) => need === "draft" ? true : need === "final" ? status === "final" || status === "shared" : need === "shared" ? status === "shared" : false;
-function userPerms(uid){ const rs = roleRows.filter(r => r.user_id === uid).map(r => r.role); return new Set(permRows.filter(p => rs.includes(p.role)).map(p => p.permission)); }
+function userPerms(uid){ const rs = roleRows.filter(r => r.user_id === uid).map(r => r.role); if (rs.some(r => r !== "guest" && r !== "alumni")) rs.push("member"); return new Set(permRows.filter(p => rs.includes(p.role)).map(p => p.permission)); }
 /** Does this person fit a "who" rule? The database checks the same rule (eval_rule_match). */
 /** 065: the positions this person holds that the evaluation chart puts under another eval type (one that's on). */
 function otherPositions(typeId, uid){

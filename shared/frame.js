@@ -236,6 +236,7 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     tools.innerHTML = `
       <button type="button" class="os-menu" aria-controls="os-side" aria-expanded="false" aria-label="Open the menu">${icon('menu', 18)}</button>
       ${items.length ? `<div class="os-create"><button type="button" class="btn btn-primary btn-sm os-create-btn" aria-haspopup="true" aria-expanded="false">${icon('plus', 14)}<span>Create</span></button>${createMenuHTML(items)}</div>` : ''}
+      <button type="button" class="os-find" data-os-find aria-label="Search" title="Search">${icon('search', 18)}</button>
       ${member ? `<a class="os-bell" href="${esc(appUrl('inbox/'))}" aria-label="Inbox" title="Inbox">${icon('bell', 16)}<span class="os-count" data-os-inbox-count hidden></span></a>` : ''}`;
     bar.append(tools);
     updateCrumbs();
@@ -279,6 +280,7 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   });
   tabs.querySelector('.os-tab-apps').onclick = () => setDrawer(!document.body.classList.contains('os-side-open'));
   scrim.onclick = () => setDrawer(false);
+  document.querySelector('[data-os-find]')?.addEventListener('click', () => openPalette());
   side.querySelector('[data-os-search]').onclick = () => (setDrawer(false), openPalette());
   document.querySelector('[data-os-report]')?.addEventListener('click', async () => {
     setCreate(false);

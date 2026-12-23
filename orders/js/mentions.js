@@ -1,30 +1,118 @@
 /**
- * "@" in a text box opens the searchable people picker; the person picked goes in as "@First Last ".
- * The database finds "@First Last" when the text is saved and tells that person (082 for Activity comments,
- * 093 for anything in a Workbench item).
+ * "@" in a text box picks a person: a short list opens by the box and narrows as you keep typing their name, in the
+ * box itself (nothing takes the cursor away). ↑ ↓ to choose, Enter or Tab to put the name in, Esc to close. What's
+ * saved is plain text ("@First Last"), which the database turns into a notice. Used by the Activity feed (request,
+ * part and event comments) and every Workbench text box.
  *
  *   bindMentions(root, { people: () => Promise<[{ id, full_name }]>, selector: 'textarea' })
- *
- * "x@y" (an email address) doesn't open it: the @ has to start a word.
  */
 import { auth } from './auth.js';
 import { esc, initials } from './ui.js';
-import { openPicker } from './views/projects/pick.js';
+
+const MAX = 8;
+/** The "@…" being typed just before the cursor: { at (where the name starts), q } or null. */
+export function mentionAt(text, caret) {
+  const m = /(?:^|[\s(])@([^\s@][^\n@]{0,40})?$/.exec(text.slice(0, caret));
+  if (!m) return null;
+  const q = m[1] || '';
+  return { at: caret - q.length, q };
+}
+/** People whose name has a word starting with each word typed; the closest first. Nothing once a name is complete. */
+export function mentionMatches(people, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (/\s$/.test(q) && people.some((p) => p.full_name.toLowerCase() === words.join(' '))) return [];
+  const start = words[0] || '';
+  return people.filter((p) => {
+    const name = p.full_name.toLowerCase().split(/[\s-]+/);
+    return words.every((w) => name.some((n) => n.startsWith(w)));
+  }).sort((a, b) => b.full_name.toLowerCase().startsWith(start) - a.full_name.toLowerCase().startsWith(start)).slice(0, MAX);
+}
 
 export function bindMentions(root, { people, selector = 'textarea' }) {
-  root.addEventListener('input', async (e) => {
-    const ta = e.target;
-    if (!ta.matches?.(selector) || !String(e.inputType || '').startsWith('insert') || !String(e.data || '').endsWith('@')) return;
-    const at = ta.selectionStart;
-    if (ta.value[at - 1] !== '@' || (at > 1 && /\S/.test(ta.value[at - 2]))) return;
-    const list = await Promise.resolve().then(people).catch(() => []);
-    const options = (list || []).filter((p) => p.full_name && p.id !== auth.user?.id)
-      .map((p) => ({ value: p.full_name, label: p.full_name, html: `<span class="pm-avatar" aria-hidden="true">${esc(initials(p.full_name))}</span> ${esc(p.full_name)}` }));
-    if (!options.length) return;
-    const name = await openPicker(ta, { label: 'Mention someone', options, search: true, placeholder: 'Find a person' });
-    ta.focus();
-    if (!name) return;
-    ta.setRangeText(`${name} `, at, at, 'end');
-    ta.dispatchEvent(new Event('input', { bubbles: true }));   // anything that grows the box with its text
+  let team = null;   // [{ id, full_name }] once loaded
+  let pop = null;    // the open list: { el, box, at, list, sel }
+  let shut = -1;     // Esc closed the list for the "@" here
+
+  const load = () => Promise.resolve().then(people).then((list) => {
+    team = (list || []).filter((p) => p.full_name && p.id !== auth.user?.id);
+  }, () => {});
+  const follow = () => (pop?.box.isConnected ? place() : close());
+  const close = () => {
+    removeEventListener('scroll', follow, true);
+    pop?.el.remove();
+    pop?.box.removeAttribute('aria-activedescendant');
+    pop = null;
+  };
+  const place = () => {
+    const r = pop.box.getBoundingClientRect();
+    const h = pop.el.offsetHeight;
+    const width = Math.min(280, innerWidth - 16);
+    pop.el.style.width = `${width}px`;
+    pop.el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`;
+    // under the box if it fits, otherwise over it: the text being typed stays in view
+    pop.el.style.top = `${innerHeight - r.bottom > h + 8 ? r.bottom + 4 : Math.max(8, r.top - h - 4)}px`;
+  };
+  const draw = () => {
+    pop.el.innerHTML = `<div class="pm-pick-list" role="listbox" aria-label="Mention someone">${pop.list.map((p, n) => `
+      <button type="button" role="option" tabindex="-1" id="os-mention-${n}" class="pm-pick-opt${n === pop.sel ? ' is-at' : ''}" data-n="${n}" aria-selected="${n === pop.sel}"><span class="pm-avatar" aria-hidden="true">${esc(initials(p.full_name))}</span> ${esc(p.full_name)}</button>`).join('')}</div>`;
+    pop.box.setAttribute('aria-activedescendant', `os-mention-${pop.sel}`);
+    place();
+  };
+  const pick = (n) => {
+    const { box, at, list } = pop;
+    const name = list[n].full_name;
+    close();
+    box.focus();
+    box.setRangeText(`${name} `, at, box.selectionStart, 'end');
+    box.dispatchEvent(new Event('input', { bubbles: true }));   // anything that grows the box with its text
+  };
+  const look = (box) => {
+    const m = document.activeElement === box && box.selectionStart === box.selectionEnd ? mentionAt(box.value, box.selectionStart) : null;
+    if (!m) return void ((shut = -1), close());
+    if (!team || m.at === shut) return;
+    const list = mentionMatches(team, m.q);
+    if (!list.length) return close();
+    if (!pop || pop.box !== box) {
+      close();
+      const el = document.createElement('div');
+      el.className = 'pm-pick os-mentions';
+      el.style.position = 'fixed';
+      (box.closest('dialog[open]') || document.body).append(el);
+      el.addEventListener('mousedown', (e) => e.preventDefault());   // the cursor stays in the box
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-n]');
+        if (b) pick(Number(b.dataset.n));
+      });
+      pop = { el, box };
+      addEventListener('scroll', follow, true);   // only while the list is open
+    }
+    Object.assign(pop, { at: m.at, list, sel: 0 });
+    draw();
+  };
+
+  root.addEventListener('focusin', (e) => {
+    if (e.target.matches?.(selector) && !team) load();
   });
+  root.addEventListener('input', async (e) => {
+    const box = e.target;
+    if (!box.matches?.(selector)) return;
+    if (!team && mentionAt(box.value, box.selectionStart)) await load();   // (still loading: the list opens on what's typed by then)
+    look(box);
+  });
+  root.addEventListener('focusout', (e) => {
+    if (pop && e.target === pop.box) close();
+  });
+  // before the box's own keys (Ctrl+Enter saves, Esc cancels)
+  root.addEventListener('keydown', (e) => {
+    if (!pop || e.target !== pop.box) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) {
+      pop.sel = (pop.sel + step + pop.list.length) % pop.list.length;
+      draw();
+    } else if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') pick(pop.sel);
+    else if (e.key === 'Escape') ((shut = pop.at), close());
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 }

@@ -677,7 +677,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 
   /* Request form: the whole-order shipping box gets a full row */
   .table.stack-form tfoot tr.shipping-row { flex-wrap: wrap; gap: 6px; align-items: center; }
-  .table.stack-form tfoot tr.shipping-row #ship-label { flex: 1 1 100%; text-align: left; }
+  .table.stack-form tfoot tr.shipping-row #ship-label { flex: 1 1 100%; min-width: 0; text-align: left; white-space: normal; }
   .table.stack-form tfoot td.ship-input { flex: 1 1 auto; }
   .table.stack-form tfoot td.ship-input input { width: 100%; text-align: left; }
   .table.stack-form tfoot td:empty { display: none; }
@@ -1574,7 +1574,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .table.request-cards.is-stacked td[data-col="status"] { order: -1; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 4px; }
 .table.request-cards.is-stacked td[data-col="status"]::before { content: none; }
 .table.stack-form.is-stacked tfoot tr.shipping-row { flex-wrap: wrap; gap: 6px; align-items: center; }
-.table.stack-form.is-stacked tfoot tr.shipping-row #ship-label { flex: 1 1 100%; text-align: left; }
+.table.stack-form.is-stacked tfoot tr.shipping-row #ship-label { flex: 1 1 100%; min-width: 0; text-align: left; white-space: normal; }
 .table.stack-form.is-stacked tfoot td.ship-input { flex: 1 1 auto; }
 .table.stack-form.is-stacked tfoot td.ship-input input { width: 100%; text-align: left; }
 .table.stack-form.is-stacked tfoot td:empty { display: none; }

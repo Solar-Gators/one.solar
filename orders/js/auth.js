@@ -46,7 +46,9 @@ async function loadProfile() {
   // 040: new accounts are Guests (no rows would mean the same to the database) until someone accepts them.
   if (!profile.roles.length) profile.roles = ['guest'];
 
-  const { data: perms } = await supabase.from('role_permissions').select('permission').in('role', profile.roles);
+  // 096: everyone on the team can do what Member can, whatever else they are (the database says the same).
+  const onTeam = profile.roles.some((r) => r !== 'guest' && r !== 'alumni');
+  const { data: perms } = await supabase.from('role_permissions').select('permission').in('role', onTeam ? [...profile.roles, 'member'] : profile.roles);
   state.permissions = new Set((perms || []).map((p) => p.permission));
 }
 

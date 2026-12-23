@@ -199,8 +199,10 @@ function statsHTML(p) {
     cells.push(cell('Attendance', of ? `${Math.round((Math.min(went, of) / of) * 100)}%` : '—', of ? `${went} of ${of} events invited to` : 'No past events yet'));
   }
   if (p.work) {
-    const soon = p.work.filter((w) => w.due_date && new Date(`${w.due_date}T23:59:59`).getTime() - Date.now() < 7 * 864e5).length;
-    cells.push(cell('Open work', String(p.work.length), soon ? `${soon} due within a week` : 'Nothing due this week'));
+    const left = (w) => new Date(`${w.due_date}T23:59:59`).getTime() - Date.now();
+    const late = p.work.filter((w) => w.due_date && left(w) < 0).length;
+    const soon = p.work.filter((w) => w.due_date && left(w) >= 0 && left(w) < 7 * 864e5).length;
+    cells.push(cell('Open work', String(p.work.length), [late ? `${late} overdue` : '', soon ? `${soon} due within a week` : ''].filter(Boolean).join(' · ') || 'Nothing due this week'));
   }
   if (p.seasonRequests) {
     const sum = p.seasonRequests.reduce((s, r) => s + r.total, 0);
@@ -225,7 +227,7 @@ function tabBody(tab, p) {
         <span class="os-prow-title">${esc(w.title)}</span>
         <span class="os-prow-meta">${esc(w.status)}</span>
         <span class="os-prow-meta">${esc(w.project?.name || '')}</span>
-        <span class="os-prow-when">${w.due_date ? esc(fmtDate(w.due_date)) : ''}</span>
+        <span class="os-prow-when${w.due_date && new Date(`${w.due_date}T23:59:59`).getTime() < Date.now() ? ' overdue' : ''}">${w.due_date ? esc(fmtDate(w.due_date)) : ''}</span>
       </a>`).join('')}</div>`;
   }
   if (tab === 'requests') {

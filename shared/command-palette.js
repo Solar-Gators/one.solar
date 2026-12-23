@@ -44,6 +44,7 @@ const claimed = () => (state.claims || []).some((f) => { try { return f(); } cat
 /** Where a search result goes. */
 const RECORD = {
   request: { label: 'Request', icon: '📦', href: (id) => appUrl(`orders/#/requests/${encodeURIComponent(id)}`) },
+  person: { label: 'Person', icon: '👤', href: (id) => appUrl(`people/#/people/${encodeURIComponent(id)}`) },
   part: { label: 'Part', icon: '🔩', href: (id) => appUrl(`inventory/#/inventory/items/${encodeURIComponent(id)}`) },
   sponsor: { label: 'Sponsor', icon: '🤝', href: (id) => appUrl(`sponsors/#/sponsors/${encodeURIComponent(id)}`) },
   project: { label: 'Project', icon: '🗂️', href: (id) => appUrl(`projects/#/projects/p/${encodeURIComponent(id)}`) },
@@ -168,7 +169,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
           return `<div class="os-pal-row" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
             <span class="os-pal-ic" aria-hidden="true">${esc(r.icon || '')}</span><span class="os-pal-t">${esc(r.title)}${r.external ? ' ↗' : ''}</span>${r.hint ? `<span class="os-pal-h">${esc(r.hint)}</span>` : ''}</div>`;
         }).join('')}`).join('')
-      : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a request number, a part, a sponsor or a page name.'}</p>`;
+      : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a sponsor or a page name.'}</p>`;
     box.setAttribute('aria-activedescendant', rows.length ? `os-pal-${sel}` : '');
   }
 

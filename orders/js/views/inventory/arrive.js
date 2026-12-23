@@ -42,7 +42,8 @@ function lineRow(l, b, items) {
 export async function arriveDialog(request) {
   const [b, lines, stock] = await Promise.all([loadBase({ fresh: true }), inv.orderLines(request.id, true), inv.stock()]);
   const items = b.items.filter((i) => i.status !== 'archived').sort((x, y) => x.name.localeCompare(y.name));
-  if (!lines.length) return { added: 0, skipped: 0, left: 0, status: 'Received' };
+  // Everything is in Inventory already (e.g. after "Undo received"): only the order is left to mark (096)
+  if (!lines.length) return { added: 0, skipped: 0, left: 0, already: true, status: await inv.finishOrder(request.id) };
   const homeOf = (as) => (b.itemById.has(as) ? putInto(b.itemById.get(as), stock) : null);   // a known item's usual place
   const done = new Map(); // line id → what happened (kept if a later line fails and they try again)
   const ops = new Map(lines.map((l) => [l.line_id, newOpId()]));
@@ -144,6 +145,6 @@ export async function arriveDialog(request) {
 
 /** One sentence about what the window did. */
 export const arrivedMessage = (number, r) =>
-  `${number}: ${r.added} item${r.added === 1 ? '' : 's'} added to inventory.${r.left ? ` ${r.left} still to come.` : ' Everything is here.'}`;
+  r.already ? `${number} is marked received. Its items were already in inventory.` : `${number}: ${r.added} item${r.added === 1 ? '' : 's'} added to inventory.${r.left ? ` ${r.left} still to come.` : ' Everything is here.'}`;
 
 export const canArrive = () => can.receive();
