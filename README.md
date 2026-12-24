@@ -105,7 +105,8 @@ Signed in, it shows the apps your position can use: Sponsors needs **See / Edit 
 tidiness: each app's database rules decide who sees what, and anyone can type an app's address.
 
 **Waiting on you** (migration 067), above the apps for everyone on the team: one list of what needs you in every
-app, the urgent ones first. It shows your requests sent back for changes and your drafts, plus the Orders queues your
+app, the urgent ones first. For people who can accept new members it starts with who wants to join the team, once
+they've confirmed their email (migration 102). It shows your requests sent back for changes and your drafts, plus the Orders queues your
 role works (to approve, to order, awaiting delivery). It also shows Sponsors follow-ups due on cards you lead or watch,
 Solar Evals you're writing, your Workbench work due within a week or overdue, approvals you can decide, and events
 in the next two weeks you haven't answered. What changed on things you follow, and @mentions, are in Inbox → Updates

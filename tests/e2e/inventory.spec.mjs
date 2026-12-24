@@ -157,6 +157,10 @@ test.describe('inventory', () => {
 
   test('a QR label opens the item, and a use can be recorded from it', async () => {
     await page.goto(itemUrl);
+    for (const pair of await page.locator('.meta-grid > *').all()) {   // each value sits under its own label
+      await expect(pair.locator('dt')).toHaveCount(1);
+      await expect(pair.locator('dd')).toHaveCount(1);
+    }
     await page.click('.page-header .head-more > summary');
     await page.click('[data-print-label]');
     await expect(page.locator('.inv-label svg')).toHaveCount(1);

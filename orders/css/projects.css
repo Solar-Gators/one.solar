@@ -729,9 +729,9 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-tone-row select { width: auto; }
 
 /* 069: review before changing many items */
-.pm-review { max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
-.pm-review .pm-table { margin: 0; }
-.pm-review tr.is-skip td { color: var(--muted); }
+.pm-changes { max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.pm-changes .pm-table { margin: 0; }
+.pm-changes tr.is-skip td { color: var(--muted); }
 
 /* 069: pin fields on the item page (shown on hover or focus; pinned ones always) */
 .pm-pin { border: 0; background: none; padding: 0 2px; font-size: 11px; cursor: pointer; opacity: 0; filter: grayscale(1); vertical-align: middle; }
