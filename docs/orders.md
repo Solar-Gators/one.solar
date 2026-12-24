@@ -293,7 +293,7 @@ Once a year, a Chief Engineer, the Treasurer or an Admin opens **Admin → one.s
 
 1. **Who is coming back?** From May to August everyone has one question in their Inbox: coming back, graduating or leaving. The page counts the answers and asks who takes each leaver's open work. You can fill in an answer for someone who told you.
 2. **Last season's orders:** once for each group, or one by one. Approved: keep in last season's budget, move to the new one, or cancel (the Treasurer). Ordered: ask each requester whether it arrived. Drafts and sent back: move, delete (kept 90 days in Recently deleted) or leave. Waiting: leave for the Chief Engineers, or move.
-3. **This year's leads:** last year's person and who takes over. Roles change the day the season starts. It warns when nobody would be Treasurer.
+3. **This year's leads:** last year's person and who takes over. Roles change the day the season starts. Whoever has a role now can also pick their own successor, here or under **Who takes over from you?** on the Inbox's season page. It warns when nobody would be Treasurer.
 4. **Work not finished:** each Space's lead decides, here or from their Inbox: carry on without the old dates, archive (can be restored), or leave as it is.
 5. **Start the season:** what will happen, what isn't finished, and one button. It always offers the season right after this one, so a year can't be skipped, and a second person pressing it is told who already did.
 6. **Money** (the Treasurer; also in their Inbox until it's done): copy last season's budgets, bring in what was left over (or the shortfall), and put past sponsors back on the board.
@@ -305,7 +305,7 @@ Starting a season also:
 - **Requests, Export & Archive:** the new season shows by default, and last season's requests are in the Archive with their full history.
 - **Welcome:** everyone sees their subsystem, who leads it, and their open work once on Today.
 
-**Who may change people** is the same as on Admin → Users. Changes the person starting may not make (only an Admin hands over Treasurer or Chief Engineer) are listed on step 5 for someone who may, with **Finish these now**.
+**Who may change people** is the same as on Admin → Users. Changes the person starting may not make (Treasurer and Chief Engineer are handed over by an Admin, or by whoever has them now) are listed on step 5 for someone who may, with **Finish these now**.
 
 **Undo:** step 5 has **Undo** until the first new request is submitted, or a purchase or funding source is added to the new season. It puts back numbers, budgets, moved, cancelled and deleted requests, dates, archived items, owners and roles. Anything someone changed since stays as they left it, and drafts begun since get an old-season number.
 

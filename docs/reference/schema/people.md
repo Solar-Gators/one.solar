@@ -76,7 +76,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `is_member()`
 
-## Functions the website calls (32)
+## Functions the website calls (33)
 
 - `accept_member(user uuid)` → void · 044:309 · needs `people.accept`
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -85,6 +85,7 @@ Read: `is_member()`
 - `decline_guest(user uuid, note text)` → void · 044:333 · needs `people.accept`
 - `delete_role(key text)` → void · 035:134 · needs `roles.edit` · Built-in roles can't be deleted. People left with no role become Members.
 - `finish_season_people()` → text[] · 107:408 · needs `seasons.manage`
+- `hand_over_role(role text, sub uuid, to uuid)` → void · 108:228
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
@@ -131,7 +132,7 @@ Read: `is_member()`
 - `role_is_privileged(role text)` → bool · 077:26 · Only Admins hand out positions that can run the site.
 - `role_permission_list(role text)` → text[] · 042:20
 - `roles_of(user uuid)` → text[] · 042:85
-- `season_apply_people(change bigint, season text)` → text[] · 107:122 · needs `users.manage`
+- `season_apply_people(change bigint, season text)` → text[] · 108:72 · needs `users.manage`
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39

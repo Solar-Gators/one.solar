@@ -1,22 +1,29 @@
 /**
  * inbox/#/season (107): what the season change asks of one person. "Are you coming back?", what should happen to the
- * unfinished work in the Spaces they lead, and whether what they ordered last season arrived. Each answer saves at once.
+ * unfinished work in the Spaces they lead, who takes over a role they have (108), and whether what they ordered last season arrived. Each answer saves at once.
  * The people who start seasons see the answers on Admin → New season (newSeason.js).
  */
 import { api } from '../api.js';
 import { esc, fmtDate, errorBox, setFlash, takeFlash } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { ANSWERS, WORK } from './newSeason.js';
+import { openPicker } from './projects/pick.js';
 
 export async function renderOsSeason(el, { rerender }) {
   const q = await api.seasonQuestions();
+  const mine = q?.open ? await api.myPositions() : null;   // 108; null before it
   const { season = '', open = false, answer = null, spaces = [], orders = [] } = q || {};
+  const keep = ['graduating', 'leaving'].includes(answer) ? 'Nobody picked yet' : "I'm keeping it";
   el.innerHTML = `${takeFlash()}
     <div class="page-header"><div><h1>${season ? `Getting ready for ${esc(season)}` : 'New season'}</h1><p class="subtitle"><a href="#/inbox">Back to the Inbox</a></p></div></div>
     <div id="sq-errors"></div>
     ${open ? `<section class="card"><h2>Are you coming back?</h2>
       <p class="muted">So your work and roles go to someone when you leave. Only the people who start the season see your answer, and you can change it until ${esc(season)} starts.</p>
       <div class="ns-answers" role="group" aria-label="Are you coming back?">${ANSWERS.map(([k, label]) => `<button type="button" class="btn${answer === k ? ' btn-primary' : ''}" data-say="${k}" aria-pressed="${answer === k}">${label}</button>`).join('')}</div></section>` : ''}
+    ${mine?.positions.length ? `<section class="card"><h2>Who takes over from you?</h2>
+      <p class="muted">Pick who gets ${mine.positions.length === 1 ? 'your role' : 'each of your roles'} when ${esc(season)} starts. You keep it until then, and can change this until the season starts.</p>
+      ${mine.positions.map((p, i) => { const to = mine.people.find((x) => x.id === p.to)?.name; return `<div class="ns-row"><strong>${esc(p.label)}</strong><span class="muted small">${to ? `Goes to ${esc(to)}` : ''}</span>
+        <div><button type="button" class="ns-pick" data-over="${i}" aria-haspopup="listbox" aria-label="Who takes over ${esc(p.label)}: ${esc(to || keep)}">${esc(to || keep)}</button></div></div>`; }).join('')}</section>` : ''}
     ${spaces.length ? `<section class="card"><h2>Unfinished work in your Space${spaces.length > 1 ? 's' : ''}</h2>
       <p class="muted">${open ? `This happens when ${esc(season)} starts.` : 'This happens as soon as you choose.'} Finished items aren't touched.</p>
       ${spaces.map((s) => `<div class="ns-row"><strong>${esc(s.name)}</strong><span class="muted small">${s.open} open, ${s.late} late</span><div>${!open && ['carry', 'archive'].includes(s.choice)
@@ -38,6 +45,13 @@ export async function renderOsSeason(el, { rerender }) {
     }
   };
   el.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => save(() => api.answerSeason(b.dataset.say), `Thanks! Saved: ${b.textContent.toLowerCase()}.`)));
+  el.querySelectorAll('[data-over]').forEach((b) => b.addEventListener('click', async () => {
+    const p = mine.positions[b.dataset.over];
+    const v = await openPicker(b, { label: `Who takes over ${p.label}?`, value: p.to || 'me', search: true, placeholder: 'Type a name', width: Math.min(320, Math.max(240, b.offsetWidth)),
+      options: [{ value: 'me', label: keep }, ...mine.people.map((x) => ({ value: x.id, label: x.name }))] });
+    if (!v || v === (p.to || 'me')) return;
+    save(() => api.handOverRole(p.role, p.sub, v === 'me' ? null : v), v === 'me' ? `Saved: nobody is picked for ${p.label}.` : `Saved: ${mine.people.find((x) => x.id === v).name} becomes ${p.label} when ${season} starts.`);
+  }));
   el.querySelectorAll('[data-space]').forEach((s) => s.addEventListener('change', () => {
     if (!s.value) return;
     const name = spaces.find((x) => x.id === s.dataset.space).name;
