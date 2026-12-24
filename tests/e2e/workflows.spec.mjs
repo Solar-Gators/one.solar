@@ -62,6 +62,7 @@ test.describe('workflows', () => {
     await expect(page.locator('#app')).toContainText('T-4242');
 
     await open(page, '/finances/', '#ledger-add');
+    await page.locator('[data-tab="purchases"]').click();
     const line = page.locator('tr', { hasText: 'Flow test cells' });
     await expect(line).toContainText('$20.00');
     await line.locator('[data-open]').click();
@@ -151,6 +152,7 @@ test.describe('workflows', () => {
     await expect(page.locator('#app')).toContainText(/Restored \(deleted by Flow Lead/);
 
     await open(page, '/finances/', '#ledger-add');
+    await page.locator('[data-tab="purchases"]').click();
     const line = page.locator('tr', { has: page.locator('[data-f="description"][value="Zip ties (hardware store)"]') });
     await line.locator('[data-open]').click();
     await page.locator('#ledger-panel [data-delete]').click();

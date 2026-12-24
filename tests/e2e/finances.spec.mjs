@@ -43,7 +43,7 @@ test('Budget tab: two amounts in a row, someone else\'s change, and Move money',
 
   // Move money across the tree: the total stays $5,000
   await expect(page.locator('.budget-ledger tfoot')).toContainText('$5,000.00');
-  await page.locator('[data-move-money]').click();
+  await page.locator('.card-actions [data-move-money], [data-move-money]').first().click();
   await page.selectOption('#mm-from', 'Motor');
   await page.fill('#mm-to', 'Operations');
   await page.fill('#mm-amount', '300');
@@ -67,11 +67,13 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await q(`insert into sponsor_cards (name, stage, season, kind, amount) values ('Molicel', 'received', $1, 'In-kind (parts or services)', 3000), ('Ford', 'received', $1, 'Sponsorship', 1000)`, [season]);
 
   // Money and donated parts are kept apart: 2,000 + 1,000 in, 850 spent
-  await open(page, '/finances/', '.fin-tiles');
-  const tile = (name) => page.locator('.fin-tile', { has: page.locator('.fin-tile-label', { hasText: name }) });
-  await expect(tile('Funds received')).toContainText('$3,000.00');
-  await expect(tile('Funds received')).toContainText('$3,000.00 in donated parts');
-  await expect(tile('Cash on hand').locator('strong')).toHaveText('$2,150.00');
+  await open(page, '/finances/', '.fin-over');
+  const stat = (key) => page.locator(`.fin-over [data-stat="${key}"]`);
+  await expect(stat('received')).toHaveAttribute('title', /^\$3,000\.00\./);
+  await expect(page.locator('.fin-stand')).toContainText('Plus $3,000 in donated parts');
+  await expect(stat('cash')).toHaveAttribute('title', /^\$2,150\.00\./);
+  await expect(page.locator('.fin-needs')).toContainText('1 purchase without a receipt');
+  await page.locator('[data-tab="purchases"]').click();
 
   // Missing a receipt: what was bought with no file (not the cancelled one). A refund gives the money back.
   await expect(page.locator('.ledger-table')).toContainText('Received');
@@ -80,7 +82,9 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
     if (d) d.open = true;
   });
   await page.locator('[data-filter="receipt"]').selectOption('missing');
-  await expect(page.locator('#ledger-body tr')).toHaveCount(1);
+  await expect(page.locator('#ledger-body tr[data-line]')).toHaveCount(1);
+  await expect(page.locator('#ledger-panel')).toContainText('$850.00');   // nothing picked: what's shown, added up
+  await page.locator('#ledger-body [data-open]').click();
   await shot('finances-purchases');
   await page.locator('#ledger-panel [data-refund]').click();
   await page.fill('#rf-amount', '900');
@@ -89,8 +93,11 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await page.fill('#rf-amount', '50');
   await page.fill('#rf-note', 'Two cells were damaged');
   await page.locator('dialog[open] [type="submit"]').click();
-  await expect(tile('Cash on hand').locator('strong')).toHaveText('$2,200.00');
-  await expect(tile('Spent').locator('strong')).toHaveText('$800.00');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.locator('[data-tab="overview"]').click();
+  await expect(stat('cash')).toHaveAttribute('title', /^\$2,200\.00\./);
+  await expect(stat('spent')).toHaveAttribute('title', /^\$800\.00\./);
+  await page.locator('[data-tab="purchases"]').click();
 
   // A request's category is its budget line: changing it here moves it (it did nothing before)
   await q(`insert into requests (request_number, title, status, season, requester, data) values ('SG27-991', 'Tape', 'Approved', $1, 'x', '{"budget_line": "Aero"}')`, [season]);
@@ -110,7 +117,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await page.locator('[data-tab="budget"]').click();
   await expect(page.locator('[data-row="Electrical"] .budget-pct')).toHaveClass(/is-near/);
   await page.locator('[data-tab="funding"]').click();
-  await expect(page.locator('.funds-table tfoot')).toContainText('Donated parts');
+  await expect(page.locator('.fin-three')).toContainText('Donated parts');
   await shot('finances-funding');
 
   // The download: cancelled ones on their own sheet, and a total that adds up
@@ -130,7 +137,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
 
   // The next season: blank, then last year's amounts; last year's page keeps its own
   await q(`update app_settings set value = value || '{"season": "2031-2032"}' where key = 'general'`);
-  await open(page, '/finances/', '.fin-tiles');
+  await open(page, '/finances/', '.fin-tabs');
   await page.selectOption('#fin-season', '2031-2032').catch(() => {});
   await page.locator('[data-tab="budget"]').click();
   await expect(page.locator('[data-copy-last]')).toContainText(`Copy ${season}'s amounts`);
@@ -148,8 +155,88 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   // Sponsors counts the same
   await q(`update app_settings set value = value || jsonb_build_object('season', $1::text) where key = 'general'`, [season]);
   await open(page, '/sponsors/', '.sp-kanban');
-  const stat = (name) => page.locator('.list-bar [data-list-count] span', { hasText: name });
-  await expect(stat('Raised')).toContainText('$1,000.00');
-  await expect(stat('Donated parts')).toContainText('$3,000.00');
+  const total = (name) => page.locator('.list-bar [data-list-count] span', { hasText: name });
+  await expect(total('Raised')).toContainText('$1,000.00');
+  await expect(total('Donated parts')).toContainText('$3,000.00');
+  expect(problems).toEqual([]);
+});
+
+test('Overview, Cash flow and Funding: numbers open what is behind them, payments keep their day, a received sponsor is asked about', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia3@ufl.edu', password }, ['member', 'treasurer', 'coordinator']);
+  const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
+  const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);
+  const [first, second] = season.split('-');
+  await q(`update app_settings set value = value || jsonb_build_object('budgets', $1::jsonb) where key = 'workflow'`,
+    [JSON.stringify({ field: 'budget_line', defaultFrom: 'subsystem', block: false, order: ['Electrical', 'Motor'], parents: { Motor: 'Electrical' }, amounts: { Electrical: '1000', Motor: '400' } })]);
+  await q(`insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values
+    ($1, 'Cells', 300, 'Electrical', 'received', $2), ($1, 'Magnets', 200, 'Motor', 'ordered', $3), ($1, 'Tape', 40, '', 'paid', null), ($1, 'Waiting', 50, 'Motor', 'to_submit', null)`, [season, `${first}-09-10`, `${first}-10-02`]);
+  await q(`insert into finance_funds (season, name, kind, expected) values ($1, 'University', 'University allocation', 5000)`, [season]);
+  await q(`insert into finance_funds (season, name, kind, expected) values ($1, 'Sponsors', 'Sponsorship', 2000)`, [season]);
+  await q(`insert into sponsor_cards (name, stage, season, kind) values ('Ford', 'contacted', $1, 'Sponsorship')`, [season]);
+
+  // "Where it went" → the purchases under it, subcategories too, adding up to the same number
+  await open(page, '/finances/', '.fin-over');
+  await expect(page.locator('.fin-over [data-stat="spent"]')).toHaveText('$540');
+  await expect(page.locator('.fin-went [data-go-category="Electrical"]')).toContainText('$500');
+  await page.locator('.fin-went [data-go-category="Electrical"]').click();
+  await expect(page.locator('#ledger-body tr[data-line]')).toHaveCount(2);
+  await expect(page.locator('.list-bar [data-list-count]')).toContainText('$500.00');
+  await expect(page.locator('#ledger-body .ledger-day')).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator('#ledger-body')).toBeVisible();   // a reload stays on the tab
+
+  // A payment, on its day; and off again with Undo
+  await page.locator('[data-tab="funding"]').click();
+  const uni = page.locator('.fund-card', { hasText: 'University' });
+  await uni.locator('[data-money-in]').click();
+  await page.fill('#mi-amount', '$1,500');
+  await page.fill('#mi-on', `${first}-09-20`);
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect(uni.locator('.fund-in')).toHaveText('$1,500');
+  await uni.locator('[data-take-off]').click();
+  await expect(uni.locator('.fund-in')).toHaveText('$0');
+  await page.locator('.os-toast-undo').click();
+  await expect(uni.locator('.fund-in')).toHaveText('$1,500');
+
+  // Cash flow: by month in this season, both ways
+  await page.locator('[data-tab="cash"]').click();
+  await expect(page.locator('.fin-month')).toHaveCount(12);
+  await expect(page.locator(`[data-month="${first}-09"]`)).toHaveAttribute('aria-label', `September ${first}: $1,500 in, $300 out`);
+  await expect(page.locator('.fin-key')).toContainText('$40 out has no date');
+  await page.locator(`[data-month="${first}-10"]`).click();
+  await expect(page.locator('[data-stat="Left at the end"]')).toContainText('$1,000');
+  await page.locator('[data-show="budget"]').click();
+  await expect(page.locator(`[data-month="${first}-10"]`)).toContainText('50%');
+  await page.locator('[data-stat="Spent that month"] button').click();
+  await expect(page.locator('#ledger-body tr[data-line]')).toHaveCount(1);
+  await expect(page.locator('#ledger-body')).toContainText('October 2');
+
+  // The budget tab: a picked category, with what it did
+  await page.locator('[data-tab="budget"]').click();
+  await page.locator('[data-pick="Electrical"]').click();
+  await expect(page.locator('#budget-panel')).toContainText('$500');
+  await page.fill('#budget-note', 'Cells first');
+  await page.locator('#budget-note').press('Tab');
+  await expect(page.locator('.budget-note-line')).toHaveText('Cells first');
+
+  // Marking a sponsor received asks how much, when and which source; Finances counts it once
+  await open(page, '/sponsors/', '.sp-kanban');
+  const [{ id }] = await q(`select id from sponsor_cards where name = 'Ford'`);
+  await open(page, `/sponsors/#/sponsors/${id}`, '#app h1');
+  await page.locator('dd[data-field="stage"]').getByRole('button').click();
+  await page.getByText('Received', { exact: true }).last().click();
+  await expect(page.locator('dialog[open]')).toContainText('Money in from Ford');
+  await page.fill('#sm-amount', '750');
+  await expect(page.locator('#sm-fund option:checked')).toContainText('Sponsors');
+  await page.fill('#sm-on', `${second}-02-03`);
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect.poll(async () => (await q(`select c.stage, c.amount::float a, c.received_on::text d, f.name f from sponsor_cards c left join finance_funds f on f.id = c.fund_id where c.id = $1`, [id]))[0])
+    .toEqual({ stage: 'received', a: 750, d: `${second}-02-03`, f: 'Sponsors' });
+  await open(page, '/finances/', '.fin-tabs');
+  await page.locator('[data-tab="cash"]').click();
+  await page.locator('[data-show="flow"]').click();
+  await expect(page.locator(`[data-month="${second}-02"]`)).toHaveAttribute('aria-label', `February ${second}: $750 in, $0 out`);
+  await expect(page.locator('[data-stat="In"]')).toContainText('$2,250');
   expect(problems).toEqual([]);
 });

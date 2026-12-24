@@ -80,7 +80,7 @@ Read: only through functions
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
-- `restore_deleted_record(id bigint)` → jsonb · 096:263 · needs `Space role: delete`
+- `restore_deleted_record(id bigint)` → jsonb · 104:125
 - `retry_notification(id bigint)` → void · 077:38 · needs `site.admin` · Admin → Notifications: send a failed message again.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
@@ -91,7 +91,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 011:14
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (26)
+## Helpers, only used inside the database (27)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 013:212 · Same as 010, plus: only messages whose time has come, and "needs your approval" messages for requests that ar…
@@ -110,6 +110,7 @@ Read: only through functions
 - `os_link_type(kind text)` → os_link_types · 068:104
 - `os_put_back(parts jsonb)` → void · 083:84
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
+- `restore_deleted_record_096(id bigint)` → jsonb · 096:263 · needs `Space role: delete`
 - `rows_as_json(table text, column text, ids uuid[])` → jsonb · 047:57
 - `schema_fingerprint()` → TABLE(kind text, name text, hash text) · 041:29 · The fingerprint (supabase/checks/fingerprint.sql, kept identical by tests/migrations.test.mjs).
 - `scrub_diagnostic(text text, max int)` → text · 046:41

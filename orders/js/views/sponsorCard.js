@@ -4,6 +4,7 @@
  * item. Boxes with nothing in them wait behind "Show N empty fields". People without sponsors.edit see the same page and
  * can add notes, take the lead and log contact, as before (027). The board and the rest of the app are in sponsors.js.
  */
+import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
 import { toast } from '../../../shared/toast.js';
@@ -95,6 +96,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     { key: 'kind', label: 'Type', html: esc(card.kind), pick: pick(same([...kinds, card.kind]), 'None') },
     fundsOn && (funds.length || card.fund_id) && { key: 'fund_id', label: 'Counts toward', hint: 'On Finances, if this money is part of a bigger source, like a donation drive', html: esc(funds.find((f) => f.id === card.fund_id)?.name || ''),
       pick: pick(funds.map((f) => ({ value: f.id, label: f.name })), 'Nothing, it\'s on its own') },
+    Number(config.schemaVersion) >= 104 && (card.received_on || ['received', 'done'].includes(stages.find((s) => s.key === card.stage)?.kind)) && { key: 'received_on', label: 'Came in on', hint: 'The day the money came in. Finances uses it for cash flow.', html: card.received_on ? fmtDate(card.received_on) : '', pick: (at) => pickDate(at, card.received_on, { label: 'Came in on' }) },
     { key: 'car', label: 'Car', html: esc(card.car), attrs: 'maxlength="40" placeholder="e.g. Blaze"', list: carsOf(cards) },
     { key: 'priority', label: 'Priority', html: card.priority ? `${card.priority}${card.priority === 1 ? ' (highest)' : ''}` : '', pick: pick([1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n}${n === 1 ? ' (highest)' : ''}` })), 'None') },
     { key: 'contacted_on', label: 'Date contacted', html: card.contacted_on ? fmtDate(card.contacted_on) : '', attrs: `type="date" max="${today()}"` },
@@ -282,7 +284,17 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const was = f.text ?? String(card[f.key] ?? '');
     if (f.pick) {
       const v = await f.pick(at, f);
-      if (v !== undefined && v !== was) await save({ [f.key]: v }, f.label);
+      if (v === undefined || v === was) return;
+      let more = {};
+      if (f.key === 'stage' && stages.find((s) => s.key === v)?.kind === 'received') {
+        try {
+          more = await askSponsorMoney(card, config);
+        } catch (err) {
+          return fail(err);
+        }
+        if (!more) return;
+      }
+      await save({ [f.key]: v, ...more }, f.label);
       return;
     }
     const dd = at.closest('dd');

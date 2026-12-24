@@ -88,6 +88,7 @@ test('The same list toolbar on Finances purchases, Sponsors and Events', async (
 
   // Finances → Purchases: search, Filter ▾ (Category), sort and "+ Add a purchase" in one bar
   await open(page, '/finances/', '#ledger-add');
+  await page.locator('[data-tab="purchases"]').click();
   await expect(page.locator('.list-bar #ledger-q')).toBeVisible();
   await expect(page.locator('.list-bar #ledger-sort')).toBeVisible();
   await expect(page.locator('.list-bar [data-list-count]')).toContainText('$');
