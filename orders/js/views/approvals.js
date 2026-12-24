@@ -41,7 +41,7 @@ export async function renderApprovals(el, { config, rerender }) {
   const draw = () => lists.forEach(([box, list, empty]) => (box.innerHTML = requestTable(list, columns, empty, sort)));
   for (const [box] of lists) bindSorting(box, sort, columns, draw); // one sort for both lists
   // a click opens the request beside the queue, to approve it and go on to the next (↓)
-  for (const [box] of lists) bindPeek(box, { ctx: { config, rerender } });
+  for (const [box] of lists) bindPeek(box, { ctx: { config, rerender, live: true } });
   draw();
   bindRowLinks(el);
 }

@@ -143,11 +143,23 @@ async function linkDialog(b, line, { itemId = '', per = '' } = {}) {
   });
 }
 
+/** The subsystem (or division) written on the order, as a "What's it for?" choice; null when it isn't one of ours. */
+function orderedFor(b, line) {
+  const name = (line.subsystem || '').trim().toLowerCase();
+  if (!name) return null;
+  const is = (x) => !x.archived_at && x.name.trim().toLowerCase() === name;
+  const sub = b.subsystems.find(is);
+  if (sub) return { use_for: 'subsystem', division_id: sub.division_id, subsystem_id: sub.id };
+  const division = b.divisions.find(is);
+  return division ? { use_for: 'division', division_id: division.id, subsystem_id: null } : null;
+}
+
 /** Receive part or all of a line. */
 async function receiveLineDialog(b, line, prefs) {
   const item = line.link ? b.itemById.get(line.link.item_id) : null;
   const lots = item?.track_lots ? await inv.lots(item.id) : [];
   const per = Number(line.link?.units_per || 1);
+  const pick = orderedFor(b, line) || prefs;
   return formDialog({
     title: `Receive ${esc(line.item_name)}`,
     body: `<p class="muted small">${esc(line.request_number)} · ${esc(fmtNum(line.quantity))} ordered, ${esc(fmtNum(line.received))} received, <strong>${esc(fmtNum(line.outstanding))} still to come</strong></p>
@@ -171,7 +183,7 @@ async function receiveLineDialog(b, line, prefs) {
           </div></fieldset>` : ''}
         <label class="inline-check"><input type="checkbox" name="quarantine"> Set it aside (damaged or to inspect): not usable until released</label>
       </fieldset>
-      <fieldset class="inv-plain" data-direct hidden>${attributionFields(b, prefs, { prefix: 'rcv' })}
+      <fieldset class="inv-plain" data-direct hidden>${attributionFields(b, pick, { prefix: 'rcv' })}
         <div class="field"><label for="r-proj">Project <span class="muted">(optional)</span></label><input id="r-proj" name="project" maxlength="120"></div></fieldset>
       <div class="field"><label for="r-date">Arrived on</label><input id="r-date" name="date" type="date"></div>
       <div class="field" data-over hidden><label for="r-over">Why more than ordered?</label><input id="r-over" name="over_reason" maxlength="500" placeholder="e.g. supplier sent an extra pack">
@@ -179,7 +191,7 @@ async function receiveLineDialog(b, line, prefs) {
       <div class="field"><label for="r-note">Note <span class="muted">(optional)</span></label><input id="r-note" name="note" maxlength="500"></div>`,
     submit: 'Receive',
     onOpen: (f) => {
-      const readAttr = bindAttribution(f, b, prefs, { prefix: 'rcv' });
+      const readAttr = bindAttribution(f, b, pick, { prefix: 'rcv' });
       f._readAttr = readAttr;
       const sync = () => {
         const dest = f.dest.value;

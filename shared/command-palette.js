@@ -238,6 +238,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     recordsFor = '';
     build();
     box.focus();
+    search(box.value.trim().toLowerCase());   // opened with words already in it: look for them now
     try { appList = state.appsSource ? await state.appsSource() : []; } catch { appList = []; }
     if (!root.hidden) build();
   }

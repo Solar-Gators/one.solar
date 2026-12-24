@@ -71,7 +71,11 @@ export async function renderPeople(el) {
 
   const draw = () => {
     const q = dirQuery.trim().toLowerCase();
-    const shown = people.filter((p) => !q || [p.full_name, p.email, ...p.org.map((o) => o.name), ...roleLabels(p.roles)].join(' ').toLowerCase().includes(q));
+    const words = q.split(/\s+/).filter(Boolean);   // every word, in any order: "chassis lead"
+    const shown = people.filter((p) => {
+      const about = [p.full_name, p.email, ...p.org.flatMap((o) => [o.name, o.division]), ...roleLabels(p.roles)].join(' ').toLowerCase();
+      return words.every((w) => about.includes(w));
+    });
     const groups = new Map();
     for (const p of shown) {
       const key = p.org[0]?.division || 'Not in a division yet';

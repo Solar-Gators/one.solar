@@ -69,7 +69,7 @@ export function myEvents(config) {
     orders({ key: 'items_changed', mine: 'The Treasurer changed the items on your request (e.g. something was out of stock)' }),
     orders({ key: 'request_update', mine: 'A request you watch changes status' }),
     (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: 'All Workbench messages' },
-    { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll", onByDefault: true, channels: ['email'] },
+    { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll, or an event is cancelled", onByDefault: true, channels: ['email'] },
     { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: true, channels: ['email'] },
     (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: 'A sponsor card you watch moves or gets a note' },
     { app: 'Solar Evals', key: 'eval_update', mine: "Someone submits a self-eval to you, you're asked for input on an eval, or your own eval / eval meeting is ready" },

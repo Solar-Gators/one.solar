@@ -155,9 +155,10 @@ export function progressOf(rows) {
 export function attention(p) {
   const why = [];
   if (p.msLate) why.push(`${p.msLate} milestone${p.msLate === 1 ? '' : 's'} late`);
-  if (p.total && p.overdue / p.total >= 0.2) why.push(`${p.overdue} of ${p.total} items overdue`);
-  if (p.blocked >= 3) why.push(`${p.blocked} items blocked`);
+  // compared with what's still open: against everything ever done, the warning went quiet as a season went on
   const open = p.total - p.done;
+  if (open && p.overdue / open >= 0.2) why.push(`${p.overdue} of ${open} open items overdue`);
+  if (p.blocked >= 3) why.push(`${p.blocked} items blocked`);
   if (open >= 5 && p.unassigned / open >= 0.4) why.push(`${p.unassigned} open items have no owner`);
   return why;
 }

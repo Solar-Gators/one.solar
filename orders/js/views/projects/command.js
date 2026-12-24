@@ -91,7 +91,8 @@ export function installCommands() {
     } else if (k === 'x') {
       const box = target.querySelector('[data-select]');
       if (box) (e.preventDefault(), box.click());
-    } else if (k === 'Enter' && target === document.activeElement?.closest?.('[data-item], [data-card]')) {
+    } else if (k === 'Enter' && target === document.activeElement) {
+      // (the row itself, picked with J / K: Enter on a button inside a row presses that button)
       const a = target.querySelector('a[href^="#/projects/item/"]');
       if (a) (e.preventDefault(), (location.hash = a.getAttribute('href')));
     }

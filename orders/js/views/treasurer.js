@@ -85,7 +85,7 @@ export async function renderTreasurer(el, { config, rerender }) {
     const draw = () => (box.innerHTML = requestTable(rows, withReceive(columns, rows, config), empty, sort));
     bindReceive(box, rerender);
     bindSorting(box, sort, columns, draw);
-    bindPeek(box, { ctx: { config, rerender } });   // a click opens the request beside the list
+    bindPeek(box, { ctx: { config, rerender, live: true } });   // a click opens the request beside the list
     draw();
   }
   bindRowLinks(el);

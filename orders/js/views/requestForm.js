@@ -510,13 +510,19 @@ export async function renderRequestForm(el, { config, params }) {
   sharedBox?.addEventListener('input', onSharedInput);
   sharedBox?.addEventListener('change', onSharedInput); // selects
 
+  /** A new row starts at the box shown first (on phones the order on screen isn't the order in the page). */
+  const focusRow = (row) => {
+    const boxes = [...(row?.querySelectorAll('input, select, textarea') || [])].filter((x) => !x.disabled && x.offsetParent !== null);
+    const at = new Map(boxes.map((x) => [x, x.getBoundingClientRect()]));
+    boxes.sort((a, z) => at.get(a).top - at.get(z).top || at.get(a).left - at.get(z).left)[0]?.focus();
+  };
   el.addEventListener('click', (e) => {
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (action === 'add-item') {
       items.push(blankItem());
       dirty = true;
       renderRows();
-      tbody.querySelector('tr:last-child input, tr:last-child select')?.focus();
+      focusRow(tbody.lastElementChild);
     } else if (action === 'remove-item' && items.length > 1) {
       const gone = Number(e.target.closest('tr').dataset.index);
       items.splice(gone, 1);
@@ -774,7 +780,7 @@ export async function renderRequestForm(el, { config, params }) {
       items.push(blankItem());
       dirty = true;
       renderRows();
-      tbody.querySelector('tr:last-child input, tr:last-child select')?.focus();
+      focusRow(tbody.lastElementChild);
       return;
     }
     const all = [...form.querySelectorAll('input, select, textarea')].filter((x) => !x.disabled && x.type !== 'checkbox' && x.offsetParent !== null);
