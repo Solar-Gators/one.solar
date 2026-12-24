@@ -627,6 +627,7 @@ await test('members cannot start a new season; bad seasons are refused', async (
   await as(ce, () => rejects(rpc('start_new_season', ['27-28']), /YYYY-YYYY/));
   await as(ce, () => rejects(rpc('start_new_season', ['2027-2029']), /YYYY-YYYY/));
   await as(ce, () => rejects(rpc('start_new_season', ['2025-2026']), /must come after/));
+  await as(ce, () => rejects(rpc('start_new_season', ['2028-2029']), /can't be skipped/));   // 106
 });
 
 let oldOrder;
@@ -654,7 +655,8 @@ await test('last season\'s requests keep their season and can still be finished'
 });
 
 await test('you can\'t start the same (or an earlier) season twice', async () => {
-  await as(ce, () => rejects(rpc('start_new_season', ['2027-2028']), /must come after/));
+  await as(ce, () => rejects(rpc('start_new_season', ['2027-2028']), /already started/));   // 106: says who, and when
+  await as(ce, () => rejects(rpc('start_new_season', ['2026-2027']), /must come after/));
 });
 
 console.log('One vendor per request');

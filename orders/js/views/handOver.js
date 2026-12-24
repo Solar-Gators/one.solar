@@ -1,6 +1,6 @@
 /**
  * "Hand over their work": someone is leaving (or has too much on), so all their open Workbench items go to other people
- * at once, a Space at a time. Opened from a person's page, and after deactivating someone in Admin → Users. Changes go
+ * at once, a Space at a time. Opened from a person's page, and after Graduated or Deactivate in Admin → Users. Changes go
  * through the same rules as changing one item; anything that can't change is listed.
  */
 import { esc } from '../ui.js';

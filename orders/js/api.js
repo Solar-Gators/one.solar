@@ -224,6 +224,20 @@ export const api = {
     return unwrap(await supabase.rpc('start_new_season', { p_season: season }));
   },
 
+  /** The last season change (106), and why it can't be undone ('' when it can). Null before 106. */
+  async seasonChange() {
+    const [last, why] = await Promise.all([
+      supabase.from('season_changes').select('*').is('undone_at', null).order('id', { ascending: false }).limit(1).maybeSingle(),
+      supabase.rpc('season_undo_problem'),
+    ]);
+    return last.error || why.error ? null : { last: last.data, undoProblem: why.data };
+  },
+
+  /** Back to the season before (106). Returns the season it's now. */
+  async undoNewSeason() {
+    return unwrap(await supabase.rpc('undo_new_season'));
+  },
+
   async countByStatus(status) {
     const { count, error } = await supabase.from('requests').select('id', { count: 'exact', head: true }).eq('status', status);
     if (error) throw toError(error);
@@ -232,7 +246,9 @@ export const api = {
 
   /** Look up by request number, e.g. "SG-001". */
   async getRequest(requestNumber) {
-    const row = unwrap(await selectRequests((select) => supabase.from('requests').select(select).eq('request_number', requestNumber).maybeSingle()));
+    let row = unwrap(await selectRequests((select) => supabase.from('requests').select(select).eq('request_number', requestNumber).maybeSingle()));
+    // 106: a request that moved to a new season got a new number; links with the old one still open it
+    row ||= (await selectRequests((select) => supabase.from('requests').select(select).contains('former_numbers', [requestNumber]).limit(1).maybeSingle())).data;
     if (!row) throw new Error(`Request ${requestNumber} was not found.`);
     remember('request', row);
     const r = hydrate(row);

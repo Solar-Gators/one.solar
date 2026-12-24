@@ -1439,6 +1439,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "season_undo_problem": {
+  "args": "",
+  "returns": "text",
+  "anon": false
+ },
  "set_budgets": {
   "args": "p_budgets jsonb",
   "returns": "void",
@@ -1651,6 +1656,11 @@
  },
  "start_new_season": {
   "args": "p_season text",
+  "returns": "text",
+  "anon": false
+ },
+ "undo_new_season": {
+  "args": "",
   "returns": "text",
   "anon": false
  },

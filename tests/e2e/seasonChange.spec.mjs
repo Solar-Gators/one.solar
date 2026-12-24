@@ -1,0 +1,100 @@
+/** Changing the season (106): one button, an Undo, warnings before the last Treasurer goes, and old links that still open. */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp } from './helpers.mjs';
+
+const start = async (page) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada-season@ufl.edu', password: 'correct-horse-9' }, ['member', 'admin']);
+  const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
+  const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);
+  const next = season.split('-').map((y) => Number(y) + 1).join('-');
+  return { problems, q, season, next };
+};
+/** Answer the next browser question, and keep what it said. */
+const answer = (page, yes = true) => new Promise((resolve) => page.once('dialog', async (d) => {
+  const text = d.message();
+  await (yes ? d.accept() : d.dismiss());
+  resolve(text);
+}));
+
+test('start the next season, undo it, and an old draft gets a new number while its old link still opens', async ({ page }) => {
+  const { problems, q, season, next } = await start(page);
+  await open(page, '/orders/#/requests', '.page-header');
+  const old = await page.evaluate(async () => {
+    const { api } = await import('/orders/js/api.js');
+    return api.saveRequest(null, { action: 'draft', request: { title: 'Old draft' }, items: [{ item_name: 'Bolt', vendor: 'McMaster', quantity: 1, unit_price: 5 }] });
+  });
+
+  await open(page, '/admin/#/admin/season', '#season-card');
+  await expect(page.locator('#new-season')).toHaveCount(0);   // the year can't be typed
+  await expect(page.locator('#start-season')).toHaveText(`Start ${next}`);
+  let asked = answer(page);
+  await page.click('#start-season');
+  expect(await asked).toContain(`Start the ${next} season now?`);
+  await expect(page.locator('#season-started')).toContainText(`${next} has started. Ada Admin started it on`);
+  await expect(page.locator('#start-season')).toHaveCount(0);   // nothing to press twice
+
+  asked = answer(page);
+  await page.click('#undo-season');
+  expect(await asked).toContain(`Go back to ${season}?`);
+  await expect(page.locator('#start-season')).toHaveText(`Start ${next}`);
+  await expect(page.locator('#season-started')).toHaveCount(0);
+
+  asked = answer(page);
+  await page.click('#start-season');
+  await asked;
+  await expect(page.locator('#undo-season')).toBeVisible();
+  const [{ id }] = await q('select id from requests where request_number = $1', [old]);
+  const number = await page.evaluate(async (rid) => {
+    const { api } = await import('/orders/js/api.js');
+    const { subsystems } = (await api.getConfig?.()) || {};
+    return api.saveRequest(rid, { action: 'submit',
+      request: { title: 'Old draft', requester: 'Ada', subsystem: subsystems?.[0] || 'Electrical', needed_by: '2027-06-01', justification: 'Needed' },
+      items: [{ item_name: 'Bolt', vendor: 'McMaster', quantity: 1, unit_price: 5, product_link: 'https://example.test', part_number: '1' }] });
+  }, id);
+  expect(number).not.toBe(old);
+  await open(page, `/orders/#/requests/${old}`, '.os-record-id');   // a link from an old email
+  await expect(page.locator('.os-record-id')).toContainText(number);
+  await expect(page.locator('main')).toContainText(`Was ${old} in ${season}`);
+
+  await open(page, '/admin/#/admin/season', '#season-started');
+  await expect(page.locator('#undo-season')).toHaveCount(0);
+  await expect(page.locator('#season-started')).toContainText('can\'t be undone any more: 1 request was already submitted');
+  expect(problems).toEqual([]);
+});
+
+test('the only Treasurer: a warning before Graduated, Deactivate and taking the role away; then their work is handed over', async ({ page }) => {
+  const { problems, q } = await start(page);
+  const theo = '00000000-0000-0000-0000-0000000005ea';
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'theo-season@ufl.edu', 'x', '{"full_name":"Theo Tran"}')`, [theo]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member'), ($1, 'treasurer') on conflict do nothing`, [theo]);
+  await q(`insert into requests (request_number, title, status, requester) values ('SGX-1', 'Waiting to be ordered', 'Approved', 'x')`);
+  await open(page, '/projects/#/projects/all', '.page-header');
+  await page.evaluate(async (owner) => {
+    const { pm } = await import('/orders/js/projects/api.js');
+    await pm.saveProject(null, { name: 'Treasury', key: 'TRE' });
+    const [p] = await window.fakeSql(`select id from pm_projects where key = 'TRE'`).then((r) => r.rows || r);
+    const [t] = await window.fakeSql(`select id from pm_types where project_id = $1 and not is_milestone order by level desc limit 1`, [p.id]).then((r) => r.rows || r);
+    await window.fakeSql(`insert into pm_items (project_id, type_id, title, status_id, owner_id, category, seq, key)
+      select $1, $2, 'Close the books', id, $3, category, 900, 'TRE-900' from pm_statuses where project_id = $1 and category = 'todo' limit 1`, [p.id, t.id, owner]);
+  }, theo);
+
+  await page.goto('about:blank');
+  await open(page, '/admin/#/admin/users', '.people-table');
+  const row = page.locator('tr[data-user]:has-text("Theo Tran")');
+  const menu = async (what) => {
+    const button = row.locator(what);
+    if (!(await button.isVisible())) await row.locator('summary, .more-btn, [aria-haspopup="menu"]').first().click();
+    await button.click();
+  };
+  await menu('[data-deactivate]');
+  await expect(page.locator('.ask-dialog .alert-warning')).toContainText('Theo Tran is the only Treasurer. Give someone else that role first. 1 approved order would have nobody to place it.');
+  await page.click('[data-ask-cancel]');
+
+  await menu('[data-graduate]');
+  await expect(page.locator('.ask-dialog .alert-warning')).toContainText('the only Treasurer');
+  await page.click('.ask-dialog button[type="submit"]');
+  await expect(page.locator('.pm-dialog')).toContainText('Theo Tran still owns 1 open item');   // 106: like Deactivate
+  await page.click('.pm-dialog [data-cancel]');
+  expect(problems).toEqual([]);
+});

@@ -626,7 +626,7 @@ export function adminSideNav(root) {
  * (which looks out of place, especially on phones). Resolves with the trimmed text, or null if cancelled.
  *   const name = await askText({ title: 'New sponsor', label: 'Sponsor or donor name', ok: 'Add sponsor' });
  */
-export function askText({ title, label, hint = '', placeholder = '', ok = 'OK', multiline = false, required = true, value = '' } = {}) {
+export function askText({ title, label, warn = '', hint = '', placeholder = '', ok = 'OK', multiline = false, required = true, value = '' } = {}) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'sheet-dialog ask-dialog';
@@ -635,6 +635,7 @@ export function askText({ title, label, hint = '', placeholder = '', ok = 'OK', 
       : `<input id="ask-text" type="text" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off">`;
     dialog.innerHTML = `<form method="dialog" novalidate>
       <h2>${esc(title)}</h2>
+      ${warn ? `<div class="alert alert-warning" role="alert">${esc(warn)}</div>` : ''}
       <div class="field"><label for="ask-text">${esc(label)}</label>${field}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-ask-cancel>Cancel</button><button type="submit" class="btn btn-primary">${esc(ok)}</button></div>
     </form>`;

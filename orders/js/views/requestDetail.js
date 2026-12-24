@@ -420,7 +420,7 @@ function historyEntries(r) {
           ? e.changes?.length
             ? `<div class="muted small">Changed since the last review:</div><ul class="change-list">${e.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`
             : ' <span class="muted small">(no changes)</span>'
-          : ''
+          : (e.changes || []).map((c) => `<div class="muted small">${esc(c)}</div>`).join('') // 106: "Was SG26-002 in 2026-2027"
       }`,
       kind: e.kind,
     });
