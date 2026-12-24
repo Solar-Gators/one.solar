@@ -51,7 +51,7 @@ const request = (await one(`insert into requests (request_number, title, status,
 const part = (await one(`insert into inventory_items (sku, name) values ('KT-TAPE', 'Kapton tape') returning id`)).id;
 const event = (await one(`insert into ev_events (title, starts_at, host_id) values ('Design review', now() + interval '2 days', $1) returning id`, [host])).id;
 const comments = (uid, kind, id) => as(uid, () => db.query(`select author_name, body, deleted_at from os_comments where kind = $1 and ref_id = $2 order by created_at`, [kind, id])).then((r) => r.rows);
-const mentions = async (uid) => (await by(uid, 'my_inbox')).filter((x) => x.kind === 'mention');
+const mentions = async (uid) => (await by(uid, 'my_updates')).items.filter((x) => x.kind === 'mentioned' && x.unread);
 
 console.log('Comments & mentions (082)');
 

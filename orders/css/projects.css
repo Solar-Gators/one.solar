@@ -473,11 +473,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-vbars small { font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; max-width: 100%; }
 .pm-vbars b { position: absolute; top: 0; font-size: 11px; }
 .pm-load td.is-over { background: color-mix(in srgb, var(--red) 14%, transparent); font-weight: 700; }
-.pm-inbox { list-style: none; margin: 0 0 16px; padding: 0; }
-.pm-inbox li { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); background: var(--surface); }
-.pm-inbox li.is-unread { border-left: 4px solid var(--orange); }
-.pm-inbox li:not(.is-unread) strong { font-weight: 500; }
-.pm-inbox-icon { width: 24px; text-align: center; flex: none; }
 .pm-template h3 { margin-top: 0; }
 
 @media (max-width: 860px) {
@@ -990,3 +985,45 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 /* What I've been doing: under my work, its lists as wide as the one above */
 .pm-mine-more { margin-top: 22px; }
 .pm-mine-more .table-wrap { margin: 8px 0 0; }
+
+/* 101: titles that line up, with what's linked under them; filters with counts above a List; Space updates */
+.pm-t { display: flex; gap: 8px; align-items: flex-start; }
+.pm-t-lead { flex: none; display: inline-flex; align-items: center; min-height: 20px; }
+.pm-t-main { min-width: 0; overflow-wrap: anywhere; }
+.pm-t-main > a { text-decoration: none; }
+.pm-t-under { display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: center; margin-top: 3px; font-size: 12.5px; }
+.pm-t-under a { color: var(--muted); text-decoration: none; white-space: nowrap; }
+.pm-t-under a:hover { text-decoration: underline; }
+.pm-t-under .is-blue { color: var(--st-info-fg); }
+.pm-t-under .is-green { color: var(--st-success-fg); }
+.pm-t-under .is-amber { color: var(--st-warning-fg); }
+.pm-t-under .is-dead { text-decoration: line-through; }
+.pm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.pm-quick a { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none; }
+.pm-quick a:hover { background: var(--surface-2); }
+.pm-quick a[aria-current] { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.pm-quick b { font-weight: 600; color: var(--muted); }
+.pm-quick .is-late b:not(.is-zero) { color: var(--st-danger-fg); }
+.pm-nums a.is-late { color: var(--st-danger-fg); }
+.pm-upd { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.pm-upd-main { min-width: 0; flex: 1; }
+.pm-upd-main .rt-text { margin: 8px 0 4px; }
+.pm-upd summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.pm-upd ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.pm-upd > .pm-upd-main > details > ul > li { padding: 10px 0; border-top: 1px solid var(--border-soft); }
+.pm-upd .btn { flex: none; }
+.pm-upd-line { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.pm-upd-text { margin-top: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
+.pm-health { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; border: 0; }
+.pm-health label { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin: 0; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r); font-weight: 500; cursor: pointer; }
+.pm-health label:has(:checked) { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.pm-health label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 1px; }
+.pm-health input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pm-health-dot { width: 10px; height: 10px; border-radius: 50%; }
+.pm-health-dot.is-green { background: var(--st-success-fg); } .pm-health-dot.is-amber { background: #d99a00; } .pm-health-dot.is-red { background: var(--red); }
+@media (max-width: 640px) {
+  .pm-quick { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; padding: 1px 16px 1px 1px; }
+  .pm-quick a { height: 38px; flex: none; }
+  .pm-nums a { padding: 2px 0; }
+  .pm-upd { flex-direction: column; gap: 10px; }
+}

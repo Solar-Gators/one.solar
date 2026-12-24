@@ -493,6 +493,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .placeholders { margin-top: 10px; }
 .placeholders code { font-size: 12px; }
 .events-table td { vertical-align: middle; }
+.events-table .notify-sub td:first-child { padding-left: 26px; }
 .events-table input[type="checkbox"] { width: 18px; height: 18px; }
 .error-text { color: #b42318; margin-top: 2px; }
 @media (max-width: 720px) {

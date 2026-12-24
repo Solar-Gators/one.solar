@@ -19,7 +19,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `docs.js`, `spFiles.js` | Linked documents; SharePoint files |
 | `settings.js`, `workflowEditor.js`, `templates.js`, `kinds.js` | A Space's settings; its workflows; reusable set-ups; the team's kinds of work |
 | `cycles.js` | Car cycles and the car switcher |
-| `inbox.js`, `alumni.js` | Workbench notices; sharing an item with the alumni hub |
+| `updates.js`, `alumni.js` | Space updates (On track / At risk / Off track); sharing an item with the alumni hub |
 
 ## Shared by every page: use these, don't write another
 | File | What it gives |

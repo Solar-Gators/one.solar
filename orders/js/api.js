@@ -799,6 +799,14 @@ export const api = {
     const { data, error } = await supabase.rpc('my_inbox', {});
     return error || !Array.isArray(data) ? [] : data;
   },
+  /** What changed on things I follow (101): { unread, items: [{ id, app, kind, title, note, href, at, unread }] }, newest first. */
+  async myUpdates() {
+    return unwrap(await supabase.rpc('my_updates', {})) || { unread: 0, items: [] };
+  },
+  /** Mark these updates as read, or all of them (null). */
+  async readUpdates(ids = null) {
+    unwrap(await supabase.rpc('my_updates_read', { p_ids: ids }));
+  },
   /** New problem reports and errors in the last 24 hours (the Diagnostics badge). */
   async countRecentDiagnostics() {
     const since = new Date(Date.now() - 864e5).toISOString();

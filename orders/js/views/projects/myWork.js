@@ -8,7 +8,7 @@ import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { relDay } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
-import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn, refreshUnread } from './kit.js';
+import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn } from './kit.js';
 import { askText, moreMenu } from '../../ui.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
@@ -83,8 +83,7 @@ export async function renderMyWork(el, { config, rerender }) {
 
   el.innerHTML = `${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
     `${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
-     <button type="button" class="btn btn-primary" data-new-mine data-shortcut="create">+ New item</button>${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>',
-       '<a href="#/projects/inbox">Workbench notices <span class="nav-count" id="pm-unread" hidden></span></a>'])}`)}
+     <button type="button" class="btn btn-primary" data-new-mine data-shortcut="create">+ New item</button>${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
     <div class="pm-filters">
       <label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option>
         <option value="project" ${view.group === 'project' ? 'selected' : ''}>Space</option><option value="status" ${view.group === 'status' ? 'selected' : ''}>Status</option></select></label>
@@ -96,7 +95,6 @@ export async function renderMyWork(el, { config, rerender }) {
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
       ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}`;
   el.classList.toggle('is-picking', view.picking);
-  refreshUnread(true, el);
   el.querySelector('[data-new-mine]').onclick = () => import('./command.js').then((m) => m.newItem());
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
     view.picking = !view.picking;

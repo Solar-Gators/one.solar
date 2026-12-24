@@ -854,6 +854,16 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_updates": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_updates_read": {
+  "args": "p_ids text[]",
+  "returns": "void",
+  "anon": false
+ },
  "org_add_subsystems": {
   "args": "p_division uuid, p_names text[]",
   "returns": "integer",
@@ -912,6 +922,11 @@
  "os_mentions_seen": {
   "args": "p_kind text, p_id uuid",
   "returns": "void",
+  "anon": false
+ },
+ "os_plain_text": {
+  "args": "p_text text",
+  "returns": "text",
   "anon": false
  },
  "os_recently_deleted": {
@@ -984,6 +999,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_counts": {
+  "args": "p_project uuid, p_filters jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_create_item": {
   "args": "p_op uuid, p jsonb",
   "returns": "jsonb",
@@ -1049,14 +1069,14 @@
   "returns": "jsonb",
   "anon": false
  },
- "pm_link": {
-  "args": "p jsonb",
+ "pm_latest_updates": {
+  "args": "",
   "returns": "jsonb",
   "anon": false
  },
- "pm_mark_read": {
-  "args": "p_ids bigint[]",
-  "returns": "void",
+ "pm_link": {
+  "args": "p jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "pm_may_delete_in": {
@@ -1077,6 +1097,11 @@
  "pm_order_warnings": {
   "args": "p_project uuid",
   "returns": "jsonb",
+  "anon": false
+ },
+ "pm_post_space_update": {
+  "args": "p_project uuid, p_health text, p_body text",
+  "returns": "void",
   "anon": false
  },
  "pm_project_spend": {

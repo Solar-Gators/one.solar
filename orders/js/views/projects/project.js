@@ -11,7 +11,8 @@ import { pm } from '../../projects/api.js';
 import { progressOf, attention } from '../../projects/core.js';
 import { needsDatabase, loadBase, loadConfig, shapesFor, header, projectTop, projectHref, itemHref, personName, avatar, can, rich, createItemDialog, statusChip, dueChip, attempt, invalidate, infoTip } from './kit.js';
 import { progressBar } from './projects.js';
-import { renderList } from './list.js';
+import { renderList, showCounts } from './list.js';
+import { updateCard, bindUpdateCard } from './updates.js';
 import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { renderBoard } from './board.js';
 import { cycleSwitch, bindCycleSwitch, carFilter } from './cycles.js';
@@ -100,7 +101,7 @@ export async function renderAcross(el, ctx) {
 }
 
 /** A project's front page: how it's doing (three ways, each explained), what's coming, who's in it, what just happened. */
-async function summary(el, { b, project, cfg, rerender }) {
+async function summary(el, { b, project, cfg, rerender, only }) {
   const [rollup, upcoming, events, docs, alumniCard, spend, late, whole] = await Promise.all([
     pm.rollup(), pm.search({ project: project.id, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, { any: [{ f: 'milestone' }, { f: 'due', op: 'within', v: 14 }, { f: 'overdue' }] }] }, sort: 'due', limit: 12 }),
     pm.events({ projectIds: [project.id], limit: 15 }), pm.resources(project.id).catch(() => []),
@@ -109,7 +110,8 @@ async function summary(el, { b, project, cfg, rerender }) {
     pm.orderWarnings(project.id).catch(() => []),   // 061
     project.subsystem_id ? pm.subsystemSpend(project.id).catch(() => null) : null,   // 097
   ]);
-  const [week, tops] = await Promise.all([weekNumbers(project), topProgress(project, cfg)]);
+  const [week, tops, updates, now] = await Promise.all([weekNumbers(project, only), topProgress(project, cfg), pm.spaceUpdates(project.id).catch(() => []),
+    showCounts(['open', 'overdue', 'blocked', 'noowner'], { project: project.id, cars: only }).catch(() => null)]);
   const keyOf = new Map((await pm.itemsByIds([...new Set(events.map((e) => e.item_id).filter(Boolean))])).map((i) => [i.id, i.key]));
   const groups = rollup.groups.filter((g) => g.project_id === project.id);
   const p = progressOf(groups);
@@ -121,14 +123,17 @@ async function summary(el, { b, project, cfg, rerender }) {
     const rows = groups.filter((g) => (g.subsystem_id || g.division_id || '') === id);
     return [b.subsystemById.get(id)?.name || b.divisionById.get(id)?.name || 'No subsystem', progressOf(rows)];
   });
+  // 101: each number opens the List it counts (for the car chosen at the top, like the List)
+  const num = (n, label, show, late) => `<a href="${projectHref(project.key, 'list')}?show=${show}" class="${late && n ? 'is-late' : ''}"><strong>${n}</strong> ${label}</a>`;
   const roleName = (m) => cfg.roles.find((r) => r.id === m.role_id)?.name || '';
   el.innerHTML = `<div class="pm-summary">
+    ${updateCard(b, project, updates)}
     <div class="pm-tiles pm-wide" role="list">${tile(week.finished, 'finished', 'in the last 7 days', 'finished')}${tile(week.changed, 'changed', 'in the last 7 days', 'changed')}${tile(week.created, 'added', 'in the last 7 days', 'added')}${tile(week.due.total, 'due soon', 'in the next 7 days', 'due')}</div>
     <section class="card"><h2>How it's going ${infoTip('Three ways of measuring the same space. They rarely agree: finishing many small items moves the first, finishing the big ones moves the second, and only reaching milestones moves the third. By items: items finished ÷ all items. By effort: estimated hours finished ÷ all estimated hours. By milestones: milestones reached ÷ all milestones. Point at a number to see its figures.')}</h2>
       ${why.length ? `<div class="alert alert-info pm-attention-box">⚠ May need someone to step in: ${esc(why.join('; '))}.</div>` : ''}
       ${progressBar(p)}
-      <div class="pm-nums"><a href="${projectHref(project.key, 'list')}"><strong>${p.total - p.done}</strong> open</a><span><strong>${p.doing}</strong> in progress</span><span><strong>${p.done}</strong> done</span>
-        <span class="${p.overdue ? 'is-late' : ''}"><strong>${p.overdue}</strong> overdue</span><span class="${p.blocked ? 'is-late' : ''}"><strong>${p.blocked}</strong> blocked</span><span><strong>${p.unassigned}</strong> without an owner</span></div>
+      <div class="pm-nums">${num(now?.open ?? p.total - p.done, 'open', 'open')}<span><strong>${p.doing}</strong> in progress</span><span><strong>${p.done}</strong> done</span>
+        ${num(now?.overdue ?? p.overdue, 'overdue', 'overdue', true)}${num(now?.blocked ?? p.blocked, 'blocked', 'blocked', true)}${num(now?.noowner ?? p.unassigned, 'without an owner', 'noowner')}</div>
       <div class="pm-metrics">${metric('by items', p.byCount)}${metric('by effort', p.byEffort)}${metric('by milestones', p.byMilestones)}</div>
       <p class="muted small pm-docs-line">${docs.length ? `${docs.length} linked document${docs.length === 1 ? '' : 's'}` : 'No documents linked yet'} · <a href="${projectHref(project.key, 'docs')}">Document library</a></p>
     </section>
@@ -150,6 +155,7 @@ async function summary(el, { b, project, cfg, rerender }) {
     <section class="card pm-wide"><h2>Latest</h2>
       ${events.length ? `<ul class="pm-activity">${events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(e.summary)}${keyOf.get(e.item_id) && !e.summary.includes(keyOf.get(e.item_id)) ? ` <a href="${itemHref(keyOf.get(e.item_id))}">${esc(keyOf.get(e.item_id))}</a>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nothing has happened yet.</p>'}
     </section></div>`;
+  bindUpdateCard(el, project, updates, rerender);
   bindAlumniShare(el, { projectId: project.id, done: () => rerender() });
   // C6: one Progress card, by epic or by subsystem
   el.querySelectorAll('[data-prog-tab]').forEach((t) => (t.onclick = () => {
@@ -210,11 +216,11 @@ function spendCard(b, project, spend, late = [], whole = null) {
 }
 
 /** The last and next 7 days, in numbers (like Jira's summary cards), shown at the top of "Coming up". */
-async function weekNumbers(project) {
-  const n = (filter) => pm.search({ project: project.id, filter, limit: 1 }).then((r) => r.total, () => null);
+async function weekNumbers(project, cars) {
+  const n = (filter) => pm.search({ project: project.id, cars, filter, limit: 1 }).then((r) => r.total, () => null);
   const [finished, changed, created, due] = await Promise.all([
     n({ f: 'completed', op: 'last', v: 7 }), n({ f: 'updated', op: 'last', v: 7 }), n({ f: 'created', op: 'last', v: 7 }),
-    pm.search({ project: project.id, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, { f: 'due', op: 'within', v: 7 }] }, sort: 'due', limit: 8 }).catch(() => ({ items: [], total: 0 })),
+    pm.search({ project: project.id, cars, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, { f: 'due', op: 'within', v: 7 }] }, sort: 'due', limit: 8 }).catch(() => ({ items: [], total: 0 })),
   ]);
   return { finished, changed, created, due };
 }

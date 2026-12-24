@@ -9,6 +9,7 @@ import { pm } from '../../projects/api.js';
 import { progressOf, attention } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, invalidate, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
+import { updateLine } from './updates.js';
 import { cyclesOf, currentCycle, cycleDialog, newCycleDialog } from './cycles.js';
 
 const view = { archived: false, q: '' };
@@ -22,7 +23,7 @@ export const progressBar = (p) => (p.total
 export async function renderProjects(el, { config, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
-  const [b, rollup] = await Promise.all([loadBase(), pm.rollup()]);
+  const [b, rollup, latest] = await Promise.all([loadBase(), pm.rollup(), pm.latestUpdates().catch(() => ({}))]);
   const byProject = new Map();
   for (const g of rollup.groups) (byProject.get(g.project_id) || byProject.set(g.project_id, []).get(g.project_id)).push(g);
   const q = view.q.trim().toLowerCase();
@@ -45,7 +46,7 @@ export async function renderProjects(el, { config, rerender }) {
       ${progressBar(pr)}
       <div class="pm-project-nums"><span>${pr.total - pr.done} open</span>${pr.overdue ? `<span class="is-late">${pr.overdue} overdue</span>` : ''}${pr.blocked ? `<span class="is-late">${pr.blocked} blocked</span>` : ''}
         ${pr.nextMs ? `<span title="Next milestone">⚑ ${esc(fmtDate(pr.nextMs))}${pr.nextMs < todayISO() ? ' (late)' : ''}</span>` : ''}</div>
-      ${why.length ? `<div class="pm-attention" title="Why this space may need someone to step in">⚠ ${esc(why.join('; '))}</div>` : ''}</a>`;
+      ${why.length ? `<div class="pm-attention" title="Why this space may need someone to step in">⚠ ${esc(why.join('; '))}</div>` : ''}${updateLine(p, latest[p.id])}</a>`;
   };
 
   el.innerHTML = `${takeFlash()}${header('Spaces', 'Every space you can see. What you can change in each one depends on your role in it.',
