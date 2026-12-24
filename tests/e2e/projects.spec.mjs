@@ -374,14 +374,13 @@ test.describe('projects', () => {
     // the manager approves from My work; the manager was also told about the mention
     await signIn(page, MANAGER);
     await open(page, '/projects/#/projects', '[data-approve]');
-    await page.click('.page-header .head-more > summary');   // the notices link is in My work's ⋯
-    await expect(page.locator('#pm-unread')).toBeVisible();
     await tap(page, '[data-approve]');
     await expect(toast(page)).toContainText('Approved');
     expect((await one(page, `select s.name from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [id])).name).toBe('Approved');
-    await open(page, '/projects/#/projects/inbox', '.pm-inbox');
-    await expect(page.locator('.pm-inbox')).toContainText('You were mentioned');
-    await expect(page.locator('.pm-inbox')).toContainText('Needs your approval');
+    await open(page, '/projects/#/projects/inbox', '.os-inbox-list li');   // the old address goes to Inbox → Updates (101)
+    await expect(page).toHaveURL(/\/inbox\/#\/inbox\/updates$/);
+    await expect(page.locator('.os-inbox-list')).toContainText('You were mentioned');
+    await expect(page.locator('.os-inbox-list')).toContainText('Needs your approval');
 
     // "Release" is for managers and administrators: the member is refused by the database, the manager isn't
     await signIn(page, MEMBER);

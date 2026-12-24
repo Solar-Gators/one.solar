@@ -56,7 +56,6 @@ import { renderProject, renderAcross } from './views/projects/project.js';
 import { renderItem } from './views/projects/item.js';
 import { renderDashboards } from './views/projects/dashboards.js';
 import { renderTemplates } from './views/projects/templates.js';
-import { renderInbox } from './views/projects/inbox.js';
 import { renderKinds } from './views/projects/kinds.js';
 import { renderEventsHome } from './views/events/home.js';
 import { renderEventList } from './views/events/list.js';
@@ -209,7 +208,7 @@ const ROUTES = [
   { pattern: /^\/projects\/(list)$/, nav: 'pm-projects', view: renderAcross, perm: PM_PERMS },
   { pattern: /^\/projects\/dashboards(?:\/([\w-]+))?$/, nav: 'pm-dash', view: renderDashboards, perm: PM_PERMS },
   { pattern: /^\/projects\/templates$/, nav: 'pm-templates', view: renderTemplates, perm: ['projects.create', 'projects.manage'] },
-  { pattern: /^\/projects\/inbox$/, nav: 'pm-inbox', view: renderInbox, perm: PM_PERMS },
+  { pattern: /^\/projects\/inbox$/, view: async () => location.replace(`${appUrl('inbox/')}${location.search}#/inbox/updates`) },   // 101: one Inbox
   { pattern: /^\/projects\/kinds$/, nav: 'pm-kinds', view: renderKinds, perm: PM_PERMS },
   // Events (064). Every member: their invitations, RSVPs, check-in. Leads: create, run check-in, stats.
   { pattern: /^\/events$/, nav: 'ev-mine', view: renderEventsHome },
@@ -258,7 +257,7 @@ const ROUTES = [
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
   { pattern: /^\/admin\/sharepoint$/, nav: 'admin', view: renderAdminSharepoint, perm: tabPerms('sharepoint') },
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
-  { pattern: /^\/inbox$/, nav: 'inbox', view: renderOsInbox },
+  { pattern: /^\/inbox(?:\/(updates))?$/, nav: 'inbox', view: renderOsInbox },
   { pattern: /^\/deleted$/, nav: 'deleted', view: renderOsDeleted },
   { pattern: /^\/people$/, nav: 'people', view: renderPeople },
   { pattern: /^\/people\/([0-9a-fA-F-]{36})$/, nav: 'people', view: renderPerson },

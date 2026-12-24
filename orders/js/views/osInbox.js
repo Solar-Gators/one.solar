@@ -1,23 +1,36 @@
 /**
- * one.solar Inbox (inbox/, the bell): what's waiting on you in every app, in one list (my_inbox, 067), with the
- * selected one beside it, Linear-style. Filters: everything, what needs action, or one app. Opening an item goes to
- * its page in its own app. The number on the bell and in the sidebar is the length of this list.
+ * one.solar Inbox (inbox/, the bell), for every app, with the selected one beside the list, Linear-style. Two tabs (101):
+ * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these) and "Updates"
+ * (my_updates: Workbench notices and @mentions, kept after you read them). Opening one goes to its page in its own app.
+ * What you're told about is chosen in My account.
  */
 import { api } from '../api.js';
-import { esc, fmtDate } from '../ui.js';
+import { esc, fmtDate, fmtDateTime, plainText, errorBox } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 
 const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances' };
-const KIND_ACTION = { request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', mention: 'Open the comment' };
+const KIND_ACTION = { request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment' };
 
 let filter = 'all';
 let picked = 0;
+let shownTab = '';
 
-export async function renderOsInbox(el) {
-  const rows = (await api.myInbox()).filter((r) => safeHref(r.href));
-  setInboxCount(rows.length);
+export async function renderOsInbox(el, { params }) {
+  const tab = params?.parts?.[0] === 'updates' ? 'updates' : 'waiting';
+  if (tab !== shownTab) ((filter = 'all'), (picked = 0), (shownTab = tab));
+  let failed = null;
+  const [waiting, news] = await Promise.all([api.myInbox(), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
+  const todo = waiting.filter((r) => safeHref(r.href));
+  setInboxCount(todo.length);
+  const updates = tab === 'updates';
+  // an update: the dot marks one you haven't read; its time is when it happened
+  const rows = updates ? news.items.filter((r) => safeHref(r.href)).map((r) => ({ ...r, note: plainText(r.note), urgent: r.unread, when: fmtDateTime(r.at) }))
+    : todo.map((r) => ({ ...r, when: r.due ? fmtDate(r.due) : '' }));
+  const unread = () => rows.filter((r) => r.urgent).length;
+  const tabs = () => [['waiting', 'Waiting on you', todo.length || '', '#/inbox'], ['updates', 'Updates', (updates ? unread() : news.unread) ? `${updates ? unread() : news.unread} new` : '', '#/inbox/updates']]
+    .map(([k, label, n, href]) => `<a href="${href}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${label}${n ? ` <span class="os-tab-n">${n}</span>` : ''}</a>`).join('');
   const apps = [...new Set(rows.map((r) => r.app))];
   const draw = () => {
     const shown = rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter));
@@ -25,36 +38,58 @@ export async function renderOsInbox(el) {
     const sel = shown[picked];
     const chip = (key, label, n) => `<button type="button" class="os-chip" data-filter="${esc(key)}" aria-pressed="${filter === key}">${esc(label)}${n ? ` <span class="os-chip-n">${n}</span>` : ''}</button>`;
     el.innerHTML = `
-      <div class="page-header"><div><h1>Inbox</h1><p class="subtitle">What's waiting on you in every app.</p></div></div>
+      <div class="page-header"><div><h1>Inbox</h1><p class="subtitle">What needs you, and what changed on things you follow, from every app.</p></div></div>
+      <nav class="page-tabs" aria-label="Inbox">${tabs()}</nav>
       <div class="os-inbox">
-        <section class="os-inbox-list" aria-label="Waiting on you">
+        <section class="os-inbox-list" aria-label="${updates ? 'Updates' : 'Waiting on you'}">
+          ${updates && unread() ? '<div class="os-inbox-head"><button type="button" class="btn btn-sm" data-read-all>Mark all as read</button></div>' : ''}
           <div class="os-inbox-filters" role="group" aria-label="Show">
-            ${chip('all', 'All', rows.length)}${chip('urgent', 'Needs action', rows.filter((r) => r.urgent).length)}
+            ${chip('all', 'All', rows.length)}${chip('urgent', updates ? 'Unread' : 'Needs action', unread())}
             ${apps.map((a) => chip(a, APP_NAMES[a] || a, rows.filter((r) => r.app === a).length)).join('')}
           </div>
           ${shown.length ? `<ul role="listbox" aria-label="Items">${shown.map((r, i) => `<li role="option" aria-selected="${i === picked}" data-i="${i}" tabindex="${i === picked ? 0 : -1}" class="os-inbox-row${r.urgent ? ' is-urgent' : ''}">
               <span class="os-inbox-dot" aria-hidden="true"></span>
               <span class="os-inbox-main">
-                <span class="os-inbox-meta"><span>${esc(APP_NAMES[r.app] || r.app)}</span>${r.due ? `<span class="os-inbox-when">${esc(fmtDate(r.due))}</span>` : ''}</span>
+                <span class="os-inbox-meta"><span>${esc(APP_NAMES[r.app] || r.app)}</span>${r.when ? `<span class="os-inbox-when">${esc(r.when)}</span>` : ''}</span>
                 <span class="os-inbox-title">${esc(r.title)}</span>
                 <span class="os-inbox-note">${esc(r.note || '')}</span>
               </span>
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
-            : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter === 'all' ? "You're all caught up. Nothing is waiting on you in any app." : 'Nothing here.'}</p>`}
+            : failed && updates ? errorBox(failed) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
+              : updates ? 'No updates yet. They show here when something you own or watch changes, and when someone mentions you.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
-          <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
+          <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
           <h2>${esc(sel.title)}</h2>
           <p>${esc(sel.note || '')}</p>
-          ${sel.due ? `<p class="muted small">${sel.urgent ? 'Since' : 'Date'}: ${esc(fmtDate(sel.due))}</p>` : ''}
-          <div class="form-actions"><a class="btn btn-primary" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind] || 'Open')}</a></div>
-          <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.</p>` : '<p class="muted">Pick something on the left.</p>'}
+          ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
+          <div class="form-actions"><a class="btn btn-primary" data-open-sel href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind] || (sel.app === 'projects' ? 'Open in Workbench' : 'Open'))}</a>${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
+          <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
   };
   draw();
-  el.addEventListener('click', (e) => {
+  const read = async (ids) => {
+    const now = rows.filter((r) => r.urgent && (!ids || ids.includes(r.id)));
+    if (!now.length) return;
+    now.forEach((r) => (r.urgent = false));
+    await api.readUpdates(ids);
+  };
+  el.addEventListener('click', async (e) => {
+    const sel = () => rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter))[picked];
+    if (updates && e.target.closest('[data-open-sel]')) return void read([sel().id]).catch(() => {});   // it opens; reading it is marked on the way
+    if (e.target.closest('[data-read-all], [data-read-one]')) {
+      const all = e.target.closest('[data-read-all]');
+      e.target.disabled = true;
+      try {
+        await read(all ? null : [sel().id]);
+        draw();
+      } catch (err) {
+        el.querySelector('.os-inbox').insertAdjacentHTML('beforebegin', errorBox(err));
+      }
+      return;
+    }
     const f = e.target.closest('[data-filter]');
     if (f) { filter = f.dataset.filter; picked = 0; draw(); return; }
     const row = e.target.closest('[data-i]');

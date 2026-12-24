@@ -849,6 +849,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-chip { height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--side-row); font: 500 12px var(--font); cursor: pointer; min-height: 0; }
 .os-chip[aria-pressed="true"] { border-color: var(--control-border); background: var(--side-active); color: var(--navy); }
 .os-chip-n { font-family: var(--font-mono); color: var(--muted); margin-left: 2px; }
+.os-inbox-head { display: flex; justify-content: flex-end; padding: 10px 12px 0; }
+.os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .os-inbox-row { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border-soft); cursor: pointer; }
 .os-inbox-row:hover { background: var(--row-hover); }
 .os-inbox-row[aria-selected="true"] { background: var(--row-selected); box-shadow: inset 3px 0 0 var(--blue); }

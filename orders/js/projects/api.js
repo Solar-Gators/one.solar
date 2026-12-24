@@ -121,10 +121,21 @@ export const pm = {
   views: async () => unwrap(await supabase.from('pm_views').select('*').order('name').limit(500)),
   workflowVersions: async (workflowId) => unwrap(await supabase.from('pm_workflow_versions').select('*').eq('workflow_id', workflowId).order('version', { ascending: false }).limit(30)),
   automationRuns: async (projectId) => unwrap(await supabase.from('pm_automation_runs').select('*').eq('project_id', projectId).order('id', { ascending: false }).limit(100)),
-  notifications: async () => unwrap(await supabase.from('pm_notifications').select('*').order('id', { ascending: false }).limit(100)),
-  unread: async () => {
-    const { count, error } = await supabase.from('pm_notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
-    return error ? 0 : count || 0;
+  /** 101: how many items each filter finds: { key: number }. `filters`: { key: filter }, all with the same Space and cars. */
+  counts: ({ project = null, cars = null, filters }) => call('pm_counts', { p_project: project, p_filters: Object.fromEntries(Object.entries(filters).map(([k, filter]) => [k, only({ filter, cars }).filter])) }),
+  /** 101: Space updates: one Space's, newest first; the newest of every Space ({ id: update }); posting one. */
+  spaceUpdates: async (projectId) => unwrap(await supabase.from('pm_space_updates').select('*').eq('project_id', projectId).order('created_at', { ascending: false }).limit(200)),
+  latestUpdates: () => call('pm_latest_updates'),
+  postSpaceUpdate: (projectId, health, body) => call('pm_post_space_update', { p_project: projectId, p_health: health, p_body: body }),
+  /** What a List shows under each title: { orders: [{ item_id, ref_id }], files: Map(item id → how many) }. Orders I can't open are left out (099). */
+  async itemLinks(ids) {
+    if (!ids.length) return { orders: [], files: new Map() };
+    const [orders, links] = await Promise.all([
+      supabase.from('pm_refs').select('item_id, ref_id').eq('kind', 'order').in('item_id', ids).order('created_at').then(unwrap),
+      supabase.from('pm_resource_links').select('item_id').in('item_id', ids).limit(1000).then(unwrap)]);
+    const files = new Map();
+    for (const l of links) files.set(l.item_id, (files.get(l.item_id) || 0) + 1);
+    return { orders, files };
   },
   rollup: () => call('pm_rollup'),
   /** 060: the Orders requests linked to this project's items, with totals. */
@@ -209,7 +220,6 @@ export const pm = {
   saveEvent: (projectId, id, p) => call('pm_save_event', { p_project: projectId, p_id: id, p }),
   saveView: (id, p) => call('pm_save_view', { p_id: id, p }),
   deleteView: (id) => call('pm_delete_view', { p_id: id }),
-  markRead: (ids = null) => call('pm_mark_read', { p_ids: ids }),
   savePrefs: (p) => call('pm_save_prefs', { p }),
 
   // ---- the alumni hub (SGAA, migration 052) ----

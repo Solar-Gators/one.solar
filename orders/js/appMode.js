@@ -50,7 +50,7 @@ export function appOf(path) {
   if (/^\/events(\/|$)/.test(path)) return 'events';
   if (path === '/account') return 'account';
   if (path === '/help') return 'help';
-  if (path === '/inbox' || path === '/deleted') return 'inbox';
+  if (/^\/inbox(\/|$)/.test(path) || path === '/deleted') return 'inbox';
   if (/^\/people(\/|$)/.test(path)) return 'people';
   if (path === '/sign-in') return 'signin';
   if (path === '/reset-password') return null;

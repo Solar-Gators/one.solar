@@ -9,6 +9,8 @@ import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker, readySearche
 import { recentItems } from './command.js';
 import { bindInline } from './inline.js';
 import { bindSelection } from './select.js';
+import { describeLinks } from '../../related.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 import { quickAdd, addUnderButton, bindAddUnder } from './quick.js';
 
 const PAGE = 50;
@@ -30,13 +32,25 @@ const saveClosed = (set) => {
   } catch { /* private window: it just isn't remembered */ }
 };
 
-// W6: the Summary's 7-day tiles open the List with one of these (…/list?show=finished)
-const SHOW = {
+/**
+ * What …/list?show= opens the List with: the filters above it (101, with how many items each finds) and the Summary's
+ * 7-day tiles (W6). The address keeps the choice, so a list can be shared or come back to.
+ */
+export const SHOW = {
+  open: { category: 'open' },
+  overdue: { category: 'open', more: { f: 'overdue' } },
+  blocked: { category: 'open', more: { f: 'blocked' } },
+  noowner: { category: 'open', owner: 'none' },
   finished: { category: 'done', more: { f: 'completed', op: 'last', v: 7 } },
   changed: { category: '', more: { f: 'updated', op: 'last', v: 7 } },
   added: { category: '', more: { f: 'created', op: 'last', v: 7 } },
   due: { category: 'open', more: { f: 'due', op: 'within', v: 7 } },
 };
+const BLANK = { q: '', owner: '', category: '', priority: '', type: '', more: null };
+const QUICK = [['open', 'All open'], ['overdue', 'Overdue', 'is-late'], ['blocked', 'Blocked', 'is-late'], ['noowner', 'No owner'], ['due', 'Due in 7 days']];
+const sameFilter = (f, show) => JSON.stringify(Object.keys(BLANK).map((k) => f[k] || null)) === JSON.stringify(Object.keys(BLANK).map((k) => show[k] || null));
+/** How many items each of these finds (keys of SHOW) in a Space (or everywhere), for the cars shown. */
+export const showCounts = (keys, { project = null, cars = null }) => pm.counts({ project, cars, filters: Object.fromEntries(keys.map((k) => [k, filterOf({ ...BLANK, ...SHOW[k] })])) });
 
 export async function renderList(el, scope) {
   const { b, project, cfg } = scope;
@@ -45,8 +59,9 @@ export async function renderList(el, scope) {
   if (SHOW[show] && st.shown !== show) {
     // keep what the List showed before, to go back to it when the List is opened without ?show=
     if (!st.shown) st.before = { f: { ...st.f }, view: st.view, dirty: st.dirty, sort: st.sort, dir: st.dir, page: st.page };
-    Object.assign(st, { view: 'none', dirty: true, page: 0, sort: show === 'due' ? 'due' : 'updated', dir: show === 'due' ? 'asc' : 'desc' });
-    Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }, SHOW[show]);
+    const recent = ['finished', 'changed', 'added'].includes(show);
+    Object.assign(st, { view: 'none', dirty: true, page: 0, sort: recent ? 'updated' : show === 'open' ? 'rank' : 'due', dir: recent ? 'desc' : 'asc' });
+    Object.assign(st.f, BLANK, SHOW[show]);
   } else if (!SHOW[show] && st.shown && st.before) {
     const { f, ...rest } = st.before;
     Object.assign(st, rest);
@@ -63,6 +78,7 @@ export async function renderList(el, scope) {
   const custom = (cfg?.fields || []).filter((f) => !f.archived_at).map((f) => [`cf.${f.key}`, f.name]);
 
   let page;
+  const counting = showCounts(QUICK.map(([k]) => k), { project: project?.id, cars: scope.only }).catch(() => ({}));
   try {
     page = await pm.search({ project: project?.id, cars: scope.only, filter: filterOf(st.f), q: st.f.q, sort: st.sort, dir: st.dir, limit: PAGE, offset: st.page * PAGE });
   } catch (err) {
@@ -75,15 +91,19 @@ export async function renderList(el, scope) {
   const treeOn = st.tree && st.sort === 'rank';
   const tree = treeOn ? treeOrder(page.items, readClosed()) : null;
   const shown = tree ? tree.items : page.items;
+  const [counts, under] = await Promise.all([counting, linksUnder(shown)]);
+  const quick = `<nav class="pm-quick" aria-label="Quick filters">${QUICK.map(([k, label, cls = '']) => `<a class="${cls}" href="${scope.base}?show=${k}" data-show="${k}" ${sameFilter(st.f, SHOW[k]) ? 'aria-current="true"' : ''}>${label}${
+    counts[k] === undefined ? '' : ` <b class="${counts[k] ? '' : 'is-zero'}">${counts[k]}</b>`}</a>`).join('')}</nav>`;
   const canBulk = project ? can(b, project.id, 'edit') || can(b, project.id, 'create') : true;
 
   el.innerHTML = `<div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
       <div class="card-actions"><select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>
         ${moreMenu([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}</div></div>
+    ${quick}
     <p class="muted small" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
       ${page.items.length && (project ? can(b, project.id, 'edit') : b.projects.some((p) => can(b, p.id, 'edit'))) ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
       ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}</p>
-    ${itemTable(b, shown, scope.cfgOf, { columns, select: canBulk, tree, addUnder: (c, i) => addUnderButton(b, c, i),
+    ${itemTable(b, shown, scope.cfgOf, { columns, select: canBulk, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
       empty: Object.values(st.f).some((v) => v && v !== 'open') ? '<p><strong>No items match.</strong></p><p><button type="button" class="btn btn-sm" data-clear-filters>Clear the filter</button></p>'
         : project ? '<p><strong>No open items in this space yet.</strong></p><p>Type a title below and press Enter. You can fill in the rest later, right in the list.</p>'
           : '<p><strong>Nothing open that you can see.</strong></p><p>Items show here once they\'re added to a space.</p>',
@@ -96,6 +116,13 @@ export async function renderList(el, scope) {
     st.dirty = true;
     scope.rerender();
   };
+  // the address already says this one, but the filter was changed since: go back to it
+  el.querySelectorAll('[data-show]').forEach((a) => (a.onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || st.shown !== a.dataset.show) return;
+    e.preventDefault();
+    st.shown = '';
+    scope.rerender();
+  }));
   bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints });
   bindViewPicker(el, { b, kind: 'list', projectId: project?.id, views, current, getConfig: () => ({ filter_state: st.f, sort: st.sort, dir: st.dir, columns, tree: st.tree }),
     onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });
@@ -138,6 +165,18 @@ export async function renderList(el, scope) {
     Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null });
     changed();
   });
+}
+
+/** 101: what's linked, under each title: its Orders requests with where they are now, and how many files. → (item) => html */
+async function linksUnder(items) {
+  const { orders, files } = await pm.itemLinks(items.map((i) => i.id)).catch(() => ({ orders: [], files: new Map() }));
+  const live = orders.length ? (await describeLinks(orders.map((o) => ({ kind: 'order', ref_id: o.ref_id })))).get('order') || new Map() : new Map();
+  return (i) => {
+    const mine = orders.filter((o) => o.item_id === i.id).map((o) => live.get(o.ref_id)).filter(Boolean);
+    const n = files.get(i.id) || 0;
+    return `${mine.slice(0, 2).map((r) => `<a class="pm-t-order is-${['Cancelled', 'Rejected'].includes(r.status) ? 'dead' : esc(r.tone)}" href="${esc(appUrl(r.path))}" title="${esc(r.title)}">${esc(r.code)} ${esc(r.status)}</a>`).join('')}${
+      mine.length > 2 ? `<a href="${itemHref(i.key)}">+${mine.length - 2} orders</a>` : ''}${n ? `<a href="${itemHref(i.key)}">${n} file${n === 1 ? '' : 's'}</a>` : ''}`;
+  };
 }
 
 /**

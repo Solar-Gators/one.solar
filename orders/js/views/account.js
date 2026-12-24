@@ -4,6 +4,14 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, errorBox, setFlash, takeFlash } from '../ui.js';
 import { accountOrgSection } from './peopleOrg.js';
+import { pm } from '../projects/api.js';
+
+/** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
+const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
+/** 101: Workbench's messages, one by one: [kind, wording, by email / Teams unless you say no]. Kept in pm_prefs.notify. */
+const WORKBENCH = [['assigned', 'Something is assigned to you', true], ['mentioned', 'Someone mentions you', true], ['review', 'Someone asks for your approval, or decides on a request you made', true],
+  ['due', 'Something of yours is due tomorrow, today, or overdue', true], ['dependency', 'What you were waiting on is finished', true], ['automation', 'A space rule sends you a message', true],
+  ['comment', "A comment on something you're on", false], ['status', "A status change on something you're on", false], ['updated', "Dates, priority or owner change on something you're on", false]];
 
 function passwordForm(buttonLabel) {
   return `
@@ -60,7 +68,7 @@ export function myEvents(config) {
       orders({ key: 'purchase_step', mine: 'Your approved request (or one you watch) moves to another purchasing step, e.g. "Request sent"' }),
     orders({ key: 'items_changed', mine: 'The Treasurer changed the items on your request (e.g. something was out of stock)' }),
     orders({ key: 'request_update', mine: 'A request you watch changes status' }),
-    (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: "Something is assigned to you, you're mentioned, someone asks for your approval, or a deadline is close (more choices in Workbench → Inbox)" },
+    (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: 'All Workbench messages' },
     { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll", onByDefault: true, channels: ['email'] },
     { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: true, channels: ['email'] },
     (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: 'A sponsor card you watch moves or gets a note' },
@@ -74,6 +82,8 @@ export async function renderAccount(el, { config, rerender }) {
   // 052: a UF address stops working soon after graduation, so alumni (and former members) are asked to switch.
   const schoolEmail = SCHOOL_EMAIL.test(user.email || '');
   const leaving = schoolEmail && (auth.isFormer || auth.signedUpAsAlum || ['alum', 'pending'].includes(await api.myAlumStatus(user.id)));
+  const workbench = myEvents(config).some((e) => e.key === 'project_update') && Number(config.schemaVersion) >= 51;
+  const pmPrefs = workbench ? (await pm.prefs().catch(() => [])).find((p) => p.user_id === user.id) || { notify: {}, hours_per_week: null } : null;
   el.innerHTML = `
     ${takeFlash()}
     <div class="page-header"><div><h1>My account</h1></div>
@@ -112,12 +122,20 @@ export async function renderAccount(el, { config, rerender }) {
       <section class="card">
         <h2>Notifications</h2>
         <p class="muted small">${notify.enabled
-          ? `Messages go to <strong>${esc(user.email)}</strong> (email and/or Teams). Untick anything you don't want; changes save right away.`
+          ? `Email and Teams messages go to <strong>${esc(user.email)}</strong>. Untick anything you don't want; changes save right away.`
           : 'Email and Teams messages are turned off for the whole team right now. Your choices here apply once they are turned on.'}</p>
         <div id="notify-table"></div>
         <div id="notify-errors"></div>
         <p class="muted small" id="notify-saved" hidden>Saved.</p>
       </section>
+      ${pmPrefs ? `<section class="card">
+        <h2>Hours for the team</h2>
+        <form id="hours-form" novalidate><div class="field" style="max-width:260px"><label for="pf-hours">Hours a week you have (optional)</label>
+          <input id="pf-hours" name="hours" type="number" min="0" max="168" step="1" value="${esc(pmPrefs.hours_per_week ?? '')}">
+          <div class="hint">Only used in Workbench, to show when someone has more planned than they have time for.</div></div>
+          <div id="hours-errors"></div>
+          <button type="submit" class="btn">Save hours</button></form>
+      </section>` : ''}
       <section class="card">
         <h2>Change password</h2>
         ${passwordForm('Update password')}
@@ -169,31 +187,41 @@ export async function renderAccount(el, { config, rerender }) {
     return e?.onByDefault ? notify.events?.[ev]?.[ch] !== false : notify.events?.[ev]?.[ch] === true;
   };
   const mineOn = (ev, ch) => choices[ev]?.[ch] !== false;
+  const wb = structuredClone(pmPrefs?.notify || {});
+  const wbOn = (kind, where) => (where === 'inapp' ? wb[kind]?.inapp !== false : wb[kind]?.email ?? WORKBENCH.find(([k]) => k === kind)[2]);
 
+  /** One row per kind: in the Inbox (its Updates), and one choice for email and Teams together, sent by the channels ticked above it. */
+  const workbenchRows = () => {
+    const none = !CHANNELS.some(([ch, , col]) => teamOn('project_update', ch) && mineOn('project_update', ch) && user[col] !== false);
+    return WORKBENCH.map(([k, label]) => `<tr class="notify-sub"><td>${esc(label)}</td>
+      <td class="center"><input type="checkbox" data-wb="${k}" data-where="inapp" aria-label="Inbox: ${esc(label)}" ${wbOn(k, 'inapp') ? 'checked' : ''}></td>
+      <td class="center" colspan="${CHANNELS.length}"><input type="checkbox" data-wb="${k}" data-where="email" aria-label="Email and Teams: ${esc(label)}" ${wbOn(k, 'email') ? 'checked' : ''}
+        ${none ? 'disabled title="Workbench messages are off for email and Teams"' : ''}></td></tr>`).join('');
+  };
   const drawNotify = () => {
     const box = (checked, attrs, disabled, title = '') =>
       `<input type="checkbox" ${attrs} ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''}>`;
     el.querySelector('#notify-table').innerHTML = `
       <div class="table-wrap flat"><table class="table events-table">
-        <thead><tr><th></th>${CHANNELS.map(([, label]) => `<th class="center">${label}</th>`).join('')}</tr></thead>
+        <thead><tr><th></th><th class="center">Inbox</th>${CHANNELS.map(([, label]) => `<th class="center">${label}</th>`).join('')}</tr></thead>
         <tbody>
-          <tr class="notify-all"><td><strong>All messages</strong><div class="muted small">Turn a channel off completely</div></td>
+          <tr class="notify-all"><td><strong>All messages</strong><div class="muted small">Turn a channel off completely</div></td><td></td>
             ${CHANNELS.map(([ch, label, col]) => `<td class="center">${box(user[col] !== false, `data-all="${ch}" aria-label="All ${label}"`, false)}</td>`).join('')}</tr>
           ${events
             .map(
-              (ev, i) => `${ev.app !== events[i - 1]?.app ? `<tr class="group-row notify-app"><th colspan="${CHANNELS.length + 1}" scope="rowgroup">${esc(ev.app)}</th></tr>` : ''}<tr><td>${esc(ev.mine)}</td>
+              (ev, i) => `${ev.app !== events[i - 1]?.app ? `<tr class="group-row notify-app"><th colspan="${CHANNELS.length + 2}" scope="rowgroup">${esc(ev.app)}</th></tr>` : ''}<tr><td>${esc(ev.mine)}</td><td class="center muted small">${ALWAYS_IN_INBOX.includes(ev.key) ? 'Always' : ev.key === 'project_update' ? '' : '—'}</td>
                 ${CHANNELS.map(([ch, label, col]) => {
                   const off = !teamOn(ev.key, ch);
                   return `<td class="center">${
                     off ? `<span class="muted small" title="Your leads turned ${label} off for this message">—</span>`
                       : box(mineOn(ev.key, ch), `data-ev="${ev.key}" data-ch="${ch}" aria-label="${esc(label)}: ${esc(ev.mine)}"`, user[col] === false)
                   }</td>`;
-                }).join('')}</tr>`
+                }).join('')}</tr>${ev.key === 'project_update' && pmPrefs ? workbenchRows() : ''}`
             )
             .join('')}
         </tbody>
       </table></div>
-      <p class="muted small">— means that message isn't sent by that channel (your leads choose in Admin → Notifications; Events only sends email).</p>`;
+      <p class="muted small">"Always": it's in your Inbox until it's done. — means that message isn't sent that way (your leads choose in Admin → Notifications; Events only sends email). You're never told about your own changes, and bulk edits don't send email.</p>`;
   };
 
   const saved = async (fn) => {
@@ -215,6 +243,10 @@ export async function renderAccount(el, { config, rerender }) {
         Object.assign(user, { notify_email: email, notify_teams: teams });
       });
       drawNotify();
+    } else if (t.dataset.wb) {
+      const { wb: kind, where } = t.dataset;
+      wb[kind] = { ...(wb[kind] || {}), [where]: t.checked };
+      await saved(() => pm.savePrefs({ notify: wb }));
     } else if (t.dataset.ev) {
       const { ev, ch } = t.dataset;
       choices[ev] = { ...(choices[ev] || {}), [ch]: t.checked };
@@ -224,9 +256,22 @@ export async function renderAccount(el, { config, rerender }) {
         await api.updateMyNotificationEvents(choices);
         user.notify_events = structuredClone(choices);
       });
+      if (ev === 'project_update') drawNotify();   // its rows can only be ticked while a channel is on
     }
   });
   drawNotify();
+  el.querySelector('#hours-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = e.target.hours.value;
+    try {
+      if (v !== '' && !(Number(v) >= 0 && Number(v) <= 168)) throw new Error('Enter 0 to 168 hours, or leave it empty.');
+      await pm.savePrefs({ hours_per_week: v === '' ? null : Number(v) });
+      setFlash('Hours saved.');
+      await rerender();
+    } catch (err) {
+      el.querySelector('#hours-errors').innerHTML = errorBox(err);
+    }
+  });
 
   bindPasswordForm(el, async () => {
     setFlash('Password updated.');

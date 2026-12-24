@@ -31,22 +31,9 @@ let base = null;
 const configs = new Map();
 let ranScheduled = false;
 let commandsOn = false;
-let unreadAt = 0;
-
-/** The unread count next to "Workbench notices" (checked at most every 30 seconds). `root`: a page still being drawn. */
-export function refreshUnread(now = false, root = document) {
-  const badge = root.querySelector('#pm-unread');
-  if (!badge || (!now && Date.now() - unreadAt < 30000)) return;
-  unreadAt = Date.now();
-  pm.unread().then((n) => {
-    badge.hidden = !n;
-    badge.textContent = n > 99 ? '99+' : String(n);
-  }, () => {});
-}
 
 /** Projects, programs, people, CE divisions and what I may do in each project. Kept until invalidate(). */
 export async function loadBase({ fresh = false } = {}) {
-  refreshUnread();
   base?.then((b) => (pm.newCar = cycleForNew(b) || null)).catch(() => {});
   if (!commandsOn) {
     commandsOn = true;
@@ -793,12 +780,17 @@ export const waitingOn = (i) => [i.blocked ? `<span class="pm-wait is-bad" title
 /** Rows of items as a table. columns: keys from COLS. `cfgOf(item)` gives the item's project configuration (or null). */
 export { treeOrder };
 
-export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status', 'owner', 'priority', 'due_date'], select = false, empty = 'Nothing here.', inline = true, foot = '', addUnder = null, tree = null } = {}) {
+export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status', 'owner', 'priority', 'due_date'], select = false, empty = 'Nothing here.', inline = true, foot = '', addUnder = null, tree = null, under = null } = {}) {
   if (!items.length) return `<div class="empty">${empty}</div>${foot}`;
   const E = (field, look) => (i, c) => (inline ? ie(b, c, i, field, look) : ieInner(b, c, i, field, look));
   const COLS = {
     key: ['Key', (i) => `<a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>`],
-    title: ['Title', (i, c) => `${tree ? treeToggle(i, tree) : ''}${addUnder ? addUnder(c, i) : ''}${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}">${esc(i.title)}</a>${i.blocked ? ' <span class="chip-tone tone-red" title="Blocked">⛔ Blocked</span>' : ''}${Number(i.open_deps) ? ` <span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}`],
+    // the icons on the left, the title beside them, and under it what's in its way and what's linked (`under`: 101)
+    title: ['Title', (i, c) => {
+      const extra = `${i.blocked ? '<span class="chip-tone tone-red" title="Blocked">⛔ Blocked</span>' : ''}${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${under?.(i) || ''}`;
+      return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${typeBadge(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
+        Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}</div></div>`;
+    }],
     waiting: ['Waiting on', (i) => waitingOn(i)],
     status: ['Status', E('status')],
     owner: ['Owner', E('owner', 'name')],

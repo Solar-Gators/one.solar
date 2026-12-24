@@ -35,6 +35,10 @@ app's stylesheet: dark mode only follows the variables.
   `openPicker` in [`pick.js`](../../orders/js/views/projects/pick.js); in a form `peoplePicker` (several) or `personSelect`
   (one) in [`events/people.js`](../../orders/js/views/events/people.js).
 - **One line of text:** `askText()` in `ui.js`, not the browser's `prompt()`.
+- **Long text** (descriptions, comments, notes, anything over a line): add `data-rich` to the `<textarea>`. It gets the
+  small toolbar, keeps plain text with marks (`**bold**`), and everything that reads the textarea still works. Show it with
+  `renderRichText()` in a box with class `rt-text`; in table cells, exports and notices use `plainText()`. Never show the
+  saved text as it is ([`shared/rich-text.js`](../../shared/rich-text.js)).
 - **"@" in a text box** picks a person: `bindMentions` in [`mentions.js`](../../orders/js/mentions.js).
 - **A pop-up form** in Workbench and Events: `formDialog` in Workbench's `kit.js`.
 - Many older pages still ask "Are you sure?" with the browser's own `confirm()`. A replacement hasn't been approved yet;

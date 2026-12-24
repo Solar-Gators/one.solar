@@ -28,7 +28,18 @@ can set up a completely new kind of project without a developer.
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every project. Leads change it. |
 | **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team); **Workload**; **Weekly review**. |
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
-| **Workbench notices** (My work → ⋯) | Notices about items you own, collaborate on or watch, and your choices about what you're told. |
+| **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app. What you're told about is chosen in My account. |
+
+### Lists, numbers and Space updates (migration 101)
+
+- **Above every List:** All open, Overdue, Blocked, No owner and Due in 7 days, each with how many items it finds. The
+  choice is in the address (`…/list?show=overdue`), so it can be shared. The numbers on a Space's Summary open the same
+  lists. "No owner" also counts items whose owner has left the team.
+- **Under each title:** its Orders requests with where they are now, and how many files are linked. Orders you can't open
+  aren't shown.
+- **Space updates:** On track, At risk or Off track with a few words, at the top of a Space's Summary and on its card in
+  Spaces. Everyone who can see the Space reads them; people who can change its settings post them. Older ones are kept.
+  After 14 days without one the card says "Update missing"; nobody gets a message about it.
 
 ### An item
 

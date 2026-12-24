@@ -781,7 +781,7 @@ await test('the inbox: assignments, mentions and comments reach the right people
   await by(pmgr, 'pm_comment', it.id, 'And one more thing', []);
   assert.deepEqual((await inbox(member)).map((x) => x.kind), ['assigned', 'comment']);
   assert.equal(await visibleCount(pmgr, 'pm_notifications', 'user_id = $1', [member]), 0, 'an inbox is private');
-  await by(member, 'pm_mark_read', null);
+  await by(member, 'my_updates_read', null);
   assert.equal((await one(`select count(*)::int c from pm_notifications where user_id = $1 and read_at is null`, [member])).c, 0);
   // turning a kind off
   await by(member, 'pm_save_prefs', { notify: { comment: { inapp: false } } });

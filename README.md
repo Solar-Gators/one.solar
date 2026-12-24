@@ -107,8 +107,9 @@ tidiness: each app's database rules decide who sees what, and anyone can type an
 **Waiting on you** (migration 067), above the apps for everyone on the team: one list of what needs you in every
 app, the urgent ones first. It shows your requests sent back for changes and your drafts, plus the Orders queues your
 role works (to approve, to order, awaiting delivery). It also shows Sponsors follow-ups due on cards you lead or watch,
-Solar Evals you're writing, your Workbench work due within a week or overdue (and unread Workbench updates), and events
-in the next two weeks you haven't answered. Each line opens the thing itself. One database function, `my_inbox()`,
+Solar Evals you're writing, your Workbench work due within a week or overdue, approvals you can decide, and events
+in the next two weeks you haven't answered. What changed on things you follow, and @mentions, are in Inbox → Updates
+(`my_updates()`, migration 101); they aren't counted on the bell. Each line opens the thing itself. One database function, `my_inbox()`,
 runs as you, so it only lists what you can open. With nothing waiting it says so in one line. To add a source, add a
 block to `my_inbox` in a new migration (tests: `tests/inbox.test.mjs`, `tests/e2e/inbox.spec.mjs`).
 
