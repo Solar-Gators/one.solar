@@ -840,37 +840,18 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
       <div class="form-actions"><button type="submit" class="btn btn-primary">Save team settings</button></div>
     </form>`;
 
-  // 106: who started this season, with an Undo until something is submitted in it
-  const change = part === 'season' && auth.can('seasons.manage') && Number(general.schemaVersion) >= 106 ? await api.seasonChange().catch(() => null) : null;
-  const justStarted = change?.last && change.last.to_season === general.season ? `<div class="alert ${change.undoProblem ? 'alert-info' : 'alert-success'}" id="season-started">
-      <strong>${esc(general.season)} has started.</strong> ${esc(change.last.started_by_name || 'Someone')} started it on ${esc(fmtDate(change.last.started_at))}.
-      ${change.undoProblem ? `It can't be undone any more: ${esc(change.undoProblem)}` : `
-      <div id="season-undo-errors"></div>
-      <p><button type="button" class="btn" id="undo-season">Undo, go back to ${esc(change.last.from_season)}</button></p>
-      <p class="small">Undo works until the first new request is submitted.</p>`}</div>` : '';
-  const tooSoon = !!justStarted && Date.now() - Date.parse(change.last.started_at) < 180 * 864e5; // the database refuses it too
+  // 107: the change itself is the New season page (newSeason.js); this says where the team is
+  const change = part === 'season' && auth.can('seasons.manage') ? await api.seasonChange().catch(() => null) : null;
+  const begun = change?.last && change.last.to_season === general.season ? change.last : null;
+  const tooSoon = !!begun && Date.now() - Date.parse(begun.started_at) < 180 * 864e5; // the page plans the next one after that
   const seasonCard = `
     <section class="card season-card" id="season-card">
       <h2>${tooSoon ? 'This season' : 'Start a new season'}</h2>
-      ${justStarted}
-      ${
-        tooSoon ? `<p class="muted">${esc(nextSeason)} can be started here when its orders begin.</p>`
-        : (Number(general.schemaVersion) || 1) < 6
-          ? '<p class="muted">Starting a new season needs database update <code>006_seasons.sql</code>.</p>'
-          : `<p>Do this once a year, when the new season's orders begin. Starting <strong>${esc(nextSeason)}</strong> will:</p>
-      <ul class="season-steps">
-        <li>Number new requests <strong>${esc(nextPrefix)}-001</strong>, <strong>${esc(nextPrefix)}-002</strong>, … (${esc(general.season)} keeps its numbers).</li>
-        <li>Show only ${esc(nextSeason)} on the <strong>Requests</strong> and <strong>Export</strong> pages by default. There's a season picker to look back.</li>
-        <li>Move ${esc(general.season)}'s requests into the <strong>Archive</strong>, where they're searchable with their full history.</li>
-        <li>Keep anything still waiting on approval, ordering, or delivery in the <strong>Approvals</strong> and <strong>Treasurer</strong> queues, labeled ${esc(general.season)}, until it's finished.</li>
-        <li>Open <strong>Finances</strong> and the <strong>Sponsors</strong> board on ${esc(nextSeason)}. Earlier seasons stay one click away in their season pickers, and <strong>Ask again</strong> on the board brings back past sponsors.</li>
-        <li>File ${esc(general.season)}'s <strong>budgets</strong> away and start ${esc(nextSeason)} with the same categories and no amounts. On <strong>Finances → Budget</strong>, the Treasurer can copy ${esc(general.season)}'s amounts.</li>
-      </ul>
+      ${begun ? `<p id="season-started"><strong>${esc(general.season)} has started.</strong> ${esc(begun.started_by_name || 'Someone')} started it on ${esc(fmtDate(begun.started_at))}.</p>` : ''}
+      <p>${tooSoon ? 'Its steps, with Undo, the money and the accounts to hand over, are on one page.'
+        : `Once a year, seven steps on one page take the team from ${esc(general.season)} to <strong>${esc(nextSeason)}</strong>: who is coming back, last season's orders, the new leads, unfinished work, the change itself (with an undo), the money, and the accounts outside one.solar.`}</p>
       <p class="muted small">Solar Evals goes by semester, so it isn't affected.</p>
-      <p class="muted small">Also remember: give next year's Chief Engineer and Treasurer their roles in <a href="#/admin/users">Users</a>, and add them to the Supabase project and GitHub repo.</p>
-      <div id="season-errors"></div>
-      <div class="season-row"><button type="button" class="btn btn-primary" id="start-season">Start ${esc(nextSeason)}</button></div>`
-      }
+      <div class="season-row"><a class="btn btn-primary" href="#/admin/new-season" id="open-new-season">Open New season</a></div>
     </section>`;
 
   el.innerHTML = `
@@ -882,37 +863,6 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
     ${part === 'dropdowns'
       ? dropdownsPart
       : `<div class="two-col">${auth.can('settings.edit') ? teamCard : ''}${auth.can('seasons.manage') ? seasonCard : ''}</div>`}`;
-
-  el.querySelector('#start-season')?.addEventListener('click', async (e) => {
-    const month = new Date().getMonth(); // seasons change in summer: May to August
-    const odd = month < 4 || month > 7 ? `It's ${new Date().toLocaleDateString('en-US', { month: 'long' })}, and seasons usually change between May and August. ` : '';
-    if (!confirm(`${odd}Start the ${nextSeason} season now? New requests will be numbered from ${nextPrefix}-001, and ${general.season} moves to the Archive. You can undo it until the first new request is submitted.`)) return;
-    e.target.disabled = true;
-    el.querySelector('#season-errors').innerHTML = '';
-    try {
-      const prefix = await api.startNewSeason(nextSeason);
-      await reloadConfig();
-      setFlash(`Welcome to ${nextSeason}! New requests will be numbered ${prefix}-001, ${prefix}-002, …`);
-      await rerender();
-    } catch (err) {
-      el.querySelector('#season-errors').innerHTML = errorBox(err);
-      e.target.disabled = false;
-    }
-  });
-  el.querySelector('#undo-season')?.addEventListener('click', async (e) => {
-    const { from_season: before, to_season: now } = change.last;
-    if (!confirm(`Go back to ${before}? Its numbers and budgets come back, and drafts begun in ${now} move to ${before} with a new number.`)) return;
-    e.target.disabled = true;
-    try {
-      await api.undoNewSeason();
-      await reloadConfig();
-      setFlash(`Back to ${before}.`);
-      await rerender();
-    } catch (err) {
-      el.querySelector('#season-undo-errors').innerHTML = errorBox(err);
-      e.target.disabled = false;
-    }
-  });
 
   el.querySelector('#settings-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -76,7 +76,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `is_member()`
 
-## Functions the website calls (31)
+## Functions the website calls (32)
 
 - `accept_member(user uuid)` → void · 044:309 · needs `people.accept`
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -84,6 +84,7 @@ Read: `is_member()`
 - `deactivate_person(user uuid, note text)` → void · 044:154 · needs `users.manage`
 - `decline_guest(user uuid, note text)` → void · 044:333 · needs `people.accept`
 - `delete_role(key text)` → void · 035:134 · needs `roles.edit` · Built-in roles can't be deleted. People left with no role become Members.
+- `finish_season_people()` → text[] · 107:408 · needs `seasons.manage`
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
@@ -110,7 +111,7 @@ Read: `is_member()`
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (23)
+## Helpers, only used inside the database (24)
 
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
@@ -130,6 +131,7 @@ Read: `is_member()`
 - `role_is_privileged(role text)` → bool · 077:26 · Only Admins hand out positions that can run the site.
 - `role_permission_list(role text)` → text[] · 042:20
 - `roles_of(user uuid)` → text[] · 042:85
+- `season_apply_people(change bigint, season text)` → text[] · 107:122 · needs `users.manage`
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39

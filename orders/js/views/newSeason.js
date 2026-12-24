@@ -1,0 +1,417 @@
+/**
+ * New season (107): #/admin/new-season/N, seven steps from "who is coming back" to the accounts outside one.solar.
+ * Everything is planned first (season_plans) and carried out by one button, start_planned_season(), which Undo reverses.
+ * Steps 1 to 3 are kept with their Save button; each Space's lead decides step 4 (here, or on inbox/#/season).
+ * After the start, steps 1 and 3 save and carry out right away, and step 6 opens for the Treasurer.
+ */
+import { api } from '../api.js';
+import { auth } from '../auth.js';
+import { esc, fmtDate, fmtMoney, errorBox, setFlash, takeFlash } from '../ui.js';
+import { guardLeaving, releaseGuard } from '../leaveGuard.js';
+import { openPicker } from './projects/pick.js';
+import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
+import { carsOf } from './sponsors.js';
+import { leftOver } from './finances.js';
+import { appUrl } from '../../../shared/onesolar.js';
+import { adminHeader } from './admin.js';
+
+const STEPS = ['Who is coming back?', "Last season's orders", "This year's leads", 'Work not finished', 'Start the season', 'Money', 'Outside one.solar'];
+export const ANSWERS = [['back', 'Coming back'], ['graduating', 'Graduating'], ['leaving', 'Leaving']];
+export const WORK = [['carry', 'Carry on, clear the old dates'], ['archive', 'Archive, can be restored'], ['leave', 'Leave as they are']];
+const ACCOUNTS = [
+  ['supabase', 'Supabase', 'The database. At least 2 people'],
+  ['github', 'GitHub', 'The code. At least 2 people'],
+  ['email', 'Email flow', 'Add the new owner before the old UF account closes'],
+  ['gmail', 'Team Gmail', "In the team's password manager"],
+];
+const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+const select = (attrs, options, value, label) => `<select ${attrs} aria-label="${esc(label)}">${options
+  .map(([v, text]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select>`;
+const row = (title, note, control) => `<div class="ns-row"><strong>${title}</strong><span class="muted small">${note}</span><div>${control}</div></div>`;
+const go = (id, text) => `<div class="form-actions"><button type="button" class="btn btn-primary" id="${id}">${esc(text)}</button></div>`;
+
+export async function renderNewSeason(el, ctx) {
+  const { config, params, rerender, reloadConfig } = ctx;
+  const head = adminHeader('season', '');
+  if (Number(config.schemaVersion) < 107) {
+    el.innerHTML = `${head}<div class="alert alert-info">The New season page needs database update <code>107_new_season_page.sql</code>.</div>`;
+    return;
+  }
+  const plan = await api.seasonPlan();
+  const { season, from, started, people, choices, done } = plan;
+  const at = Math.min(7, Math.max(1, Number(params?.parts?.[0]) || (started ? 6 : 1)));
+  const finished = (n) => (n === 5 ? !!started : !!done[n]);
+  const who = new Map(people.map((p) => [p.id, p]));
+  const first = (id) => (who.get(id)?.name || 'Someone').split(' ')[0];
+  const leaving = (p) => p.answer === 'graduating' || p.answer === 'leaving';
+  const leavers = people.filter(leaving);
+  const staying = people.filter((p) => !leaving(p));
+  const orders = { approved: 'keep', ordered: 'leave', drafts: 'move', submitted: 'leave', ...(choices.orders || {}) };
+  const ORDER_GROUPS = [
+    ['approved', ['Approved'], [['keep', `Keep in ${from}'s budget`], ['move', `Move to ${season}'s budget`], ...(auth.can('request.order') || orders.approved === 'cancel' ? [['cancel', 'Cancel them']] : [])], 'Move', 'approved, not ordered'],
+    ['ordered', ['Ordered'], [['ask', 'Ask each requester: did it arrive?'], ['leave', 'Leave as they are']], '', 'ordered, not arrived'],
+    ['drafts', ['Draft', 'Changes Requested'], [['move', `Move to ${season}, new number`], ['delete', 'Delete, can be put back for 90 days'], ['leave', 'Leave as they are']], '', 'drafts and sent back'],
+    ['submitted', ['Submitted'], [['leave', 'Leave them for the Chief Engineers to decide'], ['move', `Move to ${season}`]], '', 'waiting for approval'],
+  ];
+  const inGroup = (key) => plan.requests.filter((r) => ORDER_GROUPS.find(([k]) => k === key)[1].includes(r.status));
+  const positions = leadPositions(plan);
+  const treasurers = positions.filter((x) => x.role === 'treasurer' && x.to);
+  const undecided = plan.spaces.filter((s) => !choices.work?.[s.id]);
+  const pending = started ? stillToDo(plan) : [];
+  const approvedCount = inGroup('approved').length;
+  const noTreasurer = treasurers.length ? '' : `Nobody is Treasurer yet.${approvedCount ? ` ${many(approvedCount, 'approved order')} would have nobody to place ${approvedCount === 1 ? 'it' : 'them'}.` : ''}`;
+
+  const SUB = [
+    started ? (leavers.length ? `${many(leavers.length, 'person', 'people')} still to change` : 'Done when the season started') : leavers.length || people.some((p) => p.answer) ? `${people.filter((p) => p.answer).length} of ${people.length} answered` : `${many(people.length, 'person', 'people')} to ask`,
+    started ? 'Done when the season started' : `${plan.requests.length} not finished`,
+    positions.some((p) => !p.to) ? `${many(positions.filter((p) => !p.to).length, 'position')} empty` : 'Everyone has someone',
+    `${many(plan.spaces.reduce((n, s) => n + s.open, 0), 'open item')}`,
+    started ? `Started ${fmtDate(started.at)}` : 'One button, with undo',
+    "Budgets, sponsors, what's left",
+    `${ACCOUNTS.filter(([k]) => !choices.outside?.[k]).length || 'No'} accounts to hand over`,
+  ];
+
+  el.innerHTML = `${takeFlash()}${head}
+    <section class="card ns">
+      <header class="ns-top"><h2>New season: ${esc(season)}</h2>
+        <span class="muted">${STEPS.filter((_, i) => finished(i + 1)).length} of 7 done. Chief Engineers and the Treasurer see the same page.</span></header>
+      <nav class="ns-steps" aria-label="Steps">${STEPS.map((name, i) => `<a href="#/admin/new-season/${i + 1}" ${i + 1 === at ? 'aria-current="step"' : ''}>
+        <span class="ns-dot${finished(i + 1) ? ' is-done' : ''}" aria-hidden="true">${finished(i + 1) ? '✓' : i + 1}</span>
+        <span><strong>${esc(name)}</strong>${finished(i + 1) ? '<span class="sr-only"> (done)</span>' : ''}<span class="ns-sub">${esc(SUB[i])}</span></span></a>`).join('')}</nav>
+      <div class="ns-body"><div id="ns-errors"></div><h3>${esc(at === 5 && started ? `${season} has started` : STEPS[at - 1])}</h3><div id="ns-step"></div></div>
+    </section>`;
+  // phones: the steps scroll sideways, so bring the open one into view (once the page is on screen)
+  setTimeout(() => { const nav = el.querySelector('.ns-steps'); if (nav) nav.scrollLeft = nav.querySelector('[aria-current]').offsetLeft - 12; }, 60);
+  const box = el.querySelector('#ns-step');
+  const errors = el.querySelector('#ns-errors');
+  const $ = (q) => box.querySelector(q);
+  let dirty = false;
+  guardLeaving(box, () => dirty);
+
+  /** Run what a button does, once: errors show above, and the page redraws after it worked. */
+  const act = (id, fn) => $(id)?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    errors.innerHTML = '';
+    try {
+      if ((await fn()) === false) return void (btn.disabled = false);
+      dirty = false;
+      releaseGuard();
+      await rerender();
+    } catch (err) {
+      errors.innerHTML = errorBox(err);
+      errors.scrollIntoView({ block: 'nearest' });
+      btn.disabled = false;
+    }
+  });
+  const next = (n) => { releaseGuard(); history.replaceState(null, '', `#/admin/new-season/${n}`); };
+  /** Save a step, tick it, and go to the next one. After the start, people changes happen right away. */
+  const saveStep = async (n, value) => {
+    await api.saveSeasonStep(season, n, value, true);
+    if (started && (n === 1 || n === 3)) {
+      const failed = await api.finishSeasonPeople();
+      setFlash(failed.length ? `Saved. Still to do: ${failed.join(' · ')}` : 'Saved and done.', failed.length ? 'warning' : 'success');
+      return;
+    }
+    setFlash('Saved. Nothing changes until the season starts.');
+    next(n + 1);
+  };
+  /** A searchable list of people behind a button. */
+  const personButton = (attrs, id, empty, label) => `<button type="button" class="ns-pick" ${attrs} aria-haspopup="listbox" aria-label="${esc(label)}: ${esc(who.get(id)?.name || empty)}">
+      <span${id ? '' : ' class="muted"'}>${esc(who.get(id)?.name || empty)}</span></button>`;
+  const pickPerson = (btn, label, value, extra = []) => openPicker(btn, { label, value, search: true, placeholder: 'Type a name', width: Math.min(320, Math.max(240, btn.offsetWidth)),
+    options: [...extra, ...staying.map((p) => ({ value: p.id, label: p.name, hint: p.answer ? '' : "hasn't answered" }))] });
+
+  // ---- 1. Who is coming back? -------------------------------------------------------------------------------
+  if (at === 1) {
+    const gets = { ...(choices.leavers || {}) };
+    const count = (a) => people.filter((p) => (p.answer || '') === a).length;
+    const holds = (p) => positions.filter((x) => x.from === p.id).map((x) => x.label);
+    const draw = () => {
+      box.innerHTML = `<p class="muted">In May everyone gets one question in their Inbox: coming back, graduating, or leaving? You only check the answers.</p>
+        <div class="ns-nums">${[...ANSWERS, ['', "Haven't answered"]].map(([k, label]) => `<span><strong>${count(k)}</strong> ${esc(label.toLowerCase())}</span>`).join('')}</div>
+        ${leavers.map((p) => row(esc(p.name), `${esc(ANSWERS.find(([k]) => k === p.answer)[1])}. ${esc([...holds(p), p.items ? many(p.items, 'open item') : 'no open items'].join(', '))}`,
+          p.items ? personButton(`data-gets="${p.id}"`, gets[p.id] === 'none' ? '' : gets[p.id], gets[p.id] === 'none' ? 'Leave it without an owner' : `Who takes ${first(p.id)}'s work?`, `Who takes ${p.name}'s work`)
+            : '<span class="muted small">Nothing to hand over</span>')).join('') || '<p>Nobody has said they\'re leaving yet.</p>'}
+        <details class="ns-more"><summary>Fill in someone's answer</summary><p class="muted small">For people who told you in person. They can still change it themselves until the season starts.</p>
+          ${[...people].sort((a, b) => !!a.answer - !!b.answer || a.name.localeCompare(b.name)).map((p) => row(esc(p.name), p.answer ? '' : "Hasn't answered",
+            select(`data-answer="${p.id}"`, [['', 'No answer yet'], ...ANSWERS], p.answer || '', `${p.name}'s answer`))).join('')}</details>
+        ${go('ns-save', started ? 'Save and do it now' : leavers.length ? `Make the ${leavers.length === 1 ? 'one who\'s leaving' : leavers.length} alumni when the season starts` : 'Done: nobody is leaving')}
+        ${leavers.some((p) => p.answer === 'leaving') ? '<p class="muted small">People who are leaving without graduating are deactivated instead. Their history stays.</p>' : ''}`;
+      act('#ns-save', () => saveStep(1, Object.fromEntries(Object.entries(gets).filter(([id]) => leaving(who.get(id) || {})))));
+    };
+    draw();
+    box.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-gets]');
+      if (!btn) return;
+      const id = btn.dataset.gets;
+      const v = await pickPerson(btn, `Who takes ${first(id)}'s work`, gets[id], [{ value: 'none', label: 'Leave it without an owner' }]);
+      if (!v) return;
+      gets[id] = v;
+      dirty = true;
+      draw();
+      $(`[data-gets="${id}"]`)?.focus();
+    });
+    box.addEventListener('change', async (e) => {
+      const s = e.target.closest('[data-answer]');
+      if (!s) return;
+      errors.innerHTML = '';
+      try {
+        await api.answerSeason(s.value, s.dataset.answer);
+        who.get(s.dataset.answer).answer = s.value || null;
+        const open = $('.ns-more').open;
+        leavers.splice(0, leavers.length, ...people.filter(leaving));
+        staying.splice(0, staying.length, ...people.filter((p) => !leaving(p)));
+        draw();
+        $('.ns-more').open = open;
+        $(`[data-answer="${s.dataset.answer}"]`)?.focus();
+      } catch (err) {
+        errors.innerHTML = errorBox(err);
+        s.value = who.get(s.dataset.answer).answer || '';
+      }
+    });
+  }
+
+  // ---- 2. Last season's orders --------------------------------------------------------------------------------
+  if (at === 2 && started) {
+    box.innerHTML = `<p>These were carried out when the season started. Anything left is in the queues, with its season on it.</p>
+      <p><a class="btn" href="${esc(appUrl('orders/'))}#/queue">Open the queue</a></p>`;
+  } else if (at === 2) {
+    const one = { ...(orders.one || {}) };
+    const groups = ORDER_GROUPS.filter(([key]) => inGroup(key).length);
+    box.innerHTML = `<p class="muted">Nothing is left behind by accident. Pick once for each group, or open it to pick one by one.</p>
+      ${groups.map(([key, , options, , words]) => {
+        const list = inGroup(key);
+        const sum = list.reduce((t, r) => t + Number(r.total || 0), 0);
+        const older = list.filter((r) => r.season !== from).length;
+        return `<div data-group="${key}">${row(`${list.length} ${esc(words)}`, `${fmtMoney(sum)}${older ? ` · ${older} from before ${esc(from)}` : ''}`, select(`data-all="${key}"`, options, orders[key], words))}
+          <details class="ns-more"><summary>One by one</summary>${list.map((r) => row(`<a href="${esc(appUrl('orders/'))}#/requests/${esc(r.number)}">${esc(r.number)}</a> ${esc(r.title || 'Untitled request')}`,
+            `${esc(r.requester || '')} · ${fmtMoney(r.total || 0)}`, select(`data-one="${r.id}"`, [['', 'Same as the group'], ...options], one[r.id] || '', `${r.number}`))).join('')}</details></div>`;
+      }).join('') || '<p>Every order is finished. There\'s nothing to choose.</p>'}
+      ${go('ns-save', groups.length ? 'Save these choices' : 'Done')}`;
+    box.addEventListener('change', () => (dirty = true));
+    act('#ns-save', () => {
+      const value = { one: {} };
+      box.querySelectorAll('[data-all]').forEach((s) => (value[s.dataset.all] = s.value));
+      box.querySelectorAll('[data-one]').forEach((s) => s.value && (value.one[s.dataset.one] = s.value));
+      const gone = plan.requests.filter((r) => ['cancel', 'delete'].includes(value.one[r.id] || value[ORDER_GROUPS.find(([, st]) => st.includes(r.status))[0]])).length;
+      if (gone && !confirm(`${many(gone, 'order')} will be cancelled or deleted when the season starts. Save these choices?`)) return false;
+      return saveStep(2, value);
+    });
+  }
+
+  // ---- 3. This year's leads -----------------------------------------------------------------------------------
+  if (at === 3) {
+    const blocked = [...new Set(positions.filter((x) => x.problem).map((x) => x.label))];
+    const draw = () => {
+      const empty = positions.some((x) => x.role === 'treasurer' && x.to) ? '' : noTreasurer || 'Nobody is Treasurer yet.';
+      box.innerHTML = `<p class="muted">Last year's person is on the left. ${started ? 'New roles start as soon as you save.' : 'New roles start the day the season starts, so nobody loses access early.'}</p>
+        ${positions.map((x, i) => {
+          const p = who.get(x.from);
+          return row(esc(x.label), p ? (leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now',
+            personButton(`data-lead="${i}"`, x.to, 'Pick someone', x.label));
+        }).join('')}
+        ${empty ? `<div class="alert alert-warning">${esc(empty)}</div>` : ''}
+        ${blocked.length ? `<p class="muted small">Save your picks here. ${esc(blocked.join(', '))} can only be handed over by an Admin, so an Admin will be asked to finish ${blocked.length === 1 ? 'it' : 'them'}.</p>` : ''}
+        ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
+      act('#ns-save', () => saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to }))));
+    };
+    draw();
+    box.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-lead]');
+      if (!btn) return;
+      const x = positions[btn.dataset.lead];
+      const v = await pickPerson(btn, x.label, x.to);
+      if (!v) return;
+      x.to = v;
+      dirty = true;
+      draw();
+      $(`[data-lead="${btn.dataset.lead}"]`)?.focus();
+    });
+  }
+
+  // ---- 4. Work not finished -----------------------------------------------------------------------------------
+  if (at === 4) {
+    const sum = (k) => plan.spaces.reduce((n, s) => n + s[k], 0);
+    const asked = choices.work_asked;
+    box.innerHTML = `<p class="muted">Each lead decides for their own Space, so this isn't one person's job.</p>
+      <div class="ns-nums"><span><strong>${sum('open')}</strong> open items</span><span><strong>${sum('late')}</strong> past their date</span><span><strong>${sum('unowned')}</strong> without an owner</span></div>
+      ${plan.spaces.map((s) => {
+        const c = choices.work?.[s.id];
+        const fixed = started && ['carry', 'archive'].includes(c?.choice);
+        return row(esc(s.name), `${s.open} open, ${s.late} late${c ? ` · ${esc(c.by || 'Someone')} decided` : ''}`, s.mine && !fixed
+          ? select(`data-work="${s.id}"`, [...(c ? [] : [['', 'Lead still to decide']]), ...WORK], c?.choice || '', `${s.name}'s unfinished work`)
+          : `<span class="muted small">${esc(WORK.find(([k]) => k === c?.choice)?.[1] || 'Lead still to decide')}</span>`);
+      }).join('') || '<p>No open work in the Spaces you can see.</p>'}
+      ${asked ? `<p class="muted small">The leads were asked on ${fmtDate(asked)}. It stays in their Inbox until they decide.</p>` : ''}
+      ${go('ns-save', undecided.length && !asked ? "Ask the leads who haven't decided" : 'Done')}`;
+    box.addEventListener('change', async (e) => {
+      const s = e.target.closest('[data-work]');
+      if (!s?.value) return;
+      const name = plan.spaces.find((x) => x.id === s.dataset.work).name;
+      if (started && s.value !== 'leave' && !confirm(`${WORK.find(([k]) => k === s.value)[1]}: do this now for ${name}?`)) return void (s.value = choices.work?.[s.dataset.work]?.choice || '');
+      errors.innerHTML = '';
+      try {
+        await api.decideSeasonWork(s.dataset.work, s.value);
+        await rerender();
+      } catch (err) {
+        errors.innerHTML = errorBox(err);
+      }
+    });
+    act('#ns-save', () => saveStep(4, {}));
+  }
+
+  // ---- 5. Start the season --------------------------------------------------------------------------------------
+  if (at === 5 && started) {
+    const canFinish = pending.some((x) => !x.problem);
+    box.innerHTML = `<div class="alert alert-success" id="season-started">Started by ${esc(started.by || 'someone')} on ${fmtDate(started.at)}. New requests are numbered from ${esc(config.seasonPrefix || '')}-001.</div>
+      ${pending.length ? `<div class="alert alert-warning" id="ns-pending"><strong>${canFinish ? 'Still to do' : 'An Admin needs to finish'}:</strong> ${esc(pending.map((x) => x.text).join(' · '))}
+        ${canFinish ? '<p><button type="button" class="btn" id="ns-finish">Finish these now</button></p>' : ''}</div>` : ''}
+      ${started.undo_problem ? `<p class="muted">It can't be undone any more: ${esc(started.undo_problem)}</p>` : `
+      <div class="form-actions"><button type="button" class="btn" id="undo-season">Undo, go back to ${esc(from)}</button></div>
+      <p class="muted small">Undo puts numbers, budgets, orders, work and roles back. It works until the first new request is submitted, or money is added to ${esc(season)}.</p>`}`;
+    act('#ns-finish', async () => {
+      const failed = await api.finishSeasonPeople();
+      setFlash(failed.length ? `Still to do: ${failed.join(' · ')}` : 'Everyone is set for the new season.', failed.length ? 'warning' : 'success');
+    });
+    act('#undo-season', async () => {
+      if (!confirm(`Go back to ${from}? Everything starting ${season} changed is put back, and drafts begun since get a ${from} number. Your plan is kept.`)) return false;
+      await api.undoNewSeason();
+      await reloadConfig();
+      setFlash(`Back to ${from}.`);
+    });
+  } else if (at === 5) {
+    const chosen = (key, v) => inGroup(key).filter((r) => (orders.one?.[r.id] || orders[key]) === v).length;
+    const moved = chosen('approved', 'move') + chosen('drafts', 'move') + chosen('submitted', 'move');
+    const gone = chosen('approved', 'cancel') + chosen('drafts', 'delete');
+    const roles = positions.filter((x) => x.to && x.to !== x.from).length;
+    const prefix = `${config.requestIdPrefix || 'SG'}${season.slice(2, 4)}`;
+    const budgets = Object.keys(config.workflow?.budgets?.amounts || {}).length;
+    const warn = [
+      noTreasurer,
+      ...[1, 2, 3].filter((n) => !finished(n)).map((n) => `Step ${n} isn't finished: ${STEPS[n - 1].replace(/\?$/, '').toLowerCase()}.`),
+      undecided.length ? `${many(undecided.length, 'Space')} still to decide about unfinished work. ${undecided.length === 1 ? 'It stays' : 'They stay'} as ${undecided.length === 1 ? 'it is' : 'they are'}, and the lead can decide later.` : '',
+    ].filter(Boolean);
+    box.innerHTML = `<p class="muted">Nothing changes until you press the button.</p>
+      ${row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
+      ${row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}
+      ${row('People', 'From steps 1 and 3', `${leavers.length} leave, ${roles} get${roles === 1 ? 's' : ''} a new role`)}
+      ${row('Orders', 'Your choices in step 2', `${moved} move, ${gone} cancelled or deleted, ${plan.requests.length - moved - gone} stay`)}
+      ${warn.length ? `<div class="alert alert-warning"><ul>${warn.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+      ${go('start-season', `Start ${season}`)}
+      <p class="muted small">It asks if you're sure first, and it can be undone until the first new request is submitted.</p>`;
+    act('#start-season', async () => {
+      const month = new Date().getMonth(); // seasons change in summer: May to August
+      const odd = month < 4 || month > 7 ? `It's ${new Date().toLocaleDateString('en-US', { month: 'long' })}, and seasons usually change between May and August. ` : '';
+      if (!confirm(`${odd}Start the ${season} season now? New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`)) return false;
+      const res = await api.startPlannedSeason(season);
+      await reloadConfig();
+      setFlash(`Welcome to ${season}! New requests will be numbered ${res.prefix}-001, ${res.prefix}-002, …`);
+      next(5);
+    });
+  }
+
+  // ---- 6. Money ------------------------------------------------------------------------------------------------
+  if (at === 6) await drawMoney();
+  async function drawMoney() {
+    if (!started) return void (box.innerHTML = `<p>This opens once ${esc(season)} has started, for the new Treasurer. It also shows in their Inbox until it's done.</p>`);
+    if (done[6]) return void (box.innerHTML = `<p>${esc(done[6].by || 'Someone')} set up the money on ${fmtDate(done[6].at)}.</p><p><a class="btn" href="${esc(appUrl('finances/'))}#/finances">Open Finances</a></p>`);
+    const mayMoney = auth.can('finances.edit') && auth.can('request.order');
+    if (!mayMoney) return void (box.innerHTML = `<p>This part is for the Treasurer. It's in their Inbox until it's done.</p>`);
+    box.innerHTML = '<p class="muted">Adding up last season…</p>';
+    const [last, left, cards, funds] = await Promise.all([api.lastSeasonBudgets(season), leftOver(config, from), auth.can('sponsors.edit') ? api.listSponsorCards() : null, api.listFunds(season)]);
+    const paid = new Set((config.sponsors?.stages || []).filter((s) => ['received', 'done'].includes(s.kind)).map((s) => s.key));
+    const again = cards ? [...groupSponsors(cards).values()].filter((list) => list.some((c) => c.season === from && paid.has(c.stage)) && !list.some((c) => c.season === season)).map((list) => list[0]) : [];
+    const amounts = Object.values(last?.budgets?.amounts || {});
+    const total = Object.entries(last?.budgets?.amounts || {}).filter(([k]) => !last.budgets.parents?.[k]).reduce((t, [, v]) => t + Number(v || 0), 0);
+    const leftName = `Left over from ${from}`;
+    const already = funds.some((f) => f.name === leftName);
+    const short = left.onHand < 0;
+    box.innerHTML = `<p class="muted">For the new Treasurer. It also shows in their Inbox until it's done.</p>
+      ${amounts.length ? row('Budgets', `${esc(last.season)} had ${fmtMoney(total)} in ${many(amounts.length, 'category', 'categories')}`, select('id="m-budgets"', [['copy', "Copy last year's amounts"], ['empty', 'Start empty']], 'copy', 'Budgets')) : ''}
+      ${row('What was left over', `Took in ${fmtMoney(left.received)}, spent ${fmtMoney(left.spent)}: ${short ? `${fmtMoney(-left.onHand)} short` : `${fmtMoney(left.onHand)} left`}`,
+        already ? '<span class="muted small">Already in Finances</span>' : left.onHand ? select('id="m-left"', [['out', 'Leave it out'], ['in', `Bring it into ${season}`]], 'out', 'What was left over') : '<span class="muted small">Nothing to bring in</span>')}
+      ${cards ? again.length ? `${row('Sponsors to ask again', `${many(again.length, 'sponsor')} gave last time`, select('id="m-sponsors"', [['all', `Add all ${again.length} to the board`], ['some', 'Pick some'], ['none', 'Not now']], 'all', 'Sponsors to ask again'))}
+        <div id="m-some" class="ns-ticks" hidden>${again.map((c) => `<label><input type="checkbox" value="${c.id}" checked> ${esc(c.name)}</label>`).join('')}</div>` : row('Sponsors to ask again', 'Everyone who gave last time is on the board', '')
+        : row('Sponsors to ask again', "Whoever runs the Sponsors board does this: Sponsors → Ask again", '')}
+      ${go('ns-save', 'Set up the money')}
+      ${started.undo_problem ? '' : `<p class="muted small">Bringing in what was left over means starting ${esc(season)} can't be undone any more.</p>`}`;
+    $('#m-sponsors')?.addEventListener('change', (e) => ($('#m-some').hidden = e.target.value !== 'some'));
+    box.addEventListener('change', () => (dirty = true));
+    act('#ns-save', async () => {
+      const value = { budgets: $('#m-budgets')?.value || '', left: $('#m-left')?.value || '', sponsors: $('#m-sponsors')?.value || '' };
+      if (value.budgets === 'copy') await api.copySeasonBudgets(last.season);
+      if (value.sponsors === 'all' || value.sponsors === 'some') {
+        const ids = value.sponsors === 'all' ? again.map((c) => c.id) : [...box.querySelectorAll('#m-some input:checked')].map((i) => i.value);
+        if (ids.length) await api.askSponsorsAgain(ids, season, carsOf(cards)[0] || '');
+      }
+      // last: a second try after something failed must not add it twice (its name is checked above, and here)
+      if (value.left === 'in' && !(await api.listFunds(season)).some((f) => f.name === leftName)) {
+        await api.saveFund(null, { season, name: leftName, kind: 'Other', expected: String(left.onHand), received: String(left.onHand), notes: 'Added on the New season page' });
+      }
+      await api.saveSeasonStep(season, 6, value, true);
+      await reloadConfig();
+      setFlash(`The money for ${season} is set up.`);
+    });
+  }
+
+  // ---- 7. Outside one.solar -------------------------------------------------------------------------------------
+  if (at === 7) {
+    const ticks = { ...(choices.outside || {}) };
+    const mine = auth.displayName || 'you';
+    box.innerHTML = `<p class="muted">The site can't check these, so each one needs a name and a tick.</p>
+      ${ACCOUNTS.map(([key, name, note]) => row(name, note, select(`data-out="${key}"`, [['', 'Not done'], ['yes', `Done, checked by ${ticks[key]?.by || mine}`]], ticks[key] ? 'yes' : '', name))).join('')}
+      ${go('ns-save', 'Save')}`;
+    const label = () => ($('#ns-save').textContent = [...box.querySelectorAll('[data-out]')].every((s) => s.value) ? 'Finish' : 'Save');
+    label();
+    box.addEventListener('change', () => ((dirty = true), label()));
+    act('#ns-save', async () => {
+      const value = Object.fromEntries([...box.querySelectorAll('[data-out]')].filter((s) => s.value).map((s) => [s.dataset.out, ticks[s.dataset.out] || { by: mine, at: new Date().toISOString() }]));
+      const all = ACCOUNTS.every(([k]) => value[k]);
+      await api.saveSeasonStep(season, 7, value, all);
+      setFlash(all ? 'All four are handed over.' : 'Saved.');
+    });
+  }
+}
+
+/**
+ * Every lead position: who holds it (from) and who will (to: the plan's pick, or the same person if they're not leaving).
+ * Chief Engineer and Treasurer always have a line, and so does every subsystem.
+ */
+function leadPositions({ roles, people, places, subsystems, choices }) {
+  const answer = new Map(people.map((p) => [p.id, p.answer]));
+  const stays = (id) => (['graduating', 'leaving'].includes(answer.get(id)) ? '' : id);
+  const out = [];
+  const add = (role, sub, label, from) => {
+    const pick = (choices.leads || []).find((l) => l.role === role.key && (l.sub || '') === sub && (l.from || '') === from);
+    // already handed over: the plan's new person now holds it
+    if (!from && !pick && (choices.leads || []).some((l) => l.role === role.key && (l.sub || '') === sub)) return;
+    out.push({ role: role.key, sub, label, from, to: (answer.has(pick?.to) && pick.to) || (from && stays(from)) || '', problem: role.problem });
+  };
+  for (const role of roles.filter((r) => !r.lead)) {
+    const holders = people.filter((p) => p.roles.includes(role.key));
+    for (const p of holders) add(role, '', role.label, p.id);
+    if (!holders.length && ['treasurer', 'ce'].includes(role.key)) add(role, '', role.label, '');
+  }
+  const lead = roles.find((r) => r.lead);
+  for (const s of lead ? subsystems : []) {
+    const holders = people.filter((p) => p.roles.includes(lead.key) && places.some((x) => x.user === p.id && x.sub === s.id));
+    for (const p of holders) add(lead, s.id, `${s.name} lead`, p.id);
+    if (!holders.length) add(lead, s.id, `${s.name} lead`, '');
+  }
+  return out.sort((a, b) => !!(a.to && a.to === a.from) - !!(b.to && b.to === b.from));   // the ones that need a pick (or got one) first
+}
+
+/** After the start: the plan's people changes that haven't happened, and why this person can't do them ('' when they can). */
+function stillToDo({ choices, people, roles, places }) {
+  const who = new Map(people.map((p) => [p.id, p]));
+  const manage = auth.can('users.manage') ? '' : 'needs "Manage people"';
+  return [
+    ...(choices.leads || []).filter((l) => who.has(l.to) && (!who.get(l.to).roles.includes(l.role)
+      || (l.sub && !places.some((x) => x.user === l.to && x.sub === l.sub)))).map((l) => {
+      const role = roles.find((r) => r.key === l.role);
+      return { text: `${who.get(l.to).name} becomes ${role?.label || l.role}`, problem: role?.problem || '' };
+    }),
+    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}`, problem: manage })),
+  ];
+}

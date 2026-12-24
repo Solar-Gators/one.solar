@@ -22,6 +22,8 @@ import { renderAdminSharepoint } from './views/adminSharepoint.js';
 import { renderHelp } from './views/help.js';
 import { renderOsInbox } from './views/osInbox.js';
 import { renderOsDeleted } from './views/osDeleted.js';
+import { renderOsSeason } from './views/osSeason.js';
+import { renderNewSeason } from './views/newSeason.js';
 import { renderPeople, renderPerson } from './views/people.js';
 import { renderHome } from './views/home.js';
 import { renderRequestForm } from './views/requestForm.js';
@@ -236,6 +238,7 @@ const ROUTES = [
   { pattern: /^\/admin\/roles$/, nav: 'admin', view: renderRoles, perm: tabPerms('roles') },
   { pattern: /^\/settings\/dropdowns$/, nav: 'settings', view: renderDropdowns, perm: tabPerms('dropdowns') },
   { pattern: /^\/admin\/season$/, nav: 'admin', view: renderSeason, perm: tabPerms('season') },
+  { pattern: /^\/admin\/new-season(?:\/([1-7]))?$/, nav: 'admin', view: renderNewSeason, perm: ['seasons.manage'] },   // 107
   // The old Settings page is now Dropdowns & rules + Team & season.
   { pattern: /^\/admin\/settings$/, redirect: () => (auth.can('settings.edit') ? '#/settings/dropdowns' : '#/admin/season') },
   { pattern: /^\/settings\/display(?:\/(lists|page|exports))?$/, nav: 'settings', view: renderDisplay, perm: tabPerms('display') },
@@ -259,6 +262,7 @@ const ROUTES = [
   { pattern: /^\/admin\/sharepoint$/, nav: 'admin', view: renderAdminSharepoint, perm: tabPerms('sharepoint') },
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
   { pattern: /^\/inbox(?:\/(updates))?$/, nav: 'inbox', view: renderOsInbox },
+  { pattern: /^\/inbox\/season$/, nav: 'inbox', view: renderOsSeason },   // 107: are you coming back?
   { pattern: /^\/deleted$/, nav: 'deleted', view: renderOsDeleted },
   { pattern: /^\/people$/, nav: 'people', view: renderPeople },
   { pattern: /^\/people\/([0-9a-fA-F-]{36})$/, nav: 'people', view: renderPerson },

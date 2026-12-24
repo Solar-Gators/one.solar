@@ -27,6 +27,7 @@ export function drawFunding(box, s) {
 
   const status = (expected, received, on) => {
     if (received >= expected && received > 0) return ['is-ok', 'All in'];
+    if (expected < 0) return ['is-near', 'Carried over'];   // 107: last season's shortfall
     if (!expected) return ['', ''];
     if (on && on < today) return ['is-near', `${plural(daysBetween(on, today), 'day')} late`];
     return ['', received > 0 ? 'Partly in' : 'Not in yet'];

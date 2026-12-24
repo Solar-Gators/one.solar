@@ -1,4 +1,4 @@
-/** Changing the season (106): one button, an Undo, warnings before the last Treasurer goes, and old links that still open. */
+/** Changing the season (106, 107): the seven-step New season page, Undo, warnings before the last Treasurer goes, and old links that still open. */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp } from './helpers.mjs';
 
@@ -26,12 +26,19 @@ test('start the next season, undo it, and an old draft gets a new number while i
   });
 
   await open(page, '/admin/#/admin/season', '#season-card');
-  await expect(page.locator('#new-season')).toHaveCount(0);   // the year can't be typed
-  await expect(page.locator('#start-season')).toHaveText(`Start ${next}`);
+  await page.click('#open-new-season');
+  await expect(page.locator('.ns-top')).toContainText(`New season: ${next}`);
+  await page.click('.ns-steps a[href$="/2"]');
+  await page.selectOption('[data-all="drafts"]', 'leave');   // it moves only when it's submitted
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText("This year's leads");
+  await page.click('.ns-steps a[href$="/5"]');
+  await expect(page.locator('#ns-step')).toContainText('Nobody is Treasurer yet.');
+  await expect(page.locator('#start-season')).toHaveText(`Start ${next}`);   // the year can't be typed
   let asked = answer(page);
   await page.click('#start-season');
   expect(await asked).toContain(`Start the ${next} season now?`);
-  await expect(page.locator('#season-started')).toContainText(`${next} has started. Ada Admin started it on`);
+  await expect(page.locator('#season-started')).toContainText('Started by Ada Admin on');
   await expect(page.locator('#start-season')).toHaveCount(0);   // nothing to press twice
 
   asked = answer(page);
@@ -57,9 +64,60 @@ test('start the next season, undo it, and an old draft gets a new number while i
   await expect(page.locator('.os-record-id')).toContainText(number);
   await expect(page.locator('main')).toContainText(`Was ${old} in ${season}`);
 
-  await open(page, '/admin/#/admin/season', '#season-started');
+  await open(page, '/admin/#/admin/new-season/5', '#season-started');
   await expect(page.locator('#undo-season')).toHaveCount(0);
-  await expect(page.locator('#season-started')).toContainText('can\'t be undone any more: 1 request was already submitted');
+  await expect(page.locator('#ns-step')).toContainText('can\'t be undone any more: 1 request was already submitted');
+  expect(problems).toEqual([]);
+});
+
+test('the steps: someone leaving, who takes the role, the start, the money, the accounts; then the member\'s own page', async ({ page }) => {
+  const { problems, q, next } = await start(page);
+  const [theo, kira] = ['00000000-0000-0000-0000-0000000005e1', '00000000-0000-0000-0000-0000000005e2'];
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'theo-n@ufl.edu', 'x', '{"full_name":"Theo Tran"}'), ($2, 'kira-n@ufl.edu', 'x', '{"full_name":"Kira Kaplan"}')`, [theo, kira]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member'), ($1, 'treasurer'), ($2, 'member') on conflict do nothing`, [theo, kira]);
+
+  await open(page, '/inbox/#/inbox/season', '[data-say]');
+  await page.click('[data-say="back"]');
+  await expect(page.locator('[data-say="back"]')).toHaveAttribute('aria-pressed', 'true');
+
+  await open(page, '/admin/#/admin/new-season/1', '.ns-more');
+  await page.click('.ns-more summary');
+  await page.selectOption(`[data-answer="${theo}"]`, 'graduating');
+  await expect(page.locator('.ns-nums')).toContainText('1 graduating');
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText("Last season's orders");
+
+  await page.click('.ns-steps a[href$="/3"]');
+  await expect(page.locator('.ns .alert-warning')).toContainText('Nobody is Treasurer yet.');
+  await page.click('.ns-row:has-text("Was Theo Tran") [data-lead]');
+  await page.fill('.pm-pick-q', 'Kira');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ns .alert-warning')).toHaveCount(0);
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
+
+  await page.click('.ns-steps a[href$="/5"]');
+  await expect(page.locator('#ns-step')).toContainText('1 leave, 1 gets a new role');
+  const asked = answer(page);
+  await page.click('#start-season');
+  await asked;
+  await expect(page.locator('#season-started')).toBeVisible();
+  await expect(page.locator('#ns-pending')).toHaveCount(0);   // an Admin started it: everyone is set
+  const roles = async (id) => (await q('select role from profile_roles where user_id = $1 order by role', [id])).map((r) => r.role);
+  expect(await roles(theo)).toEqual(['alumni']);
+  expect(await roles(kira)).toEqual(['member', 'treasurer']);
+
+  await page.click('.ns-steps a[href$="/6"]');
+  await page.click('#ns-save');
+  await expect(page.locator('#ns-step')).toContainText('Ada Admin set up the money');
+  await page.click('.ns-steps a[href$="/7"]');
+  await expect(page.locator('[data-out]')).toHaveCount(4);
+  for (const s of await page.locator('[data-out]').all()) await s.selectOption('yes');
+  await expect(page.locator('#ns-save')).toHaveText('Finish');
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current] .is-done')).toBeVisible();
+
+  expect(await q('select season from season_plans')).toEqual([{ season: next }]);
   expect(problems).toEqual([]);
 });
 

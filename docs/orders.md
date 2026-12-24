@@ -218,7 +218,7 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
   - **Deactivate…** is for someone who left the team. They become a **Former member**: they can't sign in or see anything of the team's, and their requests, approvals and evals keep their name. You can add why (e.g. "Graduated"). **Reactivate** brings them back; the **Former members** filter lists them. Only an Admin can delete an account for good (**Delete permanently…**), and only a former member's or a guest's; the **Removed people** list at the bottom keeps who was deleted, when and by whom.
   - If someone who was removed signs up again with the same email, their new account is flagged on Users (and in a line under the top bar for everyone who manages people) with **Let them back in** or **Remove again**.
 - **Roles & permissions:** add your own roles, rename any role, or delete custom ones, and a checkbox grid of what each role can do in every app (Orders, Finances, Sponsors, Solar Evals, Admin). Only Admins change these ("Edit roles & permissions"); others who manage people see them read-only. Safety rules: at least one person must always keep **Manage people**, the Admin role always keeps **Edit roles & permissions**, and the last Admin can't stop being one, so the team can't lock itself out.
-- **Team & season:** the team name, who can make a one.solar account (allowed email domains), the request ID prefix (Orders' request numbers), and **Start a new season**. The season is shared: Orders numbers and archives by it, and Finances and the Sponsors board open on it. Solar Evals goes by semester instead.
+- **Team & season:** the team name, who can make a one.solar account (allowed email domains), the request ID prefix (Orders' request numbers), and **Open New season** (see *Starting a new season*). The season is shared: Orders numbers and archives by it, and Finances and the Sponsors board open on it. Solar Evals goes by semester instead.
 - **Logo & accent:** upload the logo and pick the accent color. Every app shows them (the top bar, buttons, the line under the top bar) and so does the sign-in page.
 - **Banner & messages:** an announcement banner at the top of the home screen and every app (with an optional end date), a message on the sign-in page, and the team's own **Help** page (it appears in the menu under your name once it has text).
 - **Notifications:** email and Microsoft Teams messages from every app, grouped by app: Orders' request updates, Sponsors' watched cards, and Solar Evals (see below).
@@ -289,14 +289,25 @@ Messages go to your UF email and/or a Teams chat from the Power Automate bot, wi
 
 ## Starting a new season
 
-Once a year, when the new season's orders begin, a Chief Engineer or Treasurer goes to **Admin → one.solar → Team & season → Start a new season** and clicks **Start 2027-2028**. The page always offers the season right after this one, so a year can't be skipped, and if two people press it the second is told who already did. It:
-- **Numbering:** restarts request numbers with the new year (**SG27-001**, **SG27-002**, …).
-- **Budgets:** files last season's away; the new one starts with the same categories and no amounts (Finances → Budget → **Copy … amounts**).
-- **Requests & Export:** shows the new season by default.
-- **Archive:** moves last season's requests there, searchable with their full history.
-- **Unfinished orders:** keeps anything still waiting on approval, ordering, or delivery in the Approvals and Treasurer queues, labeled with its season, until it's done.
+Once a year, a Chief Engineer, the Treasurer or an Admin opens **Admin → one.solar → Team & season → Open New season**. Seven steps on one page take the team over; everyone who may start a season sees the same page and what's done. Steps 1 to 4 are plans: nothing changes until step 5.
 
-**Undo:** the same page then says who started the season and has **Undo**, until the first new request is submitted (or a purchase or funding source is added to the new season in Finances). Undoing brings back the numbers and budgets; drafts begun since move back with a new number.
+1. **Who is coming back?** From May to August everyone has one question in their Inbox: coming back, graduating or leaving. The page counts the answers and asks who takes each leaver's open work. You can fill in an answer for someone who told you.
+2. **Last season's orders:** once for each group, or one by one. Approved: keep in last season's budget, move to the new one, or cancel (the Treasurer). Ordered: ask each requester whether it arrived. Drafts and sent back: move, delete (kept 90 days in Recently deleted) or leave. Waiting: leave for the Chief Engineers, or move.
+3. **This year's leads:** last year's person and who takes over. Roles change the day the season starts. It warns when nobody would be Treasurer.
+4. **Work not finished:** each Space's lead decides, here or from their Inbox: carry on without the old dates, archive (can be restored), or leave as it is.
+5. **Start the season:** what will happen, what isn't finished, and one button. It always offers the season right after this one, so a year can't be skipped, and a second person pressing it is told who already did.
+6. **Money** (the Treasurer; also in their Inbox until it's done): copy last season's budgets, bring in what was left over (or the shortfall), and put past sponsors back on the board.
+7. **Outside one.solar:** Supabase, GitHub, the email flow and the team Gmail, each ticked by someone.
+
+Starting a season also:
+- **Numbering:** restarts request numbers with the new year (**SG27-001**, **SG27-002**, …). A moved request gets a new number; links with the old one still open it.
+- **Budgets:** files last season's away; the new one starts with the same categories and no amounts.
+- **Requests, Export & Archive:** the new season shows by default, and last season's requests are in the Archive with their full history.
+- **Welcome:** everyone sees their subsystem, who leads it, and their open work once on Today.
+
+**Who may change people** is the same as on Admin → Users. Changes the person starting may not make (only an Admin hands over Treasurer or Chief Engineer) are listed on step 5 for someone who may, with **Finish these now**.
+
+**Undo:** step 5 has **Undo** until the first new request is submitted, or a purchase or funding source is added to the new season. It puts back numbers, budgets, moved, cancelled and deleted requests, dates, archived items, owners and roles. Anything someone changed since stays as they left it, and drafts begun since get an old-season number.
 
 **Drafts from last season:** a draft, or a request sent back for changes, joins the new season when it's submitted: it gets a new number, counts against the new budget, and its History says what it was. Links with the old number still open it.
 

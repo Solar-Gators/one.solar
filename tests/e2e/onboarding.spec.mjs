@@ -59,6 +59,14 @@ test.describe('onboarding', () => {
     await expect(page.locator('#welcome')).toBeHidden();
     await open(page, '/?fake=admin', '#apps .app-main');
     await expect(page.locator('#welcome')).toBeHidden();
+    // 107: a new season says hello once too
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('onesolar:season-seen')).forEach((k) => localStorage.removeItem(k)));
+    await open(page, '/?fake=admin&newseason', '#welcome:not([hidden])');
+    await expect(page.locator('#welcome')).toContainText("You're in Battery, led by Zara Zielinski.");
+    await expect(page.locator('#welcome')).toContainText('3 open items');
+    await page.locator('#welcome-done').click();
+    await open(page, '/?fake=admin&newseason', '#apps .app-main');
+    await expect(page.locator('#welcome')).toBeHidden();
   });
 });
 
