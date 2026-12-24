@@ -28,7 +28,7 @@ Read: `(ev_runs_schedule(schedule_id) OR ((status <> 'proposed'::text) AND ((use
 id uuid pk, title text!, category_id uuid → ev_categories, starts_at timestamptz!, ends_at timestamptz, location text!, notes text!, invite jsonb!, ask_rsvp bool!, allow_walkins bool!, questions jsonb!, late_after_min int, host_id uuid → profiles, cohosts uuid[]!, checkin_open bool!, checkin_opened_at timestamptz, cancelled_at timestamptz, cancel_note text!, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, kind text!, schedule_id uuid → ev_schedules, series_id uuid → ev_series, series_date date, series_slot int, detached bool!, shift_label text!, reminded_at timestamptz
 
 Read: `ev_sees(id)`
-Triggers: os_comments_cleanup
+Triggers: os_comments_cleanup, os_notice_event
 
 ### ev_invitees
 event_id uuid pk → ev_events, user_id uuid pk → profiles, excused bool!, excused_note text!, excused_by text!, added_at timestamptz!

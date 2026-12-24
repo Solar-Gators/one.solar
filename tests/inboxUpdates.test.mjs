@@ -128,6 +128,61 @@ await test('Updates: notices and mentions together, newest first; reading marks 
   assert.ok(!(await by(mia, 'my_updates')).items.some((x) => x.app === 'orders'), 'a record I can\'t open any more leaves no trace');
 });
 
+await test('105: many items given in one go are one line that lists them; reading it reads them all', async () => {
+  await db.query(`delete from pm_notifications`);
+  const ids = [];
+  for (const t of ['Bracket', 'Duct', 'Mount', 'Panel']) ids.push((await item(open, t)).id);
+  await by(admin, 'pm_bulk_update', ids, { owner_id: mia });
+  await by(sam, 'pm_bulk_update', [ids[0]], { owner_id: sam });
+  await by(sam, 'pm_bulk_update', [ids[0]], { owner_id: mia });
+  let u = await by(mia, 'my_updates');
+  const many = u.items.find((x) => x.list);
+  assert.equal(many.title, 'Ada Admin gave you 3 items', 'the one given again has its own newer line');
+  assert.deepEqual(many.list.map((x) => x.title.split(' · ')[1]), ['Duct', 'Mount', 'Panel']);
+  assert.match(many.list[0].href, /^projects\/#\/projects\/item\/OPN-/);
+  assert.equal(u.items.filter((x) => x.kind === 'assigned').length, 2);
+  await by(mia, 'my_updates_read', [many.id]);
+  u = await by(mia, 'my_updates');
+  assert.equal(u.items.find((x) => x.list).unread, false);
+  assert.equal((await one(`select count(*)::int n from pm_notifications where user_id = $1 and kind = 'assigned' and read_at is null`, [mia])).n, 1);
+});
+
+const shared = async (who) => (await by(who, 'my_updates')).items.filter((x) => x.app === 'evals');
+await test('105: an eval shared with me is an update, only for me, and goes away if it\'s taken back', async () => {
+  const [{ id }] = (await db.query(`insert into evals (kind, status, rubric, evaluator_id, subject_id, member_name, semester) values ('ce', 'final', '{"pages": []}', $1, $2, 'Mia Member', 'Fall 2026') returning id`, [admin, mia])).rows;
+  assert.equal((await shared(mia)).length, 0);
+  await by(admin, 'eval_set_status', id, 'shared');
+  const [n] = await shared(mia);
+  assert.deepEqual([n.title, n.href, n.unread], ['You can read your Fall 2026 evaluation', `evals/#/evals/${id}`, true]);
+  assert.match(n.note, /from Ada Admin/);
+  assert.equal((await shared(sam)).length + (await shared(admin)).length, 0);
+  await by(mia, 'my_updates_read', [n.id]);
+  assert.equal((await shared(mia))[0].unread, false);
+  await by(admin, 'eval_set_status', id, 'final');
+  assert.equal((await shared(mia)).length, 0);
+});
+
+await test('105: a cancelled event tells who was still expected, not whoever cancelled it; putting it back on takes that away', async () => {
+  const off = async (who) => (await by(who, 'my_updates')).items.filter((x) => x.kind === 'cancelled').map((x) => x.title);
+  const event = async (title, when) => {
+    const { id } = await one(`insert into ev_events (title, starts_at, invite, host_id, created_by) values ($1, now() + $2::interval, '{}', $3, $3) returning id`, [title, when, admin]);
+    for (const p of [admin, mia, sam]) await db.query(`insert into ev_invitees (event_id, user_id) values ($1, $2) on conflict do nothing`, [id, p]);
+    return id;
+  };
+  const id = await event('Track day', '3 days');
+  await db.query(`insert into ev_rsvps (event_id, user_id, answer) values ($1, $2, 'no')`, [id, sam]);
+  const cancel = (e, yes) => as(admin, () => db.query(`select ev_save_event($1, $2)`, [e, { cancelled: yes, cancel_note: 'Rain' }]));
+  await cancel(id, true);
+  assert.deepEqual([await off(mia), await off(sam), await off(admin)], [['Cancelled: Track day'], [], []]);
+  assert.match((await by(mia, 'my_updates')).items.find((x) => x.kind === 'cancelled').note, /Rain/);
+  await cancel(id, false);
+  assert.deepEqual(await off(mia), []);
+  const past = await event('Last week', '-7 days');
+  await db.query(`update ev_events set cancelled_at = now() where id = $1`, [past]);
+  assert.deepEqual(await off(mia), [], 'nothing to say about one that already happened');
+  await rejects(as(mia, () => db.query(`insert into os_notices (user_id, kind, ref_id) values ($1, 'eval_shared', $2)`, [mia, id])), /permission denied/);
+});
+
 await test('Waiting on you: approvals, for people who can decide them, not the one who asked', async () => {
   const it = await one(`select id, key, title from pm_items where title = 'Stuck'`);
   const tr = await one(`select id from pm_transitions where project_id = $1 limit 1`, [open.id]);
