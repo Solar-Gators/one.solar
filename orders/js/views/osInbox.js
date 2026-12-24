@@ -1,7 +1,7 @@
 /**
  * one.solar Inbox (inbox/, the bell), for every app, with the selected one beside the list, Linear-style. Two tabs (101):
  * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these) and "Updates"
- * (my_updates: Workbench notices and @mentions, kept after you read them). Opening one goes to its page in its own app.
+ * (my_updates: Workbench notices, @mentions, evals you can now read and cancelled events, kept after you read them). Opening one goes to its page in its own app.
  * What you're told about is chosen in My account.
  */
 import { api } from '../api.js';
@@ -11,7 +11,7 @@ import { safeHref } from '../../../shared/app-switcher.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 
 const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People' };
-const KIND_ACTION = { join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment' };
+const KIND_ACTION = { join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events' };
 
 let filter = 'all';
 let picked = 0;
@@ -58,14 +58,14 @@ export async function renderOsInbox(el, { params }) {
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
-              : updates ? 'No updates yet. They show here when something you own or watch changes, and when someone mentions you.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
+              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, and when an event is cancelled.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
           <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
           <h2>${esc(sel.title)}</h2>
-          <p>${esc(sel.note || '')}</p>
+          ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : `<p>${esc(sel.note || '')}</p>`}
           ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
-          <div class="form-actions"><a class="btn btn-primary" data-open-sel href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind] || (sel.app === 'projects' ? 'Open in Workbench' : 'Open'))}</a>${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
+          <div class="form-actions"><a class="btn btn-primary" data-open-sel href="${esc(appUrl(safeHref(sel.href)))}">${esc((sel.list && sel.kind === 'assigned' && 'Open My work') || KIND_ACTION[sel.kind] || (sel.app === 'projects' ? 'Open in Workbench' : 'Open'))}</a>${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
           <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;

@@ -2464,16 +2464,21 @@ const formHasBind = (trackId, b) => db.versions.some(v => (v.trackId === trackId
 
 function inboxHTML(){
   if (!inbox.length) return "";
-  const waiting = inbox.filter(r => !r.ce_eval_id || r.ce_status === "draft").length, several = new Set(inbox.map(r => r.type_id)).size > 1;
+  // Shared ones are done (or finished, where the type never shares): their eval is in the list below, with the self-eval on it.
+  const isDone = r => { const e = evals.find(x => x.id === r.ce_eval_id);
+    return r.ce_status === "shared" || (r.ce_status === "final" && !!e && S(e).visibility.eval.subject !== "shared" && !(S(e).meeting && !r.meeting_at)); };
+  const open = inbox.filter(r => !isDone(r)), done = inbox.length - open.length;
+  if (!open.length) return "";
+  const waiting = open.filter(r => !r.ce_eval_id || r.ce_status === "draft").length, several = new Set(open.map(r => r.type_id)).size > 1;
   return `<section class="inbox"><h3>Self-evals sent to you${waiting ? ` · ${waiting} waiting for your eval` : ""}</h3>
     <div class="table-wrap tablewrap"><table class="table list"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th><th>Details</th><th>Submitted</th><th>Your eval</th><th>Meeting</th><th></th></tr></thead><tbody>
-    ${inbox.map(r => `<tr>
+    ${open.map(r => `<tr>
       <td><b>${esc(r.member_name || "Unnamed")}</b></td>${several ? `<td>${esc(r.type_name)}</td>` : ""}<td>${esc(r.semester)}</td>
       <td>${esc([r.division, r.subsystem].filter(Boolean).join(" · "))}</td><td>${fmtDate(r.submitted_at)}</td>
       <td>${r.ce_eval_id ? statusBadge(r.ce_status) : '<span class="st draft">Not started</span>'}</td>
       <td>${r.meeting_at ? esc(fmtWhen(r.meeting_at)) : '<span class="savest">—</span>'}</td>
       <td>${r.ce_eval_id ? `<a class="btn" href="#/evals/${esc(r.ce_eval_id)}">Open your eval</a>` : `<button class="btn btn-primary" data-act="evStart" data-id="${esc(r.self_id)}">Start your eval</button>`}</td></tr>`).join("")}
-    </tbody></table></div></section>`;
+    </tbody></table></div>${done ? `<p class="savest">${done} more ${done === 1 ? "is" : "are"} done: see the list below.</p>` : ""}</section>`;
 }
 
 function renderList(){
