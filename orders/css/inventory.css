@@ -101,7 +101,7 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .inv-label-sheet { display: flex; flex-wrap: wrap; gap: 8px; }
 .inv-label { margin: 0; display: flex; gap: 8px; align-items: center; border: 1px dashed var(--border); border-radius: 6px; padding: 6px; background: #fff; color: #000; break-inside: avoid; page-break-inside: avoid; }
 .inv-label svg { flex: none; }
-.inv-label figcaption { display: flex; flex-direction: column; min-width: 0; font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+.inv-label figcaption { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 .inv-label figcaption strong { font-size: 12px; }
 .inv-label-small { width: 2.4in; }
 .inv-label-small svg { width: 0.9in; height: 0.9in; }
@@ -130,7 +130,6 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 
 
 /* What we have: the main page. Big targets (48px), readable from an arm's length, one row per thing. */
-.shelf-orders { border-left: 4px solid var(--orange); }
 .shelf-orders ul, .shelf { list-style: none; margin: 0; padding: 0; }
 .shelf-orders li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border-soft); }
 .shelf-orders li:first-child { border-top: 0; }

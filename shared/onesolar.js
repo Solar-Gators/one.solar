@@ -97,7 +97,7 @@ export function applyAccent(accent) {
     root.setProperty('--orange-dark', darker);
     root.setProperty('--orange-strong', darker);   // behind white text (buttons)
     root.setProperty('--orange-strong-hover', accent);
-    root.setProperty('--focus', `${accent}55`);
+    root.setProperty('--focus', `${accent}55`);   // (the keyboard outline, --focus-ring, stays the standard one: any accent might be too pale)
     root.setProperty('--uf-orange', accent);
   } else {
     ['--orange', '--orange-dark', '--orange-strong', '--orange-strong-hover', '--focus', '--uf-orange'].forEach((v) => root.removeProperty(v));

@@ -253,7 +253,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     const cash = secured.filter((c) => !isInKind(c.kind));
     const sum = (list) => list.reduce((total, c) => total + (Number(c.amount) || 0), 0);
     const n = (label, value, hint) => `<span title="${esc(hint)}">${esc(label)} <strong>${value}</strong></span>`;
-    const by = (count, words, hint) => `<span title="${esc(hint)}">${count} ${words}</span>`;
+    const by = (count, words, hint) => `<span title="${esc(hint)}">${count} ${count === 1 ? words.replace(/^targets$/, 'target') : words}</span>`;
     return { money: [n('Raised', fmtMoney(sum(cash.filter(isIn))), 'Money received this season. Finances counts the same.'),
       n('Committed', fmtMoney(sum(cash.filter((c) => !isIn(c)))), 'Money promised, not received yet'),
       gifts.length ? n('Donated parts', fmtMoney(sum(gifts)), 'What in-kind gifts and discounts are worth (received or promised). Not money, so not in Raised.') : ''].filter(Boolean).join(' · '),

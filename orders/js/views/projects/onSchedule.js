@@ -1,0 +1,31 @@
+/** Dashboards → "On schedule?": the page. How each answer is worked out is in projects/onSchedule.js. */
+import { esc, fmtDate, plainText } from '../../ui.js';
+import { HEALTH } from './updates.js';
+import { itemHref, projectHref } from './kit.js';
+import { onSchedule, ANSWER } from '../../projects/onSchedule.js';
+
+/** The answers for these Spaces, with updates in this site's words. */
+export const judgeSpaces = (rows, today) => onSchedule(rows, today, Object.fromEntries(Object.entries(HEALTH).map(([k, v]) => [k, v[0]])));
+
+const chip = (k) => `<span class="chip-tone tone-${ANSWER[k][1]}">● ${ANSWER[k][0]}</span>`;
+
+export function scheduleHtml(b, { answer, late, rows }) {
+  if (!rows.length) return '<section class="card"><p class="muted">No spaces in scope.</p></section>';
+  const n = (k) => rows.filter((r) => r.answer === k).length;
+  const say = {
+    behind: `No. ${late.length} milestone${late.length === 1 ? ' is' : 's are'} past ${late.length === 1 ? 'its' : 'their'} date, in ${n('behind')} space${n('behind') === 1 ? '' : 's'}.`,
+    risk: `So far, but ${n('risk')} space${n('risk') === 1 ? ' is' : 's are'} at risk.`,
+    ok: 'Yes. No milestone is late.',
+    none: 'Can\'t say yet: no space has a milestone with a date.',
+  }[answer];
+  return `<section class="card pm-sched"><h2>Is it on schedule?</h2><p class="pm-sched-say">${chip(answer)} <strong>${esc(say)}</strong></p>
+      <div class="table-wrap"><table class="table stack-mobile"><thead><tr><th>Space</th><th>Answer</th><th>Why</th><th>Next milestone</th><th>Latest update</th></tr></thead><tbody>${rows.map((r) => `<tr>
+        <td class="cell-primary" data-label="Space"><a href="${projectHref(r.space.key)}"><strong>${esc(r.space.name)}</strong></a></td>
+        <td data-label="Answer">${chip(r.answer)}</td><td data-label="Why">${esc(r.why)}</td>
+        <td data-label="Next milestone">${r.next ? `<span><a href="${itemHref(r.next.key)}">${esc(r.next.title)}</a> <span class="muted small">${esc(fmtDate(r.next.due_date))}</span></span>` : '<span class="muted">None ahead</span>'}</td>
+        <td data-label="Latest update">${r.update ? `<span>${esc(HEALTH[r.update.health][0])} <span class="muted small">${esc(fmtDate(r.update.created_at))} · ${esc(plainText(r.update.body).slice(0, 90))}</span></span>` : '<span class="muted">None posted</span>'}</td></tr>`).join('')}</tbody></table></div></section>
+    ${late.length ? `<section class="card"><h2>Milestones past their date <span class="muted">${late.length}</span></h2><ul class="pm-mini">${late.map((x) => `<li><a href="${itemHref(x.m.key)}">${esc(x.m.title)}</a>
+      <span class="muted small">${esc(x.space.name)} · was due ${esc(fmtDate(x.m.due_date))}</span> <span class="is-late">${x.days} day${x.days === 1 ? '' : 's'} late</span></li>`).join('')}</ul>
+      <p class="hint">Reached one already? Move it to done. Is the date wrong? Change it on the item.</p></section>` : ''}
+    <p class="hint">Behind: a milestone's date has passed. At risk: the next one is within three weeks and something in that space is overdue or blocked, or its last update says so. Only spaces you can see are counted.</p>`;
+}

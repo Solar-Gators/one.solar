@@ -82,7 +82,7 @@ export async function renderBoard(el, scope) {
         ${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}
         ${Number(i.children) ? `<span class="chip" title="Items under it that are done">☑ ${i.children_done}/${i.children}</span>` : ''}${extra}
         ${parent ? `<button type="button" class="chip pm-parent-chip" data-parent-filter="${esc(parent.id)}" title="${esc(`Under ${parent.key} ${parent.title}. Click to see only the items under it.`)}">${esc(parent.title)}</button>` : ''}`;
-    return `<article class="kcard pm-card tone-edge-${esc(c?.typeById.get(i.type_id)?.color || 'gray')}${dim ? ' is-dim' : ''}" data-card="${esc(i.id)}" ${drag ? 'draggable="true"' : ''} tabindex="-1">
+    return `<article class="kcard pm-card${dim ? ' is-dim' : ''}" data-card="${esc(i.id)}" ${drag ? 'draggable="true"' : ''} tabindex="-1">
       <div class="kcard-head"><a class="kcard-name" href="${itemHref(i.key)}">${esc(i.title)}</a>
         <button type="button" class="btn btn-sm btn-ghost pm-card-menu" data-card-menu="${esc(i.id)}" aria-label="More for ${esc(i.key)}">⋯</button></div>
       ${facts.trim() ? `<div class="kcard-tags">${facts}</div>` : ''}

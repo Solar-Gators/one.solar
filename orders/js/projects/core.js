@@ -151,6 +151,9 @@ export function progressOf(rows) {
   };
 }
 
+/** A kind's symbol. A tick reads as "done", so a kind set up with one (Task, in the templates) shows a square instead. */
+export const kindIcon = (t) => (/^[✓✔☑✅]\uFE0F?$/u.test(t.icon || '') ? '■' : t.icon || t.name[0]);
+
 /** Does a project need someone to step in? → the reasons (empty: it's fine). */
 export function attention(p) {
   const why = [];

@@ -8,6 +8,7 @@
  * as zero. Attendance is only worked out for yourself and for people who see every event (events.attendance, Admin),
  * because anyone else would only count the events they host.
  */
+import { handOver, mayHandOver } from './handOver.js';
 import { supabase } from '../supabase.js';
 import { auth } from '../auth.js';
 import { esc, fmtDate, fmtMoney, initials, statusBadge, round2, STATUS } from '../ui.js';
@@ -225,7 +226,7 @@ function tabBody(tab, p) {
   if (tab === 'work') {
     if (!p.work) return cant;
     if (!p.work.length) return none('No open Workbench items.');
-    return `<div class="os-plist">${p.work.map((w) => `<a class="os-prow" href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(w.key)}`))}">
+    return `${p.mayHandOver ? '<p><button type="button" class="btn btn-sm" data-hand-over>Hand over this work…</button></p>' : ''}<div class="os-plist">${p.work.map((w) => `<a class="os-prow" href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(w.key)}`))}">
         <span class="os-rel-dot${WORK_TONE[w.category] ? ` tone-${WORK_TONE[w.category]}` : ''}" aria-hidden="true"></span>
         <span class="os-prow-code">${esc(w.key)}</span>
         <span class="os-prow-title">${esc(w.title)}</span>
@@ -273,7 +274,7 @@ function tabBody(tab, p) {
   return '';
 }
 
-export async function renderPerson(el, { params, config }) {
+export async function renderPerson(el, { params, config, rerender }) {
   const id = params.id;
   if (!UUID.test(id || '')) {
     el.innerHTML = '<div class="empty">No such person.</div>';
@@ -285,6 +286,7 @@ export async function renderPerson(el, { params, config }) {
     return;
   }
   const name = p.profile.full_name || p.profile.email;
+  p.mayHandOver = !!p.work?.length && await mayHandOver(p.work.map((w) => w.project_id));
   const counts = { work: p.work?.length, requests: p.requests?.length, events: p.attended?.length, inventory: p.used?.length };
   const tabs = TABS.filter(([k]) => (k === 'evals' ? p.evals : true));
   let tab = tabs.some(([k]) => k === params.query.get('tab')) ? params.query.get('tab') : 'work';
@@ -316,6 +318,9 @@ export async function renderPerson(el, { params, config }) {
       <section id="ptab-panel" role="tabpanel" aria-labelledby="ptab-${tab}" class="os-ptab-panel">${tabBody(tab, p)}</section>
     </div>`;
 
+  el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-hand-over]') && await handOver(id, name)) rerender();
+  });
   const bar = el.querySelector('.os-ptabs');
   const show = (k, focus) => {
     tab = k;

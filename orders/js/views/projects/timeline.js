@@ -32,7 +32,7 @@
 import { esc, fmtDate, askText, softReads } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '../../projects/schedule.js';
-import { DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
+import { kindIcon, DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
 import { auth } from '../../auth.js';
 import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem } from './kit.js';
 import { bindInline, saveField } from './inline.js';
@@ -1118,7 +1118,7 @@ export async function renderTimeline(el, scope) {
     return formDialog({
       title: parent ? `Add under ${esc(parent.key)}` : `Add to ${esc(b.projectById.get(pid)?.name || 'the space')}`, submit: 'Add',
       body: `${parent ? `<p class="muted">${esc(parent.title)}</p>` : ''}<div class="form-grid">
-          <div class="field"><label for="ga-kind">Kind</label><select id="ga-kind" name="kind">${kinds.map((t) => `<option value="${esc(t.id)}">${esc(`${t.icon ? `${t.icon} ` : ''}${t.name}`)}</option>`).join('')}</select></div>
+          <div class="field"><label for="ga-kind">Kind</label><select id="ga-kind" name="kind">${kinds.map((t) => `<option value="${esc(t.id)}">${esc(`${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`)}</option>`).join('')}</select></div>
           <div class="field span-3"><label for="ga-title">Title</label><input id="ga-title" name="title" type="text" maxlength="200" required></div>
           <div class="field span-2"><label for="ga-start">Start</label><input id="ga-start" name="start" type="date" value="${esc(start)}"></div>
           <div class="field span-2"><label for="ga-due">Due</label><input id="ga-due" name="due" type="date" value="${esc(due)}"></div></div>

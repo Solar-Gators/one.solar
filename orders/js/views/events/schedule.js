@@ -201,7 +201,7 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
         const rule = read();
         const skip = f.elements.skip_breaks?.checked ? breakDays(keyBreaks) : (series?.skip_dates || []);
         const n = rule.from && (freq === 'once' || rule.until) ? ruleShiftCount(rule, skip) : 0;
-        f.querySelector('[data-preview]').textContent = n ? `${ruleText(rule)}: ${n} shift${n === 1 ? '' : 's'}${n > 200 ? ' (too many: at most 200)' : ''}.` : 'Pick the days.';
+        f.querySelector('[data-preview]').textContent = n ? `${ruleText(rule)}: ${n} shift${n === 1 ? '' : 's'}${n > 200 ? ' (too many: at most 200)' : ''}.` : freq !== 'once' && rule.from && !rule.until ? 'Say until which date they repeat.' : 'Pick the days.';
       };
       f.querySelectorAll('[data-freq]').forEach((x) => x.addEventListener('click', () => {
         freq = x.dataset.freq;
