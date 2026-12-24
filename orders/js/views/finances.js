@@ -26,6 +26,7 @@ import { seasonYears, seasonGone, moneyDue, monthsOf, monthIn } from '../finance
 import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { drawOverview, useBar, whole, monthName } from './financeOverview.js';
+import { drawPie } from './financePie.js';
 import { drawCashFlow } from './financeCashFlow.js';
 import { drawFunding } from './financeFunding.js';
 import { renderSheets } from './financeSheets.js';
@@ -48,6 +49,14 @@ const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['status'
 // when: a month ("2026-10") or "none" (no date). status: a step, or "@spent" / "@waiting" for every step that counts as bought / approved.
 const view = { tab: readTab(), season: '', q: '', status: '', category: '', receipt: '', when: '', sort: 'newest' };
 const NO_CATEGORY = '(no category)';
+const BUDGET_AS = 'onesolar.finances.budgetAs';   // the Budget tab as a table or a pie chart
+const readBudgetAs = () => {
+  try {
+    return localStorage.getItem(BUDGET_AS);
+  } catch {
+    return 'table';
+  }
+};
 
 const todayLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const money = (n) => (n === null || n === undefined || n === '' ? '' : fmtMoney(Number(n)));
@@ -187,13 +196,16 @@ export async function renderFinances(el, ctx) {
   };
   /** The purchases behind a number: only these filters, everything else off. */
   const openPurchases = (filters) => {
+    const from = view.tab;
     Object.assign(view, { q: '', status: '', category: '', receipt: '', when: '', open: '', remembered: true }, filters);
+    view.from = from;
     return openTab('purchases');
   };
   el.querySelector('.fin-tabs').addEventListener('click', (e) => {
     const a = e.target.closest('[data-tab]');
     if (!a) return;
     e.preventDefault();
+    view.from = '';
     openTab(a.dataset.tab);
   });
   el.querySelector('#fin-season')?.addEventListener('change', (e) => {
@@ -414,7 +426,10 @@ function drawPurchases(box, s) {
   const all = (set) => lines.filter((l) => set.has(l.status)).length;
   const stepOptions = `${option('', 'Any step')}${option('@waiting', `Approved, not ordered (${all(COMMITTED)})`)}${option('@spent', `Bought (${all(SPENT)})`)}<optgroup label="One step">${
     STEPS.filter((x) => !x.hidden || counts[x.key]).map((x) => option(x.key, `${x.label} (${counts[x.key]})`, x.hint)).join('')}</optgroup>`;
+  // came here from a chart: the way back to it
+  const fromTab = TABS.find(([k]) => k === view.from && k !== 'purchases');
   box.innerHTML = `
+    ${fromTab ? `<p class="fin-back"><button type="button" class="link-btn" data-back>← Back to ${esc(fromTab[1])}</button></p>` : ''}
     ${listBar({ q: view.q, placeholder: 'Search description, order #, notes…', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
       extra: `<select id="ledger-step" class="list-bar-select" aria-label="Step">${stepOptions}</select><select id="ledger-sort" class="list-bar-select" aria-label="Sort">${SORTS.map(([k, l]) => `<option value="${k}" ${k === view.sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`,
     })}
@@ -507,6 +522,11 @@ function drawPurchases(box, s) {
     const btn = e.target.closest('button');
     if (!btn) return void (e.target.closest('#ledger-body') && !e.target.closest('a, input, select') && lineOf(e.target) && openLine(lineOf(e.target), true));
     if (btn.hasAttribute('data-panel-close')) return openLine(null);
+    if (btn.hasAttribute('data-back')) {
+      const tab = view.from;
+      Object.assign(view, { q: '', status: '', category: '', receipt: '', when: '', from: '' });
+      return s.openTab(tab);
+    }
     const l = lineOf(btn);
     if (!l) return;
     if (btn.hasAttribute('data-open')) return openLine(l, true);
@@ -618,6 +638,20 @@ function rowMenu(btn, entries) {
 }
 
 function drawBudget(box, s) {
+  const pie = readBudgetAs() === 'pie';
+  const as = `<div class="segmented budget-as" role="group" aria-label="Show the budget as">${[['table', 'Table'], ['pie', 'Pie chart']].map(([k, l]) => `<button type="button" data-budget-as="${k}" aria-pressed="${(k === 'pie') === pie}">${l}</button>`).join('')}</div><div></div>`;
+  const outer = box;
+  outer.innerHTML = as;
+  outer.firstElementChild.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-budget-as]');
+    if (!b) return;
+    try { localStorage.setItem(BUDGET_AS, b.dataset.budgetAs); } catch { /* private window: it just isn't remembered */ }
+    outer.replaceChildren();
+    drawBudget(outer, s);
+    outer.querySelector(`[data-budget-as="${b.dataset.budgetAs}"]`).focus();
+  });
+  box = outer.lastElementChild;
+  if (pie) return drawPie(box, s);
   const { table, canBudget, config, budgets, reloadConfig, rerender, showError } = s;
   const fields = budgetFields(config);
   // Reordering and renaming / combining need migration 021; notes per category 025; categories inside categories 058.
@@ -718,7 +752,7 @@ function drawBudget(box, s) {
         ${table.rows.some((r) => r.children) ? `<span class="budget-fold-all"><button type="button" class="link-btn" data-fold="all">Fold all</button> · <button type="button" class="link-btn" data-fold="none">Unfold all</button></span>` : ''}
       </div>` : ''}
     <div class="ledger-split budget-split"><div class="table-wrap">
-      <table class="table stack-mobile budget-ledger">
+      <table class="table stack-mobile budget-ledger${table.rows.some((r) => r.depth) ? ' has-subs' : ''}">
         <thead><tr><th>Category</th><th>Used</th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Left</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>${body.join('') || `<tr><td colspan="${cols}" class="muted sheet-empty">No budgets yet.${canBudget ? ' "+ Add a category" starts one.' : ''}</td></tr>`}</tbody>
         <tfoot><tr><td><strong>Total</strong></td><td class="budget-bar-cell" data-label="Used">${bar(table.total)}</td><td class="num" data-label="Budget"><strong>${fmtMoney(table.total.budget)}</strong></td>
