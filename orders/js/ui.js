@@ -453,6 +453,32 @@ export function bindRowLinks(el) {
   });
 }
 
+/**
+ * For what a page can open without, but mustn't stay quiet about: "it didn't load" must never look like "there is
+ * nothing here". Wrap each such read, saying what it is, and put note() near the top of the page:
+ *
+ *   const load = softReads();
+ *   const swaps = await load(ev.swaps(), [], 'shift swaps');
+ *   el.innerHTML = `${load.note()}…`;
+ *
+ * Don't use it for money, for finding duplicates, or for text that gets saved back: let those fail.
+ */
+export function softReads() {
+  const missed = [];
+  const load = (promise, fallback, what) => Promise.resolve(promise).catch((err) => {
+    console.error(`Couldn't load ${what}`, err);
+    if (!missed.includes(what)) missed.push(what);
+    return fallback;
+  });
+  load.missed = missed;
+  load.note = (then = '') => {
+    if (!missed.length) return '';
+    const list = missed.length === 1 ? missed[0] : `${missed.slice(0, -1).join(', ')} and ${missed.at(-1)}`;
+    return `<div class="alert alert-warning small" role="alert" data-missed>Couldn't load ${esc(list)}. ${then ? `${esc(then)} ` : ''}Reload the page to try again.</div>`;
+  };
+  return load;
+}
+
 export function errorBox(err) {
   err = err instanceof Error || err?.message ? err : new Error(String(err));
   const details = err.details?.length ? `<ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : '';

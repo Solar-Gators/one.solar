@@ -4,7 +4,7 @@
  *   { b, project, cfg, cfgOf(item), statuses, types, fields, projectIds, rerender, params, base }
  * so one view works for one project or for all of them.
  */
-import { esc, fmtDate, fmtDateTime, takeFlash, fmtMoney, askText } from '../../ui.js';
+import { esc, fmtDate, fmtDateTime, takeFlash, fmtMoney, askText, softReads } from '../../ui.js';
 import { todayISO } from '../../projects/schedule.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
@@ -102,15 +102,16 @@ export async function renderAcross(el, ctx) {
 
 /** A project's front page: how it's doing (three ways, each explained), what's coming, who's in it, what just happened. */
 async function summary(el, { b, project, cfg, rerender, only }) {
+  const load = softReads();
   const [rollup, upcoming, events, docs, alumniCard, spend, late, whole] = await Promise.all([
     pm.rollup(), pm.search({ project: project.id, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, { any: [{ f: 'milestone' }, { f: 'due', op: 'within', v: 14 }, { f: 'overdue' }] }] }, sort: 'due', limit: 12 }),
-    pm.events({ projectIds: [project.id], limit: 15 }), pm.resources(project.id).catch(() => []),
+    pm.events({ projectIds: [project.id], limit: 15 }), load(pm.resources(project.id), [], 'the links'),
     project.archived_at ? '' : alumniShareCard({ projectId: project.id, mayEdit: can(b, project.id, 'edit'), what: 'this space', heading: 'h2', compact: true }),
-    pm.projectSpend(project.id).catch(() => null),   // 060
-    pm.orderWarnings(project.id).catch(() => []),   // 061
-    project.subsystem_id ? pm.subsystemSpend(project.id).catch(() => null) : null,   // 097
+    load(pm.projectSpend(project.id), null, 'what it spent'),   // 060
+    load(pm.orderWarnings(project.id), [], 'late orders'),   // 061
+    project.subsystem_id ? load(pm.subsystemSpend(project.id), null, "the subsystem's orders") : null,   // 097
   ]);
-  const [week, tops, updates, now] = await Promise.all([weekNumbers(project, only), topProgress(project, cfg), pm.spaceUpdates(project.id).catch(() => []),
+  const [week, tops, updates, now] = await Promise.all([weekNumbers(project, only), load(topProgress(project, cfg), '', 'progress by top-level item'), load(pm.spaceUpdates(project.id), [], 'its updates'),
     showCounts(['open', 'overdue', 'blocked', 'noowner'], { project: project.id, cars: only }).catch(() => null)]);
   const keyOf = new Map((await pm.itemsByIds([...new Set(events.map((e) => e.item_id).filter(Boolean))])).map((i) => [i.id, i.key]));
   const groups = rollup.groups.filter((g) => g.project_id === project.id);
@@ -126,7 +127,7 @@ async function summary(el, { b, project, cfg, rerender, only }) {
   // 101: each number opens the List it counts (for the car chosen at the top, like the List)
   const num = (n, label, show, late) => `<a href="${projectHref(project.key, 'list')}?show=${show}" class="${late && n ? 'is-late' : ''}"><strong>${n}</strong> ${label}</a>`;
   const roleName = (m) => cfg.roles.find((r) => r.id === m.role_id)?.name || '';
-  el.innerHTML = `<div class="pm-summary">
+  el.innerHTML = `${load.note()}<div class="pm-summary">
     ${updateCard(b, project, updates)}
     <div class="pm-tiles pm-wide" role="list">${tile(week.finished, 'finished', 'in the last 7 days', 'finished')}${tile(week.changed, 'changed', 'in the last 7 days', 'changed')}${tile(week.created, 'added', 'in the last 7 days', 'added')}${tile(week.due.total, 'due soon', 'in the next 7 days', 'due')}</div>
     <section class="card"><h2>How it's going ${infoTip('Three ways of measuring the same space. They rarely agree: finishing many small items moves the first, finishing the big ones moves the second, and only reaching milestones moves the third. By items: items finished ÷ all items. By effort: estimated hours finished ÷ all estimated hours. By milestones: milestones reached ÷ all milestones. Point at a number to see its figures.')}</h2>
@@ -220,7 +221,7 @@ async function weekNumbers(project, cars) {
   const n = (filter) => pm.search({ project: project.id, cars, filter, limit: 1 }).then((r) => r.total, () => null);
   const [finished, changed, created, due] = await Promise.all([
     n({ f: 'completed', op: 'last', v: 7 }), n({ f: 'updated', op: 'last', v: 7 }), n({ f: 'created', op: 'last', v: 7 }),
-    pm.search({ project: project.id, cars, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, { f: 'due', op: 'within', v: 7 }] }, sort: 'due', limit: 8 }).catch(() => ({ items: [], total: 0 })),
+    pm.search({ project: project.id, cars, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, { f: 'due', op: 'within', v: 7 }] }, sort: 'due', limit: 8 }).catch(() => ({ items: [], total: null })),   // null shows as —
   ]);
   return { finished, changed, created, due };
 }
@@ -229,9 +230,9 @@ async function weekNumbers(project, cars) {
 async function topProgress(project, cfg) {
   const top = cfg.types.filter((t) => t.level === 0 && !t.archived_at);
   if (!top.length) return '';
-  const parents = (await pm.search({ project: project.id, filter: { f: 'type', op: 'in', v: top.map((t) => t.id) }, sort: 'rank', limit: 30 }).catch(() => ({ items: [] }))).items;
+  const parents = (await pm.search({ project: project.id, filter: { f: 'type', op: 'in', v: top.map((t) => t.id) }, sort: 'rank', limit: 30 })).items;
   if (!parents.length) return '';
-  const kids = (await pm.search({ project: project.id, filter: { f: 'parent', op: 'in', v: parents.map((p) => p.id) }, limit: 500 }).catch(() => ({ items: [] }))).items;
+  const kids = (await pm.search({ project: project.id, filter: { f: 'parent', op: 'in', v: parents.map((p) => p.id) }, limit: 500 })).items;
   const name = top.length === 1 ? top[0].name : 'Top-level item';
   const rows = parents.map((p) => {
     const under = kids.filter((k) => k.parent_id === p.id);

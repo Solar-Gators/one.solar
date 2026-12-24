@@ -4,7 +4,7 @@
  * day (or with "Change date" in the agenda); that is an ordinary edit, checked like any other. Open items with no
  * due date yet are listed beside the month and week (V6), to drag onto a day or give a date with "Pick a date".
  */
-import { esc, fmtDate } from '../../ui.js';
+import { esc, fmtDate, softReads } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { occurrences, toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar } from './kit.js';
@@ -35,13 +35,14 @@ export async function renderCalendar(el, scope) {
   const user = filterOf(st.f);
   const inRange = (f) => ({ all: [{ f, op: 'gte', v: fromISO }, { f, op: 'lte', v: toISO_ }] });
   const side = st.mode !== 'agenda';   // V6: open items with no due date, beside the month and week
+  const load = softReads();
   const [{ items }, events, keyDates, undated] = await Promise.all([
     pm.searchAll({ project: project?.id, cars: scope.only, q: st.f.q, sort: 'due',
       filter: { all: [...(user ? [user] : []), { any: [inRange('due'), inRange('start'), ...(st.work ? [{ all: [{ f: 'start', op: 'lte', v: toISO_ }, { f: 'due', op: 'gte', v: fromISO }] }] : [])] }] } }, 2000),
     pm.calendarEvents(scope.projectIds),
-    pm.keyDates().catch(() => []),   // 061: the team's dates
-    side ? pm.searchAll({ project: project?.id, cars: scope.only, q: st.f.q,   // in backlog order
-      filter: { all: [...(user ? [user] : []), { f: 'due', op: 'empty' }, { f: 'category', op: 'ne', v: 'done' }] } }, 500).then((r) => r.items).catch(() => []) : [],
+    load(pm.keyDates(), [], "the team's dates"),   // 061: the team's dates
+    side ? load(pm.searchAll({ project: project?.id, cars: scope.only, q: st.f.q,   // in backlog order
+      filter: { all: [...(user ? [user] : []), { f: 'due', op: 'empty' }, { f: 'category', op: 'ne', v: 'done' }] } }, 500).then((r) => r.items), [], 'items with no due date') : [],
   ]);
   const byId = new Map([...items, ...undated].map((i) => [i.id, i]));
   const isMs = (i) => !!scope.cfgOf(i)?.typeById.get(i.type_id)?.is_milestone;
@@ -111,7 +112,7 @@ export async function renderCalendar(el, scope) {
     : `${fmtDate(fromISO)} – ${fmtDate(toISO_)}`;
   const planIn = scope.projectIds.filter((id) => can(b, id, 'plan'));
 
-  el.innerHTML = `<div class="pm-toolbar"><div class="card-actions">
+  el.innerHTML = `${load.note()}<div class="pm-toolbar"><div class="card-actions">
         <button type="button" class="btn btn-sm" data-step="-1" aria-label="Earlier">←</button><button type="button" class="btn btn-sm" data-step="0">Today</button><button type="button" class="btn btn-sm" data-step="1" aria-label="Later">→</button>
         <strong class="pm-cal-title">${esc(title)}</strong></div>
       <div class="card-actions"><span role="tablist" class="pm-seg">${[['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']].map(([k, l]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${st.mode === k}">${l}</button>`).join('')}</span>

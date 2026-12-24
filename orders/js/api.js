@@ -80,6 +80,17 @@ function toError(e) {
   return err;
 }
 
+/**
+ * The data, or `before` when the table, column or function isn't in this database yet (its migration hasn't run).
+ * Any other failure is an error: a page must not take "it didn't load" for "there is nothing".
+ */
+const NOT_THERE = new Set(['PGRST202', 'PGRST204', 'PGRST205', '42883', '42703', '42P01']);
+function unwrapOr(before, { data, error }) {
+  if (!error) return data;
+  if (NOT_THERE.has(error.code)) return before;
+  throw toError(error);
+}
+
 function unwrap({ data, error }) {
   if (error) throw toError(error);
   return data;
@@ -191,8 +202,7 @@ export const api = {
 
   /** Seasons that have requests, newest first. */
   async listSeasons() {
-    const { data, error } = await allPages(() => supabase.from('requests').select('season').order('id'));
-    if (error) return []; // before migration 006 there is no season column
+    const data = unwrapOr([], await allPages(() => supabase.from('requests').select('season').order('id'))); // [] before 006
     return [...new Set(data.map((r) => r.season).filter(Boolean))].sort().reverse();
   },
 
@@ -225,7 +235,7 @@ export const api = {
     const res = await selectRequests((select) =>
       supabase.from('requests').select(select).eq('created_by', userId).in('status', ['Changes Requested', 'Draft']).order('updated_at', { ascending: false })
     );
-    return res.error ? [] : res.data.map(hydrate);
+    return unwrap(res).map(hydrate);
   },
 
   /** Your latest requests, any status or season (the Home page). */
@@ -233,7 +243,7 @@ export const api = {
     const res = await selectRequests((select) =>
       supabase.from('requests').select(select).eq('created_by', userId).order('created_at', { ascending: false }).limit(limit)
     );
-    return res.error ? [] : attachSteps(res.data.map(hydrate));
+    return attachSteps(unwrap(res).map(hydrate));
   },
 
   /** How many of your requests were sent back for changes (for the Requests tab badge). */
@@ -249,13 +259,11 @@ export const api = {
 
   /** 097: an earlier season's budgets as they were ({ amounts, parents, order }), or null if none were kept. */
   async seasonBudgets(season) {
-    const { data, error } = await supabase.from('season_budgets').select('budgets').eq('season', season).maybeSingle();
-    return error ? null : data?.budgets || null;
+    return unwrapOr(null, await supabase.from('season_budgets').select('budgets').eq('season', season).maybeSingle())?.budgets || null;
   },
   /** 097: the latest season before this one with budgets kept: { season, budgets } or null. */
   async lastSeasonBudgets(before) {
-    const { data, error } = await supabase.from('season_budgets').select('season, budgets').lt('season', before).order('season', { ascending: false }).limit(1);
-    return error ? null : data?.[0] || null;
+    return unwrapOr(null, await supabase.from('season_budgets').select('season, budgets').lt('season', before).order('season', { ascending: false }).limit(1))?.[0] || null;
   },
   /** 097: fill in the amounts this season doesn't have yet from an earlier one's. Returns how many. */
   async copySeasonBudgets(from) {
@@ -298,8 +306,7 @@ export const api = {
 
   /** Every ledger row (purchases on their own, and the Treasurer's extras on requests), or null before 018. */
   async listPurchases() {
-    const { data, error } = await supabase.from('finance_purchases').select('*').order('created_at');
-    return error ? null : remember('purchase', data);
+    return remember('purchase', unwrapOr(null, await supabase.from('finance_purchases').select('*').order('created_at')));
   },
   /** Create (id null; pass request_id to add the extras for a request) or update. Returns the id. */
   async savePurchase(id, fields) {
@@ -314,8 +321,7 @@ export const api = {
     unwrap(await supabase.rpc('delete_purchase', { p_id: id }));
   },
   async listFunds(season) {
-    const { data, error } = await supabase.from('finance_funds').select('*').eq('season', season).order('position');
-    return error ? [] : remember('fund', data);
+    return remember('fund', unwrapOr([], await supabase.from('finance_funds').select('*').eq('season', season).order('position')));
   },
   async saveFund(id, fields) {
     const res = await checkedRpc('save_fund_checked', { p_id: id, p_fields: fields, p_expected_updated_at: (id && seen.get(`fund:${id}`)) || null },
@@ -330,8 +336,8 @@ export const api = {
   },
   /** { notes } for a season (empty if nothing saved yet). */
   async getFinanceSeason(season) {
-    const { data } = await supabase.from('finance_seasons').select('*').eq('season', season).maybeSingle();
-    return data || { season, notes: '' };
+    // a failure is an error: empty notes would be saved over the real ones
+    return unwrapOr(null, await supabase.from('finance_seasons').select('*').eq('season', season).maybeSingle()) || { season, notes: '' };
   },
   async saveFinanceSeason(season, fields) {
     unwrap(await supabase.rpc('save_finance_season', { p_season: season, p_fields: fields }));
@@ -342,8 +348,8 @@ export const api = {
   /** Files and links of one sponsor card / request / Finances row, oldest first. Files get a 1-hour link (`href`). */
   async listAttachments(kind, ownerId) {
     const column = { sponsor: 'sponsor_card_id', request: 'request_id', finance: 'finance_row_id', purchase: 'finance_purchase_id', item: 'pm_item_id', part: 'inventory_item_id', event: 'ev_event_id' }[kind];
-    const { data, error } = await supabase.from('attachments').select('*').eq(column, ownerId).order('created_at');
-    if (error) return null; // before migration 017
+    const data = unwrapOr(null, await supabase.from('attachments').select('*').eq(column, ownerId).order('created_at'));
+    if (!data) return null; // before migration 017
     const paths = data.filter((a) => a.path).map((a) => a.path);
     if (paths.length) {
       const signed = await supabase.storage.from('attachments').createSignedUrls(paths, 3600);
@@ -355,8 +361,7 @@ export const api = {
   },
   /** { ownerId: number of files } for every sponsor card / request / Finances row that has some. */
   async attachmentCounts(kind) {
-    const { data, error } = await supabase.rpc('attachment_counts', { p_kind: kind });
-    return error ? {} : data || {};
+    return unwrapOr({}, await supabase.rpc('attachment_counts', { p_kind: kind })) || {};
   },
   async uploadAttachment(kind, ownerId, file, label = '') {
     const safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
@@ -391,8 +396,7 @@ export const api = {
   },
   /** Ids of the requests you watch (for the "Requests I watch" filter). */
   async listMyWatchedRequestIds(userId) {
-    const { data, error } = await supabase.from('request_watchers').select('request_id').eq('user_id', userId);
-    return error ? [] : data.map((w) => w.request_id);
+    return unwrapOr([], await supabase.from('request_watchers').select('request_id').eq('user_id', userId)).map((w) => w.request_id);
   },
   async setRequestWatch(requestId, userId, on) {
     unwrap(await supabase.rpc('set_request_watch', { p_request: requestId, p_user: userId, p_on: on }));
@@ -515,11 +519,10 @@ export const api = {
   /** 047: what was deleted in the last 90 days (of these kinds) and not restored yet. [] before 047. */
   async listDeletedRecords(kinds) {
     const since = new Date(Date.now() - 90 * 864e5).toISOString();
-    const { data, error } = await supabase.from('deleted_records')
+    return unwrapOr([], await supabase.from('deleted_records')
       .select('id, kind, record_id, label, season, deleted_by_name, deleted_at')
       .in('kind', kinds).is('restored_at', null).gte('deleted_at', since)
-      .order('deleted_at', { ascending: false }).limit(100);
-    return error ? [] : data;
+      .order('deleted_at', { ascending: false }).limit(100));
   },
   async restoreDeletedRecord(id) {
     return unwrap(await supabase.rpc('restore_deleted_record', { p_id: id }));
@@ -617,9 +620,8 @@ export const api = {
 
   /** Requests deleted entirely, newest first (Treasurer / admins), or null before 025. */
   async listDeletedRequests() {
-    const { data, error } = await supabase.from('deleted_requests')
-      .select('id, request_number, title, status, total, reason, deleted_by_name, deleted_at').order('deleted_at', { ascending: false }).limit(50);
-    return error ? null : data;
+    return unwrapOr(null, await supabase.from('deleted_requests')
+      .select('id, request_number, title, status, total, reason, deleted_by_name, deleted_at').order('deleted_at', { ascending: false }).limit(50));
   },
 
   /** Mark items arrived (or not). Returns how many haven't arrived yet (025). */
@@ -629,8 +631,7 @@ export const api = {
 
   /** A request's line on the Treasurer's ledger (step, M/E, notes), or null (finance viewers only). */
   async getRequestPurchase(requestId) {
-    const { data, error } = await supabase.from('finance_purchases').select('*').eq('request_id', requestId).maybeSingle();
-    return error ? null : remember('purchase', data);
+    return remember('purchase', unwrapOr(null, await supabase.from('finance_purchases').select('*').eq('request_id', requestId).maybeSingle()));
   },
 
   async markReceived(id, { received_date, received_notes }) {
@@ -784,8 +785,7 @@ export const api = {
 
   /** Errors and problem reports, most recent first (Admins; [] before 046), each with `who`. */
   async listClientErrors() {
-    const { data, error } = await supabase.from('client_errors').select('*').order('last_at', { ascending: false }).range(0, 999);
-    if (error) return [];
+    const data = unwrapOr([], await supabase.from('client_errors').select('*').order('last_at', { ascending: false }).range(0, 999));
     const ids = [...new Set(data.map((r) => r.user_id).filter(Boolean))];
     const people = ids.length ? (await supabase.from('profiles').select('id, full_name, email').in('id', ids)).data || [] : [];
     for (const r of data) {
@@ -796,8 +796,8 @@ export const api = {
   },
   /** "Waiting on you" from every app (067): [{ app, kind, title, note, href, count, due, urgent }], most urgent first. */
   async myInbox() {
-    const { data, error } = await supabase.rpc('my_inbox', {});
-    return error || !Array.isArray(data) ? [] : data;
+    const data = unwrapOr([], await supabase.rpc('my_inbox', {}));
+    return Array.isArray(data) ? data : [];
   },
   /** What changed on things I follow (101): { unread, items: [{ id, app, kind, title, note, href, at, unread }] }, newest first. */
   async myUpdates() {
@@ -853,8 +853,7 @@ export const api = {
   },
   /** Everyone's alumni status, for Admin → Users ({ userId: status }; empty before 052). */
   async listAlumStatuses() {
-    const { data, error } = await supabase.from('sgaa_alumni').select('user_id, status').in('status', ['alum', 'pending', 'declined']);
-    if (error) return {};
+    const data = unwrapOr([], await supabase.from('sgaa_alumni').select('user_id, status').in('status', ['alum', 'pending', 'declined']));
     return Object.fromEntries(data.map((r) => [r.user_id, r.status]));
   },
   /** Someone graduated: they become a former member who keeps the alumni hub (and may sign in to it). */

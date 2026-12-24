@@ -217,7 +217,7 @@ function statsHTML(p) {
 
 function tabBody(tab, p) {
   const none = (msg) => `<div class="empty">${esc(msg)}</div>`;
-  const cant = none("You can't see this here.");
+  const cant = none("This couldn't be loaded. Reload the page to try again.");
   if (tab === 'work') {
     if (!p.work) return cant;
     if (!p.work.length) return none('No open Workbench items.');

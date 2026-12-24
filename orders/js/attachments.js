@@ -25,7 +25,14 @@ const isImage = (a) => /^image\//.test(a.mime) && a.href;
  * onChange(count) after adding / removing (e.g. to update a 📎 badge), framed (show as a card).
  */
 export async function renderAttachments(box, { kind, ownerId, canEdit, hint = 'Add a file or link', onChange, framed = false }) {
-  let list = await api.listAttachments(kind, ownerId);
+  let list;
+  try {
+    list = await api.listAttachments(kind, ownerId);
+  } catch (err) {
+    console.error(err);
+    box.innerHTML = '<p class="muted small">Files couldn\'t be loaded. Reload the page to try again.</p>';
+    return;
+  }
   if (list === null) {
     box.innerHTML = ''; // before migration 017
     return;

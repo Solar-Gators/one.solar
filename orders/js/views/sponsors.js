@@ -130,7 +130,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     return;
   }
   const { stages, kinds } = sponsorSettings(config);
-  const [{ all: people }, fileCounts] = await Promise.all([boardPeople(), api.attachmentCounts('sponsor')]);
+  const [{ all: people }, fileCounts] = await Promise.all([boardPeople(), api.attachmentCounts('sponsor').catch((err) => (console.error(err), {}))]);
   const nameOf = (id) => people.find((p) => p.id === id)?.full_name || '';
   const seasons = [...new Set([config.season, ...cards.map((c) => c.season)].filter(Boolean))].sort().reverse();
   if (!view.season || (view.season !== 'all' && !seasons.includes(view.season))) view.season = config.season || seasons[0] || 'all';
@@ -871,7 +871,7 @@ export async function sponsorFollowUps(config) {
   if (!auth.can('sponsors.view') && !auth.can('sponsors.edit')) return [];
   const { stages } = sponsorSettings(config);
   const me = auth.user.id;
-  const cards = await api.listSponsorCards().catch(() => []);
+  const cards = await api.listSponsorCards();   // Home says so if this fails
   return cards
     .filter((c) => c.follow_up && c.follow_up <= today() && isOpen(stages, c) && (c.owner_id === me || c.watchers.includes(me)))
     .sort((a, b) => a.follow_up.localeCompare(b.follow_up));

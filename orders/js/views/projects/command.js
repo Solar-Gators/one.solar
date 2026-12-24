@@ -135,6 +135,7 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
     let rows = [];
     let at = 0;
     let found = [];
+    let searchFailed = false;
     let seq = 0;
     let result = null;
     const run = (r) => {
@@ -163,7 +164,7 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
       }
       at = Math.min(at, Math.max(rows.length - 1, 0));
       let group = null;
-      list.innerHTML = rows.map((r, n) => `${r.group !== group ? `<div class="pm-cmd-group">${esc((group = r.group))}</div>` : ''}<button type="button" role="option" class="pm-cmd-row${n === at ? ' is-at' : ''}" data-n="${n}">
+      list.innerHTML = (searchFailed && needle ? '<div class="pm-cmd-none" role="alert">Items couldn\'t be searched. Type again to retry.</div>' : '') + rows.map((r, n) => `${r.group !== group ? `<div class="pm-cmd-group">${esc((group = r.group))}</div>` : ''}<button type="button" role="option" class="pm-cmd-row${n === at ? ' is-at' : ''}" data-n="${n}">
         <span>${esc(r.label)}</span>${r.hint ? `<span class="pm-cmd-hint">${esc(r.hint)}</span>` : ''}</button>`).join('') || `<div class="pm-cmd-none">${found.length || !needle ? 'Nothing here.' : 'Nothing matches yet…'}</div>`;
       list.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' });
     };
@@ -171,8 +172,10 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
       const text = q.value.trim();
       const mine = ++seq;
       if (mode !== 'all' || text.length < 2) return ((found = []), draw());
-      const res = await pm.search({ q: text, limit: 8, sort: 'updated', dir: 'desc' }).catch(() => ({ items: [] }));
+      const res = await pm.search({ q: text, limit: 8, sort: 'updated', dir: 'desc' }).catch((err) => (console.error(err), null));
       if (mine !== seq) return;
+      searchFailed = !res;
+      if (!res) return ((found = []), draw());
       // an exact key first (BAT-12)
       found = res.items.sort((x, y) => (y.key.toLowerCase() === text.toLowerCase()) - (x.key.toLowerCase() === text.toLowerCase()));
       draw();

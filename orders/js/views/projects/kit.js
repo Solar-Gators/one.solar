@@ -43,8 +43,8 @@ export async function loadBase({ fresh = false } = {}) {
     import('../../mentions.js').then((m) => m.bindMentions(document, { people: async () => (await loadBase()).people, selector: 'textarea[data-mentions]' })).catch(() => {});
   }
   if (!base || fresh) {
-    base = Promise.all([pm.projects(), pm.programs(), api.listProfiles(), pm.divisions().catch(() => []), pm.subsystems().catch(() => []), pm.myCaps(), pm.myRoles(auth.user?.id),
-      pm.myOrg(auth.user?.id).catch(() => []), pm.kinds().catch(() => [])])
+    base = Promise.all([pm.projects(), pm.programs(), api.listProfiles(), pm.divisions(), pm.subsystems(), pm.myCaps(), pm.myRoles(auth.user?.id),
+      pm.myOrg(auth.user?.id), pm.kinds()])
       .then(([projects, programs, profiles, divisions, subsystems, caps, myRoles, myOrg, kinds]) => {
         const people = profiles.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
         return {

@@ -93,8 +93,7 @@ export const inv = {
   /** 061: what open Projects items have reserved: { [item id]: { total, items: [{ qty, key, title, project, start, due }] } }. */
   async reserved(ids) {
     if (!ids.length) return {};
-    const res = await supabase.rpc('inventory_reserved', { p_items: ids });
-    return res.error ? {} : res.data || {};
+    return unwrap(await supabase.rpc('inventory_reserved', { p_items: ids })) || {};
   },
   async receipts({ requestId, itemId } = {}) {
     let q = supabase.from('inventory_receipts').select('*');

@@ -9,7 +9,7 @@ import { pm } from '../../projects/api.js';
 import { relDay } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn } from './kit.js';
-import { askText, moreMenu } from '../../ui.js';
+import { askText, moreMenu, softReads } from '../../ui.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
@@ -21,13 +21,14 @@ export async function renderMyWork(el, { config, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
   const b = await loadBase();
+  const load = softReads();
   const viewedKeys = recentItems().map((r) => r.key);
   const [{ items: mine }, { items: watching }, approvals, { items: workedOn }, { items: viewedRaw }] = await Promise.all([
     pm.search({ filter: { f: 'mine' }, limit: 500, sort: 'due' }),
     pm.search({ filter: { all: [{ f: 'watching' }, { not: { f: 'mine' } }, { f: 'category', op: 'ne', v: 'done' }] }, limit: 50, sort: 'updated', dir: 'desc' }),
     pm.approvals(),
-    pm.search({ filter: { f: 'worked_on' }, limit: 30, sort: 'updated', dir: 'desc' }).catch(() => ({ items: [] })),
-    viewedKeys.length ? pm.search({ filter: { f: 'key', op: 'in', v: viewedKeys }, limit: 8 }).catch(() => ({ items: [] })) : { items: [] },
+    load(pm.search({ filter: { f: 'worked_on' }, limit: 30, sort: 'updated', dir: 'desc' }), { items: [] }, 'what you worked on'),
+    viewedKeys.length ? load(pm.search({ filter: { f: 'key', op: 'in', v: viewedKeys }, limit: 8 }), { items: [] }, 'what you viewed') : { items: [] },
   ]);
   const viewed = viewedRaw.sort((a, c) => viewedKeys.indexOf(a.key) - viewedKeys.indexOf(c.key));
   const projectIds = [...new Set([...mine, ...watching, ...workedOn, ...viewed].map((i) => i.project_id).concat(approvals.map((a) => a.project_id)))];
@@ -84,6 +85,7 @@ export async function renderMyWork(el, { config, rerender }) {
   el.innerHTML = `${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
     `${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
      <button type="button" class="btn btn-primary" data-new-mine data-shortcut="create">+ New item</button>${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
+    ${load.note()}
     <div class="pm-filters">
       <label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option>
         <option value="project" ${view.group === 'project' ? 'selected' : ''}>Space</option><option value="status" ${view.group === 'status' ? 'selected' : ''}>Status</option></select></label>

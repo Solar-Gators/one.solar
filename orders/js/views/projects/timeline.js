@@ -29,7 +29,7 @@
  * onto another row (middle: under it; edges: before / after); double-click a title to rename it. Each person's
  * choices (zoom, colors, what's shown) are remembered per project in this browser.
  */
-import { esc, fmtDate, askText } from '../../ui.js';
+import { esc, fmtDate, askText, softReads } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '../../projects/schedule.js';
 import { DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
@@ -132,18 +132,19 @@ export async function renderTimeline(el, scope) {
   const today = todayISO();
   const tday = toDay(today);
   const filter = filterOf(st.f);
+  const load = softReads();
   const [{ items: all, total }, deps, baselines, scenarios, shown, keyDates, orderWarnings] = await Promise.all([
     pm.searchAll({ project: project?.id, cars: scope.only, sort: 'rank' }, 3000), pm.deps(scope.projectIds),
     project ? pm.baselines(project.id) : [], project ? pm.scenarios(project.id) : [],
     filter || st.f.q ? pm.searchAll({ project: project?.id, cars: scope.only, filter, q: st.f.q }, 3000).then((r) => new Set(r.items.map((i) => i.id))) : null,
-    pm.keyDates().catch(() => []),
-    Promise.all(scope.projectIds.map((pid) => pm.orderWarnings(pid).catch(() => []))).then((x) => x.flat()),
+    load(pm.keyDates(), [], "the team's dates"),
+    Promise.all(scope.projectIds.map((pid) => load(pm.orderWarnings(pid), [], 'late orders'))).then((x) => x.flat()),
   ]);
   const isMs = (i) => !!scope.cfgOf(i)?.typeById.get(i.type_id)?.is_milestone;
   const items = all.map((i) => ({ ...i, is_milestone: isMs(i) }));
   const byId = new Map(items.map((i) => [i.id, i]));
   // items in other projects that ours wait on (they shape the forecast but aren't rows here), and ones waiting on ours
-  const outsideAll = await pm.itemsByIds([...new Set(deps.flatMap((d) => [d.from_item, d.to_item]).filter((id) => !byId.has(id)))]).catch(() => []);
+  const outsideAll = await load(pm.itemsByIds([...new Set(deps.flatMap((d) => [d.from_item, d.to_item]).filter((id) => !byId.has(id)))]), [], 'the items in other spaces these wait on, so the forecast may be too early');
   const outsideById = new Map(outsideAll.map((o) => [o.id, o]));
   const outside = outsideAll.filter((o) => deps.some((d) => d.from_item === o.id));
   const settings = project?.settings || {};
@@ -847,7 +848,7 @@ export async function renderTimeline(el, scope) {
   if (st.present) return renderPresent();
 
   const headHtml = rows.length ? head() : '';
-  el.innerHTML = `${toolbar}
+  el.innerHTML = `${load.note()}${toolbar}
     ${trying ? `<div class="alert alert-info pm-whatif" role="status"><strong>What-if: ${Object.keys(st.overrides).length} date change${Object.keys(st.overrides).length === 1 ? '' : 's'} tried out. Nothing is saved yet.</strong>
         <div>Forecast finish: ${esc(fmtDate(base.finish))} → <strong>${esc(fmtDate(plan.finish))}</strong>${plan.finish === base.finish ? ' (no change)' : ''}. Warnings: ${base.warnings.length} → <strong>${plan.warnings.length}</strong>.
           ${moved.length ? `Also moves ${moved.length} other item${moved.length === 1 ? '' : 's'}: ${moved.slice(0, 6).map((m) => `${esc(m.item.key)} (${esc(fmtDate(m.from))} → ${esc(fmtDate(m.to))})`).join(', ')}${moved.length > 6 ? '…' : ''}.` : 'No other item\'s forecast moves.'}</div>

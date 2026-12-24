@@ -43,11 +43,12 @@ export async function startRestockRequests(items) {
     });
     // Link the new lines to their items (a draft that's edited later may lose this; receiving then suggests the match by part number).
     const req = await api.getRequest(number).catch(() => null);
+    let linked = 0;
     for (const [i, line] of (req?.items || []).entries()) {
       const l = lines[i];
-      if (l) await inv.linkOrderLine(line.id, l.item.id, l.pack).catch(() => {});
+      if (l) await inv.linkOrderLine(line.id, l.item.id, l.pack).then(() => linked++, (err) => console.error(err));
     }
-    made.push({ supplier: supplier || 'No supplier yet', number, href: appUrl(`orders/#/requests/${encodeURIComponent(number)}/edit`), lines: lines.length });
+    made.push({ supplier: supplier || 'No supplier yet', number, href: appUrl(`orders/#/requests/${encodeURIComponent(number)}/edit`), lines: lines.length, unlinked: lines.length - linked });
   }
   return made;
 }
@@ -63,7 +64,9 @@ export async function confirmRestock(picked) {
     onSubmit: () => startRestockRequests(picked),
   });
   if (!made) return null;
+  const unlinked = made.reduce((n, m) => n + m.unlinked, 0);
   return `<div class="alert alert-success" role="status">Draft request${made.length === 1 ? '' : 's'} made:
     ${made.map((m) => `<a href="${esc(m.href)}">${esc(m.number)}</a> (${esc(m.supplier)}, ${m.lines} item${m.lines === 1 ? '' : 's'})`).join(', ')}.
-    Open ${made.length === 1 ? 'it' : 'each'} to check and submit it.</div>`;
+    Open ${made.length === 1 ? 'it' : 'each'} to check and submit it.
+    ${unlinked ? `${unlinked} of the items couldn't be linked to Inventory: pick the match when the order arrives.` : ''}</div>`;
 }

@@ -70,8 +70,9 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
   if (!box) return;
   const pm = PM_PERMS.some((p) => auth.can(p));
   let work = [];
+  let failed = false;
   if (pm && kind && refId) {
-    const items = await linkedProjectItems(kind, refId).catch(() => []);
+    const items = await linkedProjectItems(kind, refId).catch((err) => (console.error(err), (failed = true), []));
     const live = items.length ? (await describeLinks(items.map((i) => ({ kind: 'item', ref_id: i.id })))).get('item') || new Map() : new Map();
     work = items.map((i) => {
       const d = live.get(i.id);
@@ -80,7 +81,7 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
   }
   if (!box.isConnected) return;
   const all = [...work, ...rows];
-  if (!all.length && !pm) {
+  if (!all.length && !pm && !failed) {
     box.innerHTML = '';
     return;
   }
@@ -96,7 +97,7 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
         <div class="os-rel-results" aria-label="Workbench items"></div>
         <div data-rel-error></div>
       </div>
-      ${all.length ? `<div class="os-rel-list">${all.map(card).join('')}</div>` : '<p class="muted small">Nothing linked yet.</p>'}
+      ${all.length ? `<div class="os-rel-list">${all.map(card).join('')}</div>` : failed ? '' : '<p class="muted small">Nothing linked yet.</p>'}${failed ? '<p class="muted small" role="alert">Linked Workbench items couldn\'t be loaded. Reload the page to try again.</p>' : ''}
     </section>`;
 
   const find = box.querySelector('[data-rel-find]');
