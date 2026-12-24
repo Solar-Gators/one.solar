@@ -1,6 +1,7 @@
 /** The sums behind Finances → Overview and Cash flow (financeMath.js), and dated payments into a funding source (104).   node tests/financeFlow.test.mjs */
 import assert from 'node:assert/strict';
-import { seasonGone, spendingCurve, moneyIn, moneyDue, moneyBands, monthsOf, seasonMonths } from '../orders/js/financeMath.js';
+import { budgetTree, seasonGone, spendingCurve, moneyIn, moneyDue, moneyBands, monthsOf, seasonMonths } from '../orders/js/financeMath.js';
+import { budgetTable } from '../orders/js/ledger.js';
 import { freshDb } from './support/supabase-stub.mjs';
 
 let passed = 0;
@@ -17,6 +18,15 @@ async function test(name, fn) {
 const S = '2026-2027';
 const TODAY = '2026-12-24';
 const line = (date, amount, status = 'received') => ({ date, amount, status });
+
+await test('budget as a tree for the charts: adds up to the table\'s total, a group without its own budget counts its sub-budgets', () => {
+  const amounts = { Aero: '900', Cells: '300', BMS: '200', Molds: '100' };
+  const table = budgetTable([{ category: 'BMS', amount: 50, status: 'received' }], amounts, [], { Cells: 'Battery', BMS: 'Battery', Molds: 'Aero', Resin: 'Molds' });
+  const tree = budgetTree(table.rows);
+  assert.deepEqual(tree.map((r) => [r.category, r.share, r.spent, r.kids.map((k) => k.category)]), [['Aero', 900, 0, ['Molds']], ['Battery', 500, 50, ['Cells', 'BMS']]]);
+  assert.deepEqual(tree[0].kids[0].kids.map((k) => k.category), ['Resin']);
+  assert.equal(tree.reduce((t, r) => t + r.share, 0), table.total.budget);
+});
 
 await test('how much of the season has gone: August to July, 0 to 1', () => {
   assert.equal(seasonGone(S, '2026-08-01'), 0);

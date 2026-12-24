@@ -96,6 +96,29 @@ export function moneyDue(funds, boardPledged = 0, today = '') {
   return [...out, { source: 'Sponsors board', amount: boardPledged, date: null, late: false }].filter((x) => x.amount > 0);
 }
 
+/**
+ * The budget table's rows as a tree, for the charts: [{ ...row, share, kids }], the biggest budget first. share: its budget, or, when only its
+ * sub-categories have one, theirs added up, so the top level adds up to the table's total.
+ */
+export function budgetTree(rows) {
+  const top = [];
+  const open = [];
+  for (const r of rows) {
+    const node = { ...r, kids: [] };
+    open.length = r.depth;
+    (r.depth ? open[r.depth - 1].kids : top).push(node);
+    open.push(node);
+  }
+  const shape = (list) => {
+    for (const n of list) {
+      shape(n.kids);
+      n.share = n.budget ?? round(n.kids.reduce((t, k) => t + k.share, 0));
+    }
+    return list.sort((a, b) => b.share - a.share || b.spent - a.spent);
+  };
+  return shape(top);
+}
+
 /** Where a season's money came from and went, for the picture with the bands: both sides add up to the same. */
 export function moneyBands(ins, spentBy, most = 6) {
   const group = (list) => {

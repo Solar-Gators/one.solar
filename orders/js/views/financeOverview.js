@@ -9,6 +9,19 @@ import { SPENT } from '../ledger.js';
 import { monthsOf, seasonYears, seasonGone, spendingCurve } from '../financeMath.js';
 
 /** "$1,532", or "-$1,532": whole dollars, for numbers read at a glance (the exact amount is in the title). */
+// "Show subcategories" in the charts: one choice for the pie and Cash flow, remembered in this browser
+const SUBS = 'onesolar.finances.subs';
+let subsOn = null;
+export function showSubs(to) {
+  try {
+    if (to !== undefined) localStorage.setItem(SUBS, to ? '1' : '');
+    else subsOn ??= localStorage.getItem(SUBS) === '1';
+  } catch { /* private window: it just isn't remembered */ }
+  if (to !== undefined) subsOn = to;
+  return !!subsOn;
+}
+export const subsSwitch = () => `<label class="fin-subs"><input type="checkbox" data-subs ${showSubs() ? 'checked' : ''}> Show subcategories</label>`;
+
 export const whole = (n) => `${Math.round(n) < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const TOP = 7;
