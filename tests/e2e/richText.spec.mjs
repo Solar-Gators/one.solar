@@ -14,13 +14,15 @@ test('writing: old text shows formatted, the toolbar, lists, links, paste, keys'
   await sql(page, `insert into sponsor_cards (name, stage, season, description) values ('Diab', 'contacted', current_season(), $1)`,
     ["**What they offered:** 4 sheets of H60 1/2\" core.\n**Why it matters:** covers the body.\n\nAn *early* reply"]);
   const id = (await sql(page, `select id from sponsor_cards where name = 'Diab'`))[0].id;
-  await open(page, `/sponsors/#/sponsors/${id}`, '#card-form, [name="description"]');
+  await open(page, `/sponsors/#/sponsors/${id}`, '[data-write="description"]');
+  await page.getByRole('button', { name: 'Edit About this sponsor' }).click();
+  const save = page.locator('[data-write="description"] [type="submit"]');
 
   const box = page.getByRole('textbox', { name: 'About this sponsor' });
   const kept = page.locator('textarea[name="description"]');
   await expect(box.locator('strong')).toHaveText(['What they offered:', 'Why it matters:']);
   await expect(box).not.toContainText('**');
-  await expect(page.locator('#save-card')).toBeDisabled();   // opening it changed nothing
+  await expect(save).toBeDisabled();   // opening it changed nothing
 
   // type at the end: a list by typing "- ", bold with the keyboard, then off
   await box.click();
@@ -34,7 +36,7 @@ test('writing: old text shows formatted, the toolbar, lists, links, paste, keys'
   await page.keyboard.type(' one');
   const start = "**What they offered:** 4 sheets of H60 1/2\" core.\n**Why it matters:** covers the body.\n\nAn *early* reply";
   await expect(kept).toHaveValue(`${start}\n- first\n- **second** one`);
-  await expect(page.locator('#save-card')).toBeEnabled();
+  await expect(save).toBeEnabled();
 
   // Enter twice leaves the list; the toolbar makes a heading and turns it off again
   await page.keyboard.press('Enter');
@@ -69,10 +71,10 @@ test('writing: old text shows formatted, the toolbar, lists, links, paste, keys'
 
   // saved, and shown the same after opening it again
   const text = await kept.inputValue();
-  await page.locator('#save-card').click();
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await save.click();
+  await expect(page.getByText('About this sponsor saved.')).toBeVisible();
   expect((await sql(page, `select description d from sponsor_cards where id = $1`, [id]))[0].d).toBe(text);
-  await expect(page.getByRole('textbox', { name: 'About this sponsor' }).locator('li')).toHaveText(['first', 'second one', 'one', 'two']);
+  await expect(page.locator('[data-write="description"] .rt-text li')).toHaveText(['first', 'second one', 'one', 'two']);
 
   // a note: sent, shown formatted, and the box is empty again
   await page.getByRole('textbox', { name: 'Add a note' }).click();
@@ -80,7 +82,7 @@ test('writing: old text shows formatted, the toolbar, lists, links, paste, keys'
   await page.keyboard.press('Control+b');
   await page.keyboard.type('Dean');
   await page.locator('#comment-form [type=submit]').click();
-  await expect(page.locator('.sponsor-timeline blockquote strong')).toHaveText('Dean');
+  await expect(page.locator('.sponsor-timeline .rt-text strong')).toHaveText('Dean');
   await expect(page.locator('#comment')).toHaveValue('');
   expect(problems).toEqual([]);
 });

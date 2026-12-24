@@ -21,8 +21,6 @@
 .pm-tabs-row a[aria-current="page"] { color: var(--navy); border-bottom-color: var(--orange); }
 
 /* Small pieces */
-.pm-avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: var(--surface); font-size: 10.5px; font-weight: 700; flex: none; vertical-align: middle; }
-.pm-avatar.is-none { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--border); }
 .pm-type { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-size: 12px; font-weight: 700; border: 1px solid transparent; vertical-align: middle; flex: none; }
 .pm-due { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .pm-due.is-late { color: var(--red); }

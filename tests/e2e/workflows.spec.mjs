@@ -137,7 +137,8 @@ test.describe('workflows', () => {
 
   test('deleted by mistake: a sponsor card and a purchase come back from Recently deleted (047)', async () => {
     const [{ id }] = await sql(page, `select id from sponsor_cards where name = 'Flow Test Energy'`);
-    await open(page, `/sponsors/#/sponsors/${id}`, '#delete-card');
+    await open(page, `/sponsors/#/sponsors/${id}`, '#log-contact');
+    await page.locator('.head-more summary').click();
     await page.locator('#delete-card').click();   // no "are you sure?": deleted at once, with Undo on the toast
     await expect(page.locator('.os-toast')).toContainText('Deleted Flow Test Energy');
     await expect(page).toHaveURL(/#\/sponsors$|\/sponsors\/$/);
