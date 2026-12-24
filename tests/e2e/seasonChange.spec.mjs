@@ -165,3 +165,29 @@ test('the only Treasurer: a warning before Graduated, Deactivate and taking the 
   await page.click('.pm-dialog [data-cancel]');
   expect(problems).toEqual([]);
 });
+
+test('My account: hand over a role now; saying no changes nothing, yes moves it and the row is gone', async ({ page }) => {
+  const { problems, q } = await start(page);
+  const kira = '00000000-0000-0000-0000-0000000005e2';
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'kira-now@ufl.edu', 'x', '{"full_name":"Kira Kaplan"}')`, [kira]);
+  await q(`delete from profile_roles where user_id = $1`, [kira]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member')`, [kira]);
+  await q(`insert into profile_roles (user_id, role) select id, 'treasurer' from profiles where email = 'ada-season@ufl.edu'`);
+  const pick = async (yes) => {
+    await page.locator('.ns-row:has-text("Treasurer") [data-give]').click();
+    await page.fill('.pm-pick-q', 'Kira');
+    const asked = answer(page, yes);
+    await page.keyboard.press('Enter');
+    return asked;
+  };
+  const who = async () => (await q(`select user_id from profile_roles where role = 'treasurer' and user_id = $1`, [kira])).length;
+
+  await open(page, '/account/', '[data-give]');
+  expect(await pick(false)).toContain('Make Kira Kaplan Treasurer now?');
+  expect(await who()).toBe(0);
+  await pick(true);
+  await expect(page.locator('.ns-row:has-text("Treasurer")')).toHaveCount(0);
+  await expect(page.locator('#roles-card')).toContainText('Admin');   // the other role stays
+  expect(await who()).toBe(1);
+  expect(problems).toEqual([]);
+});

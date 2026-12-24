@@ -204,6 +204,72 @@ await test('108: a hand-over counts only while they still have the role, and onl
   await db.exec('rollback');
 });
 
+const rolesNow = async (u) => (await one('select roles_of($1) r', [u])).r;
+
+await test('109: any time of the year, whoever has a role gives it away at once and keeps no copy', async () => {
+  const now = (who, ...a) => by(who, 'hand_over_role_now', ...a);
+  // a refused call ends the transaction, so the refusals come first, outside one
+  await assert.rejects(now(mel, 'treasurer', null, kira), /only hand over a role you have/);
+  await assert.rejects(now(ce, 'treasurer', null, kira), /only hand over a role you have/);
+  await assert.rejects(now(theo, 'admin', null, theo), /only hand over a role you have/);
+  await assert.rejects(now(theo, 'member', null, kira), /only hand over a role you have/);
+  await assert.rejects(now(zara, LEAD, battery, mel), /only hand over a role you have/);
+  await assert.rejects(now(nadia, LEAD, null, mel), /only hand over a subsystem you lead/);
+  for (const to of [gus, fay, theo, null]) await assert.rejects(now(theo, 'treasurer', null, to), /someone else on the team/);
+  for (const who of [gus, fay, null]) await assert.rejects(now(who, 'treasurer', null, kira), /Only people on the team|permission denied/);
+  await assert.rejects(by(nadia, 'leave_led_subsystem', theo, battery), /permission denied/);
+  await assert.rejects(by(ce, 'undo_new_season_107'), /permission denied/);
+  await db.exec('begin');
+  await by(theo, 'hand_over_role', 'treasurer', null, mel);   // the pick for next season is out of date afterwards
+  await now(theo, 'treasurer', null, kira);
+  assert.deepEqual(await rolesNow(kira), ['member', 'treasurer']);
+  assert.ok(!(await rolesNow(theo)).includes('treasurer') && (await rolesNow(theo)).includes('member'));
+  assert.deepEqual([(await plan(ce)).handed, (await plan(ce)).choices.leads], [[], []]);
+  const log = await all(`select target_id, via, note from role_changes order by id desc limit 2`);
+  assert.deepEqual(log.map((r) => r.via), ['hand over', 'hand over']);
+  assert.match(log[0].note, /^Handed over by /);
+  await now(kira, 'treasurer', null, theo);   // and back
+  assert.ok((await rolesNow(theo)).includes('treasurer'));
+  await db.exec('rollback');
+});
+
+await test('109: a lead of two subsystems hands over one and keeps the other, now and when the season starts; Undo puts it back', async () => {
+  await db.exec('begin');
+  const other = (await one(`insert into org_subsystems (division_id, name) select division_id, 'Second one' from org_subsystems where id = $1 returning id`, [battery])).id;
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id) select $1, division_id, id from org_subsystems where id = $2`, [nadia, other]);
+  await db.query('delete from season_answers where user_id = $1', [nadia]);   // not graduating in this one
+  await db.exec('savepoint two');
+  const subs = async (u) => (await all(`select subsystem_id s from person_org where user_id = $1`, [u])).map((r) => r.s);
+  const check = async () => {
+    assert.deepEqual(await subs(nadia), [other]);
+    assert.equal((await one(`select main from person_org where user_id = $1`, [nadia])).main, true);
+    assert.ok((await rolesNow(nadia)).includes(LEAD) && (await rolesNow(zara)).includes(LEAD));
+    assert.ok((await subs(zara)).includes(battery));
+  };
+  await by(nadia, 'hand_over_role_now', LEAD, battery, zara);
+  await check();
+  await by(nadia, 'hand_over_role_now', LEAD, other, zara);   // the last one: now the role goes
+  assert.ok(!(await rolesNow(nadia)).includes(LEAD));
+  await db.exec('rollback to savepoint two');
+  await by(nadia, 'hand_over_role', LEAD, battery, zara);
+  const was = await snapshot();
+  await by(ce, 'start_planned_season', SECOND);
+  await check();
+  await by(ce, 'undo_new_season');
+  assert.equal(await snapshot(), was);
+  await db.exec('rollback');
+});
+
+await test('109: after the season started, "finish" does not give a role back to someone who handed it on', async () => {
+  await db.exec('begin');
+  await by(theo, 'hand_over_role', 'treasurer', null, kira);
+  await by(ce, 'start_planned_season', SECOND);
+  await by(kira, 'hand_over_role_now', 'treasurer', null, mel);
+  await by(admin, 'finish_season_people');
+  assert.ok(!(await rolesNow(kira)).includes('treasurer') && (await rolesNow(mel)).includes('treasurer'));
+  await db.exec('rollback');
+});
+
 const leads = [{ role: 'treasurer', from: theo, to: kira }, { role: LEAD, sub: battery, from: nadia, to: zara }];
 let before;
 await test('a Chief Engineer starts it: orders and work are carried out; what only an Admin may do is listed, not done', async () => {

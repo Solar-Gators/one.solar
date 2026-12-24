@@ -629,6 +629,11 @@
   "returns": "void",
   "anon": false
  },
+ "hand_over_role_now": {
+  "args": "p_role text, p_sub uuid, p_to uuid",
+  "returns": "void",
+  "anon": false
+ },
  "has_permission": {
   "args": "p_permission text",
   "returns": "boolean",

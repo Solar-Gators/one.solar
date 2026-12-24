@@ -270,6 +270,10 @@ export const api = {
   async handOverRole(role, sub, to) {
     unwrap(await supabase.rpc('hand_over_role', { p_role: role, p_sub: sub || null, p_to: to || null }));
   },
+  /** 109: give a role I have to someone, right away. */
+  async handOverRoleNow(role, sub, to) {
+    unwrap(await supabase.rpc('hand_over_role_now', { p_role: role, p_sub: sub || null, p_to: to }));
+  },
   /** What the season change asks of me (inbox/#/season), or null. */
   async seasonQuestions() {
     return unwrapOr(null, await supabase.rpc('season_questions', {}));
