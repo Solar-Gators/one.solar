@@ -298,7 +298,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 /* Sign-up sheet (members) */
 .ev-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .ev-sheet-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); display: grid; gap: 6px; align-content: start; }
-.ev-sheet-card.is-mine { border-color: var(--navy); box-shadow: inset 3px 0 0 var(--navy); }
+.ev-sheet-card.is-mine { border-color: var(--navy); }
 .ev-sheet-card.is-cancelled { opacity: .6; }
 .ev-sheet-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; }
 .ev-sheet-role { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border-soft); }
