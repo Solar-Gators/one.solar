@@ -105,7 +105,7 @@ Read: `is_member()`
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 044:226 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `update_my_profile(full_name text)` → void · 001:484 · Update your own name.
-- `update_settings(key text, value jsonb)` → void · 077:93 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` · Same as 010, plus "ledger" (purchasing steps, category notes) for whoever edits finances.
+- `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…

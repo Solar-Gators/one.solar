@@ -289,14 +289,18 @@ Messages go to your UF email and/or a Teams chat from the Power Automate bot, wi
 
 ## Starting a new season
 
-Once a year, when the new season's orders begin, a Chief Engineer or Treasurer goes to **Admin → one.solar → Team & season → Start a new season** and clicks **Start 2027-2028** (or whichever year is next). That's the only step. It:
+Once a year, when the new season's orders begin, a Chief Engineer or Treasurer goes to **Admin → one.solar → Team & season → Start a new season** and clicks **Start 2027-2028**. The page always offers the season right after this one, so a year can't be skipped, and if two people press it the second is told who already did. It:
 - **Numbering:** restarts request numbers with the new year (**SG27-001**, **SG27-002**, …).
 - **Budgets:** files last season's away; the new one starts with the same categories and no amounts (Finances → Budget → **Copy … amounts**).
 - **Requests & Export:** shows the new season by default.
 - **Archive:** moves last season's requests there, searchable with their full history.
 - **Unfinished orders:** keeps anything still waiting on approval, ordering, or delivery in the Approvals and Treasurer queues, labeled with its season, until it's done.
 
-Also hand over the roles: give the new Chief Engineer and Treasurer their roles in **Admin → one.solar → Users**, and set graduating leads back to Member (or deactivate those who left).
+**Undo:** the same page then says who started the season and has **Undo**, until the first new request is submitted (or a purchase or funding source is added to the new season in Finances). Undoing brings back the numbers and budgets; drafts begun since move back with a new number.
+
+**Drafts from last season:** a draft, or a request sent back for changes, joins the new season when it's submitted: it gets a new number, counts against the new budget, and its History says what it was. Links with the old number still open it.
+
+Also hand over the roles: give the new Chief Engineer and Treasurer their roles in **Admin → one.solar → Users**, and set graduating leads back to Member (or deactivate those who left). Taking a role from the only person who has it gives a warning first.
 
 ---
 

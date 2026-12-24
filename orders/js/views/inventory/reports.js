@@ -11,19 +11,8 @@ import { rollup, byItem, groupTotals, byMonth } from '../../inventory/reports.js
 import { header, needsDatabase, itemHref } from './kit.js';
 import { pieHtml, bindPie } from '../pie.js';
 import { from as backTo } from '../../wayBack.js';
+import { PRESETS } from './seasonDates.js';
 import { downloadWorkbook, usageSheets, fileDate } from './exporting.js';
-
-const iso = (d) => d.toISOString().slice(0, 10);
-const PRESETS = () => {
-  const now = new Date();
-  const y = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1; // the season runs from August
-  return [
-    ['Last 30 days', iso(new Date(now - 30 * 864e5)), iso(now)],
-    ['This season', `${y}-08-01`, iso(now)],
-    ['Last season', `${y - 1}-08-01`, `${y}-07-31`],
-    ['All time', '', ''],
-  ];
-};
 
 /** What a link can ask for: the rows it keeps, and what to call it. */
 const PICKS = {
@@ -39,7 +28,7 @@ export async function renderInvReports(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
   const query = ctx.params.query || new URLSearchParams();
-  const presets = PRESETS();
+  const presets = PRESETS(ctx.config);
   const from = query.has('from') ? query.get('from') : presets[1][1];
   const to = query.has('to') ? query.get('to') : presets[1][2];
   const all = await inv.usage(from || null, to || null);

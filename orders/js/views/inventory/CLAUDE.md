@@ -11,7 +11,7 @@ Usage: [docs/inventory.md](../../../../docs/inventory.md). Database:
 | `tools.js` | The list of detailed pages below |
 | `dashboard.js`, `items.js`, `item.js`, `itemForm.js`, `location.js` | Overview; the catalog; one item; its full form; one place |
 | `receive.js`, `restock.js` | Receiving orders line by line; low stock → a draft request in Orders |
-| `counts.js`, `activity.js`, `history.js`, `reports.js`, `exporting.js` | Cycle counts; every change with Undo; usage; downloads |
+| `counts.js`, `activity.js`, `history.js`, `reports.js`, `seasonDates.js`, `exporting.js` | Cycle counts; every change with Undo; usage; downloads |
 | `labels.js`, `scan.js` | QR labels |
 | `setup.js` | Settings and spreadsheet import |
 | `kit.js` | Shared: loaded data, the quick-action dialogs, `can` |
