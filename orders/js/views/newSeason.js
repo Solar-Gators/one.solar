@@ -208,11 +208,11 @@ export async function renderNewSeason(el, ctx) {
       box.innerHTML = `<p class="muted">Last year's person is on the left. ${started ? 'New roles start as soon as you save.' : 'New roles start the day the season starts, so nobody loses access early.'}</p>
         ${positions.map((x, i) => {
           const p = who.get(x.from);
-          return row(esc(x.label), p ? (leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now',
+          return row(esc(x.label), p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now',
             personButton(`data-lead="${i}"`, x.to, 'Pick someone', x.label));
         }).join('')}
         ${empty ? `<div class="alert alert-warning">${esc(empty)}</div>` : ''}
-        ${blocked.length ? `<p class="muted small">Save your picks here. ${esc(blocked.join(', '))} can only be handed over by an Admin, so an Admin will be asked to finish ${blocked.length === 1 ? 'it' : 'them'}.</p>` : ''}
+        ${blocked.length ? `<p class="muted small">Save your picks here. ${esc(blocked.join(', '))} can only be handed over by an Admin or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox). Otherwise an Admin is asked to finish ${blocked.length === 1 ? 'it' : 'them'}.</p>` : ''}
         ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
       act('#ns-save', () => saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to }))));
     };
@@ -224,6 +224,7 @@ export async function renderNewSeason(el, ctx) {
       const v = await pickPerson(btn, x.label, x.to);
       if (!v) return;
       x.to = v;
+      x.theirs = false;
       dirty = true;
       draw();
       $(`[data-lead="${btn.dataset.lead}"]`)?.focus();
@@ -374,11 +375,14 @@ export async function renderNewSeason(el, ctx) {
   }
 }
 
+/** 108: was this pick made by the person who has the role? Then it needs nobody else's permission. */
+const isTheirs = (handed, l) => handed.some((h) => h.role === l.role && h.sub === (l.sub || '') && h.from === l.from && h.to === l.to);
+
 /**
  * Every lead position: who holds it (from) and who will (to: the plan's pick, or the same person if they're not leaving).
  * Chief Engineer and Treasurer always have a line, and so does every subsystem.
  */
-function leadPositions({ roles, people, places, subsystems, choices }) {
+function leadPositions({ roles, people, places, subsystems, choices, handed = [] }) {
   const answer = new Map(people.map((p) => [p.id, p.answer]));
   const stays = (id) => (['graduating', 'leaving'].includes(answer.get(id)) ? '' : id);
   const out = [];
@@ -386,7 +390,8 @@ function leadPositions({ roles, people, places, subsystems, choices }) {
     const pick = (choices.leads || []).find((l) => l.role === role.key && (l.sub || '') === sub && (l.from || '') === from);
     // already handed over: the plan's new person now holds it
     if (!from && !pick && (choices.leads || []).some((l) => l.role === role.key && (l.sub || '') === sub)) return;
-    out.push({ role: role.key, sub, label, from, to: (answer.has(pick?.to) && pick.to) || (from && stays(from)) || '', problem: role.problem });
+    out.push({ role: role.key, sub, label, from, to: (answer.has(pick?.to) && pick.to) || (from && stays(from)) || '',
+      theirs: !!pick && isTheirs(handed, pick), problem: (from && from === auth.user?.id) || (pick && isTheirs(handed, pick)) ? '' : role.problem });   // 108: whoever has it may hand it over
   };
   for (const role of roles.filter((r) => !r.lead)) {
     const holders = people.filter((p) => p.roles.includes(role.key));
@@ -403,15 +408,16 @@ function leadPositions({ roles, people, places, subsystems, choices }) {
 }
 
 /** After the start: the plan's people changes that haven't happened, and why this person can't do them ('' when they can). */
-function stillToDo({ choices, people, roles, places }) {
+function stillToDo({ choices, people, roles, places, handed = [] }) {
   const who = new Map(people.map((p) => [p.id, p]));
   const manage = auth.can('users.manage') ? '' : 'needs "Manage people"';
   return [
     ...(choices.leads || []).filter((l) => who.has(l.to) && (!who.get(l.to).roles.includes(l.role)
       || (l.sub && !places.some((x) => x.user === l.to && x.sub === l.sub)))).map((l) => {
       const role = roles.find((r) => r.key === l.role);
-      return { text: `${who.get(l.to).name} becomes ${role?.label || l.role}`, problem: role?.problem || '' };
+      return { text: `${who.get(l.to).name} becomes ${role?.label || l.role}`, problem: isTheirs(handed, l) ? '' : role?.problem || '' };
     }),
-    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}`, problem: manage })),
+    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}`,
+      problem: manage || roles.find((r) => r.problem && p.roles.includes(r.key))?.problem || '' })),
   ];
 }

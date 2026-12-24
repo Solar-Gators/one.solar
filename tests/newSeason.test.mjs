@@ -157,6 +157,53 @@ await test('someone who starts seasons but can\'t manage people changes nobody\'
   await db.query(`delete from profile_roles where user_id = $1`, [sam]);
 });
 
+await test('108: whoever has a role hands it over themselves; then a Chief Engineer\'s start is enough', async () => {
+  await assert.rejects(by(mel, 'hand_over_role', 'treasurer', null, kira), /only hand over a role you have/);
+  await assert.rejects(by(zara, 'hand_over_role', LEAD, battery, mel), /only hand over a role you have/);
+  await assert.rejects(by(theo, 'hand_over_role', 'admin', null, kira), /only hand over a role you have/);
+  await assert.rejects(by(theo, 'hand_over_role', 'treasurer', null, gus), /someone on the team/);
+  for (const who of [gus, fay, null]) await assert.rejects(by(who, 'hand_over_role', 'treasurer', null, kira), /Only people on the team|permission denied/);
+  await assert.rejects(as(theo, () => db.query(`insert into season_handovers (season, role, from_user, to_user) values ('x', 'treasurer', $1, $2)`, [theo, kira])), /permission denied/);
+  await assert.rejects(by(theo, 'season_hand_over', SECOND, 'treasurer', null, kira), /permission denied/);
+  await db.exec('begin');
+  // a Chief Engineer's own pick isn't the Treasurer's permission
+  await by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', from: theo, to: mel }]), true);
+  await by(theo, 'hand_over_role', 'treasurer', null, kira);
+  await by(nadia, 'hand_over_role', LEAD, battery, zara);
+  assert.deepEqual((await by(theo, 'my_positions')).positions.map((p) => [p.label, p.to]), [['Treasurer', kira]]);
+  assert.deepEqual((await by(nadia, 'my_positions')).positions.map((p) => [p.label, p.to]), [['Battery NS lead', zara]]);
+  assert.equal((await plan(ce)).handed.length, 2);
+  const was = await snapshot();
+  const { failed } = await by(ce, 'start_planned_season', SECOND);
+  assert.ok(!failed.some((x) => / as /.test(x)), failed.join('\n'));
+  const roles = async (u) => (await one('select roles_of($1) r', [u])).r;
+  assert.deepEqual(await roles(kira), ['member', 'treasurer']);
+  assert.ok(!(await roles(theo)).includes('treasurer'));   // handed over, not copied
+  assert.ok((await roles(zara)).includes(LEAD));
+  await by(ce, 'undo_new_season');
+  assert.equal(await snapshot(), was);
+  await db.exec('rollback');
+});
+
+await test('108: a hand-over counts only while they still have the role, and only for the person they picked', async () => {
+  await db.exec('begin');
+  await by(theo, 'hand_over_role', 'treasurer', null, kira);
+  await by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', from: theo, to: mel }]), true);
+  assert.match((await by(ce, 'start_planned_season', SECOND)).failed.join('\n'), /Mel Member as Treasurer: Only an Admin/);
+  await db.exec('rollback');
+  await db.exec('begin');
+  await by(theo, 'hand_over_role', 'treasurer', null, kira);
+  await db.query(`delete from profile_roles where user_id = $1 and role = 'treasurer'`, [theo]);
+  assert.match((await by(ce, 'start_planned_season', SECOND)).failed.join('\n'), /Kira Next as Treasurer: Only an Admin/);
+  await db.exec('rollback');
+  await db.exec('begin');   // step 3 saved by the Treasurer, then taken back
+  await by(theo, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', from: theo, to: kira }]), true);
+  assert.equal((await plan(ce)).handed.length, 1);
+  await by(theo, 'hand_over_role', 'treasurer', null, null);
+  assert.deepEqual([(await plan(ce)).handed, (await plan(ce)).choices.leads], [[], []]);
+  await db.exec('rollback');
+});
+
 const leads = [{ role: 'treasurer', from: theo, to: kira }, { role: LEAD, sub: battery, from: nadia, to: zara }];
 let before;
 await test('a Chief Engineer starts it: orders and work are carried out; what only an Admin may do is listed, not done', async () => {

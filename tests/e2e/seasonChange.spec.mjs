@@ -80,6 +80,15 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await page.click('[data-say="back"]');
   await expect(page.locator('[data-say="back"]')).toHaveAttribute('aria-pressed', 'true');
 
+  await page.click('[data-over]');   // 108: whoever has a role picks who gets it
+  await page.fill('.pm-pick-q', 'Kira');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ns-row:has([data-over])')).toContainText('Goes to Kira Kaplan');
+  await page.click('[data-over]');
+  await page.fill('.pm-pick-q', 'keeping');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ns-row:has([data-over])')).toContainText("I'm keeping it");
+
   await open(page, '/admin/#/admin/new-season/1', '.ns-more');
   await page.click('.ns-more summary');
   await page.selectOption(`[data-answer="${theo}"]`, 'graduating');
