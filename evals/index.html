@@ -519,7 +519,13 @@ table.heat .g{text-align:left}
 table.heat td.g{font-weight:700;white-space:nowrap;padding:6px 8px;color:var(--ink)}
 table.heat tr.team td.g{font-weight:700}
 table.heat tr.team td.c{box-shadow:inset 0 0 0 2px var(--line)}
-table.heat tr.sub td.g{padding-left:30px;font-weight:500}
+table.heat tr.div td.g{background:var(--surface-2);border-radius:8px}
+table.heat tr.sub td.g{position:relative;padding-left:36px;font-weight:500;color:var(--muted)}
+table.heat tr.sub td.g::before{content:"";position:absolute;left:18px;top:-4px;bottom:-4px;width:2px;background:var(--line)}
+table.heat td.c a{display:block;color:inherit;text-decoration:none}
+table.heat td.c a b{text-decoration:underline dotted;text-underline-offset:3px}
+table.heat td.c a:hover b{text-decoration-style:solid}
+.ev-score{display:inline-block;min-width:48px;padding:3px 8px;border-radius:6px;font-weight:700;text-align:center;color:var(--ink)}
 table.heat td.c{text-align:center;border-radius:8px;padding:6px 8px;min-width:78px}
 table.heat td.c b{display:block;font-size:15px;color:var(--ink)}
 table.heat td.c small{font-size:12px;color:var(--muted)}
@@ -756,7 +762,7 @@ import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { toast as sharedToast } from "../shared/toast.js";
 
-import { summarize, teamMakeup, bySemester, change } from "./summary.js";
+import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
 
 const ORDERS_URL = appUrl("orders/");
@@ -1612,11 +1618,13 @@ function sumScaleLabels(typeId){
   const f = typeById(typeId)?.settings?.form?.track || "master";
   return latest(f)?.rubric?.scale || latest(firstForm())?.rubric?.scale || ["Unsatisfactory", "Below expectations", "Meets expectations", "Exceeds expectations", "Exceptional"];
 }
-function sumCell(c, labels, extra=""){
-  if (!c || c.avg == null) return `<td class="c none"${extra}>—</td>`;
+/** A score opens the evals it comes from: #/summary/evals?sem=…&div=…&sub=…&cat=… (the address keeps the choice). */
+const sumHref = q => "#/summary/evals?" + new URLSearchParams({type:sumView.type, ...q});
+function sumCell(c, labels, q=null){
+  if (!c || c.avg == null) return `<td class="c none">—</td>`;
   const few = c.n < 3, lbl = labels[Math.round(c.avg) - 1] || "";
   const tip = `${sumFmt(c.avg)} (${lbl}) from ${plural(c.n, "eval")}${few ? ". Few evals: one person moves this a lot." : ""}`;
-  return `<td class="c${few ? " few" : ""}" style="${sumHeat(c.avg)}"${extra} title="${esc(tip)}"><b>${sumFmt(c.avg)}</b><small>${plural(c.n, "eval")}</small></td>`;
+  return `<td class="c${few ? " few" : ""}" style="${sumHeat(c.avg)}" title="${esc(tip)}">${q ? `<a href="${esc(sumHref(q))}">` : ""}<b>${sumFmt(c.avg)}</b><small>${plural(c.n, "eval")}</small>${q ? "</a>" : ""}</td>`;
 }
 function sumDelta(d){
   if (d == null) return '<span class="dl">—</span>';
@@ -1630,6 +1638,9 @@ async function renderSummary(){
   const withData = [...new Set(sumRows.filter(e => e.kind !== "self").map(e => e.type_id || "member"))];
   const typeOptions = types.filter(t => withData.includes(t.id) || t.id === "member");
   if (!typeOptions.some(t => t.id === sumView.type)) sumView.type = typeOptions[0]?.id || "member";
+  const asked = location.hash.startsWith("#/summary/evals?") ? new URLSearchParams(location.hash.split("?")[1]) : null;
+  if (asked && typeOptions.some(t => t.id === asked.get("type"))) sumView.type = asked.get("type");
+  if (asked) { m.innerHTML = toolbarHTML("Summary", `<div class="meta">The evals behind one score.</div>`, "", "var(--orange)") + `<div class="sum">${sumErr ? `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>` : ""}${sumBehindHTML(asked)}</div>`; return; }
   const s = summarize(sumRows, {typeId: sumView.type});
   const divNames = [...new Set(sumRows.filter(e => (e.type_id || "member") === sumView.type).map(e => (e.division || "").trim().replace(/\s+/g, " ").toLowerCase()).filter(Boolean))].sort();
   sumColorMap = new Map(divNames.map((n, k) => [n, SUM_COLORS[k % SUM_COLORS.length]]));
@@ -1658,7 +1669,7 @@ function sumScoresHTML(s){
   let h = `<div class="kpis">
     ${kpi(`Team average · ${esc(sem)}`, sumFmt(cur?.avg), cur?.avg != null ? `${esc(labels[Math.round(cur.avg) - 1] || "")} · out of 5` : "No finished evals this semester")}
     ${kpi("Change since last semester", prev ? sumDelta(change(s.team.get(prev), cur)) : "—", prev ? `vs ${esc(prev)} (${sumFmt(s.team.get(prev)?.avg)})` : "First semester with data")}
-    ${kpi("Evals counted", cur?.n ?? 0, `${plural(active.length, "CE division")} this semester`)}
+    ${kpi("Evals counted", cur?.n ? `<a href="${esc(sumHref({sem}))}">${cur.n}</a>` : 0, `${plural(active.length, "CE division")} this semester`)}
     ${kpi("Highest division", ranked[0] ? esc(ranked[0].name) : "—", ranked[0] ? `${sumFmt(ranked[0].cells.get(sem).avg)}${improved && improved.ch > 0 ? ` · most improved: ${esc(improved.d.name)} ${sumDelta(improved.ch)}` : ""}` : "Not enough data", " small")}
   </div>`;
 
@@ -1685,16 +1696,16 @@ function sumScoresHTML(s){
 
   // Heat map: team, divisions (open one to see its subsystems), semester by semester.
   const last2 = sems.slice(-2);
-  const rowHTML = (cls, label, cells) => `<tr class="${cls}"><td class="g">${label}</td>${sems.map(sm => sumCell(cells.get(sm), labels)).join("")}<td class="c delta">${last2.length === 2 ? sumDelta(change(cells.get(last2[0]), cells.get(last2[1]))) : "—"}</td></tr>`;
+  const rowHTML = (cls, label, cells, q) => `<tr class="${cls}"><td class="g">${label}</td>${sems.map(sm => sumCell(cells.get(sm), labels, {sem:sm, ...q})).join("")}<td class="c delta">${last2.length === 2 ? sumDelta(change(cells.get(last2[0]), cells.get(last2[1]))) : "—"}</td></tr>`;
   let rowsH = rowHTML("team", "Whole team", s.team);
   for (const d of s.divisions) {
     const open = sumView.open.has(d.name), subs = d.subsystems.length;
     const label = subs ? `<button type="button" class="tg" data-act="sumOpen" data-k="${esc(d.name)}" aria-expanded="${open}">${open ? "▾" : "▸"} ${esc(d.name)} <span class="muted-s">${plural(subs, "subsystem")}</span></button>` : esc(d.name);
-    rowsH += rowHTML("div", label, d.cells);
-    if (open) for (const sub of d.subsystems) rowsH += rowHTML("sub", esc(sub.name), sub.cells);
+    rowsH += rowHTML("div", label, d.cells, {div:d.name});
+    if (open) for (const sub of d.subsystems) rowsH += rowHTML("sub", esc(sub.name), sub.cells, {div:d.name, sub:sub.name});
   }
   h += `<section class="sum-card"><h3>By CE division and subsystem</h3>
-    <div class="sub">Average rating out of 5, and how many evals it comes from. Open a division to see its subsystems. A dashed box means fewer than 3 evals, so one person moves it a lot.</div>
+    <div class="sub">Average rating out of 5, and how many evals it comes from. Open a division to see its subsystems. A dashed box means fewer than 3 evals, so one person moves it a lot. Click a score for its evals.</div>
     <div class="hwrap"><table class="heat"><thead><tr><th class="g">Group</th>${sems.map(sm => `<th${sm === sem ? ' class="focus"' : ""}>${esc(sm)}</th>`).join("")}<th>Change${last2.length === 2 ? `<br><small>${esc(last2[0])} → ${esc(last2[1])}</small>` : ""}</th></tr></thead><tbody>${rowsH}</tbody></table></div>
     ${sumKey(labels)}</section>`;
 
@@ -1704,11 +1715,23 @@ function sumScoresHTML(s){
     h += `<section class="sum-card"><h3>By category · ${esc(sem)}</h3>
       <div class="sub">Each row of the form, averaged across the team and each CE division. Rows the evaluator types in themselves (like a CE's own criteria) count toward the averages above but aren't listed here.</div>
       <div class="hwrap"><table class="heat cats"><thead><tr><th class="g">Category</th><th>Whole team</th>${active.map(d => `<th>${esc(d.name)}</th>`).join("")}</tr></thead><tbody>
-      ${shown.map(c => `<tr><td class="g">${esc(c)}</td>${sumCell(ct.get(c), labels)}${active.map(d => sumCell(cd.get(d.name)?.get(c), labels)).join("")}</tr>`).join("")}
+      ${shown.map(c => `<tr><td class="g">${esc(c)}</td>${sumCell(ct.get(c), labels, {sem, cat:c})}${active.map(d => sumCell(cd.get(d.name)?.get(c), labels, {sem, div:d.name, cat:c})).join("")}</tr>`).join("")}
       </tbody></table></div></section>`;
   }
   h += helpBox(`<p>An eval's score is the average of its ratings (N/O doesn't count); a group's average is the average of its people's scores, so everyone counts once. Only finished or shared evals count, not drafts or self-evals.</p>`, { id: "evals-summary-scores", summary: "How the scores are worked out" });
   return h;
+}
+/** One number's evals: whose, by whom, and the score each one adds. */
+function sumBehindHTML(q){
+  const ask = {sem:q.get("sem") || "", div:q.get("div") || "", sub:q.get("sub") || "", cat:q.get("cat") || ""};
+  const list = behind(sumRows, {typeId:sumView.type, ...ask}), avg = list.length ? list.reduce((t, x) => t + x.score, 0) / list.length : null;
+  const chips = [ask.sem, [ask.div, ask.sub].filter(Boolean).join(" · ") || "Whole team", ask.cat].filter(Boolean);
+  return `<p class="os-back"><a href="#/summary">← Back to Summary</a></p>
+    <p class="os-linked">${chips.map(c => `<span class="badge">${esc(c)}</span>`).join("")} <span>${plural(list.length, "eval")}${avg == null ? "" : `, average <b>${sumFmt(avg)}</b>`}</span></p>
+    ${list.length ? `<div class="table-wrap tablewrap"><table class="table list ev-behind"><thead><tr><th>Who</th><th>Division and subsystem</th><th>Evaluator</th><th>${ask.cat ? esc(ask.cat) : "Average"}</th></tr></thead><tbody>
+      ${list.map(({e, score}) => `<tr data-act="openEval" data-id="${esc(e.id)}" tabindex="0"><td><b>${esc(e.member_name || "Unnamed")}</b></td><td>${esc([e.division, e.subsystem].filter(Boolean).join(" · "))}</td>
+        <td>${esc(personName(e.evaluator_id))}</td><td><span class="ev-score" style="${sumHeat(score)}">${sumFmt(score)}</span></td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty"><h3>No finished evals here</h3></div>`}`;
 }
 function sumKey(labels){
   return `<div class="keyscale" aria-hidden="true">${[1, 2, 3, 4, 5].map(v => `<span style="${sumHeat(v)}">${v} ${esc(labels[v - 1] || "")}</span>`).join("")}</div>`;

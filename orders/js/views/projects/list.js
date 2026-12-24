@@ -3,6 +3,7 @@
  * time from the database. Columns, sort and filter can be saved as a view; several items can be changed at once.
  */
 import { esc, fmtDate } from '../../ui.js';
+import { PRIORITIES } from '../../projects/core.js';
 import { pm } from '../../projects/api.js';
 import { filterBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, moreMenu, treeOrder, personName, itemHref, projectHref } from './kit.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker, readySearches } from './saved.js';
@@ -39,6 +40,8 @@ const saveClosed = (set) => {
  */
 export const SHOW = {
   open: { category: 'open' },
+  doing: { category: 'doing' },
+  done: { category: 'done' },
   overdue: { category: 'open', more: { f: 'overdue' } },
   blocked: { category: 'open', more: { f: 'blocked' } },
   noowner: { category: 'open', owner: 'none' },
@@ -50,6 +53,43 @@ export const SHOW = {
 const BLANK = { q: '', owner: '', category: '', priority: '', type: '', more: null };
 const QUICK = [['open', 'All open'], ['overdue', 'Overdue', 'is-late'], ['blocked', 'Blocked', 'is-late'], ['noowner', 'No owner'], ['due', 'Due in 7 days']];
 const sameFilter = (f, show) => JSON.stringify(Object.keys(BLANK).map((k) => f[k] || null)) === JSON.stringify(Object.keys(BLANK).map((k) => show[k] || null));
+/**
+ * What the address asks for: ?show= (above) or ?owner=, narrowed by space, division, subsystem, status, priority, the week
+ * it was finished and the car. Dashboards link here, so a list holds exactly what its number counted.
+ * → { f: the filter bar's state, car: '' | 'all' | id, words: [what it shows, for the line above the list] } or null
+ */
+export function fromAddress(query, b) {
+  const get = (k) => (query?.get?.(k) || '').slice(0, 80);
+  const id = (k) => (/^[0-9a-f-]{36}$/i.test(get(k)) || get(k) === 'none' ? get(k) : '');
+  const owner = get('owner').replace(/[^\w-]/g, '');
+  const show = SHOW[get('show')] || null;
+  const words = [];
+  const all = [];
+  const pick = (k, name) => {
+    if (!id(k)) return;
+    all.push(id(k) === 'none' ? { f: k, op: 'empty' } : { f: k, op: 'eq', v: id(k) });
+    words.push(name(id(k)));
+  };
+  const space = b.projectByKey.get(get('space').toUpperCase());
+  if (space) (all.push({ f: 'project', op: 'eq', v: space.id }), words.push(space.name));
+  if (id('subsystem') === '' || id('subsystem') === 'none') pick('division', (d) => b.divisionById.get(d)?.name || 'No division');
+  else if (id('division') && id('division') !== 'none') all.push({ f: 'division', op: 'eq', v: id('division') });
+  pick('subsystem', (s) => (s === 'none' ? 'No subsystem' : [b.divisionById.get(b.subsystemById.get(s)?.division_id)?.name, b.subsystemById.get(s)?.name].filter(Boolean).join(' · ') || 'A subsystem'));
+  if (get('status')) (all.push({ f: 'status_name', op: 'eq', v: get('status') }), words.push(get('status')));
+  if (/^\d{4}-\d\d-\d\d$/.test(get('week'))) {
+    const day = (n) => new Date(Date.parse(`${get('week')}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+    all.push({ f: 'completed', op: 'gt', v: day(-1) }, { f: 'completed', op: 'lt', v: day(7) });
+    words.push(`Finished in the week of ${fmtDate(get('week'))}`);
+  }
+  const priority = PRIORITIES.find(([k]) => k === get('priority'));
+  if (priority) words.push(`${priority[1]} priority`);
+  const car = get('car') === 'all' ? 'all' : b.programs.some((p) => p.id === get('car')) ? get('car') : '';
+  if (!show && !owner && !all.length && !priority) return null;
+  const f = { ...BLANK, category: 'open', ...(show || {}), ...(owner ? { owner } : {}), ...(priority ? { priority: priority[0] } : {}) };
+  if (get('week')) f.category = '';
+  const more = [...(f.more ? [f.more] : []), ...all];
+  return { f: { ...f, more: more.length > 1 ? { all: more } : more[0] || null }, car, words };
+}
 /** How many items each of these finds (keys of SHOW) in a Space (or everywhere), for the cars shown. */
 export const showCounts = (keys, { project = null, cars = null }) => pm.counts({ project, cars, filters: Object.fromEntries(keys.map((k) => [k, filterOf({ ...BLANK, ...SHOW[k] })])) });
 
@@ -57,16 +97,19 @@ export async function renderList(el, scope) {
   const { b, project, cfg } = scope;
   const st = stateOf(project?.id || '');
   const query = scope.params?.query;
-  // …/list?owner=<person or none>: their open items (the Workload table links here)
-  const owner = (query?.get?.('owner') || '').replace(/[^\w-]/g, '');
-  const show = owner ? `owner:${owner}` : query?.get?.('show') || '';
-  const want = owner ? { category: 'open', owner } : SHOW[show];
+  const want = fromAddress(query, b);
+  // which choice this is: a plain ?show= by its name (the filters above the list compare it), anything longer by its address
+  const asked = new URLSearchParams(query || '');
+  asked.delete('item');
+  const show = [...asked.keys()].join() === 'show' ? asked.get('show') : asked.toString();
   if (want && st.shown !== show) {
     // keep what the List showed before, to go back to it when the List is opened without ?show=
     if (!st.shown) st.before = { f: { ...st.f }, view: st.view, dirty: st.dirty, sort: st.sort, dir: st.dir, page: st.page };
-    const recent = ['finished', 'changed', 'added'].includes(show);
-    Object.assign(st, { view: 'none', dirty: true, page: 0, sort: recent ? 'updated' : show === 'open' ? 'rank' : 'due', dir: recent ? 'desc' : 'asc' });
-    Object.assign(st.f, BLANK, want);
+    const kind = asked.get('show') || (asked.get('week') ? 'finished' : '');
+    const recent = ['finished', 'changed', 'added', 'done'].includes(kind);
+    Object.assign(st, { view: 'none', dirty: true, page: 0, sort: recent ? 'updated' : kind === 'open' ? 'rank' : 'due', dir: recent ? 'desc' : 'asc' });
+    Object.assign(st.f, want.f);
+    st.asked = JSON.stringify(st.f);
   } else if (!want && st.shown && st.before) {
     const { f, ...rest } = st.before;
     Object.assign(st, rest);
@@ -74,6 +117,10 @@ export async function renderList(el, scope) {
     st.before = null;
   }
   st.shown = want ? show : '';
+  // the car the link was about, instead of the one chosen at the top; every Space that isn't archived, like the Dashboards
+  const only = !want?.car ? scope.only : want.car === 'all' ? null : { f: 'program', op: 'in', v: [want.car] };
+  const within = want && !project ? { f: 'project', op: 'in', v: scope.projectIds } : null;
+  const filter = () => (within ? { all: [...(filterOf(st.f)?.all || []), within] } : filterOf(st.f));
   if (st.archived) return renderArchived(el, scope, st);
   const views = [...readySearches(recentItems().map((r) => r.key)), ...viewsFor(await loadViews(), 'list', project?.id)];
   if (st.view === undefined) applyView(st, pickView(views.filter((v) => !v.ready), null, b.me));
@@ -85,7 +132,7 @@ export async function renderList(el, scope) {
   let page;
   const counting = showCounts(QUICK.map(([k]) => k), { project: project?.id, cars: scope.only }).catch(() => ({}));
   try {
-    page = await pm.search({ project: project?.id, cars: scope.only, filter: filterOf(st.f), q: st.f.q, sort: st.sort, dir: st.dir, limit: PAGE, offset: st.page * PAGE });
+    page = await pm.search({ project: project?.id, cars: only, filter: filter(), q: st.f.q, sort: st.sort, dir: st.dir, limit: PAGE, offset: st.page * PAGE });
   } catch (err) {
     el.innerHTML = `<div class="alert alert-error">${esc(err.message)}</div><p><button type="button" class="btn" data-reset>Clear the filter</button></p>`;
     el.querySelector('[data-reset]').onclick = () => (states.delete(project?.id || ''), scope.rerender());
@@ -99,12 +146,14 @@ export async function renderList(el, scope) {
   const [counts, under] = await Promise.all([counting, linksUnder(shown)]);
   const quick = `<nav class="pm-quick" aria-label="Quick filters">${QUICK.map(([k, label, cls = '']) => `<a class="${cls}" href="${scope.base}?show=${k}" data-show="${k}" ${sameFilter(st.f, SHOW[k]) ? 'aria-current="true"' : ''}>${label}${
     counts[k] === undefined ? '' : ` <b class="${counts[k] ? '' : 'is-zero'}">${counts[k]}</b>`}</a>`).join('')}</nav>`;
+  const words = want ? [...(st.asked === JSON.stringify(st.f) ? want.words : []), ...(want.car === 'all' ? ['Every car'] : want.car ? [b.programs.find((p) => p.id === want.car).name] : [])] : [];
+  const linked = words.length ? `<p class="os-linked" data-linked>${words.map((w) => `<span class="chip">${esc(w)}</span>`).join('')} <a class="small" href="${scope.base}?show=open">Show all open items</a></p>` : '';
   const canBulk = project ? can(b, project.id, 'edit') || can(b, project.id, 'create') : true;
 
   el.innerHTML = `<div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
       <div class="card-actions"><select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>
         ${moreMenu([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}</div></div>
-    ${quick}
+    ${quick}${linked}
     <p class="muted small pm-list-count" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
       ${page.items.length && (project ? can(b, project.id, 'edit') : b.projects.some((p) => can(b, p.id, 'edit'))) ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
       ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}
@@ -171,7 +220,7 @@ export async function renderList(el, scope) {
     tog.textContent = closed.has(id) ? '▸' : '▾';
   });
   el.querySelector('[data-csv]').onclick = async () => {
-    const all = await attempt(() => pm.searchAll({ project: project?.id, cars: scope.only, filter: filterOf(st.f), q: st.f.q, sort: st.sort, dir: st.dir }));
+    const all = await attempt(() => pm.searchAll({ project: project?.id, cars: only, filter: filter(), q: st.f.q, sort: st.sort, dir: st.dir }));
     if (all) downloadCsv(b, all.items, scope, `${project?.key || 'projects'}-items.csv`);
   };
 

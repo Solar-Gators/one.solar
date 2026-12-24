@@ -3,14 +3,17 @@
  *   People: invited, came, late, walk-ins, excused, missed, rate, last came, and a count per category;
  *   Events: invited, RSVPs, came, walk-ins, turnout (and by division / subsystem);
  *   Groups: each division or subsystem's average rate, and how many are at or above / below a threshold.
+ * A division, a subsystem or "Below 75%" opens its people; a point on the chart opens that month's events. The address
+ * keeps the filters, so a copied link shows someone else the same table (of what they may see).
  * Filter by semester, dates, category, division, subsystem and position; download any table. A person's name
  * opens every event they were invited to. Nothing is weighted: the team decides what the numbers mean.
  */
 import { esc } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
-import { peopleStats, eventsTable, groupStats, personHistory, countedEvents, pct } from '../../events/stats.js';
-import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, placeOf, remember, downloadFile, downloadXlsx, fileDate, attempt } from './kit.js';
+import { peopleStats, eventsTable, groupStats, byMonth, personHistory, countedEvents, pct } from '../../events/stats.js';
+import { from } from '../../wayBack.js';
+import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, placeOf, remember, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
 
 let closeBound = false;
 const TABS = [['people', 'People'], ['events', 'Events'], ['groups', 'Divisions & subsystems']];
@@ -20,16 +23,38 @@ async function loadAll() {
   return { b, data: { events, invitees, rsvps, attendance, people: b.people, org: b.org, divisions: b.divisions, subsystems: b.subsystems } };
 }
 
-/** The filters, kept in this browser. */
-function filtersOf(events) {
-  const saved = remember.get('stats', {});
+/** What an address can hold, by its name there. "rate" (below or atleast the threshold) is only ever in an address. */
+const IN_ADDRESS = ['semester', 'kinds', 'from', 'to', 'division', 'subsystem', 'role', 'groupBy', 'threshold', 'rate'];
+function readAddress(query) {
+  if (![...IN_ADDRESS, 'categories', 'excused'].some((k) => query?.has(k))) return null;
+  const f = Object.fromEntries(IN_ADDRESS.filter((k) => query.has(k)).map((k) => [k, query.get(k)]));
+  if (query.has('categories')) f.categories = query.get('categories').split(',').filter(Boolean);
+  if (query.has('excused')) f.noIsExcused = query.get('excused') !== '0';
+  if (f.threshold !== undefined) f.threshold = Math.min(100, Math.max(0, Number(f.threshold) || 0));
+  if (f.semester === 'all') f.semester = '';
+  return f;
+}
+function addressOf(f, tab) {
+  const q = new URLSearchParams({ semester: f.semester || 'all' });
+  if (f.kinds !== 'events') q.set('kinds', f.kinds);
+  for (const k of ['from', 'to', 'division', 'subsystem', 'role']) if (f[k]) q.set(k, f[k]);
+  if (f.categories.length) q.set('categories', f.categories.join(','));
+  if (!f.noIsExcused) q.set('excused', '0');
+  if (tab === 'groups') (q.set('groupBy', f.groupBy), q.set('threshold', f.threshold));
+  if (tab === 'people' && f.rate) (q.set('rate', f.rate), q.set('threshold', f.threshold));
+  return `#/events/stats${tab === 'people' ? '' : `/${tab}`}?${q}`;
+}
+
+/** The filters: the address's, else the ones kept in this browser. */
+function filtersOf(events, query = null) {
+  const saved = readAddress(query) || remember.get('stats', {});
   const sems = semestersIn(events.filter((e) => new Date(e.starts_at) <= new Date()));
   const now = semesterOf(new Date().toISOString());
   return {
     semester: saved.semester === undefined ? (sems.includes(now) ? now : sems[0] || '') : saved.semester,
     categories: saved.categories || [], from: saved.from || '', to: saved.to || '',
     division: saved.division || '', subsystem: saved.subsystem || '', role: saved.role || '',
-    kinds: saved.kinds || 'events', noIsExcused: saved.noIsExcused !== false, by: saved.by || 'division', threshold: saved.threshold ?? 75,
+    kinds: saved.kinds || 'events', noIsExcused: saved.noIsExcused !== false, groupBy: saved.groupBy || 'both', threshold: saved.threshold ?? 75, rate: ['below', 'atleast'].includes(saved.rate) ? saved.rate : '',
     sort: saved.sort || 'name', dir: saved.dir || 'asc',
   };
 }
@@ -52,13 +77,13 @@ function filterBar(b, f, events, tab) {
     <div class="list-filter-pop ev-stats-pop">
     <label>From <input type="date" name="from" value="${esc(f.from)}"></label>
     <label>To <input type="date" name="to" value="${esc(f.to)}"></label>
-    ${tab !== 'events' ? `<label>Division <select name="division">${opt('', 'All', !f.division)}${b.divisions.filter((d) => !d.archived_at).map((d) => opt(d.id, d.name, d.id === f.division)).join('')}</select></label>
-    <label>Subsystem <select name="subsystem">${opt('', 'All', !f.subsystem)}${b.subsystems.filter((s) => !s.archived_at).map((s) => opt(s.id, `${b.names.division.get(s.division_id) || ''} · ${s.name}`, s.id === f.subsystem)).join('')}</select></label>
+    ${tab !== 'events' ? `<label>Division <select name="division">${opt('', 'All', !f.division)}${f.division === 'none' ? opt('none', 'Not in a division', true) : ''}${b.divisions.filter((d) => !d.archived_at).map((d) => opt(d.id, d.name, d.id === f.division)).join('')}</select></label>
+    <label>Subsystem <select name="subsystem">${opt('', 'All', !f.subsystem)}${f.subsystem === 'none' ? opt('none', 'Not in a subsystem', true) : ''}${b.subsystems.filter((s) => !s.archived_at).map((s) => opt(s.id, `${b.names.division.get(s.division_id) || ''} · ${s.name}`, s.id === f.subsystem)).join('')}</select></label>
     <label>Position <select name="role">${opt('', 'All', !f.role)}${b.positions.map((r) => opt(r.key, r.label, r.key === f.role)).join('')}</select></label>` : ''}
     <div class="ev-cat-filter" role="group" aria-label="Categories"><span>Categories</span>${b.categories.filter((c) => !c.archived_at).map((c) =>
       `<label class="pm-check"><input type="checkbox" name="category" value="${esc(c.id)}" ${f.categories.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
     <label class="pm-check"><input type="checkbox" name="noIsExcused" ${f.noIsExcused ? 'checked' : ''}> "Can't make it" counts as excused</label>
-    ${tab === 'groups' ? `<label>By <select name="by">${opt('division', 'Division', f.by === 'division')}${opt('subsystem', 'Subsystem', f.by === 'subsystem')}</select></label>
+    ${tab === 'groups' ? `<label>By <select name="groupBy">${opt('both', 'Division, then subsystem', f.groupBy === 'both')}${opt('division', 'Division', f.groupBy === 'division')}${opt('subsystem', 'Subsystem', f.groupBy === 'subsystem')}</select></label>
       <label>Threshold <input type="number" name="threshold" min="0" max="100" step="5" value="${esc(f.threshold)}"> %</label>` : ''}
     <button type="button" class="link-btn" data-reset>Reset all filters</button>
     </div></details>
@@ -70,7 +95,7 @@ function readFilters(form, f) {
     semester: e.semester.value, kinds: e.kinds?.value || 'events', from: e.from.value, to: e.to.value,
     division: e.division?.value ?? f.division, subsystem: e.subsystem?.value ?? f.subsystem, role: e.role?.value ?? f.role,
     categories: [...form.querySelectorAll('[name=category]:checked')].map((x) => x.value), noIsExcused: e.noIsExcused.checked,
-    by: e.by?.value ?? f.by, threshold: e.threshold ? Number(e.threshold.value) || 0 : f.threshold,
+    groupBy: e.groupBy?.value ?? f.groupBy, threshold: e.threshold ? Number(e.threshold.value) || 0 : f.threshold,
   });
 }
 
@@ -86,14 +111,16 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
     if (blank(x) || blank(y)) return blank(x) - blank(y) ? (blank(x) ? -1 : 1) : 0;
     return typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y)) : x - y;
   };
-  const sorted = [...rows].sort((a, z) => (dir === 'asc' ? 1 : -1) * cmp(val(sortCol, a), val(sortCol, z))
+  const order = (list) => [...list].sort((a, z) => (dir === 'asc' ? 1 : -1) * cmp(val(sortCol, a), val(sortCol, z))
     || String(val(cols[0], a)).localeCompare(String(val(cols[0], z))));
+  const tree = rows.some((r) => r.kids);   // rows with rows under them stay above them, however it's sorted
+  const sorted = order(rows).flatMap((r) => [r, ...order(r.kids || [])]);
   Object.assign(box.dataset, { sortKey: sortCol.key, sortDir: dir });   // what's shown, so a click flips it
-  box.innerHTML =`<div class="ev-table-tools"><span class="muted small">${rows.length} ${rows.length === 1 ? 'row' : 'rows'}</span>
+  box.innerHTML =`<div class="ev-table-tools"><span class="muted small">${sorted.length} ${sorted.length === 1 ? 'row' : 'rows'}</span>
       <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button></div>
-    ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable ev-stats-table" data-fit><thead><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${c === sortCol ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+    ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable ev-stats-table${tree ? ' os-tree' : ''}" data-fit><thead><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${c === sortCol ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
       <button type="button" class="ev-sort" data-sort="${esc(c.key)}">${esc(c.label)}${c === sortCol ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
-      <tbody>${sorted.map((r) => `<tr ${onRow ? `data-href="${esc(onRow(r))}"` : ''}>${cols.map((c, i) => `<td data-label="${esc(c.label)}" class="${c.num ? 'num' : ''}${i ? '' : ' cell-primary'}">${c.html ? c.html(r) : esc(c.value(r) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      <tbody>${sorted.map((r) => `<tr ${tree ? `class="${r.parent ? 'is-sub' : 'is-main'}"` : ''} ${onRow ? `data-href="${esc(onRow(r))}"` : ''}>${cols.map((c, i) => `<td data-label="${esc(c.label)}" class="${c.num ? 'num' : ''}${i ? '' : ' cell-primary'}">${c.html ? c.html(r) : esc(c.value(r) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       : `<p class="empty">${empty}</p>`}`;
   const plain = () => [cols.map((c) => c.label), ...sorted.map((r) => cols.map((c) => (c.export ? c.export(r) : c.value(r) ?? '')))];
   box.querySelector('[data-csv]').onclick = () => downloadFile(`${name}-${fileDate()}.csv`, toCsv(plain()));
@@ -108,19 +135,68 @@ export async function renderEventStats(el, ctx) {
   if (missing) return (el.innerHTML = missing);
   const tab = TABS.some(([k]) => k === ctx.params.id) ? ctx.params.id : 'people';
   const { b, data } = await loadAll();
-  const f = filtersOf(data.events);
-  el.innerHTML = `${header('Attendance stats', 'Who came to what, and how many came to what. Only events that have started count; cancelled ones don\'t.')}
-    <nav class="page-tabs" aria-label="Stats">${TABS.map(([k, l]) => `<a href="#/events/stats${k === 'people' ? '' : `/${k}`}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</nav>
-    <div data-bar></div><section class="card" data-out></section>`;
+  const f = filtersOf(data.events, ctx.params.query);
+  el.innerHTML = `${header('Attendance stats', 'Who came to what, and how many came to what. Only events that have started count; cancelled ones don\'t.',
+    '<button type="button" class="btn" data-copy-link>Copy link</button>')}
+    <nav class="page-tabs" aria-label="Stats">${TABS.map(([k, l]) => `<a href="${esc(addressOf({ ...f, rate: '' }, k))}" data-stats-tab="${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</nav>
+    <div data-bar></div><div data-chart></div><section class="card" data-out></section>`;
   const out = el.querySelector('[data-out]');
-  const keep = () => remember.set('stats', f);
+  const keep = () => {
+    remember.set('stats', { ...f, rate: '' });
+    history.replaceState(history.state, '', addressOf(f, tab));
+  };
+  el.querySelector('[data-copy-link]').onclick = () => {
+    history.replaceState(history.state, '', addressOf(f, tab));
+    navigator.clipboard.writeText(location.href).then(() => toast('Link copied. It opens this table with these filters.'), () => toast('Couldn\'t copy. The link is in the address bar.', 'bad'));
+  };
+  /** This table's filters in words, each with × to take it off (the Filter button alone only says how many). */
+  const inUse = () => {
+    const name = { division: f.division === 'none' ? 'Not in a division' : b.names.division.get(f.division), subsystem: f.subsystem === 'none' ? 'Not in a subsystem' : b.subsystems.find((s) => s.id === f.subsystem)?.name };
+    const chips = [...(tab === 'events' ? [] : ['division', 'subsystem'].filter((k) => f[k]).map((k) => [k, k === 'division' ? 'Division' : 'Subsystem', name[k] || '?'])),
+      ...(tab === 'people' && f.rate ? [['rate', 'Rate', `${f.rate === 'below' ? 'below' : 'at least'} ${f.threshold}%`]] : [])];
+    return chips.map(([k, l, v]) => `<span class="list-chip">${l}: <strong>${esc(v)}</strong><button type="button" data-unfilter="${k}" aria-label="Remove the ${l} filter">×</button></span>`).join(' ');
+  };
+
+  /** One line per division, month by month: a drop shows before it moves the season's average. */
+  const drawChart = (opts) => {
+    const months = byMonth(data, opts);
+    const divs = b.divisions.filter((d) => (!f.division || d.id === f.division) && months.some((m) => m.rates.has(d.id)));
+    const box = el.querySelector('[data-chart]');
+    if (months.length < 2 || !divs.length) return void (box.innerHTML = '');
+    const small = matchMedia('(max-width: 760px)').matches;
+    const W = small ? 360 : 900;
+    const H = small ? 210 : 250;
+    const right = small ? 12 : 170;
+    const x = (i) => 40 + 12 + (i * (W - 40 - 24 - right)) / (months.length - 1);
+    const y = (v) => 14 + (1 - v) * (H - 44);
+    const label = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short' });
+    const tone = (d) => (b.divisions.indexOf(d) < 6 ? b.divisions.indexOf(d) + 1 : 0);   // a division keeps its colour whatever is filtered
+    const ends = divs.map((d) => ({ d, y: y([...months].reverse().find((m) => m.rates.has(d.id)).rates.get(d.id)) })).sort((a, z) => a.y - z.y);
+    ends.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 16); });
+    const over = Math.max(0, ends.at(-1).y - (H - 26));   // names pushed off the bottom: move the pile up
+    const line = (d) => {
+      const pts = months.map((m, i) => ({ m, x: x(i), v: m.rates.get(d.id) })).filter((p) => p.v !== undefined);
+      return `<g class="pie-${tone(d)}"><polyline points="${pts.map((p) => `${p.x.toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"></polyline>${pts.map((p) => {
+        const says = `${d.name}, ${label(p.m.month)}: ${pct(p.v)}`;
+        return `<a href="${esc(addressOf({ ...f, from: p.m.from, to: p.m.to }, 'events'))}"${from('Attendance stats')} aria-label="${esc(says)}"><title>${esc(says)}. Click for that month's events.</title>
+          <circle class="is-hit" cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14"></circle><circle cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5"></circle></a>`;
+      }).join('')}</g>`;
+    };
+    box.innerHTML = `<section class="card ev-trend"><h2>Average rate by month</h2><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Average attendance rate by month, one line per division">
+        ${[0, 0.5, 1].map((v) => `<line x1="40" x2="${W - right}" y1="${y(v)}" y2="${y(v)}"></line><text x="34" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('')}
+        ${months.map((m, i) => (small && months.length > 7 && i % 2 ? '' : `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${label(m.month)}</text>`)).join('')}
+        ${divs.map(line).join('')}
+        ${small ? '' : ends.map((e) => `<g class="pie-${tone(e.d)}"><circle cx="${W - right + 12}" cy="${(e.y - over).toFixed(1)}" r="5"></circle></g><text class="is-name" x="${W - right + 22}" y="${(e.y - over + 4).toFixed(1)}">${esc(e.d.name)}</text>`).join('')}</svg>
+      ${small && divs.length > 1 ? `<p class="ev-trend-key">${divs.map((d) => `<span><i class="pie-${tone(d)}"></i>${esc(d.name)}</span>`).join('')}</p>` : ''}
+      <p class="muted small">Click a point for that month's events.</p></section>`;
+  };
 
   const draw = () => {
     const opts = { ...f, threshold: f.threshold / 100 };
     const n = countedEvents(data, opts).length;
     const cats = b.categories.filter((c) => !c.archived_at && (!f.categories.length || f.categories.includes(c.id)));
     if (tab === 'people') {
-      const rows = peopleStats(data, opts);
+      const rows = peopleStats(data, opts).filter((r) => !f.rate || (r.rate !== null && (r.rate < opts.threshold) === (f.rate === 'below')));
       const num = (key, label, fn = (r) => r[key]) => ({ key, label, num: true, value: fn });
       table(out, f, [
         { key: 'name', label: 'Name', value: (r) => r.person.full_name || r.person.email, html: (r) => `<a href="#/events/stats/person/${esc(r.person.id)}">${esc(r.person.full_name || r.person.email)}</a>` },
@@ -146,18 +222,30 @@ export async function renderEventStats(el, ctx) {
       ], rows, { name: 'attendance-events', empty: 'No events match these filters.', onRow: (r) => eventHref(r.event.id) });
       out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${rows.length} event${rows.length === 1 ? '' : 's'}${avg.length ? `; average turnout ${pct(avg.reduce((s, r) => s + r.turnout, 0) / avg.length)}, ${Math.round(rows.reduce((s, r) => s + r.came, 0) / rows.length)} people on average` : ''}. Turnout: invited people who came, out of everyone invited.</p>`);
     } else {
-      const rows = groupStats(data, opts, f.by, f.threshold / 100);
+      // the filter's own division or subsystem: someone in two of them shouldn't add a row for the other
+      const wanted = (by) => groupStats(data, opts, by, opts.threshold).filter((g) => !f[by] || (g.id || 'none') === f[by]);
+      const subs = f.groupBy === 'division' ? [] : wanted('subsystem').filter((g) => f.groupBy === 'subsystem' || (g.id && g.division_id));
+      const rows = f.groupBy === 'subsystem' ? subs : wanted('division').map((d) => (f.groupBy === 'both' ? { ...d, kids: subs.filter((s) => s.division_id === d.id).map((s) => ({ ...s, parent: d.id })) } : d));
       const divName = (id) => b.names.division.get(id) || '';
+      const kind = (r) => (r.parent || f.groupBy === 'subsystem' ? 'subsystem' : 'division');
+      const people = (r, n, rate = '') => (n ? `<a class="os-go" href="${esc(addressOf({ ...f, [kind(r)]: r.id || 'none', rate }, 'people'))}"${from('Attendance stats')}>${esc(n)}</a>` : '0');
+      drawChart(opts);
       table(out, f, [
-        { key: 'name', label: f.by === 'division' ? 'Division' : 'Subsystem', value: (r) => (f.by === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name) },
+        { key: 'name', label: f.groupBy === 'subsystem' ? 'Subsystem' : 'Division', value: (r) => (f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name),
+          html: (r) => people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name), export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
         { key: 'people', label: 'People', num: true, value: (r) => r.people },
         { key: 'avg', label: 'Average rate', num: true, value: (r) => r.avgRate, html: (r) => pct(r.avgRate), export: (r) => (r.avgRate === null ? '' : Math.round(r.avgRate * 100)) },
-        { key: 'above', label: `At or above ${f.threshold}%`, num: true, value: (r) => r.above }, { key: 'below', label: `Below ${f.threshold}%`, num: true, value: (r) => r.below },
+        { key: 'above', label: `At or above ${f.threshold}%`, num: true, value: (r) => r.above, html: (r) => people(r, r.above, 'atleast') },
+        { key: 'below', label: `Below ${f.threshold}%`, num: true, value: (r) => r.below, html: (r) => people(r, r.below, 'below') },
         { key: 'came', label: 'Check-ins', num: true, value: (r) => r.came }, { key: 'invited', label: 'Invitations', num: true, value: (r) => r.invited },
-      ], rows, { name: `attendance-${f.by === 'division' ? 'divisions' : 'subsystems'}`, empty: 'Nothing to show.' });
-      out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${n} event${n === 1 ? '' : 's'} counted. Someone in two ${f.by === 'division' ? 'divisions' : 'subsystems'} counts in both. The threshold only sorts people; it isn't a rule.</p>`);
+      ], rows, { name: `attendance-${f.groupBy === 'subsystem' ? 'subsystems' : 'divisions'}`, empty: 'Nothing to show.' });
+      out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${n} event${n === 1 ? '' : 's'} counted. Someone in two ${f.groupBy === 'subsystem' ? 'subsystems' : 'divisions'} counts in both. The threshold only sorts people; it isn't a rule.</p>`);
     }
+    const chips = inUse();
+    if (chips) out.insertAdjacentHTML('afterbegin', `<p class="os-linked">${chips}</p>`);
   };
+  /** The three tabs carry the filters along. */
+  const drawTabs = () => el.querySelectorAll('[data-stats-tab]').forEach((a) => (a.href = addressOf({ ...f, rate: '' }, a.dataset.statsTab)));
   const drawBar = () => {
     el.querySelector('[data-bar]').innerHTML = filterBar(b, f, data.events, tab);
     const form = el.querySelector('[data-filters]');
@@ -165,6 +253,7 @@ export async function renderEventStats(el, ctx) {
       readFilters(form, f);
       keep();
       const on = activeFilters(f, tab);
+      drawTabs();
       const sum = form.querySelector('[data-filter-sum]');
       sum.innerHTML = filterLabel(on);
       sum.classList.toggle('is-on', !!on);
@@ -179,11 +268,21 @@ export async function renderEventStats(el, ctx) {
     form.querySelector('[data-reset]').addEventListener('click', () => {
       remember.set('stats', {});
       Object.assign(f, filtersOf(data.events));
+      history.replaceState(history.state, '', `#/events/stats${tab === 'people' ? '' : `/${tab}`}`);
+      drawTabs();
       drawBar();
       draw();
     });
   };
   out.addEventListener('click', (x) => {
+    const off = x.target.closest('[data-unfilter]');
+    if (off) {
+      f[off.dataset.unfilter] = '';
+      keep();
+      drawTabs();
+      drawBar();
+      return draw();
+    }
     const s = x.target.closest('[data-sort]');
     if (s) {
       // A new column starts with the most first (names: A to Z); a second click flips it.

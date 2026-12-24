@@ -882,7 +882,7 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-widget', { hasText: 'Progress by CE division' })).toContainText('Battery');
     await expect(page.locator('.pm-widget', { hasText: 'Schedule slippage' })).toContainText('Battery Engineering');
     await shot(page, 'dashboard');
-    const adminOpen = Number(await page.locator('.pm-big span').first().locator('strong').textContent());
+    const adminOpen = Number(await page.locator('.pm-big a').first().locator('strong').textContent());
     await open(page, '/projects/#/projects/dashboards/review', '.pm-review');
     await expect(page.locator('.pm-review')).toContainText('Dates that moved');
     expect(await page.locator('.pm-review').evaluate((n) => n.scrollHeight - n.clientHeight), 'the whole page shows, no box to scroll').toBeLessThanOrEqual(1);
@@ -897,7 +897,7 @@ test.describe('projects', () => {
     await open(page, '/projects/#/projects/dashboards', '.pm-dash');
     await expect(page.locator('.pm-widget', { hasText: 'Spaces: progress' })).toContainText('Battery Engineering');
     await expect(page.locator('#app')).not.toContainText('Sponsor talks');
-    expect(Number(await page.locator('.pm-big span').first().locator('strong').textContent())).toBe(adminOpen - 1);
+    expect(Number(await page.locator('.pm-big a').first().locator('strong').textContent())).toBe(adminOpen - 1);
     await open(page, '/projects/#/projects/all', '.pm-project');
     await expect(page.locator('#app')).not.toContainText('Sponsor talks');
     await page.goto('/projects/#/projects/p/SEC');

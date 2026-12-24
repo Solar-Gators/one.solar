@@ -153,6 +153,11 @@ test.describe('inventory', () => {
     const powertrain = page.locator('.inv-roll', { hasText: 'Powertrain' });
     await expect(powertrain).toContainText('Battery');
     await expect(powertrain).toContainText('20 ea');
+    await powertrain.locator('a', { hasText: 'Battery' }).click();   // the uses behind the number
+    await expect(page.locator('[data-uses]')).toContainText('20 ea');
+    await expect(page.locator('.os-linked')).toContainText('Battery');
+    await page.locator('[data-way-back]').click();
+    await expect(page.locator('.inv-roll').first()).toBeVisible();
   });
 
   test('a QR label opens the item, and a use can be recorded from it', async () => {

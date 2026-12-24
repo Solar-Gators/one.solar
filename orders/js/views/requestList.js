@@ -2,11 +2,13 @@
  * Requests page: this season's requests (or a past season), filterable and sortable.
  * Columns, filters and the default sort come from Admin → Lists, layout & Excel (js/listColumns.js).
  * On top: your own requests that need you (from any season). Newcomers start on Home.
+ * The address keeps the filters once they're changed (#/requests?status=Approved&subsystem=Battery), so a link opens the
+ * same list. A Space's money card also links here with its own two: subsystem_id= and numbers= (LINK_FILTERS).
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { softReads, esc, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
-import { listColumns, listSort, listFilters, OPEN } from '../listColumns.js';
+import { softReads, esc, fmtMoney, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
+import { listColumns, listSort, listFilters, availableFilters, OPEN } from '../listColumns.js';
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
 import { bindPeek } from '../peek.js';
@@ -14,8 +16,24 @@ import { withReceive, bindReceive } from './receiveButtons.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
-const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null };
+const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null, linked: false };
+const SPENT = '@spent';
+const SPENT_STATUSES = ['Ordered', 'Received'];
 const PAGE = 100;
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/** Filters only a link can set: ordered or received together, a subsystem by its id (renamed or not), a list of requests. */
+function linkFilters(query, filters, config, all) {
+  const out = filters.map((f) => (f.key === 'status' && query.get('status') === SPENT
+    ? { ...f, options: [[SPENT, 'Ordered or received'], ...f.options], match: (r, v, ctx) => (v === SPENT ? SPENT_STATUSES.includes(r.status) : f.match(r, v, ctx)) } : f));
+  // a filter this list doesn't normally show still counts when a link asks for it
+  for (const f of availableFilters(config)) if (query.get(f.key) && !out.some((x) => x.key === f.key)) out.push(f.key === 'status' ? linkFilters(query, [f], config, all)[0] : f);
+  const sub = query.get('subsystem_id') || '';
+  if (UUID.test(sub)) out.push({ key: 'subsystem_id', label: 'Subsystem', all: 'Any', options: [[sub, all.find((r) => r.subsystem_id === sub)?.subsystem || 'This subsystem']], match: (r, v) => r.subsystem_id === v });
+  const numbers = (query.get('numbers') || '').split(',').filter(Boolean).slice(0, 100);
+  if (numbers.length) out.push({ key: 'numbers', label: 'Linked to', all: 'Any', options: [[numbers.join(','), query.get('space')?.slice(0, 80) || 'a Space']], match: (r) => numbers.includes(r.request_number) });
+  return out;
+}
 
 /** Everything a search can match: IDs, names, vendors, items, part numbers, ticket #, custom answers. */
 function searchText(r) {
@@ -29,22 +47,29 @@ function searchText(r) {
     .toLowerCase();
 }
 
-export async function renderRequestList(el, { config, rerender }) {
+export async function renderRequestList(el, { config, rerender, params }) {
+  const query = params?.query || new URLSearchParams();
+  const linked = [...query.keys()].length > 0;
+  if (linked) Object.assign(state, { q: query.get('q') || '', season: query.get('season') === config.season ? '' : query.get('season') || '' });
+  else if (state.linked) Object.assign(state, { q: '', season: '', values: null });   // back to the list as it was left
+  state.linked = linked;
+  const numbers = !!query.get('numbers');   // these can be from any season
   const season = state.season || config.season;
   const load = softReads();
   const [all, seasons, mine, watched] = await Promise.all([
-    api.listRequests(null, { season }),
+    api.listRequests(null, numbers ? {} : { season }),
     api.listSeasons(),
     load(api.listMyUnfinished(auth.user.id), [], 'your drafts'),
     load(api.listMyWatchedRequestIds(auth.user.id), [], 'which requests you watch'),
   ]);
   const watching = new Set(watched);
   const seasonList = [...new Set([config.season, ...seasons])].filter(Boolean).sort().reverse();
-  const isCurrent = season === config.season;
+  const isCurrent = numbers || season === config.season;
   for (const r of all) r._search = searchText(r);
 
   const columns = listColumns('requests', config);
-  const filters = listFilters(config);
+  const filters = linkFilters(query, listFilters(config), config, all);
+  if (linked) state.values = Object.fromEntries(filters.filter((f) => f.options.some(([v]) => v === query.get(f.key)) || (f.key === 'numbers' && numbers)).map((f) => [f.key, f.key === 'numbers' ? f.options[0][0] : query.get(f.key)]));
   state.values ||= rememberedFilters('requests', filters);
   // Start from the configured default sort; re-apply it if an admin changes the default.
   const defaultSort = listSort('requests', config);
@@ -114,10 +139,21 @@ export async function renderRequestList(el, { config, rerender }) {
     ${listBar({
       id: 'requests', views, count, group: groupOptions.length ? { options: groupOptions, value: state.group } : null,
       q: state.q, placeholder: 'Search ID, title, person, vendor, item, part #, ticket #…', filters, values: state.values, searchAttr: 'id="q"',
-      extra: `${seasonList.length > 1 ? `<select id="season" class="list-bar-select" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}<label class="sheet-only"><span>Sort by</span>${sortSelect(columns, state.sort)}</label>`,
+      extra: `${seasonList.length > 1 && !numbers ? `<select id="season" class="list-bar-select" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}<label class="sheet-only"><span>Sort by</span>${sortSelect(columns, state.sort)}</label>`,
     })}
     <div id="results" class="two-line"></div>`;
 
+  /** The filters in the address, so it can be copied, reloaded or come back to. */
+  const keepAddress = () => {
+    const q = new URLSearchParams();
+    for (const f of filters) if (state.values[f.key]) q.set(f.key, state.values[f.key]);
+    if (state.values.numbers && query.get('space')) q.set('space', query.get('space'));
+    if (state.q) q.set('q', state.q);
+    if (state.season) q.set('season', state.season);
+    if (!q.size) q.set('status', '');   // "all of them" is a choice too, not the filters remembered from last time
+    history.replaceState(history.state, '', `#/requests?${q}`);
+    state.linked = true;
+  };
   let limit = PAGE;
   let sheet = null;   // phones: the filters open from one button
   const apply = () => {
@@ -125,7 +161,9 @@ export async function renderRequestList(el, { config, rerender }) {
     const rows = all.filter(
       (r) => filters.every((f) => !state.values[f.key] || f.match(r, state.values[f.key], ctx)) && words.every((w) => r._search.includes(w))
     );
-    setListCount(el, rows.length, all.length);
+    // opened from an amount: say what these add up to
+    const sums = state.values.subsystem_id || state.values.numbers ? `· ${fmtMoney(rows.reduce((s, r) => s + (Number(r.total) || 0), 0))}` : '';
+    setListCount(el, rows.length, all.length, sums);
     sheet?.set({ n: filters.filter((f) => state.values[f.key]).length, done: `Show ${rows.length} request${rows.length === 1 ? '' : 's'}` });
     const results = el.querySelector('#results');
     if (!rows.length && state.values.owner === 'mine' && !all.some((r) => r.created_by === auth.user.id) && !words.length) {
@@ -147,11 +185,12 @@ export async function renderRequestList(el, { config, rerender }) {
   el.querySelector('#q').addEventListener('input', (e) => {
     state.q = e.target.value;
     limit = PAGE;
+    keepAddress();
     apply();
   });
   bindListBar(el, {
     id: 'requests', filters, values: state.values, views, count,
-    onChange: () => ((limit = PAGE), apply()),
+    onChange: () => ((limit = PAGE), keepAddress(), apply()),
     onGroup: (g) => ((state.group = g), apply()),
   });
   el.querySelector('#results').addEventListener('click', (e) => {
@@ -162,11 +201,13 @@ export async function renderRequestList(el, { config, rerender }) {
   // Changing season loads that season's requests.
   el.querySelector('#season')?.addEventListener('change', (e) => {
     state.season = e.target.value === config.season ? '' : e.target.value;
+    keepAddress();
     rerender();
   });
   el.querySelector('#back-current')?.addEventListener('click', (e) => {
     e.preventDefault();
     state.season = '';
+    keepAddress();
     rerender();
   });
 

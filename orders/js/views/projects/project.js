@@ -17,6 +17,7 @@ import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { renderBoard } from './board.js';
 import { cycleSwitch, bindCycleSwitch, carFilter } from './cycles.js';
 import { bindPeekLinks, openPeek } from '../../peek.js';
+import { from } from '../../wayBack.js';
 
 /**
  * W1: on the views that list work, an item opens in a panel over the view instead of a new page (Esc closes it).
@@ -112,7 +113,7 @@ async function summary(el, { b, project, cfg, rerender, only }) {
     project.subsystem_id ? load(pm.subsystemSpend(project.id), null, "the subsystem's orders") : null,   // 097
   ]);
   const [week, tops, updates, now] = await Promise.all([weekNumbers(project, only), load(topProgress(project, cfg), '', 'progress by top-level item'), load(pm.spaceUpdates(project.id), [], 'its updates'),
-    showCounts(['open', 'overdue', 'blocked', 'noowner'], { project: project.id, cars: only }).catch(() => null)]);
+    showCounts(['open', 'doing', 'done', 'overdue', 'blocked', 'noowner'], { project: project.id, cars: only }).catch(() => null)]);
   const keyOf = new Map((await pm.itemsByIds([...new Set(events.map((e) => e.item_id).filter(Boolean))])).map((i) => [i.id, i.key]));
   const groups = rollup.groups.filter((g) => g.project_id === project.id);
   const p = progressOf(groups);
@@ -133,7 +134,7 @@ async function summary(el, { b, project, cfg, rerender, only }) {
     <section class="card"><h2>How it's going ${infoTip('Three ways of measuring the same space. They rarely agree: finishing many small items moves the first, finishing the big ones moves the second, and only reaching milestones moves the third. By items: items finished ÷ all items. By effort: estimated hours finished ÷ all estimated hours. By milestones: milestones reached ÷ all milestones. Point at a number to see its figures.')}</h2>
       ${why.length ? `<div class="alert alert-info pm-attention-box">⚠ May need someone to step in: ${esc(why.join('; '))}.</div>` : ''}
       ${progressBar(p)}
-      <div class="pm-nums">${num(now?.open ?? p.total - p.done, 'open', 'open')}<span><strong>${p.doing}</strong> in progress</span><span><strong>${p.done}</strong> done</span>
+      <div class="pm-nums">${num(now?.open ?? p.total - p.done, 'open', 'open')}${num(now?.doing ?? p.doing, 'in progress', 'doing')}${num(now?.done ?? p.done, 'done', 'done')}
         ${num(now?.overdue ?? p.overdue, 'overdue', 'overdue', true)}${num(now?.blocked ?? p.blocked, 'blocked', 'blocked', true)}${num(now?.noowner ?? p.unassigned, 'without an owner', 'noowner')}</div>
       <div class="pm-metrics">${metric('by items', p.byCount)}${metric('by effort', p.byEffort)}${metric('by milestones', p.byMilestones)}</div>
       <p class="muted small pm-docs-line">${docs.length ? `${docs.length} linked document${docs.length === 1 ? '' : 's'}` : 'No documents linked yet'} · <a href="${projectHref(project.key, 'docs')}">Document library</a></p>
@@ -196,8 +197,16 @@ function spendCard(b, project, spend, late = [], whole = null) {
   const budget = project.settings?.budget ?? null;
   const left = budget === null ? null : budget - spent - committed;
   const mayEdit = can(b, project.id, 'configure');
+  // each amount opens the requests it adds up (Orders)
+  const orders = (q, n, word) => (n ? `<a href="${esc(appUrl(`orders/#/requests?${new URLSearchParams(q)}`))}"${from(project.name)}>${word}</a>` : `<span>${word}</span>`);
+  const part = (st, sts, word) => {
+    const rows = spend.filter((r) => sts.includes(r.status));
+    return orders({ status: st, numbers: rows.map((r) => r.number).join(','), space: project.name }, rows.length && rows.length <= 100, `<strong>${esc(fmtMoney(sum(sts)))}</strong> ${word}`);
+  };
+  const team = (st, v, word) => orders({ status: st, subsystem_id: project.subsystem_id, season: whole.season }, v > 0, `<strong>${esc(fmtMoney(v))}</strong> ${word}`);
   const all = whole?.count
-    ? `<p><strong>All of ${esc(whole.name)}'s orders in ${esc(whole.season)}:</strong> ${esc(fmtMoney(whole.spent))} spent · ${esc(fmtMoney(whole.committed))} committed · ${esc(fmtMoney(whole.waiting))} waiting for approval <span class="muted small">(${whole.count} request${whole.count === 1 ? '' : 's'}, linked to an item here or not)</span></p>` : '';
+    ? `<p class="pm-spend-head"><strong>All of ${esc(whole.name)}'s orders in ${esc(whole.season)}</strong> <span class="muted small">${whole.count} request${whole.count === 1 ? '' : 's'}, linked to an item here or not</span></p>
+      <div class="pm-nums">${team('@spent', whole.spent, 'spent')}${team('Approved', whole.committed, 'committed')}${team('Submitted', whole.waiting, 'waiting for approval')}</div>` : '';
   if (!spend.length && budget === null && !mayEdit && !late.length && !all) return '';
   if (!spend.length && budget === null && !late.length && !all) {
     return `<section class="card pm-oneline"><h2>Orders &amp; budget</h2><span class="muted small">No Orders requests linked and no budget set.</span>
@@ -205,8 +214,8 @@ function spendCard(b, project, spend, late = [], whole = null) {
   }
   return `<section class="card"><h2>Orders &amp; budget</h2>
     ${late.length ? `<div class="alert alert-warning"><strong>Not ordered in time:</strong><ul class="pm-mini">${late.map((w) => `<li><a href="${itemHref(w.key)}">${esc(w.key)}</a> ${esc(w.title)} ${w.start < todayISO() ? 'started' : 'starts'} ${esc(fmtDate(w.start))}; <a href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(w.number)}`))}">${esc(w.number)}</a> is ${esc(w.status)}.</li>`).join('')}</ul></div>` : ''}
-    ${all}${all ? '<p class="muted small">Linked to items in this space:</p>' : ''}
-    <div class="pm-nums"><span><strong>${esc(fmtMoney(spent))}</strong> spent</span><span><strong>${esc(fmtMoney(committed))}</strong> committed</span><span><strong>${esc(fmtMoney(waiting))}</strong> waiting for approval</span></div>
+    ${all}${all ? '<p class="pm-spend-head"><strong>Linked to items in this space</strong></p>' : ''}
+    <div class="pm-nums">${part('@spent', ['Ordered', 'Received'], 'spent')}${part('Approved', ['Approved'], 'committed')}${part('Submitted', ['Submitted'], 'waiting for approval')}</div>
     <p>${budget === null ? '<span class="muted">No space budget set.</span>'
       : `Budget <strong>${esc(fmtMoney(budget))}</strong> · <span class="${left < 0 ? 'is-late' : ''}">${left < 0 ? `${esc(fmtMoney(-left))} over` : `${esc(fmtMoney(left))} left`}</span>`}
       ${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-project-budget>Set budget…</button>' : ''}</p>

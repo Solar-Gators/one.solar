@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { phase, semesterOf, semestersIn, inviteText, standing, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
-import { peopleStats, eventStats, groupStats, countedEvents, personHistory, eventsTable, pct } from '../orders/js/events/stats.js';
+import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, pct } from '../orders/js/events/stats.js';
 import { kindCounts } from '../orders/js/events/stats.js';
 import { slotCount, minuteLabel, zonedToUtc, utcToZoned, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
 import { roleFill, shiftFill, fillLabel, ruleDates, ruleShiftCount, ruleText, peopleFor, suggest, peopleLoad } from '../orders/js/events/shifts.js';
@@ -127,6 +127,10 @@ test('people filters: division, subsystem, position', () => {
   assert.deepEqual(peopleStats(data, { now, division: 'elec' }).map((r) => r.person.id), ['mia', 'max']);
   assert.deepEqual(peopleStats(data, { now, subsystem: 'bat' }).map((r) => r.person.id), ['mia']);
   assert.deepEqual(peopleStats(data, { now, role: 'ce' }).map((r) => r.person.id), ['zoe']);
+  const none = groupStats(data, { now }).find((g) => !g.id)?.people || 0;
+  assert.equal(peopleStats(data, { now, division: 'none' }).length, none);   // "Not in a division" opens exactly them
+  const months = byMonth(data, { now, semester: 'Fall 2026' });
+  assert.deepEqual(months.map((m) => [m.month, m.from, m.to]), [...new Set(countedEvents(data, { now, semester: 'Fall 2026' }).map((e) => e.starts_at.slice(0, 7)))].map((m) => [m, `${m}-01`, `${m}-${m.endsWith('10') || m.endsWith('12') ? 31 : 30}`]));
 });
 
 test('one event: invited, RSVPs, came, walk-ins, turnout, by division and subsystem', () => {

@@ -375,3 +375,16 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
   .table.request-cards.ev-stats-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; }
   .table.request-cards.ev-stats-table td[data-label="Division / subsystem"] { grid-column: span 2; }
 }
+
+/* Stats → attendance by month */
+.ev-trend svg { display: block; width: 100%; height: auto; }
+.ev-trend line { stroke: var(--border-soft, var(--border)); }
+.ev-trend text { font-size: 12px; fill: var(--muted); }
+.ev-trend text.is-name { fill: var(--text); font-weight: 600; }
+.ev-trend polyline { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+.ev-trend circle { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+.ev-trend circle.is-hit { fill: transparent; stroke: none; }
+.ev-trend a:is(:hover, :focus-visible) circle:not(.is-hit) { stroke: var(--c); stroke-width: 5; }
+.ev-trend-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; font-size: 13px; }
+.ev-trend-key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--c); }
+@media (max-width: 760px) { .os-tree.stack-mobile tr.is-sub { margin-left: 18px; width: auto; border-left: 2px solid var(--border); } .os-tree.stack-mobile tr.is-sub > td:first-child { padding-left: 0; } .os-tree.stack-mobile tr.is-sub > td:first-child::before { content: none; } .os-tree.stack-mobile tr.is-main { background: var(--surface-2); } }

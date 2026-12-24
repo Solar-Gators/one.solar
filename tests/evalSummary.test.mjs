@@ -4,7 +4,7 @@
  *   node tests/evalSummary.test.mjs
  */
 import assert from 'node:assert/strict';
-import { semesterKey, bySemester, toFive, scoreEval, summarize, change, teamMakeup } from '../evals/summary.js';
+import { semesterKey, bySemester, toFive, scoreEval, summarize, behind, change, teamMakeup } from '../evals/summary.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -79,6 +79,18 @@ test('team, division and subsystem averages, semester by semester; each person c
   assert.deepEqual(s.divisions[0].cells.get('Spring 2027'), { avg: null, n: 0 });   // Aero had nobody that semester
   assert.equal(change(s.team.get('Fall 2026'), s.team.get('Spring 2027')), 3.5 - 11 / 3);
   assert.equal(change(s.team.get('Fall 2026'), { avg: null, n: 0 }), null);
+  // the evals listed behind a number are the ones it averages
+  const same = (cell, q) => {
+    const xs = behind(list, q).map((x) => x.score);
+    assert.deepEqual({ avg: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null, n: xs.length }, cell);
+  };
+  for (const sem of s.semesters) {
+    same(s.team.get(sem), { sem });
+    for (const d of s.divisions) {
+      same(d.cells.get(sem), { sem, div: d.name });
+      for (const x of d.subsystems) same(x.cells.get(sem), { sem, div: d.name, sub: x.name });
+    }
+  }
 });
 
 test('categories: team and per-division averages for each rubric row', () => {
