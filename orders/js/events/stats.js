@@ -57,8 +57,9 @@ export function peopleIn(data, f = {}) {
   const places = placesOf(data);
   return (data.people || []).filter((p) => {
     const at = places.get(p.id);
-    if (f.division && !at?.divisions.has(f.division)) return false;
-    if (f.subsystem && !at?.subsystems.has(f.subsystem)) return false;
+    // 'none': not in any division (or subsystem)
+    if (f.division && !(f.division === 'none' ? !at?.divisions.size : at?.divisions.has(f.division))) return false;
+    if (f.subsystem && !(f.subsystem === 'none' ? !at?.subsystems.size : at?.subsystems.has(f.subsystem))) return false;
     if (f.role && !(p.roles || []).includes(f.role)) return false;
     return true;
   });
@@ -195,6 +196,17 @@ export function groupStats(data, f = {}, by = 'division', threshold = 0.5) {
   }
   return [...groups.values()].map((g) => ({ ...g, avgRate: g.rated ? g.rateSum / g.rated : null }))
     .sort((a, z) => (a.id === '' ? 1 : z.id === '' ? -1 : a.name.localeCompare(z.name)));
+}
+
+/** Attendance by month: [{ month: '2026-09', from, to, rates: Map(division id → average rate) }], oldest first, at most 12. */
+export function byMonth(data, f = {}) {
+  const months = [...new Set(countedEvents(data, f).map((e) => e.starts_at.slice(0, 7)))].slice(-12);
+  return months.map((month) => {
+    const first = `${month}-01`;
+    const last = `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`;
+    const span = { from: f.from > first ? f.from : first, to: f.to && f.to < last ? f.to : last };
+    return { month, ...span, rates: new Map(groupStats(data, { ...f, ...span }).filter((g) => g.id && g.avgRate !== null).map((g) => [g.id, g.avgRate])) };
+  });
 }
 
 /** "73%" (or "—" when there's nothing to count). */

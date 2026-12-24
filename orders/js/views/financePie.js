@@ -5,6 +5,7 @@
  */
 import { esc, fmtMoney } from '../ui.js';
 import { budgetTree } from '../financeMath.js';
+import { ring, share, percent } from './pie.js';
 import { whole, showSubs, subsSwitch } from './financeOverview.js';
 
 const KEY = 'onesolar.finances.pie';
@@ -19,16 +20,6 @@ const readBy = () => {
 let by = readBy();
 
 const nameOf = (r) => (r.category === '(no category)' ? 'No category' : r.category);
-const share = (v, all) => (all > 0 ? (v / all) * 100 : 0);
-const percent = (v) => (v > 0 && v < 1 ? '<1%' : `${Math.round(v)}%`);
-
-/** A ring segment from a to b (0 to 1, clockwise from the top). */
-function ring(a, b, outer = 98, inner = 60) {
-  const end = Math.min(b, a + 0.99999);   // a full circle needs two different ends
-  const at = (t, r) => `${(100 + r * Math.sin(t * 2 * Math.PI)).toFixed(3)} ${(100 - r * Math.cos(t * 2 * Math.PI)).toFixed(3)}`;
-  const big = end - a > 0.5 ? 1 : 0;
-  return `M${at(a, outer)}A${outer} ${outer} 0 ${big} 1 ${at(end, outer)}L${at(end, inner)}A${inner} ${inner} 0 ${big} 0 ${at(a, inner)}Z`;
-}
 
 export function drawPie(box, s) {
   let rest = false;   // showing only "Everything else"

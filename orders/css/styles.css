@@ -1727,6 +1727,14 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 /* Sponsors: columns wide enough that nothing wraps; the season's money in the bar */
 .sp-kanban .kanban-col, .sp-kanban .kanban-col.is-empty { flex: 0 0 220px; max-width: none; }
 .sp-counts { margin: 0 0 10px; }
+.sp-funnel { display: grid; gap: 2px; margin-bottom: 12px; padding: 10px 12px; }
+.sp-funnel-row { display: grid; grid-template-columns: minmax(90px, 150px) minmax(0, 1fr) 32px minmax(90px, 200px); gap: 12px; align-items: center; padding: 5px 8px; border-radius: var(--r); font-size: 14px; color: inherit; text-decoration: none; }
+a.sp-funnel-row:hover, a.sp-funnel-row:focus-visible { background: var(--row-hover); }
+a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: underline; }
+.sp-funnel-row.is-none { color: var(--muted); }
+.sp-funnel-bar i { display: block; width: var(--w); height: 14px; border-radius: 3px; background: var(--blue); }
+.sp-funnel-row strong { text-align: right; }
+@media (max-width: 760px) { .sp-funnel-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; } .sp-funnel-row strong { grid-area: 1 / 2; } .sp-funnel-bar, .sp-funnel-row .muted { grid-column: 1 / -1; } }
 .list-count strong { color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Admin → Users: one line per person */
@@ -2011,10 +2019,10 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .fin-pie-mid { position: absolute; inset: 24%; margin: 0; display: grid; place-content: center; text-align: center; pointer-events: none; overflow-wrap: anywhere; }
 .fin-pie-mid strong { font-size: 26px; line-height: 1.25; letter-spacing: -.02em; }
 .fin-pie-list { display: grid; }
-.fin-pie-list button { display: grid; grid-template-columns: 12px minmax(0, 1fr) 40px 84px 110px; gap: 10px; align-items: center; padding: 7px 8px; border: 0; border-radius: var(--r); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.fin-pie-list button.is-on { background: var(--row-hover); }
+.fin-pie-list :is(button, a) { display: grid; grid-template-columns: 12px minmax(0, 1fr) 40px 84px 110px; gap: 10px; align-items: center; padding: 7px 8px; border: 0; border-radius: var(--r); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.fin-pie-list :is(button, a).is-on { background: var(--row-hover); }
 .fin-pie-list i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
-.fin-pie-list button > :nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.fin-pie-list :is(button, a) > :nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
 .fin-subs { display: inline-flex; gap: 7px; align-items: center; margin: 0 auto 0 0; font-size: 13px; font-weight: 400; cursor: pointer; }
 .fin-row.fin-sub { justify-content: flex-start; gap: 6px 18px; }
 .fin-row.fin-sub h2 { margin: 0; }
@@ -2051,6 +2059,8 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 }
 .fin-see { margin: 14px 0 0; }
 .fin-back { margin: 0 0 10px; }
+.fin-pie-list.is-links a { grid-template-columns: 12px minmax(0, 1fr) 40px 96px; text-decoration: none; }
+.fin-pie-list.is-links a:hover .fin-went-name { text-decoration: underline; }
 .fin-bands a { cursor: pointer; }
 .fin-bands .is-hit { fill: transparent; }
 .fin-bands text { pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }

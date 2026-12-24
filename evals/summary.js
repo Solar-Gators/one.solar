@@ -119,6 +119,19 @@ export function summarize(evals, { typeId = 'member', defaultType = 'member' } =
   return { semesters, team: cellsOf(scored), divisions, categories, catTeam, catDivision, counted: scored.length };
 }
 
+/**
+ * The evals behind one number of the summary, best score first: a semester's, and a division's or subsystem's when given
+ * (matched the way summarize() groups them). cat: only the ones with a rating in that category, scored on it alone.
+ * → [{ e, score }]
+ */
+export function behind(evals, { typeId = 'member', defaultType = 'member', sem, div = '', sub = '', cat = '' }) {
+  return (evals || []).filter((e) => e.kind !== 'self' && (e.status === 'final' || e.status === 'shared') && (e.type_id || defaultType) === typeId
+    && (norm(e.semester) || 'No semester') === sem && (!div || keyOf(norm(e.division) || 'No division') === keyOf(div)) && (!sub || keyOf(e.subsystem) === keyOf(sub)))
+    .map((e) => ({ e, s: scoreEval(e) })).filter((x) => x.s && (!cat || x.s.cats.has(cat)))
+    .map(({ e, s }) => ({ e, score: cat ? s.cats.get(cat) : s.avg }))
+    .sort((a, b) => b.score - a.score || norm(a.e.member_name).localeCompare(norm(b.e.member_name)));
+}
+
 /** Change between two cells (null when either is missing). */
 export const change = (a, b) => (a?.avg != null && b?.avg != null ? b.avg - a.avg : null);
 

@@ -53,6 +53,12 @@ test.describe('eval summary', () => {
     await expect(page.locator('table.heat tr.sub td.g')).toHaveText(['BMS']);
     await expect(page.locator('table.heat tr.sub td.c').first()).toContainText('3.00');
     await expect(page.locator('svg.trend circle')).not.toHaveCount(0);
+    // a score opens the evals it averages, and comes back
+    await page.locator('table.heat tr.sub td.c a').first().click();
+    await expect(page.locator('.ev-behind tbody tr')).toHaveText([/E One.*4\.00/s, /E Two.*2\.00/s]);
+    await expect(page.locator('.os-linked')).toContainText('average 3.00');
+    await page.locator('.os-back a').click();
+    await expect(page.locator('table.heat tr.sub td.g')).toHaveText(['BMS']);
   });
 
   test('team makeup counts each person once by division and subsystem, and lists positions', async () => {

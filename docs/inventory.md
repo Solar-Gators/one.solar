@@ -18,7 +18,7 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 | **Receive** | Ordered Orders lines not all here yet. Receive part of a line (6 of 10 now, 4 later), into stock at a location, **straight to a subsystem** (used on arrival, never on a shelf), or as **not an inventory item** (a service, a one-off). Link a line to the catalog first; the only suggestion is an exact part-number match. "Receive something else" is for stock that didn't come through Orders. |
 | **Activity** | Every stock change, filtered by item, location, kind and dates; Undo; Excel download. |
 | **Counts** | Start a count (a location and what's inside it, a category, a count class, or only what's due), type what's on the shelf, add anything found, submit, apply. |
-| **Reports** | What was used, by CE division → subsystem, item, person, project and month, for a date range; Excel download. |
+| **Reports** | What was used, by CE division → subsystem, item, person, project and month, for a date range; Excel download. A pie shows each subsystem's share. Click a subsystem, person, project or month for the uses behind it. |
 | **Settings** | Locations, categories, CE divisions & subsystems, settings, and importing a spreadsheet. |
 | **Scan** | Scan a QR label with the camera (browsers with the built-in barcode reader, e.g. Chrome on Android) or type a SKU / location code. Any phone camera app also opens a label directly. |
 

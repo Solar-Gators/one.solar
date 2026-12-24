@@ -41,7 +41,7 @@ test('Requests: Filter menu, chips, remembered filters, and peek with ↓ / Esc'
   await page.locator('#results tr[data-href]').first().click();
   const peek = page.locator('aside.peek');
   await expect(peek).toBeVisible();
-  await expect(page).toHaveURL(/#\/requests$/);
+  await expect(page).toHaveURL(/#\/requests\?status=Submitted$/);
   await expect(peek.locator('.peek-body')).toContainText(/Peek (cells|wire)/);
   const first = await peek.locator('.peek-body').innerText();
   await expect(page.locator('tr.is-peeked')).toHaveCount(1);

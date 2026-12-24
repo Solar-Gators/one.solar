@@ -80,7 +80,11 @@ default). Every table sorts by any column and downloads as CSV or Excel.
 - **Events:** invited, said going, came, walk-ins, late, excused, **turnout**, and came / invited by division. The
   note above the table gives the average turnout of what's shown: filter to one category to compare its events.
 - **Divisions & subsystems:** people, average rate, and how many are at or above / below a **threshold** you set
-  (only a filter: nothing happens to anyone below it). Someone in two divisions counts in both.
+  (only a filter: nothing happens to anyone below it). Someone in two divisions counts in both. Each division has its
+  subsystems under it (**Filter → By** shows only one of the two). Click a name or a count for its people. Above
+  the table, a line per division shows the average rate month by month; a point opens that month's events.
+- **Copy link** (and the address bar) keeps the tab and its filters, so a link shows someone else the same table, of
+  what they may see.
 
 What counts: events that have started and weren't cancelled. An event still going on counts for people who already
 checked in; the others count once it's over.

@@ -1,5 +1,6 @@
 /**
  * Sponsors (migration 015): sponsorships and donations as cards on a kanban board.
+ *   #/sponsors?stage=contacted — the list of one stage's sponsors (the bars above the board link here).
  *   #/sponsors        — the board (one column per stage) or a searchable list of
  *                       every sponsor in every season, so future teams can find
  *                       similar sponsors and see what worked.
@@ -26,6 +27,7 @@ import { loadExcelJS } from '../excel.js';
 import { bindKanbanDnd } from '../kanbanDnd.js';
 import { listBar, bindListBar } from '../listBar.js';
 import { isInKind } from '../ledger.js';
+import { from } from '../wayBack.js';
 
 const STAGE_KINDS = [
   ['open', 'Working on it'],
@@ -54,7 +56,8 @@ export function sponsorSettings(config) {
 }
 
 // Kept while moving around the app.
-const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '' };
+const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '', stage: '' };
+let before = null;   // the view as it was, when a link opened one stage
 
 export const today = () => new Date().toISOString().slice(0, 10);
 const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -121,7 +124,16 @@ export async function boardPeople() {
 
 // ---- Board / list ----------------------------------------------------------------------
 
-export async function renderSponsors(el, { config, rerender, reloadConfig }) {
+export async function renderSponsors(el, { config, rerender, reloadConfig, params }) {
+  const link = params?.query;
+  if (link?.get('stage')) {
+    before ||= { ...view };
+    Object.assign(view, { mode: 'list', stage: link.get('stage') });
+    for (const k of ['season', 'car', 'who', 'q']) view[k] = link.get(k) || (k === 'season' ? view.season : '');
+  } else if (before) {
+    Object.assign(view, before);
+    before = null;
+  }
   let cards;
   try {
     cards = await api.listSponsorCards();
@@ -131,6 +143,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     return;
   }
   const { stages, kinds } = sponsorSettings(config);
+  if (view.stage && !stages.some((s) => s.key === view.stage)) view.stage = '';
   const [{ all: people }, fileCounts] = await Promise.all([boardPeople(), api.attachmentCounts('sponsor').catch((err) => (console.error(err), {}))]);
   const nameOf = (id) => people.find((p) => p.id === id)?.full_name || '';
   const seasons = [...new Set([config.season, ...cards.map((c) => c.season)].filter(Boolean))].sort().reverse();
@@ -164,12 +177,14 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
       words().every((w) => text.includes(w)) &&
       (view.season === 'all' || c.season === view.season) &&
       (!view.car || c.car === view.car) &&
+      (view.mode !== 'list' || !view.stage || c.stage === view.stage) &&
       (!view.who || (view.who === 'mine' ? c.owner_id === me : view.who === 'free' ? !c.owner_id && isOpen(stages, c) : c.watchers.includes(me)))
     );
   };
 
   // The list toolbar (listBar.js): Car and Whose sit in the Filter menu; the season and the board's order stay in view.
   const filters = [
+    ...(view.mode === 'list' ? [{ key: 'stage', label: 'Stage', all: 'Every stage', options: stages.map((s) => [s.key, s.label]) }] : []),
     ...(cars.length && view.mode !== 'again' ? [{ key: 'car', label: 'Car', all: 'Every car', options: cars.map((c) => [c, c]) }] : []),
     ...(grouped ? [] : [{ key: 'who', label: 'Whose', all: "Everyone's", options: [['mine', "I'm leading"], ['watching', "I'm watching"], ...(outreach ? [['free', "Nobody's on it yet"]] : [])] }]),
   ];
@@ -264,13 +279,28 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
       by(shown.filter((c) => c.contacted_on || c.stage !== first).length, 'contacted', 'Past the first stage, or a date contacted'),
       by(secured.length, 'secured', 'Committed, received or thanked')].join(' · ')}</p>` };
   };
+  /** How many sponsors are at each stage and what they're worth: where they pile up is where to follow up. */
+  const funnel = (shown) => {
+    const steps = stages.filter((s) => s.kind !== 'lost').map((s) => ({ s, list: shown.filter((c) => c.stage === s.key) }));
+    const most = Math.max(...steps.map((x) => x.list.length));
+    if (!most) return '';
+    const sum = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
+    return `<section class="card sp-funnel" aria-label="Sponsors at each stage">${steps.map(({ s, list }) => {
+      const gifts = list.filter((c) => isInKind(c.kind));   // parts aren't money: they're counted apart, as on Finances
+      const inner = `<span class="sp-funnel-name">${esc(s.label)}</span><span class="sp-funnel-bar"><i style="--w:${Math.round((list.length / most) * 100)}%"></i></span><strong>${list.length}</strong>
+        <span class="muted small">${[sum(list) - sum(gifts) ? fmtMoney(sum(list) - sum(gifts)) : '', sum(gifts) ? `${fmtMoney(sum(gifts))} in parts` : ''].filter(Boolean).join(' + ')}</span>`;
+      if (!list.length) return `<div class="sp-funnel-row is-none">${inner}</div>`;
+      const q = new URLSearchParams({ stage: s.key, ...Object.fromEntries(['season', 'car', 'who', 'q'].filter((k) => view[k]).map((k) => [k, view[k]])) });
+      return `<a class="sp-funnel-row" href="#/sponsors?${esc(q)}"${from('the board')}>${inner}</a>`;
+    }).join('')}</section>`;
+  };
   const byOrder = (a, b) => (view.sort === 'priority' ? (a.priority ?? 9) - (b.priority ?? 9) : 0) || a.position - b.position;
 
   const drawBoard = () => {
     const shown = cards.filter(matches);
     const sums = stats(shown);
     el.querySelector('[data-list-count]').innerHTML = sums.money;
-    body.innerHTML = `${outreach ? sums.counts : ''}<div class="kanban sp-kanban">${stages
+    body.innerHTML = `${funnel(shown)}${outreach ? sums.counts : ''}<div class="kanban sp-kanban">${stages
       .map((s) => {
         const list = shown.filter((c) => c.stage === s.key).sort(byOrder);
         const total = list.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
@@ -352,9 +382,9 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
 
   const drawList = () => {
     const shown = cards.filter(matches).sort((a, b) => (b.season || '').localeCompare(a.season || '') || a.name.localeCompare(b.name));
-    const total = shown.reduce((s, c) => s + (['received', 'done'].includes(stages.find((x) => x.key === c.stage)?.kind) ? Number(c.amount) || 0 : 0), 0);
+    const total = shown.reduce((s, c) => s + (view.stage || ['received', 'done'].includes(stages.find((x) => x.key === c.stage)?.kind) ? Number(c.amount) || 0 : 0), 0);
     body.innerHTML = shown.length
-      ? `<p class="muted small">${shown.length} sponsor card${shown.length === 1 ? '' : 's'}${total ? ` · ${fmtMoney(total)} received` : ''}</p>
+      ? `<p class="muted small">${shown.length} sponsor card${shown.length === 1 ? '' : 's'}${total ? ` · ${fmtMoney(total)}${view.stage ? '' : ' received'}` : ''}</p>
         <div class="table-wrap"><table class="table stack-mobile sponsor-list">
           <thead><tr><th>Sponsor</th><th>Season</th>${cars.length ? '<th>Car</th>' : ''}<th>Type</th><th>Stage</th><th class="num">Amount</th><th>Lead</th><th>Tags</th></tr></thead>
           <tbody>${shown
@@ -438,6 +468,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     if (e.target.dataset.move) return move(e.target.dataset.move, e.target.value);
     if (e.target.id === 'sp-season') {
       view.season = e.target.value;
+      keepAddress();
       return draw();
     }
     if (e.target.id === 'sp-sort') {
@@ -459,9 +490,17 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     }
     if (e.target.id === 'ask-car') return draw();
   });
-  bindListBar(el, { filters, values: view, onChange: () => draw() });
+  /** One stage's list keeps its filters in the address (a link can be sent, and a redraw doesn't undo a change). */
+  const keepAddress = () => {
+    if (!before) return;
+    if (!view.stage) before = null;   // the filter was taken off: from here it's the plain list
+    const q = new URLSearchParams(Object.fromEntries(['stage', 'season', 'car', 'who', 'q'].filter((k) => view[k]).map((k) => [k, view[k]])));
+    history.replaceState(history.state, '', view.stage ? `#/sponsors?${q}` : '#/sponsors');
+  };
+  bindListBar(el, { filters, values: view, onChange: () => (keepAddress(), draw()) });
   el.querySelector('#sp-q').addEventListener('input', (e) => {
     view.q = e.target.value;
+    keepAddress();
     draw();
   });
   el.addEventListener('submit', async (e) => {
@@ -484,6 +523,9 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     if (!btn) return;
     if (btn.dataset.mode) {
       view.mode = btn.dataset.mode;
+      view.stage = '';
+      before = null;
+      if (location.hash.includes('?')) history.replaceState(history.state, '', '#/sponsors');
       if (view.mode === 'board' && view.season === 'all') view.season = config.season;
       return rerender();
     }

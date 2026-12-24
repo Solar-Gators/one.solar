@@ -77,6 +77,9 @@ tr.is-recount td { background: var(--surface-2); }
 .inv-roll summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
 .inv-roll-cost { font-weight: 700; }
 .inv-bars li { display: grid; grid-template-columns: 70px minmax(0, 1fr) 90px; gap: 8px; align-items: center; padding: 3px 0; }
+.inv-bars li:has(> a) { display: block; padding: 0; }
+.inv-bars li > a { display: grid; grid-template-columns: 70px minmax(0, 1fr) 90px; gap: 8px; align-items: center; padding: 3px 0; color: inherit; text-decoration: none; }
+.inv-bars li > a:hover .inv-bar-label { color: var(--blue); text-decoration: underline; }
 .inv-bar { display: block; height: 12px; width: var(--w); min-width: 2px; background: var(--orange); border-radius: 3px; }
 
 /* Setup */

@@ -42,7 +42,7 @@ async function loadOrg() {
     const name = [div.get(l.division_id)?.name, sub.get(l.subsystem_id)?.name].filter(Boolean).join(' · ');
     if (!name) continue;
     const list = byPerson.get(l.user_id) || [];
-    list.push({ name, main: l.main, division: div.get(l.division_id)?.name || '', divSort: div.get(l.division_id)?.sort ?? 999 });
+    list.push({ name, main: l.main, division: div.get(l.division_id)?.name || '', subsystem: sub.get(l.subsystem_id)?.name || '', subSort: sub.get(l.subsystem_id)?.sort ?? 999, divSort: div.get(l.division_id)?.sort ?? 999 });
     byPerson.set(l.user_id, list.sort((a, b) => b.main - a.main));
   }
   return { byPerson, divisions: divs || [] };
@@ -83,6 +83,13 @@ export async function renderPeople(el) {
       groups.set(key, [...(groups.get(key) || []), p]);
     }
     const keys = [...groups.keys()].sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999) || a.localeCompare(b));
+    /** A division's people, then each subsystem's under its name: [['', whole division], ['Battery', people], …]. */
+    const bySubsystem = (list) => {
+      const subs = new Map();
+      for (const p of list) subs.set(p.org[0]?.subsystem || '', [...(subs.get(p.org[0]?.subsystem || '') || []), p]);
+      const sort = (l) => l[0].org[0]?.subSort ?? 999;
+      return [...subs].sort(([a, x], [z, y]) => (a ? 1 : 0) - (z ? 1 : 0) || sort(x) - sort(y) || a.localeCompare(z));
+    };
     const row = (p) => `<a class="os-people-row" href="#/people/${esc(p.id)}">
         <span class="os-avatar os-avatar-lg" aria-hidden="true">${esc(initials(p.full_name || p.email))}</span>
         <span class="os-people-name">${esc(p.full_name || p.email)}</span>
@@ -91,7 +98,7 @@ export async function renderPeople(el) {
       </a>`;
     el.querySelector('[data-people-list]').innerHTML = shown.length
       ? keys.map((k) => `<section class="os-people-group" aria-label="${esc(k)}"><h2 class="os-label">${esc(k)} <span class="os-count-n">${groups.get(k).length}</span></h2>
-          <div class="os-people-rows">${groups.get(k).map(row).join('')}</div></section>`).join('')
+          <div class="os-people-rows">${bySubsystem(groups.get(k)).map(([name, list]) => `${name ? `<h3 class="os-people-sub">${esc(name)} <span class="os-count-n">${list.length}</span></h3>` : ''}${list.map(row).join('')}`).join('')}</div></section>`).join('')
       : `<div class="empty">${q ? 'Nobody matches.' : 'Nobody on the team yet.'}</div>`;
     el.querySelector('[data-people-count]').textContent = `${shown.length} ${shown.length === 1 ? 'person' : 'people'}`;
   };
@@ -196,31 +203,45 @@ const when = (iso) => {
 };
 const monthYear = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 
+const endOfDay = (w) => new Date(`${w.due_date}T23:59:59`).getTime();
+const isLate = (w) => !!w.due_date && endOfDay(w) < Date.now();
+/** What a number at the top narrows its tab to. */
+const ONLY = { late: ['work', 'Overdue'], season: ['requests', "This season's requests"], came: ['events', 'Events they came to'], shifts: ['events', 'Shifts'] };
+
 function statsHTML(p) {
-  const cell = (label, value, sub) => `<div class="os-pstat"><span class="os-label">${esc(label)}</span><span class="os-pstat-n">${esc(value)}</span><span class="os-pstat-sub">${esc(sub)}</span></div>`;
+  // each number opens the tab with exactly what it counts
+  const cell = (label, value, sub, tab, only = '', bad = false) => `<button type="button" class="os-pstat${bad ? ' is-late' : ''}" data-go-tab="${tab}" data-only="${only}"><span class="os-label">${esc(label)}</span><span class="os-pstat-n">${esc(value)}</span><span class="os-pstat-sub">${esc(sub)}</span></button>`;
   const cells = [];
   if (p.attendance) {
     const { went, of } = p.attendance;
-    cells.push(cell('Attendance', of ? `${Math.round((Math.min(went, of) / of) * 100)}%` : '—', of ? `${went} of ${of} events invited to` : 'No past events yet'));
+    cells.push(cell('Attendance', of ? `${Math.round((Math.min(went, of) / of) * 100)}%` : '—', of ? `${went} of ${of} events invited to` : 'No past events yet', 'events', 'came'));
   }
   if (p.work) {
-    const left = (w) => new Date(`${w.due_date}T23:59:59`).getTime() - Date.now();
-    const late = p.work.filter((w) => w.due_date && left(w) < 0).length;
-    const soon = p.work.filter((w) => w.due_date && left(w) >= 0 && left(w) < 7 * 864e5).length;
-    cells.push(cell('Open work', String(p.work.length), [late ? `${late} overdue` : '', soon ? `${soon} due within a week` : ''].filter(Boolean).join(' · ') || 'Nothing due this week'));
+    const late = p.work.filter(isLate).length;
+    const soon = p.work.filter((w) => w.due_date && !isLate(w) && endOfDay(w) - Date.now() < 7 * 864e5).length;
+    cells.push(cell('Open work', String(p.work.length), soon ? `${soon} due within a week` : 'Nothing due this week', 'work'));
+    cells.push(cell('Overdue', String(late), late ? 'Past the due date' : 'Nothing is late', 'work', 'late', !!late));
   }
   if (p.seasonRequests) {
     const sum = p.seasonRequests.reduce((s, r) => s + r.total, 0);
-    cells.push(cell('Requests', String(p.seasonRequests.length), `${fmtMoney(sum)} this season`));
+    cells.push(cell('Requests', String(p.seasonRequests.length), `${fmtMoney(sum)} this season`, 'requests', 'season'));
   }
   if (p.shifts) {
     const next = p.shifts.filter((e) => new Date(e.starts_at).getTime() > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
-    cells.push(cell('Shifts', String(p.shifts.length), next ? `Next: ${when(next.starts_at)}` : 'None coming up'));
+    cells.push(cell('Shifts', String(p.shifts.length), next ? `Next: ${when(next.starts_at)}` : 'None coming up', 'events', 'shifts'));
   }
   return cells.length ? `<section class="os-pstats" aria-label="At a glance" style="--n:${cells.length}">${cells.join('')}</section>` : '';
 }
 
-function tabBody(tab, p) {
+function tabBody(tab, p, only = '') {
+  if (!only || ONLY[only]?.[0] !== tab) return tabRows(tab, p);
+  const now = Date.now();
+  const came = [...new Map((p.attended || []).filter((a) => !a.event.cancelled_at && new Date(a.event.starts_at).getTime() <= now).map((a) => [a.event_id, a])).values()];
+  const picked = { late: { work: p.work?.filter(isLate) }, season: { requests: p.seasonRequests }, came: { attended: came, shifts: [] }, shifts: { onlyShifts: true } }[only];
+  return `<p class="os-linked"><span class="chip">${esc(p.me && only === 'came' ? 'Events you came to' : ONLY[only][1])}</span><button type="button" class="link-btn small" data-only-off>Show all</button></p>${tabRows(tab, { ...p, ...picked })}`;
+}
+
+function tabRows(tab, p) {
   const none = (msg) => `<div class="empty">${esc(msg)}</div>`;
   const cant = none("This couldn't be loaded. Reload the page to try again.");
   if (tab === 'work') {
@@ -232,7 +253,7 @@ function tabBody(tab, p) {
         <span class="os-prow-title">${esc(w.title)}</span>
         <span class="os-prow-meta">${esc(w.status)}</span>
         <span class="os-prow-meta">${esc(w.project?.name || '')}</span>
-        <span class="os-prow-when${w.due_date && new Date(`${w.due_date}T23:59:59`).getTime() < Date.now() ? ' overdue' : ''}">${w.due_date ? esc(fmtDate(w.due_date)) : ''}</span>
+        <span class="os-prow-when${isLate(w) ? ' overdue' : ''}">${w.due_date ? esc(fmtDate(w.due_date)) : ''}</span>
       </a>`).join('')}</div>`;
   }
   if (tab === 'requests') {
@@ -251,6 +272,10 @@ function tabBody(tab, p) {
     const upcoming = (p.shifts || []).filter((e) => new Date(e.starts_at).getTime() > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     const ev = (e, meta) => `<a class="os-prow" href="${esc(appUrl(`events/#/events/e/${encodeURIComponent(e.id)}`))}">
         <span class="os-prow-title">${esc(e.title)}</span><span class="os-prow-meta">${esc(meta)}</span><span class="os-prow-when">${esc(when(e.starts_at))}</span></a>`;
+    if (p.onlyShifts) {
+      const list = [...(p.shifts || [])].sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+      return list.length ? `<div class="os-plist">${list.map((e) => ev(e, 'Shift')).join('')}</div>` : none('No shifts.');
+    }
     return `${upcoming.length ? `<h3 class="os-label">Shifts coming up</h3><div class="os-plist">${upcoming.map((e) => ev(e, 'Shift')).join('')}</div>` : ''}
       <h3 class="os-label">Checked in</h3>
       ${p.attended.length ? `<div class="os-plist">${p.attended.map((a) => ev(a.event, a.late ? 'Late' : 'On time')).join('')}</div>` : none('No check-ins you can see.')}`;
@@ -290,6 +315,7 @@ export async function renderPerson(el, { params, config, rerender }) {
   const counts = { work: p.work?.length, requests: p.requests?.length, events: p.attended?.length, inventory: p.used?.length };
   const tabs = TABS.filter(([k]) => (k === 'evals' ? p.evals : true));
   let tab = tabs.some(([k]) => k === params.query.get('tab')) ? params.query.get('tab') : 'work';
+  let only = ONLY[params.query.get('only')]?.[0] === tab ? params.query.get('only') : '';
   const since = p.profile.accepted_at || p.profile.created_at;
   const teams = `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(p.profile.email)}`;
 
@@ -315,15 +341,24 @@ export async function renderPerson(el, { params, config, rerender }) {
       <div class="os-ptabs" role="tablist" aria-label="${esc(name)}">
         ${tabs.map(([k, label]) => `<button type="button" role="tab" id="ptab-${k}" aria-controls="ptab-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${esc(label)}${counts[k] != null ? `<span class="os-count-n">${counts[k]}</span>` : ''}</button>`).join('')}
       </div>
-      <section id="ptab-panel" role="tabpanel" aria-labelledby="ptab-${tab}" class="os-ptab-panel">${tabBody(tab, p)}</section>
+      <section id="ptab-panel" role="tabpanel" aria-labelledby="ptab-${tab}" class="os-ptab-panel">${tabBody(tab, p, only)}</section>
     </div>`;
 
   el.addEventListener('click', async (e) => {
+    const go = e.target.closest('[data-go-tab]');
+    if (go) {
+      show(go.dataset.goTab, false, go.dataset.only);
+      const panel = el.querySelector('#ptab-panel');
+      if (panel.getBoundingClientRect().top > window.innerHeight * 0.75) panel.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.target.closest('[data-only-off]')) return show(tab);
     if (e.target.closest('[data-hand-over]') && await handOver(id, name)) rerender();
   });
   const bar = el.querySelector('.os-ptabs');
-  const show = (k, focus) => {
+  const show = (k, focus, narrowed = '') => {
     tab = k;
+    only = narrowed;
     bar.querySelectorAll('[role="tab"]').forEach((b) => {
       const on = b.dataset.tab === k;
       b.setAttribute('aria-selected', String(on));
@@ -332,8 +367,9 @@ export async function renderPerson(el, { params, config, rerender }) {
     });
     const panel = el.querySelector('#ptab-panel');
     panel.setAttribute('aria-labelledby', `ptab-${k}`);
-    panel.innerHTML = tabBody(k, p);
-    history.replaceState(null, '', `#/people/${encodeURIComponent(id)}${k === 'work' ? '' : `?tab=${k}`}`);
+    panel.innerHTML = tabBody(k, p, only);
+    const q = new URLSearchParams({ ...(k === 'work' ? {} : { tab: k }), ...(only ? { only } : {}) });
+    history.replaceState(null, '', `#/people/${encodeURIComponent(id)}${q.size ? `?${q}` : ''}`);
   };
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');

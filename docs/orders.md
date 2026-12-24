@@ -165,7 +165,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 - Who can see and edit it is set in Admin → one.solar → Roles & permissions (**See finances** / **Edit finances**). By default the Treasurer edits, Chief Engineers can look, and Members can't see it.
 
 ### Sponsors (Business Coordinator)
-**Sponsors** (its own app, `/one.solar/sponsors/`) tracks sponsorships and donations on a board, and keeps every season for future teams.
+**Sponsors** (its own app, `/one.solar/sponsors/`) tracks sponsorships and donations on a board, and keeps every season for future teams. The bars above the board show how many sponsors are at each stage and what they're worth (donated parts apart from money); click one for the list.
 - **Board:** one column per stage: Prospect → Contacted → In talks → Committed → Received → Thanked, plus Not this year. Drag cards between columns (on a phone, use the small menu on each card). Each column shows its count and total. **⋯ → Settings…** renames, adds or reorders stages, and sets the list of types (Sponsorship, Donation, In-kind…).
 - **Cards:** sponsor name, type, amount, season, lead, follow-up date, tags (e.g. aerospace, local, alumni), contact name / email / phone, website, plus two write-ups:
   - **About this sponsor:** who they are, what they gave, what they asked for in return.
@@ -198,6 +198,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 - **Requests:** this season's requests, with three tabs under the name: **Requests**, **Archive** and **Download Excel**. A season picker lets you look back at earlier seasons.
 - **Your name (top right):** My account & notifications, Help (once your team writes it), and Sign out.
 - **Home:** click the logo (or "Orders") at the top left. It shows what needs you right now, your latest requests, and how ordering works. It is the page the site opens on.
+- **Links keep the filters:** the address of the Requests list holds its filters once you change them, so it can be bookmarked or sent. A plain link to Requests opens it with the filters you used last. A Space's money (Workbench → Summary) opens the requests it adds up.
 - **Sorting:** click any column heading on Requests or either part of the Queue to sort by it, and click again to reverse. On a phone, sorting, filters and grouping are under **Filter**, next to the search box (the Queue has a **Sort by** menu above the list). Search by ID, title, requester, vendor, item name, part number or ticket number, and filter by status, subsystem, or "My requests".
 - **Requests → Archive:** orders from past seasons: requests made on this site in earlier seasons, plus the old spreadsheets imported from Excel. Type any words (item, vendor, part number, person, ticket) and filter by season, subteam, or status. Click a row to see every column exactly as it was in the original sheet.
 - **Requests → Download Excel:** download a season (or all seasons) as an Excel file. Pick a **template**: the full export (every column, one row per item), or ones your leads made, e.g. the exact columns the department's purchasing form wants. There's one row per item, with request, approval, order, and delivery details on each row, ready to filter or pivot.
