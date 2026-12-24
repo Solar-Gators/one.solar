@@ -5,7 +5,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
+import { softReads, esc, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
 import { listColumns, listSort, listFilters, OPEN } from '../listColumns.js';
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
@@ -31,11 +31,12 @@ function searchText(r) {
 
 export async function renderRequestList(el, { config, rerender }) {
   const season = state.season || config.season;
+  const load = softReads();
   const [all, seasons, mine, watched] = await Promise.all([
     api.listRequests(null, { season }),
     api.listSeasons(),
-    api.listMyUnfinished(auth.user.id),
-    api.listMyWatchedRequestIds(auth.user.id),
+    load(api.listMyUnfinished(auth.user.id), [], 'your drafts'),
+    load(api.listMyWatchedRequestIds(auth.user.id), [], 'which requests you watch'),
   ]);
   const watching = new Set(watched);
   const seasonList = [...new Set([config.season, ...seasons])].filter(Boolean).sort().reverse();
@@ -99,6 +100,7 @@ export async function renderRequestList(el, { config, rerender }) {
 
   el.innerHTML = `
     ${takeFlash()}
+    ${load.note()}
     <div class="page-header">
       <div>
         <h1>Requests</h1>

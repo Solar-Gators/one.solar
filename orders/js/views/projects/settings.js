@@ -3,7 +3,7 @@
  * never in code. Details, People & roles, Work types, Workflows, Fields, Forms, Rules, Templates. Each part
  * shows only to people whose project role may change it, and the database checks every save again.
  */
-import { esc, fmtDateTime, setFlash } from '../../ui.js';
+import { esc, fmtDateTime, setFlash, softReads } from '../../ui.js';
 import { auth } from '../../auth.js';
 import { pm } from '../../projects/api.js';
 import { CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
@@ -433,7 +433,8 @@ async function forms(el, { b, project, cfg, reload }) {
 
 // ---- Rules (automation) ----------------------------------------------------------------------------------
 async function rules(el, { b, project, cfg, reload }) {
-  const runs = await pm.automationRuns(project.id).catch(() => []);
+  const load = softReads();
+  const runs = await load(pm.automationRuns(project.id), [], 'the run log');
   const starters = starterRules(cfg);   // 069
   const trigger = (r) => {
     const tc = r.trigger_config || {};
@@ -453,7 +454,7 @@ async function rules(el, { b, project, cfg, reload }) {
       <p><button type="button" class="btn btn-primary" data-new-rule>+ Rule</button></p>
       ${starters.length ? `<p class="muted small">Or start from a common one (you can change it before saving):</p><p>${starters.map((x) => `<button type="button" class="btn btn-sm" data-rule-template="${esc(x.key)}">${esc(x.label)}</button>`).join(' ')}</p>` : ''}
     </section>
-    <section class="card"><h2>Run log</h2>${runs.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>When</th><th>Rule</th><th>Result</th></tr></thead><tbody>${runs.map((r) => `<tr>
+    <section class="card"><h2>Run log</h2>${load.note()}${runs.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>When</th><th>Rule</th><th>Result</th></tr></thead><tbody>${runs.map((r) => `<tr>
       <td>${esc(fmtDateTime(r.created_at))}</td><td>${esc(cfg.automations.find((a) => a.id === r.rule_id)?.name || 'A deleted rule')}</td>
       <td><span class="chip-tone tone-${r.status === 'ok' ? 'green' : r.status === 'error' ? 'red' : 'amber'}">${r.status === 'ok' ? 'Ran' : r.status === 'error' ? 'Failed' : 'Skipped'}</span> ${esc(r.detail)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing has run yet.</p>'}</section>`;
   el.addEventListener('change', async (e) => {

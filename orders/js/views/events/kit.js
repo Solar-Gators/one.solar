@@ -31,7 +31,7 @@ export async function loadBase({ fresh = false } = {}) {
     await ev.sync().catch(() => {});
   }
   if (!base || fresh) {
-    base = Promise.all([api.listProfiles(), ev.divisions().catch(() => []), ev.subsystems().catch(() => []), ev.personOrg().catch(() => []), ev.categories()])
+    base = Promise.all([api.listProfiles(), ev.divisions(), ev.subsystems(), ev.personOrg(), ev.categories()])
       .then(([profiles, divisions, subsystems, org, categories]) => {
         const people = profiles.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
         const positions = (auth.roles || []).filter((r) => !['guest', 'alumni'].includes(r.key));

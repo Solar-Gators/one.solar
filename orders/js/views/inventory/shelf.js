@@ -3,7 +3,7 @@
  * time: one tap takes one out, one tap puts one in, Undo fixes a slip. What's low or out comes first, and orders on
  * their way have a big "It arrived" button. The detailed tools (lots, moves, counts, reports) are on the other tabs.
  */
-import { esc, fmtDate, takeFlash, moreMenu } from '../../ui.js';
+import { esc, fmtDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
 import { inv } from '../../inventory/api.js';
 import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot } from '../../inventory/simple.js';
@@ -29,8 +29,9 @@ export async function renderInvShelf(el, ctx) {
   const today = isoDay(new Date());
   const since = isoDay(new Date(Date.now() - 90 * 86400000));
   const lately = isoDay(new Date(Date.now() - 14 * 86400000));
+  const load = softReads();
   const [b, stock, lots, moves, lines, loose] = await Promise.all([loadBase({ fresh: true }), inv.stock(), inv.allLots(),
-    inv.allMovements({ from: since }).catch(() => []), can.receive() ? inv.orderLines(null, true).catch(() => []) : [], can.receive() ? inv.arrivedNotStored(lately).catch(() => []) : []]);
+    load(inv.allMovements({ from: since }), [], 'recent use, so "running low" may be off'), can.receive() ? load(inv.orderLines(null, true), [], 'what\'s on the way') : [], can.receive() ? load(inv.arrivedNotStored(lately), [], 'what arrived') : []]);
   const lotById = new Map(lots.map((l) => [l.id, l]));
   const catName = new Map(b.categories.map((c) => [c.id, c.name]));
   const usesOf = new Map();
@@ -58,6 +59,7 @@ export async function renderInvShelf(el, ctx) {
 
   el.innerHTML = `${takeFlash()}<div data-made></div>${header('Inventory', 'Used one up? Tap "Used 1". That\'s all it takes.',
     `${can.receive() ? '<button type="button" class="btn btn-primary" data-new data-shortcut="create">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
+    ${load.note()}
     ${orders.size ? `<section class="card shelf-orders"><div class="card-head"><h2>Waiting to arrive</h2></div>
       <ul>${[...orders.values()].map((o) => `<li><div><strong>${esc(o.title || o.request_number)}</strong>
           <div class="muted small">${o.here ? '<span class="shelf-warn">Arrived, but not in inventory yet</span> · ' : ''}${esc(o.request_number)}${o.ordered_on ? ` · ordered ${esc(fmtDate(o.ordered_on))}` : ''} · ${esc(o.lines.slice(0, 3).join(', '))}${o.lines.length > 3 ? ` and ${o.lines.length - 3} more` : ''}</div></div>

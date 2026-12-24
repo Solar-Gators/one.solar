@@ -6,7 +6,7 @@
  *   (events, polls, schedules); and my attendance (events and shifts counted apart).
  */
 import { auth } from '../../auth.js';
-import { esc, askText, takeFlash } from '../../ui.js';
+import { esc, askText, takeFlash, softReads } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, standing, semesterOf } from '../../events/core.js';
 import { HOLDING, STATUS_WORDS, STATUS_TONES } from '../../events/shifts.js';
@@ -69,10 +69,11 @@ export async function renderEventsHome(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
   const me = auth.user?.id;
-  const soft = (p) => p.catch(() => []);
+  const load = softReads();
   const [b, all, mine, commitments, pollInv, answered, polls, schedules, mySch, swaps, conflicts] = await Promise.all([
-    loadBase(), ev.events(), ev.mine(me), soft(ev.myCommitments(me)), soft(ev.myPollInvites(me)), soft(ev.myAvailability(me)), soft(ev.polls()),
-    soft(ev.schedules()), soft(ev.mySchedules(me)), soft(ev.swaps()), soft(ev.myConflicts())]);
+    loadBase(), ev.events(), ev.mine(me), load(ev.myCommitments(me), [], 'your shifts'),
+    load(ev.myPollInvites(me), [], 'polls'), load(ev.myAvailability(me), [], 'polls'), load(ev.polls(), [], 'polls'),
+    load(ev.schedules(), [], 'schedules'), load(ev.mySchedules(me), [], 'schedules'), load(ev.swaps(), [], 'shift swaps'), load(ev.myConflicts(), [], 'clashes')]);
   const events = all.filter((e) => (e.kind || 'event') === 'event');
   const shiftById = new Map(all.filter((e) => e.kind === 'shift').map((e) => [e.id, e]));
   const schById = new Map(schedules.map((s) => [s.id, s]));
@@ -130,6 +131,7 @@ export async function renderEventsHome(el, ctx) {
 
   const needs = toAnswer.length + toConfirm.length + offeredMe.length;
   el.innerHTML = `${takeFlash()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.')}
+    ${load.note()}
     ${needs ? `<section class="card ev-needs"><h2>Needs you <span class="ev-count">${needs}</span></h2><ul class="ev-plain">
       ${toAnswer.map((p) => `<li><span>${tone('blue', 'When are you free?')} <strong>${esc(p.title)}</strong>${p.deadline ? ` <span class="muted small">by ${esc(dayText(p.deadline))}</span>` : ''}</span>
         <a class="btn btn-sm btn-primary" href="${pollHref(p.id)}">Answer</a></li>`).join('')}

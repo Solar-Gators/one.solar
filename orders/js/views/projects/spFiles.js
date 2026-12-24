@@ -215,12 +215,12 @@ export async function renderSpaceFiles(el, scope) {
       <p>A site admin links the team's channel folder to ${project.subsystem_id ? 'this subsystem' : 'this division'} in Admin → SharePoint channels. Then its files show here.</p></div></section>`;
     return;
   }
-  const [counts, sample] = await Promise.all([Promise.all(channels.map((c) => sp.count(c).catch(() => 0))), sp.search('', { channels, limit: 1 }).catch(() => [])]);
-  const total = counts.reduce((a, c) => a + c, 0);
+  const [counts, sample] = await Promise.all([Promise.all(channels.map((c) => sp.count(c).catch(() => null))), sp.search('', { channels, limit: 1 }).catch(() => [])]);
+  const total = counts.includes(null) ? null : counts.reduce((a, c) => a + c, 0);   // null: it couldn't be counted
   const one = channels.length === 1;
   const folder = one ? channelFolderUrl(channels[0], sample[0]?.link) : null;
   el.innerHTML = `<section class="card sp-files-tab">
-    <div class="sp-head"><span class="muted"><span aria-hidden="true">📁</span> ${esc(channels.join(', '))} · ${total.toLocaleString()} file${total === 1 ? '' : 's'}</span>
+    <div class="sp-head"><span class="muted"><span aria-hidden="true">📁</span> ${esc(channels.join(', '))}${total === null ? '' : ` · ${total.toLocaleString()} file${total === 1 ? '' : 's'}`}</span>
       ${folder ? `<a class="btn btn-sm" href="${esc(folder)}" target="_blank" rel="noopener noreferrer">Open channel folder ↗</a>` : ''}</div>
     <input type="search" data-sp-q placeholder="Search this channel's files" aria-label="Search this channel's files">
     <div data-sp-body></div>

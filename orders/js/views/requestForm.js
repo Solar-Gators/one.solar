@@ -317,12 +317,18 @@ export async function renderRequestForm(el, { config, params }) {
   const budgetBox = el.querySelector('#budget-heads');
   let budgets = null; // loaded the first time it matters
   const loadBudgets = () =>
-    (budgets ||= Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases().catch(() => [])])
+    (budgets ||= Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
       .then(([rows, purchases]) => budgetSummary(config, rows.filter((x) => x.id !== existing?.id), purchases || []))
-      .catch(() => []));
+      .catch((err) => (console.error(err), (budgets = null))));   // tried again at the next change
   function updateBudget() {
     if (!hasBudgets(config)) return;
     loadBudgets().then((summary) => {
+      if (!summary) {
+        budgetBox.hidden = !requestTotal();
+        budgetBox.className = 'budget-note is-near';
+        budgetBox.textContent = "Couldn't check the budget. You can still submit; the approver sees where it stands.";
+        return;
+      }
       const b = budgetFor(config, currentRequest(), summary);
       const total = requestTotal();
       const after = b ? b.used + b.pending + total : 0;
@@ -579,8 +585,9 @@ export async function renderRequestForm(el, { config, params }) {
           request,
           items: g.items.map((i) => ({ ...i, data: { ...i.data }, vendor: g.vendor })),
         });
-        drafts.push({ number, vendor: g.vendor });
-        if (file) await attachTo(number, file).catch(() => {});
+        const draft = { number, vendor: g.vendor, noFile: false };
+        drafts.push(draft);
+        if (file) await attachTo(number, file).catch(() => (draft.noFile = true));
       }
     }
     // Each row: the defaults and "same for every item" values, then what the list says.
@@ -619,7 +626,7 @@ export async function renderRequestForm(el, { config, params }) {
         ${need ? `${need} ${need === 1 ? 'item still needs' : 'still need'} details${compact ? ' (marked below)' : ''}: fill ${need === 1 ? 'it' : 'them'} in before submitting.` : `Check ${one ? 'it' : 'them'} before submitting.`}`
       : 'Nothing was added to this request.'}${vendorNote}
       ${drafts.length ? `<div class="small">Saved as separate drafts, for you to finish: ${drafts
-        .map((d) => `${esc(d.vendor)} → <a href="#/requests/${esc(d.number)}" target="_blank" rel="noopener">${esc(d.number)}</a>`)
+        .map((d) => `${esc(d.vendor)} → <a href="#/requests/${esc(d.number)}" target="_blank" rel="noopener">${esc(d.number)}</a>${d.noFile ? ` (${esc(file.name)} couldn't be attached: add it there)` : ''}`)
         .join(', ')}.</div>` : ''}`;
     drawShared();
     renderRows();

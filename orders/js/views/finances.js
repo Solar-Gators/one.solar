@@ -12,7 +12,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
 import { requestFields, fieldOptions } from '../formFields.js';
@@ -61,13 +61,14 @@ export async function renderFinances(el, ctx) {
   // 097: the budgets in use are this season's; an earlier season shows the ones it ended with (or none, if none were kept)
   const thisSeason = season === config.season || Number(config.schemaVersion) < 97;
   const inUse = workflowSettings(config).budgets;
+  const load = softReads();
   const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors, filed, last] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
     api.listSeasons(),
-    api.attachmentCounts('purchase'),
-    api.attachmentCounts('request'),
+    load(api.attachmentCounts('purchase'), null, 'which purchases have files'),
+    load(api.attachmentCounts('request'), null, 'which requests have files'),
     sponsorIncome(config, season),
     thisSeason ? null : api.seasonBudgets(season),
     thisSeason && canBudget && Number(config.schemaVersion) >= 97 ? api.lastSeasonBudgets(season) : null,
@@ -77,7 +78,8 @@ export async function renderFinances(el, ctx) {
   const copyFrom = last && { season: last.season, count: Object.keys(last.budgets.amounts || {}).filter((k) => !hasAmount.has(k.trim().toLowerCase())).length };
   // "+ Add a purchase" saves a blank row right away; one left untouched for an hour was
   // abandoned, so tidy it away instead of showing an empty line forever.
-  if (canEdit) {
+  // Not when the file counts didn't load: a row could hold nothing but its receipt.
+  if (canEdit && purchaseFiles) {
     const abandoned = purchases.filter(
       (p) => !p.request_id && !String(p.description || '').trim() && (p.amount === null || p.amount === '') && !p.notes && !p.order_number &&
         !p.dept && p.dept_status === 'to_submit' && !purchaseFiles[p.id] && Date.now() - new Date(p.created_at).getTime() > 3600e3
@@ -118,10 +120,11 @@ export async function renderFinances(el, ctx) {
     ...(field ? fieldOptions(field, config) : []),
     ...lines.map((l) => l.category).filter(Boolean),
   ])];
-  const fileCount = (l) => (l.kind === 'request' ? requestFiles[l.request.id] : purchaseFiles[l.purchaseId]) || 0;
+  const fileCount = (l) => (l.kind === 'request' ? requestFiles?.[l.request.id] : purchaseFiles?.[l.purchaseId]) || 0;
 
   el.innerHTML = `
     ${takeFlash()}
+    ${load.note('Receipts may show as missing when they aren\'t.')}
     <div class="page-header">
       <div>
         <h1>Finances</h1>
@@ -212,7 +215,7 @@ async function sponsorIncome(config, season) {
   const paid = new Set(stages.filter((s) => ['received', 'done'].includes(s.kind)).map((s) => s.key));
   const promised = new Set(stages.filter((s) => (s.kind || 'open') === 'open' && /commit|pledge|promis/i.test(`${s.key} ${s.label}`)).map((s) => s.key));
   if (!paid.size && !promised.size) return none;
-  const cards = (await api.listSponsorCards().catch(() => [])).filter((c) => c.season === season);
+  const cards = (await api.listSponsorCards()).filter((c) => c.season === season);
   // each counted card; ones that count toward a funding source (086) are split out after the sources load
   const counted = cards.filter((c) => paid.has(c.stage) || promised.has(c.stage))
     .map((c) => ({ id: c.id, name: c.name, amount: c.amount, fund_id: c.fund_id || null, paid: paid.has(c.stage), inKind: isInKind(c.kind) }));

@@ -5,15 +5,16 @@
  *   mountRecentlyDeleted(el, ['purchase', 'fund', 'finance_sheet', 'finance_row'], { onRestored })
  */
 import { api } from './api.js';
-import { esc, fmtDateTime, errorBox, setFlash } from './ui.js';
+import { esc, fmtDateTime, errorBox, setFlash, softReads } from './ui.js';
 
 const KIND_LABELS = { sponsor_card: 'Sponsor', finance_sheet: 'Sheet', finance_row: 'Sheet row', purchase: 'Purchase', fund: 'Funding source' };
 
 export async function mountRecentlyDeleted(el, kinds, { onRestored } = {}) {
   if (!el) return;
-  const rows = await api.listDeletedRecords(kinds).catch(() => []);
+  const load = softReads();
+  const rows = await load(api.listDeletedRecords(kinds), [], 'what was deleted recently');
   if (!rows.length) {
-    el.innerHTML = '';
+    el.innerHTML = load.note();
     return;
   }
   el.innerHTML = `<details class="card recently-deleted">

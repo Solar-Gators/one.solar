@@ -11,7 +11,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, setFlash, softReads } from '../ui.js';
 import { requestFields } from '../formFields.js';
 import { workflowSettings, hasBudgets } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
@@ -59,7 +59,8 @@ export async function renderSheets(el, { config, rerender, reloadConfig }) {
 
   // What calculated columns need: requests, other sheets' rows, the site's budgets.
   const needsRequests = columns.some((c) => ['request', 'orders', 'reqinfo'].includes(c.type));
-  const requests = needsRequests ? await api.listRequests(null).catch(() => []) : [];
+  const load = softReads();
+  const requests = needsRequests ? await load(api.listRequests(null), [], 'the requests, so the columns worked out from them are empty') : [];
   const byNumber = new Map(requests.map((r) => [r.request_number.toLowerCase(), r]));
   const sheetData = new Map([[sheet.id, { sheet, rows }]]);
   for (const id of new Set(columns.filter((c) => c.type === 'lookup' && c.sheet && c.sheet !== sheet.id).map((c) => c.sheet))) {
@@ -71,10 +72,11 @@ export async function renderSheets(el, { config, rerender, reloadConfig }) {
     details: requestDetails(requestFields(config)), columns,
   };
   const hasFill = columns.some((c) => c.fill);
-  const fileCounts = await api.attachmentCounts('finance');
+  const fileCounts = await load(api.attachmentCounts('finance'), {}, 'which rows have files');
   const perOption = columns.find((c) => c.type === 'select' && formFieldOf(c));
 
   el.innerHTML = `
+    ${load.note()}
     <div class="sheets-intro">
       <p class="muted small">${canEdit
         ? 'Your own spreadsheets. Typed cells save as you go; shaded cells are calculated (click one to see how).'

@@ -13,7 +13,7 @@ import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets, NEAR } from '../workflow.js';
@@ -478,6 +478,7 @@ function approvalNote(r, names) {
 /** Budget for this request's cost center / subsystem (leads only). */
 function budgetNote(r, config, budget) {
   if (!budget) return '';
+  if (budget.unknown) return '<div class="budget-note is-near" data-missed>Couldn\'t check the budget. Reload the page before you decide.</div>';
   const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
   const over = after > budget.amount;
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
@@ -761,16 +762,17 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   wholeOrderShipping = shippingPerRequest(config);
   // People (approvers' names, whose request it is) and the budget, for the side panel.
   const showWatchers = r.status !== STATUS.DRAFT;
+  const load = softReads();
   const [people, summary, purchase] = await Promise.all([
     isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
     isLead() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
-      ? Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases().catch(() => [])])
+      ? Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
           .then(([rows, purchases]) => budgetSummary(config, rows, purchases || []))
-          .catch(() => [])
+          .catch((err) => (console.error(err), null))
       : [],
-    ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? api.getRequestPurchase(r.id) : null,
+    ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
   ]);
-  const budget = budgetFor(config, r, summary);
+  const budget = summary ? budgetFor(config, r, summary) : { unknown: true };   // unknown: it couldn't be worked out, and the page says so
   const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
   const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;
@@ -778,6 +780,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
 
   el.innerHTML = `
     ${takeFlash()}
+    ${load.note()}
     <div class="os-record">
       <header class="os-record-head">
         <div class="os-record-meta">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>

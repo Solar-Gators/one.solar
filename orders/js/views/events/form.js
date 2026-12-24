@@ -189,8 +189,8 @@ export async function renderEventForm(el, ctx) {
       const saved = await ev.save(editing || null, p);
       invalidate();
       releaseGuard();
-      if (poll) await ev.decidePoll(poll.id, saved.id).catch(() => null);
-      setFlash(editing ? 'Saved.' : `Created "${saved.title}".`);
+      const pollOpen = poll && await ev.decidePoll(poll.id, saved.id).then(() => false, (e3) => (console.error(e3), true));
+      setFlash((editing ? 'Saved.' : `Created "${saved.title}".`) + (pollOpen ? ' Its poll couldn\'t be closed: close it from the poll\'s page.' : ''));
       location.hash = eventHref(saved.id);
     } catch (e2) {
       btn.disabled = false;

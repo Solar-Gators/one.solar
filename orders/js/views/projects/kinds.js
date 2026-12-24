@@ -43,16 +43,16 @@ export async function renderKinds(el, { config, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
   if (Number(config.schemaVersion) < 63) return void (el.innerHTML = `${header('Kinds of work', '')}<p class="alert alert-info">This needs the database update 063.</p>`);
-  const [b, usage] = await Promise.all([loadBase(), pm.kindUsage().catch(() => ({}))]);
+  const [b, usage] = await Promise.all([loadBase(), pm.kindUsage().catch((err) => (console.error(err), null))]);
   const mayEdit = canEditKinds();
   const kinds = [...(b.kinds || [])].sort((a, z) => !!a.archived_at - !!z.archived_at || a.level - z.level || a.sort - z.sort || a.name.localeCompare(z.name));
   const row = (k) => {
-    const u = usage[k.id] || { projects: 0, items: 0 };
+    const u = usage ? usage[k.id] || { projects: 0, items: 0 } : null;   // null: it couldn't be counted
     return `<tr class="${k.archived_at ? 'is-done' : ''}" data-kind-row="${esc(k.id)}">
       <td>${swatch(k.color)} ${k.icon ? `<span aria-hidden="true">${esc(k.icon)}</span> ` : ''}<strong>${esc(k.name)}</strong>${k.is_milestone ? ' <span class="chip">Milestone</span>' : ''}${k.archived_at ? ' <span class="chip-tone tone-gray">Retired</span>' : ''}
         ${k.description ? `<div class="muted small">${esc(k.description)}</div>` : ''}</td>
       <td>${esc(LEVELS.find(([n]) => n === k.level)?.[1] || String(k.level))}</td>
-      <td>${u.projects} space${u.projects === 1 ? '' : 's'}</td><td>${u.items} item${u.items === 1 ? '' : 's'}</td>
+      <td>${u ? `${u.projects} space${u.projects === 1 ? '' : 's'}` : '—'}</td><td>${u ? `${u.items} item${u.items === 1 ? '' : 's'}` : '—'}</td>
       <td>${mayEdit ? `<button type="button" class="btn btn-sm" data-edit-kind="${esc(k.id)}" aria-label="Change ${esc(k.name)}">Change</button>` : ''}</td></tr>`;
   };
   el.innerHTML = `${header('Kinds of work', 'One list for the whole team: the same name, icon and color in every space, so the timelines read the same everywhere.',

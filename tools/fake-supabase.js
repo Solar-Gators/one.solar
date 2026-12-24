@@ -116,6 +116,12 @@ function asCurrentUser(fn) {
 
 const toError = (e) => ({ message: e.message, details: e.detail || null, code: e.code });
 
+/** localStorage "sg-fake-fail" = "finance_purchases, my_inbox": reading those tables / functions fails, like a dropped connection (for tests). */
+const failing = (name) => {
+  try { return (localStorage.getItem('sg-fake-fail') || '').split(',').some((x) => x.trim() === name); } catch { return false; }
+};
+const DROPPED = { data: null, count: null, error: { message: 'TypeError: Failed to fetch', details: '', code: '' } };
+
 // ---- query builder: from(table).select(...).eq().in().order().maybeSingle() -----------
 
 // Embedded relations used by the app: name -> [fk column, one-to-one?]
@@ -233,6 +239,7 @@ class Query {
     return `select ${parts.join(', ')} from ${this.table} t${where}${order}${this.limitSql || (capped ? ` limit ${maxRows()}` : '')}`;
   }
   async run() {
+    if (failing(this.table)) return { ...DROPPED };
     try {
       return await asCurrentUser(async (db) => {
         if (this.head) {
@@ -381,6 +388,7 @@ export const supabase = {
   storage: storageApi,
   from: (table) => new Query(table),
   async rpc(fn, args = {}) {
+    if (failing(fn)) return { ...DROPPED };
     try {
       return await asCurrentUser(async (db) => {
         const names = Object.keys(args);

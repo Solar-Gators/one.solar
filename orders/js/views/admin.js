@@ -11,7 +11,7 @@ import { personHref } from './people.js';
 import { api } from '../api.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { esc, fmtDate, errorBox, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
+import { esc, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
@@ -158,13 +158,14 @@ async function renderPeople(el, { rerender, config }, part) {
   const roles = auth.roles;
   const showChanges = part === 'users' && Number(config?.schemaVersion) >= 42 && auth.can('users.manage');
   const v52 = Number(config?.schemaVersion) >= 52;
+  const load = softReads();
   const [people, removed, problems, changes, alums, org] = await Promise.all([
     api.listProfiles(),
-    part === 'users' ? api.listRemovedPeople().catch(() => []) : [],
+    part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
-    showChanges ? api.listRoleChanges().catch(() => []) : [],
-    part === 'users' && v52 ? api.listAlumStatuses().catch(() => ({})) : {},
-    part === 'users' && Number(config?.schemaVersion) >= 56 ? loadOrg().catch(() => null) : null,   // 056: divisions & subsystems
+    showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
+    part === 'users' && v52 ? load(api.listAlumStatuses(), {}, 'who is an alum') : {},
+    part === 'users' && Number(config?.schemaVersion) >= 56 ? load(loadOrg(), null, 'divisions and subsystems') : null,   // 056: divisions & subsystems
   ]);
   const me = auth.user.id;
   // 035: only Admins give or take the Admin role (or change an Admin), and only "Edit roles &
@@ -346,6 +347,7 @@ async function renderPeople(el, { rerender, config }, part) {
 
   el.innerHTML = `
     ${takeFlash()}
+    ${load.note()}
     ${adminHeader(part, part === 'users' ? summary : 'Rename roles, add new ones, and choose what each can do.')}
     ${part === 'users' ? usersPart : rolesPart}`;
 

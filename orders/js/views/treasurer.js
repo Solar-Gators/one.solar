@@ -7,7 +7,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
 import { stepOf } from '../ledger.js';
 import { budgetSummary, workflowSettings } from '../workflow.js';
 import { listColumns, listSort } from '../listColumns.js';
@@ -22,15 +22,17 @@ export async function renderTreasurer(el, { config, rerender }) {
   const sum = (rows) => fmtMoney(rows.reduce((s, r) => s + r.total, 0));
   const late = inTransit.filter((r) => r.order?.order_date && Date.now() - new Date(`${String(r.order.order_date).slice(0, 10)}T12:00:00`) > LATE_DELIVERY_DAYS * 86400000);
   const ledgerOn = (auth.can('finances.view') || auth.can('finances.edit')) && Number(config.schemaVersion) >= 18;
+  const load = softReads();
   const [purchases, deleted] = await Promise.all([
-    ledgerOn || workflowSettings(config).budgets.field ? api.listPurchases().catch(() => null) : null,
-    auth.can('request.order') && Number(config.schemaVersion) >= 25 ? api.listDeletedRequests() : null,
+    ledgerOn || workflowSettings(config).budgets.field ? load(api.listPurchases(), null, 'the purchases in Finances') : null,
+    auth.can('request.order') && Number(config.schemaVersion) >= 25 ? load(api.listDeletedRequests(), null, 'deleted requests') : null,
   ]);
-  const budgets = workflowSettings(config).budgets.field
+  const noLedger = load.missed.includes('the purchases in Finances');   // then budgets, steps and notes would be wrong
+  const budgets = workflowSettings(config).budgets.field && !noLedger
     ? budgetSummary(config, await api.listRequests(null, { season: config.season }), purchases || [])
     : [];
   // Each request's line on Finances (its step and the Treasurer's note).
-  const editable = Number(config.schemaVersion) >= 25 && auth.can('request.order') && ledgerOn;
+  const editable = Number(config.schemaVersion) >= 25 && auth.can('request.order') && ledgerOn && !noLedger;
   if (ledgerOn && purchases) {
     const byRequest = new Map(purchases.filter((p) => p.request_id).map((p) => [p.request_id, p]));
     for (const r of all) Object.assign(r, { purchase: byRequest.get(r.id) || null, editable });
@@ -46,6 +48,7 @@ export async function renderTreasurer(el, { config, rerender }) {
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
+    ${load.note(noLedger ? 'Budgets, steps and notes are left out.' : '')}
     ${auth.can('request.order') ? '' : '<div class="alert alert-info">View only — only the <strong>Treasurer</strong> can mark requests as Ordered or Received.</div>'}
 
     ${budgets.some((b) => b.over)

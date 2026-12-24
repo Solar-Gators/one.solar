@@ -6,7 +6,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stepTag, takeFlash, introText, helpOpen } from '../ui.js';
+import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stepTag, takeFlash, introText, helpOpen, softReads } from '../ui.js';
 import { budgetSummary, budgetFor, waitingOnMe, workflowSettings } from '../workflow.js';
 import { shippingPerRequest } from '../formFields.js';
 import { sponsorFollowUps } from './sponsors.js';
@@ -16,21 +16,24 @@ export async function renderHome(el, { config, rerender }) {
   const me = auth.user.id;
   const reviews = auth.can('request.review');
   const orders = auth.can('request.order');
+  const load = softReads();
   const [mine, recent, submitted, toOrder, onTheWay, followUps] = await Promise.all([
-    api.listMyUnfinished(me),
-    api.listMyRecent(me, 5),
+    load(api.listMyUnfinished(me), [], 'your drafts and changes to make'),
+    load(api.listMyRecent(me, 5), null, 'your latest requests'),
     reviews || orders ? api.listRequests(STATUS.SUBMITTED) : [],
     reviews || orders ? api.countByStatus(STATUS.APPROVED) : 0,
     api.listRequests([STATUS.ORDERED]),
-    sponsorFollowUps(config),
+    load(sponsorFollowUps(config), [], 'sponsor follow-ups'),
   ]);
 
   // What approving each would leave in its budget (the same sum the approval page shows).
   const approve = reviews ? submitted.filter(waitingOnMe) : [];
   const waiting = submitted.length - approve.length;
   const budgets = approve.length && workflowSettings(config).budgets.field
-    ? budgetSummary(config, await api.listRequests(null, { season: config.season }), await api.listPurchases().catch(() => [])) : [];
+    ? await load(Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
+      .then(([rows, purchases]) => budgetSummary(config, rows, purchases || [])), null, 'the budgets') : [];
   const after = (r) => {
+    if (!budgets) return '<span class="muted">Couldn\'t check</span>';
     const b = budgetFor(config, r, budgets);
     if (!b) return '<span class="muted">No budget set</span>';
     const left = b.amount - b.used - r.total;
@@ -79,6 +82,7 @@ export async function renderHome(el, { config, rerender }) {
         <p class="subtitle">${esc(config.season)} season · ${introText('home', 'Request parts for the team and follow them through approval, ordering and delivery.')}</p></div>
       <div class="card-actions"><a class="btn" href="#/requests">All requests</a><a class="btn btn-primary" href="#/new">+ New request</a></div>
     </div>
+    ${load.note()}
     ${approvals}
     ${onTheWaySection(onTheWay, config)}
     <div class="home-grid">
@@ -96,14 +100,14 @@ export async function renderHome(el, { config, rerender }) {
                     </a></li>`
                   )
                   .join('')}</ul>`
-              : '<p class="muted all-clear">You\'re all caught up. Nothing is waiting on you.</p>'
+              : load.missed.length ? '<p class="muted">Some of this couldn\'t be loaded.</p>' : '<p class="muted all-clear">You\'re all caught up. Nothing is waiting on you.</p>'
           }
         </section>` : ''}
 
         <section class="card">
-          <div class="card-head"><h2>Your latest requests</h2>${recent.length ? '<a class="small" href="#/requests">See all</a>' : ''}</div>
+          <div class="card-head"><h2>Your latest requests</h2>${recent?.length ? '<a class="small" href="#/requests">See all</a>' : ''}</div>
           ${
-            recent.length
+            !recent ? '<p class="muted">These couldn\'t be loaded.</p>' : recent.length
               ? `<ul class="recent-list">${recent
                   .map(
                     (r) => `<li><a href="#/requests/${esc(r.request_number)}">

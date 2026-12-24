@@ -914,8 +914,8 @@ async function loadSetup(){
       rows(sb.from("eval_groups").select("*").order("name")),
       rows(sb.from("eval_questionnaires").select("*").order("name"))]);
     setupReady = true; setupError = "";
-    assignments = await rows(sb.from("eval_assignments").select("*").order("created_at")).catch(() => []);   // [] before 053
-    chart = await rows(sb.from("eval_chart").select("*").order("sort")).catch(() => []);                     // [] before 054
+    assignments = await rows(sb.from("eval_assignments").select("*").order("created_at")).catch(e => (fail("Couldn't load who evaluates whom", e), []));
+    chart = await rows(sb.from("eval_chart").select("*").order("sort")).catch(e => (fail("Couldn't load the chart", e), []));
   } catch (e) {   // the database doesn't have 036 yet: everything works as the Member eval
     console.error(e); setupError = e.message || String(e);
     types = [{id:"member", name:"Member eval", description:"", active:true, settings:DEFAULT_SETTINGS}]; groups = []; qnaires = []; setupReady = false;
@@ -2367,7 +2367,7 @@ async function loadEvals(){
   const [list, box] = await Promise.all([
     rows(sb.from("evals").select(LIST_COLS_036).order("updated_at", {ascending:false}))
       .catch(() => rows(sb.from("evals").select(LIST_COLS).order("updated_at", {ascending:false}))),
-    call("eval_inbox", {}).catch(() => [])
+    call("eval_inbox", {}).catch(e => (fail("Couldn't load the self-evals sent to you", e), []))
   ]);
   evals = list.map(e => ({...e, input_ids:e.input_ids || (e.lead_id ? [e.lead_id] : [])})); inbox = Array.isArray(box) ? box : [];
 }
@@ -2754,7 +2754,7 @@ async function openEval(id){
   if (row) row.input_ids = row.input_ids || (row.lead_id ? [row.lead_id] : []);
   if (row?.kind === "self") other = (await rows(sb.from("evals").select("*").eq("self_eval_id", row.id)))[0] || null;
   else if (row?.self_eval_id) other = (await rows(sb.from("evals").select("*").eq("id", row.self_eval_id)))[0] || null;
-  if (row && row.kind !== "self" && S(row).input?.notes) notes = await rows(sb.from("eval_input_notes").select("*").eq("eval_id", id).order("updated_at")).catch(() => []);
+  if (row && row.kind !== "self" && S(row).input?.notes) notes = await rows(sb.from("eval_input_notes").select("*").eq("eval_id", id).order("updated_at")).catch(e => (fail("Couldn't load the notes on this eval", e), []));
   evalState = row ? {row, other, notes, dirty:false, saving:false, err:"", timer:null} : {row:{id, missing:true}};
 }
 const evalLive = () => {
@@ -2990,9 +2990,12 @@ async function submitSelf(on){
    ========================================================= */
 let qsets = [];        // every evaluator's saved list: {owner_id, questions, updated_at}
 let defaultQs = [];    // used by an evaluator who hasn't saved their own
+let qError = "";       // set when they didn't load: the editor stays shut, or saving would replace your list with the defaults
 let qDraft = null, qDirty = false, qSel = null, qName = "";
 async function loadQuestions(){
-  const [s, d] = await Promise.all([can("evals.write") ? rows(sb.from("eval_questions").select("*")).catch(() => []) : [], call("eval_default_questions", {}).catch(() => [])]);
+  qError = "";
+  const missed = e => { console.error(e); qError = e.message || String(e); return []; };
+  const [s, d] = await Promise.all([can("evals.write") ? rows(sb.from("eval_questions").select("*")).catch(missed) : [], call("eval_default_questions", {}).catch(missed)]);
   qsets = s; defaultQs = d || [];
 }
 const myQs = () => { const r = qsets.find(q => q.owner_id === me.id); return r && r.questions?.length ? r : null; };
@@ -3009,6 +3012,7 @@ function qSelect(k){
 }
 function renderQuestions(){
   const m = $("#main"), picks = qPicks();
+  if (qError) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty" role="alert"><h3>The questions couldn't be loaded</h3><p>Reload the page to try again. Nothing was changed.</p></div>`; return; }
   if (!picks.some(p => p.k === qSel)) { qSel = picks[0]?.k || null; qDraft = null; }
   if (!qSel) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty"><h3>Nothing to edit</h3></div>`; return; }
   const mineTab = qSel === "mine", isNew = qSel === "new", shared = !mineTab && !isNew ? qnaire(qSel) : null, mine = myQs();

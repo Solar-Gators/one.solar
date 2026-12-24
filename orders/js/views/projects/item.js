@@ -5,7 +5,7 @@
  * comes from the project's form layout for this kind of item. Each person can pin fields to the top of the side panel
  * and hide empty ones (kept on this device). "Copy this item" makes a new one like it.
  */
-import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash } from '../../ui.js';
+import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
 import { PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
@@ -51,12 +51,13 @@ export async function renderItem(el, { config, params, rerender }) {
   const others = await pm.itemsByIds([...new Set([...x.depsIn.map((d) => d.from_item), ...x.depsOut.map((d) => d.to_item), item.parent_id].filter(Boolean))]);
   const otherById = new Map(others.map((o) => [o.id, o]));
   const invIds = x.refs.filter((r) => r.kind === 'inventory').map((r) => r.ref_id);
+  const load = softReads();
   const [live, linkKinds, stock, reserved, relatedFrom] = await Promise.all([
     describeLinks(x.refs),                    // 068: every linked record as it is now, from its own app
     linkTypes().catch(() => []),
     pm.inventoryByIds(invIds).catch(() => []),
-    pm.inventoryReserved(invIds).catch(() => ({})),   // 061
-    linkedProjectItems('item', item.id).catch(() => []),   // 069: items that marked this one as related
+    load(pm.inventoryReserved(invIds), {}, 'what other items reserved, so parts may look more available than they are'),   // 061
+    load(linkedProjectItems('item', item.id), [], 'items that link here'),   // 069: items that marked this one as related
   ]);
   const fromLive = relatedFrom.length ? (await describeLinks(relatedFrom.map((o) => ({ kind: 'item', ref_id: o.id })))).get('item') || new Map() : new Map();
   const liveChip = (d) => (d ? `${d.status ? `<span class="chip-tone tone-${esc(d.tone || 'gray')}">${esc(d.status)}</span>` : ''}${d.detail ? ` <span class="muted small">${esc(d.detail)}</span>` : ''}` : '');
@@ -204,7 +205,7 @@ export async function renderItem(el, { config, params, rerender }) {
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',
   ].filter(Boolean).join('');
 
-  el.innerHTML = `${takeFlash()}<a class="back-link" href="${projectHref(project.key, 'list')}">← ${esc(project.name)}</a>
+  el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${projectHref(project.key, 'list')}">← ${esc(project.name)}</a>
     ${header(`${typeBadge(type)} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
       `<button type="button" class="pm-key pm-key-copy" data-copy-link title="Copy a link to ${esc(item.key)}">${esc(item.key)}</button> · ${esc(type?.name || '')}${item.program_id && b.programs.find((g) => g.id === item.program_id) ? ` · <span class="pm-item-car" title="The car cycle this is for">${esc(b.programs.find((g) => g.id === item.program_id).name)}</span>` : ''}
         ${item.archived_at ? '<span class="chip-tone tone-gray">Archived</span>' : ''}`,
@@ -538,7 +539,7 @@ function depDialog(b, item) {
       let timer;
       const search = async () => {
         const q = form.querySelector('#dep-q').value.trim();
-        found = q ? (await pm.search({ q, limit: 20, sort: 'updated', dir: 'desc' }).catch(() => ({ items: [] }))).items.filter((i) => i.id !== item.id) : [];
+        found = q ? (await pm.search({ q, limit: 20, sort: 'updated', dir: 'desc' }).catch((err) => (toast(`The search didn't work: ${err.message}`, 'bad'), { items: [] }))).items.filter((i) => i.id !== item.id) : [];
         form.elements.other.innerHTML = found.map((i) => `<option value="${esc(i.id)}">${esc(i.key)} · ${esc(i.title)} (${esc(b.projectById.get(i.project_id)?.name || '')})</option>`).join('');
       };
       form.querySelector('#dep-q').oninput = () => (clearTimeout(timer), (timer = setTimeout(search, 250)));

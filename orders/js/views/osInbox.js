@@ -20,8 +20,9 @@ let shownTab = '';
 export async function renderOsInbox(el, { params }) {
   const tab = params?.parts?.[0] === 'updates' ? 'updates' : 'waiting';
   if (tab !== shownTab) ((filter = 'all'), (picked = 0), (shownTab = tab));
-  let failed = null;
-  const [waiting, news] = await Promise.all([api.myInbox(), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
+  let failed = null;       // the updates didn't load
+  let failedWait = null;   // what's waiting didn't load: never "all caught up"
+  const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
   const todo = waiting.filter((r) => safeHref(r.href));
   setInboxCount(todo.length);
   const updates = tab === 'updates';
@@ -56,7 +57,7 @@ export async function renderOsInbox(el, { params }) {
               </span>
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
-            : failed && updates ? errorBox(failed) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
+            : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
               : updates ? 'No updates yet. They show here when something you own or watch changes, and when someone mentions you.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `

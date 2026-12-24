@@ -224,7 +224,8 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
 
   async function drawRequestsPreview(box, sheet) {
     // Requests already on the site this season, to spot rows imported before.
-    state.existing ||= await api.listRequests(null, { season: config.season }).catch(() => []);
+    // If this fails the preview does too: without it, rows imported before would be imported again.
+    state.existing ||= await api.listRequests(null, { season: config.season });
     const fields = itemFields(config);
     const targets = subteamTargets(config);
     if (!targets.some((t) => t.key === state.target)) state.target = defaultTarget(config);

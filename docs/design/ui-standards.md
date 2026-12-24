@@ -51,6 +51,9 @@ app's stylesheet: dark mode only follows the variables.
 - **Done:** `toast('Saved')` in [`shared/toast.js`](../../shared/toast.js), with **Undo** wherever it can be undone. Prefer
   Undo to asking first.
 - **Went wrong:** `errorBox(err)` next to what failed, in plain words: what happened, and what to do now.
+- **Didn't load:** never show it as "nothing here", a zero or a total. If the page can do without it, wrap the read in
+  `softReads()` (`orders/js/ui.js`) and put `note()` near the top, which says what's missing. If it's money, a check for
+  duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
 
 ## Record pages (a request, a part, an event, an item)
