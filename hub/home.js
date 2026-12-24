@@ -129,11 +129,16 @@ async function loadMe() {
 let inbox = null;   // null: not loaded (signed out, not on the team, or the database is older than 067)
 const INBOX_ALL = 'onesolar:inbox-all';
 const INBOX_SHOWN = 6;
+// Someone else can't go on until you do these: first in the list, and never folded behind "Show all"
+const HOLDS_UP = ['join', 'queue', 'approval'];
 async function loadInbox() {
   inbox = null;
   if (!me.user || me.guest) return;
   const { data, error } = await sb.rpc('my_inbox', {});
-  if (!error && Array.isArray(data)) inbox = data.filter((r) => safeHref(r.href));
+  if (!error && Array.isArray(data)) {
+    const rows = data.filter((r) => safeHref(r.href));
+    inbox = [...rows.filter((r) => HOLDS_UP.includes(r.kind)), ...rows.filter((r) => !HOLDS_UP.includes(r.kind))];
+  }
 }
 
 // ---- Today (078): the team at a glance, coming up, my requests, recently visited --------------------------
@@ -151,6 +156,8 @@ const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open',
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
 const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
+/** The strip has no calendar square beside it, so it says the date: "Sun, Jan 4, 10 AM". */
+const whenDated = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
 const timeOnly = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
 const STATUS_FILL = { Draft: 0, Submitted: 25, 'Changes Requested': 25, Approved: 50, Ordered: 75, Received: 100 };
 
@@ -162,7 +169,7 @@ function statsHTML() {
       <span class="today-stat-label">${esc(label)}</span><span class="today-stat-value">${esc(value)}</span><span class="today-stat-sub">${esc(sub)}</span></${href ? 'a' : 'div'}>`;
   return [
     today?.season ? cell('Season', String(today.season).replace('-', '–'), 'the current season', '') : '',
-    cell('Next up', next ? whenShort(next.starts_at) : 'Nothing', next ? `${next.title}${next.kind === 'shift' ? ` · your shift${next.role ? `: ${next.role}` : ''}` : ''}` : 'in the next two weeks', next ? next.href : 'events/'),
+    cell('Next up', next ? whenDated(next.starts_at) : 'Nothing', next ? `${next.title}${next.kind === 'shift' ? ` · your shift${next.role ? `: ${next.role}` : ''}` : ''}` : 'in the next two weeks', next ? next.href : 'events/'),
     c.open_requests != null ? cell('Open requests', c.open_requests, [c.to_approve ? `${c.to_approve} to approve` : '', c.to_order ? `${c.to_order} to order` : ''].filter(Boolean).join(' · ') || 'nothing to approve', 'orders/#/requests') : '',
     c.my_work != null ? cell('Your work', c.my_work, c.my_overdue ? `${c.my_overdue} overdue` : 'nothing overdue', 'projects/#/projects') : '',
   ].join('');
@@ -213,7 +220,8 @@ function drawInbox() {
   if (box.hidden) return;
   let all = false;
   try { all = localStorage.getItem(INBOX_ALL) === '1'; } catch {}
-  const rows = all ? inbox : inbox.slice(0, INBOX_SHOWN);
+  const shown = Math.max(INBOX_SHOWN, inbox.filter((r) => HOLDS_UP.includes(r.kind)).length);
+  const rows = all ? inbox : inbox.slice(0, shown);
   box.innerHTML = `<h2 class="today-card-head">Waiting on you<span class="today-n inbox-n">${inbox.length}</span></h2>
     ${inbox.length
       ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="today-row inbox-row today-wait${r.urgent ? ' is-urgent' : ''}" href="${r.kind === 'join' ? '#waiting' : esc(appUrl(safeHref(r.href)))}">
@@ -221,7 +229,7 @@ function drawInbox() {
           <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(r.note)}</span></span>
           ${r.count ? `<span class="today-count">${esc(r.count)}</span>` : ''}
           <span class="btn btn-sm today-act">${esc(ACTION[r.kind] || 'Open')}</span></a></li>`).join('')}</ul>
-        <div class="today-card-foot">${inbox.length > INBOX_SHOWN ? `<button type="button" class="link-btn" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : '<span></span>'}<a href="${esc(appUrl('inbox/'))}">Open Inbox</a></div>`
+        <div class="today-card-foot">${inbox.length > shown ? `<button type="button" class="link-btn" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : '<span></span>'}<a href="${esc(appUrl('inbox/'))}">Open Inbox</a></div>`
       : '<p class="today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
   $('#inbox-more')?.addEventListener('click', () => {
     try { localStorage.setItem(INBOX_ALL, all ? '0' : '1'); } catch {}

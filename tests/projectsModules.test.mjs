@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { schedule, makeCalendar, toDay, toISO, durationOf, proposeDates, occurrences } from '../orders/js/projects/schedule.js';
 import { recognise, resourceIcon, guessCategory } from '../orders/js/projects/links.js';
 import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/formula.js';
+import { onSchedule } from '../orders/js/projects/onSchedule.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
 import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, attention, workload, findMentions, filterText, fieldLabel, unreachableStatuses, treeOrder, spaceWords } from '../orders/js/projects/core.js';
 
@@ -391,6 +392,24 @@ await test('072: the database\'s "project" reads "Space" on the website, except 
   assert.equal(spaceWords('The project manager has to be someone on the team.'), 'The project manager has to be someone on the team.');
   assert.equal(spaceWords('Only a Project Administrator can do that.'), 'Only a Project Administrator can do that.');
   assert.equal(spaceWords(''), '');
+});
+
+await test('on schedule: late milestones first, then work in the way of the next one, then what the last update says', () => {
+  const day = '2026-12-24';
+  const row = (name, milestones, items = [], update = null) => ({ space: { name }, milestones, items: [...milestones, ...items], update });
+  const say = (r) => onSchedule([r], day, { at_risk: 'At risk', off_track: 'Off track', on_track: 'On track' }).rows[0];
+  const m = (due_date) => ({ due_date });
+  assert.equal(say(row('A', [m('2026-12-23'), m('2027-01-10')])).answer, 'behind');
+  assert.equal(say(row('A', [m('2026-12-23')])).why, '1 milestone past its date, by 1 day');
+  assert.equal(say(row('A', [m('2026-12-24')])).answer, 'ok', 'due today is not late');
+  assert.equal(say(row('A', [m('2027-01-10')], [{ due_date: '2026-12-01' }])).answer, 'risk');
+  assert.equal(say(row('A', [m('2027-03-10')], [{ due_date: '2026-12-01' }])).answer, 'ok', 'the next one is far off');
+  assert.equal(say(row('A', [m('2027-03-10')], [], { health: 'off_track', created_at: '2026-12-20T12:00:00Z' })).answer, 'risk');
+  assert.equal(say(row('A', [m('2027-03-10')], [], { health: 'off_track', created_at: '2026-11-01T12:00:00Z' })).answer, 'ok', 'an old update no longer counts');
+  assert.equal(say(row('A', [], [{ due_date: '2026-12-01' }])).answer, 'none');
+  const all = onSchedule([row('Fine', [m('2027-03-10')]), row('None', []), row('Late', [m('2026-01-01')])], day);
+  assert.equal(all.answer, 'behind');
+  assert.deepEqual(all.rows.map((r) => r.space.name), ['Late', 'None', 'Fine']);
 });
 
 console.log(`\n${passed} projects module tests passed${process.exitCode ? ', some failed' : ''}`);

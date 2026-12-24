@@ -8,7 +8,7 @@
 import { openPicker } from './projects/pick.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, itemTotal, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
+import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
@@ -47,7 +47,22 @@ const fitBoxes = (list) => {
   shown.forEach((ta, i) => (ta.style.height = `${heights[i] + 2}px`));
 };
 
-export async function renderRequestForm(el, { config, params }) {
+// A new request that wasn't saved is kept on this device, so leaving the page doesn't lose it.
+const KEPT_DAYS = 30;
+const keptKey = () => `onesolar:unfinished-request:${auth.user.id}`;
+function readKept() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(keptKey()));
+    if (kept?.items?.length && Date.now() - kept.at < KEPT_DAYS * 864e5) return kept;
+  } catch { /* nothing kept, or it can't be read */ }
+  return null;
+}
+function dropKept() {
+  try { localStorage.removeItem(keptKey()); } catch { /* private window: nothing was kept */ }
+}
+
+export async function renderRequestForm(el, ctx) {
+  const { config, params } = ctx;
   // 045: one per form. Clicking Submit twice, or again after a dropped connection, makes one request.
   const clientToken = crypto.randomUUID();
   let existing = null;
@@ -69,6 +84,8 @@ export async function renderRequestForm(el, { config, params }) {
       return;
     }
   }
+
+  const kept = existing || source ? null : readKept();
 
   const rFields = shown(requestFields(config));
   const iFields = shown(itemFields(config)).map((f) => ({
@@ -95,6 +112,7 @@ export async function renderRequestForm(el, { config, params }) {
       if (v !== null && v !== undefined && v !== '') setValue(req, f, v);
     }
   }
+  if (kept) Object.assign(req, kept.request, { data: { ...req.data, ...kept.request.data } });
   /** A copied item: its answers only (not its id or which request it belonged to). */
   const copyItem = (i) => {
     const item = { data: {} };
@@ -112,7 +130,9 @@ export async function renderRequestForm(el, { config, params }) {
     ? existing.items.map((i) => ({ ...i, data: { ...i.data } }))
     : source?.items.length
       ? source.items.map(copyItem)
-      : [blankItem()];
+      : kept
+        ? kept.items.map((i) => ({ ...i, data: { ...i.data } }))
+        : [blankItem()];
 
   // One vendor per request (Settings, on by default): the vendor is entered once,
   // above the items, instead of in every row. The database enforces the same rule.
@@ -142,8 +162,10 @@ export async function renderRequestForm(el, { config, params }) {
   const vendorBox = oneVendor
     ? `<div class="field vendor-field">
         <label for="f-vendor">${esc(vendorField.label)}${vendorField.required ? ' <span class="req">*</span>' : ''}</label>
-        <input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off">
+        <input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off" list="f-vendors">
+        <datalist id="f-vendors"></datalist>
         <div class="hint">Every item in this request comes from this ${esc(vendorField.label.toLowerCase())}. Buying from another one? Submit a separate request for it.</div>
+        <div class="hint">Not sure of the vendor or a price? Open the part's product page: the vendor is whose site it is, and the price is there. If you can't find one, put your best guess and say so in Notes. Whoever orders it checks.</div>
         ${existingVendors.length > 1 ? `<div class="alert alert-warning small">This request has items from ${existingVendors.map(esc).join(', ')}. Keep one ${esc(vendorField.label.toLowerCase())} here and move the other items into a new request.</div>` : ''}
       </div>`
     : '';
@@ -173,6 +195,7 @@ export async function renderRequestForm(el, { config, params }) {
     ${changesNote}${copyNote}
     <div id="form-errors"></div>
 
+    ${kept ? `<div class="alert alert-info" data-kept>Here's the request you started ${esc(fmtDateTime(kept.at))}. It's only on this device until you save or submit it. <button type="button" class="link-btn" data-start-over>Start over</button></div>` : ''}
     <form id="request-form" novalidate>
       <section class="card">
         <h2>Request details</h2>
@@ -640,6 +663,17 @@ export async function renderRequestForm(el, { config, params }) {
     el.querySelector('#import-note').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
+  /** Everything typed so far, the way it's saved. */
+  const typed = () => {
+    const request = currentRequest();
+    return { request, items: items.map((i, idx) => {
+      const out = { data: {} };
+      for (const f of iFields) if (f.type !== 'section') setValue(out, f, getValue(i, f));
+      if (oneVendor) out.vendor = form.querySelector('#f-vendor').value.trim();
+      if (oneShipping) out.shipping_cost = idx === 0 ? orderShipping.trim() : '';
+      return out;
+    }) };
+  };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const action = e.submitter?.dataset.submit || 'draft';
@@ -679,6 +713,7 @@ export async function renderRequestForm(el, { config, params }) {
       const auto = action === 'submit' && (await api.getRequest(number).catch(() => null))?.status === STATUS.APPROVED;
       setFlash((action !== 'submit' ? `${number} saved as a draft.` : auto ? `${number} was approved automatically and is ready to order.` : `${number} submitted for approval.`) + attached);
       releaseGuard(); // saved: leaving is fine now
+      if (!existing && !source) (clearTimeout(keepTimer), dropKept());
       location.hash = `#/requests/${number}`;
     } catch (err) {
       buttons.forEach((b) => (b.disabled = false));
@@ -791,7 +826,36 @@ export async function renderRequestForm(el, { config, params }) {
   let dirty = !!source; // a copy hasn't been saved yet
   form.addEventListener('input', () => (dirty = true));
   form.addEventListener('change', () => (dirty = true));
-  guardLeaving(el, () => dirty);
+  // A new request is kept as you type, so there's nothing to ask about (unless it can't be, or a file would be lost).
+  let keepTimer = 0;
+  let safe = false;
+  const keep = () => {
+    clearTimeout(keepTimer);
+    try {
+      localStorage.setItem(keptKey(), JSON.stringify({ at: Date.now(), ...typed() }));
+      safe = true;
+    } catch { safe = false; }
+  };
+  if (!existing && !source) {
+    const later = () => (clearTimeout(keepTimer), (keepTimer = setTimeout(() => form.isConnected && keep(), 400)));
+    for (const type of ['input', 'change', 'click']) form.addEventListener(type, (e) => (type !== 'click' || dirty) && !e.target.closest('[data-submit]') && later());
+  }
+  guardLeaving(el, () => {
+    if (!dirty) return false;
+    if (!existing && !source) keep();   // what was typed in the last moment too
+    return !safe || !!pendingFile;
+  });
+  el.querySelector('[data-start-over]')?.addEventListener('click', () => {
+    if (!window.confirm('Clear what you typed and start over?')) return;
+    releaseGuard();
+    clearTimeout(keepTimer);
+    dropKept();
+    renderRequestForm(el, ctx);
+  });
+  if (oneVendor) api.recentVendors().then((names) => {
+    const list = form.querySelector('#f-vendors');
+    if (list) list.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join('');
+  }).catch(() => {});   // only suggestions
 
   drawShared();
   renderRows();

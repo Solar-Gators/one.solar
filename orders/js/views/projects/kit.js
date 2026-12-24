@@ -10,7 +10,7 @@ import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
-import { PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
+import { kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
@@ -112,7 +112,7 @@ export const avatar = (b, id) => (id
   : '<span class="pm-avatar is-none" title="No owner" aria-label="No owner">–</span>');
 export const statusChip = (s) => (s ? `<span class="chip-tone tone-${esc(s.color)} pm-status" data-category="${esc(s.category)}">${esc(s.name)}</span>` : '');
 export const typeBadge = (t, withName = false) => (t
-  ? `<span class="pm-type tone-${esc(t.color)}" title="${esc(t.name)}">${esc(t.icon || t.name[0])}</span>${withName ? ` ${esc(t.name)}` : ''}` : '');
+  ? `<span class="pm-type tone-${esc(t.color)}" title="${esc(t.name)}">${esc(kindIcon(t))}</span>${withName ? ` ${esc(t.name)}` : ''}` : '');
 export const priorityChip = (p) => {
   const hit = PRIORITIES.find(([k]) => k === p);
   return hit && p !== 'medium' ? `<span class="chip-tone tone-${hit[2]} pm-priority">${hit[1]}</span>` : '';
@@ -473,7 +473,7 @@ export async function createItemDialog(b, cfg, given = {}) {
   };
   const res = await formDialog({
     title: `New item in ${esc(cfg.project.name)}`, submit: 'Create', wide: true,
-    body: `<div class="pm-create-head"><label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${t.icon} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>
+    body: `<div class="pm-create-head"><label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>
         <label class="sr-only" for="pm-new-title">Title</label><input id="pm-new-title" class="pm-create-title" name="title" type="text" maxlength="200" required placeholder="Title" value="${esc(defaults.title || '')}"></div>
       <div data-fields>${fields()}</div>
       <label class="pm-check pm-create-again"><input type="checkbox" name="again"> Create another <span class="muted small">(keeps the kind and parent)</span></label>`,

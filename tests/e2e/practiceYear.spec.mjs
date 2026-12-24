@@ -105,3 +105,50 @@ test('New request on a phone: another item starts at its first box', async ({ pa
   expect(await focused(page)).toBe(topmost);
   expect(problems).toEqual([]);
 });
+
+test('a half-filled request is kept on this device, only for its owner, until it is started over', async ({ page }) => {
+  await watch(page);
+  await signUp(page, { name: 'Hal Halfway', email: 'hal-half@ufl.edu', password: PASS }, ['member']);
+  await open(page, '/orders/#/new', '#f-title');
+  await page.locator('#f-title').fill('Bearings for the hub');
+  await page.locator('#f-vendor').fill('McMaster-Carr');
+  const asked = [];
+  page.on('dialog', (d) => (asked.push(d.message()), d.accept()));
+  await page.evaluate(() => { location.hash = '#/requests'; });
+  await expect(page.locator('#f-title')).toHaveCount(0);
+  expect(asked).toEqual([]);   // nothing is lost, so nothing is asked
+  await open(page, '/orders/#/new', '#app [data-kept]');
+  await expect(page.locator('#f-title')).toHaveValue('Bearings for the hub');
+  await expect(page.locator('#f-vendor')).toHaveValue('McMaster-Carr');
+  await page.locator('[data-start-over]').click();
+  await expect(page.locator('[data-kept]')).toHaveCount(0);
+  await expect(page.locator('#f-title')).toHaveValue('');
+  expect(asked).toHaveLength(1);
+});
+
+test('on schedule, and handing over someone\'s work from their page', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada-over@ufl.edu', password: PASS }, ['admin']);
+  await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data) values (gen_random_uuid(), 'lee-leaving@ufl.edu', 'x', '{"full_name":"Lee Leaving"}')`);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = 'lee-leaving@ufl.edu' on conflict do nothing`);
+  await open(page, '/projects/#/projects/all', '#app h1');
+  await space(page);
+  const [lee] = await sql(page, `select id from profiles where email = 'lee-leaving@ufl.edu'`);
+  await sql(page, `update pm_items set owner_id = $1`, [lee.id]);
+  await sql(page, `update pm_items set due_date = current_date - 3, type_id = (select t.id from pm_types t where t.project_id = pm_items.project_id and t.is_milestone limit 1) where title = 'First job'`);
+  await page.reload();   // the page had already read the list of spaces
+  await open(page, '/projects/#/projects/dashboards/schedule', '#app .pm-sched');
+  await expect(page.locator('.pm-sched-say')).toContainText('1 milestone is past its date');
+
+  await open(page, `/people/#/people/${lee.id}`, '#app [data-hand-over]');
+  await page.locator('[data-hand-over]').click();
+  await expect(page.locator('dialog, .modal').last()).toContainText('3 open items');
+  await expect(page.locator('.pm-person-value')).toHaveCSS('opacity', '0');   // the picker is styled here too
+  await page.locator('.pm-person-add').click();
+  await page.keyboard.type('Ada');
+  await page.locator('.pm-pick-opt', { hasText: 'Ada Admin' }).click();
+  await page.getByRole('button', { name: 'Hand over', exact: true }).click();
+  await expect(page.locator('.pm-toast')).toContainText('Handed over 3 items');
+  expect((await sql(page, `select count(*)::int as n from pm_items where owner_id = $1`, [lee.id]))[0].n).toBe(0);
+  expect(problems).toEqual([]);
+});

@@ -139,7 +139,7 @@ async function summary(el, { b, project, cfg, rerender, only }) {
       <p class="muted small pm-docs-line">${docs.length ? `${docs.length} linked document${docs.length === 1 ? '' : 's'}` : 'No documents linked yet'} · <a href="${projectHref(project.key, 'docs')}">Document library</a></p>
     </section>
     <section class="card"><h2>Coming up</h2>
-      ${upcoming.items.length ? `<ul class="pm-mini">${upcoming.items.map((i) => `<li><a href="${itemHref(i.key)}">${esc(i.title)}</a> ${statusChip(cfg.statusById.get(i.status_id))} ${dueChip(i)} ${avatar(b, i.owner_id)}</li>`).join('')}</ul>`
+      ${upcoming.items.length ? comingHtml(upcoming.items, (i) => `<li><a href="${itemHref(i.key)}">${esc(i.title)}</a> ${statusChip(cfg.statusById.get(i.status_id))} ${dueChip(i)} ${avatar(b, i.owner_id)}</li>`)
         : '<p class="muted">No milestones or deadlines in the next two weeks, and nothing overdue.</p>'}
       <p><a href="${projectHref(project.key, 'timeline')}">Timeline</a> · <a href="${projectHref(project.key, 'calendar')}">Calendar</a></p>
     </section>
@@ -214,6 +214,14 @@ function spendCard(b, project, spend, late = [], whole = null) {
     ${spend.length ? `<ul class="pm-mini">${spend.slice(0, 12).map((r) => `<li><a href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">${esc(r.number)}</a> ${esc(r.title)} <span class="muted small">${esc(r.status)} · ${esc(fmtMoney(r.total))} · ${r.items.map((k) => `<a href="${itemHref(k)}">${esc(k)}</a>`).join(', ')}</span></li>`).join('')}</ul>${spend.length > 12 ? `<p class="muted small">and ${spend.length - 12} more.</p>` : ''}`
       : '<p class="muted small">No Orders requests linked yet. Link them on an item, under "Parts &amp; orders".</p>'}
   </section>`;
+}
+
+/** What's ahead first; what's already late under its own heading, so "Coming up" isn't mostly the past. */
+function comingHtml(items, row) {
+  const late = items.filter((i) => i.due_date && i.due_date < todayISO());
+  const ahead = items.filter((i) => !late.includes(i));
+  const list = (rows) => `<ul class="pm-mini">${rows.map(row).join('')}</ul>`;
+  return `${ahead.length ? list(ahead) : '<p class="muted">Nothing in the next two weeks.</p>'}${late.length ? `<h3>Already late</h3>${list(late)}` : ''}`;
 }
 
 /** The last and next 7 days, in numbers (like Jira's summary cards), shown at the top of "Coming up". */

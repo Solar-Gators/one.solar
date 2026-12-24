@@ -4,7 +4,7 @@
  * straight away in whatever opened it; nothing here talks to the database.
  */
 import { esc, fmtDate } from '../../ui.js';
-import { PRIORITIES } from '../../projects/core.js';
+import { PRIORITIES, kindIcon } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 
 let open = null;   // the picker that's showing (only one at a time)
@@ -175,7 +175,7 @@ export const pickPriority = (anchor, current) => openPicker(anchor, {
 /** A kind of work from the project's list (archived ones left out). */
 export const pickKind = (anchor, cfg, current) => openPicker(anchor, {
   label: 'Kind', value: current, width: 240,
-  options: cfg.types.filter((t) => !t.archived_at || t.id === current).map((t) => ({ value: t.id, label: t.name, html: `<span class="pm-type tone-${esc(t.color)}">${esc(t.icon || t.name[0])}</span> ${esc(t.name)}` })),
+  options: cfg.types.filter((t) => !t.archived_at || t.id === current).map((t) => ({ value: t.id, label: t.name, html: `<span class="pm-type tone-${esc(t.color)}">${esc(kindIcon(t))}</span> ${esc(t.name)}` })),
 });
 
 /** Where an item can go next: its workflow's moves for my role. Resolves with a transition id. */

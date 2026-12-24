@@ -26,7 +26,7 @@ can set up a completely new kind of project without a developer.
 | **Settings** | Details, People & roles, Work types & fields, Workflows, Rules. Forms open from a work type; Templates from Details. |
 | **Boards / Timeline / Calendar** (top menu) | The same views across every project you can see, for the car cycle chosen at the top. The Timeline has levels: Car → CE division → subsystem → project → work (see below). |
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every project. Leads change it. |
-| **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team); **Workload**; **Weekly review**. |
+| **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload**; **Weekly review**. |
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
 | **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app. What you're told about is chosen in My account. |
 

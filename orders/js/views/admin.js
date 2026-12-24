@@ -7,6 +7,7 @@
  *   #/admin/season     — team info and starting a new season
  * Shared: adminHeader() — the Admin title, section tabs and sub-tabs.
  */
+import { handOver } from './handOver.js';
 import { personHref } from './people.js';
 import { api } from '../api.js';
 import { openPicker } from './projects/pick.js';
@@ -492,6 +493,7 @@ async function renderPeople(el, { rerender, config }, part) {
         await api.deactivatePerson(person.id, note);
         setFlash(`${name} is now a former member.`);
         await rerender();
+        await handOver(person.id, name, { left: true });
       } catch (err) {
         userErrors.innerHTML = errorBox(err);
         button.disabled = false;

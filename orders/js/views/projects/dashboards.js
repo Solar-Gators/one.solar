@@ -11,6 +11,7 @@ import { schedule, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, personName, avatar, formDialog, toast, dueChip, statusChip, filterOf } from './kit.js';
 import { progressBar } from './projects.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
+import { judgeSpaces, scheduleHtml } from './onSchedule.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, cyclesOf } from './cycles.js';
 
 const WIDGETS = {
@@ -24,7 +25,7 @@ const st = { tab: 'board', view: undefined, config: { scope: {}, widgets: DEFAUL
 export async function renderDashboards(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
-  const tab = ['workload', 'review'].includes(params.id) ? params.id : 'board';
+  const tab = ['schedule', 'workload', 'review'].includes(params.id) ? params.id : 'board';
   const b = await loadBase();
   const views = viewsFor(await loadViews(), 'dashboard', null);
   if (st.view === undefined) applyView(pickView(views, null, b.me));
@@ -47,8 +48,15 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const scopeBar = `<div class="pm-filters"><select data-scope="program" aria-label="Car cycle"><option value="">${cyclesOf(b).length > 1 ? 'The car chosen above' : 'Every car cycle'}</option>${cyclesOf(b).map((g) => `<option value="${esc(g.id)}" ${sc.program === g.id ? 'selected' : ''}>${esc(g.name)}${g.vehicle ? ` (${esc(g.vehicle)})` : ''}</option>`).join('')}</select>
     <select data-scope="project" aria-label="Project"><option value="">Every space</option>${b.projects.filter((p) => !p.archived_at).map((p) => `<option value="${esc(p.id)}" ${sc.project === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
     <select data-scope="division" aria-label="CE division"><option value="">Every CE division</option>${b.divisions.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}" ${sc.division === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
-  const tabs = `<nav class="pm-tabs" aria-label="Dashboards"><div class="pm-tabs-row">${[['', 'Dashboard'], ['workload', 'Workload'], ['review', 'Weekly review']].map(([k, l]) => `<a href="#/projects/dashboards${k ? `/${k}` : ''}" ${(k || 'board') === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div></nav>`;
+  const tabs = `<nav class="pm-tabs" aria-label="Dashboards"><div class="pm-tabs-row">${[['', 'Dashboard'], ['schedule', 'On schedule?'], ['workload', 'Workload'], ['review', 'Weekly review']].map(([k, l]) => `<a href="#/projects/dashboards${k ? `/${k}` : ''}" ${(k || 'board') === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div></nav>`;
   const bindScope = () => (bindCycleSwitch(el, b, rerender), el.querySelectorAll('[data-scope]')).forEach((n) => (n.onchange = () => ((st.config = { ...st.config, scope: { ...sc, [n.dataset.scope]: n.value || undefined } }), (st.dirty = true), rerender())));
+
+  if (tab === 'schedule') {
+    const updates = await pm.latestUpdates().catch(() => ({}));
+    const answer = judgeSpaces(projects.map((p) => ({ space: p, items: items.filter((i) => i.project_id === p.id), milestones: items.filter((i) => i.project_id === p.id && isMs(i)), update: updates[p.id] })), today);
+    el.innerHTML = `${header('Dashboards', 'Is the car on schedule? Worked out from the milestones in each space.')}${cycleSwitch(b)}${tabs}${scopeBar}${scheduleHtml(b, answer)}`;
+    return bindScope();
+  }
 
   if (tab === 'workload') {
     const w = workload(items, b.people.filter((p) => items.some((i) => i.owner_id === p.id)), prefs);
@@ -160,8 +168,11 @@ export async function renderDashboards(el, { config, params, rerender }) {
         return `<ul class="pm-hbars">${PRIORITIES.map(([k, l]) => `<li><span>${l}</span><span class="pm-hbar" style="--w:${Math.round((items.filter((i) => i.priority === k).length / most) * 100)}%"></span><span>${items.filter((i) => i.priority === k).length}</span></li>`).join('')}</ul>`;
       }
       case 'milestones': {
-        const ms = items.filter(isMs).sort((x, y) => (x.due_date || '9') < (y.due_date || '9') ? -1 : 1).slice(0, 12);
-        return ms.length ? `<ul class="pm-mini">${ms.map((i) => li(i, `<span class="muted small">${esc(b.projectById.get(i.project_id)?.name || '')}</span>`)).join('')}</ul>` : none('No open milestones.');
+        const ms = items.filter(isMs).sort((x, y) => (x.due_date || '9') < (y.due_date || '9') ? -1 : 1);
+        const list = (rows) => `<ul class="pm-mini">${rows.slice(0, 12).map((i) => li(i, `<span class="muted small">${esc(b.projectById.get(i.project_id)?.name || '')}</span>`)).join('')}</ul>`;
+        const missed = ms.filter((i) => i.due_date && i.due_date < today);
+        const next = ms.filter((i) => !missed.includes(i));
+        return `${next.length ? list(next) : none('No milestones ahead.')}${missed.length ? `<h3>Past their date <span class="muted">${missed.length}</span></h3>${list(missed)}` : ''}`;
       }
       case 'overdue': {
         const late = items.filter((i) => i.due_date && i.due_date < today);

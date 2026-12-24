@@ -85,7 +85,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 .chip { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; }
 .chip.on { background: var(--navy); color: var(--surface); border-color: var(--navy); }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-.chips .chip { padding: 1px 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.chips .chip { padding: 1px 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* Updates */
 .update { margin-bottom: 14px; }
@@ -107,7 +107,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 .event.cancelled h3 { text-decoration: line-through; }
 .event-date { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: var(--surface-2);
   border: 1px solid var(--border); height: 64px; }
-.event-date b { color: var(--orange); text-transform: uppercase; font-size: 12px; }
+.event-date b { color: var(--orange); font-size: 12px; }
 .event-date span { font-size: 24px; font-weight: 800; color: var(--navy); line-height: 1; }
 .event-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .event-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

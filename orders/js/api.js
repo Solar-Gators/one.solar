@@ -151,6 +151,19 @@ function deliver() {
 }
 
 export const api = {
+  /** Vendors the team has bought from lately, most used first (suggestions on the request form). */
+  async recentVendors() {
+    const { data, error } = await supabase.from('request_items').select('vendor').not('vendor', 'is', null).limit(PAGE_SIZE);
+    if (error) throw error;
+    const seen = new Map();
+    for (const { vendor } of data) {
+      const name = vendor.trim();
+      const k = name.toLowerCase();
+      if (name) seen.set(k, { name: seen.get(k)?.name || name, n: (seen.get(k)?.n || 0) + 1 });
+    }
+    return [...seen.values()].sort((a, z) => z.n - a.n).slice(0, 60).map((v) => v.name);
+  },
+
   // ---- Settings -------------------------------------------------------------
 
   /** { general: {...}, form: {...} }. Only `general` is readable before sign-in. */
