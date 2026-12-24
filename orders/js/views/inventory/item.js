@@ -84,12 +84,12 @@ export async function renderInvItem(el, ctx) {
     <div class="two-col">
       <section class="card"><div class="card-head"><h2>Details</h2></div>
         <dl class="meta-grid">
-          <dt>Unit</dt><dd>${esc(item.unit)}${item.decimals ? ` (to ${item.decimals} decimal place${item.decimals === 1 ? '' : 's'})` : ' (whole numbers)'}</dd>
-          <dt>Usual place</dt><dd>${item.default_location_id ? `<a href="${locHref(item.default_location_id)}">${esc(locLabel(b, item.default_location_id))}</a>` : '—'}</dd>
-          <dt>Reorder</dt><dd>${item.reorder_point === null ? 'No reorder point' : `at ${esc(qty(item.reorder_point, item))}${item.reorder_qty ? `, order ${esc(qty(item.reorder_qty, item))}` : ''}`}</dd>
-          <dt>Unit cost</dt><dd>${item.unit_cost === null ? '—' : `${fmtMoney(item.unit_cost)} per ${esc(item.unit)} (estimate)`}</dd>
-          ${!item.hazardous && item.storage_notes ? `<dt>Storage</dt><dd>${esc(item.storage_notes)}</dd>` : ''}
-          ${Object.entries(item.specs || {}).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}
+          <div><dt>Unit</dt><dd>${esc(item.unit)}${item.decimals ? ` (to ${item.decimals} decimal place${item.decimals === 1 ? '' : 's'})` : ' (whole numbers)'}</dd></div>
+          <div><dt>Usual place</dt><dd>${item.default_location_id ? `<a href="${locHref(item.default_location_id)}">${esc(locLabel(b, item.default_location_id))}</a>` : '—'}</dd></div>
+          <div><dt>Reorder</dt><dd>${item.reorder_point === null ? 'No reorder point' : `at ${esc(qty(item.reorder_point, item))}${item.reorder_qty ? `, order ${esc(qty(item.reorder_qty, item))}` : ''}`}</dd></div>
+          <div><dt>Unit cost</dt><dd>${item.unit_cost === null ? '—' : `${fmtMoney(item.unit_cost)} per ${esc(item.unit)} (estimate)`}</dd></div>
+          ${!item.hazardous && item.storage_notes ? `<div><dt>Storage</dt><dd>${esc(item.storage_notes)}</dd></div>` : ''}
+          ${Object.entries(item.specs || {}).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
         </dl>
         ${item.description ? `<p class="pre-wrap">${esc(item.description)}</p>` : ''}
         ${item.image_url ? `<img class="inv-photo" src="${esc(item.image_url)}" alt="${esc(item.name)}" loading="lazy">` : ''}

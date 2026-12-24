@@ -22,6 +22,7 @@ a.inv-tile:hover { background: var(--surface-2); }
 /* Item summary and big buttons (a scanned label lands here, often on a phone) */
 .inv-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .inv-summary > div { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.inv-summary > div > .chip { align-self: flex-start; }
 .inv-summary strong { font-size: 22px; }
 .inv-big strong { font-size: 28px; color: var(--navy); }
 .inv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }

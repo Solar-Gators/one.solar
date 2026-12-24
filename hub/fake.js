@@ -57,7 +57,9 @@ function inboxFor(role) {
     coordinator: [row('sponsors', 'follow_up', 'Follow up with Acme Volts', 'Sponsors · follow-up was due Nov 21', 'sponsors/#/sponsors/fake-1', { urgent: true })],
   };
   const all = [...mine, ...(queues[role] || [])];
-  return role === 'member' ? [] : all.sort((a, b) => b.urgent - a.urgent);
+  const joining = PERMS[role]?.includes('people.accept') ? waiting.filter((w) => w.email_confirmed).length : 0;   // 102
+  if (joining) all.push(row('people', 'join', `${joining} ${joining === 1 ? 'person wants' : 'people want'} to join the team`, 'Today › Waiting to join the team', 'index.html#waiting', { count: joining, first: true }));
+  return role === 'member' ? [] : all.sort((a, b) => !!b.first - !!a.first || b.urgent - a.urgent);
 }
 
 // People waiting to be accepted (040), for those who can accept them (Admin, CE, E-board since 043).

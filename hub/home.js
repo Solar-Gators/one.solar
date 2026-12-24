@@ -146,8 +146,8 @@ async function loadToday() {
   if (!error && data && typeof data === 'object') today = data;
 }
 
-const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances' };
-const ACTION = { request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up' };
+const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People' };
+const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up' };
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
 const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
@@ -216,7 +216,7 @@ function drawInbox() {
   const rows = all ? inbox : inbox.slice(0, INBOX_SHOWN);
   box.innerHTML = `<h2 class="today-card-head">Waiting on you<span class="today-n inbox-n">${inbox.length}</span></h2>
     ${inbox.length
-      ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="today-row inbox-row today-wait${r.urgent ? ' is-urgent' : ''}" href="${esc(appUrl(safeHref(r.href)))}">
+      ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="today-row inbox-row today-wait${r.urgent ? ' is-urgent' : ''}" href="${r.kind === 'join' ? '#waiting' : esc(appUrl(safeHref(r.href)))}">
           <span class="today-app app-${esc(r.app)}">${esc(APP_LABEL[r.app] || r.app)}</span>
           <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(r.note)}</span></span>
           ${r.count ? `<span class="today-count">${esc(r.count)}</span>` : ''}
@@ -278,6 +278,7 @@ async function accept(btn) {
   }
   waiting = waiting.filter((x) => x !== w);
   drawWaiting();
+  loadInbox().then(draw);   // its line in "Waiting on you" (102)
   const note = $('#waiting-done');
   note.textContent = `${w.full_name || w.email} is on the team now, as a Member. Give them other roles in Admin → Users if they need them.`;
   note.hidden = false;
@@ -329,6 +330,7 @@ async function decline(btn) {
   }
   waiting = waiting.filter((x) => x !== w);
   drawWaiting();
+  loadInbox().then(draw);   // its line in "Waiting on you" (102)
   const done = $('#waiting-done');
   done.textContent = `${who} was turned away.`;
   done.hidden = false;
@@ -919,6 +921,7 @@ try {
   // Database unreachable: still show the public apps.
 }
 draw();
+if (location.hash === '#waiting') $('#waiting').scrollIntoView({ block: 'center' });   // from the Inbox (102)
 // Admin → Home screen → "Open the home screen editor" comes here with ?edit.
 if (new URLSearchParams(location.search).has('edit') && canCustomize()) {
   await loadPositions();

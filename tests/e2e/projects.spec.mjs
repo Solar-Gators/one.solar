@@ -885,6 +885,10 @@ test.describe('projects', () => {
     const adminOpen = Number(await page.locator('.pm-big span').first().locator('strong').textContent());
     await open(page, '/projects/#/projects/dashboards/review', '.pm-review');
     await expect(page.locator('.pm-review')).toContainText('Dates that moved');
+    expect(await page.locator('.pm-review').evaluate((n) => n.scrollHeight - n.clientHeight), 'the whole page shows, no box to scroll').toBeLessThanOrEqual(1);
+    const tab = await page.locator('.pm-tabs a').evaluateAll((l) => l.map((a) => [a.getBoundingClientRect().left, getComputedStyle(a).textDecorationLine]));
+    expect(tab.every(([, line]) => line === 'none')).toBe(true);
+    expect(tab[1][0] - tab[0][0]).toBeGreaterThan(90);   // tabs, not three words run together
     await expect(page.locator('.pm-review .card', { hasText: 'Dates that moved' })).toContainText('Module design');
     await open(page, '/projects/#/projects/dashboards/workload', '.pm-load');
     await expect(page.locator('.pm-load')).toContainText(MEMBER.name);

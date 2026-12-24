@@ -63,7 +63,7 @@ Read: only through functions
 ## Functions the website calls (28)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
-- `my_inbox()` → jsonb · 101:407 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 102:12 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_today()` → jsonb · 078:20
 - `my_updates()` → jsonb · 101:412

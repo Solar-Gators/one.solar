@@ -21,7 +21,7 @@ export function reviewBulk(change, rows) {
   if (!go.length) return toast(`None of them can change: ${rows[0].skip}.`, 'bad'), Promise.resolve(false);
   return formDialog({ title: `Change ${go.length} item${go.length === 1 ? '' : 's'}?`, submit: `Change ${go.length}`, wide: true,
     body: `<p><strong>${esc(change)}</strong></p>
-      <div class="pm-review"><table class="table pm-table"><thead><tr><th>Item</th><th>Now</th><th>After</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.skip ? 'is-skip' : ''}">
+      <div class="pm-changes"><table class="table pm-table"><thead><tr><th>Item</th><th>Now</th><th>After</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.skip ? 'is-skip' : ''}">
         <td><span class="pm-key">${esc(r.i.key)}</span> ${esc(r.i.title)}</td><td>${esc(r.now ?? '')}</td><td>${r.skip ? `<span class="muted">Won't change: ${esc(r.skip)}</span>` : `<strong>${esc(r.after ?? '')}</strong>`}</td></tr>`).join('')}</tbody></table></div>
       <p class="hint">Nothing has changed yet. Each item is changed with the same rules as one at a time, and Undo isn't available for a change to many items.</p>`,
     onSubmit: () => true }).then((ok) => ok === true);

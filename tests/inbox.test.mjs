@@ -77,6 +77,21 @@ await test('queues go to whoever works them: approvals to a Chief Engineer, orde
   assert.equal((await by(member, 'my_inbox')).filter((r) => r.kind === 'queue').length, 0);
 });
 
+await test('people waiting to join: for whoever may accept them, once their email is confirmed (102)', async () => {
+  const joins = async (u) => (await by(u, 'my_inbox')).filter((r) => r.kind === 'join');
+  const [a, b] = [await person('new1@ufl.edu', 'Nia New', ['guest']), await person('new2@ufl.edu', 'Ned New', ['guest'])];
+  await db.query(`update auth.users set email_confirmed_at = null where id = any($1)`, [[a, b]]);
+  assert.deepEqual(await joins(ce), [], 'nobody can accept them yet');
+  await db.query(`update auth.users set email_confirmed_at = now() where id = $1`, [a]);
+  const all = await by(ce, 'my_inbox');
+  assert.deepEqual([all[0].title, all[0].count, all[0].href], ['1 person wants to join the team', 1, 'index.html#waiting']);
+  await db.query(`update auth.users set email_confirmed_at = now() where id = $1`, [b]);
+  assert.deepEqual(titles(await joins(ce)), ['2 people want to join the team']);
+  assert.deepEqual(await joins(member), []);
+  await db.query(`delete from auth.users where id = any($1)`, [[a, b]]);
+  assert.deepEqual(await joins(ce), []);
+});
+
 await test('sponsor follow-ups: due ones on open cards I lead; not closed cards, not future dates, not other people', async () => {
   const rows = (await by(coord, 'my_inbox')).filter((r) => r.app === 'sponsors');
   assert.deepEqual(titles(rows), ['Follow up with Acme Volts']);
