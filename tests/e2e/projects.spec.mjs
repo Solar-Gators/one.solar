@@ -1128,6 +1128,38 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-settings')).toContainText('Used by Bug');
   });
 
+  test('098: a Subsystem Lead opens the settings of their own space; moving, hiding and archiving it are greyed out', async () => {
+    const { id: me } = await one(page, `select id from auth.users where email = $1`, [MEMBER.email]);
+    const { id: battery, division_id: elec } = await one(page, `select id, division_id from org_subsystems where name = 'Battery'`);
+    await sql(page, `update pm_projects set subsystem_id = $1, division_id = $2 where key = 'BAT'`, [battery, elec]);
+    await sql(page, `delete from pm_members where user_id = $1 and project_id = (select id from pm_projects where key = 'BAT')`, [me]);
+    await sql(page, `delete from person_org where user_id = $1`, [me]);
+    await sql(page, `insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [me, elec, battery]);
+    await sql(page, `insert into profile_roles (user_id, role) values ($1, eval_seed_key('subsystem_lead')) on conflict do nothing`, [me]);
+    await signIn(page, MEMBER);
+    await open(page, '/projects/#/projects/p/BAT/settings', '[data-details]');
+    for (const sel of ['[name=division]', '[name=subsystem]', '[name=visibility][value=team]', '[name=visibility][value=private]', '[name=archived]']) {
+      await expect(page.locator(`[data-details] ${sel}`)).toBeDisabled();
+    }
+    await expect(page.locator('[data-delete-space]')).toHaveCount(0);
+    await shot(page, 'lead-settings');
+    await page.locator('[data-details] [name=description]').fill('Run by its lead');
+    await page.locator('[data-details] [type=submit]').click();
+    await expect(toast(page)).toContainText('Saved');
+    expect((await one(page, `select description from pm_projects where key = 'BAT'`)).description).toBe('Run by its lead');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.reload();
+    await expect(page.locator('[data-details]')).toBeVisible();
+    await noOverflow(page);
+    await shot(page, 'lead-settings-phone');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // someone else's space: no settings at all
+    await page.goto('/projects/#/projects/p/AERO/settings');
+    await expect(page.locator('[data-details]')).toHaveCount(0);
+    await sql(page, `delete from profile_roles where user_id = $1 and role = eval_seed_key('subsystem_lead')`, [me]);
+    await sql(page, `delete from person_org where user_id = $1`, [me]);
+  });
+
   test('073: an item (and what is under it) can be deleted and put back (083); a whole space is deleted for good', async () => {
     await signIn(page, ADMIN);
     const type = await one(page, `select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'AERO' order by t.level, t.sort limit 1`);

@@ -76,7 +76,7 @@ await test('anyone on the team sets their own: several subsystems across divisio
   assert.deepEqual(await placesOf(kid), [{ n: 'BMS', main: true }, { n: 'Suspension', main: false }]);
   await set(kid, kid, [{ subsystem_id: bms }, { subsystem_id: susp, main: true }, { subsystem_id: susp }]);   // twice is once
   assert.deepEqual(await placesOf(kid), [{ n: 'BMS', main: false }, { n: 'Suspension', main: true }]);
-  await set(elecCe, elecCe, [{ division_id: elec }]);   // a whole division
+  await set(admin, elecCe, [{ division_id: elec }]);   // a whole division (098: a CE can't place themselves)
   assert.deepEqual(await placesOf(elecCe), [{ n: 'Electrical (all)', main: true }]);
 });
 
@@ -113,6 +113,32 @@ await test('nobody writes the table directly; it goes when the person does', asy
   await db.query(`delete from profiles where id = $1`, [kid]);
   assert.equal((await one(`select count(*)::int c from person_org where user_id = $1`, [kid])).c, 0);
   assert.ok((await one(`select 1 x from role_permissions where role = 'ce' and permission = 'people.subsystems'`)));
+});
+
+await test('098: Subsystem Leads and Chief Engineers can\'t put themselves in a new place; they can leave one', async () => {
+  const leadRole = (await one(`select public.eval_seed_key('subsystem_lead') k`)).k;
+  const lead = await person('lead@ufl.edu', 'Lee Lead', ['member', leadRole]);
+  await rejects(set(lead, lead, [{ subsystem_id: bms }]), /Ask an Admin, or a Chief Engineer in that division, to add you to BMS/);
+  await set(elecCe, lead, [{ subsystem_id: bms }]);                                     // a CE in the division does it
+  await rejects(set(lead, lead, [{ subsystem_id: bms }, { subsystem_id: mc }]), /add you to Motor Controller/);
+  await rejects(set(lead, lead, [{ subsystem_id: bms }, { division_id: mech }]), /add you to Mechanical/);
+  await set(lead, lead, [{ subsystem_id: bms }]);                                       // nothing new
+  await rejects(set(newCe, newCe, [{ division_id: mech }]), /add you to Mechanical/);
+  await set(elecCe, elecCe, [{ division_id: elec }, { subsystem_id: mc }]);             // a CE inside their own division
+  // "Manage people & roles" places others, not yourself
+  await db.query(`insert into role_permissions (role, permission) values ('ce', 'users.manage')`);
+  await rejects(set(newCe, newCe, [{ division_id: mech }]), /add you to Mechanical/);
+  await set(newCe, lead, [{ subsystem_id: bms }, { subsystem_id: susp }]);
+  await db.query(`delete from role_permissions where role = 'ce' and permission = 'users.manage'`);
+  await set(lead, lead, []);                                                            // leaving is fine
+  // and an eval naming a place never puts them there, not even when an Admin fills everyone in
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [lead]);
+  await db.query(`insert into evals (kind, rubric, subject_id, evaluator_id, division, subsystem)
+    values ('self', '{}', $1, $1, 'Electrical', 'Motor Controller')`, [lead]);
+  await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  assert.deepEqual(await placesOf(lead), []);
+  await as(admin, () => db.query(`select person_org_fill_from_evals()`));
+  assert.deepEqual(await placesOf(lead), []);
 });
 
 console.log(`\n${passed} passed`);

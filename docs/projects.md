@@ -87,9 +87,17 @@ Two layers:
    boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
    them or make your own.
 
-**Leads archive (091).** Archiving and restoring items also comes with leading a Space, without a role that
-deletes: the Space's lead, a Subsystem Lead in its subsystem, and a Chief Engineer in its division (Admin →
-Divisions & people) see Archive / Restore on its items. Deleting for good still needs *Archive and delete items*.
+**Leads run their own Spaces (091, 098).** A Space's project manager, a Subsystem Lead in its subsystem, and a
+Chief Engineer in its division (Admin → Divisions & people) can do everything in it without being given a role:
+archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
+- deleting items for good, which needs *Archive and delete items*;
+- moving the Space to another subsystem, making it private, or archiving it. That takes a role with both *Space
+  settings* and *Archive and delete items* (Project Administrator), or an Admin;
+- handing out a role that does more than they can, so not Project Administrator or Project Manager;
+- a private Space they weren't added to.
+
+Because of this, Subsystem Leads and Chief Engineers can't add themselves to another division or subsystem: an Admin or
+a Chief Engineer in that division does it. Importing a set-up never gives a role more than the importer could give by hand.
 
 **Mentions everywhere (093).** Typing `@` in any Workbench text box (a comment, the comment asked for when moving
 an item, the description, *Done means*, a long-text field, the new-item form) opens a short list of people that
