@@ -270,6 +270,38 @@ await test('109: after the season started, "finish" does not give a role back to
   await db.exec('rollback');
 });
 
+const news = async (who) => (await by(who, 'my_updates')).items.filter((x) => x.kind === 'role').map((x) => [x.title, x.note.split('. ')[0], x.unread]);
+
+await test('110: the successor is told in Updates who gave them the role; nobody else is, and handing it on unread clears it', async () => {
+  await assert.rejects(by(mel, 'hand_over_role_now_109', 'treasurer', null, kira), /permission denied/);
+  await db.exec('begin');
+  await by(theo, 'hand_over_role_now', 'treasurer', null, kira);
+  assert.deepEqual(await news(kira), [["You're now Treasurer", 'Theo Treasurer handed this over to you', true]]);
+  for (const who of [theo, mel, admin]) assert.deepEqual(await news(who), []);
+  await by(kira, 'hand_over_role_now', 'treasurer', null, mel);
+  assert.deepEqual([(await news(kira)).length, (await news(mel)).length], [0, 1]);
+  await by(mel, 'my_updates_read', null);
+  assert.equal((await news(mel))[0][2], false);   // kept after reading
+  await by(nadia, 'hand_over_role_now', LEAD, battery, zara);
+  assert.equal((await news(zara))[0][0], "You're now Battery NS lead");
+  await db.exec('rollback');
+});
+
+await test('110: the season start tells each new lead once, says who handed it over or gave it, and Undo takes it back', async () => {
+  await db.exec('begin');
+  await by(theo, 'hand_over_role', 'treasurer', null, kira);
+  const picked = [{ role: LEAD, sub: battery, from: nadia, to: zara }, { role: 'ce', from: ce, to: ce }];
+  await by(admin, 'save_season_step', SECOND, 3, JSON.stringify(picked), true);
+  await by(admin, 'start_planned_season', SECOND);
+  await by(admin, 'finish_season_people');   // nothing twice
+  assert.deepEqual(await news(kira), [["You're now Treasurer", `Theo Treasurer handed this over to you for ${SECOND}`, true]]);
+  assert.deepEqual(await news(zara), [["You're now Battery NS lead", `Ada Admin gave you this for ${SECOND}`, true]]);
+  assert.deepEqual(await news(ce), []);   // kept what they had
+  await by(admin, 'undo_new_season');
+  assert.deepEqual([await news(kira), await news(zara)], [[], []]);
+  await db.exec('rollback');
+});
+
 const leads = [{ role: 'treasurer', from: theo, to: kira }, { role: LEAD, sub: battery, from: nadia, to: zara }];
 let before;
 await test('a Chief Engineer starts it: orders and work are carried out; what only an Admin may do is listed, not done', async () => {
