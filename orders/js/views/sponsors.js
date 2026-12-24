@@ -3,33 +3,26 @@
  *   #/sponsors        — the board (one column per stage) or a searchable list of
  *                       every sponsor in every season, so future teams can find
  *                       similar sponsors and see what worked.
- *   #/sponsors/:id    — one card: details, "About this sponsor", "Tips for next
- *                       time", watchers, notes & history, renew for next season.
+ *   #/sponsors/:id    — one card: sponsorCard.js.
  * Moving a card to a "money received" stage adds a row to the chosen Finances
  * sheet (once). Watchers get an email / Teams message when a card moves or gets
  * a note. Viewing needs sponsors.view; changing, sponsors.edit.
  * Each card can say which car it was for (026), and old sponsor spreadsheets can be
  * imported ("Import from spreadsheet…"), so earlier cars' sponsors stay findable.
- * 027: the same sponsor across cars ("By sponsor", "This sponsor over the years"),
+ * 027: the same sponsor across cars ("By sponsor", "Over the years"),
  * "Ask again" (past sponsors onto this season's board), the outreach tracker's
  * priority / category / date contacted, claiming a card ("I'll reach out"), and
  * renaming or merging tags.
  */
 import { api } from '../api.js';
-import { noteVisit } from '../../../shared/recent.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, askText, introText, about, moreMenu } from '../ui.js';
-import { guardLeaving, releaseGuard } from '../leaveGuard.js';
-import { renderAttachments } from '../attachments.js';
+import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu } from '../ui.js';
 import { readItemFile } from '../itemImport.js';
 import { readSponsorRows, toSponsorCard, guessCar } from '../sponsorImport.js';
 import { groupSponsors, sponsorKey, tagLookalikes } from '../sponsorGroups.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
-import { toast } from '../../../shared/toast.js';
 import { loadExcelJS } from '../excel.js';
 import { bindKanbanDnd } from '../kanbanDnd.js';
-import { relatedPanel } from '../related.js';
-import { watchPanel } from '../watch.js';
 import { listBar, bindListBar } from '../listBar.js';
 import { isInKind } from '../ledger.js';
 
@@ -50,7 +43,7 @@ const DEFAULT_STAGES = [
 ];
 
 /** The board's settings with defaults filled in. */
-function sponsorSettings(config) {
+export function sponsorSettings(config) {
   const s = config.sponsors || {};
   return {
     stages: Array.isArray(s.stages) && s.stages.length ? s.stages : DEFAULT_STAGES,
@@ -62,12 +55,12 @@ function sponsorSettings(config) {
 // Kept while moving around the app.
 const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '' };
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => new Date().toISOString().slice(0, 10);
 const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-const canEdit = () => auth.can('sponsors.edit');
+export const canEdit = () => auth.can('sponsors.edit');
 const hasCars = (config) => Number(config.schemaVersion) >= 26;
 /** Cars named on any card, most recently added first. */
-const carsOf = (cards) => [...new Set([...cards].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map((c) => c.car).filter(Boolean))];
+export const carsOf = (cards) => [...new Set([...cards].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map((c) => c.car).filter(Boolean))];
 const hasOutreach = (config) => Number(config.schemaVersion) >= 27;
 const daysSince = (date) => Math.round((Date.parse(today()) - Date.parse(date)) / 864e5);
 /** The sponsors shown, as an Excel sheet (like Orders' and Finances' downloads). */
@@ -113,13 +106,13 @@ async function downloadSponsors(list, { stageLabel, nameOf, cars, season }) {
 /** What a card brought in: its amount once it's in a received / done stage. */
 const gaveOf = (stages, c) => (['received', 'done'].includes(stages.find((s) => s.key === c.stage)?.kind) ? Number(c.amount) || 0 : 0);
 /** "Flare · 2023-2024" */
-const whenOf = (c) => [c.car, c.season].filter(Boolean).join(' · ') || 'Earlier';
+export const whenOf = (c) => [c.car, c.season].filter(Boolean).join(' · ') || 'Earlier';
 /** The stage a card goes to once someone has emailed them. */
-const contactedStage = (stages) => (stages.find((s) => s.key === 'contacted') || stages[1] || stages[0]).key;
-const isOpen = (stages, card) => ['open', undefined].includes(stages.find((s) => s.key === card.stage)?.kind);
+export const contactedStage = (stages) => (stages.find((s) => s.key === 'contacted') || stages[1] || stages[0]).key;
+export const isOpen = (stages, card) => ['open', undefined].includes(stages.find((s) => s.key === card.stage)?.kind);
 
 /** People who can see the board (so they can watch or lead a card). */
-async function boardPeople() {
+export async function boardPeople() {
   const [people, grants] = await Promise.all([api.listProfiles(), api.listRolePermissions().catch(() => [])]);
   const roles = new Set(grants.filter((g) => ['sponsors.view', 'sponsors.edit'].includes(g.permission)).map((g) => g.role));
   return { all: people, viewers: people.filter((p) => (p.roles || []).some((r) => roles.has(r))) };
@@ -300,7 +293,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
     const rows = sponsorRows();
     body.innerHTML = rows.length
       ? `<p class="muted small">${rows.length} sponsor${rows.length === 1 ? '' : 's'} · ${rows.filter((r) => r.list.length > 1).length} on more than one car or season.
-          Biggest givers first. Cards with different names for the same sponsor can be linked on the card (This sponsor over the years).</p>
+          Biggest givers first. Cards with different names for the same sponsor can be linked on the card (Over the years).</p>
         <div class="table-wrap"><table class="table stack-mobile sponsor-list">
           <thead><tr><th>Sponsor</th><th>Cars &amp; seasons</th><th class="num">Given in all</th><th>Latest</th><th>Tags</th></tr></thead>
           <tbody>${rows
@@ -340,7 +333,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
           .map(({ list, latest, gave }) => `<tr>
             ${canEdit() ? `<td class="item-tick"><input type="checkbox" data-ask="${esc(sponsorKey(latest))}" ${picked.has(sponsorKey(latest)) ? 'checked' : ''} aria-label="Ask ${esc(latest.name)} again"></td>` : ''}
             <td class="cell-primary" data-label=""><a class="title-link" href="#/sponsors/${esc(latest.id)}">${esc(latest.name)}</a>${
-              list.some((c) => c.playbook) ? ' <span class="field-tag" title="Has tips for next time (see This sponsor over the years on the card)">Tips</span>' : ''}
+              list.some((c) => c.playbook) ? ' <span class="field-tag" title="Has tips for next time (see Over the years on the card)">Tips</span>' : ''}
               ${latest.kind || latest.tags?.length ? `<div class="muted small">${esc([latest.kind?.replace(/ \(.*/, ''), ...(latest.tags || []).slice(0, 3)].filter(Boolean).join(' · '))}</div>` : ''}</td>
             <td data-label="Before">${list.map((c) => esc(whenOf(c))).join(', ')}</td>
             <td class="num" data-label="Gave">${gave ? fmtMoney(gave) : '—'}</td>
@@ -871,351 +864,6 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
     }
   };
   draw();
-}
-
-// ---- One card ------------------------------------------------------------------------------
-
-export async function renderSponsorCard(el, { config, params, rerender }) {
-  let card;
-  try {
-    card = await api.getSponsorCard(params.id);
-    if (card) noteVisit({ id: 'Sponsor', title: card.name, href: `sponsors/#/sponsors/${params.id}`, app: 'sponsors' });
-  } catch (err) {
-    el.innerHTML = `<a class="back-link" href="#/sponsors">← Sponsors board</a><div class="empty">${esc(err.message)}</div>`;
-    return;
-  }
-  const { stages, kinds } = sponsorSettings(config);
-  // 086: the Finances funding source this card's money is part of (only for people who can see Finances)
-  const fundsOn = Number(config.schemaVersion) >= 86 && Boolean(card.season) && (auth.can('finances.view') || auth.can('finances.edit'));
-  const [{ all: people, viewers }, cards, funds] = await Promise.all([boardPeople(), api.listSponsorCards(), fundsOn ? api.listFunds(card.season) : []]);
-  const fundOf = funds.find((f) => f.id === card.fund_id);
-  const nameOf = (id) => people.find((p) => p.id === id)?.full_name || 'Someone';
-  const stageLabel = (k) => stages.find((s) => s.key === k)?.label || k;
-  // Renewing makes sense once this season's ask is over (received, thanked, or not this year).
-  const finished = ['received', 'done', 'lost'].includes(stages.find((s) => s.key === card.stage)?.kind);
-  const editable = canEdit();
-  const me = auth.user.id;
-  const renewedFrom = cards.find((c) => c.id === card.renewed_from);
-  const renewals = cards.filter((c) => c.renewed_from === card.id);
-  // The same sponsor on other cars and seasons (027).
-  const outreach = hasOutreach(config);
-  const groups = outreach ? groupSponsors(cards) : new Map();
-  const myKey = sponsorKey(card);
-  const group = groups.get(myKey) || [card];
-  const others = group.filter((c) => c.id !== card.id);
-  const isLead = card.owner_id === me;
-  const canView = editable || auth.can('sponsors.view');
-  const categories = [...new Set(cards.map((c) => c.category).filter(Boolean))].sort();
-  // Similar sponsors (other cards with a shared tag or the same type), most in common first.
-  const similar = cards
-    .filter((c) => c.id !== card.id && c.id !== card.renewed_from && c.renewed_from !== card.id && !group.includes(c))
-    .map((c) => ({ c, score: (c.tags || []).filter((t) => (card.tags || []).includes(t)).length * 2 + (c.kind && c.kind === card.kind ? 1 : 0) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
-  // An earlier car's card with no season: bring it to this season's board.
-  const nextSeason = (() => {
-    if (!card.season && card.car) return config.season || '';
-    const y = Number(String(card.season || config.season).split('-')[0]);
-    return y ? `${y + 1}-${y + 2}` : '';
-  })();
-
-  // Each label points at its box (screen readers read the name; clicking the label focuses it).
-  let fieldN = 0;
-  const field = (label, html, wide = false) => {
-    const id = `sc-f${++fieldN}`;
-    const control = /^\s*<(input|select|textarea)\b/.test(html);
-    return `<div class="field ${wide ? 'span-2' : ''}"><label ${control ? `for="${id}"` : ''}>${label}</label>${control ? html.replace(/^(\s*<(?:input|select|textarea))\b/, `$1 id="${id}"`) : html}</div>`;
-  };
-  const input = (name, value, attrs = '') => `<input name="${name}" value="${esc(value ?? '')}" ${attrs}>`;
-  const read = (v) => `<div class="read-value">${v || '<span class="muted">—</span>'}</div>`;
-
-  el.innerHTML = `
-    ${takeFlash()}
-    <a class="back-link" href="#/sponsors">← Sponsors board</a>
-    <div class="page-header">
-      <div>
-        <p class="eyebrow">${[card.season, card.car, card.kind].filter(Boolean).map(esc).join(' · ')}</p>
-        <h1>${esc(card.name)}</h1>
-        <p class="subtitle"><span class="badge tone-blue">${esc(stageLabel(card.stage))}</span>
-          ${card.amount !== null ? `<strong>${fmtMoney(card.amount)}</strong>` : ''}
-          ${others.length ? `<span class="chip chip-return">↺ Returning sponsor</span>` : ''}
-          ${renewedFrom ? `<span class="muted small">Renewed from <a href="#/sponsors/${esc(renewedFrom.id)}">${esc(whenOf(renewedFrom))}</a></span>` : ''}
-          ${renewals.map((r) => `<span class="muted small">Renewed for <a href="#/sponsors/${esc(r.id)}">${esc(whenOf(r))}</a></span>`).join('')}
-          ${outreach && card.owner_id && isOpen(stages, card) ? `<span class="muted small">${isLead ? 'You are' : `${esc(nameOf(card.owner_id))} is`} reaching out${card.contacted_on ? ` · contacted ${esc(fmtDate(card.contacted_on))}` : ''}</span>` : ''}</p>
-      </div>
-      <div class="card-actions">
-        ${outreach && canView && isOpen(stages, card) && !card.owner_id ? '<button type="button" class="btn btn-primary" id="claim" title="Become the lead, so nobody else emails them too">I\'ll reach out</button>' : ''}
-        ${outreach && (editable || isLead) ? '<button type="button" class="btn" id="log-contact">✉ Log contact…</button>' : ''}
-        ${outreach && isLead && isOpen(stages, card) ? '<button type="button" class="btn btn-ghost" id="unclaim">Stop reaching out</button>' : ''}
-        ${editable && nextSeason && finished && !renewals.some((r) => r.season === nextSeason) ? `<button type="button" class="btn" id="renew">Renew for ${esc(nextSeason)}</button>` : ''}
-      </div>
-    </div>
-    <div id="card-errors"></div>
-    ${outreach && (editable || isLead) ? `<form id="contact-form" class="card contact-box" hidden novalidate>
-      <h2>Log contact</h2>
-      <p class="muted small">After emailing or calling them. It goes in Notes &amp; history, sets the date contacted, and moves a card in ${esc(stages[0].label)} to ${esc(stageLabel(contactedStage(stages)))}.</p>
-      <div class="form-grid">
-        <div class="field"><label for="contact-date">When</label><input type="date" id="contact-date" value="${today()}" max="${today()}"></div>
-        <div class="field span-2"><label for="contact-note">What happened <span class="muted small">(optional)</span></label>
-          <textarea id="contact-note" rows="2" placeholder="e.g. Emailed Cindy the sponsorship packet; she'll ask her manager."></textarea></div>
-      </div>
-      <div class="form-actions"><button type="button" class="btn btn-ghost" id="contact-cancel">Cancel</button><button type="submit" class="btn btn-primary">Log it</button></div>
-    </form>` : ''}
-    <div class="detail-layout">
-      <div>
-        <form id="card-form" novalidate>
-          <section class="card">
-            <h2>Details</h2>
-            <div class="form-grid">
-              ${editable ? field('Name', input('name', card.name, 'maxlength="120" required'), true) : ''}
-              ${field('Stage', editable ? `<select name="stage">${stages.map((s) => `<option value="${esc(s.key)}" ${s.key === card.stage ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select>` : read(esc(stageLabel(card.stage))))}
-              ${field('Type', editable ? `<select name="kind"><option value=""></option>${[...new Set([...kinds, ...(card.kind ? [card.kind] : [])])].map((k) => `<option ${k === card.kind ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>` : read(esc(card.kind)))}
-              ${field('Amount ($)', editable ? input('amount', card.amount ?? '', 'inputmode="decimal" placeholder="e.g. 2500"') : read(card.amount !== null ? fmtMoney(card.amount) : ''))}
-              ${field('Season', editable ? input('season', card.season, 'maxlength="9"') : read(esc(card.season)))}
-              ${fundsOn && (funds.length || card.fund_id) ? field('Counts toward <span class="muted small">(on Finances, if this money is part of a bigger source, like a donation drive)</span>', editable
-                ? `<select name="fund_id"><option value="">Nothing, it's on its own</option>${funds.map((f) => `<option value="${esc(f.id)}" ${f.id === card.fund_id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`
-                : read(esc(fundOf?.name || '')), true) : ''}
-              ${hasCars(config) ? field('Car', editable ? `${input('car', card.car, 'maxlength="40" list="car-names" placeholder="e.g. Blaze"')}<datalist id="car-names">${carsOf(cards).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>` : read(esc(card.car))) : ''}
-              ${field('Lead', editable ? `<select name="owner_id"><option value="">Nobody yet</option>${people.filter((p) => p.id === card.owner_id || viewers.some((v) => v.id === p.id)).map((p) => `<option value="${esc(p.id)}" ${p.id === card.owner_id ? 'selected' : ''}>${esc(p.full_name || p.email)}</option>`).join('')}</select>` : read(esc(card.owner_id ? nameOf(card.owner_id) : '')))}
-              ${field('Follow up on', editable ? input('follow_up', card.follow_up ?? '', 'type="date"') : read(card.follow_up ? fmtDate(card.follow_up) : ''))}
-              ${outreach ? `
-              ${field('Priority', editable ? `<select name="priority"><option value="">—</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === card.priority ? 'selected' : ''}>${n}${n === 1 ? ' (highest)' : ''}</option>`).join('')}</select>` : read(card.priority ? String(card.priority) : ''))}
-              ${field('Date contacted', editable ? input('contacted_on', card.contacted_on ?? '', `type="date" max="${today()}"`) : read(card.contacted_on ? fmtDate(card.contacted_on) : ''))}
-              ${field('Request category <span class="muted small">(what we\'re asking for, e.g. PCB sponsor, core material)</span>', editable ? `${input('category', card.category, 'maxlength="80" list="category-names"')}<datalist id="category-names">${categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>` : read(esc(card.category)), true)}` : ''}
-              ${field('Tags <span class="muted small">(comma-separated, e.g. aerospace, local, alumni)</span>', editable ? input('tags', (card.tags || []).join(', ')) : read((card.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')), true)}
-            </div>
-            <h3 class="sub-heading">Contact</h3>
-            <div class="form-grid">
-              ${field('Name', editable ? input('contact_name', card.contact_name) : read(esc(card.contact_name)))}
-              ${field('Email', editable ? input('contact_email', card.contact_email, 'type="email"') : read(card.contact_email ? `<a href="mailto:${esc(card.contact_email)}">${esc(card.contact_email)}</a>` : ''))}
-              ${field('Phone', editable ? input('contact_phone', card.contact_phone, 'type="tel"') : read(esc(card.contact_phone)))}
-              ${field('Website', editable ? input('website', card.website, 'type="url" placeholder="https://"') : read(/^https?:\/\//.test(card.website) ? `<a href="${esc(card.website)}" target="_blank" rel="noopener">${esc(card.website)}</a>` : esc(card.website)))}
-            </div>
-          </section>
-          <section class="card">
-            <h2>About this sponsor</h2>
-            ${editable
-              ? `<textarea name="description" data-rich rows="7" aria-label="About this sponsor" placeholder="Who they are, what they gave or offered, what they asked for in return (logo on the car, social posts, a report…), deadlines and paperwork.">${esc(card.description)}</textarea>`
-              : `<div class="rich rt-text">${card.description ? renderRichText(card.description) : '<p class="muted">Nothing written yet.</p>'}</div>`}
-          </section>
-          <section class="card playbook">
-            <h2>Tips for next time</h2>
-            <p class="muted small">For future teams: how we found them, who to ask, when to ask, what worked and what didn't.</p>
-            ${editable
-              ? `<textarea name="playbook" data-rich rows="6" aria-label="Tips for next time" placeholder="e.g. Ask in August, before their budget closes. Jane in Community Relations decides. They liked the team photo with their logo.">${esc(card.playbook)}</textarea>`
-              : `<div class="rich rt-text">${card.playbook ? renderRichText(card.playbook) : '<p class="muted">Nothing written yet.</p>'}</div>`}
-          </section>
-          ${editable ? `<div class="form-actions sticky-actions">
-            <span class="muted small" id="card-dirty" hidden>Unsaved changes</span>
-            <button type="button" class="btn btn-danger reset-btn" id="delete-card">Delete card</button>
-            <button type="submit" class="btn btn-primary" id="save-card" disabled>Save</button>
-          </div>` : ''}
-        </form>
-
-        <section class="card">
-          <h2>Notes &amp; history</h2>
-          <form id="comment-form" class="comment-form" novalidate>
-            <textarea id="comment" data-rich rows="2" placeholder="Add a note: a call, an email, what they said…" aria-label="Add a note"></textarea>
-            <button type="submit" class="btn btn-sm">Add note</button>
-          </form>
-          <ol class="timeline sponsor-timeline">${card.activity
-            .map((a) => {
-              const what = {
-                created: a.body ? `Added the card <span class="muted">· ${esc(a.body)}</span>` : 'Added the card',
-                moved: `Moved from <strong>${esc(stageLabel(a.from_stage))}</strong> to <strong>${esc(stageLabel(a.to_stage))}</strong>`,
-                edited: esc(a.body),
-                comment: '',
-                income: esc(a.body),
-                renewed: esc(a.body),
-                claimed: esc(a.body),
-                contacted: esc(a.body.replace(/^Contacted/, 'contacted')),
-              }[a.kind];
-              return `<li class="tl-${esc(a.kind)}">
-                <div><strong>${esc(a.actor_name || 'Someone')}</strong> ${what}</div>
-                ${a.kind === 'comment' ? `<blockquote class="rt-text">${renderRichText(a.body)}</blockquote>` : ''}
-                <div class="muted small">${fmtDateTime(a.created_at)}</div>
-              </li>`;
-            })
-            .join('')}</ol>
-        </section>
-      </div>
-
-      <aside class="detail-side">
-        <div data-projects-card></div>
-        ${outreach && (others.length || editable) ? `<section class="card">
-          <h2>This sponsor over the years</h2>
-          ${others.length
-            ? `<ul class="history-list">${others
-                .map((c) => `<li>
-                  <a href="#/sponsors/${esc(c.id)}">${esc(whenOf(c))}</a>
-                  <span class="muted small">${[stageLabel(c.stage), c.amount !== null && c.amount !== undefined ? fmtMoney(c.amount) : '', c.kind?.replace(/ \(.*/, '')].filter(Boolean).map(esc).join(' · ')}</span>
-                  ${c.name.trim().toLowerCase() !== card.name.trim().toLowerCase() ? `<div class="muted small">as "${esc(c.name)}"</div>` : ''}
-                  ${c.playbook ? `<div class="small history-tip">💡 ${esc(plainText(c.playbook).length > 160 ? `${plainText(c.playbook).slice(0, 160)}…` : plainText(c.playbook))}</div>` : ''}
-                  ${editable ? `<button type="button" class="link-btn small" data-unlink="${esc(c.id)}">Not the same sponsor</button>` : ''}
-                </li>`)
-                .join('')}</ul>`
-            : '<p class="muted small">Not on any other car or season yet.</p>'}
-          ${editable ? `<select id="link-sponsor" aria-label="Same sponsor as another card"><option value="">+ Same sponsor as…</option>${[...groups]
-            .filter(([k]) => k !== myKey)
-            .map(([, list]) => list[0])
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(groups.get(sponsorKey(c)).map(whenOf).join(', '))})</option>`)
-            .join('')}</select>
-            <p class="hint">For the same sponsor under another name, e.g. "Digikey" and "Digikey Parts Distributor".</p>` : ''}
-        </section>` : ''}
-        <div id="card-watch" class="card"></div>
-        <div id="card-files"></div>
-        ${similar.length ? `<section class="card">
-          <h2>Similar sponsors</h2>
-          <ul class="similar-list">${similar
-            .map(({ c }) => `<li><a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a> <span class="muted small">${[c.season, c.car, stageLabel(c.stage)].filter(Boolean).map(esc).join(' · ')}${c.amount ? ` · ${fmtMoney(c.amount)}` : ''}</span></li>`)
-            .join('')}</ul>
-        </section>` : ''}
-        <section class="card small muted">Added ${fmtDate(card.created_at)}${card.created_by ? ` by ${esc(nameOf(card.created_by))}` : ''}.</section>
-      </aside>
-    </div>`;
-
-  relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'sponsor', refId: card.id });   // the shared Related panel
-  watchPanel(el.querySelector('#card-watch'), { kind: 'sponsor', id: card.id, hint: 'Get an email / Teams message when this card moves or gets a note' });
-  renderAttachments(el.querySelector('#card-files'), {
-    kind: 'sponsor', ownerId: card.id, canEdit: editable, framed: true,
-    hint: 'Add a logo, agreement or link',
-  }).catch(() => {});
-
-  const errors = el.querySelector('#card-errors');
-  const form = el.querySelector('#card-form');
-  let dirty = false;
-  const markDirty = () => {
-    dirty = true;
-    el.querySelector('#save-card').disabled = false;
-    el.querySelector('#card-dirty').hidden = false;
-  };
-  if (editable) {
-    form.addEventListener('input', markDirty);
-    form.addEventListener('change', markDirty);
-    guardLeaving(el, () => dirty);
-  }
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!editable) return;
-    const data = Object.fromEntries(new FormData(form));
-    const fields = {
-      ...data,
-      amount: String(data.amount || '').replace(/[$,\s]/g, ''),
-      tags: String(data.tags || '').split(',').map((t) => t.trim()).filter(Boolean),
-    };
-    const btn = el.querySelector('#save-card');
-    btn.disabled = true;
-    try {
-      await api.saveSponsorCard(card.id, fields);
-      dirty = false;
-      releaseGuard();
-      setFlash('Saved.');
-      rerender();
-    } catch (err) {
-      errors.innerHTML = errorBox(err);
-      errors.scrollIntoView({ behavior: 'smooth' });
-      btn.disabled = false;
-    }
-  });
-
-  el.querySelector('#comment-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const box = el.querySelector('#comment');
-    if (!box.value.trim()) return;
-    if (dirty && !confirm('You have unsaved changes to the details. Add the note anyway? (Your other changes will be lost.)')) return;
-    try {
-      await api.addSponsorComment(card.id, box.value);
-      dirty = false;
-      releaseGuard();
-      rerender();
-    } catch (err) {
-      errors.innerHTML = errorBox(err);
-    }
-  });
-
-  el.querySelector('#contact-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (dirty && !confirm('You have unsaved changes to the details. Log this anyway? (Your other changes will be lost.)')) return;
-    try {
-      await api.logSponsorContact(card.id, el.querySelector('#contact-date').value, el.querySelector('#contact-note').value);
-      dirty = false;
-      releaseGuard();
-      setFlash('Logged. The date contacted is set.');
-      rerender();
-    } catch (err) {
-      errors.innerHTML = errorBox(err);
-    }
-  });
-
-  el.addEventListener('change', async (e) => {
-    if (e.target.id === 'link-sponsor' && e.target.value) {
-      const other = cards.find((c) => c.id === e.target.value);
-      const key = sponsorKey(other);
-      try {
-        await api.setSponsorKey([...group, ...groups.get(key)].map((c) => c.id), key);
-        if (!dirty) rerender();
-      } catch (err) {
-        errors.innerHTML = errorBox(err);
-      }
-      return;
-    }
-  });
-
-  el.addEventListener('click', async (e) => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    try {
-      if (btn.id === 'claim' || btn.id === 'unclaim') {
-        if (dirty && !confirm('You have unsaved changes to the details. Continue anyway? (Your other changes will be lost.)')) return;
-        await api.claimSponsorCard(card.id, btn.id === 'claim');
-        dirty = false;
-        releaseGuard();
-        setFlash(btn.id === 'claim' ? `You're the lead for ${card.name}. Use "Log contact" once you've emailed them.` : `You're no longer the lead for ${card.name}.`);
-        return rerender();
-      }
-      if (btn.id === 'log-contact' || btn.id === 'contact-cancel') {
-        const box = el.querySelector('#contact-form');
-        box.hidden = btn.id === 'contact-cancel';
-        if (!box.hidden) box.querySelector('#contact-note').focus();
-        return;
-      }
-      if (btn.dataset.unlink) {
-        await api.setSponsorKey([btn.dataset.unlink], `solo:${btn.dataset.unlink}`);
-        if (!dirty) rerender();
-        return;
-      }
-      if (btn.id === 'renew') {
-        if (!confirm(`Add ${card.name} to the ${nextSeason} board? Contacts, notes, tips and watchers are copied; it starts at "${stages[0].label}".`)) return;
-        const id = await api.renewSponsorCard(card.id, nextSeason);
-        setFlash(`Added ${card.name} to ${nextSeason}.`);
-        location.hash = `#/sponsors/${id}`;
-        return;
-      }
-      if (btn.id === 'delete-card') {
-        // Deleted at once, with Undo on the toast (and Restore under Recently deleted for 90 days), instead of asking first.
-        await api.deleteSponsorCard(card.id);
-        dirty = false;
-        releaseGuard();
-        location.hash = '#/sponsors';
-        toast(`Deleted ${card.name}. It's in Recently deleted for 90 days.`, 'ok', {
-          undo: async () => {
-            try {
-              const out = await api.undoDelete('sponsor_card', card.id);
-              toast(`${card.name} is back.`);
-              location.hash = `#/sponsors/${out?.record_id || card.id}`;
-            } catch (err) {
-              toast(err.message, 'bad');
-            }
-          },
-        });
-      }
-    } catch (err) {
-      errors.innerHTML = errorBox(err);
-    }
-  });
 }
 
 /** For Home: open cards you lead or watch whose follow-up date has come. */

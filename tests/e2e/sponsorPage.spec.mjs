@@ -1,0 +1,103 @@
+/**
+ * One sponsor's page (views/sponsorCard.js): plain text that changes in place and saves by itself, with Undo; empty
+ * fields wait behind a button; typing isn't lost when something else saves; people who can't edit see it without boxes.
+ */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp, sql } from './helpers.mjs';
+
+test('a sponsor: read it first, change what you need', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Bea Coordinator', email: 'bea-sponsors@ufl.edu', password: 'fake-only-sponsor-pass-1' }, ['admin', 'coordinator']);
+  await sql(page, `insert into sponsor_cards (name, stage, season, amount, follow_up, owner_id, contact_name, contact_email)
+    values ('Ford', 'contacted', current_season(), 1250, current_date - 3, (select id from profiles where email = 'bea-sponsors@ufl.edu'), 'Jamie Contact', 'contact@example.com')`);
+  const row = async () => (await sql(page, `select * from sponsor_cards where name like 'Ford%'`))[0];
+  const { id } = await row();
+  await open(page, `/sponsors/#/sponsors/${id}`, '.sp-page');
+  const field = (key) => page.locator(`[data-field="${key}"]`);
+  const toast = page.locator('.os-toast');
+
+  // reads as a page: no boxes but the note, and the late follow-up is said first
+  await expect(page.locator('.sp-page input:visible')).toHaveCount(0);
+  await expect(page.locator('.sp-next')).toContainText('Follow up was due');
+  await expect(page.locator('.sp-next')).toContainText('You are reaching out to Jamie Contact');
+  await expect(field('amount')).toContainText('$1,250.00');
+  await expect(field('contact_email').getByRole('link')).toHaveAttribute('href', 'mailto:contact@example.com');
+
+  // a list saves when picked, and Undo puts it back
+  await field('stage').getByRole('button').click();
+  await page.locator('.pm-pick').getByRole('option', { name: 'In talks' }).click();
+  await expect(page.locator('.sp-head .badge')).toHaveText('In talks');
+  await toast.locator('.os-toast-undo').click();
+  await expect(page.locator('.sp-head .badge')).toHaveText('Contacted');
+  expect((await row()).stage).toBe('contacted');
+
+  // typing saves with Enter; Esc changes nothing; a refused value stays in the box with the reason
+  await field('amount').getByRole('button').click();
+  await field('amount').locator('input').fill('$2,500');
+  await page.keyboard.press('Enter');
+  await expect(field('amount')).toContainText('$2,500.00');
+  await field('amount').getByRole('button').click();
+  await field('amount').locator('input').fill('9');
+  await page.keyboard.press('Escape');
+  await expect(field('amount')).toContainText('$2,500.00');
+  await field('amount').getByRole('button').click();
+  await field('amount').locator('input').fill('lots');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#card-errors')).toContainText('must be a number');
+  await expect(field('amount').locator('input')).toHaveValue('lots');
+  await field('amount').getByRole('button', { name: 'Cancel' }).click();
+  expect(Number((await row()).amount)).toBe(2500);
+
+  // empty fields: one button, then "Add"; a half-written note and write-up survive the save
+  await page.locator('#comment-form [role="textbox"], #comment-form [contenteditable="true"]').first().click();
+  await page.keyboard.type('Half a note');
+  await page.getByRole('button', { name: 'Edit Tips for next time' }).click();
+  await page.getByRole('textbox', { name: 'Tips for next time' }).click();
+  await page.keyboard.type('Ask in August');
+  await expect(field('tags')).toBeHidden();
+  await page.locator('[data-empty]').click();
+  await field('tags').getByRole('button').click();
+  await field('tags').locator('input').fill('local, aerospace');
+  await page.keyboard.press('Enter');
+  await expect(field('tags').locator('.tag')).toHaveCount(2);
+  await expect(page.locator('#comment')).toHaveValue('Half a note');
+  await expect(page.locator('textarea[name="playbook"]')).toHaveValue('Ask in August');
+  await page.locator('[data-write="playbook"] [type="submit"]').click();
+  await expect(page.locator('[data-write="playbook"] .rt-text')).toHaveText('Ask in August');
+  await page.locator('#comment-form').getByRole('button', { name: 'Add note' }).click();
+  await expect(page.locator('.sponsor-timeline')).toContainText('Half a note');
+  await expect(page.locator('#comment')).toHaveValue('');
+
+  // the follow-up date from the banner; rename under ⋯
+  await page.locator('[data-next-date]').click();
+  await page.locator('.pm-pick').getByRole('option', { name: 'In a week' }).click();
+  await expect(page.locator('.sp-next')).toContainText('Follow up on');
+  await page.locator('.head-more summary').click();
+  await page.locator('#rename-card').click();
+  await page.locator('#ask-text').fill('Ford Motor');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Rename' }).click();
+  await expect(page.locator('h1')).toHaveText('Ford Motor');
+
+  // on a phone: the details are folded, and nothing goes off the side
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(field('amount')).toBeHidden();
+  await page.locator('[data-fold]').click();
+  await expect(field('amount')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // someone who can only see sponsors: the same page, nothing to change
+  await sql(page, `update sponsor_cards set owner_id = null where id = $1`, [id]);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'ce' from profiles where email = 'bea-sponsors@ufl.edu' on conflict do nothing`);
+  await sql(page, `alter table profile_roles disable trigger user`);   // (this is the last Admin; the real site refuses it)
+  await sql(page, `delete from profile_roles where role <> 'ce'`);
+  await sql(page, `alter table profile_roles enable trigger user`);
+  await page.reload();   // (the same address: only a reload reads the new role)
+  await expect(page.locator('.sp-page')).toBeVisible();
+  await expect(field('amount')).toContainText('$2,500.00');
+  await expect(page.locator('.sp-page [data-f], [data-write-edit], [data-empty], [data-next-date], #delete-card, #log-contact')).toHaveCount(0);
+  await expect(page.locator('#claim')).toBeVisible();
+  await expect(page.locator('#comment')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
