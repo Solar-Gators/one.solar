@@ -24,7 +24,8 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
     await sql(page, `insert into finance_purchases (season, description, amount, category, dept_status, purchased_on, notes) values (${SEASON}, $1, $2::numeric, $3, $4, current_date - $5::int, $6)`, [d, a, c, st, i, i === 1 ? 'Second roll, first was too thin' : '']);
   }
   await request(page, 'SG27-801', 'Motor controller spare', 'Ordered', 'Motor', 'Mitsuba', 410, 3);
-  await open(page, '/finances/', '#ledger-body tr[data-line]');
+  await open(page, '/finances/', '.fin-tabs');
+  await page.locator('[data-tab="purchases"]').click();
   const rows = page.locator('#ledger-body tr[data-line]');
   await expect(rows).toHaveCount(9);
   for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(41);

@@ -336,6 +336,16 @@ export const api = {
   async listFunds(season) {
     return remember('fund', unwrapOr([], await supabase.from('finance_funds').select('*').eq('season', season).order('position')));
   },
+  /** 104: every dated payment into a funding source, newest first ([] before 104). */
+  async listFundPayments() {
+    return unwrapOr([], await supabase.from('finance_payments').select('*').order('received_on', { ascending: false }).order('created_at', { ascending: false }));
+  },
+  async addFundPayment(fundId, amount, on, note = '') {
+    return unwrap(await supabase.rpc('add_fund_payment', { p_fund: fundId, p_amount: amount, p_on: on, p_note: note }));
+  },
+  async deleteFundPayment(id) {
+    unwrap(await supabase.rpc('delete_fund_payment', { p_id: id }));
+  },
   async saveFund(id, fields) {
     const res = await checkedRpc('save_fund_checked', { p_id: id, p_fields: fields, p_expected_updated_at: (id && seen.get(`fund:${id}`)) || null },
       'save_fund', { p_id: id, p_fields: fields });

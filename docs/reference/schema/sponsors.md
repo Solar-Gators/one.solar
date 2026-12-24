@@ -11,7 +11,7 @@ Read: `(has_permission('sponsors.view'::text) OR has_permission('sponsors.edit':
 Triggers: require_member_write
 
 ### sponsor_cards
-id uuid pk, name text!, stage text!, position float8!, season text!, kind text!, amount numeric(12,2), owner_id uuid → profiles, contact_name text!, contact_email text!, contact_phone text!, website text!, tags text[]!, description text!, playbook text!, follow_up date, renewed_from uuid → sponsor_cards, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, car text!, priority smallint, category text!, contacted_on date, sponsor_key text!, updated_by uuid, fund_id uuid → finance_funds
+id uuid pk, name text!, stage text!, position float8!, season text!, kind text!, amount numeric(12,2), owner_id uuid → profiles, contact_name text!, contact_email text!, contact_phone text!, website text!, tags text[]!, description text!, playbook text!, follow_up date, renewed_from uuid → sponsor_cards, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, car text!, priority smallint, category text!, contacted_on date, sponsor_key text!, updated_by uuid, fund_id uuid → finance_funds, received_on date
 
 Read: `(has_permission('sponsors.view'::text) OR has_permission('sponsors.edit'::text))`
 Triggers: require_member_write, touch_updated_at
@@ -33,18 +33,19 @@ Triggers: require_member_write
 - `move_sponsor_card(id uuid, stage text, position float8)` → void · 015:339 · needs `sponsors.edit`
 - `rename_sponsor_tag(from text, to text)` → int · 027:299 · needs `sponsors.edit`
 - `renew_sponsor_card(id uuid, season text)` → uuid · 027:135 · needs `sponsors.edit` · Renewing keeps the car, category, priority and sponsor link (same as 026 otherwise)
-- `save_sponsor_card(id uuid, fields jsonb)` → uuid · 086:18 · Saving a card: same as 026, plus priority, category and date contacted
+- `save_sponsor_card(id uuid, fields jsonb)` → uuid · 104:147 · Saving a card: same as 026, plus priority, category and date contacted
 - `save_sponsor_card_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:154
 - `save_sponsor_settings(value jsonb)` → void · 015:65 · needs `sponsors.edit`
 - `set_sponsor_key(ids uuid[], key text)` → void · 027:213 · needs `sponsors.edit`
 - `set_sponsor_watch(id uuid, user uuid, on bool)` → void · 015:377 · needs `sponsors.edit` / `sponsors.view`
 
-## Helpers, only used inside the database (9)
+## Helpers, only used inside the database (10)
 
 - `log_sponsor_activity(card uuid, kind text, body text, from text, to text)` → void · 015:168
 - `log_sponsor_income(card uuid)` → bool · 015:216
 - `notify_sponsor_watchers(card uuid, what text)` → void · 015:180
 - `save_sponsor_card_027(id uuid, fields jsonb)` → uuid · 027:34 · needs `sponsors.edit` · Saving a card: same as 026, plus priority, category and date contacted
+- `save_sponsor_card_086(id uuid, fields jsonb)` → uuid · 086:18 · Saving a card: same as 026, plus priority, category and date contacted
 - `sponsor_stage_kind(key text)` → text · 015:160
 - `sponsor_stage_label(key text)` → text · 015:152 · Helpers
 - `sponsors_can_view()` → bool · 069:213 · needs `sponsors.view` / `sponsors.edit`

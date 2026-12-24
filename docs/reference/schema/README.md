@@ -10,11 +10,11 @@ What the database looks like now, one page per app. Generated from every file in
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 16 | 61 |
 | [Alumni hub](alumni.md) | 8 | 34 |
-| [Sponsors](sponsors.md) | 3 | 23 |
-| [Finances](finances.md) | 7 | 31 |
+| [Sponsors](sponsors.md) | 3 | 24 |
+| [Finances](finances.md) | 8 | 34 |
 | [People, roles and settings](people.md) | 13 | 67 |
 | [Orders](orders.md) | 13 | 63 |
-| [Shared by every app](shared.md) | 11 | 57 |
+| [Shared by every app](shared.md) | 11 | 58 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.

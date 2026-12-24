@@ -14,6 +14,7 @@
  * priority / category / date contacted, claiming a card ("I'll reach out"), and
  * renaming or merging tags.
  */
+import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu } from '../ui.js';
@@ -393,15 +394,26 @@ export async function renderSponsors(el, { config, rerender, reloadConfig }) {
   // Moving: drag and drop (desktop) or the small menu on each card (phones).
   const move = async (id, stage, beforeId) => {
     const card = cards.find((c) => c.id === id);
+    const isReceived = (k) => stages.find((s) => s.key === k)?.kind === 'received';
+    let money = null;
+    if (card.stage !== stage && isReceived(stage)) {
+      try {
+        money = await askSponsorMoney(card, config);
+      } catch (err) {
+        errors.innerHTML = errorBox(err);
+      }
+      if (!money) return draw();   // back where it was
+    }
     const col = cards.filter((c) => c.stage === stage && c.id !== id).sort((a, b) => a.position - b.position);
     const i = beforeId ? col.findIndex((c) => c.id === beforeId) : col.length;
     const prev = col[i - 1]?.position ?? (col[0]?.position ?? 1) - 1;
     const next = col[i]?.position ?? prev + 2;
     const position = (prev + next) / 2;
-    const before = { stage: card.stage, position: card.position };
-    Object.assign(card, { stage, position });
+    const before = { stage: card.stage, position: card.position, amount: card.amount };
+    Object.assign(card, { stage, position, ...(money ? { amount: money.amount === '' ? null : Number(money.amount) } : {}) });
     draw();
     try {
+      if (money) await api.saveSponsorCard(id, money);
       await api.moveSponsorCard(id, stage, position);
       errors.innerHTML = '';
       const kind = stages.find((s) => s.key === stage)?.kind;

@@ -1,0 +1,135 @@
+/** The sums behind Finances → Overview and Cash flow (financeMath.js), and dated payments into a funding source (104).   node tests/financeFlow.test.mjs */
+import assert from 'node:assert/strict';
+import { seasonGone, spendingCurve, moneyIn, moneyDue, moneyBands, monthsOf, seasonMonths } from '../orders/js/financeMath.js';
+import { freshDb } from './support/supabase-stub.mjs';
+
+let passed = 0;
+async function test(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}\n    ${String(err.message).split('\n').join('\n    ')}`);
+    process.exitCode = 1;
+  }
+}
+const S = '2026-2027';
+const TODAY = '2026-12-24';
+const line = (date, amount, status = 'received') => ({ date, amount, status });
+
+await test('how much of the season has gone: August to July, 0 to 1', () => {
+  assert.equal(seasonGone(S, '2026-08-01'), 0);
+  assert.equal(seasonGone(S, '2030-01-01'), 1);
+  assert.ok(Math.abs(seasonGone(S, TODAY) - 145 / 365) < 1e-9);
+  assert.equal(seasonGone('Blaze', TODAY), null);
+});
+
+await test('the spending line adds up in date order, and says what has no date', () => {
+  const c = spendingCurve([line('2026-10-01', 200), line('2026-09-01', 100), line('', 50), line('2026-09-02', 999, 'to_submit'), line('2026-09-03', 999, 'cancelled')], S);
+  assert.deepEqual(c.points.map((p) => p.total), [0, 100, 300]);
+  assert.equal(c.undated, 50);
+});
+
+const card = (amount, paid, received_on = null, inKind = false) => ({ amount, paid, received_on, inKind });
+const funds = [
+  { id: 'a', name: 'University', kind: 'University allocation', expected: 20000, received: 9000, received_on: '2026-09-02', expected_on: '2026-10-01', sponsorIn: 1000, sponsorCards: [card(1000, true, '2026-11-05'), card(500, false)] },
+  { id: 'b', name: 'College', kind: 'Department', expected: 5000, received: null, expected_on: '2027-02-01' },
+  { id: 'k', name: 'Parts', kind: 'In-kind (parts or services)', expected: 900, received: 500 },
+];
+const payments = [{ fund_id: 'a', amount: '4000', received_on: '2026-10-10' }];
+const ins = moneyIn({ funds, payments, board: [card(700, true), card(400, false), card(300, true, null, true)] });
+const due = moneyDue(funds, 400, TODAY);
+await test('money in, a line per payment: the total is still each source\'s received; never donated parts', () => {
+  assert.deepEqual(ins.map((x) => [x.source, x.amount, x.date]), [['University', 4000, '2026-10-10'], ['University', 5000, '2026-09-02'], ['University', 1000, '2026-11-05'], ['Sponsors board', 700, null]]);
+});
+await test('money still to come, late or not', () => {
+  assert.deepEqual(due.map((x) => [x.source, x.amount, x.late]), [['University', 10000, true], ['College', 5000, false], ['Sponsors board', 400, false]]);
+});
+await test('a season by month: August to July, what has no date kept apart, dates outside it in the first or last month', () => {
+  assert.deepEqual([monthsOf(S)[0], monthsOf(S)[4], monthsOf(S)[5], monthsOf(S)[11], monthsOf('Blaze').length], ['2026-08', '2026-12', '2027-01', '2027-07', 0]);
+  const { months, none } = seasonMonths({ season: S, ins, due, today: TODAY, lines: [line('2026-07-20', 100), line('2026-10-03', 6000), line('', 50), line('2026-10-04', 999, 'to_submit')] });
+  const at = (k) => months.find((m) => m.key === k);
+  assert.deepEqual([at('2026-08').out, at('2026-10').in, at('2026-10').out, at('2026-10').used, at('2026-10').cash], [100, 4000, 6000, 6100, 2900]);
+  assert.deepEqual([at('2027-02').inAhead, at('2027-02').used, at('2026-12').cash], [5000, null, 3900]);
+  assert.deepEqual(none, { in: 700, out: 50 });
+});
+
+await test('the bands: both sides add up, with what is on hand or not covered', () => {
+  const short = moneyBands([{ source: 'A', amount: 100 }], [{ name: 'Aero', amount: 150 }]);
+  assert.deepEqual(short.from.at(-1), { name: 'Not covered yet', amount: 50, extra: true });
+  const many = moneyBands([{ source: 'A', amount: 1000 }], 'abcdefghij'.split('').map((name, i) => ({ name, amount: 10 + i })));
+  assert.equal(many.to.length, 8);
+  assert.equal(many.to.reduce((t, x) => t + x.amount, 0), 1000);
+});
+
+// ---- The database side (104) ----
+const db = await freshDb();
+async function as(uid, fn) {
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid || '']);
+  await db.exec(uid ? 'set role authenticated' : 'set role anon');
+  try {
+    return await fn();
+  } finally {
+    await db.exec('reset role');
+    await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  }
+}
+const by = (uid, fn, ...args) => as(uid, async () => (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r);
+const one = async (q, p = []) => (await db.query(q, p)).rows[0];
+let n = 0;
+async function person(email, roles) {
+  const id = `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, email, { full_name: email }]);
+  await db.query(`delete from profile_roles where user_id = $1`, [id]);
+  for (const r of roles) await db.query(`insert into profile_roles (user_id, role) values ($1, $2)`, [id, r]);
+  return id;
+}
+const member = await person('mel@ufl.edu', ['member']);
+const chief = await person('cam@ufl.edu', ['member', 'ce']);
+const treasurer = await person('tia@ufl.edu', ['member', 'treasurer']);
+const coordinator = await person('cory@ufl.edu', ['member', 'coordinator']);
+const fund = await by(treasurer, 'save_fund', null, { name: 'University', season: S, expected: '20000', received: '5000', received_on: '2026-09-10' });
+const total = async () => Number((await one(`select received r from finance_funds where id = $1`, [fund])).r);
+
+await test('a payment adds to the source\'s total, and taking it off takes it off the total', async () => {
+  const id = await by(treasurer, 'add_fund_payment', fund, '2500.50', '2026-11-02', 'Second half');
+  assert.equal(await total(), 7500.5);
+  assert.equal((await as(chief, () => db.query(`select amount from finance_payments`))).rows.length, 1);   // who sees Finances sees it
+  await by(treasurer, 'delete_fund_payment', id);
+  await by(treasurer, 'delete_fund_payment', id);   // twice: nothing more happens
+  assert.equal(await total(), 5000);
+});
+
+await test('refused: bad amounts and dates, people who can\'t edit Finances, a total below the payments', async () => {
+  for (const [a, d, why] of [['0', '2026-11-02', /more than \$0/], ['-5', '2026-11-02', /more than \$0/], ['abc', '2026-11-02', /more than \$0/], ['5', '', /Pick the day/]]) await assert.rejects(by(treasurer, 'add_fund_payment', fund, a, d, ''), why);
+  for (const who of [member, chief, null]) await assert.rejects(by(who, 'add_fund_payment', fund, '5', '2026-11-02', ''), /allow|permission/);
+  assert.equal((await as(member, () => db.query(`select 1 from finance_payments`))).rows.length, 0);
+  await assert.rejects(as(treasurer, () => db.query(`insert into finance_payments (fund_id, amount, received_on) values ($1, 5, '2026-01-01')`, [fund])), /permission denied/);
+  await by(treasurer, 'add_fund_payment', fund, '1000', '2026-11-02', '');
+  await assert.rejects(by(treasurer, 'save_fund', fund, { received: '900' }), /add up to \$1,000\.00/);
+  assert.equal(await total(), 6000);
+  await by(treasurer, 'save_fund', fund, { received: '1000' });
+  assert.equal(await total(), 1000);
+});
+
+await test('a deleted source comes back with its payments', async () => {
+  await by(treasurer, 'delete_fund', fund);
+  assert.equal(Number((await one(`select count(*) c from finance_payments`)).c), 0);
+  await by(treasurer, 'restore_deleted_record', (await one(`select id from deleted_records where record_id = $1`, [fund])).id);
+  assert.deepEqual((await one(`select count(*)::int c, sum(amount)::float s from finance_payments where fund_id = $1`, [fund])), { c: 1, s: 1000 });
+  assert.equal(await total(), 1000);
+});
+
+await test('a sponsor card keeps the day its money came in; the rest of the card is as before', async () => {
+  const id = await by(coordinator, 'save_sponsor_card', null, { name: 'Ford', season: S, amount: '2500', fund_id: fund, received_on: '2026-12-24' });
+  assert.deepEqual(await one(`select amount::float a, fund_id f, received_on::text d from sponsor_cards where id = $1`, [id]), { a: 2500, f: fund, d: '2026-12-24' });
+  await by(coordinator, 'save_sponsor_card', id, { amount: '2600' });
+  assert.equal((await one(`select received_on::text d from sponsor_cards where id = $1`, [id])).d, '2026-12-24');
+  await by(coordinator, 'save_sponsor_card', id, { received_on: '' });
+  assert.equal((await one(`select received_on d from sponsor_cards where id = $1`, [id])).d, null);
+  await assert.rejects(by(coordinator, 'save_sponsor_card', id, { received_on: 'soon' }), /Dates must look like/);
+  await assert.rejects(by(member, 'save_sponsor_card', id, { received_on: '2026-12-24' }), /allow|permission/);
+});
+
+console.log(process.exitCode ? 'Some tests failed.' : `  ${passed} passed`);

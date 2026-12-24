@@ -14,6 +14,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "add_fund_payment": {
+  "args": "p_fund uuid, p_amount text, p_on text, p_note text",
+  "returns": "uuid",
+  "anon": false
+ },
  "add_sponsor_comment": {
   "args": "p_id uuid, p_body text",
   "returns": "void",
@@ -105,6 +110,11 @@
   "anon": false
  },
  "delete_fund": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "delete_fund_payment": {
   "args": "p_id uuid",
   "returns": "void",
   "anon": false

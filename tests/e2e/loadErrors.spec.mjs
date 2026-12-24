@@ -22,7 +22,7 @@ test('A read that fails is never shown as "nothing here"', async ({ page }) => {
   await q(`insert into finance_purchases (season, created_at) values ($1, now() - interval '3 hours')`, [season]);
   const blanks = async () => (await q(`select count(*)::int n from finance_purchases where description = ''`))[0].n;
   await fail('attachment_counts');
-  await visit('/finances/', '.fin-tiles');
+  await visit('/finances/', '.fin-tabs');
   await expect(page.locator('[data-missed]').first()).toContainText("Couldn't load which purchases have files");
   expect(await blanks()).toBe(1);
 
@@ -35,7 +35,7 @@ test('A read that fails is never shown as "nothing here"', async ({ page }) => {
   // Purchases: an error, not totals without them.
   await fail('finance_purchases');
   await visit('/finances/', '.alert-error');
-  await expect(page.locator('.fin-tiles')).toHaveCount(0);
+  await expect(page.locator('.fin-tabs')).toHaveCount(0);
   await visit('/orders/#/treasurer', '[data-missed]');
   await expect(page.locator('[data-missed]').first()).toContainText('Budgets, steps and notes are left out');
 
@@ -57,7 +57,7 @@ test('A read that fails is never shown as "nothing here"', async ({ page }) => {
 
   // All working again: no notices, and the abandoned blank row goes as before.
   await fail('');
-  await visit('/finances/', '.fin-tiles');
+  await visit('/finances/', '.fin-tabs');
   await expect(page.locator('[data-missed]')).toHaveCount(0);
   await expect.poll(blanks).toBe(0);
   expect(problems.filter((p) => !/Couldn't load|Failed to fetch/.test(p))).toEqual([]);
