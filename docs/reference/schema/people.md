@@ -86,7 +86,7 @@ Read: `is_member()`
 - `delete_role(key text)` → void · 035:134 · needs `roles.edit` · Built-in roles can't be deleted. People left with no role become Members.
 - `finish_season_people()` → text[] · 107:408 · needs `seasons.manage`
 - `hand_over_role(role text, sub uuid, to uuid)` → void · 108:228
-- `hand_over_role_now(role text, sub uuid, to uuid)` → void · 109:192
+- `hand_over_role_now(role text, sub uuid, to uuid)` → void · 110:29
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
@@ -113,15 +113,17 @@ Read: `is_member()`
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (25)
+## Helpers, only used inside the database (28)
 
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
 - `former_members_blocked()` → bool · 044:111
+- `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 109:192
 - `is_admin(user uuid)` → bool · 035:36
 - `is_former_member(user uuid)` → bool · 044:32
 - `leave_led_subsystem(user uuid, sub uuid)` → jsonb · 109:20
 - `log_role_change(target uuid, old text[], new text[], via text, note text)` → void · 042:96
+- `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
 - `person_org_fill_all_internal()` → int · 057:62
@@ -134,7 +136,8 @@ Read: `is_member()`
 - `role_is_privileged(role text)` → bool · 077:26 · Only Admins hand out positions that can run the site.
 - `role_permission_list(role text)` → text[] · 042:20
 - `roles_of(user uuid)` → text[] · 042:85
-- `season_apply_people(change bigint, season text)` → text[] · 109:44 · needs `users.manage`
+- `season_apply_people(change bigint, season text)` → text[] · 110:47
+- `season_apply_people_109(change bigint, season text)` → text[] · 109:44 · needs `users.manage`
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39

@@ -189,5 +189,6 @@ test('My account: hand over a role now; saying no changes nothing, yes moves it 
   await expect(page.locator('.ns-row:has-text("Treasurer")')).toHaveCount(0);
   await expect(page.locator('#roles-card')).toContainText('Admin');   // the other role stays
   expect(await who()).toBe(1);
+  expect((await q(`select title, body from os_notices where user_id = $1 and kind = 'role'`, [kira]))[0]).toMatchObject({ title: "You're now Treasurer" });
   expect(problems).toEqual([]);
 });

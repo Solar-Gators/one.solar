@@ -100,7 +100,7 @@ async function rolesCard(el, rerender) {
     try {
       await api.handOverRoleNow(p.role, p.sub, to);
       await auth.refresh();
-      setFlash(`${name} is now ${p.label}. Let them know.`);
+      setFlash(`${name} is now ${p.label}. They'll see it in their Inbox.`);
       await rerender();
     } catch (err) {
       card.querySelector('#roles-errors').innerHTML = errorBox(err);
