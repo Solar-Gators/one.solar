@@ -149,10 +149,17 @@ async function loadToday() {
   if (!me.user || me.guest) return;
   const { data, error } = await sb.rpc('my_today', {});
   if (!error && data && typeof data === 'object') today = data;
+  // 107: a new season's welcome; asked for only until this season's was seen
+  seasonHello = null;
+  if (today?.season && seenSeason() !== today.season) {
+    const { data: hello, error: failed } = await sb.rpc('season_welcome', {});
+    if (hello?.season) seasonHello = hello;
+    else if (!failed) sawSeason(today.season);
+  }
 }
 
-const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People' };
-const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up' };
+const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin' };
+const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose' };
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
 const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
@@ -489,6 +496,7 @@ function draw() {
   drawToday();
   if (editing) return drawEditing();
   drawWelcome(cardsOf(settings).filter((c) => sees(c)));
+  drawSeasonWelcome();
 
   const cards = cardsOf(settings);
   const shown = cards.filter((c) => sees(c));
@@ -542,6 +550,35 @@ function drawWelcome(shown) {
     </ul>`;
   $('#welcome-done').onclick = () => {
     try { localStorage.setItem(welcomeKey(), new Date().toISOString()); } catch {}
+    box.hidden = true;
+  };
+}
+
+// ---- A new season's welcome (107): your subsystem, who leads it, what you still have open ---------
+
+let seasonHello = null;
+const seasonKey = () => `onesolar:season-seen:${me.user?.id}`;
+function seenSeason() {
+  try { return localStorage.getItem(seasonKey()); } catch { return today?.season; } // no storage: don't nag
+}
+function sawSeason(season) {
+  try { localStorage.setItem(seasonKey(), season); } catch {}
+}
+function drawSeasonWelcome() {
+  const box = $('#welcome');
+  if (!seasonHello || !me.user || me.guest || !box.hidden) return;   // "You're in" comes first
+  const { season, places, open } = seasonHello;
+  const led = (p) => (p.leads.length ? `, led by <strong>${p.leads.map(esc).join(' and ')}</strong>` : '');
+  box.hidden = false;
+  box.innerHTML = `<div class="welcome-head"><h2>Welcome to ${esc(season)}${me.name ? `, ${esc(me.name.split(' ')[0])}` : ''}!</h2>
+      <button type="button" class="btn btn-sm btn-ghost" id="welcome-done">Got it</button></div>
+    <ul class="welcome-next">
+      ${places.length ? places.map((p) => `<li>You're in <strong>${esc(p.name)}</strong>${led(p)}.</li>`).join('') : "<li>You aren't in a subsystem yet. Ask a Chief Engineer to add you to one.</li>"}
+      <li>${open ? `You still have <a href="${esc(appUrl('projects/#/projects'))}">${open} open item${open === 1 ? '' : 's'}</a> in Workbench from last season.` : 'You have no open work from last season.'}</li>
+    </ul>`;
+  $('#welcome-done').onclick = () => {
+    sawSeason(season);
+    seasonHello = null;
     box.hidden = true;
   };
 }

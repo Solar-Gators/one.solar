@@ -126,27 +126,7 @@ export async function renderFinances(el, ctx) {
   const table = budgetTable(lines, budgets.amounts, budgets.order, schema >= 58 ? budgets.parents : {});
   const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason }) : [];
 
-  const fundIds = new Set(funds.map((f) => f.id));
-  const inSource = (c) => c.fund_id && fundIds.has(c.fund_id);
-  const sumOf = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
-  for (const f of funds) {
-    const mine = sponsors.cards.filter((c) => c.fund_id === f.id);
-    f.sponsorCards = mine;
-    // cash only: donated parts are added up on their own (in a source that is itself in-kind, everything is)
-    const counted = mine.filter((c) => isInKind(f.kind) || !c.inKind);
-    f.sponsorIn = sumOf(counted.filter((c) => c.paid));
-    f.sponsorDue = sumOf(counted.filter((c) => !c.paid));
-  }
-  const cashCards = sponsors.cards.filter((c) => !c.inKind && !inSource(c));
-  sponsors.loose = cashCards;
-  sponsors.received = sumOf(cashCards.filter((c) => c.paid));
-  sponsors.pledged = sumOf(cashCards.filter((c) => !c.paid));
-  const funding = fundingTotals(funds.filter((f) => !isInKind(f.kind)), sponsors.received, sponsors.pledged);
-  const gifts = fundingTotals(funds.filter((f) => isInKind(f.kind)));
-  const inKindFund = new Set(funds.filter((f) => isInKind(f.kind)).map((f) => f.id));
-  const giftCards = sponsors.cards.filter((c) => c.inKind && !inKindFund.has(c.fund_id));
-  funding.inKind = gifts.received + sumOf(giftCards.filter((c) => c.paid));
-  funding.inKindExpected = gifts.expected + sumOf(giftCards);
+  const funding = moneyIn(funds, sponsors);
   funding.onHand = funding.received - table.total.spent;
   const seasonList = [...new Set([config.season, ...seasons, ...purchases.map((p) => p.season)])].filter(Boolean).sort().reverse();
   const field = budgetFields(config).find((f) => f.key === budgets.field);
@@ -241,6 +221,42 @@ export async function renderFinances(el, ctx) {
   else if (view.tab === 'funding') drawFunding(box, shared);
   else if (view.tab === 'notes') drawNotes(box, shared);
   else await renderSheets(box, ctx);
+}
+
+/** What came in and is expected, from funding sources and sponsor cards together (each card counted once; donated parts apart). */
+function moneyIn(funds, sponsors) {
+  const fundIds = new Set(funds.map((f) => f.id));
+  const inSource = (c) => c.fund_id && fundIds.has(c.fund_id);
+  const sumOf = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
+  for (const f of funds) {
+    const mine = sponsors.cards.filter((c) => c.fund_id === f.id);
+    f.sponsorCards = mine;
+    // cash only: donated parts are added up on their own (in a source that is itself in-kind, everything is)
+    const counted = mine.filter((c) => isInKind(f.kind) || !c.inKind);
+    f.sponsorIn = sumOf(counted.filter((c) => c.paid));
+    f.sponsorDue = sumOf(counted.filter((c) => !c.paid));
+  }
+  const cashCards = sponsors.cards.filter((c) => !c.inKind && !inSource(c));
+  sponsors.loose = cashCards;
+  sponsors.received = sumOf(cashCards.filter((c) => c.paid));
+  sponsors.pledged = sumOf(cashCards.filter((c) => !c.paid));
+  const funding = fundingTotals(funds.filter((f) => !isInKind(f.kind)), sponsors.received, sponsors.pledged);
+  const gifts = fundingTotals(funds.filter((f) => isInKind(f.kind)));
+  const inKindFund = new Set(funds.filter((f) => isInKind(f.kind)).map((f) => f.id));
+  const giftCards = sponsors.cards.filter((c) => c.inKind && !inKindFund.has(c.fund_id));
+  funding.inKind = gifts.received + sumOf(giftCards.filter((c) => c.paid));
+  funding.inKindExpected = gifts.expected + sumOf(giftCards);
+  return funding;
+}
+
+/** 107: a season's { received, spent, onHand }, added up exactly as its Overview does. */
+export async function leftOver(config, season) {
+  const [requests, purchases, funds, sponsors] = await Promise.all([
+    api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }), api.listPurchases(), api.listFunds(season), sponsorIncome(config, season),
+  ]);
+  const { received } = moneyIn(funds, sponsors);
+  const { spent } = budgetTable(ledgerLines({ requests, purchases: purchases || [], field: workflowSettings(config).budgets.field, season }), {}, [], {}).total;
+  return { received, spent, onHand: Math.round((received - spent) * 100) / 100 };
 }
 
 /**

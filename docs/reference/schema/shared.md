@@ -68,7 +68,7 @@ Read: only through functions
 ## Functions the website calls (28)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
-- `my_inbox()` → jsonb · 102:12 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 107:726 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
 - `my_updates()` → jsonb · 105:83
@@ -79,13 +79,13 @@ Read: only through functions
 - `os_link_search(kind text, q text)` → jsonb · 068:122
 - `os_mentions_seen(kind text, id uuid)` → void · 082:104
 - `os_plain_text(text text)` → text · 100:12
-- `os_recently_deleted()` → jsonb · 083:210
+- `os_recently_deleted()` → jsonb · 107:594
 - `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_watch(kind text, id uuid, user uuid, on bool)` → void · 081:57
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
-- `restore_deleted_record(id bigint)` → jsonb · 104:125
+- `restore_deleted_record(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
 - `retry_notification(id bigint)` → void · 077:38 · needs `site.admin` · Admin → Notifications: send a failed message again.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`

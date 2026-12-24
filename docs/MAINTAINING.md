@@ -292,9 +292,9 @@ If UF's tenant doesn't offer the trigger, or says it needs a premium license, po
 
 ## Yearly handover checklist
 
-When the new leads take over (usually with **Admin → one.solar → Team & season → Start a new season**):
-1. **Start the season:** Admin → one.solar → Team & season → **Start a new season**. Numbering restarts (e.g. SG27-001), last season moves to the Archive, and unfinished orders stay in the queues. **Undo** on the same page works until the first new request is submitted.
-2. **Roles:** give the new Chief Engineer and Treasurer their roles in **Admin → one.solar → Users**, and set graduating leads to Member (or **Graduated…** / **Deactivate…** people who left the team; both then offer to hand over their open Workbench items). At least one person must always keep "Manage people", and there must always be an Admin.
+Most of this is now the seven steps of **Admin → one.solar → Team & season → Open New season** (see *Starting a new season* in [orders.md](orders.md)). What they mean behind the scenes:
+1. **Start the season:** steps 1 to 5. Numbering restarts (e.g. SG27-001) and last season moves to the Archive. **Undo** on step 5 works until the first new request is submitted.
+2. **Roles:** step 3 hands over the lead roles and step 1 makes graduates alumni when the season starts. At any other time use **Admin → one.solar → Users** (**Graduated…** / **Deactivate…** offer to hand over open Workbench items). At least one person must always keep "Manage people", and there must always be an Admin.
 3. **Supabase:** invite the new leads to the Supabase organization (Organization settings → Team) so someone can run database updates and restore the project if it pauses.
 4. **GitHub:** give the new leads access to the `Solar-Gators/one.solar` repository.
 5. **Email (optional):** if you set up custom SMTP for sign-up and password-reset emails, make sure the account behind it isn't tied to someone who's graduating.

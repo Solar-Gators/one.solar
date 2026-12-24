@@ -118,6 +118,7 @@ export function createFakeClient(kind) {
     from: query,
     rpc: async (fn, { p_key, p_value, p_user } = {}) => {
       if (fn === 'my_today') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? todayFor(role) : null, error: null };
+      if (fn === 'season_welcome') return { data: signedIn && new URLSearchParams(location.search).has('newseason') ? { season: '2026-2027', places: [{ name: 'Battery', leads: ['Zara Zielinski'] }], open: 3 } : null, error: null };   // 107
       if (fn === 'my_inbox') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? inboxFor(role) : [], error: null };
       if (['waiting_guests', 'waiting_people', 'accept_member', 'decline_guest'].includes(fn)) {
         if (!PERMS[role].includes('people.accept')) return { data: null, error: { message: 'Your role does not allow this action (people.accept).' } };

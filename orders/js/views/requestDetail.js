@@ -367,6 +367,11 @@ function historyEntries(r) {
       });
       continue;
     }
+    if (e.kind === 'moved') {
+      // 107: moved to a new season when it started ("Was SG26-002 in 2026-2027")
+      events.push({ when: e.created_at, text: `<strong>Moved to the new season</strong> by ${esc(e.actor_name || 'unknown')}<div class="muted small">${esc(e.note || '')}</div>`, kind: e.kind });
+      continue;
+    }
     if (e.kind === 'items_edited') {
       // The Treasurer changed the items (034): what changed, and why.
       events.push({

@@ -237,6 +237,35 @@ export const api = {
   async undoNewSeason() {
     return unwrap(await supabase.rpc('undo_new_season'));
   },
+  // ---- The New season page (107) ----
+  /** Everything it shows: the season being planned, people and answers, orders, Spaces, and what was chosen. */
+  async seasonPlan() {
+    return unwrap(await supabase.rpc('season_plan', {}));
+  },
+  /** Keep one step's choices; done ticks it (true), unticks it (false) or leaves it (null). */
+  async saveSeasonStep(season, step, choices, done = null) {
+    unwrap(await supabase.rpc('save_season_step', { p_season: season, p_step: step, p_choices: choices, p_done: done }));
+  },
+  /** Start the season and carry the plan out: { prefix, failed: [what someone else has to finish] }. */
+  async startPlannedSeason(season) {
+    return unwrap(await supabase.rpc('start_planned_season', { p_season: season }));
+  },
+  /** After the start: do the people changes still to do. Returns what couldn't be done, in words. */
+  async finishSeasonPeople() {
+    return unwrap(await supabase.rpc('finish_season_people', {})) || [];
+  },
+  /** 'back' | 'graduating' | 'leaving' | '' (no answer), for yourself or for someone who told you. */
+  async answerSeason(answer, userId = null) {
+    unwrap(await supabase.rpc('answer_season', { p_answer: answer, p_user: userId }));
+  },
+  /** A Space's unfinished work: 'carry' | 'archive' | 'leave'. */
+  async decideSeasonWork(projectId, choice) {
+    unwrap(await supabase.rpc('decide_season_work', { p_project: projectId, p_choice: choice }));
+  },
+  /** What the season change asks of me (inbox/#/season), or null. */
+  async seasonQuestions() {
+    return unwrapOr(null, await supabase.rpc('season_questions', {}));
+  },
 
   async countByStatus(status) {
     const { count, error } = await supabase.from('requests').select('id', { count: 'exact', head: true }).eq('status', status);
