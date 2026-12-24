@@ -168,7 +168,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_withdraw_swap(swap uuid)` → void · 075:1728
 - `search_events_extra(q text, limit int)` → jsonb · 075:2002 · Search: events (not each shift), schedules and polls.
 
-## Helpers, only used inside the database (37)
+## Helpers, only used inside the database (38)
 
 - `ev_invite_people(invite jsonb)` → SETOF uuid · 076:30
 - `ev_run_scheduled(force bool)` → int · 075:1863
@@ -197,13 +197,14 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_require_runs_poll(poll uuid)` → ev_polls · 075:364
 - `evx_require_runs_schedule(schedule uuid)` → ev_schedules · 075:352
 - `evx_rule_dates(rule jsonb)` → SETOF date · 075:1028
-- `evx_save_event_064(id uuid, p jsonb)` → jsonb · 076:83 · needs `events.create` · 064's event save, unchanged except that the invite is cleaned by evx_clean_invite (so it may be just the link…
+- `evx_save_event_064(id uuid, p jsonb)` → jsonb · 103:54 · needs `events.create` · 076's event save; new: the "103" part near the end.
 - `evx_save_poll_075(id uuid, p jsonb)` → jsonb · 075:520
 - `evx_save_schedule_075(id uuid, p jsonb)` → jsonb · 075:741
 - `evx_shift_changed(event uuid, moved bool, cancelled bool, why text)` → void · 075:905
 - `evx_sync_invitees(event uuid)` → uuid[] · 075:443
 - `evx_sync_poll_invitees(poll uuid)` → uuid[] · 075:491
 - `evx_sync_schedule_invitees(schedule uuid)` → uuid[] · 075:474
+- `evx_tell_invited(event uuid, cancelled bool)` → void · 103:17
 - `evx_when(at timestamptz, tz text)` → text · 075:437
 - `schedules_link_describe(ids uuid[])` → SETOF os_link_row · 075:1977
 - `schedules_link_search(q text, limit int)` → SETOF os_link_row · 075:1985

@@ -200,7 +200,8 @@ optionally runs them every 15 minutes from the database.
   [`core.js`](../orders/js/events/core.js) and [`stats.js`](../orders/js/events/stats.js). The stats are worked out
   in the browser from what the person may read. Styles: [`orders/css/events.css`](../orders/css/events.css).
 - **Invitation emails:** `event_invite` rows in the notification outbox, sent by `send-notifications` like the other
-  apps' messages (the template is editable in Admin → Notifications).
+  apps' messages (the template is editable in Admin → Notifications). Cancelling an event, or putting it back on, emails
+  everyone invited the same way (103), unless it's already over; the reason given is included.
 - **Scheduling** (`075_scheduling.sql`): `ev_polls`, `ev_poll_invitees`, `ev_availability` (one row per person and
   poll; `marks` is `{ "YYYY-MM-DD": "0120…" }`, one character per slot: 0 not free, 1 free, 2 maybe; a shift poll is
   `{ shiftId: "1" }`); `ev_schedules`, `ev_schedule_invitees`, `ev_series` (the repeat rule as JSON, plus skipped

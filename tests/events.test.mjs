@@ -247,6 +247,38 @@ await test('new members join upcoming events\' invite lists; past events stay as
   assert.equal(before, 0, 'an event saved after it ended doesn\'t invite anyone');
 });
 
+await test('cancelling tells everyone invited, with the reason; putting it back on tells them too; a past event tells nobody', async () => {
+  const before = (await db.query(`select value from app_settings where key = 'notifications'`)).rows[0]?.value;
+  await db.query(`insert into app_settings (key, value) values ('notifications', '{"enabled": true}') on conflict (key) do update set value = excluded.value`);
+  const mail = async () => (await db.query(`delete from notification_outbox returning recipient_id, event, payload`)).rows;
+  await mail();
+  const soon = new Date(Date.now() + 3 * 864e5).toISOString();
+  const e = await by(db, lead, 'ev_save_event', null, { title: 'Car wash', starts_at: soon, invite: { people: [mia, max, lead] } });
+  await as(db, lead, () => db.query(`select ev_set_excused($1, $2, true, 'Exam')`, [e.id, max]));
+  await mail();
+  await by(db, lead, 'ev_save_event', e.id, { cancelled: true, cancel_note: 'Rain' });
+  let sent = await mail();
+  assert.deepEqual(sent.map((m) => m.recipient_id), [mia], 'not the person who cancelled it, nor the excused');
+  assert.equal(sent[0].event, 'event_invite');
+  assert.match(sent[0].payload.what, /^Cancelled: Car wash/);
+  assert.match(sent[0].payload.details, /Why: Rain/);
+  await by(db, lead, 'ev_save_event', e.id, { location: 'Lot 5' });
+  assert.equal((await mail()).length, 0, 'an ordinary edit says nothing');
+  await by(db, lead, 'ev_save_event', e.id, { cancelled: false });
+  sent = await mail();
+  assert.match(sent[0].payload.what, /^Back on: Car wash/);
+  await db.query(`update profiles set notify_events = '{"event_invite": {"email": false}}' where id = $1`, [mia]);
+  await by(db, lead, 'ev_save_event', e.id, { cancelled: true });
+  assert.equal((await mail()).length, 0, 'someone who turned invitations off hears nothing');
+  await db.query(`update profiles set notify_events = '{}' where id = $1`, [mia]);
+  const past = await by(db, lead, 'ev_save_event', null, { title: 'Last week', starts_at: new Date(Date.now() - 7 * 864e5).toISOString(), invite: { people: [mia] } });
+  await mail();
+  await by(db, lead, 'ev_save_event', past.id, { cancelled: true });
+  assert.equal((await mail()).length, 0, 'it was already over');
+  if (before) await db.query(`update app_settings set value = $1 where key = 'notifications'`, [before]);
+  else await db.query(`delete from app_settings where key = 'notifications'`);
+});
+
 await test('cancelling closes check-in and stops RSVPs; un-cancelling brings it back', async () => {
   const e = await by(db, lead, 'ev_save_event', townHall.id, { cancelled: true, cancel_note: 'Weather' });
   assert.ok(e.cancelled_at);

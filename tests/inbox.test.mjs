@@ -111,6 +111,14 @@ await test('Today: my open requests (not finished ones, not other people), and t
   assert.equal((await by(ce, 'my_today')).requests.map((r) => r.number).sort().join(), 'SG27-903,SG27-904');
 });
 
+await test('Today: orders still open from last season are counted, like in the Queue (103)', async () => {
+  const before = (await by(member, 'my_today')).counts;
+  await db.query(`insert into requests (request_number, title, status, season, requester) values ('SG26-990', 'Last season''s motor', 'Ordered', '2025-2026', 'Someone')`);
+  const after = (await by(member, 'my_today')).counts;
+  assert.equal(after.open_requests, before.open_requests + 1);
+  await db.query(`delete from requests where request_number = 'SG26-990'`);
+});
+
 await test('Today: events I am invited to in the next two weeks, with my answer; not cancelled ones, not later ones', async () => {
   const ev = async (title, days, extra = '') => (await db.query(
     `insert into ev_events (title, starts_at, location${extra ? ', cancelled_at' : ''}) values ($1, now() + make_interval(days => $2), 'NEB 100'${extra ? ', now()' : ''}) returning id`, [title, days])).rows[0].id;

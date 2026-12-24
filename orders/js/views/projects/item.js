@@ -302,7 +302,13 @@ export async function renderItem(el, { config, params, rerender }) {
   // SharePoint files: named with the key, or linked (B, trimmed down); filled in after the page shows
   renderItemFiles(el.querySelector('[data-sp-files]'), { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => rerender() });
 
-  const again = () => rerender();
+  // the page is drawn again after each change; the keyboard goes back to where it was
+  let place = null;
+  el.addEventListener('focusin', (e) => (place = placeOf(e.target)));
+  const again = async () => {
+    await rerender();
+    backTo(place);
+  };
   const fresh = async (fn, done) => (await attempt(fn, done)) && again();
   // change in place; then the page refreshes quietly (history, warnings) behind the new value
   bindInline(el, { b, itemOf: (id) => (id === item.id ? item : null), cfgOf: () => cfg, after: () => again() });
@@ -509,16 +515,35 @@ export async function renderItem(el, { config, params, rerender }) {
   el.addEventListener('change', (e) => {
     if (e.target.dataset.check) fresh(() => pm.saveChecklist(item.id, x.checklist.map((c) => (c.id === e.target.dataset.check ? { ...c, done: e.target.checked } : c))));
   });
-  el.addEventListener('submit', (e) => {
+  let sending = false;
+  el.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (e.target.matches('[data-check-add]')) {
       const text = e.target.querySelector('input').value.trim();
       if (text) fresh(() => pm.saveChecklist(item.id, [...x.checklist, { text, done: false }]));
     } else if (e.target.matches('[data-comment]')) {
       const body = e.target.querySelector('textarea').value.trim();
-      if (body) fresh(() => pm.comment(item.id, body, findMentions(body, b.people)));
+      if (!body || sending) return;   // a double tap posts it once
+      sending = true;
+      const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)));
+      sending = false;   // if it wasn't saved, what they wrote is still there to send again
+      if (ok) again();
     }
   });
+}
+
+/** A way to find this control again once the page has been drawn again. */
+function placeOf(node) {
+  if (node.closest('[data-comment]')) return '[data-comment] textarea';
+  const t = node.closest('[data-ie], [data-edit-field], button, summary, input, a[href]');
+  if (!t) return null;
+  const at = [...t.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'name' || a.name === 'href');
+  return at.length ? t.tagName.toLowerCase() + at.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : null;
+}
+function backTo(place) {
+  if (!place || document.activeElement !== document.body || document.querySelector('dialog[open], .pm-pick')) return;
+  if (place.startsWith('[data-comment]') && !matchMedia('(pointer: fine)').matches) return;   // don't bring up a phone's keyboard
+  [...document.querySelectorAll(place)].find((n) => n.offsetParent !== null)?.focus({ preventScroll: true });
 }
 
 /** Find another item (any project I can see) and say which way the dependency goes. */

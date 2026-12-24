@@ -864,6 +864,8 @@ export function closeMenu() {
 }
 export function openMenu(x, y, entries, label = 'Actions') {
   closeMenu();
+  const from = document.activeElement;
+  const back = () => from?.isConnected && from !== document.body && from.focus({ preventScroll: true });
   const pop = document.createElement('div');
   pop.className = 'pm-more-pop pm-float-menu';
   pop.setAttribute('role', 'menu');
@@ -880,11 +882,12 @@ export function openMenu(x, y, entries, label = 'Actions') {
     const btn = e.target.closest('button');
     if (!btn) return;
     closeMenu();
+    back();
     entries[Number(btn.dataset.n)].run();
   });
   pop.addEventListener('keydown', (e) => {
     const at = items.indexOf(document.activeElement);
-    if (e.key === 'Escape') (e.preventDefault(), closeMenu());
+    if (e.key === 'Escape') (e.preventDefault(), closeMenu(), back());
     else if (e.key === 'ArrowDown') (e.preventDefault(), items[(at + 1) % items.length].focus());
     else if (e.key === 'ArrowUp') (e.preventDefault(), items[(at - 1 + items.length) % items.length].focus());
   });

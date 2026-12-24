@@ -68,7 +68,7 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
         document.removeEventListener('pointerdown', outside, true);
         window.removeEventListener('resize', place);
         anchor.setAttribute?.('aria-expanded', 'false');
-        if (v === undefined) anchor.focus?.({ preventScroll: true });
+        if (v === undefined || anchor.matches?.('button')) anchor.focus?.({ preventScroll: true });   // the keyboard carries on from there
         resolve(v);
       },
     };

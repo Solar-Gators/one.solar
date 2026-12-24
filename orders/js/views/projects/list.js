@@ -56,20 +56,24 @@ export const showCounts = (keys, { project = null, cars = null }) => pm.counts({
 export async function renderList(el, scope) {
   const { b, project, cfg } = scope;
   const st = stateOf(project?.id || '');
-  const show = scope.params?.query?.get?.('show') || '';
-  if (SHOW[show] && st.shown !== show) {
+  const query = scope.params?.query;
+  // …/list?owner=<person or none>: their open items (the Workload table links here)
+  const owner = (query?.get?.('owner') || '').replace(/[^\w-]/g, '');
+  const show = owner ? `owner:${owner}` : query?.get?.('show') || '';
+  const want = owner ? { category: 'open', owner } : SHOW[show];
+  if (want && st.shown !== show) {
     // keep what the List showed before, to go back to it when the List is opened without ?show=
     if (!st.shown) st.before = { f: { ...st.f }, view: st.view, dirty: st.dirty, sort: st.sort, dir: st.dir, page: st.page };
     const recent = ['finished', 'changed', 'added'].includes(show);
     Object.assign(st, { view: 'none', dirty: true, page: 0, sort: recent ? 'updated' : show === 'open' ? 'rank' : 'due', dir: recent ? 'desc' : 'asc' });
-    Object.assign(st.f, BLANK, SHOW[show]);
-  } else if (!SHOW[show] && st.shown && st.before) {
+    Object.assign(st.f, BLANK, want);
+  } else if (!want && st.shown && st.before) {
     const { f, ...rest } = st.before;
     Object.assign(st, rest);
     Object.assign(st.f, f);
     st.before = null;
   }
-  st.shown = SHOW[show] ? show : '';
+  st.shown = want ? show : '';
   if (st.archived) return renderArchived(el, scope, st);
   const views = [...readySearches(recentItems().map((r) => r.key)), ...viewsFor(await loadViews(), 'list', project?.id)];
   if (st.view === undefined) applyView(st, pickView(views.filter((v) => !v.ready), null, b.me));

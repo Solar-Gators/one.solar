@@ -70,7 +70,8 @@ function onKey(e) {
   if (!step) return;
   const rows = rowsOf(panel.list);
   const i = rows.findIndex((r) => hrefOf(r) === panel.href);
-  const next = rows[i + step];
+  // approved, so it left the list: the next one has moved up into its place
+  const next = i < 0 && panel.at >= 0 ? rows[step > 0 ? panel.at : panel.at - 1] : rows[i + step];
   if (!next) return;
   e.preventDefault();
   e.stopPropagation();
@@ -105,6 +106,8 @@ async function show(list, row, ctx, share = null) {
     addEventListener('hashchange', onHash);
     document.addEventListener('keydown', onKey, true);
   }
+  panel.list = list;   // two lists on a page share the panel
+  panel.ctx = ctx;
   panel.href = href;
   panel.lastRow = row;
   panel.el.classList.toggle('peek-wide', !!found.kind.wide);
@@ -114,11 +117,8 @@ async function show(list, row, ctx, share = null) {
   if (panel.share) history.replaceState(history.state, '', panel.share(href));
   panel.el.querySelector('.peek-title').textContent = found.kind.label;
   panel.el.querySelector('[data-peek-full]').setAttribute('href', href);
-  const rows = rowsOf(list);
-  const i = rows.findIndex((r) => hrefOf(r) === href);
-  panel.el.querySelector('[data-peek-prev]').disabled = i <= 0;
-  // (opened from a link before the list was drawn: i is -1 and Next starts at the first row)
-  panel.el.querySelector('[data-peek-next]').disabled = i >= rows.length - 1 && i >= 0;
+  panel.at = -1;
+  steps();
 
   const seq = ++panel.seq;
   const p = panel;
@@ -127,7 +127,7 @@ async function show(list, row, ctx, share = null) {
     target.className = 'peek-page';
     try {
       const view = await found.kind.view();
-      await view(target, { ...ctx, params: { id: found.id, query: new URLSearchParams(), parts: [found.id] }, rerender: () => ((p.changed = true), draw()) });
+      await view(target, { ...ctx, params: { id: found.id, query: new URLSearchParams(), parts: [found.id] }, rerender: () => ((p.changed = true), draw().then(() => refreshList(p))) });
     } catch (err) {
       target.innerHTML = errorBox(err);
     }
@@ -136,6 +136,30 @@ async function show(list, row, ctx, share = null) {
   };
   p.body.innerHTML = `<p class="muted peek-loading">Loading ${esc(found.kind.label.toLowerCase())}…</p>`;
   await draw();
+}
+
+/** Which of ↑ and ↓ have somewhere to go from the open record. */
+function steps() {
+  const rows = rowsOf(panel.list);
+  const i = rows.findIndex((r) => hrefOf(r) === panel.href);
+  if (i >= 0) panel.at = i;
+  const gone = i < 0 && panel.at >= 0;   // it left the list; what followed it is now in its place
+  panel.el.querySelector('[data-peek-prev]').disabled = gone ? panel.at === 0 : i <= 0;
+  // (opened from a link before the list was drawn: i is -1 and Next starts at the first row)
+  panel.el.querySelector('[data-peek-next]').disabled = gone ? panel.at >= rows.length : i >= rows.length - 1 && i >= 0;
+}
+
+/** Something was saved in the panel: a queue behind it (ctx.live) is drawn again straight away, counts included. */
+async function refreshList(p) {
+  if (panel !== p || !p.ctx.live || !p.list.id) return;
+  await p.ctx.rerender();
+  const list = document.getElementById(p.list.id);
+  if (panel !== p || !list) return;
+  p.list = list;
+  p.changed = false;
+  const row = rowsOf(list).find((r) => hrefOf(r) === p.href);
+  if (row) ((p.lastRow = row), markOf(row).classList.add('is-peeked'));
+  steps();
 }
 
 export function bindPeek(list, { ctx }) {

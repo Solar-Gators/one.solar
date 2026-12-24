@@ -317,8 +317,9 @@ test('progress is shown three ways, each saying how it\'s worked out; "needs att
   assert.deepEqual([p.byCount.value, p.byEffort.value, p.byMilestones.value], [50, 10, 25]);
   assert.match(p.byEffort.how, /2 items have no estimate/);
   assert.equal(p.nextMs, '2027-01-20');
-  assert.deepEqual(attention(p), ['1 milestone late', '5 of 20 items overdue', '3 items blocked', '4 open items have no owner']);
+  assert.deepEqual(attention(p), ['1 milestone late', '5 of 10 open items overdue', '3 items blocked', '4 open items have no owner']);
   assert.deepEqual(attention(progressOf([{ total: 5, done: 5 }])), []);
+  assert.deepEqual(attention(progressOf([{ total: 100, done: 80, overdue: 13 }])), ['13 of 20 open items overdue'], 'a season of finished work doesn\'t hide what\'s late');
   assert.equal(progressOf([]).byCount.value, null, 'nothing to measure isn\'t 0%');
 });
 
