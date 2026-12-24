@@ -1,12 +1,12 @@
 /**
- * "Waiting on you" on the one.solar home screen (067, my_inbox): one list of what needs you from every app, the
- * urgent ones first, six at a time ("Show all" is remembered). Uses the home screen's fake mode (hub/fake.js), whose
+ * "Waiting on you" on the one.solar home screen (067, my_inbox): one list of what needs you from every app: what
+ * someone else is waiting for, then the urgent ones, six at a time ("Show all" is remembered). Uses the home screen's fake mode (hub/fake.js), whose
  * rows match what my_inbox returns; tests/inbox.test.mjs checks the database side.
  */
 import { test, expect } from '@playwright/test';
 import { watch } from './helpers.mjs';
 
-test('what needs you, urgent first, links into each app; Show all is remembered', async ({ page }) => {
+test('what needs you: what holds others up, then urgent, links into each app; Show all is remembered', async ({ page }) => {
   const problems = await watch(page);
   await page.goto('/?fake=admin');
   const box = page.locator('#inbox');
@@ -17,7 +17,11 @@ test('what needs you, urgent first, links into each app; Show all is remembered'
   await expect(box.locator('.inbox-row').first()).toContainText('1 person wants to join the team');
   await box.locator('.inbox-row').first().click();
   await expect(page.locator('#waiting')).toBeInViewport();
-  await expect(box.locator('.inbox-row').nth(1)).toHaveClass(/is-urgent/);
+  // what someone else is waiting for comes first, then the urgent ones
+  await expect(box.locator('.inbox-row').nth(1)).toContainText('3 requests to approve');
+  const urgent = await box.locator('.inbox-row').evaluateAll((rows) => rows.slice(2).map((r) => r.classList.contains('is-urgent')));
+  expect(urgent[0]).toBe(true);
+  expect(urgent.lastIndexOf(true)).toBeLessThan(urgent.includes(false) ? urgent.indexOf(false) : urgent.length);
   await box.locator('#inbox-more').click();
   await expect(box.locator('.inbox-row')).toHaveCount(8);
   await expect(box.locator('.inbox-row', { hasText: '3 requests to approve' })).toHaveAttribute('href', /orders\/#\/approvals$/);
