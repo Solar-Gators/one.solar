@@ -86,7 +86,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (v === undefined || v === null || v === '') return '';
       if (f.type === 'url') return `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v.replace(/^https?:\/\//, '').slice(0, 60))}</a>`;
       if (['user', 'multiuser'].includes(f.type)) return esc([].concat(v).map((id) => personName(b, id)).join(', '));
-      if (f.type === 'longtext' || f.type === 'richtext') return `<div class="pm-rich">${rich(v)}</div>`;
+      if (f.type === 'longtext' || f.type === 'richtext') return `<div class="pm-rich rt-text">${rich(v)}</div>`;
       if (f.type === 'datetime') return esc(fmtDateTime(v));
       if (f.type === 'date') return esc(fmtDate(v));
       if (f.type === 'currency') return esc(Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
@@ -176,7 +176,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const commentRow = (c) => `<li class="pm-feed-comment${c.deleted_at ? ' is-removed' : ''}"><div class="pm-comment-head">${c.author_id ? avatar(b, c.author_id) : '<span class="pm-avatar">⚙</span>'}
       <strong>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}</strong> <span class="muted small">${esc(fmtDateTime(c.created_at))}${c.edited_at ? ' · edited' : ''}</span>
       ${!c.deleted_at && (c.author_id === b.me || may('delete')) ? `<button type="button" class="btn btn-sm btn-ghost" data-del-comment="${esc(c.id)}">Remove</button>` : ''}</div>
-    <div class="pm-rich">${rich(c.body)}</div></li>`;
+    <div class="pm-rich rt-text">${rich(c.body)}</div></li>`;
   const liveComments = x.comments.filter((c) => !c.deleted_at);
   const newest = (list) => [...list].sort((a, z) => (a.created_at < z.created_at ? 1 : -1));
   const feed = (tab) => {
@@ -224,10 +224,10 @@ export async function renderItem(el, { config, params, rerender }) {
     <div class="pm-item">
       <div class="pm-item-main">
         <section class="card" data-desc-card><h2>What's expected ${mayEdit ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
-          <div data-desc>${item.description ? `<div class="pm-rich">${rich(item.description)}</div>` : `<p class="muted">No description yet.${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Add one</button>' : ''}</p>`}</div>
+          <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description)}</div>` : `<p class="muted">No description yet.${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Add one</button>' : ''}</p>`}</div>
           ${item.acceptance || mayEdit ? `<h3>Done means</h3><div data-row="acceptance">${mayEdit
-            ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich">${rich(item.acceptance)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
-            : `<div class="pm-rich">${rich(item.acceptance)}</div>`}</div>` : ''}</section>
+            ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
+            : `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>`}</div>` : ''}</section>
 
         <section class="card"><h2>Checklist ${x.checklist.length ? `<span class="muted">${checkDone}/${x.checklist.length}</span>` : ''}</h2>
           <ul class="pm-checklist">${x.checklist.map((c) => `<li><label class="pm-check"><input type="checkbox" data-check="${esc(c.id)}" ${c.done ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> <span>${esc(c.text)}</span></label>
@@ -274,7 +274,7 @@ export async function renderItem(el, { config, params, rerender }) {
         <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
-          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-mentions required></textarea>
+          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions required></textarea>
             <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
@@ -329,8 +329,8 @@ export async function renderItem(el, { config, params, rerender }) {
   el.querySelector('[data-rename-title]')?.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), renameTitle(e.currentTarget)));
   const editDescription = () => {
     const box = el.querySelector('[data-desc]');
-    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-mentions>${esc(item.description || '')}</textarea>
-      <div class="hint">**bold**, - lists, [text](https://link) work here; type @ to mention someone. Ctrl+Enter saves, Esc cancels.</div>
+    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-rich data-mentions>${esc(item.description || '')}</textarea>
+      <div class="hint">Type @ to mention someone. Ctrl+Enter saves, Esc cancels.</div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel-desc>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>`;
     const form = box.querySelector('form');
     const area = form.querySelector('textarea');

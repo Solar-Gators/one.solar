@@ -81,7 +81,7 @@ export async function renderEvent(el, ctx) {
         <div><dt>${shift ? 'On it' : 'Invited'}</dt><dd>${shift ? `${invitees.length} ${invitees.length === 1 ? 'person' : 'people'}` : esc(inviteWords(b, e))}</dd></div>
         ${e.late_after_min !== null && e.late_after_min !== undefined ? `<div><dt>Late after</dt><dd>${e.late_after_min} min</dd></div>` : ''}
       </dl>
-      ${e.notes ? `<div class="ev-notes">${renderRichText(e.notes)}</div>` : ''}
+      ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes)}</div>` : ''}
       ${myBlock}
     </section>
     <div data-event-files></div>

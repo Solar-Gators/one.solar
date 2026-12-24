@@ -119,41 +119,8 @@ export const introText = (page, fallbackHtml) => {
   return custom ? esc(custom) : fallbackHtml;
 };
 
-/**
- * Simple, safe formatting for text written in Admin (Help page, messages).
- * Everything is escaped first; then only: "# Heading", "## Subheading",
- * "- bullet", **bold**, [text](https://…) links, and blank-line paragraphs.
- */
-export function renderRichText(text) {
-  const inline = (s) =>
-    esc(s)
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-  const out = [];
-  let list = null;
-  let para = [];
-  const flush = () => {
-    if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`);
-    para = [];
-    if (list) out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join('')}</ul>`);
-    list = null;
-  };
-  for (const raw of String(text || '').split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) flush();
-    else if (line.startsWith('## ')) (flush(), out.push(`<h3>${inline(line.slice(3))}</h3>`));
-    else if (line.startsWith('# ')) (flush(), out.push(`<h2>${inline(line.slice(2))}</h2>`));
-    else if (/^[-*] /.test(line)) {
-      if (para.length) flush();
-      (list ??= []).push(line.slice(2));
-    } else {
-      if (list) flush();
-      para.push(line);
-    }
-  }
-  flush();
-  return out.join('');
-}
+/** Formatted text (bold, lists, links…): one way to write and show it in every app, shared/rich-text.js. */
+export { formatText as renderRichText, plainText } from '../../shared/rich-text.js';
 
 /** Color for a dropdown answer (Admin → Orders → Statuses & colors), or '' for none. */
 export const optionColor = (fieldKey, value) => {

@@ -114,4 +114,11 @@ await test('deleting the record deletes its comments; nobody writes the table di
   await assert.rejects(as(mel, () => db.query(`insert into os_comments (kind, ref_id, body) values ('request', $1, 'x')`, [request])), /permission denied/);
 });
 
+await test('notices and emails quote the words, without the formatting marks (100)', async () => {
+  const plain = async (s) => (await db.query(`select os_plain_text($1) t`, [s])).rows[0].t;
+  assert.equal(await plain('## Plan\n**Ask Dean** in *August*, see [the form](https://a.co/x)\n- 2 * 3 * 4'), 'Plan\nAsk Dean in August, see the form\n- 2 * 3 * 4');
+  assert.equal(await plain('**a** and **b**: 5*3*2'), 'a and b: 5*3*2');
+  assert.equal(await plain(null), '');
+});
+
 console.log(`\n${passed} passed`);

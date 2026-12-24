@@ -18,7 +18,8 @@ test('@ in a comment narrows as you type and keeps the cursor; search finds the 
   await teammate(page, 'bella@ufl.edu', 'Bella Ruiz');
   await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-971', 'Busbars', 'Approved', ${SEASON}, 'Moe Mentions')`);
   await open(page, '/orders/#/requests/SG27-971', '.os-record-activity textarea');
-  const box = page.locator('.os-record-activity textarea');
+  const box = page.locator('.os-record-activity .rt-area');
+  const kept = page.locator('.os-record-activity textarea');   // what's saved (shared/rich-text.js)
   await box.click();
   await page.keyboard.type('Thanks @be', { delay: 40 });
   const list = page.locator('.os-mentions .pm-pick-opt');
@@ -28,11 +29,11 @@ test('@ in a comment narrows as you type and keeps the cursor; search finds the 
   await page.keyboard.type('n o', { delay: 40 });
   await expect(list).toHaveCount(1);
   await page.keyboard.press('Enter');
-  await expect(box).toHaveValue('Thanks @Ben Ortiz ');
+  await expect(kept).toHaveValue('Thanks @Ben Ortiz');   // (the space after the name is in the box: see below)
   await page.keyboard.type('for x@y.com and @bel');
   await page.keyboard.press('Escape');               // not a mention after all: the text stays as typed
   await expect(list).toHaveCount(0);
-  await expect(box).toHaveValue('Thanks @Ben Ortiz for x@y.com and @bel');
+  await expect(kept).toHaveValue('Thanks @Ben Ortiz for x@y.com and @bel');
 
   await page.keyboard.press('Control+k');
   await page.locator('.os-pal input').fill('ortiz');

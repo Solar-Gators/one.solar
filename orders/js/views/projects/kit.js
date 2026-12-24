@@ -6,7 +6,7 @@
  */
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
-import { esc, errorBox, fmtDate, renderRichText } from '../../ui.js';
+import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
 import { PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
@@ -297,7 +297,7 @@ export function fieldInput(key, ctx, { required = false } = {}) {
     const v = item.custom?.[f.key] ?? (item.id ? undefined : f.default_value) ?? '';
     const hint = esc(f.description || '');
     switch (f.type) {
-      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-mentions ${req}>${esc(v)}</textarea>`, hint, true);
+      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${req}>${esc(v)}</textarea>`, hint, true);
       case 'integer': return wrap(`<input id="${id}" name="${name}" type="number" step="1" ${f.validation?.min !== undefined ? `min="${esc(f.validation.min)}"` : ''} ${f.validation?.max !== undefined ? `max="${esc(f.validation.max)}"` : ''} value="${esc(v)}" ${req}>`, hint);
       case 'decimal': case 'currency': case 'duration': return wrap(`<input id="${id}" name="${name}" type="number" step="any" value="${esc(v)}" ${req}>`, hint || (f.type === 'duration' ? 'Hours' : ''));
       case 'date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(v)}" ${req}>`, hint);
@@ -314,8 +314,8 @@ export function fieldInput(key, ctx, { required = false } = {}) {
     }
   }
   switch (key) {
-    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-mentions ${req}>${esc(item.description || '')}</textarea>`, '**bold**, - lists, [text](https://link) and @Name work here.', true);
-    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-mentions ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
+    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${req}>${esc(item.description || '')}</textarea>`, 'Type @ to mention someone.', true);
+    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
     case 'priority': return wrap(`<select id="${id}" name="${name}">${PRIORITIES.map(([k, l]) => opt(k, l, (item.priority || 'medium') === k)).join('')}</select>`);
     case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required }), 'The one person accountable.');
     case 'collaborators': return wrap(peopleField(name, id, b, ctx.collaborators || [], { multi: true }));
@@ -555,7 +555,7 @@ export async function runMove(b, cfg, item, tr) {
     body: `${tr.description ? `<p class="muted">${esc(tr.description)}</p>` : ''}
       <div class="form-grid">${needs.keys.map((k) => fieldInput(k, { b, cfg, item, parents, collaborators: [] }, { required: needs.required.has(k) })).join('')}</div>
       <div class="field"><label for="pm-move-comment">Comment${needs.comment ? ' <span class="pm-req">*</span>' : ' (optional)'}</label>
-        <textarea id="pm-move-comment" name="comment" rows="3" data-mentions ${needs.comment ? 'required' : ''}></textarea></div>`,
+        <textarea id="pm-move-comment" name="comment" rows="3" data-rich data-mentions ${needs.comment ? 'required' : ''}></textarea></div>`,
     onOpen: bindOrgPickers,
     onSubmit: (form) => send({ fields: readFields(form, cfg), comment: form.elements.comment.value.trim() }),
   });
@@ -818,7 +818,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     if (v === undefined || v === null || v === '') return '<span class="muted">—</span>';
     if (['user', 'multiuser'].includes(f?.type)) return esc([].concat(v).map((id) => personName(b, id)).join(', '));
     if (choiceChips(f, v)) return choiceChips(f, v);
-    return f?.type === 'url' ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Open</a>` : esc(Array.isArray(v) ? v.join(', ') : v === true ? 'Yes' : v);
+    return f?.type === 'url' ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Open</a>` : esc(Array.isArray(v) ? v.join(', ') : v === true ? 'Yes' : ['longtext', 'richtext'].includes(f?.type) ? plainText(v) : v);
   };
   const cols = columns.map((k) => (COLS[k] ? [k, ...COLS[k]] : k.startsWith('cf.') ? [k, k.slice(3).replace(/_/g, ' '), custom(k)] : null)).filter(Boolean);
   return `<div class="table-wrap"><table class="table pm-table"><thead><tr>${select ? '<th class="pm-sel-cell"><input type="checkbox" data-select-all aria-label="Select all"></th>' : ''}${cols

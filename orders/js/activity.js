@@ -8,7 +8,7 @@
  */
 import { supabase } from './supabase.js';
 import { auth } from './auth.js';
-import { esc, fmtDate, fmtDateTime, initials } from './ui.js';
+import { esc, fmtDate, fmtDateTime, initials, renderRichText } from './ui.js';
 import { bindMentions } from './mentions.js';
 
 function unwrap({ data, error }) {
@@ -50,7 +50,7 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
       <div class="os-comment-box${c.deleted_at ? ' is-deleted' : ''}">
         <div class="os-comment-head"><strong>${esc(name)}</strong> <span class="muted small">· ${esc(fmtDateTime(c.created_at))}</span>
           ${mayDelete ? `<button type="button" class="link-btn os-comment-del" data-del-comment="${esc(c.id)}" aria-label="Delete this comment">Delete</button>` : ''}</div>
-        <div class="os-comment-body">${c.deleted_at ? '<span class="muted">This comment was deleted.</span>' : esc(c.body)}</div>
+        <div class="os-comment-body rt-text">${c.deleted_at ? '<span class="muted">This comment was deleted.</span>' : renderRichText(c.body)}</div>
       </div>
     </li>`;
   };
@@ -61,7 +61,7 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
     ${canComment && comments ? `<form class="os-comment-form" data-comment-form>
       <span class="os-avatar os-comment-face is-me" aria-hidden="true">${esc(initials(meName))}</span>
       <div class="os-comment-write">
-        <textarea rows="2" placeholder="Leave a comment… use @ to mention someone" aria-label="Comment" required maxlength="5000"></textarea>
+        <textarea rows="2" placeholder="Leave a comment… use @ to mention someone" aria-label="Comment" data-rich required maxlength="5000"></textarea>
         <div class="os-comment-actions"><span class="muted small">Ctrl + Enter to send</span><button type="submit" class="btn btn-sm btn-primary">Comment</button></div>
         <div class="os-comment-error" role="alert"></div>
       </div>

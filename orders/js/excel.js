@@ -7,7 +7,7 @@
  * The built-in "Full export" is one row per item with every column, and it
  * follows the form automatically: renaming or adding a field changes it too.
  */
-import { STATUS, statusLabel } from './ui.js';
+import { STATUS, statusLabel, plainText } from './ui.js';
 import { requestFields, itemFields, shown, answerable, getValue, MONEY_FIELDS, shippingPerRequest } from './formFields.js';
 
 const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
@@ -66,7 +66,7 @@ export function exportCatalog(config) {
     type: typeFor(field),
     group: source === 'item' ? 'Item fields' : 'Request fields',
     perItem: source === 'item',
-    get: (r, item) => getValue(source === 'item' ? item : r, field),
+    get: (r, item) => { const v = getValue(source === 'item' ? item : r, field); return field.type === 'textarea' && v ? plainText(v) : v; },
   });
   return [
     ...answerable(shown(requestFields(config))).map((f) => fromField(f, 'request')),

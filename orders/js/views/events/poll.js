@@ -5,7 +5,7 @@
  * A shift poll (a schedule asking "which of these shifts can you do?") shows a list of shifts instead of a grid.
  */
 import { auth } from '../../auth.js';
-import { esc, setFlash, errorBox, takeFlash, fmtDateTime } from '../../ui.js';
+import { esc, setFlash, errorBox, takeFlash, fmtDateTime, renderRichText } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput, whenText } from '../../events/core.js';
 import {
@@ -285,7 +285,7 @@ export async function renderPoll(el, ctx) {
   el.innerHTML = `${takeFlash()}${header(esc(p.title), `${tone(stateTone, state)} <span>${esc(range)} · ${esc(minuteLabel(p.day_start))} – ${esc(minuteLabel(p.day_end))} Eastern · ${esc(lengthWords(p.length_min))}${p.deadline ? ` · answer by ${esc(fmtDateTime(p.deadline))}` : ''} · asked by ${esc(personName(b, p.host_id))}</span>`, actions)}
     ${decided ? `<div class="alert alert-success" role="status"><strong>Decided:</strong> <a href="${eventHref(decided.id)}">${esc(decided.title)}</a>, ${esc(whenText(decided))}.</div>` : ''}
     ${runs && p.invite?.link && open ? linkBox('poll', id) : ''}
-    ${p.notes ? `<section class="card"><p>${esc(p.notes)}</p></section>` : ''}
+    ${p.notes ? `<section class="card rt-text">${renderRichText(p.notes)}</section>` : ''}
     ${other ? `<p class="hint ev-tz-note">These times are Eastern (the team's time). You're in ${esc(other.replace(/_/g, ' '))}: the times below are not your local times.</p>` : ''}
     <div class="ev-poll-switch pm-seg" role="group" aria-label="Show"><button type="button" class="is-on" data-show="mine" aria-pressed="true">Mine</button><button type="button" data-show="all" aria-pressed="false">Everyone</button></div>
     <div class="ev-poll-grids" data-showing="mine">

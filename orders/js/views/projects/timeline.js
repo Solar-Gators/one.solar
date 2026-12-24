@@ -1052,7 +1052,7 @@ export async function renderTimeline(el, scope) {
       ${mayEdit ? `<input class="pm-g-panel-title" data-panel-title type="text" maxlength="200" value="${esc(i.title)}" aria-label="Title" title="Click to rename; Enter saves">` : `<h3 class="pm-g-panel-title">${esc(i.title)}</h3>`}
       ${row('Status', ie(b, cfg, i, 'status'))}${row('Kind', ie(b, cfg, i, 'type'))}${row('Dates', dates)}
       ${row('Owner', ie(b, cfg, i, 'owner', 'name'))}${row('Priority', ie(b, cfg, i, 'priority'))}${row('Progress', ie(b, cfg, i, 'progress'))}
-      <label class="field">Notes<textarea data-panel-notes rows="5" placeholder="Loading…" ${mayEdit ? '' : 'disabled'}></textarea><span class="hint">Saved when you click away.</span></label>
+      <label class="field">Notes<textarea data-panel-notes data-rich rows="5" placeholder="Loading…" ${mayEdit ? '' : 'disabled'}></textarea><span class="hint">Saved when you click away.</span></label>
       <div class="form-actions"><a class="btn btn-sm btn-ghost" href="${itemHref(i.key)}">Open full item</a></div></aside>`;
     const panel = slot.querySelector('.pm-g-panel');
     bindInline(slot, { b, itemOf: (id) => byId.get(id), cfgOf: scope.cfgOf, after: () => again() });

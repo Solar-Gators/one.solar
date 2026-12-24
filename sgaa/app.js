@@ -9,6 +9,7 @@
  * server swaps for the fake one, so links from the other apps stay on the same fake database.
  */
 import { signInUrl, appUrl } from '../shared/onesolar.js';
+import { startRichText } from '../shared/rich-text.js';
 import { renderAccount } from '../shared/account-menu.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import { fitTopbarNav } from '../shared/nav-more.js';
@@ -21,6 +22,7 @@ import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitE
 const FAKE = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('fake');
 const sb = (await import(FAKE ? '../tools/fake-supabase.js' : '../orders/js/supabase.js')).supabase;
 startVersionCheck(sb);
+startRichText();
 startErrorReporter(sb, 'sgaa');
 mountAppSwitcher();
 fitTopbarNav(document.querySelector('#sgaa-nav'), { media: 'all' });   // tabs that don't fit go into "More ▾"
@@ -844,8 +846,7 @@ function needForm(n, subsystems = [], fromProjects = '') {
       <div class="field span-2"><label for="n-summary">One-line summary</label><input id="n-summary" name="summary" maxlength="300" value="${esc(v.summary)}" placeholder="Shown on the card"></div>
       <div class="field"><label for="n-cost">Rough cost ($)</label><input id="n-cost" name="cost" inputmode="decimal" value="${esc(v.cost_estimate ?? '')}" placeholder="Optional"></div>
       <div class="field"><label for="n-qty">How much</label><input id="n-qty" name="quantity" maxlength="80" value="${esc(v.quantity)}" placeholder="About 400 cells"></div>
-      <div class="field span-2"><label for="n-body">Details</label><textarea id="n-body" name="body" rows="8" maxlength="10000" placeholder="What it's for, specs, part numbers, what kind of help works best">${esc(v.body)}</textarea>
-        <div class="hint">Formatting: blank line = new paragraph, "- " for bullets, **bold**, *italic*, [link](https://…).</div></div>
+      <div class="field span-2"><label for="n-body">Details</label><textarea id="n-body" data-rich name="body" rows="8" maxlength="10000" placeholder="What it's for, specs, part numbers, what kind of help works best">${esc(v.body)}</textarea></div>
       <div class="field span-2">
         <label>Photo</label>
         <div class="photo-pick" data-photo-pick>
@@ -893,8 +894,7 @@ function updateForm(u, imgs) {
   <form class="card stack" data-form="update" data-id="${u?.id || ''}">
     <h2>${u ? 'Edit update' : 'New update'}</h2>
     <div class="field"><label for="u-title">Title <span class="req">*</span></label><input id="u-title" name="title" maxlength="140" required value="${esc(v.title)}"></div>
-    <div class="field"><label for="u-body">Text</label><textarea id="u-body" name="body" rows="8" maxlength="10000">${esc(v.body)}</textarea>
-      <div class="hint">Formatting: blank line = new paragraph, "- " for bullets, **bold**, *italic*, [link](https://…).</div></div>
+    <div class="field"><label for="u-body">Text</label><textarea id="u-body" data-rich name="body" rows="8" maxlength="10000">${esc(v.body)}</textarea></div>
     <div class="field"><label>Photos (up to 12)</label>
       <div class="photo-list" data-photo-list>${imgs.map((i) => photoItem(i.path, i.caption)).join('')}</div>
       <label class="btn btn-sm">Add photos<input type="file" accept="image/*" multiple data-upload="updates" hidden></label></div>
@@ -942,7 +942,7 @@ function eventForm(e, going) {
       <div class="field"><label class="check"><input type="checkbox" name="rsvpOpen" ${v.rsvp_open ? 'checked' : ''}> Taking RSVPs</label>
         <label class="check"><input type="checkbox" name="published" ${v.published ? 'checked' : ''}> Public</label>
         ${e ? `<label class="check"><input type="checkbox" name="cancelled" ${v.cancelled ? 'checked' : ''}> Cancelled</label>` : ''}</div>
-      <div class="field span-4"><label for="e-body">Details</label><textarea id="e-body" name="body" rows="5" maxlength="5000">${esc(v.body)}</textarea></div>
+      <div class="field span-4"><label for="e-body">Details</label><textarea id="e-body" data-rich name="body" rows="5" maxlength="5000">${esc(v.body)}</textarea></div>
     </div>
     <div class="alert alert-error form-error" hidden></div>
     <div class="form-actions">${e ? `<button type="button" class="btn btn-danger" data-act="delete-event" data-id="${e.id}">Delete</button>` : ''}<button class="btn btn-primary" type="submit">Save</button></div>
@@ -994,8 +994,7 @@ async function managePages() {
     <h2>The hub's words</h2>
     <div class="field"><label for="p-title">Title</label><input id="p-title" name="title" maxlength="80" value="${esc(s.title)}"></div>
     <div class="field"><label for="p-intro">Introduction (the start page)</label><textarea id="p-intro" name="intro" rows="3" maxlength="1000">${esc(s.intro)}</textarea></div>
-    <div class="field"><label for="p-help">How to help</label><textarea id="p-help" name="howToHelp" rows="12" maxlength="10000">${esc(s.howToHelp)}</textarea>
-      <div class="hint">Formatting: blank line = new paragraph, "## " for a heading, "- " for bullets, **bold**, *italic*, [link](https://…).</div></div>
+    <div class="field"><label for="p-help">How to help</label><textarea id="p-help" data-rich name="howToHelp" rows="12" maxlength="10000">${esc(s.howToHelp)}</textarea></div>
     <div class="form-grid">
       <div class="field span-2"><label for="p-give">Giving link</label><input id="p-give" name="giveUrl" maxlength="300" value="${esc(s.giveUrl)}" placeholder="https://… (the UF Foundation page for Solar Gators)">
         <div class="hint">Leave empty to hide the giving button.</div></div>

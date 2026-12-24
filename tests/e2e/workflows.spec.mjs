@@ -129,7 +129,7 @@ test.describe('workflows', () => {
 
     await page.fill('#comment', 'Emailed their outreach team.');
     await page.locator('#comment-form').getByRole('button', { name: 'Add note' }).click();
-    await expect(page.locator('#app')).toContainText('Emailed their outreach team.');
+    await expect(page.locator('.sponsor-timeline')).toContainText('Emailed their outreach team.');   // saved, not just in the box
 
     await open(page, '/sponsors/', '#new-card');
     await expect(page.locator('#app')).toContainText('Flow Test Energy');

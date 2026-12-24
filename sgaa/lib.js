@@ -1,55 +1,14 @@
 /**
  * SGAA: small helpers with no page or database in them (tested in tests/sgaaLib.test.mjs).
  */
+import { formatText as richText } from '../shared/rich-text.js';
 
 /** Text made safe to put in HTML. */
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Inline formatting on text that's already escaped: **bold**, *italic*, [a link](https://…). */
-function inline(s) {
-  return s
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, (_, text, href) =>
-      `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`);
-}
-
-/**
- * The little formatting editors can use in needs, updates and the "how to help" page: paragraphs (blank
- * line), "- " bullet lists, "## " headings, **bold**, *italic* and https links. Everything else is plain
- * text: the input is escaped first, so no HTML gets through.
- */
-export function formatText(src) {
-  const lines = esc(src).replace(/\r\n?/g, '\n').split('\n');
-  const out = [];
-  let para = [];
-  let list = [];
-  const flush = () => {
-    if (para.length) out.push(`<p>${inline(para.join('<br>'))}</p>`);
-    if (list.length) out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join('')}</ul>`);
-    para = [];
-    list = [];
-  };
-  for (const raw of lines) {
-    const line = raw.trimEnd();
-    const bullet = line.match(/^\s*[-•]\s+(.*)$/);
-    const heading = line.match(/^##\s+(.*)$/);
-    if (!line.trim()) flush();
-    else if (heading) {
-      flush();
-      out.push(`<h3>${inline(heading[1])}</h3>`);
-    } else if (bullet) {
-      if (para.length) flush();
-      list.push(bullet[1]);
-    } else {
-      if (list.length) flush();
-      para.push(line);
-    }
-  }
-  flush();
-  return out.join('');
-}
+/** Formatted text in needs, updates, events and the "how to help" page, the same as in every app, with https links only. */
+export const formatText = (src) => richText(src, { httpsOnly: true });
 
 /** "$4,800" (no cents unless there are some); '' when unknown. */
 export function money(n) {

@@ -2,7 +2,7 @@
  * Projects → Inbox: what happened on items I own, collaborate on or watch, and what I've been asked to do.
  * Also where I choose which kinds of notice I get (here, and by email when an Admin has turned email on).
  */
-import { esc, fmtDateTime } from '../../ui.js';
+import { esc, fmtDateTime, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { needsDatabase, loadBase, header, itemHref, attempt, refreshUnread } from './kit.js';
 
@@ -27,7 +27,7 @@ export async function renderInbox(el, { config, rerender }) {
     unread.length ? '<button type="button" class="btn" id="read-all">Mark all as read</button>' : '')}
     ${list.length ? `<ul class="pm-inbox">${list.map((n) => `<li class="${n.read_at ? '' : 'is-unread'}"><span class="pm-inbox-icon" aria-hidden="true">${ICON[n.kind] || '•'}</span>
       <div><a href="${keyOf.get(n.item_id) ? itemHref(keyOf.get(n.item_id)) : '#/projects'}" data-open="${n.id}"><strong>${esc(n.title)}</strong></a>
-        ${n.body ? `<div class="muted">${esc(n.body)}</div>` : ''}<div class="muted small">${esc(keyOf.get(n.item_id) || '')} · ${esc(fmtDateTime(n.created_at))}</div></div></li>`).join('')}</ul>`
+        ${n.body ? `<div class="muted">${esc(plainText(n.body))}</div>` : ''}<div class="muted small">${esc(keyOf.get(n.item_id) || '')} · ${esc(fmtDateTime(n.created_at))}</div></div></li>`).join('')}</ul>`
       : '<div class="empty"><p><strong>No notices yet.</strong></p><p>Notices show up here when something is assigned to you, when you\'re mentioned, and when items you\'re on change.</p></div>'}
     <details class="card" id="prefs"><summary><h2 style="display:inline;font-size:16px">What I get notified about</h2></summary>
       <form id="prefs-form"><div class="table-wrap"><table class="table pm-table"><thead><tr><th>When…</th><th>In this inbox</th><th>By email / Teams</th></tr></thead><tbody>${KINDS.map(([k, label, emailDefault]) => `<tr>

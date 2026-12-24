@@ -41,7 +41,7 @@ old name still opens it).
 **Finished and accepted are two things.** An item is finished when its status is in the *Done* category. Someone
 whose role may approve can then **review and accept** it; reopening it clears both.
 
-**Descriptions and comments** use a small safe formatting: `**bold**`, `- lists`, `# headings`,
+**Descriptions and comments** have a small toolbar (bold, italic, heading, lists, link). They're kept as plain text with marks: `**bold**`, `- lists`, `# headings`,
 `[text](https://link)`. Everything typed is escaped first; nothing typed is ever run.
 
 ### Working fast (the same everywhere)

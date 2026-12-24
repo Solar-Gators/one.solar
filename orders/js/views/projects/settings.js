@@ -50,7 +50,7 @@ async function details(el, { b, project, cfg, rerender }) {
   el.innerHTML = `<form class="card" data-details><h2>Details</h2>
       <div class="form-grid"><div class="field span-3"><label for="pd-name">Name</label><input id="pd-name" name="name" type="text" maxlength="120" required value="${esc(project.name)}"></div>
         <div class="field"><label>Key</label><output class="pm-formula">${esc(project.key)}</output><div class="hint">Can't change: it's in every item's name.</div></div>
-        <div class="field span-4"><label for="pd-desc">About this space</label><textarea id="pd-desc" name="description" rows="3">${esc(project.description)}</textarea></div>
+        <div class="field span-4"><label for="pd-desc">About this space</label><textarea id="pd-desc" data-rich name="description" rows="3">${esc(project.description)}</textarea></div>
 
         <div class="field span-2"><label for="pd-lead">Project manager</label>${peopleField('lead', 'pd-lead', b, project.lead_id, { blank: 'Nobody' })}</div>
         <div class="field span-2"><label for="pd-div">Owning CE division</label><select id="pd-div" name="division" data-division${locked}>${opt('', '—', !project.division_id)}${b.divisions.filter((d) => !d.archived_at || d.id === project.division_id).map((d) => opt(d.id, d.name, d.id === project.division_id)).join('')}</select></div>
@@ -204,8 +204,8 @@ async function types(el, { b, project, cfg, reload }) {
         <fieldset class="pm-section"><legend>New items of this type start with</legend><div class="form-grid">
           <div class="field"><label for="ty-prio">Priority</label><select id="ty-prio" name="priority">${PRIORITIES.map(([k, l]) => opt(k, l, (ty?.defaults?.priority || 'medium') === k)).join('')}</select></div>
           <div class="field"><label for="ty-est">Estimate (hours)</label><input id="ty-est" name="estimate" type="number" min="0" step="any" value="${esc(ty?.defaults?.estimate_hours ?? '')}"></div>
-          <div class="field span-4"><label for="ty-body">Description (a starting outline)</label><textarea id="ty-body" name="body" rows="2">${esc(ty?.defaults?.description || '')}</textarea></div>
-          <div class="field span-4"><label for="ty-acc">What "done" means</label><textarea id="ty-acc" name="acceptance" rows="2">${esc(ty?.defaults?.acceptance || '')}</textarea></div></div></fieldset>
+          <div class="field span-4"><label for="ty-body">Description (a starting outline)</label><textarea id="ty-body" data-rich name="body" rows="2">${esc(ty?.defaults?.description || '')}</textarea></div>
+          <div class="field span-4"><label for="ty-acc">What "done" means</label><textarea id="ty-acc" data-rich name="acceptance" rows="2">${esc(ty?.defaults?.acceptance || '')}</textarea></div></div></fieldset>
         <label class="pm-check"><input type="checkbox" name="milestone" ${ty?.is_milestone ? 'checked' : ''}> A milestone (a date, not a stretch of work)</label>
         ${ty ? `<label class="pm-check"><input type="checkbox" name="archived" ${ty.archived_at ? 'checked' : ''}> ${ty.kind_id ? 'Hidden in this space (existing items stay; no new ones here)' : 'Archived (existing items stay; no new ones)'}</label>` : ''}
         <div data-mapping></div>`,

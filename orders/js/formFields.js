@@ -8,7 +8,7 @@
  * are stored in the `data` object of the request / item. The database
  * validates the same rules (supabase/migrations/002_form_fields.sql).
  */
-import { esc, fmtMoney, fmtPrice, fmtDate, optionChip, priorityTag } from './ui.js';
+import { esc, fmtMoney, fmtPrice, fmtDate, optionChip, priorityTag, plainText } from './ui.js';
 
 export const FIELD_TYPES = [
   { key: 'text', label: 'Short text' },
@@ -188,7 +188,7 @@ export function renderInput(field, value, config, attrs = '') {
   const ph = field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : '';
   switch (field.type) {
     case 'textarea':
-      return `<textarea rows="3" ${attrs}${ph}>${v}</textarea>`;
+      return `<textarea rows="3" data-rich ${attrs}${ph}>${v}</textarea>`;
     case 'select':
     case 'yesno': {
       // Priority always has a value (the default), so it gets no blank choice.
@@ -225,6 +225,7 @@ export function displayValue(field, value, config = null) {
   if (field.type === 'date') return fmtDate(value);
   if (field.key === 'priority') return priorityTag(value); // has its own colors
   if (field.type === 'select' || field.type === 'yesno') return optionChip(field.key, value);
+  if (field.type === 'textarea') return esc(plainText(value));   // in a table cell; the request page formats it (longFields)
   if (field.type === 'url' || /^https?:\/\//i.test(value)) {
     return /^https?:\/\//i.test(value)
       ? `<a href="${esc(value)}" target="_blank" rel="noopener noreferrer">${field.key === 'product_link' ? 'Link' : esc(value)} ↗</a>`

@@ -93,7 +93,7 @@ export async function renderEventForm(el, ctx) {
         <div class="field span-2"><label for="ev-loc">Where</label><input id="ev-loc" name="location" maxlength="200" value="${esc(e.location || '')}" placeholder="e.g. NEB 100"></div>
         <div class="field span-2"><label for="ev-start">Starts</label><input id="ev-start" name="starts" type="datetime-local" required value="${esc(toLocalInput(e.starts_at))}"></div>
         <div class="field span-2"><label for="ev-end">Ends <span class="muted">(optional)</span></label><input id="ev-end" name="ends" type="datetime-local" value="${esc(toLocalInput(e.ends_at))}"></div>
-        <div class="field span-4"><label for="ev-notes">Notes <span class="muted">(what to bring, the agenda…)</span></label><textarea id="ev-notes" name="notes" rows="3" maxlength="5000">${esc(e.notes || '')}</textarea></div>
+        <div class="field span-4"><label for="ev-notes">Notes <span class="muted">(what to bring, the agenda…)</span></label><textarea id="ev-notes" data-rich name="notes" rows="3" maxlength="5000">${esc(e.notes || '')}</textarea></div>
       </div></fieldset>
 
       <fieldset><legend>Who's invited</legend>
