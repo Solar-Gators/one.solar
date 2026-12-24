@@ -89,6 +89,7 @@ export const pm = {
   /** Everything shown on an item's page. */
   async itemExtras(id) {
     const by = (t, order = 'id', asc = true) => supabase.from(t).select('*').eq('item_id', id).order(order, { ascending: asc });
+    const hidden = call('pm_hidden_refs', { p_item: id }).catch(() => []);   // 099: linked records this person can't open: [{ id, kind }]
     const [people, checklist, comments, events, depsIn, depsOut, approvals, links, refs, children] = await Promise.all([
       by('pm_people', 'user_id'), by('pm_checklist', 'sort'), by('pm_comments', 'created_at'), by('pm_events', 'id', false).limit(200),
       supabase.from('pm_deps').select('*').eq('to_item', id).order('created_at'), supabase.from('pm_deps').select('*').eq('from_item', id).order('created_at'),
@@ -96,7 +97,7 @@ export const pm = {
       supabase.from('pm_items').select('id, key, title, status_id, category, owner_id, type_id, due_date').eq('parent_id', id).is('archived_at', null).order('rank'),
     ].map(async (q) => unwrap(await q)));
     const resources = links.length ? unwrap(await supabase.from('pm_resources').select('*').in('id', links.map((l) => l.resource_id))) : [];
-    return { people, checklist, comments, events, depsIn, depsOut, approvals, links, resources, refs, children };
+    return { people, checklist, comments, events, depsIn, depsOut, approvals, links, resources, refs, hiddenRefs: (await hidden) || [], children };
   },
   /** Dependencies with either end in these projects. */
   async deps(projectIds) {

@@ -26,10 +26,12 @@ Projects item page ──► os_link_search / os_link_describe / pm_add_ref   (t
                        os_link_row (id, code, title, status, tone, detail, path)
 ```
 
-- `pm_refs` holds the link: `kind` (a foreign key to `os_link_types.key`), `ref_id`, a `label` kept for history (so a
-  link still reads sensibly if the record is deleted or hidden), and a `note`.
+- `pm_refs` holds the link: `kind` (a foreign key to `os_link_types.key`), `ref_id`, a `label` (the name when it was
+  linked) and a `note`. Only people who can open the record read the row (`os_ref_visible`, 099).
 - The page shows each link through `os_link_describe`, so the status is always the record's status now, read with
-  the person's own access. A record they can't see shows its stored label without a link.
+  the person's own access. For a record they can't open, or that was deleted,
+  the page only says "Private record" (`pm_hidden_refs` returns the kind and nothing else). History names links by
+  number (`pmx_ref_name`), never by title.
 - The other side, "which project items link to this record?", is `linkedProjectItems(kind, id)` in
   [`orders/js/related.js`](../orders/js/related.js). It returns only items in projects the person can see.
 
@@ -68,7 +70,7 @@ You need one migration and no Projects code. Use the stand-in "widgets" app in
    - `label` is the chip on a link, `noun` appears in messages ("That widget doesn't exist."), and `add_label` is
      the button text.
    - `can_fn` is optional: a no-argument function returning boolean. If it returns false, search and linking show
-     `deny_message`, and existing links show only their stored label.
+     `deny_message`, and existing links read "Private record".
    - `sort` sets the button order. `active = false` hides the kind without losing its links.
 
 The item page's "+ Link a widget" button, the search dialog and the live status chip then all work.

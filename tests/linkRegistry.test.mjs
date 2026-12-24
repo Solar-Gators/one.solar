@@ -125,7 +125,7 @@ await test('the apps\' own link functions can\'t be called from the website, onl
 await test('pm_add_ref still links Orders and Inventory as before, and an unregistered kind can\'t be stored', async () => {
   const ref = await by(member, 'pm_add_ref', task.id, 'order', req, 'Waiting on delivery');
   assert.equal(ref.label, 'SG27-101 · Nickel 100%_strip');
-  assert.equal((await one(`select summary from pm_events where item_id = $1 order by id desc limit 1`, [task.id])).summary, 'Linked the order SG27-101 · Nickel 100%_strip');
+  assert.equal((await one(`select summary from pm_events where item_id = $1 order by id desc limit 1`, [task.id])).summary, 'Linked the order SG27-101', 'history has the number, not the title (099)');
   await rejects(by(member, 'pm_add_ref', task.id, 'nope', req, ''), /Unknown kind of link/);
   await rejects(db.query(`insert into pm_refs (item_id, project_id, kind, ref_id) values ($1, $2, 'nope', $3)`, [task.id, project.id, req]), /foreign key/);
 });
@@ -151,7 +151,7 @@ await test('a new app joins by registering two functions: no Projects change, an
     assert.deepEqual((await by(member, 'os_link_search', 'widget', 'jig')).map((x) => x.code), ['W-7']);
     const ref = await by(member, 'pm_add_ref', task.id, 'widget', w, '');
     assert.equal(ref.label, 'W-7 · Cell holder jig');
-    assert.equal((await one(`select summary from pm_events where item_id = $1 order by id desc limit 1`, [task.id])).summary, 'Linked the widget W-7 · Cell holder jig');
+    assert.equal((await one(`select summary from pm_events where item_id = $1 order by id desc limit 1`, [task.id])).summary, 'Linked the widget');
     const [d] = await by(member, 'os_link_describe', 'widget', [w]);
     assert.deepEqual([d.status, d.tone, d.path], ['ready', 'green', `widgets/#/${w}`]);
   } finally {

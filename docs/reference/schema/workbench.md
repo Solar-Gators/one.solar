@@ -48,7 +48,7 @@ Read: `((from_project = ANY (( SELECT pm_visible() AS pm_visible)::uuid[])) OR (
 ### pm_events
 id bigint pk, project_id uuid! → pm_projects, item_id uuid → pm_items, actor_id uuid → profiles, actor_name text!, kind text!, summary text!, data jsonb!, created_at timestamptz!
 
-Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
+Read: `((project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[])) AND ((kind <> 'link'::text) OR (data ? 'ref'::text) OR (actor_id = ( SELECT auth.uid() AS ui…`
 Triggers: pmx_permanent
 
 ### pm_fields
@@ -121,7 +121,7 @@ Triggers: pmx_project_kinds
 ### pm_refs
 id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, kind text! → os_link_types, ref_id uuid!, label text!, note text!, created_by uuid → profiles, created_at timestamptz!, qty numeric
 
-Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
+Read: `((project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[])) AND os_ref_visible(kind, ref_id))`
 
 ### pm_resource_links
 id uuid pk, resource_id uuid! → pm_resources, project_id uuid! → pm_projects, item_id uuid → pm_items, subsystem_id uuid → org_subsystems, added_by uuid → profiles, added_at timestamptz!
@@ -189,10 +189,10 @@ id uuid pk, project_id uuid! → pm_projects, name text!, description text!, ver
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 
-## Functions the website calls (63)
+## Functions the website calls (64)
 
 - `pm_accept(id uuid, accepted bool)` → jsonb · 051:2781 · needs `Space role: approve`
-- `pm_add_ref(item uuid, kind text, ref uuid, note text)` → jsonb · 069:273 · needs `Space role: view` / `Space role: edit`
+- `pm_add_ref(item uuid, kind text, ref uuid, note text)` → jsonb · 099:301 · needs `Space role: view` / `Space role: edit`
 - `pm_add_resource(p jsonb)` → jsonb · 051:2936 · needs `Space role: view` / `Space role: create`
 - `pm_apply_config(project uuid, p jsonb)` → jsonb · 098:322 · needs `Space role: configure` / `Space role: workflows` / `Space role: members` / `Space role: automations` / `Space role: from_project`
 - `pm_archive_item(id uuid, archived bool)` → void · 091:95 · needs `Space role: archive`
@@ -211,15 +211,16 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_delete_view(id uuid)` → void · 051:3572 · needs `projects.manage` / `Space role: boards`
 - `pm_edit_comment(id uuid, body text)` → void · 051:2826 · needs `Space role: comment` / `Space role: delete`
 - `pm_export_config(project uuid, items bool)` → jsonb · 051:1117 · needs `Space role: view`
+- `pm_hidden_refs(item uuid)` → jsonb · 099:280
 - `pm_kind_usage()` → jsonb · 063:241
 - `pm_link(p jsonb)` → jsonb · 051:2886 · needs `Space role: view` / `Space role: plan`
 - `pm_mark_read(ids bigint[])` → void · 051:3591
 - `pm_may_delete_in(project uuid)` → bool · 083:24
 - `pm_move_item(id uuid, p jsonb)` → jsonb · 051:2556 · needs `Space role: edit` / `Space role: create`
 - `pm_my_caps()` → jsonb · 051:3613
-- `pm_order_warnings(project uuid)` → jsonb · 061:128
+- `pm_order_warnings(project uuid)` → jsonb · 099:204
 - `pm_project_spend(project uuid)` → jsonb · 060:27
-- `pm_remove_ref(id uuid)` → void · 051:3033 · needs `Space role: edit`
+- `pm_remove_ref(id uuid)` → void · 099:334 · needs `Space role: edit`
 - `pm_remove_resource_link(id uuid)` → void · 051:2988 · needs `Space role: create`
 - `pm_reschedule(project uuid, changes jsonb, note text, scenario uuid)` → jsonb · 051:3461 · needs `Space role: plan`
 - `pm_rollup()` → jsonb · 051:3624
@@ -245,8 +246,8 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_save_workflow(project uuid, id uuid, p jsonb)` → jsonb · 051:1751 · needs `Space role: workflows`
 - `pm_search(p jsonb)` → jsonb · 051:889
 - `pm_set_member(project uuid, user uuid, role uuid)` → void · 098:267 · needs `Space role: members`
-- `pm_set_ref_qty(ref uuid, qty numeric)` → void · 061:75 · needs `Space role: view` / `Space role: edit`
-- `pm_subsystem_spend(project uuid)` → jsonb · 097:270
+- `pm_set_ref_qty(ref uuid, qty numeric)` → void · 099:351 · needs `Space role: view` / `Space role: edit`
+- `pm_subsystem_spend(project uuid)` → jsonb · 099:626
 - `pm_test_automation(project uuid, p jsonb)` → jsonb · 051:3283 · needs `Space role: automations`
 - `pm_transition(id uuid, transition uuid, p jsonb)` → jsonb · 051:2680 · needs `projects.manage` / `Space role: transition`
 - `pm_unlink(id uuid)` → void · 051:2917 · needs `Space role: plan`
@@ -255,7 +256,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_watch(item uuid, on bool)` → void · 051:2870 · needs `Space role: view`
 - `pmx_linked_request_total(request uuid, project uuid)` → numeric · 060:15
 
-## Helpers, only used inside the database (55)
+## Helpers, only used inside the database (56)
 
 - `pm_may_edit_kinds()` → bool · 063:153 · needs `projects.kinds` / `projects.manage`
 - `pmx_all_caps()` → text[] · 098:18
@@ -291,8 +292,9 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_notify(users uuid[], kind text, item uuid, title text, body text)` → void · 051:938
 - `pmx_num(p text)` → numeric · 051:710
 - `pmx_open()` → void · 051:596
-- `pmx_order_alerts()` → int · 061:156
+- `pmx_order_alerts()` → int · 099:222
 - `pmx_patch(p jsonb)` → jsonb · 074:43 · the car is one of the parts of an item a person can set
+- `pmx_ref_name(kind text, label text)` → text · 099:290
 - `pmx_required(project uuid, type uuid, kind text, transition uuid)` → text[] · 051:2083
 - `pmx_role_caps_in(role jsonb)` → text[] · 098:29
 - `pmx_role_gives(caps text[])` → text[] · 098:34

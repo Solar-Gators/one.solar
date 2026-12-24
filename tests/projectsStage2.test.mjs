@@ -172,7 +172,7 @@ await test('related items: link two items once, not to itself, and only items th
   const b = await newItem('BMS harness');
   const ref = await by(member, 'pm_add_ref', a.id, 'item', b.id, 'Same connector');
   assert.equal(ref.label, `${b.key} · BMS harness`);
-  assert.equal((await one(`select summary from pm_events where item_id = $1 order by id desc limit 1`, [a.id])).summary, `Linked the related item ${b.key} · BMS harness`);
+  assert.equal((await one(`select summary from pm_events where item_id = $1 order by id desc limit 1`, [a.id])).summary, `Linked the related item ${b.key}`);
   await rejects(by(member, 'pm_add_ref', a.id, 'item', a.id, ''), /can't be related to itself/);
   await rejects(by(member, 'pm_add_ref', b.id, 'item', a.id, ''), /already related/);
   const [d] = await by(member, 'os_link_describe', 'item', [b.id]);

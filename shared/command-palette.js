@@ -50,6 +50,8 @@ const RECORD = {
   project: { label: 'Project', icon: '🗂️', href: (id) => appUrl(`projects/#/projects/p/${encodeURIComponent(id)}`) },
   item: { label: 'Work item', icon: '✅', href: (id) => appUrl(`projects/#/projects/item/${encodeURIComponent(id)}`) },
   event: { label: 'Event', icon: '📅', href: (id) => appUrl(`events/#/events/e/${encodeURIComponent(id)}`) },
+  schedule: { label: 'Shifts', icon: '📅', href: (id) => appUrl(`events/#/events/s/${encodeURIComponent(id)}`) },
+  poll: { label: 'Poll', icon: '🗳️', href: (id) => appUrl(`events/#/events/poll/${encodeURIComponent(id)}`) },
 };
 const STATUS_WORD = { todo: 'To do', doing: 'In progress', done: 'Done' };
 

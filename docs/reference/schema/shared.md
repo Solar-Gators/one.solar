@@ -60,11 +60,11 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (24)
+## Functions the website calls (25)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
 - `my_inbox()` → jsonb · 082:114 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_inbox_075()` → jsonb · 075:2023 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox_075()` → jsonb · 099:382 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_today()` → jsonb · 078:20
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_delete_comment(id uuid)` → void · 082:88
@@ -72,8 +72,9 @@ Read: only through functions
 - `os_link_search(kind text, q text)` → jsonb · 068:122
 - `os_mentions_seen(kind text, id uuid)` → void · 082:104
 - `os_recently_deleted()` → jsonb · 083:210
+- `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_watch(kind text, id uuid, user uuid, on bool)` → void · 081:57
-- `os_watch_info(kind text, id uuid)` → jsonb · 081:17 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
+- `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
 - `restore_deleted_record(id bigint)` → jsonb · 096:263 · needs `Space role: delete`

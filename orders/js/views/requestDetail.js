@@ -848,7 +848,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
 
   // ---- The requester: withdraw a submitted request, or delete a draft ----
   el.querySelector('#withdraw-request')?.addEventListener('click', (e) => {
-    if (!confirm(`Withdraw ${r.request_number}? It goes back to a draft that only you can see and edit.`)) return;
+    if (!confirm(`Withdraw ${r.request_number}? It goes back to a draft. Only you can edit it, and besides you only the people who approve and place orders can see it.`)) return;
     run(e.target.closest('section'), () => api.withdrawRequest(r.id), `${r.request_number} withdrawn. It's a draft again.`);
   });
   el.querySelector('#delete-request')?.addEventListener('click', async (e) => {
