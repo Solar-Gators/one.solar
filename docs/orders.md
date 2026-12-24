@@ -305,6 +305,8 @@ Starting a season also:
 - **Requests, Export & Archive:** the new season shows by default, and last season's requests are in the Archive with their full history.
 - **Welcome:** everyone sees their subsystem, who leads it, and their open work once on Today.
 
+**In the middle of the year:** My account → **Hand over a role** gives a role you have to someone else right away (109). You don't keep it, and Admin → Users → Role changes shows it. Someone who leads two subsystems keeps the other one.
+
 **Who may change people** is the same as on Admin → Users. Changes the person starting may not make (Treasurer and Chief Engineer are handed over by an Admin, or by whoever has them now) are listed on step 5 for someone who may, with **Finish these now**.
 
 **Undo:** step 5 has **Undo** until the first new request is submitted, or a purchase or funding source is added to the new season. It puts back numbers, budgets, moved, cancelled and deleted requests, dates, archived items, owners and roles. Anything someone changed since stays as they left it, and drafts begun since get an old-season number.

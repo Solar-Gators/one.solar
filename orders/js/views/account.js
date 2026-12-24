@@ -5,6 +5,7 @@ import { auth } from '../auth.js';
 import { esc, errorBox, setFlash, takeFlash } from '../ui.js';
 import { accountOrgSection } from './peopleOrg.js';
 import { pm } from '../projects/api.js';
+import { openPicker } from './projects/pick.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
@@ -76,6 +77,38 @@ export function myEvents(config) {
   ].filter(Boolean);
 }
 
+/** 109: the roles I have, each with "Hand over…": it moves right away. Hidden for people with no role to give. */
+async function rolesCard(el, rerender) {
+  const card = el.querySelector('#roles-card');
+  const mine = await api.myPositions().catch((err) => ({ err }));
+  if (!mine?.err && !mine?.positions.length) return;
+  card.hidden = false;
+  if (mine.err) return void (card.innerHTML = `<h2>Hand over a role</h2>${errorBox(mine.err)}`);
+  const leads = mine.positions.filter((p) => p.sub).length;
+  card.innerHTML = `<h2>Hand over a role</h2>
+    <p class="muted small">Pick your successor and the role moves to them right away. You don't keep it. Everything else about your account stays the same.</p>
+    ${mine.positions.map((p, i) => { const next = mine.people.find((x) => x.id === p.to)?.name; return `<div class="ns-row"><strong>${esc(p.label)}</strong><span class="muted small">${next ? `Goes to ${esc(next)} when the season changes` : ''}</span>
+      <div><button type="button" class="btn btn-sm" data-give="${i}" aria-haspopup="listbox" aria-label="Hand over ${esc(p.label)}">Hand over…</button></div></div>`; }).join('')}
+    <div id="roles-errors"></div>`;
+  card.querySelectorAll('[data-give]').forEach((b) => b.addEventListener('click', async () => {
+    const p = mine.positions[b.dataset.give];
+    const to = await openPicker(b, { label: `Who becomes ${p.label}?`, value: '', search: true, placeholder: 'Type a name', width: 260, options: mine.people.map((x) => ({ value: x.id, label: x.name })) });
+    if (!to) return;
+    const name = mine.people.find((x) => x.id === to).name;
+    if (!confirm(`Make ${name} ${p.label} now?\n\nYou stop being ${p.label} right away${p.sub && leads > 1 ? ", and you're taken out of that subsystem. You keep the others" : ''}. Only ${name} or an Admin can give it back.`)) return;
+    b.disabled = true;
+    try {
+      await api.handOverRoleNow(p.role, p.sub, to);
+      await auth.refresh();
+      setFlash(`${name} is now ${p.label}. Let them know.`);
+      await rerender();
+    } catch (err) {
+      card.querySelector('#roles-errors').innerHTML = errorBox(err);
+      b.disabled = false;
+    }
+  }));
+}
+
 export async function renderAccount(el, { config, rerender }) {
   const user = auth.user;
   const notify = config.notifications || {};
@@ -103,6 +136,7 @@ export async function renderAccount(el, { config, rerender }) {
           <button type="submit" class="btn btn-primary">Save profile</button>
         </form>
       </section>
+      <section class="card" id="roles-card" hidden></section>
       <section class="card" id="org-card"></section>
       <section class="card" id="email">
         <h2>Email address</h2>
@@ -142,6 +176,7 @@ export async function renderAccount(el, { config, rerender }) {
       </section>
     </div>`;
 
+  if (Number(config.schemaVersion) >= 109) rolesCard(el, rerender);   // fills in after loading
   accountOrgSection(el, config);   // 056: your division & subsystems (fills in after loading)
   el.querySelector('#email-form').addEventListener('submit', async (e) => {
     e.preventDefault();

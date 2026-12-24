@@ -143,12 +143,12 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `set_request_watch(request uuid, user uuid, on bool)` → void · 099:113 · needs `request.review` / `request.order`
 - `start_new_season(season text)` → text · 106:39 · needs `seasons.manage` · Start a new season, e.g. '2027-2028'. Returns the new ID prefix (e.g. 'SG27').
 - `start_planned_season(season text)` → jsonb · 107:354
-- `undo_new_season()` → text · 107:463 · needs `seasons.manage`
+- `undo_new_season()` → text · 109:166 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 033:121 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 096:177 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (36)
+## Helpers, only used inside the database (37)
 
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, OUT o_data jsonb, OUT o_errors text[])` → record · 002:137 · Validates and cleans the answers to custom (non built-in) fields.
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
@@ -184,6 +184,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `season_planned()` → text · 107:53
 - `season_put_back_request(id bigint)` → void · 107:449
 - `step_label(key text)` → text · 049:29
+- `undo_new_season_107()` → text · 107:463 · needs `seasons.manage`
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
 
