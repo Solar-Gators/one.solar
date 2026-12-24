@@ -407,7 +407,7 @@ test.describe('projects', () => {
     const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
     const make = async (title, start, due) => {
       await tap(page, '[data-new-item]');
-      await dialog(page).locator('#pm-new-type').selectOption({ label: '☑ Design Review' });
+      await dialog(page).locator('#pm-new-type').selectOption({ label: '■ Design Review' });
       await dialog(page).locator('#pm-new-title').fill(title);
       await dialog(page).locator('[name="f:due_date"]').fill(due);
       await save(page, 'Create');
