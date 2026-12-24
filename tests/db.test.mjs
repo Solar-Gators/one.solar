@@ -198,7 +198,8 @@ await test('member submits a complete multi-item request', async () => {
 const idOf = async (num) => (await db.query(`select id from requests where request_number = $1`, [num])).rows[0].id;
 
 await test('another user cannot edit your draft', async () => {
-  await as(other, async () => rejects(rpc('save_request', [await idOf(draftNumber), { title: 'hijack' }, [], 'draft']), /Only the person/));
+  const id = await idOf(draftNumber);   // 099: another member can't even read a draft
+  await as(other, async () => rejects(rpc('save_request', [id, { title: 'hijack' }, [], 'draft']), /Only the person/));
 });
 
 await test('submitted requests cannot be edited', async () => {
@@ -296,10 +297,10 @@ await test('new request numbers use the configured prefix', async () => {
 
 await test('the website cannot change the schema version', async () => {
   const general = (await db.query(`select value from app_settings where key = 'general'`)).rows[0].value;
-  await as(ce, () => rpc('update_settings', ['general', { ...general, schemaVersion: 99 }]));
+  await as(ce, () => rpc('update_settings', ['general', { ...general, schemaVersion: 9999 }]));
   const after = (await db.query(`select value from app_settings where key = 'general'`)).rows[0].value;
   assert.equal(after.schemaVersion, general.schemaVersion);
-  assert.notEqual(after.schemaVersion, 99);
+  assert.notEqual(after.schemaVersion, 9999);
 });
 
 console.log('Form fields');

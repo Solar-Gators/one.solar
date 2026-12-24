@@ -244,14 +244,15 @@ export async function renderItem(el, { config, params, rerender }) {
           <p class="pm-related-foot">${x.depsIn.length || x.depsOut.length ? '' : '<span class="muted small">No dependencies.</span> '}${may('plan') && !item.archived_at ? '<button type="button" class="btn btn-sm btn-ghost" data-add-dep>+ Dependency</button>' : ''}</p></section>
 
         <section class="card pm-links"><h2>Links &amp; files ${infoTip('Linked records show as they are now in their own app; linking never changes them. Saying how many of a part this needs reserves them in Inventory until this is done. Documents are links to Teams or SharePoint. Files are uploaded here (10 MB each); whoever can edit the item adds and removes them.')}</h2>
-          ${x.refs.length || relatedFrom.length ? `<ul class="pm-mini">${x.refs.map((r) => {
+          ${x.refs.length || relatedFrom.length || x.hiddenRefs.length ? `<ul class="pm-mini">${x.refs.map((r) => {
             const d = live.get(r.kind)?.get(r.ref_id);   // null when it's gone or this person can't see it
             const now = r.kind === 'inventory' ? partLine(r, stock.find((q) => q.id === r.ref_id))   // 061: stock and reservations
               : liveChip(d);
             const name = d?.path ? `<a href="${esc(appUrl(d.path))}">${esc(r.label)}</a>` : esc(r.label);
             return `<li><span class="chip">${kindLabel(r.kind)}</span> ${name} ${now} ${r.note ? `<span class="muted small">${esc(r.note)}</span>` : ''}
               ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-unref="${esc(r.id)}" aria-label="Remove this link">✕</button>` : ''}</li>`;
-          }).join('')}${relatedFrom.map((o) => {   // 069: related from the other item (removed there)
+          }).join('')}${x.hiddenRefs.map((r) => `<li><span class="chip">${kindLabel(r.kind)}</span> <span class="muted">Private record</span> <span class="muted small">you can't open it, or it was deleted</span>
+              ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-unref="${esc(r.id)}" aria-label="Remove this link">✕</button>` : ''}</li>`).join('')}${relatedFrom.map((o) => {   // 069: related from the other item (removed there)
             const d = fromLive.get(o.id);
             return `<li><span class="chip">${kindLabel('item')}</span> <a href="${itemHref(o.key)}">${esc(o.key)} · ${esc(o.title)}</a> ${liveChip(d)}</li>`;
           }).join('')}</ul>` : ''}
@@ -289,7 +290,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const filesBox = el.querySelector('[data-files]');
   // C1: files sit in "Links & files"; the card says "nothing yet" only when there are no links, documents or files
   const linksEmpty = () => {
-    const none = !x.refs.length && !relatedFrom.length && !otherDocs.length && !filesBox.querySelector('.attach-list li, .attach-form');
+    const none = !x.refs.length && !x.hiddenRefs.length && !relatedFrom.length && !otherDocs.length && !filesBox.querySelector('.attach-list li, .attach-form');
     const msg = el.querySelector('[data-links-empty]');
     if (msg) msg.hidden = !none;
   };

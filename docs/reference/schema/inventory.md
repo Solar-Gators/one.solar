@@ -109,7 +109,7 @@ Read: `inv_can_view()`
 - `inventory_finish_order(request uuid)` → text · 096:49 · needs `inventory.receive` / `inventory.manage`
 - `inventory_import(op uuid, p jsonb)` → jsonb · 050:2290 · needs `inventory.manage`
 - `inventory_link_order_line(line uuid, item uuid, units_per numeric)` → void · 050:1754 · needs `inventory.receive` / `inventory.manage`
-- `inventory_order_lines(request uuid, open_only bool)` → jsonb · 050:1905 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage`
+- `inventory_order_lines(request uuid, open_only bool)` → jsonb · 099:139 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage`
 - `inventory_overview()` → jsonb · 050:2485 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage`
 - `inventory_quarantine(op uuid, p jsonb)` → jsonb · 050:1650 · needs `inventory.manage` / `inventory.receive` / `inventory.count`
 - `inventory_receive(op uuid, p jsonb)` → jsonb · 050:1432 · needs `inventory.receive` / `inventory.manage`
