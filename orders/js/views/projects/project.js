@@ -138,7 +138,7 @@ async function summary(el, { b, project, cfg, rerender }) {
       <p><a href="${projectHref(project.key, 'timeline')}">Timeline</a> · <a href="${projectHref(project.key, 'calendar')}">Calendar</a></p>
     </section>
     ${progressCard(tops, bySub)}
-    ${project.description ? `<section class="card"><h2>About</h2><div class="pm-rich">${rich(project.description)}</div></section>` : ''}
+    ${project.description ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description)}</div></section>` : ''}
     <section class="card"><h2>People</h2>
       <p class="muted small">${project.lead_id ? `Project manager: ${esc(personName(b, project.lead_id))}. ` : ''}${project.visibility === 'team'
         ? `Everyone on the team can see this space${project.team_role_id ? ` as ${esc(cfg.roles.find((r) => r.id === project.team_role_id)?.name || 'a viewer')}` : ''}.` : 'Only these people can see this space.'}</p>

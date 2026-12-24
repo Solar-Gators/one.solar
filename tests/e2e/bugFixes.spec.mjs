@@ -18,7 +18,7 @@ test('@ in a comment narrows as you type and keeps the cursor; search finds the 
   await teammate(page, 'bella@ufl.edu', 'Bella Ruiz');
   await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-971', 'Busbars', 'Approved', ${SEASON}, 'Moe Mentions')`);
   await open(page, '/orders/#/requests/SG27-971', '.os-record-activity textarea');
-  const box = page.locator('.os-record-activity textarea');
+  const box = page.locator('.os-record-activity .rt-area');
   await box.click();
   await page.keyboard.type('Thanks @be', { delay: 40 });
   const list = page.locator('.os-mentions .pm-pick-opt');

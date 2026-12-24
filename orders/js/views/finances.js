@@ -1129,9 +1129,9 @@ function drawFunding(box, s) {
 function drawNotes(box, s) {
   const { canEdit, seasonInfo, season, showError } = s;
   box.innerHTML = canEdit
-    ? `<textarea id="fin-notes" rows="14" placeholder="Plans and reminders for this season, e.g. $13,970 minimum for competition; could get $5,400 from ECE…">${esc(seasonInfo.notes || '')}</textarea>
+    ? `<textarea id="fin-notes" data-rich rows="14" placeholder="Plans and reminders for this season, e.g. $13,970 minimum for competition; could get $5,400 from ECE…">${esc(seasonInfo.notes || '')}</textarea>
        <p class="muted small" id="notes-status">Saves when you click away.</p>`
-    : `<section class="card rich">${seasonInfo.notes ? renderRichText(seasonInfo.notes) : '<p class="muted">No notes yet.</p>'}</section>`;
+    : `<section class="card rich rt-text">${seasonInfo.notes ? renderRichText(seasonInfo.notes) : '<p class="muted">No notes yet.</p>'}</section>`;
   box.querySelector('#fin-notes')?.addEventListener('change', async (e) => {
     try {
       await api.saveFinanceSeason(season, { notes: e.target.value });

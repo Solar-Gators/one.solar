@@ -18,7 +18,7 @@
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, askText, introText, about, moreMenu } from '../ui.js';
+import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, askText, introText, about, moreMenu } from '../ui.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { renderAttachments } from '../attachments.js';
 import { readItemFile } from '../itemImport.js';
@@ -996,15 +996,15 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
           <section class="card">
             <h2>About this sponsor</h2>
             ${editable
-              ? `<textarea name="description" rows="7" aria-label="About this sponsor" placeholder="Who they are, what they gave or offered, what they asked for in return (logo on the car, social posts, a report…), deadlines and paperwork.">${esc(card.description)}</textarea>`
-              : `<div class="rich">${card.description ? renderRichText(card.description) : '<p class="muted">Nothing written yet.</p>'}</div>`}
+              ? `<textarea name="description" data-rich rows="7" aria-label="About this sponsor" placeholder="Who they are, what they gave or offered, what they asked for in return (logo on the car, social posts, a report…), deadlines and paperwork.">${esc(card.description)}</textarea>`
+              : `<div class="rich rt-text">${card.description ? renderRichText(card.description) : '<p class="muted">Nothing written yet.</p>'}</div>`}
           </section>
           <section class="card playbook">
             <h2>Tips for next time</h2>
             <p class="muted small">For future teams: how we found them, who to ask, when to ask, what worked and what didn't.</p>
             ${editable
-              ? `<textarea name="playbook" rows="6" aria-label="Tips for next time" placeholder="e.g. Ask in August, before their budget closes. Jane in Community Relations decides. They liked the team photo with their logo.">${esc(card.playbook)}</textarea>`
-              : `<div class="rich">${card.playbook ? renderRichText(card.playbook) : '<p class="muted">Nothing written yet.</p>'}</div>`}
+              ? `<textarea name="playbook" data-rich rows="6" aria-label="Tips for next time" placeholder="e.g. Ask in August, before their budget closes. Jane in Community Relations decides. They liked the team photo with their logo.">${esc(card.playbook)}</textarea>`
+              : `<div class="rich rt-text">${card.playbook ? renderRichText(card.playbook) : '<p class="muted">Nothing written yet.</p>'}</div>`}
           </section>
           ${editable ? `<div class="form-actions sticky-actions">
             <span class="muted small" id="card-dirty" hidden>Unsaved changes</span>
@@ -1016,7 +1016,7 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
         <section class="card">
           <h2>Notes &amp; history</h2>
           <form id="comment-form" class="comment-form" novalidate>
-            <textarea id="comment" rows="2" placeholder="Add a note: a call, an email, what they said…" aria-label="Add a note"></textarea>
+            <textarea id="comment" data-rich rows="2" placeholder="Add a note: a call, an email, what they said…" aria-label="Add a note"></textarea>
             <button type="submit" class="btn btn-sm">Add note</button>
           </form>
           <ol class="timeline sponsor-timeline">${card.activity
@@ -1033,7 +1033,7 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
               }[a.kind];
               return `<li class="tl-${esc(a.kind)}">
                 <div><strong>${esc(a.actor_name || 'Someone')}</strong> ${what}</div>
-                ${a.kind === 'comment' ? `<blockquote>${esc(a.body)}</blockquote>` : ''}
+                ${a.kind === 'comment' ? `<blockquote class="rt-text">${renderRichText(a.body)}</blockquote>` : ''}
                 <div class="muted small">${fmtDateTime(a.created_at)}</div>
               </li>`;
             })
@@ -1051,7 +1051,7 @@ export async function renderSponsorCard(el, { config, params, rerender }) {
                   <a href="#/sponsors/${esc(c.id)}">${esc(whenOf(c))}</a>
                   <span class="muted small">${[stageLabel(c.stage), c.amount !== null && c.amount !== undefined ? fmtMoney(c.amount) : '', c.kind?.replace(/ \(.*/, '')].filter(Boolean).map(esc).join(' · ')}</span>
                   ${c.name.trim().toLowerCase() !== card.name.trim().toLowerCase() ? `<div class="muted small">as "${esc(c.name)}"</div>` : ''}
-                  ${c.playbook ? `<div class="small history-tip">💡 ${esc(c.playbook.length > 160 ? `${c.playbook.slice(0, 160)}…` : c.playbook)}</div>` : ''}
+                  ${c.playbook ? `<div class="small history-tip">💡 ${esc(plainText(c.playbook).length > 160 ? `${plainText(c.playbook).slice(0, 160)}…` : plainText(c.playbook))}</div>` : ''}
                   ${editable ? `<button type="button" class="link-btn small" data-unlink="${esc(c.id)}">Not the same sponsor</button>` : ''}
                 </li>`)
                 .join('')}</ul>`

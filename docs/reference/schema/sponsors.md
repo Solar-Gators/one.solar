@@ -24,7 +24,7 @@ Triggers: require_member_write
 
 ## Functions the website calls (14)
 
-- `add_sponsor_comment(id uuid, body text)` → void · 015:361 · needs `sponsors.edit` / `sponsors.view`
+- `add_sponsor_comment(id uuid, body text)` → void · 100:78 · needs `sponsors.edit` / `sponsors.view`
 - `ask_sponsors_again(ids uuid[], season text, car text)` → int · 027:175 · needs `sponsors.edit`
 - `claim_sponsor_card(id uuid, on bool)` → void · 027:228 · needs `sponsors.edit` / `sponsors.view`
 - `delete_sponsor_card(id uuid)` → void · 047:69 · needs `sponsors.edit`

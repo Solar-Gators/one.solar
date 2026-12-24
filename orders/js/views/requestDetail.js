@@ -13,7 +13,7 @@ import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons, personChip } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets, NEAR } from '../workflow.js';
@@ -267,7 +267,7 @@ function wordingEditor(r, config) {
     const max = f.maxLength ? ` maxlength="${Number(f.maxLength)}"` : '';
     return `<div class="field"><label for="w-${esc(f.key)}">${esc(f.label)}</label>${
       f.type === 'textarea'
-        ? `<textarea id="w-${esc(f.key)}" data-wkey="${esc(f.key)}" rows="3"${max}>${v}</textarea>`
+        ? `<textarea id="w-${esc(f.key)}" data-wkey="${esc(f.key)}" data-rich rows="3"${max}>${v}</textarea>`
         : `<input id="w-${esc(f.key)}" data-wkey="${esc(f.key)}" type="text" value="${v}"${max}>`
     }</div>`;
   };
@@ -311,7 +311,7 @@ function longFields(r, config) {
     if (f.type === 'section') return `<div class="os-record-section-title"><h3>${esc(f.label)}</h3>${f.help ? `<p class="muted small">${esc(f.help)}</p>` : ''}</div>`;
     const value = getValue(r, f);
     const leadOnly = layout.leadOnly.has(`request:${f.key}`) ? ' <span class="field-tag" title="Only Chief Engineers and Treasurers see this">Leads</span>' : '';
-    return `<section class="os-record-text"><h2 class="os-label">${esc(f.label)}${leadOnly}</h2><div class="prewrap"><span class="copy-wrap">${value ? displayValue(f, value) : '<span class="muted">—</span>'}${value ? copyFor(f, value) : ''}</span></div></section>`;
+    return `<section class="os-record-text"><h2 class="os-label">${esc(f.label)}${leadOnly}</h2><div class="copy-wrap rt-text">${value ? renderRichText(value) : '<span class="muted">—</span>'}${value ? copyFor(f, value) : ''}</div></section>`;
   }).join('');
 }
 function propsList(r, config) {

@@ -36,15 +36,18 @@ export function bindMentions(root, { people, selector = 'textarea' }) {
   const load = () => Promise.resolve().then(people).then((list) => {
     team = (list || []).filter((p) => p.full_name && p.id !== auth.user?.id);
   }, () => {});
+  const seen = (box) => box.richEditor?.area || box;   // a box with a toolbar (shared/rich-text.js) is typed in there
+  const before = (box) => (box.richEditor ? box.richEditor.before()
+    : document.activeElement === box && box.selectionStart === box.selectionEnd ? box.value.slice(0, box.selectionStart) : null);
   const follow = () => (pop?.box.isConnected ? place() : close());
   const close = () => {
     removeEventListener('scroll', follow, true);
     pop?.el.remove();
-    pop?.box.removeAttribute('aria-activedescendant');
+    if (pop) seen(pop.box).removeAttribute('aria-activedescendant');
     pop = null;
   };
   const place = () => {
-    const r = pop.box.getBoundingClientRect();
+    const r = seen(pop.box).getBoundingClientRect();
     const h = pop.el.offsetHeight;
     const width = Math.min(280, innerWidth - 16);
     pop.el.style.width = `${width}px`;
@@ -55,19 +58,21 @@ export function bindMentions(root, { people, selector = 'textarea' }) {
   const draw = () => {
     pop.el.innerHTML = `<div class="pm-pick-list" role="listbox" aria-label="Mention someone">${pop.list.map((p, n) => `
       <button type="button" role="option" tabindex="-1" id="os-mention-${n}" class="pm-pick-opt${n === pop.sel ? ' is-at' : ''}" data-n="${n}" aria-selected="${n === pop.sel}"><span class="pm-avatar" aria-hidden="true">${esc(initials(p.full_name))}</span> ${esc(p.full_name)}</button>`).join('')}</div>`;
-    pop.box.setAttribute('aria-activedescendant', `os-mention-${pop.sel}`);
+    seen(pop.box).setAttribute('aria-activedescendant', `os-mention-${pop.sel}`);
     place();
   };
   const pick = (n) => {
-    const { box, at, list } = pop;
+    const { box, at, list, q } = pop;
     const name = list[n].full_name;
     close();
+    if (box.richEditor) return box.richEditor.replace(q.length, `${name} `);
     box.focus();
     box.setRangeText(`${name} `, at, box.selectionStart, 'end');
     box.dispatchEvent(new Event('input', { bubbles: true }));   // anything that grows the box with its text
   };
   const look = (box) => {
-    const m = document.activeElement === box && box.selectionStart === box.selectionEnd ? mentionAt(box.value, box.selectionStart) : null;
+    const text = before(box);
+    const m = text === null ? null : mentionAt(text, text.length);
     if (!m) return void ((shut = -1), close());
     if (!team || m.at === shut) return;
     const list = mentionMatches(team, m.q);
@@ -86,7 +91,7 @@ export function bindMentions(root, { people, selector = 'textarea' }) {
       pop = { el, box };
       addEventListener('scroll', follow, true);   // only while the list is open
     }
-    Object.assign(pop, { at: m.at, list, sel: 0 });
+    Object.assign(pop, { at: m.at, q: m.q, list, sel: 0 });
     draw();
   };
 
@@ -96,7 +101,8 @@ export function bindMentions(root, { people, selector = 'textarea' }) {
   root.addEventListener('input', async (e) => {
     const box = e.target;
     if (!box.matches?.(selector)) return;
-    if (!team && mentionAt(box.value, box.selectionStart)) await load();   // (still loading: the list opens on what's typed by then)
+    const text = team ? null : before(box);
+    if (text !== null && mentionAt(text, text.length)) await load();   // (still loading: the list opens on what's typed by then)
     look(box);
   });
   root.addEventListener('focusout', (e) => {

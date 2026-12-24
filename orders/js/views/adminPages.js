@@ -396,7 +396,7 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
         <h2>Announcement banner</h2>
         <p class="muted small">Shown at the top of the home screen and every app for signed-in people, e.g. "No orders during finals week".</p>
         <div class="field"><label for="ann-text">Message <span class="muted">(leave empty for no banner)</span></label>
-          <textarea id="ann-text" name="annText" rows="2" maxlength="500">${esc(ann.text || '')}</textarea></div>
+          <textarea id="ann-text" data-rich name="annText" rows="2" maxlength="500">${esc(ann.text || '')}</textarea></div>
         <div class="form-grid">
           <div class="field"><label for="ann-tone">Style</label>
             <select id="ann-tone" name="annTone">${[['info', 'Blue (information)'], ['warning', 'Amber (heads up)'], ['success', 'Green (good news)'], ['error', 'Red (urgent)']]
@@ -410,17 +410,16 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
       <section class="card">
         <h2>Sign-in page message</h2>
         <div class="field"><label for="signin-msg">Shown under the sign-in box <span class="muted">(optional; one sign-in page for every app)</span></label>
-          <textarea id="signin-msg" name="signIn" rows="2" maxlength="500" placeholder="e.g. Use your @ufl.edu email. Questions? Ask the Treasurer.">${esc(a.signInMessage || '')}</textarea></div>
+          <textarea id="signin-msg" data-rich name="signIn" rows="2" maxlength="500" placeholder="e.g. Use your @ufl.edu email. Questions? Ask the Treasurer.">${esc(a.signInMessage || '')}</textarea></div>
       </section>
 
       <section class="card">
         <h2>Help page</h2>
         <p class="muted small">When filled in, <strong>Help</strong> appears for everyone in the account menu of Orders, Finances, Sponsors and Admin.</p>
-        ${about(`<p>A line starting with <code>#</code> is a heading, <code>- </code> starts a bullet, <code>**bold**</code>, and links as <code>[text](https://…)</code>. Leave a blank line between paragraphs.</p>`, 'Formatting')}
         <div class="two-col">
           <div class="field"><label for="help-text">Help text</label>
-            <textarea id="help-text" name="help" rows="14" maxlength="20000">${esc(a.helpText || '')}</textarea></div>
-          <div class="field"><label>Preview</label><div class="help-preview card" id="help-preview"></div></div>
+            <textarea id="help-text" data-rich name="help" rows="14" maxlength="20000">${esc(a.helpText || '')}</textarea></div>
+          <div class="field"><label>Preview</label><div class="help-preview card rt-text" id="help-preview"></div></div>
         </div>
       </section>`}
 

@@ -266,7 +266,7 @@ table.list .none{color:var(--muted);text-align:center;padding:22px}
 .qa .qn{color:var(--orange);margin-right:6px}
 .qa .qh{color:var(--muted);font-size:12.8px;margin-top:2px}
 .qa textarea.fi{margin-top:8px;min-height:96px;resize:vertical;line-height:1.5}
-.qa .ansv{white-space:pre-wrap;margin-top:6px;color:var(--ink-2);font-size:14.5px}
+.qa .ansv{margin-top:6px;color:var(--ink-2);font-size:14.5px}
 .qa .ansv.none{color:var(--muted);font-style:italic}
 
 /* ---------- a CE's questions ---------- */
@@ -445,7 +445,7 @@ table.list.asg-t{min-width:0}
 .trk.sub{margin-left:14px;width:calc(100% - 14px)}
 .notesbox{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:12px;padding:12px 16px;margin-bottom:14px;max-width:1056px}
 .notesbox h4{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
-.notesbox .nb{white-space:pre-wrap;font-size:14px;color:var(--ink-2);margin:2px 0 10px}
+.notesbox .nb{font-size:14px;color:var(--ink-2);margin:2px 0 10px}
 .notesbox .nw{font-size:12.5px;font-weight:700;color:var(--ink)}
 .notesbox textarea{min-height:90px;resize:vertical}
 .edbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:13.5px;max-width:1056px}
@@ -732,6 +732,8 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, signInUrl, registerServiceWork
 registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
+import { startRichText, formatText } from "../shared/rich-text.js";
+startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
 import { startErrorReporter } from "../shared/error-reporter.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame } from "../shared/frame.js";
@@ -2799,12 +2801,12 @@ function notesHTML(e){
     const n = notes.find(x => x.author_id === me.id);
     return `<div class="notesbox"><h4>Your notes for ${esc(personName(e.evaluator_id) || "the evaluator")}</h4>
       <div class="fh" style="margin:0 0 6px">Only ${esc(personName(e.evaluator_id) || "they")} (and you) can read this, never ${esc(e.member_name || "the person evaluated")}. ${e.status === "draft" ? "It saves as you type." : "The eval is finished, so notes are closed."}</div>
-      ${e.status === "draft" ? `<textarea class="fi" id="inNote" maxlength="4000" aria-label="Your notes">${esc(n?.body || "")}</textarea><span class="savest" id="inNoteState"></span>`
-        : `<div class="nb">${esc(n?.body || "You didn't leave notes.")}</div>`}</div>`;
+      ${e.status === "draft" ? `<textarea class="fi" id="inNote" data-rich maxlength="4000" aria-label="Your notes">${esc(n?.body || "")}</textarea><span class="savest" id="inNoteState"></span>`
+        : `<div class="nb rt-text">${formatText(n?.body || "You didn't leave notes.")}</div>`}</div>`;
   }
   if (e.evaluator_id !== me.id) return "";
   return `<div class="notesbox"><h4>Notes from the ${esc(label)}${(e.input_ids || []).length > 1 ? "s" : ""}</h4>
-    ${notes.length ? notes.map(n => `<div class="nw">${esc(n.author_name || personName(n.author_id))} · ${fmtDate(n.updated_at)}</div><div class="nb">${esc(n.body)}</div>`).join("")
+    ${notes.length ? notes.map(n => `<div class="nw">${esc(n.author_name || personName(n.author_id))} · ${fmtDate(n.updated_at)}</div><div class="nb rt-text">${formatText(n.body)}</div>`).join("")
       : `<div class="nb" style="color:var(--muted)">None yet. ${(e.input_ids || []).length ? `They can leave notes here while it's a draft.` : `Add who gives input above.`} Only you see them.</div>`}</div>`;
 }
 
@@ -2863,7 +2865,7 @@ function renderEval(){
   // A form without a comments box still lets the person comment, if the type allows it.
   if (!rubricHasComments(e) && s.comments && v.subject !== "never") {
     if (iCanComment(e)) h += `<div class="notesbox"><h4>Your comments</h4><span class="savest" id="mcState"></span><textarea class="fi" data-mc maxlength="4000" aria-label="Your comments">${esc(e.member_comments || "")}</textarea></div>`;
-    else if (e.member_comments) h += `<div class="notesbox"><h4>${who}'s comments${e.member_commented_at ? ` · ${fmtDate(e.member_commented_at)}` : ""}</h4><div class="nb">${esc(e.member_comments)}</div></div>`;
+    else if (e.member_comments) h += `<div class="notesbox"><h4>${who}'s comments${e.member_commented_at ? ` · ${fmtDate(e.member_commented_at)}` : ""}</h4><div class="nb"><span style="white-space:pre-wrap">${esc(e.member_comments)}</span></div></div>`;
   }
   m.innerHTML = h; afterPages(); showSaveState();
 }
@@ -2928,8 +2930,8 @@ function selfFormHTML(e, live, qs){
   const body = qs.map((q, i) => {
     const a = e.answers?.[q.id] || "";
     return `<div class="q"><div class="qt"><span class="qn">${i + 1}.</span>${esc(q.text)}</div>${q.hint ? `<div class="qh">${esc(q.hint)}</div>` : ""}
-      ${live ? `<textarea class="fi" data-qa="${esc(q.id)}" rows="4" maxlength="4000" aria-label="${esc(q.text)}">${esc(a)}</textarea>`
-             : `<div class="ansv${a.trim() ? "" : " none"}">${a.trim() ? esc(a) : "No answer"}</div>`}</div>`;
+      ${live ? `<textarea class="fi" data-rich data-qa="${esc(q.id)}" rows="4" maxlength="4000" aria-label="${esc(q.text)}">${esc(a)}</textarea>`
+             : `<div class="ansv rt-text${a.trim() ? "" : " none"}">${a.trim() ? formatText(a) : "No answer"}</div>`}</div>`;
   }).join("");
   const bar = inputBarHTML(e, "subject");
   return `<div class="qa">${hdr}${bar ? `<div style="margin-top:12px">${bar}</div>` : ""}${body}</div>`;

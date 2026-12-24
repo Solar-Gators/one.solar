@@ -289,7 +289,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_mentioned(text text)` → uuid[] · 093:18
 - `pmx_missing(item pm_items, keys text[])` → text[] · 051:2095
 - `pmx_need(project uuid, cap text)` → void · 098:105 · 091's, naming "space"
-- `pmx_notify(users uuid[], kind text, item uuid, title text, body text)` → void · 051:938
+- `pmx_notify(users uuid[], kind text, item uuid, title text, body text)` → void · 100:23
 - `pmx_num(p text)` → numeric · 051:710
 - `pmx_open()` → void · 051:596
 - `pmx_order_alerts()` → int · 099:222
