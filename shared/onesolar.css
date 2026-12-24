@@ -578,6 +578,39 @@ dialog::backdrop { background: #0b254566; }
   .list-filter-pop { position: fixed; left: 12px; right: 12px; top: auto; }
 }
 
+/* Filter sheet (shared/filter-sheet.js): on a phone a list's toolbar opens from one Filter button, at the bottom. */
+.fs-row, .fs-back, .fs-head, .fs-done, .sheet-only { display: none; }
+.fs-f { display: contents; }
+.fs-f > span { display: none; }
+@media (max-width: 760px) {
+  .fs-row { display: flex; gap: 8px; margin: 0 0 10px; }
+  .fs-row input[type="search"] { flex: 1; width: 100%; min-width: 0; max-width: none; }
+  .fs-row .fs-open { flex: none; }
+  .fs-row .fs-open.is-on { border-color: var(--blue); color: var(--blue); }
+  .fs-back.is-open { display: block; position: fixed; inset: 0; z-index: 61; background: rgba(0, 0, 0, .4); }
+  .fs-body.fs-body { display: none; }
+  .fs-body.fs-body.is-open {
+    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 10px; position: fixed; z-index: 62; left: 0; right: 0; bottom: 0; max-height: 82vh; overflow-y: auto; margin: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-radius: 14px 14px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .25);
+  }
+  .fs-body.fs-body.is-open > * { flex: none; margin: 0; }
+  .fs-head { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+  .fs-head [hidden], .fs-body :is([data-clear-filters], [data-unfilter="*"]) { display: none; }
+  .fs-done { display: block; min-height: 44px; margin-top: 4px; }
+  .fs-body :is(label.fs-f, .list-filter-pop label, .pm-filter-body label, label.sheet-only) { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--muted); font-weight: 500; }
+  .fs-body .fs-f > span { display: block; }
+  .fs-body select { width: 100%; max-width: none; }
+  /* menus show opened out; the toolbar's own groups stack */
+  .fs-body.fs-body.is-open :is(.pm-views, .pm-filters, .card-actions) { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 10px; margin: 0; flex: none; }
+  .fs-body :is(.pm-filter-pop, .list-filter, .list-display) > summary { display: none; }
+  .fs-body :is(.pm-filter-pop, .list-filter, .list-display, .pm-dots) { display: block; width: 100%; position: static; }
+  .fs-body :is(.pm-filter-body, .list-filter-pop) { position: static; display: grid; gap: 10px; width: auto; min-width: 0; max-width: none; padding: 0; border: 0; box-shadow: none; background: none; }
+  .fs-body .pm-dots > summary { display: flex; justify-content: center; font-size: 0; }
+  .fs-body .pm-dots > summary::after { content: attr(aria-label); font-size: 13px; }
+  .fs-body .pm-dots > .pm-more-pop { position: static; width: auto; max-width: none; margin-top: 6px; box-shadow: none; }
+  .fs-body .list-chips, .fs-body .list-count { display: none; }
+}
+
 /* Peek (orders/js/peek.js): a record opened beside its list. */
 .peek { position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; width: min(620px, 92vw); display: flex; flex-direction: column;
   background: var(--bg); border-left: 1px solid var(--border); box-shadow: -10px 0 32px rgba(0, 0, 0, .14); animation: peek-in .16s ease-out; }

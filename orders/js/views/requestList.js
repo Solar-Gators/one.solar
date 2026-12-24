@@ -5,9 +5,10 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, requestTable, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
+import { esc, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
 import { listColumns, listSort, listFilters, OPEN } from '../listColumns.js';
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
+import { filterSheet } from '../../../shared/filter-sheet.js';
 import { bindPeek } from '../peek.js';
 import { withReceive, bindReceive } from './receiveButtons.js';
 
@@ -111,17 +112,19 @@ export async function renderRequestList(el, { config, rerender }) {
     ${listBar({
       id: 'requests', views, count, group: groupOptions.length ? { options: groupOptions, value: state.group } : null,
       q: state.q, placeholder: 'Search ID, title, person, vendor, item, part #, ticket #…', filters, values: state.values, searchAttr: 'id="q"',
-      extra: seasonList.length > 1 ? `<select id="season" class="list-bar-select" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : '',
+      extra: `${seasonList.length > 1 ? `<select id="season" class="list-bar-select" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}<label class="sheet-only"><span>Sort by</span>${sortSelect(columns, state.sort)}</label>`,
     })}
-    <div id="results"></div>`;
+    <div id="results" class="two-line"></div>`;
 
   let limit = PAGE;
+  let sheet = null;   // phones: the filters open from one button
   const apply = () => {
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
     const rows = all.filter(
       (r) => filters.every((f) => !state.values[f.key] || f.match(r, state.values[f.key], ctx)) && words.every((w) => r._search.includes(w))
     );
     setListCount(el, rows.length, all.length);
+    sheet?.set({ n: filters.filter((f) => state.values[f.key]).length, done: `Show ${rows.length} request${rows.length === 1 ? '' : 's'}` });
     const results = el.querySelector('#results');
     if (!rows.length && state.values.owner === 'mine' && !all.some((r) => r.created_by === auth.user.id) && !words.length) {
       results.innerHTML = `<div class="empty">You haven't made a request ${isCurrent ? 'this season' : 'in this season'} yet.
@@ -167,6 +170,11 @@ export async function renderRequestList(el, { config, rerender }) {
 
   bindReceive(el.querySelector('#results'), rerender);
   bindSorting(el.querySelector('#results'), state.sort, columns, apply);
+  bindSorting(el.querySelector('.list-bar'), state.sort, columns, apply);
+  sheet = filterSheet(el.querySelector('.list-bar'), {
+    key: 'requests',
+    clear: () => el.querySelector('.list-bar [data-unfilter="*"]')?.click(),
+  });
   bindPeek(el.querySelector('#results'), { ctx: { config, rerender } });   // a click opens the request beside the list
   bindRowLinks(el);
   apply();

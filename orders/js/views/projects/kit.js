@@ -4,6 +4,7 @@
  * transition) dialog, the create dialog and the filter bar are the same on every page, and every one of them is
  * built from the project's configuration, never from a list in the code.
  */
+import { whenShown } from '../../../../shared/filter-sheet.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
@@ -566,6 +567,7 @@ export const moveSelect = (cfg, item, label = 'Move to…') => {
  * The filter bar (C3: the same on List, Board, Backlog, Calendar and Timeline). Search and owner stay out; status,
  * kind, priority and "more conditions" are under one Filter button that counts what's set.
  */
+let keepSearch = null;   // where the cursor was in the search box, to put it back after the page redraws
 let keepFilterOpen = false;
 export function filterBar(b, state, { types = [] } = {}) {
   const typeNames = [...new Set(types.filter((t) => !t.archived_at).map((t) => t.name))].sort();
@@ -618,14 +620,25 @@ export function bindFilterBar(root, b, state, onChange, ctx = {}) {
   const bar = root.querySelector('[data-filters]');
   if (!bar) return;
   let timer;
-  bar.addEventListener('input', (e) => {
+  const typed = (e) => {
     const k = e.target.dataset.f;
     if (!k) return;
     state[k] = e.target.value;
     if (e.target.closest('.pm-filter-pop')) keepFilterOpen = true;   // the page redraws; the Filter menu stays open
     clearTimeout(timer);
-    timer = setTimeout(onChange, k === 'q' ? 300 : 0);
-  });
+    timer = setTimeout(() => {
+      keepSearch = document.activeElement === search ? search.selectionStart : null;
+      onChange();
+    }, k === 'q' ? 300 : 0);
+  };
+  const search = bar.querySelector('[data-f="q"]');
+  if (search && keepSearch !== null) {
+    const at = keepSearch;
+    keepSearch = null;
+    whenShown(search, () => document.activeElement === document.body && (search.focus({ preventScroll: true }), search.setSelectionRange(at, at)));
+  }
+  bar.addEventListener('input', (e) => e.target !== search && typed(e));
+  search?.addEventListener('input', typed);   // on itself: on a phone it leaves the bar (shared/filter-sheet.js)
   bar.addEventListener('click', async (e) => {
     if (e.target.closest('[data-clear-filters]')) {
       Object.keys(state).forEach((k) => (state[k] = k === 'more' ? null : ''));
@@ -780,7 +793,7 @@ export const waitingOn = (i) => [i.blocked ? `<span class="pm-wait is-bad" title
 /** Rows of items as a table. columns: keys from COLS. `cfgOf(item)` gives the item's project configuration (or null). */
 export { treeOrder };
 
-export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status', 'owner', 'priority', 'due_date'], select = false, empty = 'Nothing here.', inline = true, foot = '', addUnder = null, tree = null, under = null } = {}) {
+export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status', 'owner', 'priority', 'due_date'], select = false, empty = 'Nothing here.', inline = true, foot = '', addUnder = null, tree = null, under = null, cls = '', due = 'short' } = {}) {
   if (!items.length) return `<div class="empty">${empty}</div>${foot}`;
   const E = (field, look) => (i, c) => (inline ? ie(b, c, i, field, look) : ieInner(b, c, i, field, look));
   const COLS = {
@@ -795,7 +808,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     status: ['Status', E('status')],
     owner: ['Owner', E('owner', 'name')],
     priority: ['Priority', E('priority')],
-    due_date: ['Due', E('due', 'short')],
+    due_date: ['Due', E('due', due)],
     start_date: ['Start', E('start', 'short')],
     project: ['Space', (i) => `<a href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${esc(b.projectById.get(i.project_id)?.name || '')}</a>`],
     subsystem: ['Subsystem', (i) => esc(b.subsystemById.get(i.subsystem_id)?.name || b.divisionById.get(i.division_id)?.name || '—')],
@@ -813,7 +826,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     return f?.type === 'url' ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Open</a>` : esc(Array.isArray(v) ? v.join(', ') : v === true ? 'Yes' : ['longtext', 'richtext'].includes(f?.type) ? plainText(v) : v);
   };
   const cols = columns.map((k) => (COLS[k] ? [k, ...COLS[k]] : k.startsWith('cf.') ? [k, k.slice(3).replace(/_/g, ' '), custom(k)] : null)).filter(Boolean);
-  return `<div class="table-wrap"><table class="table pm-table"><thead><tr>${select ? '<th class="pm-sel-cell"><input type="checkbox" data-select-all aria-label="Select all"></th>' : ''}${cols
+  return `<div class="table-wrap"><table class="table pm-table${cls ? ` ${cls}` : ''}"><thead><tr>${select ? '<th class="pm-sel-cell"><input type="checkbox" data-select-all aria-label="Select all"></th>' : ''}${cols
     .map(([k, label]) => `<th data-col="${esc(k)}">${esc(label)}</th>`).join('')}</tr></thead><tbody>${items.map((i) => {
     const c = cfgOf(i);
     const depth = tree?.depth.get(i.id) || 0;

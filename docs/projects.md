@@ -411,6 +411,9 @@ folders and links, never the files. With it:
 - **Items open over the view.** On List, Board, Backlog, Timeline and Calendar, clicking an item opens it in a
   panel on the right. Esc or × closes it, and ↑ / ↓ move to the previous or next item. While it's open the address
   ends in `?item=KEY`, so you can send that link. Ctrl/⌘-click and phones still open the full page.
+- **List on a phone:** two lines an item: the title, then status, due date and owner. A small line in between shows only when
+  the item is blocked, or has orders or files. **Filter** holds the saved view, person, status, sort and the rest; **Select**
+  shows the tick boxes for changing several at once.
 - **Board cards:** the title first, then the due date, parent and counts, then type + key, priority (only when not
   Medium) and owner. There's no status chip, since the column already shows it. Moves are in the card's ⋯ menu or
   by dragging. Top-level items (epics) aren't cards unless *Columns & cards → Top-level items* is ticked; they show

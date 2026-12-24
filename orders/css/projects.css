@@ -92,6 +92,37 @@
   .pm-mine td:empty { display: none; }
   .is-picking .pm-mine td.pm-sel-cell { display: block; }
 }
+/* A List on a phone: two lines an item. Title; then status, due date and owner. Anything in its way or linked goes between. */
+.pm-pick-on { display: none; }
+@media (max-width: 760px) {
+  .pm-list-count { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .pm-list-count .pm-tip { display: none; }
+  .pm-pick-on { display: inline-block; padding: 6px 0; }
+  .pm-rows thead { display: none; }
+  .pm-rows, .pm-rows tbody { display: block; }
+  .pm-rows tr[data-item]:not([hidden]) { display: flex; flex-wrap: wrap; gap: 5px 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); }
+  .pm-rows tr[data-item]:last-child { border-bottom: 0; }
+  .pm-rows td { display: none; padding: 0; border: 0; height: auto; font-size: 13px; }
+  .pm-rows td:is([data-col="title"], [data-col="status"], [data-col="due_date"], [data-col="project"], [data-col="owner"]) { display: block; }
+  .pm-rows td:is([data-col="status"], [data-col="due_date"], [data-col="owner"]) { white-space: nowrap; }
+  .pm-rows td[data-col="title"] { flex: 1 0 100%; width: 100%; }
+  .pm-rows .pm-tree-row.pm-tree-row td[data-col="title"] { padding-left: calc(var(--depth, 0) * 16px); }
+  .is-picking .pm-rows td.pm-sel-cell { display: block; width: 24px; }
+  .is-picking .pm-rows td[data-col="title"] { flex: 1 1 calc(100% - 40px); width: auto; }
+  .pm-rows .pm-t { align-items: center; gap: 2px 6px; }
+  .pm-rows .pm-t-lead > :not(button) { display: none; }
+  .pm-rows .pm-t-lead:not(:has(button)) { display: none; }
+  .pm-rows .pm-t-main { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .pm-rows .pm-t-main > a { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--text); }
+  .pm-rows .pm-t-under { flex: 1 0 100%; margin-top: 1px; }
+  .pm-rows .pm-add-under { display: none; }
+  .pm-rows td[data-col="due_date"] { order: 2; }
+  .pm-rows td[data-col="due_date"] .muted { font-size: 0; }
+  .pm-rows td[data-col="due_date"] .muted::after { content: 'No date'; font-size: 13px; }
+  .pm-rows td[data-col="project"] { order: 3; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-rows td[data-col="owner"] { order: 4; margin-left: auto; }
+  .pm-rows td[data-col="owner"] :is(.pm-ie, .pm-ie-ro):has(.pm-avatar:not(.is-none)) { font-size: 0; }
+}
 .pm-table tr.is-done td:not(:first-child) a { color: var(--muted); }
 .pm-table progress { width: 70px; }
 .pm-bar-cell { width: 40%; }

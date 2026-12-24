@@ -249,6 +249,21 @@ table.list tbody tr[data-act]{cursor:pointer}
 table.list tbody tr[data-act]:hover td,table.list tbody tr[data-act]:focus-visible td{background:var(--panel-2)}
 table.list tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 table.list .none{color:var(--muted);text-align:center;padding:22px}
+/* on a phone: two lines each. Person and status; then semester and subsystem */
+@media (max-width:760px){
+  table.list.ev-rows{min-width:0;display:block}
+  .ev-rows thead,.ev-rows td{display:none}
+  .ev-rows tbody{display:block}
+  .ev-rows tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .ev-rows tbody tr:last-child{border-bottom:0}
+  .ev-rows td:is(.ev-who,.ev-st,.ev-sem,.ev-kind,.ev-org,.none){display:block;padding:0;border:0;height:auto}
+  .ev-rows td.none{flex:1;padding:14px}
+  .ev-rows .ev-who{flex:1 1 40%;font-size:15px}
+  .ev-rows .ev-st{text-align:right;max-width:60%}
+  .ev-rows :is(.ev-sem,.ev-kind,.ev-org){order:1;font-size:13px;color:var(--muted)}
+  .ev-rows .ev-sem{flex-basis:auto}
+  .ev-rows tbody tr::after{content:"";flex-basis:100%;order:0}
+}
 .st{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid transparent}
 /* the shared status colours (shared/onesolar.css --st-*), so dark mode follows */
 .st.draft{background:var(--st-warning-bg);color:var(--st-warning-fg);border:1px solid var(--st-warning-bd)}
@@ -733,6 +748,7 @@ registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
 import { startRichText, formatText } from "../shared/rich-text.js";
+import { filterSheet } from "../shared/filter-sheet.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
 import { startErrorReporter } from "../shared/error-reporter.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
@@ -2491,17 +2507,20 @@ function renderList(){
       <select class="sel" id="fSt" aria-label="Status"><option value="">Any status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === filt.status ? " selected" : ""}>${v}</option>`).join("")}</select>
       ${writer ? `<label class="chk2"><input type="checkbox" id="fMine"${filt.mine ? " checked" : ""}> Only ones I wrote</label>` : ""}
     </div>
-    <div class="table-wrap tablewrap"><table class="table list"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th><th>Details</th><th>Input from</th><th>Evaluator</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+    <div class="table-wrap tablewrap"><table class="table list ev-rows"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th><th>Details</th><th>Input from</th><th>Evaluator</th><th>Status</th><th>Updated</th></tr></thead><tbody>
     ${shown.map(e => `<tr data-act="openEval" data-id="${esc(e.id)}" tabindex="0">
-        <td><b>${esc(e.member_name || "Unnamed")}</b>${e.member_id === me.id || e.subject_id === me.id ? ' <span class="badge">You</span>' : ""}${(e.input_ids || []).includes(me.id) ? ' <span class="badge">Your input</span>' : ""}</td>
-        ${several ? `<td>${esc(typeName(e))}</td>` : ""}
-        <td>${esc(e.semester)}</td><td>${esc([e.division, e.subsystem].filter(Boolean).join(" · "))}</td>
+        <td class="ev-who"><b>${esc(e.member_name || "Unnamed")}</b>${e.member_id === me.id || e.subject_id === me.id ? ' <span class="badge">You</span>' : ""}${(e.input_ids || []).includes(me.id) ? ' <span class="badge">Your input</span>' : ""}</td>
+        ${several ? `<td class="ev-kind">${esc(typeName(e))}</td>` : ""}
+        <td class="ev-sem">${esc(e.semester)}</td><td class="ev-org">${esc([e.division, e.subsystem].filter(Boolean).join(" · "))}</td>
         <td>${esc(listText(inputNames(e)))}</td><td>${esc(personName(writerOf(e)))}${can("evals.assign") ? ` <button type="button" class="linkbtn" data-act="chgEvaluator" data-id="${esc(e.id)}" title="Change who the evaluator is">Change…</button>` : ""}</td>
-        <td>${statusBadge(e.status, e.kind, e)}${hasSelf(e) ? ' <span class="badge" title="Their self-eval is linked on this evaluation">+ self-eval</span>' : ""}${e.member_commented_at ? ' <span class="badge" title="They added comments">Comments</span>' : ""}${
+        <td class="ev-st">${statusBadge(e.status, e.kind, e)}${hasSelf(e) ? ' <span class="badge" title="Their self-eval is linked on this evaluation">+ self-eval</span>' : ""}${e.member_commented_at ? ' <span class="badge" title="They added comments">Comments</span>' : ""}${
           e.meeting_at && e.status !== "shared" && new Date(e.meeting_at) > Date.now() - 6 * 3600e3 ? ` <span class="badge" title="Eval meeting">${esc(fmtWhen(e.meeting_at))}</span>` : ""}</td>
         <td>${fmtDate(e.updated_at)}${can("evals.assign") ? ` <button type="button" class="linkbtn" data-act="evRemove" data-id="${esc(e.id)}" title="Delete an eval made by mistake">Delete…</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="${several ? 8 : 7}" class="none">No evaluations match.</td></tr>`}
     </tbody></table></div>`;
   m.innerHTML = h + deletedHTML();
+  // phones: the filters open from one button
+  filterSheet(m.querySelector(".filters"), {key:"evals", n:[filt.semester, filt.status, filt.type, filt.mine].filter(Boolean).length, done:`Show ${shown.length} evaluation${shown.length === 1 ? "" : "s"}`,
+    clear:() => { Object.assign(filt, {semester:"", status:"", type:"", mine:false}); renderList(); }});
   bindDeleted();
 }
 const deletedHTML = () => can("evals.assign") ? `<details class="deleted" id="delList"><summary>Deleted evals</summary><div id="delBody"><p class="savest">Loading…</p></div></details>` : "";

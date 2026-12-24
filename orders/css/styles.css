@@ -332,6 +332,7 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 th.sorted { color: var(--navy); }
 th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .sort-bar { display: none; margin-bottom: 10px; }
+#results.two-line > .sort-bar { display: none !important; }   /* in the Filter sheet instead */
 .sort-bar label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .sort-bar select { flex: 1; max-width: 320px; }
 @media (max-width: 640px) { .sort-bar { display: block; } }
@@ -1746,4 +1747,24 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .people-table td { height: auto; padding: 0; border: 0; grid-column: 1; }
   .people-table td.users-act { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
   .people-table td.hide-mobile { display: none; }
+}
+
+/* Requests on a phone: two lines each. Title and total; then status, priority, needed-by date and requester. */
+@media (max-width: 760px) {
+  #results.two-line .request-cards tbody tr[data-href] { display: flex; flex-flow: row wrap; align-items: center; gap: 5px 10px; padding: 10px 12px; }
+  #results.two-line .request-cards tr.list-group { margin: 0; padding: 12px 12px 4px; }
+  #results.two-line .request-cards td { display: none; width: auto; padding: 0; font-size: 13px; }
+  #results.two-line .request-cards td::before { content: none; }
+  #results.two-line .request-cards td.cell-primary { display: contents; }
+  #results.two-line td.cell-primary .title-link { order: 1; flex: 1 1 calc(100% - 110px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  #results.two-line td.cell-primary > :not(.title-link) { order: 4; }
+  #results.two-line td[data-col="total"] { order: 2; display: block; flex: 0 0 100px; text-align: right; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  #results.two-line td[data-col="total"] > div { display: none; }
+  #results.two-line td[data-col="status"] { order: 3; display: flex; }
+  #results.two-line td[data-col="needed_by"] { order: 5; display: block; color: var(--muted); }
+  #results.two-line td[data-col="needed_by"]::before { content: 'by '; display: inline; font: inherit; color: inherit; text-transform: none; letter-spacing: 0; }
+  #results.two-line td[data-col="needed_by"] .yr { display: none; }
+  #results.two-line td[data-col="requester"] { order: 6; display: block; flex: 1 1 60px; min-width: 0; text-align: right; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #results.two-line td[data-col="requester"] .os-avatar { display: none; }
+  #results.two-line td.col-receive:not(:empty) { order: 7; display: block; flex: 1 0 100%; }
 }
