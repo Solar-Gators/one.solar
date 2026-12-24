@@ -11,6 +11,7 @@ import { bindInline } from './inline.js';
 import { bindSelection } from './select.js';
 import { describeLinks } from '../../related.js';
 import { appUrl } from '../../../../shared/onesolar.js';
+import { filterSheet } from '../../../../shared/filter-sheet.js';
 import { quickAdd, addUnderButton, bindAddUnder } from './quick.js';
 
 const PAGE = 50;
@@ -100,10 +101,11 @@ export async function renderList(el, scope) {
       <div class="card-actions"><select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>
         ${moreMenu([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}</div></div>
     ${quick}
-    <p class="muted small" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
+    <p class="muted small pm-list-count" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
       ${page.items.length && (project ? can(b, project.id, 'edit') : b.projects.some((p) => can(b, p.id, 'edit'))) ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
-      ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}</p>
-    ${itemTable(b, shown, scope.cfgOf, { columns, select: canBulk, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
+      ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}
+      ${canBulk && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Done' : 'Select'}</button>` : ''}</p>
+    ${itemTable(b, shown, scope.cfgOf, { columns, cls: 'pm-rows', due: matchMedia('(max-width: 760px)').matches ? 'days' : 'short', select: canBulk, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
       empty: Object.values(st.f).some((v) => v && v !== 'open') ? '<p><strong>No items match.</strong></p><p><button type="button" class="btn btn-sm" data-clear-filters>Clear the filter</button></p>'
         : project ? '<p><strong>No open items in this space yet.</strong></p><p>Type a title below and press Enter. You can fill in the rest later, right in the list.</p>'
           : '<p><strong>Nothing open that you can see.</strong></p><p>Items show here once they\'re added to a space.</p>',
@@ -124,6 +126,19 @@ export async function renderList(el, scope) {
     scope.rerender();
   }));
   bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints });
+  // phones: the bar opens from one Filter button; the ready-made filters above the list aren't counted on it
+  const { f } = st;
+  filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-list', done: `Show ${page.total} item${page.total === 1 ? '' : 's'}`,
+    n: QUICK.some(([k]) => sameFilter(f, SHOW[k])) ? 0 : [f.owner, f.category && f.category !== 'open', f.type, f.priority, f.more].filter(Boolean).length,
+    clear: () => el.querySelector('.pm-tbar [data-clear-filters]')?.click() });
+  el.classList.toggle('is-picking', !!st.picking);
+  el.querySelector('[data-picking]')?.addEventListener('click', (e) => {   // phones: tick boxes only while picking
+    st.picking = !st.picking;
+    el.classList.toggle('is-picking', st.picking);
+    e.target.textContent = st.picking ? 'Done' : 'Select';
+    e.target.setAttribute('aria-pressed', String(st.picking));
+    if (!st.picking) document.querySelector('.pm-bulkbar [data-b="clear"]')?.click();
+  });
   bindViewPicker(el, { b, kind: 'list', projectId: project?.id, views, current, getConfig: () => ({ filter_state: st.f, sort: st.sort, dir: st.dir, columns, tree: st.tree }),
     onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });
   el.querySelector('[data-sort]').onchange = (e) => (([st.sort, st.dir] = e.target.value.split(':')), changed());

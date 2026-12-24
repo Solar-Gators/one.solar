@@ -28,7 +28,10 @@ app's stylesheet: dark mode only follows the variables.
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
 - Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
 - A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page.
-- On a phone a table becomes one card per row: `.stack-mobile`, with `data-label` on each cell.
+- **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few
+  things people scan for; the rest is on the item itself. Their toolbar opens from one Filter button: `filterSheet()` in
+  [`filter-sheet.js`](../../shared/filter-sheet.js), which uses the page's own toolbar, so there's nothing to keep in step.
+- Other tables become one card per row on a phone: `.stack-mobile`, with `data-label` on each cell.
 
 ## Picking and typing
 - **People: always a box you can type into.** Never a list of tick boxes, and never a plain `<select>` of the whole team.

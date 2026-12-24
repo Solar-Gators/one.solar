@@ -193,19 +193,7 @@ export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', 
     })
     .join('');
   // Phones hide the header row (card layout), so offer a "Sort by" menu instead.
-  const sortBar = sort
-    ? `<div class="sort-bar"><label>Sort by
-        <select data-sort-select aria-label="Sort by">${columns
-          .filter((c) => c.sort)
-          .flatMap((c) =>
-            [c.defaultDir || 'asc', c.defaultDir === 'desc' ? 'asc' : 'desc'].map(
-              (dir) => `<option value="${esc(c.key)}:${dir}" ${sort.key === c.key && sort.dir === dir ? 'selected' : ''}>${esc(c.label)} (${esc(
-                (c.dirLabels || DIR_LABELS)[dir]
-              )})</option>`
-            )
-          )
-          .join('')}</select></label></div>`
-    : '';
+  const sortBar = sort ? `<div class="sort-bar"><label>Sort by ${sortSelect(columns, sort)}</label></div>` : '';
   const rowHTML = (r) => `<tr class="clickable" data-href="#/requests/${esc(r.request_number)}">
         ${columns.map((c) => `<td class="${c.className || ''}${c.primary ? ' cell-primary' : ''}" data-col="${esc(c.key)}" data-label="${c.primary ? '' : esc(c.label)}">${c.cell(r)}</td>`).join('')}
       </tr>`;
@@ -223,6 +211,16 @@ export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', 
   } else body = rows.map(rowHTML).join('');
   return `${sortBar}<div class="table-wrap"><table class="table stack-mobile request-cards${group ? ' is-grouped' : ''}" data-fit><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
+
+/** "Sort by", for phones, where the column headings don't show. bindSorting() wires it. */
+export const sortSelect = (columns, sort) => `<select data-sort-select aria-label="Sort by">${columns
+  .filter((c) => c.sort)
+  .flatMap((c) =>
+    [c.defaultDir || 'asc', c.defaultDir === 'desc' ? 'asc' : 'desc'].map(
+      (dir) => `<option value="${esc(c.key)}:${dir}" ${sort.key === c.key && sort.dir === dir ? 'selected' : ''}>${esc(c.label)} (${esc((c.dirLabels || DIR_LABELS)[dir])})</option>`
+    )
+  )
+  .join('')}</select>`;
 
 // ---- Sorting ----------------------------------------------------------------
 
@@ -313,7 +311,7 @@ export const COLUMNS = {
   },
   neededBy: {
     label: 'Needed By',
-    cell: (r) => `<span class="${isOverdue(r) ? 'overdue' : ''}">${fmtDate(r.needed_by)}</span>`,
+    cell: (r) => `<span class="${isOverdue(r) ? 'overdue' : ''}">${fmtDate(r.needed_by).replace(/, \d{4}$/, '<span class="yr">$&</span>')}</span>`,   // (phones leave out the year)
     sort: (r) => r.needed_by,
     dirLabels: { asc: 'soonest first', desc: 'latest first' },
   },
