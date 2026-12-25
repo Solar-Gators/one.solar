@@ -26,7 +26,9 @@ import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
 import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
-import { typingOn, typed } from '../../keepTyping.js';
+import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
+
+const posting = new Set();   // items whose comment is being posted
 
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
@@ -263,7 +265,7 @@ export async function renderItem(el, { config, params, rerender }) {
 
         <section class="card"><h2>Checklist <span data-check-count>${checkCount(checks.steps())}</span></h2>
           <ul class="pm-checklist">${checks.steps().map(checkRow).join('')}</ul>
-          ${mayEdit ? `<form data-check-add="${esc(item.id)}" class="pm-inline-add"><input type="text" maxlength="300" placeholder="+ Add a step" aria-label="Add a checklist step"></form>` : checks.steps().length ? '' : '<p class="muted">No checklist.</p>'}</section>
+          ${mayEdit ? `<form data-check-add="${esc(item.id)}" class="pm-inline-add"><input type="text" data-typing="~item:${item.id}:step" maxlength="300" placeholder="+ Add a step" aria-label="Add a checklist step"></form>` : checks.steps().length ? '' : '<p class="muted">No checklist.</p>'}</section>
 
         <section class="card pm-related"><h2>Related work</h2>
           <h3>Under it ${x.children.length ? `<span class="muted">${x.children.filter((c) => c.category === 'done').length}/${x.children.length} done</span>` : ''}</h3>
@@ -404,7 +406,8 @@ export async function renderItem(el, { config, params, rerender }) {
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       btn.textContent = 'Saving…';
-      if (await saveField({ b, item, cfg, root: el, after: done }, { description: text() })) return;
+      const sent = text();
+      if (await saveField({ b, item, cfg, root: el, after: () => (saved(descBox, sent), again()) }, { description: sent })) return;
       btn.disabled = false;   // refused: what was typed stays, with the reason in the notice
       btn.textContent = 'Save';
     };
@@ -445,10 +448,11 @@ export async function renderItem(el, { config, params, rerender }) {
       if (busy) return;
       if (!holder.checkValidity()) return holder.reportValidity();
       const patch = readFields(holder, cfg);
+      const sent = name && holder.querySelector('[data-typing]')?.value;
       if (patch.custom) patch.custom = { ...(item.custom || {}), ...patch.custom };
       busy = true;
       holder.querySelectorAll('button').forEach((x) => (x.disabled = true));
-      if (await saveField({ b, item, cfg, root: el, after: () => (name && typed(name), again()) }, patch)) return;
+      if (await saveField({ b, item, cfg, root: el, after: () => (name && saved(name, sent), again()) }, patch)) return;
       busy = false;   // refused: what was typed stays, with the reason in the notice
       holder.querySelectorAll('button').forEach((x) => (x.disabled = false));
     };
@@ -589,7 +593,6 @@ export async function renderItem(el, { config, params, rerender }) {
   el.addEventListener('change', (e) => {
     if (e.target.dataset.check) checks.tick(e.target.dataset.check, e.target.checked);
   });
-  let sending = false;
   el.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (e.target.matches('[data-check-add]')) {
@@ -598,13 +601,12 @@ export async function renderItem(el, { config, params, rerender }) {
       if (text) checks.add(text);
     } else if (e.target.matches('[data-comment]')) {
       const body = e.target.querySelector('textarea').value.trim();
-      if (!body || sending) return;   // a double tap posts it once
-      sending = true;
+      if (!body || posting.has(item.id)) return;   // a double tap posts it once, also when the page is drawn again meanwhile
+      posting.add(item.id);
+      const sent = e.target.querySelector('textarea').value;
       const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)));
-      sending = false;   // if it wasn't saved, what they wrote is still there to send again
-      const box = el.querySelector('[data-comment] textarea');
-      if (ok && box.value.trim() === body) (box.value = '', typed(box.dataset.typing));   // more typed while it saved: it stays
-      if (ok) again();
+      posting.delete(item.id);   // if it wasn't saved, what they wrote is still there to send again
+      if (ok) (clearSent(`item:${item.id}:comment`, sent), again());
     }
   });
 

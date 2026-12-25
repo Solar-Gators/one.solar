@@ -12,7 +12,7 @@ import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, personChip, askText, moreMenu } from '../ui.js';
-import { typingOn, typed } from '../keepTyping.js';
+import { typingOn, typed, liveBox, saved, clearSent } from '../keepTyping.js';
 import { keepDraft, readDraft, dropDraft, dropDraftsOf } from '../../../shared/drafts.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { renderAttachments } from '../attachments.js';
@@ -27,7 +27,8 @@ const WRITE_UPS = {
   playbook: { title: 'Tips for next time', hint: 'For future teams: how we found them, who to ask, when to ask, what worked and what didn\'t.', placeholder: 'e.g. Ask in August, before their budget closes. Jane in Community Relations decides. They liked the team photo with their logo.' },
 };
 const shown = { empty: false, details: false };   // folded parts opened, kept while moving between sponsors
-let kept = null;   // what's typed but not saved, carried over this page's own redraws: { id, text: { comment, contact, description, playbook }, was: {…}, promise: null | the promise being written }
+const sending = new Set();   // notes being posted: a redraw meanwhile mustn't let one be posted twice
+let kept = null;   // what's typed but not saved, carried over this page's own redraws: { id, by: who typed it, text: { comment, contact, description, playbook }, was: {…}, promise: null | the promise being written }
 
 /** "Jan 8", or "Jan 8, 2028" when it isn't this year. */
 const shortDate = (d) => fmtDate(d).replace(`, ${today().slice(0, 4)}`, '');
@@ -78,8 +79,11 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   })();
 
   // ---- What's typed but not saved yet ----
-  const draft = kept?.id === card.id ? kept : { id: card.id, text: {}, was: {}, promise: null };
+  const draft = kept?.id === card.id && kept.by === me ? kept : { id: card.id, by: me, text: {}, was: {}, saving: {}, promise: null };
   kept = null;
+  // a write-up saved while more was typed: from here on it's compared with what was saved
+  for (const key of draft.justSaved || []) if (key in draft.text) draft.was[key] = card[key] || '';
+  draft.justSaved = [];
   // The boxes' names for keepTyping.js: what's in them moves over when the page is drawn again, and survives an expired sign-in.
   const box = (key) => `sponsor:${card.id}:${key}`;
   if (canEdit()) {
@@ -87,7 +91,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     draft.promise ||= readDraft(box('promise'))?.value || null;
   }
   const keepPromise = () => (draft.promise ? keepDraft(box('promise'), draft.promise) : dropDraft(box('promise')));
-  const typing = () => (draft.promise && draft.promise.what.trim() !== draft.promise.was) || Object.entries(draft.text).some(([k, v]) => (k === 'comment' || k === 'contact' ? v.trim() : v !== draft.was[k]));
+  const typing = () => (draft.promise && draft.promise.what.trim() !== draft.promise.was) || Object.entries(draft.text).some(([k, v]) => (k === 'comment' || k === 'contact' ? v.trim() : v !== draft.was[k] && v !== draft.saving[k]));
   /** Draw the page again, with anything still being typed left in its box. */
   const rerender = () => {
     kept = draft;
@@ -148,7 +152,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   // ---- What we promised (111) ----
   /** One promise being added (id '') or changed: what, by when, who. */
   const promiseForm = (d) => `<form class="sp-promise-form" novalidate>
-      <input name="what" data-typing="~promise" value="${esc(d.what)}" maxlength="200" aria-label="What we promised" autocomplete="off" placeholder="e.g. Logo on the car, two posts, a shop visit">
+      <input name="what" data-typing="~promise:${card.id}" value="${esc(d.what)}" maxlength="200" aria-label="What we promised" autocomplete="off" placeholder="e.g. Logo on the car, two posts, a shop visit">
       <span class="sp-edit-actions">
         <button type="button" class="btn btn-sm" data-promise-due>${d.due_on ? `By ${shortDate(d.due_on)}` : 'By when?'}</button>
         <button type="button" class="btn btn-sm" data-promise-who>${d.owner_id ? esc(nameOf(d.owner_id)) : 'Who?'}</button>
@@ -297,13 +301,14 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   }).catch(() => {});
   guardLeaving(el, typing, { kept: true });
 
-  const errors = el.querySelector('#card-errors');
   const fail = (err) => {
+    const errors = (el.isConnected ? el : document).querySelector('#card-errors');   // (the page can have been drawn again meanwhile)
+    if (!errors) return void toast(err.message, 'bad');
     errors.innerHTML = errorBox(err);
     errors.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   /** Save some fields, redraw, and offer to put them back. False if it was refused (the reason shows). */
-  const save = async (patch, what, saved = () => {}) => {
+  const save = async (patch, what, after = () => {}) => {
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, card[k] ?? (k === 'tags' ? [] : '')]));
     try {
       await api.saveSponsorCard(card.id, patch);
@@ -311,7 +316,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       fail(err);
       return false;
     }
-    saved();
+    after();
     await rerender();
     toast(`${what} saved.`, 'ok', {
       undo: async () => {
@@ -366,7 +371,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       if (input.value.trim() === was) return close();
       const btn = form.querySelector('[type="submit"]');
       btn.disabled = true;
-      if (!(await save({ [f.key]: f.read ? f.read(input.value) : input.value.trim() }, f.label, () => input.removeAttribute('data-typing')))) btn.disabled = false;
+      const sent = input.value;
+      if (!(await save({ [f.key]: f.read ? f.read(input.value) : input.value.trim() }, f.label, () => saved(input.dataset.typing, sent)))) btn.disabled = false;
     };
   };
 
@@ -381,7 +387,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const text = () => form.elements[key].value;   // (the box itself can be swapped: keepTyping.js)
     form.addEventListener('input', () => {
       draft.text[key] = text();
-      form.querySelector('[type="submit"]').disabled = text() === draft.was[key];
+      form.querySelector('[type="submit"]').disabled = [draft.was[key], draft.saving[key]].includes(text());
     });
     const done = () => (delete draft.text[key], delete draft.was[key]);
     form.querySelector('[data-cancel]').onclick = async () => {
@@ -394,15 +400,20 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       e.preventDefault();
       // the page was redrawn since Edit was pressed, and someone else had changed this meanwhile
       if ((card[key] || '') !== draft.was[key]) return fail(new Error(`Someone else changed "${WRITE_UPS[key].title}" while you were writing. Copy your text, press Cancel to see theirs, then add yours.`));
-      const mine = { text: text(), was: draft.was[key] };
-      const btn = form.querySelector('[type="submit"]');
-      btn.disabled = true;
-      done();
-      if (!(await save({ [key]: mine.text }, WRITE_UPS[key].title, () => typed(box(key))))) {
-        draft.text[key] = mine.text;
-        draft.was[key] = mine.was;
-        btn.disabled = false;
-      }
+      const sent = text();
+      draft.saving[key] = sent;
+      form.querySelector('[type="submit"]').disabled = true;
+      const ended = () => draft.saving[key] === sent && delete draft.saving[key];
+      const ok = await save({ [key]: sent }, WRITE_UPS[key].title, () => {
+        ended();
+        if (saved(box(key), sent)) return done();
+        card[key] = draft.was[key] = sent;   // more was typed while it saved: the editor stays open with it
+        draft.justSaved.push(key);
+      });
+      if (ok) return;
+      ended();
+      const btn = liveBox(box(key))?.form.querySelector('[type="submit"]');
+      if (btn) btn.disabled = false;
     };
   };
   Object.keys(WRITE_UPS).forEach(bindWriteUp);
@@ -477,19 +488,24 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   /** A form that adds one line to the history: a second click while it saves does nothing. `send` false: nothing to save. */
   const sendOnce = (form, key, send) => form?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = form.querySelector('[type="submit"]');
-    if (btn.disabled) return;
-    btn.disabled = true;
-    const area = form.querySelector('textarea');
-    const sent = area.value;
+    const name = box(key);
+    if (sending.has(name)) return;
+    sending.add(name);
+    form.querySelector('[type="submit"]').disabled = true;
+    const sent = form.querySelector('textarea').value;
     try {
-      if (!(await send(sent))) return void (btn.disabled = false);
-      const now = form.querySelector('textarea');
-      if (now.value === sent) (now.value = '', delete draft.text[key], typed(box(key)));   // more typed while it saved: it stays
+      if (!(await send(sent))) return;
+      delete draft.text[key];
+      const now = clearSent(name, sent);
+      if (key === 'contact' && now && !now.value) now.form.hidden = true;
+      sending.delete(name);
       await rerender();
     } catch (err) {
-      btn.disabled = false;
       fail(err);
+    } finally {
+      sending.delete(name);
+      const btn = liveBox(name)?.form.querySelector('[type="submit"]');
+      if (btn) btn.disabled = false;
     }
   });
   el.querySelector('#comment-form').addEventListener('input', (e) => e.target.id === 'comment' && (draft.text.comment = e.target.value));

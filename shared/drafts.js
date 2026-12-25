@@ -12,6 +12,7 @@ const HOURS = 12;
 
 let owner = null;   // whose words these are; stays after their sign-in expires, while the page is still open
 let since = 0;
+let shownTo = null;   // who the page on screen was drawn for
 
 const signedOutAt = () => Number(localStorage.getItem(SIGNED_OUT)) || 0;
 const names = () => Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIX));
@@ -38,9 +39,15 @@ export function draftsFor(uid) {
   sweep();
 }
 
-/** Keep `value` under `key`. `was`: what was saved when they started. False if this browser can't keep it. */
+export const draftOwner = () => owner;
+/** The page on screen was drawn for this person. */
+export const pageShownTo = (uid) => (shownTo = uid);
+/** Is the page on screen still the signed-in person's? Someone else may have signed in since it was drawn. */
+export const samePerson = () => shownTo === null || shownTo === owner;
+
+/** Keep `value` under `key`. `was`: what was saved when they started. False if this browser can't keep it, or they're not signed in here any more. */
 export function keepDraft(key, value, was = null) {
-  if (!owner) return false;
+  if (!owner || !samePerson() || signedOutOnPurpose()) return false;
   try {
     sessionStorage.setItem(nameOf(key), JSON.stringify({ at: Date.now(), page: location.hash, value, was }));
     return true;

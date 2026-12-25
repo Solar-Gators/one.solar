@@ -6,10 +6,11 @@
  *   - the words are kept in this browser tab as they're typed (shared/drafts.js) and put back when the page opens again.
  *     A name starting with "~" is carried but not kept: short boxes, saved with Enter.
  * A box that only shows after a click (an editor) has to be open in the new page: ask typingOn(name) at the end of the
- * view. After saving or throwing away, call typed(name), or the words come back.
+ * view. After saving call saved(name, what was saved) or clearSent (a box that empties), after throwing away typed(name),
+ * or the words come back. Nothing one person typed moves to a page drawn for someone else.
  * Finances waits for the box to be finished instead, as it adds up from what's saved; it shares cursorOf.
  */
-import { keepDraft, readDraft, dropDraft } from '../../shared/drafts.js';
+import { keepDraft, readDraft, dropDraft, draftOwner, samePerson } from '../../shared/drafts.js';
 
 const named = (root, name) => root?.querySelector(`[data-typing="${CSS.escape(name)}"]`);
 const live = () => document.getElementById('app');
@@ -26,22 +27,46 @@ export function cursorOf(box) {
 
 /** Is this box being written in on the page that's showing, or were its words kept? Then the view opens it again. */
 export const typingOn = (name) => {
-  const box = named(live(), name);
+  const box = samePerson() && named(live(), name);
   return !!((box && !box.closest('[hidden]')) || kept(name));
 };
 
 /** Saved, or thrown away: this box's words are finished with. */
 export function typed(name) {
   dropDraft(name);
-  named(live(), name)?.removeAttribute('data-typing');
+  liveBox(name)?.removeAttribute('data-typing');
+}
+
+/** The box of this name on the page that's showing. A save can end after the page was drawn again: never keep the old one. */
+export const liveBox = (name) => named(live(), name);
+
+/** `sent` was saved. True: the box is finished with. False: more was typed while it saved, so it stays open with that. */
+export function saved(name, sent) {
+  const box = liveBox(name);
+  if (!box || box.value === sent) return typed(name), true;
+  box.defaultValue = sent;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  return false;
+}
+
+/** `sent` was posted: it leaves the box, and what was typed after it stays. Returns the box (null if the page was left). */
+export function clearSent(name, sent) {
+  const box = liveBox(name);
+  if (!box) return dropDraft(name), null;
+  if (box.value.startsWith(sent)) box.value = box.value.slice(sent.length).trimStart();
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  const area = box.richEditor?.area;
+  if (area && document.activeElement === area) (getSelection().selectAllChildren(area), getSelection().collapseToEnd());
+  return box;
 }
 
 /**
  * Just before `fresh` (the page drawn again) replaces what's in `old`: moves what's being typed over. Call the answer
- * once `fresh` is on the page: it gives the focus back.
+ * once `fresh` is on the page: it gives the focus back. `who` it was drawn for: if that's someone else, nothing moves.
  */
-export function carryTyping(old, fresh) {
+export function carryTyping(old, fresh, who) {
   let focus = () => {};
+  if (!samePerson() || who !== draftOwner()) return focus;
   for (const box of old.querySelectorAll('[data-typing]')) {
     const next = named(fresh, box.dataset.typing);
     const area = box.richEditor?.area;
