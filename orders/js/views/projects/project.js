@@ -166,19 +166,20 @@ async function summary(el, { b, project, cfg, rerender, only }) {
     el.querySelectorAll('[data-prog-pane]').forEach((p) => (p.hidden = p.dataset.progPane !== progressTab));
   }));
   el.querySelector('[data-project-budget]')?.addEventListener('click', async () => {
+    const dollars = (t) => Number(t.replace(/[$,\s]/g, ''));
     const v = await askText({ title: 'Space budget', label: 'Budget ($)', placeholder: '1500', required: false, ok: 'Save', value: project.settings?.budget ?? '',
-      hint: 'What this space may spend on Orders. Leave it empty for none. Shown next to what its linked requests cost.' });
+      hint: 'What this space may spend on Orders. Leave it empty for none. Shown next to what its linked requests cost.',
+      check: (t) => (dollars(t) >= 0 ? '' : 'Enter a dollar amount, or leave it empty.') });
     if (v === null) return;
-    const n = v.trim() === '' ? null : Number(v.replace(/[$,\s]/g, ''));
-    if (n !== null && !(n >= 0)) return alert('Enter a dollar amount, or leave it empty.');
+    const n = v === '' ? null : dollars(v);
     if (await attempt(() => pm.saveProject(project.id, { settings: { budget: n } }), 'Budget saved.')) (invalidate(), rerender());
   });
   el.querySelector('[data-order-lead]')?.addEventListener('click', async () => {
     const v = await askText({ title: 'Warn about orders', label: 'Days before an item starts', placeholder: '7', required: false, ok: 'Save', value: project.settings?.order_lead_days ?? 7,
-      hint: "An item linked to an Orders request that isn't ordered yet is a warning this many days before it starts, and its owner and the project manager are told." });
+      hint: "An item linked to an Orders request that isn't ordered yet is a warning this many days before it starts, and its owner and the project manager are told.",
+      check: (t) => (Number.isInteger(Number(t)) && Number(t) >= 0 && Number(t) <= 365 ? '' : 'Enter a whole number of days, 0 to 365.') });
     if (v === null) return;
     const n = v.trim() === '' ? 7 : Number(v);
-    if (!Number.isInteger(n) || n < 0 || n > 365) return alert('Enter a whole number of days, 0 to 365.');
     if (await attempt(() => pm.saveProject(project.id, { settings: { order_lead_days: n } }), 'Saved.')) (invalidate(), rerender());
   });
 }

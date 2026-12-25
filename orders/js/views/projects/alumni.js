@@ -8,6 +8,7 @@ import { auth } from '../../auth.js';
 import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { appUrl } from '../../../../shared/onesolar.js';
+import { ask } from '../../../../shared/ask.js';
 import { attempt } from './kit.js';
 
 const STATUS = { draft: 'a draft (not public yet)', open: 'public', met: 'met' };
@@ -48,7 +49,7 @@ export function bindAlumniShare(root, { projectId, itemId = null, done }) {
     const btn = e.target.closest('[data-alumni-share]');
     if (!btn) return;
     const on = btn.dataset.alumniShare === '1';
-    if (!on && !confirm('Stop sharing with alumni? It comes off the alumni hub (a draft is deleted; a public need is archived).')) return;
+    if (!on && !(await ask({ title: 'Stop sharing with alumni?', text: 'It comes off the alumni hub (a draft is deleted; a public need is archived).', ok: 'Stop sharing', danger: true }))) return;
     btn.disabled = true;
     const ok = await attempt(() => pm.shareWithAlumni(projectId, itemId, on), on ? 'Shared with alumni.' : 'No longer shared with alumni.');
     btn.disabled = false;

@@ -8,7 +8,7 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 - **Live site:** https://one.ufsolargators.org/ (Orders at `/orders/`). The old `solar-gators.github.io/one.solar/` addresses redirect there.
 - **Changing the site:** open a pull request; it can merge once its **Tests** check passes. The **Deploy site** workflow then runs every test again and publishes, about 15 minutes after the merge; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
 - **When something breaks for someone:** Admin → one.solar → **Diagnostics** (needs **Run one.solar: notifications & diagnostics**, 077) lists errors pages hit and **Report a problem** messages (046), whether the website and database versions match, and failed notifications.
-- **Deleted by mistake:** sponsor cards and Finances records (sheets, rows, purchases, funding sources) can be put back from **Recently deleted** at the bottom of Sponsors or Finances for 90 days (047). Requests and settings have their own History / restore.
+- **Deleted by mistake:** [RECOVERY.md](RECOVERY.md#before-reaching-for-a-backup).
 
 **Permissions** live in the database (`permissions` and `role_permissions` tables), not in code:
 - **Changing what a role can do:** use **Admin → one.solar → Roles & permissions** on the site. The Table Editor works too.
@@ -19,15 +19,7 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 - **Accepting people (043):** only Admin, CE and E-board can ("Accept new people"), and only once the person has confirmed their email. **Not on the team…** on the home screen turns someone away. Only an Admin changes the allowed sign-up email domains.
 - **Solar Evals is set up on its own page (036):** kinds of eval, groups, forms and questionnaires are rows in the database edited in Solar Evals → Setup / Forms / Questionnaires (`evals.types`, `evals.templates`). Each eval keeps a copy of its type's settings (`evals.type_settings`), and the row security reads that copy, so changing a type never changes who can see an eval already written until someone clicks **Apply to evals in progress**.
 - **Roles:** a person can hold several roles (`profile_roles` table); their permissions combine. Everyone on the team can do what **Member** can, whatever other roles they have (096; `has_permission` in the database, `auth.js` on the page), so giving someone a role never takes Inventory or Workbench away. Built-in roles are Member, Chief Engineer, Treasurer and Admin. More can be created on the site.
-- **Current permissions:**
-  - `request.review`: approve, reject, or request changes.
-  - `request.order`: mark Ordered and Received, and adjust costs.
-  - `settings.edit`: form fields, dropdown lists, team settings, request rules.
-  - `site.customize`: list columns/filters/sorting, status and priority labels and colors.
-  - `seasons.manage`: start a new season, import spreadsheets.
-  - `users.manage`: give people roles (not Admin or other people-managing roles: see 042 above), and deactivate people who left.
-  - `roles.edit`: create, rename and delete roles, and the permission grid (Admin only by default).
-  - `evals.write`, `evals.view`, `evals.templates`, `evals.types`: Solar Evals: fill out evals, see all evals, edit forms and questionnaires, set up kinds of eval (036).
+- **What each permission allows** is written next to it in **Admin → one.solar → Roles & permissions**.
 - **Settings history:** every version of `app_settings` (general, form, lists, appearance) and of the permission grid is kept in `settings_history`. Leads restore versions from the **History** link at the top of each Admin page.
 
 ## Setup (one time, about 15 minutes)
@@ -44,8 +36,8 @@ In Supabase, go to **Authentication**:
   - **Redirect URLs:** add `https://one.ufsolargators.org/**` and `http://localhost:5173/**` (for local testing). Keep the old `https://solar-gators.github.io/one.solar/**` for a while after a domain change, for emails sent before it.
 - **Emails.** This one matters. Supabase's built-in email service only delivers to members of your Supabase organization, and only a few messages per hour. Pick one:
   - **Recommended:** set up custom SMTP (**Authentication → Emails → SMTP Settings**) with a free provider such as Resend or Brevo. Confirmation and password-reset emails will then work for everyone. Its **Sender name** is the name these emails come from (e.g. `one.solar`).
-  - **Quick start:** turn off **Confirm email** (**Authentication → Sign In / Providers → Email**). People can sign up and use the site immediately. Only @ufl.edu addresses are accepted, and new accounts can't do anything beyond submit requests until a lead gives them a role. Password-reset emails still need SMTP.
-- **Email templates** (**Authentication → Emails → Templates**). UF's Outlook opens every link in an email to scan it, which uses up Supabase's standard one-time links before the person clicks ("That email link has expired or was already used"). Change the link in two templates so it opens the site, and the link is only used when the person presses the button there (scanners don't press buttons; the link then also works on any device):
+  - **Quick start:** turn off **Confirm email** (**Authentication → Sign In / Providers → Email**). People can sign up and use the site immediately. Only @ufl.edu addresses are accepted, and new accounts are Guests: they can't see or do anything until someone accepts them. Password-reset emails still need SMTP.
+- **Email templates** (**Authentication → Emails → Templates**). UF's Outlook opens every link in an email to scan it, which uses up Supabase's standard one-time links before the person clicks ("That email link has expired or was already used"). Change the link in three templates so it opens the site, and the link is only used when the person presses the button there (scanners don't press buttons; the link then also works on any device):
   - **Reset Password:** `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery">Reset password</a>`
   - **Confirm signup:** `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Confirm your email</a>`
   - **Change Email Address:** `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email_change">Confirm your new email</a>` (My account → Email address; alumni switch off their UF address, migration 052)
@@ -76,27 +68,10 @@ Push this folder to a GitHub repository, then follow [RELEASING.md → One-time 
 
 ## Running locally
 
-You need [Node.js](https://nodejs.org) 22 (the version in `.nvmrc`, which GitHub uses too). It's only used for the local server and tests; the site itself has no dependencies.
+Install and start it as in [README → Run a practice copy](../README.md#1-run-a-practice-copy). It needs Node.js 22 (the version in `.nvmrc`, which GitHub uses too), only for the local server and tests; the site itself has no dependencies.
 
-```bash
-npm install
-npm run dev
-```
-
-Open http://localhost:5173/ (the home screen; Orders is http://localhost:5173/orders/). The site uses the Supabase project configured in `shared/config.js`.
-
-### Fake mode (no Supabase needed)
-
-```bash
-npm run dev:fake
-```
-
-Fake mode swaps Orders' Supabase client for an in-browser Postgres ([PGlite](https://pglite.dev)) running the same migrations, so the permissions behave the same. Data stays in your browser. No emails are sent, and signing up logs you in immediately. The home screen has its own stand-in (`/?fake=admin`); Solar Evals uses the same one as Orders: add `?fake` to its address on localhost (`/evals/?fake`). In the browser console:
-
-```js
-await fakeSql("insert into profile_roles select id, 'treasurer' from profiles where email = 'you@ufl.edu' on conflict do nothing")  // then refresh
-await fakeReset()   // wipe local data
-```
+- **`npm run dev:fake`** (fake mode, the practice copy): every page uses an in-browser Postgres ([PGlite](https://pglite.dev)) running the same migrations, so permissions behave the same. Data stays in your browser, no emails are sent, and signing up logs you in at once. `/?fake=admin` shows the home screen with made-up cards for one position (the others are listed in `hub/fake.js`).
+- **`npm run dev`** uses the **real** database, the one in `shared/config.js`.
 
 ### Tests
 
@@ -156,11 +131,11 @@ supabase/functions/send-notifications/index.ts   Sends queued email / Teams mess
 tests/*.test.mjs         Unit and database tests, one file per feature (run-all.mjs runs them all)
 tests/e2e/               Browser tests on the fake backend
 tools/dev-server.mjs     Local static server for every app (+ --fake)
-tools/fake-supabase.js   Fake backend for Orders in local development
+tools/fake-supabase.js   Fake backend for every app in local development
 ```
 
 **Security model.** The website is public, so the database protects itself:
-- **Reading:** signed-in users can read requests, items, approvals, profiles, and settings. Signed-out visitors can read only the team name and allowed email domains, which the sign-in page needs.
+- **Reading:** people accepted onto the team can read requests (other people's drafts only if they approve or order), items, approvals, profiles and settings; the other apps have their own rules. Guests can read only their own account and the public settings. Signed-out visitors can read only those settings (team name, allowed email domains, logo, home screen), and what the alumni hub makes public.
 - **Writing:** nobody can write to a table directly. Every change goes through a database function (`save_request`, `review_request`, `mark_ordered`, `mark_received`, `set_user_role`, `update_settings`, `update_my_profile`). Each function checks the caller's permission and the request's current status.
 - **The website's role:** it only hides buttons people can't use. Even a modified copy of the site can't bypass these rules.
 
@@ -169,13 +144,39 @@ tools/fake-supabase.js   Fake backend for Orders in local development
 - `request_items`
 - `approvals`: every decision, with who made it and when
 - `order_information`: order and delivery details
-- `profiles`: name, email, and role, one per account
+- `profiles`: name and email, one per account; `profile_roles`: the roles each person has
 - `roles` and `role_permissions`
-- `app_settings`: the `general` and `form` JSON documents
+- `app_settings`: one JSON document per group of settings (`general`, `form`, `appearance`…)
+- everything else, for every app: [reference/schema/](reference/schema/README.md)
 
 Request IDs (`SG-001`, …) come from a database sequence, and the prefix is set in Settings. Totals are always calculated, never stored.
 
 **Excel export.** On **Requests → Download Excel → Download .xlsx**, the browser builds the file: one row per item, with request, approval, order, and delivery info repeated on each row. The header is bold, filtered, and frozen, and prices and dates are formatted. The columns follow the form fields: every shown request field, then every shown item field, then the approval, order, and delivery columns. Renaming or adding a field in **Orders → Settings → Request form** changes the export too.
+
+## "I can't see it": how to find out why
+
+Ask for the **address** of the page and what they expected to see. Go down this list and stop at the first yes.
+
+| Check | Where | Fix |
+| --- | --- | --- |
+| **Guest?** They see "Almost in!" | Admin → Users | **Accept.** If their email isn't confirmed yet: **Resend email**, in the waiting list on the home screen |
+| **Former member?** | Admin → Users → Show → Former members | **Reactivate** |
+| **Two accounts?** (UF and personal email) | Search their name in Admin → Users | Use the one with their history |
+| **Role doesn't allow it?** | Their roles in Admin → Users, then the grid in Roles & permissions | Give them a role, or change what the role can do (for everyone who has it) |
+| **A filter, or last season?** Often it's this | The chips above the list; lists remember filters | × on the chip, or look in the Archive |
+| **Only the home card is missing?** | Home → ✎ Edit home screen → the card | Choose who sees it. The page itself may open from its address |
+
+Then, by app:
+- **Orders:** a draft is seen only by its author and by people who approve or order.
+- **Workbench:** a private Space is only for the people added to it. **Can see but not change?** They usually haven't picked their
+  subsystem: My account → Division & subsystems. Being in it is what lets them work in its Space.
+- **Events:** people see events they're invited to. Someone who just joined or changed subsystem is added the next time anyone opens
+  Events: ask them to open it, then reload.
+- **Finances and Sponsors:** Members can't open them, on purpose.
+- **Solar Evals:** each kind of eval says who sees it and when. An Admin can read all of them to check.
+
+If it loads but shows an error, Admin → one.solar → **Diagnostics** has the message, page and person. Never "fix" visibility in
+a page's code: the database decides, and the page only hides what someone can't use.
 
 ## Database updates
 
@@ -231,7 +232,14 @@ Supabase's API finds a function by **name and the names of the arguments sent**.
 
 ## Email & Teams notifications
 
-How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. Failed messages are retried up to 5 times, and the log on that page shows each one.
+How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. The log on that page shows each message.
+
+When a message doesn't go out:
+- **It is tried again** after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed. This needs the schedule in step 3 below. A test message is tried once.
+- **More than a day late, it isn't sent by itself.** It is marked failed, and an Admin decides. Once the problem is fixed, **Retry all failed** says how many it will send and asks first. It takes everything up to a week old, except messages that were in the log before this was added, that are no longer true ("was cancelled" for a request that was put back), that may have arrived, or whose person left the team. **Retry** on one message sends it whatever its age, and asks first in those three cases. A message more than 2 hours late says so at the top, with the time it was meant to arrive.
+- **Nothing is sent twice by itself.** If the connection breaks while a message is going out, nobody knows whether it arrived. It is marked "may have arrived" and waits for an Admin.
+- **Admins are told:** messages given up on are counted under **Waiting on you**, and the log keeps them in sight for 30 days with the reason.
+- **"Handed to Teams" isn't "arrived".** The flow says yes first and posts afterwards. If people say Teams is quiet, send yourself a test, look in Teams, then look at the flow's run history in Power Automate.
 
 Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifications**. You need the Edge Function plus **at least one** way to send:
 - **Email via Gmail** (simplest, reliable): a team Gmail account sends the emails.
@@ -242,11 +250,31 @@ Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifica
 2. Name it exactly `send-notifications`.
 3. Replace the sample code with the contents of `supabase/functions/send-notifications/index.ts` and click **Deploy**.
 4. **Turn "Verify JWT" off** for this function (its details page). The function checks callers itself (S-7): only someone signed in who is on the team, or the scheduled job with `CRON_SECRET`, can make it send; everything else gets 401. With "Verify JWT" on, the scheduled job can't call it. Deploy the new code **before** turning it off.
-5. To update it later, open the function → **Code**, paste the new file, and deploy again.
+5. Later updates go live by themselves: when a merge changes this file, the GitHub integration deploys it, after the database update (see *Automatic* above). **By hand** only if the integration is off or its run failed: open the function → **Code**, paste the new file, and deploy again.
    **After migration 015 (Sponsors board), redeploy it once.** Older versions send "Sponsor card updated" messages with blanks like {sponsor} in them.
    **After migration 052 (alumni hub), redeploy it once.** Older versions send alumni messages without the Reply-To, so a contact's reply would go to the team's sending address instead of the alum.
 
 (With the Supabase CLI instead: `supabase functions deploy send-notifications`.)
+
+#### Going live: messages that fail are tried again later
+**This update's number: 124** (the file `supabase/migrations/…_message_retries.sql`). If it gets another number when it's merged, change it on this line only; "the number" below means this one.
+
+1. **Before merging, check that the 5-minute schedule works.** The later tries depend on it. In the SQL Editor:
+   - `select status, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'send-notifications') order by start_time desc limit 5;` shows five runs, 5 minutes apart. "succeeded" only means the call was started.
+   - `select status_code, timed_out, error_msg, created from net._http_response order by created desc limit 5;` shows the answers (kept for 6 hours). **200** is good. **401** means the secret in the schedule isn't the function's `CRON_SECRET`.
+   - An error that `cron.job_run_details`, `cron.job` or `net._http_response` does not exist means pg_cron or pg_net is off: the schedule was never set up. No rows from the first query means the same. For all of these, and for 401, do *Schedule the sender* below first.
+2. **Merge.** Supabase updates the database, then deploys the sender. Nothing to paste.
+3. **Wait for the database:** `select max(version) from schema_migrations;` shows the number (or a higher one).
+4. **Check the sender:** Edge Functions → send-notifications → **Code** contains `surelyNotSent`.
+5. **Wait for the website**, about 15 minutes after the merge. The new page is there when **Recent messages** says "tried again after 5 minutes, 30 minutes, 2 hours and 12 hours". Until then the test buttons already work, but the old page answers "1 message sent." for both. That is fine, not a failure.
+6. **Send the two tests** (Admin → one.solar → Notifications). The new page answers "1 email sent." and "1 message handed to Teams." Check that both arrive.
+
+If it goes differently:
+- **After 15 minutes the number isn't there:** don't paste the sender. Open the run (Supabase → **Settings → Integrations → GitHub**, or the commit's checks) and read the error.
+- **The number is there, but the code has no `surelyNotSent`:** paste `supabase/functions/send-notifications/index.ts`, **Deploy**, and leave "Verify JWT" off.
+- **"Deploy to production" is off:** *before* merging, run the migration file in the SQL Editor, then paste and deploy the sender. Then merge and go on with step 5. If you turn the integration on later, run `supabase/ops/record_migration_history.sql` first.
+
+The sender must never be newer than the database: a dropped connection would then stop the whole run, and a message could arrive twice. The other way round is safe: the old sender works with the new database, and nothing is lost. A run that is cut off can still send one message twice, as before, and late messages don't say they're late yet.
 
 ### 2a. Email with Gmail
 1. Make a team Gmail account, e.g. `solargators.orders@gmail.com`. Don't use a personal one; it has to outlive your time on the team.
@@ -259,7 +287,7 @@ Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifica
 Gmail allows about 500 emails a day, far more than the team needs. Other providers work too: also set `SMTP_HOST` and `SMTP_PORT` (use port 465; Supabase blocks 25 and 587).
 
 ### 2b. Teams (and optionally email) with Power Automate
-The flow runs under the UF account of whoever builds it, so build it with a lead's account, and add the next lead as a co-owner at handover.
+The flow runs under the UF account of whoever builds it, so build it with a lead's account and [hand it over](HANDOVER.md#handing-over) before they leave.
 
 1. Go to https://make.powerautomate.com and sign in with your UF account.
 2. **Create → Instant cloud flow**, name it "Orders notifications", and choose the trigger **When a Teams webhook request is received**. Set **Who can trigger the flow** to **Anyone**.
@@ -278,7 +306,7 @@ The flow runs under the UF account of whoever builds it, so build it with a lead
 
 If both are set, email goes through Gmail and Teams through the flow. If only `FLOW_URL` is set, both go through the flow.
 
-If UF's tenant doesn't offer the trigger, or says it needs a premium license, post into a team channel instead: in step 4 choose **Post in: Channel** and pick your team's channel. The card still names the request; it just isn't a private message.
+**Never choose "Post in: Channel".** The flow receives messages meant for one person, including evaluations and rejected orders, and a channel would show them to everyone in it. If UF's tenant doesn't offer the trigger, or says it needs a premium license, use email only.
 
 ### 3. Turn it on
 1. **Admin → one.solar → Notifications**: tick **Send notifications**, check the website address, choose email / Teams per event, and **Save**.
@@ -288,15 +316,6 @@ If UF's tenant doesn't offer the trigger, or says it needs a premium license, po
    1. Supabase → **Integrations**: turn on **pg_cron** and **pg_net**.
    2. Make a long random secret (`openssl rand -hex 32`) and add it as **CRON_SECRET** in Edge Functions → Secrets.
    3. Open [`supabase/ops/cron_send_notifications.sql`](../supabase/ops/cron_send_notifications.sql), put the same secret where it says, run it in the SQL Editor, and clear it from the editor. The secret is stored in Supabase Vault, not in the schedule or the repo.
-   4. Check: `select * from cron.job_run_details order by start_time desc limit 5;` shows runs every 5 minutes.
+   4. Check: `select * from cron.job_run_details order by start_time desc limit 5;` shows runs every 5 minutes, and `select status_code, created from net._http_response order by created desc limit 5;` shows 200 (401: the two secrets differ).
 
-## Yearly handover checklist
-
-Most of this is now the seven steps of **Admin → one.solar → Team & season → Open New season** (see *Starting a new season* in [orders.md](orders.md)). What they mean behind the scenes:
-1. **Start the season:** steps 1 to 5. Numbering restarts (e.g. SG27-001) and last season moves to the Archive. **Undo** on step 5 works until the first new request is submitted.
-2. **Roles:** step 3 hands over the lead roles and step 1 makes graduates alumni when the season starts. At any other time use **Admin → one.solar → Users** (**Graduated…** / **Deactivate…** offer to hand over open Workbench items). At least one person must always keep "Manage people", and there must always be an Admin.
-3. **Supabase:** invite the new leads to the Supabase organization (Organization settings → Team) so someone can run database updates and restore the project if it pauses.
-4. **GitHub:** give the new leads access to the `Solar-Gators/one.solar` repository.
-5. **Email (optional):** if you set up custom SMTP for sign-up and password-reset emails, make sure the account behind it isn't tied to someone who's graduating.
-6. **Notifications:** keep `CRON_SECRET` with the other secrets in the team's password manager. The Power Automate flow belongs to whoever built it. Add the new leads as co-owners (flow → **Share**) before the old owner's UF account goes away, or rebuild it and update `FLOW_URL`. Hand over the team Gmail's password too.
-7. **Workflow rules:** rules that name specific people (Orders → Settings → Approval rules) need updating when those people leave. A rule whose people are all gone falls back to "any Chief Engineer".
+Two more schedules are optional: `supabase/ops/cron_events.sql` and `supabase/ops/cron_projects.sql` send Events and Workbench reminders on days nobody opens those apps. `select jobname, schedule, active from cron.job;` lists the ones that are on.

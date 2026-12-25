@@ -194,7 +194,7 @@ id uuid pk, project_id uuid! → pm_projects, name text!, description text!, ver
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 
-## Functions the website calls (66)
+## Functions the website calls (67)
 
 - `pm_accept(id uuid, accepted bool)` → jsonb · 051:2781 · needs `Space role: approve`
 - `pm_add_ref(item uuid, kind text, ref uuid, note text)` → jsonb · 099:301 · needs `Space role: view` / `Space role: edit`
@@ -225,6 +225,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_move_item(id uuid, p jsonb)` → jsonb · 051:2556 · needs `Space role: edit` / `Space role: create`
 - `pm_my_caps()` → jsonb · 051:3613
 - `pm_order_warnings(project uuid)` → jsonb · 099:204
+- `pm_parts_used(item uuid)` → jsonb · 122:43
 - `pm_post_space_update(project uuid, health text, body text)` → void · 101:490 · needs `Space role: configure`
 - `pm_project_spend(project uuid)` → jsonb · 060:27
 - `pm_remove_ref(id uuid)` → void · 099:334 · needs `Space role: edit`
@@ -263,7 +264,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_watch(item uuid, on bool)` → void · 051:2870 · needs `Space role: view`
 - `pmx_linked_request_total(request uuid, project uuid)` → numeric · 060:15
 
-## Helpers, only used inside the database (57)
+## Helpers, only used inside the database (58)
 
 - `pm_mark_read(ids bigint[])` → void · 051:3591
 - `pm_may_edit_kinds()` → bool · 063:153 · needs `projects.kinds` / `projects.manage`
@@ -288,7 +289,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_has(user uuid, permission text)` → bool · 096:35
 - `pmx_kind_into(project uuid, k pm_kinds)` → void · 063:87
 - `pmx_lead_caps()` → text[] · 098:24
-- `pmx_leads_space(project uuid, user uuid)` → bool · 098:42
+- `pmx_leads_space(project uuid, user uuid)` → bool · 115:75
 - `pmx_log(project uuid, item uuid, kind text, summary text, data jsonb)` → bigint · 051:724
 - `pmx_main_workflow(project uuid)` → uuid · 063:77
 - `pmx_make_config(statuses jsonb, types jsonb, fields jsonb, gate text, free bool)` → jsonb · 070:10 · new projects: the Project Manager role includes "workflows"
@@ -301,6 +302,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_num(p text)` → numeric · 051:710
 - `pmx_open()` → void · 051:596
 - `pmx_order_alerts()` → int · 099:222
+- `pmx_part_used(item uuid, part uuid)` → numeric · 122:33
 - `pmx_patch(p jsonb)` → jsonb · 074:43 · the car is one of the parts of an item a person can set
 - `pmx_ref_name(kind text, label text)` → text · 099:290
 - `pmx_required(project uuid, type uuid, kind text, transition uuid)` → text[] · 051:2083
@@ -323,11 +325,12 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `projects_link_describe(ids uuid[])` → SETOF os_link_row · 069:241
 - `projects_link_search(q text, limit int)` → SETOF os_link_row · 069:251
 
-## Trigger functions (7)
+## Trigger functions (8)
 
 - `pmx_comment_mentions` · 093:84
 - `pmx_item_car` · 074:22
 - `pmx_item_mentions` · 093:48
+- `pmx_part_use_undone` · 122:181
 - `pmx_permanent` · 051:668
 - `pmx_project_kinds` · 063:135
 - `pmx_space_for_subsystem` · 072:64

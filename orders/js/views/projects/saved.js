@@ -5,6 +5,7 @@
  */
 import { auth } from '../../auth.js';
 import { esc } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { can, canCreateProjects, formDialog, attempt, toast, peopleField } from './kit.js';
 
@@ -72,7 +73,7 @@ export function bindViewPicker(root, { b, kind, projectId = null, views, current
       const saved = await attempt(() => pm.saveView(current.id, { config: getConfig(), version: current.version }), `Saved "${current.name}".`);
       if (saved) onPick(await refreshed(saved.id), saved.id);
     } else if (t.dataset.viewDelete !== undefined) {
-      if (!confirm(`Delete the ${noun} "${current.name}"${current.sharing === 'private' ? '' : ' for everyone it\'s shared with'}?`)) return;
+      if (!(await ask({ title: `Delete the ${noun} "${current.name}"${current.sharing === 'private' ? '' : ' for everyone it\'s shared with'}?`, ok: `Delete ${noun}`, danger: true }))) return;
       if (await attempt(() => pm.deleteView(current.id), 'Deleted.')) {
         await loadViews({ fresh: true });
         onPick(null, 'none');

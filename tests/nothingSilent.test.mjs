@@ -259,8 +259,8 @@ await test('people who run the site: one line for open problem reports and faile
   assert.deepEqual(await line(admin), [], 'errors are not reports');
   await by(mia, 'log_client_error', { kind: 'report', message: 'The page is blank' });
   assert.deepEqual(await line(admin), [['1 problem report', 1, 'admin/#/admin/diagnostics']]);
-  const msg = async () => (await one(`insert into notification_outbox (event, recipient_id, email, channel, payload, attempts, status) values ('test', $1, 'a@ufl.edu', 'email', '{}', 5, 'sending') returning id`, [mia])).id;
-  await db.query(`insert into notification_outbox (event, recipient_id, email, channel, payload, status) values ('test', $1, 'a@ufl.edu', 'email', '{}', 'failed')`, [mia]);
+  const msg = async () => (await one(`insert into notification_outbox (event, recipient_id, email, channel, payload, attempts, status) values ('approved', $1, 'a@ufl.edu', 'email', '{}', 5, 'sending') returning id`, [mia])).id;
+  await db.query(`insert into notification_outbox (event, recipient_id, email, channel, payload, status) values ('approved', $1, 'a@ufl.edu', 'email', '{}', 'failed')`, [mia]);
   const [a, b] = [await msg(), await msg()];
   for (const id of [a, b]) await call('finish_notification', id, false, 'mailbox full');
   assert.deepEqual(await line(admin), [['1 problem report and 2 messages that could not be sent', 3, 'admin/#/admin/diagnostics']], 'failures from before 113 don\'t count');

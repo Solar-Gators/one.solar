@@ -16,6 +16,7 @@ import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, c
   placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { lessonCard } from './lessons.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 import { personSelect, bindPersonSelects } from './people.js';
 import { relatedPanel } from '../../related.js';
@@ -32,6 +33,7 @@ const LOG_WORDS = {
   created: 'created the event', edited: 'edited the event', joined_link: 'joined by the invite link', link_reset: 'made a new invite link', cancelled: 'cancelled the event', uncancelled: 'brought the event back',
   checkin_opened: 'opened check-in', checkin_closed: 'closed check-in', checked_in: 'checked in', check_in_undone: 'undid the check-in of',
   check_in_restored: 'put back the check-in of', excused: 'excused', unexcused: 'took back the excuse of', marked_late: 'marked late:', marked_on_time: 'marked on time:',
+  lesson: 'wrote what to do differently next time', lesson_cleared: 'cleared what to do differently next time',
 };
 
 export async function renderEvent(el, ctx) {
@@ -85,6 +87,7 @@ export async function renderEvent(el, ctx) {
       ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes)}</div>` : ''}
       ${myBlock}
     </section>
+    <div data-event-lesson></div>
     <div data-event-files></div>
     <div class="card" data-event-comments></div>
     ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
@@ -94,6 +97,7 @@ export async function renderEvent(el, ctx) {
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
   bindLinkBox(el);
+  lessonCard(el.querySelector('[data-event-lesson]'), e, ctx.config);
   el.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar([calendarItem(e, { tentative: myRsvp?.answer === 'maybe' })]));
   // 080: slides, sign-up sheets, photos (the shared files & links of every app); the people running it add them
   renderAttachments(el.querySelector('[data-event-files]'), { kind: 'event', ownerId: e.id, framed: true, canEdit: host,
@@ -118,7 +122,7 @@ function bindHostActions(el, e, ctx) {
       if (await attempt(() => save({ cancelled: false }), 'It\'s back on')) ctx.rerender();
       return;
     }
-    const note = await askText({ title: 'Cancel this event?', label: 'Why (shown to everyone invited; optional)', required: false, ok: 'Cancel the event' });
+    const note = await askText({ title: 'Cancel this event?', label: 'Why (shown to everyone invited; optional)', required: false, ok: 'Cancel the event', danger: true });
     if (note === null) return;
     if (await attempt(() => save({ cancelled: true, cancel_note: note }), 'Cancelled')) ctx.rerender();
   });
@@ -289,7 +293,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       return drawViews();
     }
     if (v === 'delete') {
-      const name = await askText({ title: 'Delete a view', label: `Which one? (${views().map((w) => w.name).join(', ')})`, ok: 'Delete' });
+      const name = await askText({ title: 'Delete a view', label: `Which one? (${views().map((w) => w.name).join(', ')})`, ok: 'Delete view', danger: true });
       if (name) remember.set('views', views().filter((w) => w.name !== name));
       return drawViews();
     }

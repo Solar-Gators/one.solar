@@ -13,6 +13,7 @@ import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '.
 import { RULE_TYPES, EVENTS, PLACEHOLDERS, workflowSettings } from '../workflow.js';
 import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { ask } from '../../../shared/ask.js';
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -31,6 +32,8 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
   const isReviewer = (p) => (p.roles || []).some((r) => reviewerRoles.has(r));
   // Chief Engineers first, then everyone else.
   const everyone = [...people].sort((a, b) => isReviewer(b) - isReviewer(a) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
+  // 117: someone who left the team never holds a request up: the database leaves them out.
+  const onTeam = (id) => (people.find((p) => p.id === id)?.roles || []).some((r) => !['guest', 'alumni'].includes(r));
   const nameOf = (id) => {
     const p = people.find((x) => x.id === id);
     return p ? p.full_name || p.email : 'Someone who left';
@@ -58,9 +61,20 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
     const t = r.then?.type || 'any';
     if (t === 'auto') return 'approve automatically';
     if (t === 'any') return 'any Chief Engineer approves';
-    const names = (r.then.people || []).map(nameOf);
-    if (!names.length) return 'specific people (none picked yet → any Chief Engineer)';
+    const names = (r.then.people || []).filter(onTeam).map(nameOf);
+    if (!names.length) return r.then.people?.length ? 'any Chief Engineer or Admin approves' : 'specific people (none picked yet → any Chief Engineer)';
     return r.then.needAll && names.length > 1 ? `all of ${names.join(', ')} approve` : `${names.join(' or ')} approves`;
+  };
+
+  /** Named by the rule, but no longer on the team: say so, and what happens now. */
+  const leftNote = (r) => {
+    const picked = r.then?.type === 'people' ? r.then.people || [] : [];
+    const gone = picked.filter((id) => !onTeam(id)).map(nameOf);
+    if (!gone.length) return '';
+    const none = gone.length === picked.length;
+    return `<div class="alert alert-warning small" data-left>${esc(gone.join(' and '))} ${gone.length > 1 ? 'are' : 'is'} no longer on the team. ${none
+      ? 'Nobody this rule names is left, so any Chief Engineer or Admin can approve. Pick someone new, or delete the rule.'
+      : `This rule goes on without ${gone.length > 1 ? 'them' : 'this person'}. Edit it to pick someone new.`}</div>`;
   };
 
   const ruleEditor = (r, i) => {
@@ -94,11 +108,14 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
       ${
         type === 'people'
           ? `<div class="rule"><strong>Who</strong><span class="role-chips">${everyone
-              .map((p) => `<label class="role-chip ${picked.includes(p.id) ? 'on' : ''}"><input type="checkbox" data-w="person" value="${p.id}" ${picked.includes(p.id) ? 'checked' : ''}>${esc(p.full_name || p.email)}${isReviewer(p) ? ' <span class="muted small" title="Their role can approve requests">can approve</span>' : ''}</label>`)
+              .filter((p) => onTeam(p.id) || picked.includes(p.id))
+              .map((p) => `<label class="role-chip ${picked.includes(p.id) ? 'on' : ''}"><input type="checkbox" data-w="person" value="${p.id}" ${picked.includes(p.id) ? 'checked' : ''}>${esc(p.full_name || p.email)}${!onTeam(p.id) ? ' <span class="chip-tone tone-red">no longer on the team</span>' : isReviewer(p) ? ' <span class="muted small" title="Their role can approve requests">can approve</span>' : ''}</label>`)
               .join('')}</span></div>
             <div class="rule"><strong>Needs</strong>
               <label class="role-chip ${r.then.needAll ? '' : 'on'}"><input type="radio" name="need-${i}" data-w="needAll" value="" ${r.then.needAll ? '' : 'checked'}>Any one of them</label>
-              <label class="role-chip ${r.then.needAll ? 'on' : ''}"><input type="radio" name="need-${i}" data-w="needAll" value="1" ${r.then.needAll ? 'checked' : ''}>All of them (each must approve)</label></div>`
+              <label class="role-chip ${r.then.needAll ? 'on' : ''}"><input type="radio" name="need-${i}" data-w="needAll" value="1" ${r.then.needAll ? 'checked' : ''}>All of them (each must approve)</label>
+              ${r.then.needAll ? '<span class="hint">An Admin can request changes or reject, but an Admin\'s approval doesn\'t replace theirs.</span>' : ''}</div>
+            <p class="hint">Only an Admin can take the people named here off the team.</p>`
           : ''
       }
     </div>`;
@@ -121,6 +138,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
                   <button type="button" class="icon-btn" data-act="delete" aria-label="Delete rule">✕</button>
                 </span>
               </div>
+              ${leftNote(r)}
               ${open === i ? ruleEditor(r, i) : ''}
             </li>`
           )
@@ -222,7 +240,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
       markDirty();
       draw();
     } else if (act === 'delete') {
-      if (!confirm(`Delete "${state.rules[i].name || `Rule ${i + 1}`}"?`)) return;
+      if (!(await ask({ title: `Delete "${state.rules[i].name || `Rule ${i + 1}`}"?`, ok: 'Delete rule', danger: true }))) return;
       state.rules.splice(i, 1);
       open = null;
       markDirty();
@@ -274,6 +292,25 @@ const SGAA_SAMPLE = { ...SAMPLE, from_name: 'Alex Alum', from_kind: 'an alum', n
   details: 'Happy to help with layups.' };
 
 const STATUS_TONE = { sent: 'tone-green', pending: 'tone-amber', sending: 'tone-blue', failed: 'tone-red', cancelled: 'tone-gray' };
+
+/** Failed, or waiting for its next try: what "Retry all failed" sends again. */
+const needsRetry = (m) => m.event !== 'test' && ((m.status === 'failed' && !m.maybe_arrived) || (m.status === 'pending' && m.attempts > 0));
+
+/** A message's status in words. Teams only tells us it took the message, not that it arrived. */
+function statusText(m) {
+  if (m.status === 'sent' && m.channel === 'teams') return 'handed to Teams';
+  if (m.status === 'pending' && m.attempts > 0) return 'trying again';
+  if (m.maybe_arrived) return 'may have arrived';
+  return m.status;
+}
+
+/** "3 emails sent, 2 messages handed to Teams". */
+function sentText(r) {
+  const some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+  if (r.teams === undefined) return some(r.sent, 'message sent', 'messages sent').join(''); // the sender from before 124 doesn't say
+  const teams = r.teams;
+  return [...some(r.sent - teams, 'email sent', 'emails sent'), ...some(teams, 'message handed to Teams', 'messages handed to Teams')].join(', ');
+}
 
 export async function renderNotifications(el, { config, rerender, reloadConfig }) {
   const saved = config.notifications || {};
@@ -337,7 +374,9 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   const logTable = () => {
     if (logError) return errorBox(logError);
     if (!log.length) return '<p class="empty small">Nothing sent yet.</p>';
-    return `<div class="table-wrap flat"><table class="table notif-log stack-mobile">
+    return `<p class="muted small">A message that doesn't go out is tried again after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed.
+        "Handed to Teams" means Teams took it. one.solar can't see whether it arrived.</p>
+      <div class="table-wrap flat"><table class="table notif-log stack-mobile">
       <thead><tr><th>When</th><th>Event</th><th>To</th><th>Via</th><th>Status</th><th></th></tr></thead>
       <tbody>${log
         .map(
@@ -346,7 +385,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           <td data-label="Event">${esc(EVENTS.find((e) => e.key === m.event)?.label || (m.event === 'test' ? 'Test' : m.event))}${m.payload?.request_number ? ` <a class="mono small" href="#/requests/${esc(m.payload.request_number)}">${esc(m.payload.request_number)}</a>` : ''}</td>
           <td data-label="To">${esc(m.email)}</td>
           <td data-label="Via">${m.channel === 'teams' ? 'Teams' : 'Email'}</td>
-          <td data-label="Status"><span class="badge ${STATUS_TONE[m.status] || ''}">${esc(m.status)}</span>${m.attempts > 1 ? ` <span class="muted small">${m.attempts} tries</span>` : ''}
+          <td data-label="Status"><span class="badge ${m.maybe_arrived ? 'tone-amber' : STATUS_TONE[m.status] || ''}">${esc(statusText(m))}</span>${m.attempts > 1 ? ` <span class="muted small">${m.attempts} tries</span>` : ''}
+            ${m.status === 'pending' && m.attempts ? `<div class="muted small">Next try ${fmtDateTime(m.send_after)}</div>` : ''}
             ${m.error ? `<div class="small error-text">${esc(m.error)}</div>` : ''}</td>
           <td>${m.status === 'failed' ? `<button type="button" class="btn btn-sm" data-retry="${m.id}">Retry</button>` : ''}</td>
         </tr>`
@@ -356,7 +396,11 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
   const draw = () => {
     el.querySelector('#events').innerHTML = eventRows();
+    drawLog();
+  };
+  const drawLog = () => {
     el.querySelector('#log').innerHTML = logTable();
+    el.querySelector('#retry-all').hidden = !log.some(needsRetry);
   };
 
   el.innerHTML = `
@@ -399,7 +443,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     </section>
 
     <section class="card">
-      <div class="card-head"><h2>Recent messages</h2><button type="button" class="btn btn-sm" id="send-now">Send waiting messages now</button></div>
+      <div class="card-head"><h2>Recent messages</h2><div class="card-actions"><button type="button" class="btn btn-sm" id="retry-all" hidden>Retry all failed</button>
+        <button type="button" class="btn btn-sm" id="send-now">Send waiting messages now</button></div></div>
       <div id="send-result"></div>
       <div id="log"></div>
     </section>
@@ -421,17 +466,17 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     } catch (err) {
       logError = err;
     }
-    el.querySelector('#log').innerHTML = logTable();
+    drawLog();
   };
-  const sendNow = async (box) => {
+  const sendNow = async (box, note = '') => {
     box.innerHTML = '<p class="muted small">Sending…</p>';
     try {
       const r = await api.sendNotificationsNow();
       box.innerHTML = r.failed
-        ? errorBox(Object.assign(new Error(`${r.sent} sent, ${r.failed} failed.`), { details: r.errors || [] }))
-        : `<div class="alert alert-success">${r.sent ? `${r.sent} message${r.sent === 1 ? '' : 's'} sent.` : 'Nothing was waiting.'}</div>`;
+        ? errorBox(Object.assign(new Error(`${r.failed} message${r.failed === 1 ? '' : 's'} didn't go out${r.sent ? ` (${sentText(r)})` : ''}. The list below says what happens next.`), { details: r.errors || [] })) + note
+        : `<div class="alert alert-success">${r.sent ? `${sentText(r)}.` : log.some((m) => m.status === 'pending' && m.attempts > 0) ? 'Nothing is due yet. The list below says when each message is tried again.' : 'Nothing was waiting.'}${r.teams ? ' Look in Teams to see that it arrived.' : ''}</div>${note}`;
     } catch (err) {
-      box.innerHTML = errorBox(err);
+      box.innerHTML = errorBox(err) + note;
     }
     await reloadLog();
   };
@@ -483,10 +528,35 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       btn.disabled = true;
       await sendNow(el.querySelector('#send-result'));
       btn.disabled = false;
+    } else if (btn.id === 'retry-all') {
+      btn.disabled = true;
+      const box = el.querySelector('#send-result');
+      try {
+        const { retried: n, left_out: left } = await api.retryFailedNotifications({ onlyCount: true });
+        const note = left ? `<p class="muted small">${left} left out: more than a week old, from before "Retry all failed" was added, may have arrived already, no longer true, or the person left the team. Each has its own Retry below.</p>` : '';
+        if (!n) box.innerHTML = `<div class="alert alert-info">There is nothing "Retry all failed" can send.</div>${note}`;
+        else if (await ask({ title: `Send ${n} message${n === 1 ? '' : 's'} again?`, ok: n === 1 ? 'Send it again' : 'Send them again' })) {
+          await api.retryFailedNotifications();
+          await sendNow(box, note);
+        }
+      } catch (err) {
+        box.innerHTML = errorBox(err);
+      }
+      btn.disabled = false;
     } else if (btn.dataset.retry) {
       btn.disabled = true;
       try {
-        await api.retryNotification(Number(btn.dataset.retry));
+        const id = Number(btn.dataset.retry);
+        try {
+          await api.retryNotification(id);
+        } catch (err) {
+          if (err.code !== 'OS428') throw err;
+          if (!(await ask({ title: 'Send it anyway?', text: err.message, ok: 'Send it anyway' }))) {
+            btn.disabled = false;
+            return;
+          }
+          await api.retryNotificationAnyway(id);
+        }
         await sendNow(el.querySelector('#send-result'));
       } catch (err) {
         el.querySelector('#send-result').innerHTML = errorBox(err);

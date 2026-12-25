@@ -29,6 +29,11 @@
   "returns": "void",
   "anon": false
  },
+ "approver_leaving_problems": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ask_sponsors_again": {
   "args": "p_ids uuid[], p_season text, p_car text",
   "returns": "integer",
@@ -54,9 +59,24 @@
   "returns": "uuid",
   "anon": true
  },
+ "budget_over": {
+  "args": "p_requests uuid[]",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "budget_over_if": {
+  "args": "p_line text, p_total numeric, p_except uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "budget_rename_parents": {
   "args": "p_from text, p_to text, p_deleting boolean",
   "returns": "void",
+  "anon": false
+ },
+ "budget_use": {
+  "args": "p_except uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "cancel_request": {
@@ -331,6 +351,11 @@
  },
  "ev_save_event": {
   "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_lesson": {
+  "args": "p_event uuid, p_text text, p_was text",
   "returns": "jsonb",
   "anon": false
  },
@@ -874,6 +899,11 @@
   "returns": "void",
   "anon": false
  },
+ "my_first_week": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_inbox": {
   "args": "",
   "returns": "jsonb",
@@ -889,7 +919,17 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_notice_updates_113": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_positions": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_role_notes": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -912,6 +952,11 @@
  "my_updates_read": {
   "args": "p_ids text[]",
   "returns": "void",
+  "anon": false
+ },
+ "old_pages_still_open": {
+  "args": "",
+  "returns": "boolean",
   "anon": false
  },
  "org_add_subsystems": {
@@ -1151,6 +1196,11 @@
  },
  "pm_order_warnings": {
   "args": "p_project uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_parts_used": {
+  "args": "p_item uuid",
   "returns": "jsonb",
   "anon": false
  },
@@ -1399,6 +1449,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "requests_waiting": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "restore_deleted_record": {
   "args": "p_id bigint",
   "returns": "jsonb",
@@ -1414,7 +1469,17 @@
   "returns": "void",
   "anon": false
  },
+ "retry_failed_notifications": {
+  "args": "p_only_count boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "retry_notification": {
+  "args": "p_id bigint",
+  "returns": "void",
+  "anon": false
+ },
+ "retry_notification_anyway": {
   "args": "p_id bigint",
   "returns": "void",
   "anon": false
@@ -1424,9 +1489,24 @@
   "returns": "void",
   "anon": false
  },
+ "review_request_checked": {
+  "args": "p_id uuid, p_decision text, p_comment text, p_expected_updated_at timestamp with time zone",
+  "returns": "void",
+  "anon": false
+ },
  "role_change_problem": {
   "args": "p_role text",
   "returns": "text",
+  "anon": false
+ },
+ "role_notes_left": {
+  "args": "p_role text, p_sub uuid",
+  "returns": "integer",
+  "anon": false
+ },
+ "role_notes_of": {
+  "args": "p_role text, p_sub uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "save_finance_season": {
@@ -1467,6 +1547,11 @@
  "save_request_once": {
   "args": "p_client_token uuid, p_request jsonb, p_items jsonb, p_action text",
   "returns": "text",
+  "anon": false
+ },
+ "save_role_note": {
+  "args": "p_role text, p_sub uuid, p_note jsonb, p_seen timestamp with time zone",
+  "returns": "void",
   "anon": false
  },
  "save_season_step": {
@@ -1527,6 +1612,11 @@
  "season_welcome": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "sees_finances": {
+  "args": "",
+  "returns": "boolean",
   "anon": false
  },
  "set_budgets": {
@@ -1752,6 +1842,11 @@
  "start_planned_season": {
   "args": "p_season text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "subsystem_leads": {
+  "args": "p_sub uuid",
+  "returns": "uuid[]",
   "anon": false
  },
  "undo_new_season": {

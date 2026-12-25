@@ -73,7 +73,7 @@ import { renderJoin } from './views/events/linkbox.js';
 import { errorBox, esc } from './ui.js';
 import { api } from './api.js';
 import { needsText, rolesWith } from './messages.js';
-import { confirmLeave } from './leaveGuard.js';
+import { unsaved, askLeave, releaseGuard } from './leaveGuard.js';
 import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
 import { appUrl, signInUrl } from '../../shared/onesolar.js';
 
@@ -309,7 +309,9 @@ function placeholder(path) {
 }
 
 export function startRouter(ctx, { onRender } = {}) {
+  let leaving = null;   // while "Leave this page without saving?" is up: { from: the page's address, stop() }
   const render = async () => {
+    leaving?.stop();   // the page is being replaced (it finished saving), so there's nothing left to ask
     const token = ++renderToken;
     // A page that takes more than a moment shows a thin bar at the top (apps that style body.is-loading).
     const slow = setTimeout(() => token === renderToken && document.body.classList.add('is-loading'), 250);
@@ -317,14 +319,15 @@ export function startRouter(ctx, { onRender } = {}) {
     const sk = auth.signedIn && path !== shownPath
       ? setTimeout(() => token === renderToken && document.getElementById('app')?.replaceChildren(placeholder(path)), 300) : null;
     try {
-      await renderPage(token);
+      // `quiet`: the view is waiting for the person, not loading, so no bar
+      await renderPage(token, () => (clearTimeout(slow), token === renderToken && document.body.classList.remove('is-loading')));
     } finally {
       clearTimeout(slow);
       clearTimeout(sk);
       if (token === renderToken) (document.body.classList.remove('is-loading'), (shownPath = path));
     }
   };
-  const renderPage = async (token) => {
+  const renderPage = async (token, quiet) => {
     // No address (the app was just opened): the app's own first page (Orders' Home, the Sponsors board…).
     // "#/inventory/items?q=bolt": the page, then its filters (kept in the address, so a link or Back keeps them).
     const [path, search = ''] = (location.hash.replace(/^#/, '') || homePath()).split('?');
@@ -374,7 +377,7 @@ export function startRouter(ctx, { onRender } = {}) {
       } else if (route.perm && !route.perm.some((p) => auth.can(p))) {
         el.innerHTML = await noAccess(route.perm);
       } else {
-        await route.view(el, { ...ctx, params, rerender: render });
+        await route.view(el, { ...ctx, params, rerender: render, quiet });
       }
     } catch (err) {
       el.innerHTML = errorBox(err);
@@ -384,20 +387,31 @@ export function startRouter(ctx, { onRender } = {}) {
     onRender?.();
   };
 
-  // Leaving a page with unsaved changes asks first; "Stay" puts the address back.
-  let currentHash = location.hash;
+  // Leaving a page with unsaved changes asks first; "Stay" puts the address back. While the question is up the address
+  // is already the new one (so Back and Forward stay in order) and can change again: "Leave" goes to the newest, and
+  // coming back to this page's own address takes the question away.
   let reverting = false;
-  window.addEventListener('hashchange', () => {
+  window.addEventListener('hashchange', async (e) => {
     if (reverting) {
       reverting = false;
       return;
     }
-    if (!confirmLeave()) {
-      reverting = true;
-      location.hash = currentHash;
-      return;
+    if (leaving && location.hash === leaving.from) return leaving.stop();
+    if (unsaved()) {
+      if (leaving) return;
+      const question = new AbortController();
+      const mine = { from: new URL(e.oldURL).hash, stop: () => ((leaving = null), question.abort()) };
+      leaving = mine;
+      const leave = await askLeave(question.signal);
+      if (leaving !== mine) return;   // taken away: see above
+      leaving = null;
+      if (!leave) {
+        reverting = true;
+        location.hash = mine.from;
+        return;
+      }
+      releaseGuard();
     }
-    currentHash = location.hash;
     render();
     window.scrollTo(0, 0);
   });

@@ -999,7 +999,7 @@ await test('budgets can block the approval that would go over', async () => {
   const first = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
   await review(ce, first, 'approve');
   const second = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
-  await rejects(review(ce, second, 'approve'), /over its budget: \$60\.00 used \+ \$60\.00 = \$120\.00 of \$100\.00/);
+  await rejects(review(ce, second, 'approve'), /would put Aero \$20\.00 over budget\./);
   assert.equal(await statusOf(second), 'Submitted');
   await review(ce, second, 'reject', 'Over budget'); // rejecting is always allowed
   // Without "block" it's only shown on the website.
@@ -1068,9 +1068,15 @@ await test('the sender claims each message once, retries failures, then gives up
     assert.equal(new Set([...first, ...second].map((r) => r.id)).size, first.length + second.length); // no overlap
     const id = first[0].id;
     await db.query(`select finish_notification($1, true, '')`, [first[1].id]);
+    await db.query(`update notification_outbox set event = 'items_changed' where id = $1`, [id]); // news that stays true: outdated news isn't tried again (124)
     for (let i = 0; i < 5; i++) {
       await db.query(`select finish_notification($1, false, 'Mailbox unavailable')`, [id]);
-      if (i < 4) await db.query(`select * from claim_notifications(100)`); // back to pending → picked up again
+      if (i === 4) break;
+      const wait = (await db.query(`select status, round(extract(epoch from send_after - now()) / 60)::int m from notification_outbox where id = $1`, [id])).rows[0];
+      assert.deepEqual(wait, { status: 'pending', m: [5, 30, 120, 720][i] }); // longer before each new try (124)
+      assert.equal((await db.query(`select * from claim_notifications(100)`)).rows.filter((r) => r.id === id).length, 0); // not yet
+      await db.query(`update notification_outbox set send_after = now() where id = $1`, [id]);
+      await db.query(`select * from claim_notifications(100)`); // time's up → picked up again
     }
     const row = async (x) => (await db.query(`select status, attempts, error from notification_outbox where id = $1`, [x])).rows[0];
     assert.deepEqual(await row(id), { status: 'failed', attempts: 5, error: 'Mailbox unavailable' });
@@ -1214,7 +1220,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
   assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [], rev: 1 });   // 095: rev goes up with each change
   assert.ok(Array.isArray(wf.rules)); // the rules are left alone
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], unit_price: 400 }]));
-  await rejects(review(ce, number, 'approve'), /over its budget.*add a note saying why/);
+  await rejects(review(ce, number, 'approve'), /would put Aero \$470\.00 over budget\..*add a note saying why/);
   await review(ce, number, 'approve', 'Competition is next week');
   assert.equal(await statusOf(number), 'Approved');
   const { rows } = await db.query(`select comment from approvals a join requests r on r.id = a.request_id where r.request_number = $1`, [number]);
@@ -1546,8 +1552,7 @@ await test('Ledger: purchases on their own count toward a budget when approving'
   await as(treasurer, () => rpc('set_budgets', [{ field: 'subsystem', amounts: { Aero: String(used + 100) }, block: true }]));
   await as(treasurer, () => rpc('save_purchase', [null, { description: 'Primer', amount: '80', category: 'aero ', dept_status: 'ordered' }]));
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], quantity: 1, unit_price: 30 }]));
-  const err = await rejects(review(ce, number, 'approve'), /over its budget/);
-  assert.ok(err.message.includes(`$${(used + 80).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} used + $30.00`), err.message);
+  await rejects(review(ce, number, 'approve'), /would put Aero \$10\.00 over budget\./);
   const cancelled = (await db.query(`select id from finance_purchases where description = 'Primer'`)).rows[0].id;
   await as(treasurer, () => rpc('save_purchase', [cancelled, { dept_status: 'cancelled' }]));
   await review(ce, number, 'approve'); // cancelled purchases don't count
@@ -1564,8 +1569,7 @@ await test('Ledger: the Treasurer can move a request to another budget category 
   const line = (await as(treasurer, () => rpc('save_purchase', [null, { request_id: firstId, category: ' suspension ' }]))).rows[0].result;
   assert.equal((await db.query(`select category from finance_purchases where id = $1`, [line])).rows[0].category, 'suspension');
   const second = numberOf(await submit({ ...vendorRequest, subsystem: 'Suspension' }, [{ ...oneItem[0], quantity: 1, unit_price: 20 }]));
-  const err = await rejects(review(ce, second, 'approve'), /over its budget/); // the moved one counts there now
-  assert.ok(err.message.includes(`$${(used + 30).toFixed(2)} used + $20.00`), err.message);
+  await rejects(review(ce, second, 'approve'), /would put Suspension \$10\.00 over budget\./); // the moved one counts there now
   await as(treasurer, () => rpc('save_purchase', [line, { category: '' }])); // back to what the request says
   await review(ce, second, 'approve');
   assert.equal(await statusOf(second), 'Approved');
@@ -1623,7 +1627,7 @@ await test('Budget categories inside categories; approving checks every budget a
   const used = Number((await db.query(`select coalesce(sum(request_total(id)), 0) n from requests where subsystem = 'Aero' and season = $1 and status in ('Approved', 'Ordered', 'Received')`, [thisSeason])).rows[0].n);
   await as(treasurer, () => rpc('set_budgets', [{ ...base, block: true, amounts: { Mechanical: String(used + 50) }, parents: { Aero: 'Mechanical' } }]));
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], quantity: 1, unit_price: 80 }]));
-  await rejects(review(ce, number, 'approve'), /Mechanical \(which Aero is under\) over its budget/);
+  await rejects(review(ce, number, 'approve'), /would put Mechanical \(which Aero is under\) \$30\.00 over budget\./);
   await review(ce, number, 'approve', 'Wings first');
   assert.equal(await statusOf(number), 'Approved');
   // Moving money: both budgets change, and the move is kept.

@@ -8,11 +8,14 @@ import { esc, fmtDate, errorBox, setFlash, takeFlash } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { ANSWERS, WORK } from './newSeason.js';
 import { openPicker } from './projects/pick.js';
+import { notesHref } from './roleNotes.js';
+import { ask } from '../../../shared/ask.js';
 
-export async function renderOsSeason(el, { rerender }) {
+export async function renderOsSeason(el, { config, rerender }) {
   const q = await api.seasonQuestions();
   const mine = q?.open ? await api.myPositions() : null;   // 108; null before it
   const { season = '', open = false, answer = null, spaces = [], orders = [] } = q || {};
+  const hasNotes = Number(config.schemaVersion) >= 116;
   const keep = ['graduating', 'leaving'].includes(answer) ? 'Nobody picked yet' : "I'm keeping it";
   el.innerHTML = `${takeFlash()}
     <div class="page-header"><div><h1>${season ? `Getting ready for ${esc(season)}` : 'New season'}</h1><p class="subtitle"><a href="#/inbox">Back to the Inbox</a></p></div></div>
@@ -22,7 +25,7 @@ export async function renderOsSeason(el, { rerender }) {
       <div class="ns-answers" role="group" aria-label="Are you coming back?">${ANSWERS.map(([k, label]) => `<button type="button" class="btn${answer === k ? ' btn-primary' : ''}" data-say="${k}" aria-pressed="${answer === k}">${label}</button>`).join('')}</div></section>` : ''}
     ${mine?.positions.length ? `<section class="card"><h2>Who takes over from you?</h2>
       <p class="muted">Pick who gets ${mine.positions.length === 1 ? 'your role' : 'each of your roles'} when ${esc(season)} starts. You keep it until then, and can change this until the season starts.</p>
-      ${mine.positions.map((p, i) => { const to = mine.people.find((x) => x.id === p.to)?.name; return `<div class="ns-row"><strong>${esc(p.label)}</strong><span class="muted small">${to ? `Goes to ${esc(to)}` : ''}</span>
+      ${mine.positions.map((p, i) => { const to = mine.people.find((x) => x.id === p.to)?.name; return `<div class="ns-row"><strong>${esc(p.label)}</strong><span class="muted small">${[to && `Goes to ${esc(to)}`, hasNotes && `<a href="${esc(appUrl('account/'))}${notesHref(p.role, p.sub)}">${to ? `Leave notes for ${esc(to)}` : 'Notes for this role'}</a>`].filter(Boolean).join(' · ')}</span>
         <div><button type="button" class="ns-pick" data-over="${i}" aria-haspopup="listbox" aria-label="Who takes over ${esc(p.label)}: ${esc(to || keep)}">${esc(to || keep)}</button></div></div>`; }).join('')}</section>` : ''}
     ${spaces.length ? `<section class="card"><h2>Unfinished work in your Space${spaces.length > 1 ? 's' : ''}</h2>
       <p class="muted">${open ? `This happens when ${esc(season)} starts.` : 'This happens as soon as you choose.'} Finished items aren't touched.</p>
@@ -50,12 +53,12 @@ export async function renderOsSeason(el, { rerender }) {
     const v = await openPicker(b, { label: `Who takes over ${p.label}?`, value: p.to || 'me', search: true, placeholder: 'Type a name', width: Math.min(320, Math.max(240, b.offsetWidth)),
       options: [{ value: 'me', label: keep }, ...mine.people.map((x) => ({ value: x.id, label: x.name }))] });
     if (!v || v === (p.to || 'me')) return;
-    save(() => api.handOverRole(p.role, p.sub, v === 'me' ? null : v), v === 'me' ? `Saved: nobody is picked for ${p.label}.` : `Saved: ${mine.people.find((x) => x.id === v).name} becomes ${p.label} when ${season} starts.`);
+    save(() => api.handOverRole(p.role, p.sub, v === 'me' ? null : v), v === 'me' ? `Saved: nobody is picked for ${p.label}.` : `Saved: ${mine.people.find((x) => x.id === v).name} becomes ${p.label} when ${season} starts.${hasNotes ? ' You can leave them notes here.' : ''}`);
   }));
-  el.querySelectorAll('[data-space]').forEach((s) => s.addEventListener('change', () => {
+  el.querySelectorAll('[data-space]').forEach((s) => s.addEventListener('change', async () => {
     if (!s.value) return;
     const name = spaces.find((x) => x.id === s.dataset.space).name;
-    if (!open && s.value !== 'leave' && !confirm(`${WORK.find(([k]) => k === s.value)[1]}: do this now for ${name}?`)) return void (s.value = spaces.find((x) => x.id === s.dataset.space).choice || '');
+    if (!open && s.value !== 'leave' && !(await ask({ title: `Do this now for ${name}?`, text: `${WORK.find(([k]) => k === s.value)[1]}.`, ok: 'Do it now' }))) return void (s.value = spaces.find((x) => x.id === s.dataset.space).choice || '');
     save(() => api.decideSeasonWork(s.dataset.space, s.value), `Saved for ${name}.`);
   }));
 }

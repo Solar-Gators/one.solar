@@ -67,12 +67,12 @@ await test('a new season: last season\'s budgets are filed; the categories stay,
 });
 
 await test('a request from last season is checked against last season\'s budget; one from this season against this one\'s', async () => {
-  assert.match(await call('budget_problem', old), /Aero over its budget: \$0\.00 used \+ \$150\.00 = \$150\.00 of \$100\.00/);
+  assert.match(await call('budget_problem', old), /^This would put Aero \$50\.00 over budget\.$/);
   const now = await request('SG32-001', 'Aero', 150, NEXT);
   assert.equal(await call('budget_problem', now), null);   // nothing set yet
   const b = await live();
   await by(treasurer, 'set_budgets', { ...b, amounts: { Aero: '120' } });
-  assert.match(await call('budget_problem', now), /of \$120\.00/);
+  assert.match(await call('budget_problem', now), /^This would put Aero \$30\.00 over budget\.$/);
   const unknown = await request('SG20-001', 'Aero', 9999, '2019-2020');   // no budgets were kept for it
   assert.equal(await call('budget_problem', unknown), null);
 });

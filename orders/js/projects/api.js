@@ -41,6 +41,8 @@ export const pm = {
   /** My project role in each project I've been added to. */
   myRoles: async (userId) => (userId ? unwrap(await supabase.from('pm_members').select('project_id, role_id').eq('user_id', userId).order('project_id')) : []),
   /** Where I am on the team (056): my divisions and subsystems, my main one first. Empty before 056 or for guests. */
+  /** Who leads a subsystem (118): user ids. */
+  subsystemLeads: (id) => call('subsystem_leads', { p_sub: id }),
   myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', userId).order('main', { ascending: false })) : []),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
@@ -202,6 +204,10 @@ export const pm = {
   setRefQty: (id, qty) => call('pm_set_ref_qty', { p_ref: id, p_qty: qty }),
   /** 061: { [inventory item id]: { total, items: [{ qty, key, title, project, start, due }] } } reserved by open project items. */
   inventoryReserved: (ids) => (ids.length ? call('inventory_reserved', { p_items: ids }) : Promise.resolve({})),
+  /** 122: { [inventory item id]: how many were used for this item }. */
+  partsUsed: (itemId) => call('pm_parts_used', { p_item: itemId }),
+  /** 050: put back what was just used here (the same undo as in Inventory). */
+  undoPartUse: (opId, target) => call('inventory_reverse', { p_op: opId, p_target: target, p_reason: 'Undo (from the work item)' }),
   /** 061: open items whose linked order isn't placed and that start soon (or already did). */
   orderWarnings: (projectId) => call('pm_order_warnings', { p_project: projectId }),
   /** 062: an item's description (search results leave it out), for the timeline's side panel. */

@@ -57,7 +57,7 @@ const elec = (await one(`insert into org_divisions (name) values ('Electrical') 
 const bms = (await one(`insert into org_subsystems (division_id, name) values ($1, 'BMS') returning id`, [elec])).id;
 const mc = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Motor Controller') returning id`, [elec])).id;
 for (const [u, s] of [[kid, bms], [lead, bms], [peer, bms], [otherLead, mc]]) {
-  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [u, elec, s]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, $4)`, [u, elec, s, u === lead || u === otherLead]);
 }
 const tid = (await db.query(`select t.id from eval_templates t join eval_tracks k on k.id = t.track_id
   where (k.id = 'master' or k.parent_id = 'master') and t.removed_at is null order by (k.id = 'master'), t.created_at limit 1`)).rows[0].id;

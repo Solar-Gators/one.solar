@@ -28,6 +28,12 @@
 .ev-facts dt { font-size: 12px; color: var(--muted); }
 .ev-facts dd { margin: 2px 0 0; }
 .ev-notes { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 6px; }
+.ev-lesson label { display: block; font-weight: 600; margin-bottom: 6px; }
+.ev-lesson textarea { width: 100%; }
+.ev-lesson .form-actions { margin-top: 8px; }
+.ev-lessons { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; }
+.ev-lessons ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.ev-lessons .rt-text { overflow-wrap: anywhere; }
 .ev-cal-btn { display: flex; margin-top: 6px; }
 .ev-cal-list { display: grid; gap: 8px; max-height: 40vh; overflow: auto; }
 .ev-cal-list .pm-check { align-items: flex-start; }
