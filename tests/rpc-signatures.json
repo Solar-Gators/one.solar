@@ -334,6 +334,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_save_lesson": {
+  "args": "p_event uuid, p_text text, p_was text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_save_list": {
   "args": "p_id uuid, p jsonb",
   "returns": "jsonb",

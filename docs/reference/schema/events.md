@@ -25,7 +25,7 @@ id uuid pk, schedule_id uuid! → ev_schedules, event_id uuid! → ev_events, ro
 Read: `(ev_runs_schedule(schedule_id) OR ((status <> 'proposed'::text) AND ((user_id = auth.uid()) OR ( SELECT ev_sees_all() AS ev_sees_all) OR ev_sees(event_id))))`
 
 ### ev_events
-id uuid pk, title text!, category_id uuid → ev_categories, starts_at timestamptz!, ends_at timestamptz, location text!, notes text!, invite jsonb!, ask_rsvp bool!, allow_walkins bool!, questions jsonb!, late_after_min int, host_id uuid → profiles, cohosts uuid[]!, checkin_open bool!, checkin_opened_at timestamptz, cancelled_at timestamptz, cancel_note text!, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, kind text!, schedule_id uuid → ev_schedules, series_id uuid → ev_series, series_date date, series_slot int, detached bool!, shift_label text!, reminded_at timestamptz
+id uuid pk, title text!, category_id uuid → ev_categories, starts_at timestamptz!, ends_at timestamptz, location text!, notes text!, invite jsonb!, ask_rsvp bool!, allow_walkins bool!, questions jsonb!, late_after_min int, host_id uuid → profiles, cohosts uuid[]!, checkin_open bool!, checkin_opened_at timestamptz, cancelled_at timestamptz, cancel_note text!, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, kind text!, schedule_id uuid → ev_schedules, series_id uuid → ev_series, series_date date, series_slot int, detached bool!, shift_label text!, reminded_at timestamptz, lesson text, lesson_by_name text, lesson_at timestamptz
 
 Read: `ev_sees(id)`
 Triggers: os_comments_cleanup, os_notice_event
@@ -110,7 +110,7 @@ id uuid pk, name text!, questions jsonb!, created_by uuid → profiles, created_
 
 Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.create'::text) AS has_permission) OR ( SELECT ev_sees_all() AS ev_sees_all)))`
 
-## Functions the website calls (55)
+## Functions the website calls (56)
 
 - `ev_answer_assignment(id uuid, yes bool, note text)` → jsonb · 075:1537
 - `ev_answer_swap(swap uuid, yes bool)` → jsonb · 075:1682
@@ -147,6 +147,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_save_availability(poll uuid, marks jsonb, note text)` → jsonb · 075:642
 - `ev_save_category(id uuid, p jsonb)` → jsonb · 064:686 · needs `events.create`
 - `ev_save_event(id uuid, p jsonb)` → jsonb · 076:180
+- `ev_save_lesson(event uuid, text text, was text)` → jsonb · 111:18
 - `ev_save_list(id uuid, p jsonb)` → jsonb · 075:1830
 - `ev_save_poll(id uuid, p jsonb)` → jsonb · 076:190
 - `ev_save_roles(event uuid, roles jsonb)` → jsonb · 075:989
