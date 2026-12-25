@@ -73,7 +73,7 @@ async function as(uid, fn) {
   }
 }
 const people = {};
-for (const [name, roles] of Object.entries({ admin: ['admin'], member: ['member'], lead: ['member', 'subteam_lead'], treasurer: ['member', 'treasurer'], ce: ['member', 'chief_engineer'], guest: ['guest'], former: ['alumni'] })) people[name] = await person(name, roles);
+for (const [name, roles] of Object.entries({ admin: ['admin'], member: ['member'], lead: ['member', 'subsystem_lead'], treasurer: ['member', 'treasurer'], ce: ['member', 'ce'], guest: ['guest'], former: ['alumni'] })) people[name] = await person(name, roles);
 const retryAll = () => as(people.admin, async () => (await q(`select retry_failed_notifications() r`))[0].r);
 
 console.log('Messages when sending fails (111)');

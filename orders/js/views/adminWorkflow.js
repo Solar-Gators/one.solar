@@ -455,7 +455,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       const r = await api.sendNotificationsNow();
       box.innerHTML = r.failed
         ? errorBox(Object.assign(new Error(`${r.failed} message${r.failed === 1 ? '' : 's'} didn't go out${r.sent ? ` (${sentText(r)})` : ''}. The list below says what happens next.`), { details: r.errors || [] })) + note
-        : `<div class="alert alert-success">${r.sent ? `${sentText(r)}.` : 'Nothing was waiting.'}${r.teams ? ' Look in Teams to see that it arrived.' : ''}</div>${note}`;
+        : `<div class="alert alert-success">${r.sent ? `${sentText(r)}.` : log.some(needsRetry) ? 'Nothing is due yet. "Retry all failed" sends the ones below now.' : 'Nothing was waiting.'}${r.teams ? ' Look in Teams to see that it arrived.' : ''}</div>${note}`;
     } catch (err) {
       box.innerHTML = errorBox(err) + note;
     }
