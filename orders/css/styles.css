@@ -1804,6 +1804,17 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .sp-edit { display: grid; gap: 6px; }
 .sp-edit input { width: 100%; }
 .sp-edit-actions { display: flex; gap: 6px; }
+.sp-promises { list-style: none; margin: 0 0 10px; padding: 0; }
+.sp-promises > li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.sp-promises > li:first-child { border-top: 0; padding-top: 0; }
+.sp-promises > li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sp-promises input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
+.sp-promises .is-done .sp-promise-what { color: var(--muted); text-decoration: line-through; }
+.sp-promise-tick { display: flex; align-items: flex-start; gap: 10px; font: inherit; margin: 0; }
+.sp-promise-tick input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.sp-promise-form { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.sp-promise-form input { width: 100%; }
+.sp-promise-form .sp-edit-actions { flex-wrap: wrap; }
 .sp-fold { display: none; }
 .sponsor-timeline .rt-text { margin-top: 4px; }
 @media (max-width: 760px) {
@@ -1813,6 +1824,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
   .sp-page { gap: 0; }
   .sp-main { display: contents; }
   .sp-main > .sp-next { order: -2; }
+  .sp-main > #sp-promised { order: -1; }
   .detail-side > .sp-details.sp-details { order: -1; }
   .sp-fold { display: inline-block; }
   .sp-details:not(.is-open) .sp-details-body { display: none; }
