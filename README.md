@@ -136,9 +136,9 @@ still show through.
 npm install
 npm run dev:fake
 ```
-Open http://localhost:5173/. `dev:fake` needs no database: Orders runs every migration in an in-browser Postgres,
-and the home screen and Solar Evals use stand-ins (`/?fake`, `/?fake=admin`, `/evals/?fake`). `npm run dev` uses the
-real database. `npm test` runs the database, notification and import tests, and checks what gets published;
+Open http://localhost:5173/. `dev:fake` is a practice copy: every page shares one pretend database (every migration in an
+in-browser Postgres), can't reach the real one, and says "Practice" at the top. `npm run dev` uses the real database.
+`npm test` runs the database, notification and import tests, and checks what gets published;
 `npm run test:smoke` opens every app in a browser (run `npx playwright install chromium` once first).
 
 ## Publishing

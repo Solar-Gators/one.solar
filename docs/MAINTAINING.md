@@ -91,7 +91,7 @@ Open http://localhost:5173/ (the home screen; Orders is http://localhost:5173/or
 npm run dev:fake
 ```
 
-Fake mode swaps Orders' Supabase client for an in-browser Postgres ([PGlite](https://pglite.dev)) running the same migrations, so the permissions behave the same. Data stays in your browser. No emails are sent, and signing up logs you in immediately. The home screen has its own stand-in (`/?fake=admin`); Solar Evals uses the same one as Orders: add `?fake` to its address on localhost (`/evals/?fake`). In the browser console:
+Every page then uses an in-browser Postgres ([PGlite](https://pglite.dev)) running the same migrations instead of the real database, which can't be reached from there, and has a "Practice" mark at the top. So the permissions behave the same. Data stays in your browser. No emails are sent, and signing up logs you in immediately. `/?fake=admin` shows the home screen with made-up cards for one position (the others are listed in `hub/fake.js`). In the browser console:
 
 ```js
 await fakeSql("insert into profile_roles select id, 'treasurer' from profiles where email = 'you@ufl.edu' on conflict do nothing")  // then refresh

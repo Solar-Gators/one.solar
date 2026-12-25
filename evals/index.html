@@ -770,10 +770,12 @@ const ORDERS_URL = appUrl("orders/");
 const SIGN_UP_URL = signInUrl(location.pathname);
 const MASTER_SEED = "00000000-0000-4000-8000-0000000000a1";
 
-/* Local testing only: http://localhost/evals/?fake runs every migration in an in-browser Postgres
-   (../tools/fake-supabase.js, the same one Orders uses with npm run dev:fake), so the database's own rules apply. */
+/* Local testing only. With npm run dev:fake (PRACTICE) every app shares one pretend database: an in-browser Postgres with
+   every migration, so the database's own rules apply. ?fake on localhost does the same, with a sign-in form of its own. */
+const PRACTICE = SUPABASE_URL.endsWith(".invalid");
 const FAKE = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("fake");
-const sb = FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sb = PRACTICE ? (await import("../orders/js/supabase.js")).supabase
+  : FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 startVersionCheck(sb);
 startErrorReporter(sb, "evals");
 mountPalette({ supabase: sb }); // the Ctrl/⌘ + K palette also finds requests, parts, sponsors… (066)
