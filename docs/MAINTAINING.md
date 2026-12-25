@@ -231,7 +231,13 @@ Supabase's API finds a function by **name and the names of the arguments sent**.
 
 ## Email & Teams notifications
 
-How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. Failed messages are retried up to 5 times, and the log on that page shows each one.
+How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. The log on that page shows each message.
+
+When a message doesn't go out:
+- **It is tried again** after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed. This needs the schedule in step 3 below. A test message is tried once.
+- **More than a day late, it isn't sent by itself.** It is marked failed, and an Admin decides. Once the problem is fixed, **Retry all failed** sends everything up to a week old; older ones have their own **Retry**. A message more than 2 hours late says so at the top, with the time it was meant to arrive.
+- **Nothing is sent twice by itself.** If the connection breaks while a message is going out, nobody knows whether it arrived. It is marked "may have arrived" and waits for an Admin.
+- **"Handed to Teams" isn't "arrived".** The flow says yes first and posts afterwards. If people say Teams is quiet, send yourself a test, look in Teams, then look at the flow's run history in Power Automate.
 
 Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifications**. You need the Edge Function plus **at least one** way to send:
 - **Email via Gmail** (simplest, reliable): a team Gmail account sends the emails.
@@ -297,6 +303,7 @@ Most of this is now the seven steps of **Admin → one.solar → Team & season �
 2. **Roles:** step 3 hands over the lead roles and step 1 makes graduates alumni when the season starts. At any other time use **Admin → one.solar → Users** (**Graduated…** / **Deactivate…** offer to hand over open Workbench items). At least one person must always keep "Manage people", and there must always be an Admin.
 3. **Supabase:** invite the new leads to the Supabase organization (Organization settings → Team) so someone can run database updates and restore the project if it pauses.
 4. **GitHub:** give the new leads access to the `Solar-Gators/one.solar` repository.
-5. **Email (optional):** if you set up custom SMTP for sign-up and password-reset emails, make sure the account behind it isn't tied to someone who's graduating.
-6. **Notifications:** keep `CRON_SECRET` with the other secrets in the team's password manager. The Power Automate flow belongs to whoever built it. Add the new leads as co-owners (flow → **Share**) before the old owner's UF account goes away, or rebuild it and update `FLOW_URL`. Hand over the team Gmail's password too.
-7. **Workflow rules:** rules that name specific people (Orders → Settings → Approval rules) need updating when those people leave. A rule whose people are all gone falls back to "any Chief Engineer".
+5. **Teams messages:** send yourself a test from **Admin → one.solar → Notifications** and see it arrive in Teams. The log can't tell you. Microsoft can switch off a flow that nobody used over the summer, and its new owner has to sign in to its connections.
+6. **Email (optional):** if you set up custom SMTP for sign-up and password-reset emails, make sure the account behind it isn't tied to someone who's graduating.
+7. **Notifications:** keep `CRON_SECRET` with the other secrets in the team's password manager. The Power Automate flow belongs to whoever built it. Add the new leads as co-owners (flow → **Share**) before the old owner's UF account goes away, or rebuild it and update `FLOW_URL`. Hand over the team Gmail's password too.
+8. **Workflow rules:** rules that name specific people (Orders → Settings → Approval rules) need updating when those people leave. A rule whose people are all gone falls back to "any Chief Engineer".

@@ -1070,7 +1070,12 @@ await test('the sender claims each message once, retries failures, then gives up
     await db.query(`select finish_notification($1, true, '')`, [first[1].id]);
     for (let i = 0; i < 5; i++) {
       await db.query(`select finish_notification($1, false, 'Mailbox unavailable')`, [id]);
-      if (i < 4) await db.query(`select * from claim_notifications(100)`); // back to pending → picked up again
+      if (i === 4) break;
+      const wait = (await db.query(`select status, round(extract(epoch from send_after - now()) / 60)::int m from notification_outbox where id = $1`, [id])).rows[0];
+      assert.deepEqual(wait, { status: 'pending', m: [5, 30, 120, 720][i] }); // longer before each new try (111)
+      assert.equal((await db.query(`select * from claim_notifications(100)`)).rows.filter((r) => r.id === id).length, 0); // not yet
+      await db.query(`update notification_outbox set send_after = now() where id = $1`, [id]);
+      await db.query(`select * from claim_notifications(100)`); // time's up → picked up again
     }
     const row = async (x) => (await db.query(`select status, attempts, error from notification_outbox where id = $1`, [x])).rows[0];
     assert.deepEqual(await row(id), { status: 'failed', attempts: 5, error: 'Mailbox unavailable' });

@@ -15,7 +15,7 @@ id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot j
 Read: `(is_member() AND (((kind = 'sponsor_card'::text) AND has_permission('sponsors.edit'::text)) OR ((kind = ANY (ARRAY['finance_sheet'::text, 'finance_row'::text,…`
 
 ### notification_outbox
-id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!
+id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!
 
 Read: `has_permission('site.admin'::text)`
 Triggers: delay_approval_messages, skip_former_member_notifications
@@ -65,7 +65,7 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (29)
+## Functions the website calls (30)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
 - `my_inbox()` → jsonb · 107:726 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
@@ -87,7 +87,8 @@ Read: only through functions
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
 - `restore_deleted_record(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
-- `retry_notification(id bigint)` → void · 077:38 · needs `site.admin` · Admin → Notifications: send a failed message again.
+- `retry_failed_notifications()` → jsonb · 111:109 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
+- `retry_notification(id bigint)` → void · 111:95 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
@@ -97,12 +98,13 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 011:14
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (27)
+## Helpers, only used inside the database (28)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 013:212 · Same as 010, plus: only messages whose time has come, and "needs your approval" messages for requests that ar…
+- `claim_notifications(limit int)` → SETOF notification_outbox · 111:40 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 034:175 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
-- `finish_notification(id bigint, ok bool, error text)` → void · 010:365
+- `finish_notification(id bigint, ok bool, error text)` → void · 111:71 · Same as 010, plus the wait before the next try. A failure only counts while the message is out for sending, s…
+- `finish_notification_unsure(id bigint, error text)` → void · 111:86 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
 - `fmt_money(p numeric)` → text · 034:28
 - `is_valid_date(value text)` → bool · 002:49 · Helpers
 - `keep_deleted(kind text, id uuid, label text, season text, snapshot jsonb, children jsonb)` → void · 047:45 · Keeping a copy

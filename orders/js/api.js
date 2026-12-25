@@ -957,7 +957,7 @@ export const api = {
   /** Recent queued / sent messages (needs "Workflow, budgets & notifications"). */
   async listNotifications(limit = 100) {
     return unwrap(
-      await supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, sent_at, error, payload').order('id', { ascending: false }).range(0, limit - 1)
+      await supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, send_after, sent_at, error, maybe_arrived, payload').order('id', { ascending: false }).range(0, limit - 1)
     );
   },
   async queueTestNotification(channel) {
@@ -966,7 +966,11 @@ export const api = {
   async retryNotification(id) {
     unwrap(await supabase.rpc('retry_notification', { p_id: id }));
   },
-  /** Run the sender now and wait for its answer: { sent, failed, errors }. */
+  /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (111). */
+  async retryFailedNotifications() {
+    return unwrap(await supabase.rpc('retry_failed_notifications', {}));
+  },
+  /** Run the sender now and wait for its answer: { sent, teams (how many of those), failed, errors }. */
   async sendNotificationsNow() {
     if (!supabase.functions) throw new Error('Sending is not available in local test mode.');
     const { data, error } = await supabase.functions.invoke('send-notifications', { body: {} });

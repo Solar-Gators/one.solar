@@ -1389,6 +1389,11 @@
   "returns": "void",
   "anon": false
  },
+ "retry_failed_notifications": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "retry_notification": {
   "args": "p_id bigint",
   "returns": "void",

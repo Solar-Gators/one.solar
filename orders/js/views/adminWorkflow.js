@@ -275,6 +275,24 @@ const SGAA_SAMPLE = { ...SAMPLE, from_name: 'Alex Alum', from_kind: 'an alum', n
 
 const STATUS_TONE = { sent: 'tone-green', pending: 'tone-amber', sending: 'tone-blue', failed: 'tone-red', cancelled: 'tone-gray' };
 
+/** Failed, or waiting for its next try: what "Retry all failed" sends again. */
+const needsRetry = (m) => m.event !== 'test' && ((m.status === 'failed' && !m.maybe_arrived) || (m.status === 'pending' && m.attempts > 0));
+
+/** A message's status in words. Teams only tells us it took the message, not that it arrived. */
+function statusText(m) {
+  if (m.status === 'sent' && m.channel === 'teams') return 'handed to Teams';
+  if (m.status === 'pending' && m.attempts > 0) return 'trying again';
+  if (m.maybe_arrived) return 'may have arrived';
+  return m.status;
+}
+
+/** "3 emails sent, 2 messages handed to Teams". */
+function sentText(r) {
+  const some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+  const teams = r.teams || 0;
+  return [...some(r.sent - teams, 'email sent', 'emails sent'), ...some(teams, 'message handed to Teams', 'messages handed to Teams')].join(', ');
+}
+
 export async function renderNotifications(el, { config, rerender, reloadConfig }) {
   const saved = config.notifications || {};
   const state = {
@@ -337,7 +355,9 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   const logTable = () => {
     if (logError) return errorBox(logError);
     if (!log.length) return '<p class="empty small">Nothing sent yet.</p>';
-    return `<div class="table-wrap flat"><table class="table notif-log stack-mobile">
+    return `<p class="muted small">A message that doesn't go out is tried again after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed.
+        "Handed to Teams" means Teams took it. one.solar can't see whether it arrived.</p>
+      <div class="table-wrap flat"><table class="table notif-log stack-mobile">
       <thead><tr><th>When</th><th>Event</th><th>To</th><th>Via</th><th>Status</th><th></th></tr></thead>
       <tbody>${log
         .map(
@@ -346,7 +366,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           <td data-label="Event">${esc(EVENTS.find((e) => e.key === m.event)?.label || (m.event === 'test' ? 'Test' : m.event))}${m.payload?.request_number ? ` <a class="mono small" href="#/requests/${esc(m.payload.request_number)}">${esc(m.payload.request_number)}</a>` : ''}</td>
           <td data-label="To">${esc(m.email)}</td>
           <td data-label="Via">${m.channel === 'teams' ? 'Teams' : 'Email'}</td>
-          <td data-label="Status"><span class="badge ${STATUS_TONE[m.status] || ''}">${esc(m.status)}</span>${m.attempts > 1 ? ` <span class="muted small">${m.attempts} tries</span>` : ''}
+          <td data-label="Status"><span class="badge ${m.maybe_arrived ? 'tone-amber' : STATUS_TONE[m.status] || ''}">${esc(statusText(m))}</span>${m.attempts > 1 ? ` <span class="muted small">${m.attempts} tries</span>` : ''}
+            ${m.status === 'pending' && m.attempts ? `<div class="muted small">Next try ${fmtDateTime(m.send_after)}</div>` : ''}
             ${m.error ? `<div class="small error-text">${esc(m.error)}</div>` : ''}</td>
           <td>${m.status === 'failed' ? `<button type="button" class="btn btn-sm" data-retry="${m.id}">Retry</button>` : ''}</td>
         </tr>`
@@ -356,7 +377,11 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
   const draw = () => {
     el.querySelector('#events').innerHTML = eventRows();
+    drawLog();
+  };
+  const drawLog = () => {
     el.querySelector('#log').innerHTML = logTable();
+    el.querySelector('#retry-all').hidden = !log.some(needsRetry);
   };
 
   el.innerHTML = `
@@ -399,7 +424,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     </section>
 
     <section class="card">
-      <div class="card-head"><h2>Recent messages</h2><button type="button" class="btn btn-sm" id="send-now">Send waiting messages now</button></div>
+      <div class="card-head"><h2>Recent messages</h2><div class="card-actions"><button type="button" class="btn btn-sm" id="retry-all" hidden>Retry all failed</button>
+        <button type="button" class="btn btn-sm" id="send-now">Send waiting messages now</button></div></div>
       <div id="send-result"></div>
       <div id="log"></div>
     </section>
@@ -421,17 +447,17 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     } catch (err) {
       logError = err;
     }
-    el.querySelector('#log').innerHTML = logTable();
+    drawLog();
   };
-  const sendNow = async (box) => {
+  const sendNow = async (box, note = '') => {
     box.innerHTML = '<p class="muted small">Sending…</p>';
     try {
       const r = await api.sendNotificationsNow();
       box.innerHTML = r.failed
-        ? errorBox(Object.assign(new Error(`${r.sent} sent, ${r.failed} failed.`), { details: r.errors || [] }))
-        : `<div class="alert alert-success">${r.sent ? `${r.sent} message${r.sent === 1 ? '' : 's'} sent.` : 'Nothing was waiting.'}</div>`;
+        ? errorBox(Object.assign(new Error(`${r.failed} message${r.failed === 1 ? '' : 's'} didn't go out${r.sent ? ` (${sentText(r)})` : ''}. The list below says what happens next.`), { details: r.errors || [] })) + note
+        : `<div class="alert alert-success">${r.sent ? `${sentText(r)}.` : 'Nothing was waiting.'}${r.teams ? ' Look in Teams to see that it arrived.' : ''}</div>${note}`;
     } catch (err) {
-      box.innerHTML = errorBox(err);
+      box.innerHTML = errorBox(err) + note;
     }
     await reloadLog();
   };
@@ -483,7 +509,18 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       btn.disabled = true;
       await sendNow(el.querySelector('#send-result'));
       btn.disabled = false;
+    } else if (btn.id === 'retry-all') {
+      btn.disabled = true;
+      const box = el.querySelector('#send-result');
+      try {
+        const { left_out: left } = await api.retryFailedNotifications();
+        await sendNow(box, left ? `<p class="muted small">${left} left out: more than a week old, may have arrived already, or the person left the team. Use Retry on one to send it anyway.</p>` : '');
+      } catch (err) {
+        box.innerHTML = errorBox(err);
+      }
+      btn.disabled = false;
     } else if (btn.dataset.retry) {
+      if (log.find((m) => m.id === Number(btn.dataset.retry))?.maybe_arrived && !confirm('This one may have arrived already, so the person could get it twice. Send it again?')) return;
       btn.disabled = true;
       try {
         await api.retryNotification(Number(btn.dataset.retry));

@@ -6,7 +6,10 @@
  * Solar Evals steps (031: self-eval submitted, meeting scheduled, eval shared), and when an alum writes to a contact on the
  * alumni hub (052: emailed with Reply-To the alum, so replies go straight to them). The website calls this function right after each action,
  * and Admin → Notifications has a "Send now" button; each run sends everything
- * that's waiting and retries earlier failures (up to 5 tries).
+ * that's due. A message that fails waits longer before each new try (111: up to 5 tries, never more than a day late).
+ *
+ * Nothing is sent twice: messages are taken one at a time, and one that may have gone out when the connection broke
+ * is left for an Admin to decide about, not tried again.
  *
  * Secrets (Supabase → Edge Functions → Secrets). Set what you use:
  *   FLOW_URL     Power Automate "When a Teams webhook request is received" URL.
@@ -35,6 +38,7 @@ type Row = {
   email: string;
   channel: 'email' | 'teams';
   payload: Record<string, unknown>;
+  due_at?: string; // when it was first meant to go out (111)
 };
 type Template = { subject: string; body: string };
 export type Message = {
@@ -193,6 +197,14 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
   };
 }
 
+/** "This message was meant to arrive on Tuesday, December 22 at 4:10 PM.", when it's over 2 hours late. */
+export function lateLine(row: Pick<Row, 'due_at'>, now = Date.now()): string {
+  const due = Date.parse(row.due_at || '');
+  if (!due || now - due < 2 * 3600e3) return '';
+  const at = (o: Intl.DateTimeFormatOptions) => new Date(due).toLocaleString('en-US', { timeZone: 'America/New_York', ...o });
+  return `This message is late. It was meant to arrive on ${at({ weekday: 'long', month: 'long', day: 'numeric' })} at ${at({ hour: 'numeric', minute: '2-digit' })}, so things may have changed since.`;
+}
+
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -254,9 +266,25 @@ export function flowPayload(row: Pick<Row, 'email' | 'channel'>, m: Message, tea
 
 // ---------------------------------------------------------------------------
 
+/**
+ * Did this message certainly NOT go out? Yes when the other side answered "no", or we never got through to it.
+ * Anything else (the line dropped or went quiet part-way) might have arrived, so it must not be sent again by itself.
+ */
+export function surelyNotSent(err: any): boolean {
+  if (err?.refused || err?.responseCode) return true; // an answer: from the flow, or from the mail server
+  if (/^(EAUTH|EDNS|EENVELOPE|EMESSAGE|ETLS)$/.test(err?.code || '') || err?.syscall === 'connect') return true;
+  return /dns error|ENOTFOUND|ECONNREFUSED|connection refused|tcp connect error|unreachable|^Connection timeout$|^Greeting never received$/i.test(`${err?.message || ''} ${err?.cause?.message || ''}`.trim());
+}
+
+/** An error where nothing was sent: not set up, or refused. */
+const refused = (message: string) => Object.assign(new Error(message), { refused: true });
+
 async function sendViaFlow(url: string, body: unknown) {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`Power Automate answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+  if (res.ok) return;
+  const message = `Power Automate answered ${res.status}: ${(await res.text()).slice(0, 300)}`;
+  // 500, 502 and 504 can come after the flow already started; the others mean it never took the message.
+  throw [500, 502, 504].includes(res.status) ? new Error(message) : refused(message);
 }
 
 let transport: any = null;
@@ -269,6 +297,10 @@ async function sendViaSmtp(env: (k: string) => string | undefined, to: string, m
       port,
       secure: port === 465,
       auth: { user: env('SMTP_USER'), pass: (env('SMTP_PASS') || '').replace(/\s+/g, '') },
+      // Give up before the function's own time limit does, or nobody hears how it went.
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
     });
   }
   await transport.sendMail({
@@ -351,25 +383,36 @@ async function handle(req: Request): Promise<Response> {
   const flowUrl = env('FLOW_URL');
   const smtp = env('SMTP_USER') && env('SMTP_PASS');
 
-  const results = { sent: 0, failed: 0, errors: [] as string[] };
-  for (let round = 0; round < 10; round++) {
-    const rows: Row[] = await rest('rpc/claim_notifications', { method: 'POST', body: JSON.stringify({ p_limit: 25 }) });
+  // `sent` counts both kinds; `teams` says how many of them were handed to Teams.
+  const results = { sent: 0, teams: 0, failed: 0, errors: [] as string[] };
+  // One message at a time: if this run is cut off, only that one is in doubt. The rest wait for the next run.
+  const stopAt = Date.now() + 90_000;
+  for (let i = 0; i < 250 && Date.now() < stopAt; i++) {
+    const rows: Row[] = await rest('rpc/claim_notifications', { method: 'POST', body: JSON.stringify({ p_limit: 1 }) });
     if (!rows.length) break;
     for (const row of rows) {
       let error = '';
+      let unsure = false;
       try {
         const m = render(row, settings);
+        const late = lateLine(row);
+        if (late) m.lines.unshift(late);
         if (row.channel === 'email' && smtp) await sendViaSmtp(env, row.email, m, teamName);
         else if (flowUrl) await sendViaFlow(flowUrl, flowPayload(row, m, teamName));
-        else throw new Error(row.channel === 'email' ? 'Email isn\'t set up: add SMTP_USER and SMTP_PASS (or FLOW_URL).' : 'Teams isn\'t set up: add FLOW_URL.');
+        else throw refused(row.channel === 'email' ? 'Email isn\'t set up: add SMTP_USER and SMTP_PASS (or FLOW_URL).' : 'Teams isn\'t set up: add FLOW_URL.');
       } catch (err) {
-        error = err instanceof Error ? err.message : String(err);
+        error = (err instanceof Error ? err.message : String(err)) || 'It failed without saying why.';
+        unsure = !surelyNotSent(err);
       }
-      await rest('rpc/finish_notification', { method: 'POST', body: JSON.stringify({ p_id: row.id, p_ok: !error, p_error: error }) });
+      if (unsure) await rest('rpc/finish_notification_unsure', { method: 'POST', body: JSON.stringify({ p_id: row.id, p_error: error }) });
+      else await rest('rpc/finish_notification', { method: 'POST', body: JSON.stringify({ p_id: row.id, p_ok: !error, p_error: error }) });
       if (error) {
         results.failed++;
         if (!results.errors.includes(error)) results.errors.push(error);
-      } else results.sent++;
+      } else {
+        results.sent++;
+        if (row.channel === 'teams') results.teams++;
+      }
     }
   }
   return new Response(JSON.stringify(results), { headers: { ...cors, 'Content-Type': 'application/json' } });
