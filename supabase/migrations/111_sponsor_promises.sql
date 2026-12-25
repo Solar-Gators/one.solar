@@ -5,7 +5,8 @@ select public.migration_begin(111);
 -- =============================================================================
 --
 --   1. sponsor_promises: one line per promise (what, by when, who, done by whom and when) on a sponsor card.
---      Read by people who can see Sponsors; changed by people with "Edit sponsors", like the card itself.
+--      Read by people who can see Sponsors; changed by people with "Edit sponsors", like the card itself. The person named
+--      on a promise may also tick it off (or back on) when they can only see Sponsors, and nothing else about it.
 --      A removed promise is only hidden (removed_at), so Undo puts it back exactly as it was.
 --   2. Renewing a card and "Ask again" move the unfinished ones to the new season's card. Moved, not copied: a promise is
 --      kept once, so ticking it off ends it everywhere. The finished ones stay with the season they were kept in.
@@ -52,7 +53,11 @@ declare
   p       sponsor_promises;
   v_owner uuid;
 begin
-  perform require_permission('sponsors.edit');
+  -- the person named may tick their own, and only that, without "Edit sponsors"
+  if not (p_id is not null and has_permission('sponsors.view') and p_fields - 'done' = '{}'::jsonb
+          and exists (select 1 from sponsor_promises where id = p_id and owner_id = auth.uid() and removed_at is null)) then
+    perform require_permission('sponsors.edit');
+  end if;
   if p_id is null then
     if not exists (select 1 from sponsor_cards where id = p_card) then raise exception 'That sponsor card was not found. It may have been deleted.'; end if;
     p.id := gen_random_uuid();
@@ -60,6 +65,8 @@ begin
   else
     select * into p from sponsor_promises where id = p_id and removed_at is null for update;
     if not found then raise exception 'That promise was removed by someone else.'; end if;
+    -- somebody else got it while we waited for the row
+    if p.owner_id is distinct from auth.uid() then perform require_permission('sponsors.edit'); end if;
   end if;
 
   if p_id is null or p_fields ? 'what' then

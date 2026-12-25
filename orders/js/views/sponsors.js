@@ -72,6 +72,8 @@ export const hasPromises = (config) => Number(config.schemaVersion) >= 111;
 const isLate = (p) => !p.done_at && Boolean(p.due_on) && p.due_on < today();
 /** "Was due Mar 4" in red, "Due Jan 2", or '' when it has no date. */
 export const promiseDue = (p, day = fmtDate) => (!p.due_on ? '' : isLate(p) ? `<span class="late-text">Was due ${day(p.due_on)}</span>` : `Due ${day(p.due_on)}`);
+/** People who edit Sponsors tick any promise; the person named ticks their own. The database decides (save_sponsor_promise). */
+export const canTick = (p) => canEdit() || p.owner_id === auth.user.id;
 /** Tick a promise off (or back on), draw the page again and offer Undo. */
 export async function setPromiseDone(p, done, redraw) {
   await api.saveSponsorPromise(p.id, null, { done });
@@ -372,7 +374,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
         <div class="table-wrap"><table class="table stack-mobile sponsor-list">
           <thead><tr><th>What we promised</th><th>Sponsor</th><th>By</th><th>Who</th></tr></thead>
           <tbody>${rows.map(({ p, c }) => `<tr>
-              <td class="cell-primary" data-label="">${canEdit() ? `<label class="sp-promise-tick"><input type="checkbox" data-promise-done="${esc(p.id)}" aria-label="Done: ${esc(p.what)}, ${esc(c.name)}"> ${esc(p.what)}</label>` : esc(p.what)}</td>
+              <td class="cell-primary" data-label="">${canTick(p) ? `<label class="sp-promise-tick"><input type="checkbox" data-promise-done="${esc(p.id)}" aria-label="Done: ${esc(p.what)}, ${esc(c.name)}"> ${esc(p.what)}</label>` : esc(p.what)}</td>
               <td data-label="Sponsor"><a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a> <span class="muted small">${esc(whenOf(c))}</span></td>
               <td data-label="By">${p.due_on ? (isLate(p) ? `<span class="late-tag">${fmtDate(p.due_on)}</span>` : fmtDate(p.due_on)) : '—'}</td>
               <td data-label="Who">${esc(nameOf(p.owner_id) || '—')}</td>

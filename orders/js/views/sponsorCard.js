@@ -17,7 +17,7 @@ import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
 import { relatedPanel } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { openPicker, pickPerson, pickDate } from './projects/pick.js';
-import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, promiseDue, setPromiseDone } from './sponsors.js';
+import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, promiseDue, setPromiseDone, canTick } from './sponsors.js';
 
 const WRITE_UPS = {
   description: { title: 'About this sponsor', placeholder: 'Who they are, what they gave or offered, deadlines and paperwork.' },
@@ -151,7 +151,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const about = p.done_at ? [`Done${p.done_by_name ? ` by ${esc(p.done_by_name)}` : ''} on ${shortDate(p.done_at)}`]
       : [promiseDue(p, shortDate), p.owner_id && esc(nameOf(p.owner_id))].filter(Boolean);
     return `<li class="${p.done_at ? 'is-done' : ''}">
-      <input type="checkbox" data-promise-done="${esc(p.id)}" ${p.done_at ? 'checked' : ''} ${editable ? '' : 'disabled'} aria-label="Done: ${esc(p.what)}">
+      <input type="checkbox" data-promise-done="${esc(p.id)}" ${p.done_at ? 'checked' : ''} ${canTick(p) ? '' : 'disabled'} aria-label="Done: ${esc(p.what)}">
       <div><span class="sp-promise-what">${esc(p.what)}</span>${about.length ? `<div class="muted small">${about.join(' · ')}</div>` : ''}</div>
       ${editable ? `<button type="button" class="link-btn small" data-promise-edit="${esc(p.id)}" aria-label="Edit ${esc(p.what)}">Edit</button>` : ''}</li>`;
   };
@@ -161,7 +161,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     return `<h2>What we promised</h2>
       ${promisesFailed ? errorBox(promisesFailed) : `
       ${list.length ? `<ul class="sp-promises">${list.map(promiseRow).join('')}</ul>` : adding ? '' : '<p class="muted small">Nothing written down yet.</p>'}
-      ${!editable ? (list.some((p) => !p.done_at && p.owner_id === me) ? '<p class="hint">When yours is done, add a note below so it can be ticked off.</p>' : '')
+      ${!editable ? ''
         : adding ? promiseForm(draft.promise) : '<button type="button" class="btn btn-sm" data-promise-add>Add a promise</button>'}`}`;
   };
 

@@ -54,12 +54,14 @@ const ford = await newCard('Ford');
 
 await test('people who edit Sponsors add, change, tick off and remove; everyone else is refused by the database', async () => {
   const id = await add(ford, { what: '  Logo on \n the car ', due_on: '2026-03-01', owner_id: treasurer });
+  await by(coord, 'save_sponsor_promise', id, null, { owner_id: '' });
   for (const uid of [treasurer, member, guest, null]) {
     await assert.rejects(by(uid, 'save_sponsor_promise', null, ford, { what: 'x' }), /does not allow|permission denied/);
     await assert.rejects(by(uid, 'save_sponsor_promise', id, null, { done: true }), /does not allow|permission denied/);
     await assert.rejects(by(uid, 'remove_sponsor_promise', id, true), /does not allow|permission denied/);
     await assert.rejects(as(uid, () => db.query(`update sponsor_promises set what = 'x'`)), /permission denied/);
   }
+  await by(coord, 'save_sponsor_promise', id, null, { owner_id: treasurer });
   assert.equal((await list(ford))[0].what, 'Logo on the car');
   await by(coord, 'save_sponsor_promise', id, null, { done: true });
   await by(admin, 'save_sponsor_promise', id, null, { done: true, what: 'Logo on the hood' });
@@ -82,6 +84,23 @@ await test('only people who can see Sponsors can read them, and a removed one is
   await assert.rejects(by(coord, 'save_sponsor_promise', id, null, { what: 'x' }), /removed by someone else/);
   await by(admin, 'remove_sponsor_promise', id, false);
   assert.equal((await list(ford))[0].done_by_name, 'Cora Coordinator', 'Undo keeps who ticked it');
+});
+
+await test('the person named ticks their own off and back on with only "see Sponsors", and can change nothing else', async () => {
+  const denied = /does not allow|permission denied/;
+  const mine = await add(ford, { what: 'Shop visit', owner_id: treasurer });
+  const theirs = await add(ford, { what: 'Race week post', owner_id: coord });
+  await by(treasurer, 'save_sponsor_promise', mine, null, { done: true });
+  assert.equal((await list(ford)).find((p) => p.what === 'Shop visit').done_by_name, 'Tia Treasurer');
+  await by(treasurer, 'save_sponsor_promise', mine, null, { done: false });
+  await assert.rejects(by(treasurer, 'save_sponsor_promise', theirs, null, { done: true }), denied);
+  for (const more of [{ what: 'x' }, { due_on: '' }, { owner_id: '' }]) await assert.rejects(by(treasurer, 'save_sponsor_promise', mine, null, { done: true, ...more }), denied);
+  await assert.rejects(by(treasurer, 'save_sponsor_promise', null, ford, { done: true }), denied);
+  await assert.rejects(by(treasurer, 'remove_sponsor_promise', mine, true), denied);
+  await db.query(`update sponsor_promises set owner_id = $1 where id = $2`, [member, mine]);   // named, but can't see Sponsors
+  await assert.rejects(by(member, 'save_sponsor_promise', mine, null, { done: true }), denied);
+  assert.equal((await list(ford)).find((p) => p.what === 'Shop visit').done, false);
+  for (const id of [mine, theirs]) await by(coord, 'remove_sponsor_promise', id, true);
 });
 
 await test('it needs words, one line, a sponsor, and someone who can see Sponsors', async () => {

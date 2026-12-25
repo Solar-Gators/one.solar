@@ -68,7 +68,7 @@ Read: only through functions
 ## Functions the website calls (29)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
-- `my_inbox()` → jsonb · 111:241 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 111:248 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_positions()` → jsonb · 108:247
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
@@ -86,7 +86,7 @@ Read: only through functions
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
-- `restore_deleted_record(id bigint)` → jsonb · 111:191
+- `restore_deleted_record(id bigint)` → jsonb · 111:198
 - `retry_notification(id bigint)` → void · 077:38 · needs `site.admin` · Admin → Notifications: send a failed message again.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
