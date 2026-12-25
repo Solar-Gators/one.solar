@@ -73,7 +73,9 @@ checks every change (the buttons only hide what you can't do).
 
 ### Reserved for projects (061)
 
-When a Projects item links a part and says how many it needs, that many are **reserved** while the item is open (not done, not archived). The part's page shows **Reserved for projects**: the total, what's free after it (or how much more than available), and which items, with links (items in private projects show only as "a private project"). Nothing is taken out of stock: someone still uses the parts as usual.
+When a Projects item links a part and says how many it needs, that many are **reserved** while the item is open (not done, not archived). The part's page shows **Reserved for projects**: the total, what's free after it (or how much more than available), and which items, with links (items in private projects show only as "a private project"). Reserving takes nothing out of stock.
+
+**Using them for the item (111)** does, and lowers what's still reserved: either **Use** beside the part on the work item, or **Use** here with **For which work item?** filled in (items that still need the part are offered first; picking one also answers "What's it for?"). The item then shows "Used 4 of 10". Undo puts the stock and the need back. It takes the same permission as before (`inventory.use`), plus being able to see the item, and to edit it if the part isn't linked to it yet. The first page's quick **Used 1** button doesn't ask for a work item. What was used is worked out from the history (`inventory_ops.work_item_id`), never stored as a number.
 
 ## How it's built
 

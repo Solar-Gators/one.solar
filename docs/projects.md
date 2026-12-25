@@ -442,7 +442,8 @@ app says what matches a search and what each record is now. Adding an app needs 
 - **Orders**: link an item to a purchase request; the request's status is read live (so "not here yet" shows on the
   item). Projects never changes a request. The project's **Summary** shows everything its subsystem ordered this season (`pm_subsystem_spend`, 097), and adds up its linked requests (spent: ordered or received; committed: approved, not ordered yet; waiting for approval) next to the project's own budget (**Set budget…**, for whoever can configure the project), and the request's page in Orders lists the project items it's linked to (migration 060).
 - **Inventory**: link an item to an inventory item; what's available is read live for people who can see Inventory.
-  Projects never changes stock. **How many?** on a linked part (061) reserves that many while the item is open: the
+  **How many?** on a linked part (061) reserves that many while the item is open, and **Use** beside it (111)
+  takes stock out for the item through Inventory's own function, lowering what's still reserved ("Used 4 of 10"): the
   item shows what's left after other open items' reservations ("short by 4" in red when there isn't enough), and the
   part's page in Inventory lists **Reserved for projects**.
 - **CE divisions and subsystems**: the same list Inventory uses (`org_divisions` / `org_subsystems`, edited in Admin →
