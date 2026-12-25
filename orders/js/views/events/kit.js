@@ -4,7 +4,7 @@
  */
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
-import { esc } from '../../ui.js';
+import { esc, todayISO } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, inviteText, STANDING_LABELS, STANDING_TONES } from '../../events/core.js';
 export { formDialog, toast, attempt, friendly } from '../projects/kit.js';
@@ -98,7 +98,7 @@ export function downloadFile(filename, text, type = 'text/csv') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-export const fileDate = () => todayISO();
+export const fileDate = todayISO;
 export const safeName = (s) => String(s || 'event').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'event';
 
 /** Remembered in this browser (columns, views, filters). */

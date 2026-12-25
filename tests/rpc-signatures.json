@@ -944,6 +944,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "os_day": {
+  "args": "p_at timestamp with time zone",
+  "returns": "date",
+  "anon": false
+ },
  "os_delete_comment": {
   "args": "p_id uuid",
   "returns": "void",

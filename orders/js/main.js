@@ -19,7 +19,7 @@ import { startRichText } from '../../shared/rich-text.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
 import { rejoinedFlag } from './views/admin.js';
-import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav } from './ui.js';
+import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
 
 
 const app = document.getElementById('app');

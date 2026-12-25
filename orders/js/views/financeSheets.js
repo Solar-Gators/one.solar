@@ -11,7 +11,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash, softReads } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, setFlash, softReads, todayISO } from '../ui.js';
 import { requestFields } from '../formFields.js';
 import { workflowSettings, hasBudgets } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';

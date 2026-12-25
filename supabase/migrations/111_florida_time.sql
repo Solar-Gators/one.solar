@@ -28,9 +28,9 @@ returns date
 language sql stable parallel safe
 as $$ select public.os_day(now()) $$;
 
--- Some functions that use them run with the signed-in person's own access
-revoke execute on function public.os_day(timestamptz), public.os_today() from public, anon;
-grant execute on function public.os_day(timestamptz), public.os_today() to authenticated;
+-- my_inbox_075() runs with the signed-in person's own access, so they need os_day; os_today() is only used by the others
+revoke execute on function public.os_day(timestamptz), public.os_today() from public, anon, authenticated;
+grant execute on function public.os_day(timestamptz) to authenticated;
 
 do $$
 declare
