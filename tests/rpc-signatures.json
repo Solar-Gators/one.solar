@@ -59,6 +59,11 @@
   "returns": "void",
   "anon": false
  },
+ "budget_use": {
+  "args": "p_except uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "cancel_request": {
   "args": "p_id uuid, p_reason text",
   "returns": "void",

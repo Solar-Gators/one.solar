@@ -50,11 +50,12 @@ season text pk, budgets jsonb!, saved_at timestamptz!
 
 Read: `(has_permission('finances.view'::text) OR has_permission('finances.edit'::text) OR has_permission('request.order'::text) OR has_permission('workflow.edit'::tex…`
 
-## Functions the website calls (21)
+## Functions the website calls (22)
 
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
 - `budget_rename_parents(from text, to text, deleting bool)` → void · 079:348 · needs `request.order` / `workflow.edit`
+- `budget_use(except uuid)` → jsonb · 111:36
 - `copy_season_budgets(from text)` → int · 097:59 · needs `request.order` / `workflow.edit`
 - `delete_finance_rows(ids uuid[])` → void · 047:106 · needs `finances.edit`
 - `delete_finance_sheet(id uuid)` → void · 047:88 · needs `finances.edit`
@@ -74,13 +75,14 @@ Read: `(has_permission('finances.view'::text) OR has_permission('finances.edit':
 - `set_finance_cell_checked(row uuid, key text, value text, expected text)` → void · 045:72 · needs `finances.edit`
 - `set_request_budget_line(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
 
-## Helpers, only used inside the database (9)
+## Helpers, only used inside the database (10)
 
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
 - `budget_category_names()` → TABLE(lower_name text, name text) · 079:217
+- `budget_counted(field text, season text, except uuid)` → TABLE(line text, used numeric, pending numeric) · 111:14
 - `budget_given(amounts jsonb, parents jsonb, name text)` → numeric · 095:105
-- `budget_problem(request_id uuid)` → text · 097:216 · 058's over-budget check, by the request's own season
+- `budget_problem(request_id uuid)` → text · 111:56 · 097's over-budget check, adding up with budget_counted
 - `ledger_step_kind(key text)` → text · 025:35
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17

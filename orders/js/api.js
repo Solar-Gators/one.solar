@@ -7,6 +7,7 @@
  */
 import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
+import { budgetRows } from './workflow.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
 // cost_changes arrives with migration 004. Until a database has it, fall back to
@@ -358,6 +359,15 @@ export const api = {
   },
   async moveBudget(from, to, amount, note = '') {
     unwrap(await supabase.rpc('move_budget', { p_from: from, p_to: to, p_amount: amount, p_note: note }));
+  },
+  /**
+   * 111: this season's budgets and how much of each is used, added up by the database (the same sum as its approval check),
+   * so everyone sees one number: [{ value, amount, used, pending, remaining, over, near }]. `used` counts approved, ordered
+   * and received requests plus the Treasurer's own purchases; `pending` is what's waiting for approval.
+   * except: a request to leave out (the one being edited).
+   */
+  async budgetUse(except = null) {
+    return budgetRows(unwrap(await supabase.rpc('budget_use', { p_except: except })));
   },
   /** 058: the latest money moves, newest first. */
   async budgetMoves(limit = 50) {

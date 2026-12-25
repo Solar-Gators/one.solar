@@ -7,7 +7,7 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stepTag, takeFlash, introText, helpOpen, softReads } from '../ui.js';
-import { budgetSummary, budgetFor, waitingOnMe, workflowSettings } from '../workflow.js';
+import { budgetFor, waitingOnMe, workflowSettings } from '../workflow.js';
 import { shippingPerRequest } from '../formFields.js';
 import { sponsorFollowUps } from './sponsors.js';
 import { onTheWaySection, bindReceive } from './receiveButtons.js';
@@ -30,8 +30,7 @@ export async function renderHome(el, { config, rerender }) {
   const approve = reviews ? submitted.filter(waitingOnMe) : [];
   const waiting = submitted.length - approve.length;
   const budgets = approve.length && workflowSettings(config).budgets.field
-    ? await load(Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
-      .then(([rows, purchases]) => budgetSummary(config, rows, purchases || [])), null, 'the budgets') : [];
+    ? await load(api.budgetUse(), null, 'the budgets') : [];
   const after = (r) => {
     if (!budgets) return '<span class="muted">Couldn\'t check</span>';
     const b = budgetFor(config, r, budgets);

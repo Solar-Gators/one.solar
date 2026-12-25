@@ -240,3 +240,22 @@ test('Overview, Cash flow and Funding: numbers open what is behind them, payment
   await expect(page.locator('[data-stat="In"]')).toContainText('$2,250');
   expect(problems).toEqual([]);
 });
+
+test('A member\'s request form counts the Treasurer\'s own purchases, without showing them (111)', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Mia Member', email: 'mia-budget@ufl.edu', password }, ['member']);
+  const q = (sql, params) => page.evaluate(([s, p]) => window.fakeSql(s, p), [sql, params]);
+  const [{ season }] = await q(`select value ->> 'season' as season from app_settings where key = 'general'`);
+  await q(`update app_settings set value = value || jsonb_build_object('budgets', $1::jsonb) where key = 'workflow'`,
+    [JSON.stringify({ field: 'subsystem', block: false, order: [], parents: {}, amounts: { Battery: '500' } })]);
+  await q(`insert into finance_purchases (season, description, amount, category, dept_status) values ($1, 'Van deposit', 450, 'Battery', 'received')`, [season]);
+  await q(`insert into requests (request_number, title, status, season, requester, created_by, subsystem)
+    select 'SG27-951', 'Hotel', 'Draft', $1, 'Mia Member', id, 'Battery' from profiles where email = 'mia-budget@ufl.edu'`, [season]);
+  await q(`insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) select id, 1, 'Room', 'Hotel', 1, 100 from requests where request_number = 'SG27-951'`);
+  await page.reload();   // the page read the budgets at sign-in
+  await open(page, '/orders/#/requests/SG27-951/edit', '#budget-heads');
+  await expect(page.locator('#budget-heads')).toContainText('$450.00 of $500.00 used');
+  await expect(page.locator('#budget-heads')).toContainText('$50.00 over');
+  await expect(page.locator('body')).not.toContainText('Van deposit');
+  expect(problems).toEqual([]);
+});

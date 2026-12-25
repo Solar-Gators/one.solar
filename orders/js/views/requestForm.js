@@ -12,7 +12,7 @@ import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTo
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
-import { workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
+import { workflowSettings, budgetFor, hasBudgets } from '../workflow.js';
 
 // Example placeholders for built-in item columns (custom fields use their help text).
 const ITEM_PLACEHOLDERS = {
@@ -340,9 +340,7 @@ export async function renderRequestForm(el, ctx) {
   const budgetBox = el.querySelector('#budget-heads');
   let budgets = null; // loaded the first time it matters
   const loadBudgets = () =>
-    (budgets ||= Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
-      .then(([rows, purchases]) => budgetSummary(config, rows.filter((x) => x.id !== existing?.id), purchases || []))
-      .catch((err) => (console.error(err), (budgets = null))));   // tried again at the next change
+    (budgets ||= api.budgetUse(existing?.id).catch((err) => (console.error(err), (budgets = null))));   // tried again at the next change
   function updateBudget() {
     if (!hasBudgets(config)) return;
     loadBudgets().then((summary) => {
