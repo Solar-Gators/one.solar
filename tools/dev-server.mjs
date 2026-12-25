@@ -118,7 +118,8 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
   }
-}).listen(PORT, () => {
+}).listen(PORT, function () {
+  this.keepAliveTimeout = 60_000;   // building the database keeps this busy for seconds: a browser that asks right after finds its connection still open
   console.log(`one.solar dev server: http://localhost:${PORT}/${FAKE ? '  (practice copy: nothing here is real)' : '  (the REAL database; for a practice copy: npm run dev:fake)'}`);
   if (FAKE) fakeSnapshot().catch(() => {}); // start building it now, so the first page doesn't wait as long
 });

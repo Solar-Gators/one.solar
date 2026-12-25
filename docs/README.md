@@ -2,8 +2,10 @@
 
 | Question | Read |
 | --- | --- |
-| I'm taking over one.solar | [README → Handing over](../README.md#handing-over-onesolar-read-this-if-youre-the-new-admin) |
-| How do I set it up, or run it on my computer? | [MAINTAINING.md](MAINTAINING.md) |
+| I'm the new maintainer. Where do I start? | [README → Your first hour](../README.md#new-maintainer-your-first-hour) |
+| Which accounts are there, how do we hand them over, and what if one is lost? | [HANDOVER.md](HANDOVER.md) |
+| Someone says "I can't see it" | [MAINTAINING.md → "I can't see it"](MAINTAINING.md#i-cant-see-it-how-to-find-out-why) |
+| How do I set up a new copy from scratch, and how is the code laid out? | [MAINTAINING.md](MAINTAINING.md) |
 | How does a change reach the live site? How do I undo one? | [RELEASING.md](RELEASING.md) |
 | Something was lost or broken. Where are the backups? | [RECOVERY.md](RECOVERY.md) |
 | How do emails and Teams messages work? | [MAINTAINING.md → Email & Teams](MAINTAINING.md#email--teams-notifications) |

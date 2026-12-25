@@ -32,7 +32,7 @@ No approval from a second person is needed, so the tests are what protects the s
     - the database security and workflow tests.
   - `npm run test:smoke` (`tests/e2e/`): every app opens in Chromium on the fake backend with no JavaScript errors (Content-Security-Policy violations count as errors), signed out and as an Admin; the app switcher and tabs work; and the everyday workflows: submit → approve → order → Finances, a Finances purchase, a sponsor card, Recently deleted, an eval draft, and what a Guest or a new member sees.
 - **`deploy.yml` ("Deploy site")** runs on every push to `main`. It runs the same tests first; **if they fail, nothing is built or published.**
-  - **Build:** `tools/build-site.mjs` copies only the site: the home page, one folder per app, `hub/` and `shared/` (the list is `PUBLISH` in that file). It adds `version.json` (the commit) so you can tell what's live.
+  - **Build:** `tools/build-site.mjs` copies only the site: the home page, one folder per app, `hub/` and `shared/` (the list is `SITE_PATHS` in that file). It adds `version.json` (the commit) so you can tell what's live.
   - **Not published:** `docs/`, `supabase/`, `tools/`, `tests/`, `README.md` and the package files. They stay readable on GitHub.
   - **Deploy:** publishes to GitHub Pages, only once the switch below is done.
 
@@ -95,7 +95,7 @@ Push that on a branch and merge its pull request (or press **Revert** on the mer
 If the pull request had a migration in it, keep that file when you revert: the **Tests** check refuses to delete it.
 
 **Emergency, when the tests themselves are broken or GitHub is slow:**
-- Actions → **Deploy site** → open the last green run from before the bad change → **Re-run all jobs**. That re-tests and re-publishes that older commit. Then revert the bad commit properly as above, so the next deploy doesn't bring it back.
+- Actions → **Deploy site** → open the last green run from before the bad change → **Re-run all jobs**. That re-tests and re-publishes that older commit. GitHub allows this for 30 days after the run. Then revert the bad commit properly as above, so the next deploy doesn't bring it back.
 - Afterwards, ask people to reload (**Ctrl+Shift+R**). Pages caching can keep the bad files for up to 10 minutes.
 
 ## Going back to the old publishing setup
