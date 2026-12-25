@@ -3,15 +3,17 @@
  *
  *   npm run dev            → http://localhost:5173/ (home screen), /orders/, /evals/, /gatorwire/, /scope-map/
  *                            talking to the real Supabase project
- *   npm run dev:fake       → no Supabase needed: Orders swaps orders/js/supabase.js for
- *                            tools/fake-supabase.js (every migration in an in-browser Postgres, PGlite),
- *                            and the home screen and Solar Evals use their own stand-ins. Data stays in your browser.
+ *   npm run dev:fake       → the practice copy, no Supabase needed: every page gets tools/fake-supabase.js (every
+ *                            migration in an in-browser Postgres, PGlite) as orders/js/supabase.js. Data stays in your
+ *                            browser. The real database can't be reached: its address is taken out of everything this
+ *                            server sends (LIVE_HOST below), and the browser is told to refuse other sites (PRACTICE_CSP).
  */
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { supabaseUrl } from './csp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FAKE = process.argv.includes('--fake');
@@ -30,6 +32,25 @@ const TYPES = {
   '.wasm': 'application/wasm',
   '.data': 'application/octet-stream',
 };
+
+// --fake: what keeps the practice copy away from the real database, and the mark that says it is one.
+const LIVE_HOST = new URL(supabaseUrl()).host;
+const PRACTICE_HOST = 'practice.invalid';   // ".invalid" never exists; the home screen and Solar Evals look for it too
+const PRACTICE_CSP = "connect-src 'self' https://api.github.com";   // GitHub: GatorWire's sharing
+const PRACTICE_MARK = `<style>.practice-mark{position:fixed;z-index:3000;top:0;left:50%;transform:translateX(-50%);pointer-events:none;padding:1px 10px 2px;border-radius:0 0 8px 8px;background:#6b21a8;color:#fff;font:600 11px/1.4 system-ui,sans-serif;white-space:nowrap}@media print{.practice-mark{display:none}}</style>
+<div class="practice-mark" role="note">Practice: nothing here is real</div>
+`;
+// A page an earlier "npm run dev" saved for offline use would still know the real address: forget them all.
+const PRACTICE_SW = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.registration.unregister())));
+`;
+function forPractice(path, body) {
+  if (path === '/sw.js') return PRACTICE_SW;
+  if (!['.html', '.js', '.mjs', '.json'].includes(extname(path))) return body;
+  const text = body.toString('utf8').replaceAll(LIVE_HOST, PRACTICE_HOST);
+  const end = path.endsWith('.html') ? text.lastIndexOf('</body>') : -1;
+  return end < 0 ? text : text.slice(0, end) + PRACTICE_MARK + text.slice(end);
+}
 
 /**
  * --fake: the in-browser database, ready-made. tools/fake-supabase.js would otherwise run every migration in each new
@@ -65,6 +86,7 @@ async function fakeSnapshot() {
 }
 
 createServer(async (req, res) => {
+  if (FAKE) res.setHeader('Content-Security-Policy', PRACTICE_CSP);   // on top of the page's own policy
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (FAKE && path === '/__fake/snapshot.tar.gz') {
     try {
@@ -92,11 +114,12 @@ createServer(async (req, res) => {
   try {
     const body = await readFile(file);
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    res.end(body);
+    res.end(FAKE ? forPractice(path, body) : body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
   }
-}).listen(PORT, () => {
-  console.log(`one.solar dev server: http://localhost:${PORT}/${FAKE ? '  (FAKE backend — local data only)' : ''}`);
+}).listen(PORT, function () {
+  this.keepAliveTimeout = 60_000;   // building the database keeps this busy for seconds: a browser that asks right after finds its connection still open
+  console.log(`one.solar dev server: http://localhost:${PORT}/${FAKE ? '  (practice copy: nothing here is real)' : '  (the REAL database; for a practice copy: npm run dev:fake)'}`);
   if (FAKE) fakeSnapshot().catch(() => {}); // start building it now, so the first page doesn't wait as long
 });
