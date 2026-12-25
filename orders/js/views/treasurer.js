@@ -9,7 +9,7 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, fmtDate, neededSoon, neededWords, NEEDED_SOON_DAYS, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
 import { stepOf } from '../ledger.js';
-import { budgetSummary, workflowSettings } from '../workflow.js';
+import { hasBudgets, seesBudgets } from '../workflow.js';
 import { listColumns, listSort } from '../listColumns.js';
 import { requestFields } from '../formFields.js';
 import { rememberedSort } from './listSortState.js';
@@ -44,14 +44,12 @@ export async function renderTreasurer(el, { config, rerender }) {
   soonOnly = soonOnly && soon.length > 0;
   const ledgerOn = (auth.can('finances.view') || auth.can('finances.edit')) && Number(config.schemaVersion) >= 18;
   const load = softReads();
-  const [purchases, deleted] = await Promise.all([
-    ledgerOn || workflowSettings(config).budgets.field ? load(api.listPurchases(), null, 'the purchases in Finances') : null,
+  const [purchases, budgets, deleted] = await Promise.all([
+    ledgerOn ? load(api.listPurchases(), null, 'the purchases in Finances') : null,
+    hasBudgets(config) && seesBudgets() ? load(api.budgetUse(), [], 'the budgets') : [],
     auth.can('request.order') && Number(config.schemaVersion) >= 25 ? load(api.listDeletedRequests(), null, 'deleted requests') : null,
   ]);
-  const noLedger = load.missed.includes('the purchases in Finances');   // then budgets, steps and notes would be wrong
-  const budgets = workflowSettings(config).budgets.field && !noLedger
-    ? budgetSummary(config, await api.listRequests(null, { season: config.season }), purchases || [])
-    : [];
+  const noLedger = load.missed.includes('the purchases in Finances');   // then steps and notes would be wrong
   // Each request's line on Finances (its step and the Treasurer's note).
   const editable = Number(config.schemaVersion) >= 25 && auth.can('request.order') && ledgerOn && !noLedger;
   if (ledgerOn && purchases) {
@@ -69,7 +67,7 @@ export async function renderTreasurer(el, { config, rerender }) {
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
-    ${load.note(noLedger ? 'Budgets, steps and notes are left out.' : '')}
+    ${load.note(noLedger ? 'Steps and notes are left out.' : '')}
     ${auth.can('request.order') ? '' : '<div class="alert alert-info">View only — only the <strong>Treasurer</strong> can mark requests as Ordered or Received.</div>'}
 
     ${budgets.some((b) => b.over)

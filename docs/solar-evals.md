@@ -104,6 +104,7 @@ You can copy questions from the defaults, other questionnaires and other evaluat
 - **Fill out my self-eval** (for kinds with a questionnaire): pick the kind, your variant, your evaluator and (if allowed) who gives input, then answer and **Submit**. You can **Take back** until they start theirs.
 - **Self-evals sent to you** → **Start your eval**. It holds the ones you still have something to do for; once you've shared an eval, it's only in the list below. Or **New evaluation**: pick the kind, the form version and who it's for.
 - **On the eval:** click a box to rate it (click again to clear). Add or remove the people giving input; notes from them appear above the form. It saves as you go.
+- **If something can't be saved** (your answers, your comments or your notes), it says so and keeps trying. Going to another page keeps you on the eval once, with your text still there; leave again to go without saving it. Mark finished, Share, Submit and the meeting wait until everything is saved.
 - **Mark finished** checks for unrated rows and for missing evidence. Then the buttons follow the kind: **Schedule meeting**, **Share**.
 - **The banner** on every eval says who can read it now and who will next.
 - **Print / PDF** prints the filled-in form on the same landscape pages as the paper one.

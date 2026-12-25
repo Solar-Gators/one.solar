@@ -12,8 +12,9 @@ import { auth } from '../../auth.js';
 import { PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
 import { renderAttachments } from '../../attachments.js';
 import { evalFormula } from '../../projects/formula.js';
+import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
-import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast,
+import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip } from './kit.js';
 import { bindInline, saveField } from './inline.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
@@ -40,7 +41,10 @@ export async function renderItem(el, { config, params, rerender }) {
   if (item.key !== params.id.toUpperCase()) return void (location.hash = itemHref(item.key)); // it moved projects: its new name
   const project = b.projectById.get(item.project_id);
   noteRecentItem(item);
+  const checks = checklistOf(item.id, () => itemChecks(item.id));
+  const checksRead = checks.mark();
   const [cfg, x] = await Promise.all([loadConfig(b, project.id), pm.itemExtras(item.id)]);
+  checks.take(x.checklist, checksRead);
   const type = cfg.typeById.get(item.type_id);
   const may = (cap) => can(b, project.id, cap);
   const collab = x.people.filter((p) => p.kind === 'collab').map((p) => p.user_id);
@@ -202,7 +206,9 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   let activityTab = 'comments';
   try { activityTab = localStorage.getItem('onesolar:pm-activity') || 'comments'; } catch { /* private window */ }
-  const checkDone = x.checklist.filter((c) => c.done).length;
+  const checkRow = (c) => `<li data-step="${esc(c.id)}"><label class="pm-check"><input type="checkbox" data-check="${esc(c.id)}" ${c.done ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> <span>${esc(c.text)}</span></label>
+            ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-check-del="${esc(c.id)}" aria-label="Remove">✕</button>` : ''}</li>`;
+  const checkCount = (list) => (list.length ? `<span class="muted">${list.filter((c) => c.done).length}/${list.length}</span>` : '');
   // Shared with alumni: a card says so (and how to stop); not shared yet: "Share with alumni…" is in the ⋯ menu.
   const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
   const shared = mayShare ? await pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
@@ -255,10 +261,9 @@ export async function renderItem(el, { config, params, rerender }) {
             ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
             : `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>`}</div>` : ''}</section>
 
-        <section class="card"><h2>Checklist ${x.checklist.length ? `<span class="muted">${checkDone}/${x.checklist.length}</span>` : ''}</h2>
-          <ul class="pm-checklist">${x.checklist.map((c) => `<li><label class="pm-check"><input type="checkbox" data-check="${esc(c.id)}" ${c.done ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> <span>${esc(c.text)}</span></label>
-            ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-check-del="${esc(c.id)}" aria-label="Remove">✕</button>` : ''}</li>`).join('')}</ul>
-          ${mayEdit ? '<form data-check-add class="pm-inline-add"><input type="text" maxlength="300" placeholder="+ Add a step" aria-label="Add a checklist step"></form>' : x.checklist.length ? '' : '<p class="muted">No checklist.</p>'}</section>
+        <section class="card"><h2>Checklist <span data-check-count>${checkCount(checks.steps())}</span></h2>
+          <ul class="pm-checklist">${checks.steps().map(checkRow).join('')}</ul>
+          ${mayEdit ? `<form data-check-add="${esc(item.id)}" class="pm-inline-add"><input type="text" maxlength="300" placeholder="+ Add a step" aria-label="Add a checklist step"></form>` : checks.steps().length ? '' : '<p class="muted">No checklist.</p>'}</section>
 
         <section class="card pm-related"><h2>Related work</h2>
           <h3>Under it ${x.children.length ? `<span class="muted">${x.children.filter((c) => c.category === 'done').length}/${x.children.length} done</span>` : ''}</h3>
@@ -335,6 +340,28 @@ export async function renderItem(el, { config, params, rerender }) {
     backTo(place);
   };
   const fresh = async (fn, done) => (await attempt(fn, done)) && again();
+  // the checklist: each tick or step is saved on its own, and only its own rows are drawn again, so nothing being typed is lost
+  const checkBox = el.querySelector('[data-check-add] input');
+  const drawChecks = () => {
+    const list = checks.steps();
+    const ul = el.querySelector('.pm-checklist');
+    const rows = new Map([...ul.children].map((li) => [li.dataset.step, li]));
+    rows.forEach((li, id) => list.some((c) => c.id === id) || li.remove());
+    list.forEach((c, i) => {
+      let li = rows.get(c.id);
+      if (!li) (li = document.createElement('template')).innerHTML = checkRow(c), (li = li.content.firstElementChild);
+      li.querySelector('[data-check]').checked = c.done;
+      if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
+    });
+    el.querySelector('[data-check-count]').innerHTML = checkCount(list);
+  };
+  let shown = false;
+  checks.watch(() => {
+    shown ||= el.isConnected;
+    if (shown && !el.isConnected) return false;   // this page was replaced or closed
+    drawChecks();
+  });
+  drawChecks();
   // change in place; then the page refreshes quietly (history, warnings) behind the new value
   bindInline(el, { b, itemOf: (id) => (id === item.id ? item : null), cfgOf: () => cfg, after: () => again() });
   bindQuickAdd(el, { b, done: again });
@@ -500,7 +527,7 @@ export async function renderItem(el, { config, params, rerender }) {
     if (d.pinField) return void (togglePin(d.pinField), again());
     if (d.hideEmpty !== undefined) return void (setItemPrefs({ ...itemPrefs(), hideEmpty: !itemPrefs().hideEmpty }), again());
     if (d.copyItem !== undefined) {
-      const made = await copyDialog(b, cfg, item, x.checklist);
+      const made = await copyDialog(b, cfg, item, checks.steps());
       if (made) ((location.hash = itemHref(made.key)), toast(`Made ${made.key}, a copy of ${item.key}.`));
       return;
     }
@@ -523,7 +550,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (d.reject && !note) return;
       fresh(() => pm.decideApproval(d.approve || d.reject, !!d.approve, note), d.approve ? 'Approved.' : 'Sent back.');
     } else if (d.accept !== undefined) fresh(() => pm.accept(item.id, d.accept === '1'), d.accept === '1' ? 'Accepted.' : 'Acceptance withdrawn.');
-    else if (d.checkDel) fresh(() => pm.saveChecklist(item.id, x.checklist.filter((c) => c.id !== d.checkDel)));
+    else if (d.checkDel) checks.remove(d.checkDel);
     else if (d.unlink) fresh(() => pm.unlink(d.unlink));
     else if (d.addDep !== undefined) (await depDialog(b, item)) && again();
     else if (d.addDoc !== undefined) (await addDocDialog(b, project, { projectId: project.id, itemId: item.id }, { siteUrl: config.siteUrl })) && again();
@@ -560,14 +587,15 @@ export async function renderItem(el, { config, params, rerender }) {
     }
   });
   el.addEventListener('change', (e) => {
-    if (e.target.dataset.check) fresh(() => pm.saveChecklist(item.id, x.checklist.map((c) => (c.id === e.target.dataset.check ? { ...c, done: e.target.checked } : c))));
+    if (e.target.dataset.check) checks.tick(e.target.dataset.check, e.target.checked);
   });
   let sending = false;
   el.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (e.target.matches('[data-check-add]')) {
-      const text = e.target.querySelector('input').value.trim();
-      if (text) fresh(() => pm.saveChecklist(item.id, [...x.checklist, { text, done: false }]));
+      const text = checkBox.value.trim();
+      checkBox.value = '';
+      if (text) checks.add(text);
     } else if (e.target.matches('[data-comment]')) {
       const body = e.target.querySelector('textarea').value.trim();
       if (!body || sending) return;   // a double tap posts it once
@@ -589,6 +617,25 @@ export async function renderItem(el, { config, params, rerender }) {
     if (field) editInPlace(field);
   }
 }
+
+/** Saves this item's checklist and says what went wrong; it outlives the page, so it looks for the box when it needs it. */
+function itemChecks(itemId) {
+  let left = [];   // steps that weren't added and aren't back in the box
+  const saver = checklistSaver((c) => pm.saveCheck(itemId, c), {
+    refused(err, c) {
+      const box = document.querySelector(`[data-check-add="${CSS.escape(itemId)}"] input`);
+      if (c.kind === 'add' && box && !box.value) box.value = c.text;
+      else if (c.kind === 'add') left.push(`"${c.text}"`);
+      toast(`${left.length ? `Not added: ${left.join(', ')}. ` : ''}${friendly(err)}`, 'bad');
+      if (!saver.unsaved()) left = [];
+    },
+    waiting: () => toast('Couldn\'t reach one.solar. The checklist isn\'t saved yet; it keeps trying while one.solar is open.', 'bad'),
+    gone: () => toast('Someone else removed that step.', 'bad'),
+  });
+  return saver;
+}
+// A checklist change still on its way when the tab closes: the browser asks first.
+window.addEventListener('beforeunload', (e) => { if (checklistsUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
 /** A way to find this control again once the page has been drawn again. */
 function placeOf(node) {

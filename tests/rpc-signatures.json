@@ -59,9 +59,24 @@
   "returns": "uuid",
   "anon": true
  },
+ "budget_over": {
+  "args": "p_requests uuid[]",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "budget_over_if": {
+  "args": "p_line text, p_total numeric, p_except uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "budget_rename_parents": {
   "args": "p_from text, p_to text, p_deleting boolean",
   "returns": "void",
+  "anon": false
+ },
+ "budget_use": {
+  "args": "p_except uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "cancel_request": {
@@ -939,6 +954,11 @@
   "returns": "void",
   "anon": false
  },
+ "old_pages_still_open": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
  "org_add_subsystems": {
   "args": "p_division uuid, p_names text[]",
   "returns": "integer",
@@ -1036,6 +1056,11 @@
  },
  "pm_accept": {
   "args": "p_id uuid, p_accepted boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_add_check": {
+  "args": "p_item uuid, p_step uuid, p_text text",
   "returns": "jsonb",
   "anon": false
  },
@@ -1194,6 +1219,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_remove_check": {
+  "args": "p_item uuid, p_step uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_remove_ref": {
   "args": "p_id uuid",
   "returns": "void",
@@ -1336,6 +1366,11 @@
  },
  "pm_test_automation": {
   "args": "p_project uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_tick_check": {
+  "args": "p_item uuid, p_step uuid, p_done boolean",
   "returns": "jsonb",
   "anon": false
  },
@@ -1592,6 +1627,11 @@
  "season_welcome": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "sees_finances": {
+  "args": "",
+  "returns": "boolean",
   "anon": false
  },
  "set_budgets": {

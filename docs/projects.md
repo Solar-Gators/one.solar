@@ -52,6 +52,10 @@ old name still opens it).
 **Finished and accepted are two things.** An item is finished when its status is in the *Done* category. Someone
 whose role may approve can then **review and accept** it; reopening it clears both.
 
+**The checklist** saves each tick, new step and removal on its own (127), so you can tick as fast as you like and two people can
+work through the same list; the other person's changes show after your next one. Without a connection it says so, keeps your
+changes and saves them once there is one again, as long as one.solar stays open.
+
 **Descriptions and comments** have a small toolbar (bold, italic, heading, lists, link). They're kept as plain text with marks: `**bold**`, `- lists`, `# headings`,
 `[text](https://link)`. Everything typed is escaped first; nothing typed is ever run.
 
@@ -465,7 +469,7 @@ app says what matches a search and what each record is now. Adding an app needs 
 - **Pages:** [`projects/index.html`](../projects/index.html) (`<body data-app="projects">`) loads the shared
   `orders/js/main.js`; routes are in [`router.js`](../orders/js/router.js) (`#/projects/…`). Views are in
   [`orders/js/views/projects/`](../orders/js/views/projects); pure logic (tested in Node) in
-  [`orders/js/projects/`](../orders/js/projects): `schedule.js`, `links.js`, `formula.js`, `core.js`, and `api.js`
+  [`orders/js/projects/`](../orders/js/projects): `schedule.js`, `links.js`, `formula.js`, `checklist.js`, `core.js`, and `api.js`
   (every read and RPC). Styles: [`orders/css/projects.css`](../orders/css/projects.css).
 - **One way of working, shared by every view:** `pick.js` (the pickers), `inline.js` (change a field in place, with
   Undo; the buttons come from `kit.js` → `ie()`), `select.js` (tick boxes and the bar for several at once),
