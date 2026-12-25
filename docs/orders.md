@@ -81,8 +81,12 @@ If the Chief Engineer requests changes, the request appears at the top of **Requ
 
 **Order again:** buying the same things as an earlier request (yours or anyone's)? Open it and click **Order again** above its items. A new request opens with the same vendor, subsystem, items, prices and shipping; add the needed-by date and why, check the prices and quantities, and submit. The original isn't changed.
 
-**Large orders from a parts list:** on New Request, click **Import items from Excel…**. Choose an .xlsx or .csv file, or paste cells copied from Excel or Google Sheets. Only a part name and a price are needed (a "Total" column works too; quantity is 1 when blank). Check which column is which, look at the preview, and import; then fill in anything else on the form. **Download a template** in the same window gives a sheet with the right columns.
-  - Rows without a name or price, and total / shipping lines, are left out and listed.
+**Large orders from a parts list:** on New Request, click **Import items from Excel…**. Choose an .xlsx or .csv file, or paste cells copied from Excel or Google Sheets. Only a part name or part number is needed (quantity is 1 when blank; a "Total" column works as the price too). Check which column is which, look at the preview, and import; then fill in anything else on the form. **Download a template** in the same window gives a sheet with the right columns.
+  - **No prices?** Lists from Altium and SolidWorks don't have any. The parts come in with the price blank and marked **needs a price**; the request can't be submitted until each one is filled in. A price of $0 counts as blank (type 0 on the form if it really is free). Until then the total on the form and on the draft reads like `$120.00 so far, 3 prices missing`.
+  - **Altium:** `Comment` and `Description` together make the name, the designators are counted when there's no quantity (`R1, R2, R5` is 3), and parts marked DNP, DNI or "do not fit" start without a tick. Tick a part to order it, or untick one you don't need.
+  - **How many boards or assemblies?** multiplies every quantity. Leave it at 1 if the list already counts them all.
+  - **Digi-Key, Mouser and McMaster-Carr:** their own part number is kept as the part number, the maker's goes in the notes, and the vendor is filled in. Check it.
+  - Repeated column titles, headings, rows with no name or number, and total / shipping lines are left out and listed.
   - A list with several vendors can be split: this form gets one vendor's items and the others are saved as separate drafts with the same details. Or import just one vendor's items.
   - The file is attached to the request when it's saved.
   - Over 15 items, the form shows one line per item: click one to fill it in, or **Open the next one that needs details**.
@@ -107,6 +111,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 
 ### Ordering and delivery (Treasurer)
 - **Queue → To order & deliveries** has two lists: **To order** (approved) and **Awaiting delivery** (ordered). For the Treasurer, **Queue** opens here.
+- **Needed by:** both lists show the date the requester gave, with "5 days late" in red once it has passed and "in 3 days" within a week. To order starts with the soonest. The line at the top counts what is late or needed within 7 days; click it to see only those, and **Show all** to go back. An Admin's own columns and sort (**Lists, layout & Excel**) still win.
 - **Mark as Ordered:** record the order date, ticket / department order number (required unless turned off in Orders → Settings → Dropdowns & rules), and any notes.
 - **Purchasing step:** while a request waits to be ordered, set where it is with MAE / ECE purchasing (Request sent, Dept approved, or a step of your own) from the request's **Place order** box or the **Step** dropdown in To order. It's the same step as on Finances. (Needs `025_treasurer_tools.sql`.)
 - **Cancel instead:** not ordering it after all (found spares, out of stock, plans changed), or the order fell through after it was ordered? On the request, open **Not ordering it after all?** (or **Order fell through? Cancel it**), say why, and **Cancel this request**. Choosing **Cancelled…** in a line's step on Finances does the same. The requester gets a message with the reason; it leaves the queue, stops counting toward the budget, and shows as Cancelled on Finances. **Put it back** undoes it, back to To order or Awaiting delivery, without messaging anyone. (Needs `024_cancel_approved.sql`; after ordering, `025`.)
