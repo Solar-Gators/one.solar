@@ -39,6 +39,11 @@ rest the mouse on something to open it, then on what's inside to open that. It c
 subsystem by itself and opens its folder beside it; click one of its projects there to go into that. **Whole car** goes back. Pointing at a name in the list shows it through the rest of the car. **Open** (top right) keeps things open,
 which is how it works on a phone; **My view** turns opening by pointing off. ⋯ beside a name says more about it. **Hide it** takes an assembly out of the way.
 
+**Sky** (top right) sets the light: *Gainesville now* follows the real sun, and the cloud and rain the National Weather Service
+reports at Gainesville's airport (read by the browser, nothing about the person is sent); or pick Sunny, Rain, Night or Plain. The
+panels glow with the sun, and the lamps come on in the dark and the rain. The file says which shapes do that by the name of their
+material: `Lamp white`, `Lamp red`, `Lamp amber` and `Solar cells …`. A subsystem shown alone always has the plain light.
+
 For a big subsystem, its leads can tick **Pick its projects one by one** (after choosing what it opens); then a click picks a
 project. Which part is whose comes from the file: a part's `area` (division, subsystem, project) if it has one, otherwise the
 assembly around it. Links go by name, so a newer model keeps them as long as those names stay the same.

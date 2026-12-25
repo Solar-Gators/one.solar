@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { buildTree, sorted, grouped, search, fileType, openLabel, nameFromLink, linesOf, readView, VIEW } from '../orders/js/vault/core.js';
+import { sunAt, weatherOf, lookOf } from '../orders/js/vault/sky.js';
 import { findAreas } from '../orders/js/vault/areas.js';
 
 let passed = 0;
@@ -75,5 +76,26 @@ test('a click picks the whole subsystem, or its projects where the leads split i
   assert.equal(split.of(cells).name, 'Modules');
   assert.equal(split.of(bms).name, 'Battery');
   assert.equal(split.list[0].parts.length, 4);   // the subsystem itself is still all of it
+});
+test('the sun over Gainesville is where it should be', () => {
+  const up = (s) => sunAt(new Date(s)).up, near = (a, b, d) => assert.ok(Math.abs(a - b) < d, `${a} is not near ${b}`);
+  near(up('2026-06-21T17:31:00Z'), 83.8, 0.5);   // midday in midsummer
+  near(up('2026-12-25T17:29:00Z'), 37, 0.5);     // midday at Christmas
+  near(up('2026-12-25T22:37:00Z'), -0.8, 0.8);   // sunset at Christmas, 5:37 pm
+  near(sunAt(new Date('2026-12-25T17:29:00Z')).round, 180, 2);
+  assert.ok(sunAt(new Date('2026-06-21T13:00:00Z')).round < 120 && up('2026-12-26T05:00:00Z') < -50);
+});
+test('the weather and the sky it makes', () => {
+  const now = Date.parse('2026-12-25T18:00:00Z'), say = (p, at = '2026-12-25T17:30:00Z') => weatherOf({ properties: { timestamp: at, ...p } }, now);
+  assert.deepEqual(say({ textDescription: 'Clear', cloudLayers: [{ amount: 'CLR' }], temperature: { value: 20 } }), { cloud: 0, rain: false, text: 'Clear, 68°F' });
+  assert.equal(say({ textDescription: 'Cloudy', presentWeather: [{ weather: 'rain' }], temperature: { value: null } }).rain, true);
+  assert.equal(say({ textDescription: 'Mostly Cloudy', cloudLayers: [{ amount: 'FEW' }, { amount: 'BKN' }] }).cloud, 0.75);
+  assert.equal(say({ textDescription: 'Clear' }, '2026-12-25T12:00:00Z'), null);   // too old
+  assert.equal(weatherOf({}), null);
+  const noon = lookOf('now', new Date(now)), wet = lookOf('now', new Date(now), { cloud: 1, rain: true }), late = lookOf('now', new Date('2026-12-26T04:00:00Z'));
+  assert.ok(!noon.lamps && wet.lamps && late.lamps, 'lamps in the rain and the dark');
+  assert.ok(noon.glow > 0.5 && wet.glow < 0.2 && late.glow === 0, 'the panels follow the sun');
+  assert.equal(lookOf('plain'), null);
+  assert.equal(readView({ sky: 'snow' }).sky, 'now');
 });
 console.log(`\n${passed} passed`);

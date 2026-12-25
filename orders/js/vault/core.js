@@ -1,13 +1,15 @@
 /**
  * PLM Vault without the page: the folder tree, sorting, and what kind of file something is. Tested by tests/vaultCore.test.mjs.
  */
+import { SKIES } from './sky.js';
+
 export const STATES = ['Working', 'In review', 'Released'];
 export const COLUMNS = { number: 'Number', rev: 'Rev', state: 'State', type: 'Type', changed: 'Changed', by: 'Changed by' };
 
 /** How the page looks until a person changes it. Only theirs: it's saved with their account. */
 export const VIEW = Object.freeze({
   as: 'details', size: 2, sort: 'order', dir: 1, group: '', cols: ['number', 'rev', 'state', 'type', 'changed'],
-  widths: {}, side: true, sideWidth: 240, info: true, pins: [], car: '', mode: 'model', peek: true,
+  widths: {}, side: true, sideWidth: 240, info: true, pins: [], car: '', mode: 'model', peek: true, sky: 'now',
 });
 /** A saved view, with anything missing or out of range put right. */
 export function readView(saved) {
@@ -19,6 +21,7 @@ export function readView(saved) {
   if (!['', 'state', 'type'].includes(v.group)) v.group = '';
   v.cols = Object.keys(COLUMNS).filter((c) => (Array.isArray(v.cols) ? v.cols : VIEW.cols).includes(c));
   v.peek = v.peek !== false;
+  if (!SKIES[v.sky]) v.sky = 'now';
   if (v.mode !== 'files') v.mode = 'model';
   v.pins = Array.isArray(v.pins) ? v.pins.map(String) : [];
   v.widths = v.widths && typeof v.widths === 'object' ? { ...v.widths } : {};

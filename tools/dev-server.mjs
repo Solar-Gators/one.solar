@@ -36,7 +36,7 @@ const TYPES = {
 // --fake: what keeps the practice copy away from the real database, and the mark that says it is one.
 const LIVE_HOST = new URL(supabaseUrl()).host;
 const PRACTICE_HOST = 'practice.invalid';   // ".invalid" never exists; the home screen and Solar Evals look for it too
-const PRACTICE_CSP = "connect-src 'self' https://api.github.com";   // GitHub: GatorWire's sharing
+const PRACTICE_CSP = "connect-src 'self' https://api.github.com https://api.weather.gov";   // GitHub: GatorWire's sharing; weather: PLM Vault's sky
 const PRACTICE_MARK = `<style>.practice-mark{position:fixed;z-index:3000;top:0;left:50%;transform:translateX(-50%);pointer-events:none;padding:1px 10px 2px;border-radius:0 0 8px 8px;background:#6b21a8;color:#fff;font:600 11px/1.4 system-ui,sans-serif;white-space:nowrap}@media print{.practice-mark{display:none}}</style>
 <div class="practice-mark" role="note">Practice: nothing here is real</div>
 `;

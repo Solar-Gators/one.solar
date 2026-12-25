@@ -87,6 +87,7 @@
 .vault-tools .head-more > summary { border: 1px solid var(--border-strong, var(--border)); background: var(--surface); }
 .vault-tools [aria-pressed="true"] { background: var(--st-info-bg); color: var(--st-info-fg); }
 .vault-tip { position: absolute; padding: 4px 9px; border-radius: var(--r); background: var(--navy); color: var(--surface); font-size: var(--fs-sm); pointer-events: none; max-width: 260px; }
+[data-weather] { margin-left: 8px; color: var(--muted); }
 .vault-tip small { display: block; opacity: .85; }
 .vault-split-on { display: block; margin: 0 0 12px; font-weight: var(--fw-regular); }
 .vault-split-on small { display: block; padding-left: 22px; }

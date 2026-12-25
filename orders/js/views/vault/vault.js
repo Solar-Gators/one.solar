@@ -10,6 +10,7 @@ import { toast } from '../../../../shared/toast.js';
 import { vaultApi } from '../../vault/api.js';
 import { labelOf } from '../../vault/areas.js';
 import { COLUMNS, readView, buildTree, sorted, grouped, search, fileType, openLabel } from '../../vault/core.js';
+import { SKIES, lookOf, weatherNow } from '../../vault/sky.js';
 import { newProject, newFolders, fileForm, phasesForm, moveForm, linkForm, removedList } from './dialogs.js';
 
 const PATHS = {
@@ -33,6 +34,7 @@ async function load(fresh) {
   return data;
 }
 let last3d = '';     // the last assembly clicked: several can open the same folder
+let skyWeather = null, skyTimer = 0;
 let car3d = null;   // { path, view } : the model that's open; kept between folders
 /** Saved with the person's account a moment after their last change. */
 const saveView = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => vaultApi.saveView(view).catch(() => toast('Your view couldn\'t be saved this time.', 'bad')), 600); };
@@ -147,7 +149,7 @@ export async function renderVault(el, ctx) {
   function stage() {
     const v = car3d?.view;
     return `<div class="vault-stage">${trouble ? empty('The 3D model didn\'t open', esc(trouble), '<button type="button" class="btn" data-act="files">Show the files</button>') : v ? '' : '<p class="vault-wait" role="status">Opening the 3D model…</p>'}</div>
-      ${v ? `<div class="vault-tools"><button type="button" class="btn btn-sm" data-act="home" data-key="home">Reset view</button>${hidden ? '<button type="button" class="btn btn-sm" data-act="showAll" data-key="show-all">Show hidden</button>' : ''}${v.motions.length ? `<details class="head-more"><summary class="btn btn-sm" data-key="open-parts">Open ▾</summary><div class="head-more-pop">${v.motions.map((m) => `<button type="button" data-motion="${esc(m)}" aria-pressed="${v.isOpen(m)}">${esc(m)}</button>`).join('')}</div></details>` : ''}</div><div class="vault-tip" hidden></div>${area && !about ? caption() : ''}` : ''}`;
+      ${v ? `<div class="vault-tools"><button type="button" class="btn btn-sm" data-act="home" data-key="home">Reset view</button>${hidden ? '<button type="button" class="btn btn-sm" data-act="showAll" data-key="show-all">Show hidden</button>' : ''}${v.motions.length ? `<details class="head-more"><summary class="btn btn-sm" data-key="open-parts">Open ▾</summary><div class="head-more-pop">${v.motions.map((m) => `<button type="button" data-motion="${esc(m)}" aria-pressed="${v.isOpen(m)}">${esc(m)}</button>`).join('')}</div></details>` : ''}${area && !about ? '' : `<details class="head-more"><summary class="btn btn-sm" data-key="sky">Sky ▾</summary><div class="head-more-pop">${Object.entries(SKIES).map(([k, t]) => `<button type="button" data-sky="${k}" aria-pressed="${view.sky === k}">${t}${k === 'now' ? '<small data-weather></small>' : ''}</button>`).join('')}</div></details>`}</div><div class="vault-tip" hidden></div>${area && !about ? caption() : ''}` : ''}`;
   }
   /** Under a subsystem that's shown alone: its name, the way back, and its folder if it has none. */
   function caption() {
@@ -180,12 +182,28 @@ export async function renderVault(el, ctx) {
       Object.assign(car3d, { pick, hover });
       if (car3d.view) {
         car3d.view.peeks = view.peek;
+        light();
         car3d.view.group(splits());
         const key = keyHere();
         area = car3d.view.isolate(key, key && subKey(key));
       }
     } catch (err) { trouble = /WebGL/i.test(err.message) ? 'This browser can\'t show 3D. The files are all here.' : err.message; car3d = null; }
     draw();
+  }
+  /** The light around the car, kept up with the clock and the weather while it's on screen. */
+  function light() {
+    clearTimeout(skyTimer);
+    const v = car3d?.view;
+    if (!v || v.gone || !el.isConnected || mode !== 'model') return;
+    const set = (w) => {
+      if (v.gone || !el.isConnected) return;
+      v.sky = lookOf(view.sky, new Date(), w);
+      el.querySelectorAll('[data-weather]').forEach((x) => { x.textContent = w?.text || ''; });
+    };
+    if (view.sky !== 'now') return set(null);
+    set(skyWeather);
+    weatherNow().then((w) => { skyWeather = w; if (view.sky === 'now') set(w); });
+    skyTimer = setTimeout(light, 300000);
   }
   /** A click shows it alone, and opens its folder beside it if it has one. about: only say more about it. */
   let about = false;
@@ -245,7 +263,7 @@ export async function renderVault(el, ctx) {
         ${data.subs.some((s) => s.edit) ? moreMenu([folder && `<button type="button" data-act="rename" data-id="${folder.id}">Rename ${esc(folder.name)}</button>`, project && edit && `<button type="button" data-act="phases" data-id="${project.id}">Phases of ${esc(project.name)}</button>`, '<button type="button" data-act="removed">Recently removed</button>', data.admin && `<button type="button" data-act="newModel">${model ? 'Replace' : 'Add'} the 3D model</button>`].filter((x) => x && (edit || /removed|newModel/.test(x))), 'More') : ''}
         ${panel ? viewPanel() : ''}</div>
       <div class="vault-body">${showSide ? `${sheet && phone() ? '<button type="button" class="vault-shade" data-act="side" aria-label="Close the folder list"></button>' : ''}${mode === 'model' && !beside() ? areaSide() : side()}<div class="vault-split" data-split aria-hidden="true"></div>` : ''}${beside() ? `<section class="vault-main">${phases() + middle()}</section><section class="vault-beside" aria-label="On the car">${stage()}</section>` : `<section class="vault-main${mode === 'model' ? ' is-model' : ''}">${mode === 'model' ? stage() : phases() + middle()}</section>`}${details()}</div></div>`;
-    if (mode === 'model' && car3d?.view) { el.querySelector('.vault-stage')?.append(car3d.view.el); car3d.view.watch(); }
+    if (mode === 'model' && car3d?.view) { el.querySelector('.vault-stage')?.append(car3d.view.el); car3d.view.watch(); el.querySelectorAll('[data-weather]').forEach((x) => { x.textContent = skyWeather?.text || ''; }); }
     fit();
     for (const [s, y] of scrolls) if (y && el.querySelector(s)) el.querySelector(s).scrollTop = y;
     const back = key && el.querySelector(`[data-key="${CSS.escape(key)}"]`);
@@ -324,6 +342,7 @@ export async function renderVault(el, ctx) {
     if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true') return e.preventDefault();
     if (b.dataset.act) return void tryIt(async () => does[b.dataset.act](tree.byId.get(b.dataset.id)));
+    if (b.dataset.sky) { view.sky = b.dataset.sky; saveView(); draw('sky'); return light(); }
     if (b.dataset.motion) { car3d.view.move(b.dataset.motion, !car3d.view.isOpen(b.dataset.motion)); el.querySelectorAll('[data-motion]').forEach((x) => x.setAttribute('aria-pressed', car3d.view.isOpen(x.dataset.motion))); return; }
     if (b.dataset.area) return pick(car3d.view.areas.find((a) => a.key === b.dataset.area), !('about' in b.dataset), true);
     if (b.dataset.pick) { picked = b.dataset.pick; return draw(); }
