@@ -147,7 +147,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_save_availability(poll uuid, marks jsonb, note text)` → jsonb · 075:642
 - `ev_save_category(id uuid, p jsonb)` → jsonb · 064:686 · needs `events.create`
 - `ev_save_event(id uuid, p jsonb)` → jsonb · 076:180
-- `ev_save_lesson(event uuid, text text, was text)` → jsonb · 111:18
+- `ev_save_lesson(event uuid, text text, was text)` → jsonb · 115:18
 - `ev_save_list(id uuid, p jsonb)` → jsonb · 075:1830
 - `ev_save_poll(id uuid, p jsonb)` → jsonb · 076:190
 - `ev_save_roles(event uuid, roles jsonb)` → jsonb · 075:989

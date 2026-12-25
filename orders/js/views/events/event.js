@@ -17,6 +17,7 @@ import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, c
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { lessonCard } from './lessons.js';
+import { addToCalendar, calendarItem } from './calendar.js';
 import { personSelect, bindPersonSelects } from './people.js';
 import { relatedPanel } from '../../related.js';
 
@@ -77,7 +78,7 @@ export async function renderEvent(el, ctx) {
     ${e.cancelled_at ? `<div class="alert alert-error" role="status"><strong>Cancelled.</strong> ${esc(e.cancel_note || '')}</div>` : ''}
     <section class="card ev-info">
       <dl class="ev-facts">
-        <div><dt>When</dt><dd>${esc(whenText(e, { year: true }))}</dd></div>
+        <div><dt>When</dt><dd>${esc(whenText(e, { year: true }))}${['upcoming', 'now'].includes(p) ? ' <button type="button" class="btn btn-sm ev-cal-btn" data-calendar>Add to calendar</button>' : ''}</dd></div>
         ${e.location ? `<div><dt>Where</dt><dd>${esc(e.location)}</dd></div>` : ''}
         <div><dt>Hosted by</dt><dd>${hostNames.join(', ') || '—'}</dd></div>
         <div><dt>${shift ? 'On it' : 'Invited'}</dt><dd>${shift ? `${invitees.length} ${invitees.length === 1 ? 'person' : 'people'}` : esc(inviteWords(b, e))}</dd></div>
@@ -97,6 +98,7 @@ export async function renderEvent(el, ctx) {
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
   bindLinkBox(el);
   lessonCard(el.querySelector('[data-event-lesson]'), e, ctx.config);
+  el.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar([calendarItem(e, { tentative: myRsvp?.answer === 'maybe' })]));
   // 080: slides, sign-up sheets, photos (the shared files & links of every app); the people running it add them
   renderAttachments(el.querySelector('[data-event-files]'), { kind: 'event', ownerId: e.id, framed: true, canEdit: host,
     hint: 'Add slides, a sign-up sheet or photos' }).catch(() => {});

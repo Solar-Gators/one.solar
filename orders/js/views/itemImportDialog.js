@@ -2,14 +2,15 @@
  * New Request → "Import items…": pick an Excel / CSV file or paste cells, check which
  * column is which, then add the rows to the form as items (js/itemImport.js does the
  * reading). With one vendor per request, a list from several vendors can be split
- * into one request per vendor.
+ * into one request per vendor. Each part has a tick (parts marked "do not fit" start
+ * without one), and parts with no price come in with it blank, to fill in on the form.
  *
  * openItemImport({ config, oneVendor, hasItems, currentVendor, onImport }) — onImport
  * receives { items, mode: 'add' | 'replace', vendor, others: [{ vendor, items }], file }.
  * Items for another vendor than the form's can be saved as their own drafts (`others`).
  */
 import { esc, fmtMoney, fmtPrice, errorBox } from '../ui.js';
-import { importableFields, readItemFile, parsePasted, findHeaderRow, guessMapping, toItems, byVendor, toMoney, downloadItemTemplate } from '../itemImport.js';
+import { importableFields, readItemFile, parsePasted, findHeaderRow, guessMapping, guessByContent, toItems, byVendor, downloadItemTemplate } from '../itemImport.js';
 
 const colName = (n) => {
   let s = '';
@@ -23,10 +24,16 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
   // The columns to match, the two that matter first. '_total' is an alternative to the price each.
   const targets = [
     byKey.item_name && { key: 'item_name', label: byKey.item_name.label, need: true },
-    byKey.unit_price && { key: 'unit_price', label: `${byKey.unit_price.label} (each)`, need: true },
+    byKey.unit_price && { key: 'unit_price', label: `${byKey.unit_price.label} (each)`, hint: 'blank ones are filled in on the form' },
     { key: '_total', label: 'Line total', hint: 'instead of the price each: it\'s divided by the quantity' },
-    byKey.quantity && { key: 'quantity', label: byKey.quantity.label, hint: '1 when blank' },
+    byKey.quantity && { key: 'quantity', label: byKey.quantity.label, hint: '1 when blank, or counted from the designators' },
     ...fields.filter((f) => !['item_name', 'unit_price', 'quantity'].includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
+    { key: '_mpn', label: "Maker's part number", hint: "kept in the notes, next to the vendor's number" },
+    { key: '_maker', label: 'Maker', hint: 'kept in the notes' },
+    { key: '_refs', label: 'Designators', hint: 'R1, R2, R5 counts as 3' },
+    { key: '_value', label: 'Value or comment', hint: 'put before the part name' },
+    { key: '_footprint', label: 'Footprint', hint: 'kept in the notes when there is no part number' },
+    { key: '_dnp', label: 'Do not fit', hint: 'these parts start without a tick' },
   ].filter(Boolean);
 
   let sheets = []; // [{ name, grid }]
@@ -34,7 +41,9 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
   let headerRow = -1;
   let mapping = {};
   let file = null;
-  let result = { items: [], skipped: [] };
+  let result = { items: [], skipped: [], found: [] };
+  let sets = 1; // how many boards or assemblies
+  let ticks = new Map(); // row number → ticked by hand
   let vendorChoice = 'split';
   let onlyVendor = '';
   let mode = hasItems ? 'add' : 'replace';
@@ -51,7 +60,10 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
     return Array.from({ length: width }, (_, i) => (headerRow >= 0 ? grid()[headerRow][i] || '' : ''));
   };
   const rows = () => grid().slice(headerRow + 1).map((cells, i) => ({ n: headerRow + i + 2, cells }));
-  const recompute = () => (result = toItems(rows(), mapping, fields, config));
+  const recompute = () => (result = toItems(rows(), mapping, fields, config, { headers: headers(), sets: asksSets() ? sets : 1, ticks }));
+  /** A list of what one board or assembly takes (not a cart, which has prices). */
+  const asksSets = () => mapping._refs !== undefined || (mapping.unit_price === undefined && mapping._total === undefined);
+  const guess = () => (headerRow >= 0 ? guessMapping(headers(), fields, rows()) : guessByContent(grid()[0], fields));
   const groups = () => byVendor(result.items).filter((g) => g.vendor);
   const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
@@ -77,7 +89,7 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
   const drawSource = (error = null) => {
     dialog.innerHTML = `<form method="dialog" novalidate>
       <h2>Import items</h2>
-      <p class="muted small">From a parts list: only a part name and a price are needed. You can fill in everything else on the form afterwards.</p>
+      <p class="muted small">From a parts list: a cart from Digi-Key or Mouser, a list from Altium or SolidWorks, or your own spreadsheet. Only a part name or number is needed. Fill in prices and everything else on the form afterwards.</p>
       <label class="attach-drop import-drop">
         <input type="file" accept=".xlsx,.csv,text/csv" id="imp-file">
         <span><strong>Choose an Excel or CSV file</strong> or drop it here <span class="muted small">(.xlsx or .csv)</span></span>
@@ -120,22 +132,11 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
   const pickSheet = (i) => {
     sheetIndex = i;
     headerRow = findHeaderRow(grid());
-    mapping = headerRow >= 0 ? guessMapping(headers(), fields) : guessByContent();
+    mapping = guess();
+    ticks = new Map();
+    sets = 1;
     drawMap();
   };
-  /** No header row: guess from the first row's values (text = name, money = price, small whole number = quantity). */
-  const guessByContent = () => {
-    const first = grid()[0] || [];
-    const map = {};
-    first.forEach((v, i) => {
-      if (!('item_name' in map) && v && toMoney(v) === null && !/^https?:/i.test(v)) map.item_name = i;
-      else if (!('quantity' in map) && /^\d{1,4}$/.test(v)) map.quantity = i;
-      else if (!('unit_price' in map) && toMoney(v) !== null) map.unit_price = i;
-      else if (!('product_link' in map) && /^https?:/i.test(v) && byKey.product_link) map.product_link = i;
-    });
-    return map;
-  };
-
   // ---- Step 2: which column is which, a preview, vendors, add or replace ----
   // The columns that matter most are always shown; the rest fold away.
   const main = (t) => ['item_name', 'unit_price', '_total', 'quantity', 'vendor'].includes(t.key);
@@ -149,12 +150,41 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
         .map((_, i) => `<option value="${i}" ${mapping[t.key] === i ? 'selected' : ''}>${esc(option(i))}</option>`)
         .join('')}</select></label>`;
   };
+  const nameOk = () => ['item_name', 'part_number', '_mpn', '_value'].some((k) => mapping[k] !== undefined);
   const drawMap = () => {
     recompute();
+    const priceOk = mapping.unit_price !== undefined || mapping._total !== undefined;
+    dialog.innerHTML = `<form method="dialog" novalidate>
+      <h2>Import items${file ? ` <span class="muted small">from ${esc(file.name)}</span>` : ''}</h2>
+      ${sheets.length > 1 ? `<div class="field"><label for="imp-sheet">Sheet</label>
+        <select id="imp-sheet">${sheets.map((s, i) => `<option value="${i}" ${i === sheetIndex ? 'selected' : ''}>${esc(s.name)} (${s.grid.length} rows)</option>`).join('')}</select></div>` : ''}
+      <label class="rule-toggle"><input type="checkbox" id="imp-header" ${headerRow >= 0 ? 'checked' : ''}>
+        <span>The first row has the column titles${headerRow > 0 ? ` <span class="muted small">(row ${headerRow + 1})</span>` : ''}</span></label>
+      <h3 class="import-sub">Which column is which?</h3>
+      <div class="import-map">${targets.filter(main).map(mapRow).join('')}</div>
+      <details class="import-more" ${moreOpen ? 'open' : ''}><summary class="small">More columns <span class="muted">(${targets.filter((t) => !main(t) && mapping[t.key] !== undefined).length} matched)</span></summary>
+        <div class="import-map">${targets.filter((t) => !main(t)).map(mapRow).join('')}</div></details>
+      ${!nameOk() ? '<div class="alert alert-warning small">Pick the column with the part name or the part number.</div>'
+        : !priceOk ? '<div class="alert alert-info small">No price column found. The parts come in with the price blank, and the request can\'t be submitted until each one is filled in. Untick any you aren\'t buying. If the list does have prices, pick the column above.</div>' : ''}
+      ${asksSets() ? `<label class="import-map-row import-sets"><span>How many boards or assemblies? <span class="muted small">quantities are multiplied by this; leave 1 if the list already counts them all</span></span>
+        <input id="imp-sets" type="number" min="1" step="1" inputmode="numeric" value="${sets}"></label>` : ''}
+
+      <div id="imp-result"></div>
+    </form>`;
+    drawResult();
+  };
+  /** The parts found and what happens to them (drawn on its own, so typing a number of boards keeps its place). */
+  const drawResult = () => {
+    recompute();
+    const box = dialog.querySelector('#imp-result');
+    const listTop = box.querySelector('.import-preview')?.scrollTop || 0;
+    const focus = document.activeElement?.id;
     const p = plan();
     const { g } = p;
-    const nameOk = mapping.item_name !== undefined;
-    const priceOk = mapping.unit_price !== undefined || mapping._total !== undefined;
+    const noPrice = result.items.filter((i) => !i.unit_price).length;
+    const dnp = result.found.filter((x) => x.dnp).length;
+    const hasVendor = result.found.some((x) => x.item.vendor);
+    const guessed = mapping.vendor === undefined && hasVendor;
     const importing = p.items;
     const others = p.others;
     const vendorList = [...new Set([p.formVendor, ...g.map((x) => x.vendor)].filter(Boolean))];
@@ -168,27 +198,19 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
     const draftsText = (list) =>
       list.length === 1 ? `The ${esc(list[0].vendor)} items are saved as a separate draft` : `The other ${list.length} vendors are each saved as a separate draft`;
 
-    dialog.innerHTML = `<form method="dialog" novalidate>
-      <h2>Import items${file ? ` <span class="muted small">from ${esc(file.name)}</span>` : ''}</h2>
-      ${sheets.length > 1 ? `<div class="field"><label for="imp-sheet">Sheet</label>
-        <select id="imp-sheet">${sheets.map((s, i) => `<option value="${i}" ${i === sheetIndex ? 'selected' : ''}>${esc(s.name)} (${s.grid.length} rows)</option>`).join('')}</select></div>` : ''}
-      <label class="rule-toggle"><input type="checkbox" id="imp-header" ${headerRow >= 0 ? 'checked' : ''}>
-        <span>The first row has the column titles${headerRow > 0 ? ` <span class="muted small">(row ${headerRow + 1})</span>` : ''}</span></label>
-      <h3 class="import-sub">Which column is which?</h3>
-      <div class="import-map">${targets.filter(main).map(mapRow).join('')}</div>
-      <details class="import-more" ${moreOpen ? 'open' : ''}><summary class="small">More columns <span class="muted">(${targets.filter((t) => !main(t) && mapping[t.key] !== undefined).length} matched)</span></summary>
-        <div class="import-map">${targets.filter((t) => !main(t)).map(mapRow).join('')}</div></details>
-      ${!nameOk || !priceOk ? `<div class="alert alert-warning small">Pick the column with the ${!nameOk ? 'part name' : ''}${!nameOk && !priceOk ? ' and the one with the ' : ''}${!priceOk ? 'price (each, or a line total)' : ''}.</div>` : ''}
-
-      <h3 class="import-sub">${result.items.length} item${result.items.length === 1 ? '' : 's'} ready${result.skipped.length ? `, ${result.skipped.length} row${result.skipped.length === 1 ? '' : 's'} left out` : ''}</h3>
+    box.innerHTML = `
+      <h3 class="import-sub">${result.items.length} item${result.items.length === 1 ? '' : 's'} ready${noPrice ? `, <span class="item-needs">${noPrice === result.items.length ? (noPrice === 1 ? 'it needs' : 'all need') : `${noPrice} need${noPrice === 1 ? 's' : ''}`} a price</span>` : ''}${result.skipped.length ? `, ${result.skipped.length} row${result.skipped.length === 1 ? '' : 's'} left out` : ''}</h3>
+      ${dnp ? `<p class="hint">${dnp} part${dnp === 1 ? ' is' : 's are'} marked "do not fit" in the list, so ${dnp === 1 ? 'it starts' : 'they start'} without a tick. Tick ${dnp === 1 ? 'it' : 'one'} to order it anyway.</p>` : ''}
+      ${guessed ? '<p class="hint">The vendor was worked out from the part numbers or column titles. Check it.</p>' : ''}
       ${result.skipped.length ? `<details class="import-skipped"><summary class="small">Rows left out</summary>
         <ul class="small">${result.skipped.map((s) => `<li>Row ${s.row}: ${esc(s.reason)}</li>`).join('')}</ul></details>` : ''}
-      ${result.items.length ? `<div class="table-wrap flat import-preview"><table class="table">
-        <thead><tr><th>${esc(byKey.item_name?.label || 'Item')}</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th>${mapping.vendor !== undefined ? '<th>Vendor</th>' : ''}</tr></thead>
-        <tbody>${result.items.slice(0, 6).map((i) => `<tr><td>${esc(i.item_name)}</td><td class="num">${esc(i.quantity)}</td><td class="num">${fmtPrice(Number(i.unit_price))}</td>
-          <td class="num">${fmtMoney(Number(i.unit_price) * Number(i.quantity))}</td>${mapping.vendor !== undefined ? `<td>${esc(i.vendor || '')}</td>` : ''}</tr>`).join('')}
-          ${result.items.length > 6 ? `<tr><td colspan="5" class="muted small">…and ${result.items.length - 6} more</td></tr>` : ''}</tbody>
-        <tfoot><tr><td colspan="3"><strong>Total</strong> <span class="muted small">(before shipping)</span></td><td class="num"><strong>${fmtMoney(result.items.reduce((s, i) => s + Number(i.unit_price) * Number(i.quantity), 0))}</strong></td>${mapping.vendor !== undefined ? '<td></td>' : ''}</tr></tfoot>
+      ${result.found.length ? `<div class="table-wrap flat import-preview"><table class="table">
+        <thead><tr><th><span class="sr-only">Import</span></th><th>${esc(byKey.item_name?.label || 'Item')}</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th>${hasVendor ? '<th>Vendor</th>' : ''}</tr></thead>
+        <tbody>${result.found.map(({ row, item: i, dnp: off, on }) => `<tr class="${on ? '' : 'is-muted'}"><td><input type="checkbox" id="imp-row-${row}" data-row="${row}" ${on ? 'checked' : ''} aria-label="Import ${esc(i.item_name)}"></td>
+          <td>${esc(i.item_name)}${off ? ' <span class="muted small">(do not fit)</span>' : ''}${i.part_number && i.part_number !== i.item_name ? `<div class="muted small">${esc(i.part_number)}</div>` : ''}</td><td class="num">${esc(i.quantity)}</td>
+          ${i.unit_price ? `<td class="num">${fmtPrice(Number(i.unit_price))}</td><td class="num">${fmtMoney(Number(i.unit_price) * Number(i.quantity))}</td>`
+            : '<td class="num" colspan="2"><span class="item-needs small">needs a price</span></td>'}${hasVendor ? `<td>${esc(i.vendor || '')}</td>` : ''}</tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="4"><strong>${noPrice ? 'Total so far' : 'Total'}</strong> <span class="muted small">(before shipping${noPrice ? `; ${noPrice} without a price ${noPrice === 1 ? "isn't" : "aren't"} counted` : ''})</span></td><td class="num"><strong>${noPrice && noPrice === result.items.length ? '—' : fmtMoney(result.items.reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.quantity), 0))}</strong></td>${hasVendor ? '<td></td>' : ''}</tr></tfoot>
       </table></div>` : ''}
 
       ${hasItems ? `<div class="import-mode">
@@ -209,11 +231,12 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
       </div>` : ''}
       <div id="imp-errors"></div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" id="imp-back">Back</button>
-        <button type="button" class="btn btn-primary" id="imp-go" ${(importing.length || others.length) && nameOk && priceOk ? '' : 'disabled'}>${[
+        <button type="button" class="btn btn-primary" id="imp-go" ${(importing.length || others.length) && nameOk() ? '' : 'disabled'}>${[
           importing.length || !others.length ? `Import ${importing.length} item${importing.length === 1 ? '' : 's'}` : '',
           others.length ? `${importing.length ? '+' : 'Save'} ${others.length} draft${others.length === 1 ? '' : 's'}` : '',
-        ].filter(Boolean).join(' ')}</button></div>
-    </form>`;
+        ].filter(Boolean).join(' ')}</button></div>`;
+    if (result.found.length) box.querySelector('.import-preview').scrollTop = listTop;
+    if (focus?.startsWith('imp-row-')) document.getElementById(focus)?.focus({ preventScroll: true });
   };
 
   dialog.addEventListener('change', (e) => {
@@ -222,8 +245,13 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
     if (t.id === 'imp-sheet') return pickSheet(Number(t.value));
     if (t.id === 'imp-header') {
       headerRow = t.checked ? Math.max(0, findHeaderRow(grid())) : -1;
-      mapping = headerRow >= 0 ? guessMapping(headers(), fields) : guessByContent();
+      mapping = guess();
+      ticks = new Map();
       return drawMap();
+    }
+    if (t.dataset.row) {
+      ticks.set(Number(t.dataset.row), t.checked);
+      return drawResult();
     }
     if (t.dataset.map) {
       const key = t.dataset.map;
@@ -248,6 +276,11 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
       onlyVendor = t.value;
       return drawMap();
     }
+  });
+  dialog.addEventListener('input', (e) => {
+    if (e.target.id !== 'imp-sets') return;
+    sets = Math.max(1, Math.round(Number(e.target.value)) || 1);
+    drawResult();
   });
   dialog.addEventListener('click', async (e) => {
     const btn = e.target.closest('button');

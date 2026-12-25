@@ -13,11 +13,13 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 | `setup.js` | Categories, saved questions, lists of people |
 | `linkbox.js` | "Anyone on the team with the link" |
 | `lessons.js` | "What should we do differently next time?": the box on a past event, the last answers in the form |
+| `calendar.js` | "Add to calendar": the pop-up |
 | `people.js`, `pickers.js` | Picking people (`peoplePicker`, `personSelect`), and who's invited: use these in any form |
 | `kit.js` | Shared: the team, categories; dialogs come from Workbench's `kit.js` |
 
 No page, tested in Node, in `orders/js/events/`: `core.js`, `stats.js`, `slots.js` (poll grid, time zones), `shifts.js`
-(coverage, repeats, suggestions), `lessons.js` (which past answers to show). `api.js` there holds every read and database call (`ev.…`).
+(coverage, repeats, suggestions), `ics.js` (calendar file),
+`lessons.js` (which past answers to show). `api.js` there holds every read and database call (`ev.…`).
 
 ## Traps
 - **A shift is an event** (`ev_events.kind = 'shift'`). Anything that lists events has to decide whether shifts belong.

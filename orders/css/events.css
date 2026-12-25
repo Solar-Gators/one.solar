@@ -34,6 +34,12 @@
 .ev-lessons { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; }
 .ev-lessons ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
 .ev-lessons .rt-text { overflow-wrap: anywhere; }
+.ev-cal-btn { display: flex; margin-top: 6px; }
+.ev-cal-list { display: grid; gap: 8px; max-height: 40vh; overflow: auto; }
+.ev-cal-list .pm-check { align-items: flex-start; }
+.ev-cal-warn { margin: 12px 0; }
+.ev-cal-how { margin: 10px 0; }
+.ev-cal-how ul { margin: 6px 0 0; padding-left: 18px; }
 .ev-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
 .ev-more { position: relative; }
 .ev-more > summary { list-style: none; }

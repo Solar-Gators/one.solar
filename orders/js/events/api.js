@@ -30,7 +30,7 @@ export const ev = {
   // ---- reading ----
   events: () => rows(() => supabase.from('ev_events').select('*').order('starts_at', { ascending: false }).order('id')),
   event: async (id) => unwrap(await supabase.from('ev_events').select('*').eq('id', id).maybeSingle()),
-  /** Past events with an answer to "What should we do differently next time?" (111), newest first: those I can see. */
+  /** Past events with an answer to "What should we do differently next time?" (115), newest first: those I can see. */
   lessons: () => rows(() => supabase.from('ev_events').select('id, title, category_id, starts_at, lesson').not('lesson', 'is', null).order('starts_at', { ascending: false }).order('id')),
   categories: () => rows(() => supabase.from('ev_categories').select('*').order('sort').order('name').order('id')),
   templates: () => rows(() => supabase.from('ev_templates').select('*').is('archived_at', null).order('name').order('id')),
