@@ -1819,6 +1819,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .fin-tabs .fin-more > summary:hover { color: var(--text); }
 .fin-tabs .fin-more > summary[aria-current="page"] { color: var(--navy); border-bottom-color: var(--orange); }
 .fin-tabs .head-more-pop a { border: 0; }
+.head-more-pop p { width: 230px; text-align: left; margin: 2px 10px 6px; white-space: normal; }
 .fin-bar { position: relative; display: flex; flex: 1; width: 100%; min-width: 60px; height: 9px; border-radius: 5px; background: var(--border-soft); }
 .fin-bar i { display: block; height: 100%; background: var(--green); }
 .fin-bar i.is-next { background: var(--fin-money-next); }

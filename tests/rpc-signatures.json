@@ -29,6 +29,11 @@
   "returns": "void",
   "anon": false
  },
+ "approver_leaving_problems": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ask_sponsors_again": {
   "args": "p_ids uuid[], p_season text, p_car text",
   "returns": "integer",

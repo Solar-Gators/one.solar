@@ -871,6 +871,10 @@ export const api = {
     const answers = await Promise.all(keys.map(async (key) => [key, unwrap(await supabase.rpc('role_change_problem', { p_role: key })) || '']));
     return Object.fromEntries(answers);
   },
+  /** 111: who only an Admin can take off the team, because an approval depends on them: { user id: why } ({} before 111). */
+  async approverLeavingProblems() {
+    return unwrapOr({}, await supabase.rpc('approver_leaving_problems', {})) || {};
+  },
   /** 042: the record of role changes, newest first (people managers only; [] before 042). */
   async listRoleChanges(limit = 200) {
     const res = await supabase.from('role_changes').select('*').order('id', { ascending: false }).range(0, limit - 1);

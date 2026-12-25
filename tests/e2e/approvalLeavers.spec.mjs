@@ -48,7 +48,7 @@ test('a request that waited for someone who left can be finished; the rule page 
   await open(page, '/orders/#/settings/workflow', '#rules li');
   const rules = page.locator('#rules li [data-left]');
   await expect(rules.nth(0)).toContainText('goes on without this person');
-  await expect(rules.nth(1)).toContainText('any Chief Engineer can approve, except whoever asked');
+  await expect(rules.nth(1)).toContainText('any Chief Engineer or Admin can approve');
   await page.locator('#rules li').first().locator('[data-act="edit"]').click();
   await expect(page.locator('.role-chip', { hasText: 'Gail Gone' })).toContainText('no longer on the team');
   await expect(page.locator('#rules')).toContainText('an Admin\'s approval doesn\'t replace theirs');
@@ -60,9 +60,27 @@ test('a request that waited for someone who left can be finished; the rule page 
     await window.fakeSql(`insert into requests (request_number, title, status, season, requester, created_by, approval_plan) select 'SG99-903', 'My own', 'Submitted', value ->> 'season', 'Ada', $1, $2 from app_settings where key = 'general'`,
       [id, { type: 'people', rule: 'Battery', people: [gone], submitted_at: '2026-01-01T00:00:00Z' }]);
   });
-  await open(page, '/orders/#/requests/SG99-903', '[data-not-you]');
-  await expect(page.locator('.action-card').first()).toContainText('another Chief Engineer or an Admin has to approve it');
-  await expect(page.locator('#review-form')).toHaveCount(0);
+  await open(page, '/orders/#/requests/SG99-903', '#review-form');
+  await expect(page.locator('[data-can]')).toContainText('Ada Admin or Hal Here can approve');
+
+  // a Chief Engineer can't take somebody a rule names off the team, and reads why
+  const roleTo = (role) => page.evaluate(async (role) => {
+    const [{ id }] = await window.fakeSql(`select id from profiles where email = 'ada-leavers@ufl.edu'`);
+    await window.fakeSql(`delete from profile_roles where user_id = $1`, [id]);
+    await window.fakeSql(`insert into profile_roles (user_id, role) values ($1, $2)`, [id, role]);
+  }, role);
+  await page.evaluate(async () => {
+    const [{ id }] = await window.fakeSql(`select id from profiles where full_name = 'Hal Here'`);
+    await window.fakeSql(`delete from profile_roles where user_id = $1`, [id]);
+    await window.fakeSql(`insert into profile_roles (user_id, role) values ($1, 'member')`, [id]);
+  });
+  await roleTo('ce');
+  await page.reload();
+  await open(page, '/admin/#/admin/users', '[data-edit-roles]');
+  await page.locator('summary[aria-label="More for Hal Here"]').click();
+  await expect(page.locator('[data-needed]:visible')).toContainText('Only an Admin can do this: Hal Here approves orders under the rule "Big orders"');
+  await expect(page.getByRole('button', { name: 'Deactivate…' }).filter({ visible: true })).toBeDisabled();
+  await roleTo('admin');
 
   // new pages, database not updated yet: the Queue still counts what waits (2 submitted), rather than saying 0
   await page.evaluate(() => window.fakeSql('drop function public.requests_waiting() cascade'));

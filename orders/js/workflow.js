@@ -74,7 +74,7 @@ export const workflowSettings = (config) => ({
  * Where a Submitted request stands:
  *   { type, rule, people, left, needAll, approvedBy: [ids], waitingOn: [ids] | null (= any CE), finish }
  * 111: people counts only those still on the team (`left`: named, but gone); with nobody left it's any CE.
- * notBy: everybody named has left, so the people who asked for it can't approve it.
+ * can: who can approve when it's any CE (empty before 111).
  * finish: everyone who had to approve has, so one of them approving again finishes it.
  */
 export function approvalState(request) {
@@ -88,36 +88,33 @@ export function approvalState(request) {
   const now = request.standing; // api.js; missing before 111
   const type = now?.anyone ? 'any' : plan.type || 'any';
   const people = type === 'people' ? now?.people || plan.people || [] : [];
-  const all = now ? !!now.needAll : !!plan.needAll; // (a later rule may be the one that decides)
-  const missing = all ? now?.missing || people.filter((p) => !approvedBy.includes(p)) : [];
+  const missing = plan.needAll ? now?.missing || people.filter((p) => !approvedBy.includes(p)) : [];
   return {
     type,
-    rule: (now ? now.rule : plan.rule) || '',
+    rule: plan.rule || '',
     people,
     left: now?.left || [],
-    needAll: type === 'people' && all,
+    needAll: type === 'people' && !!plan.needAll,
     approvedBy,
     waitingOn: type === 'people' ? (missing.length ? missing : people) : null,
-    finish: type === 'people' && all && !missing.length,
-    notBy: now?.not_by || [],
+    finish: type === 'people' && !!plan.needAll && !missing.length,
+    can: now?.can || [],
   };
 }
 
 /** Can the signed-in person approve / reject this request? (The database checks too.) */
 export function canReview(request) {
   const s = approvalState(request);
-  if (s.notBy.includes(auth.user?.id)) return false;
   if (s.type === 'people') return s.people.includes(auth.user?.id) || auth.can('workflow.edit');
-  return auth.can('request.review');
+  return s.can.includes(auth.user?.id) || auth.can('request.review');
 }
 
 /** Is this Submitted request waiting on the signed-in person? */
 export function waitingOnMe(request) {
   if (request.status !== STATUS.SUBMITTED) return false;
   const s = approvalState(request);
-  if (s.notBy.includes(auth.user?.id)) return false;
   if (s.type === 'people') return s.waitingOn.includes(auth.user?.id);
-  return auth.can('request.review');
+  return s.can.includes(auth.user?.id) || auth.can('request.review');
 }
 
 /** A request's answer to a field: built-in at the top level, custom in `data`. */

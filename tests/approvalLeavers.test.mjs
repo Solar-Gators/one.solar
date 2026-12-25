@@ -101,7 +101,7 @@ await test('nobody named is left: any Chief Engineer decides, a member still can
   await back(ce, 'alumni');
   await back(ce2, 'alumni');
   const fresh = await submit('After they left');
-  assert.deepEqual((await by(admin, 'requests_waiting'))[old.id], { rule: 'Named', needAll: true, anyone: true, people: [], left: [ce, ce2], not_by: [mel], missing: [], mine: true });
+  assert.deepEqual((await by(admin, 'requests_waiting'))[old.id], { anyone: true, people: [], left: [ce, ce2], missing: [], mine: true, can: [admin, ce3] });
   for (const r of [old, fresh]) {
     await assert.rejects(approve(mel, r), /request\.review/);
     await assert.rejects(approve(ce, r), /request\.review/, 'the person who left can\'t either');
@@ -170,71 +170,86 @@ await test('Inbox: only what each person can decide, also for someone named who 
   assert.deepEqual(await inbox(uma), []);
 });
 
-await test('nobody can clear the way for their own request: deactivate the named member, approve alone, bring them back', async () => {
+const setRules = (rules) => as(admin, () => db.query(`select update_settings('workflow', $1)`, [{ rules }]));
+const people = (name, ids, more = {}) => ({ name, when: {}, ...more, then: { type: 'people', people: ids } });
+const roles = async (who) => (await one(`select roles_of($1) as r`, [who])).r;
+
+await test('only an Admin takes a named approver off the team: a Chief Engineer can\'t clear the way for their own request', async () => {
   await clear();
-  await rule([uma]);
+  const no = /Only an Admin can do this: Uma Named approves orders under the rule "Named"/;
+  // the first rule names an ordinary member; a later one names the requester
+  await setRules([people('Named', [uma]), people('Later', [ce, ce2])]);
   const r = await submit('My own', ce);
   await assert.rejects(approve(ce, r), /Only Uma Named can review/);
-  await by(ce, 'deactivate_person', uma, 'x');
-  await assert.rejects(approve(ce, r), /you asked for it yourself/);
-  assert.deepEqual([await mine(ce), await inbox(ce)], [[], []], 'not counted as theirs to decide');
-  assert.ok((await mine(ce2)).includes(r.id));
-  // giving the request to somebody else first doesn't help: they are the one who submitted it
+  await assert.rejects(by(ce, 'deactivate_person', uma, 'x'), no);
+  await assert.rejects(by(ce, 'graduate_person', uma, 'x'), no);
+  await assert.rejects(by(ce, 'remove_person', uma, 'x'), /Only an Admin can delete an account/);
+  await assert.rejects(by(ce, 'set_user_roles', uma, ['alumni']), /use Deactivate/);
+  await assert.rejects(by(treasurer, 'deactivate_person', uma, 'x'), /does not allow|Only an Admin/);
+  // taking every role away leaves a Member, who still counts
+  await by(ce, 'set_user_roles', uma, []);
+  assert.deepEqual(await roles(uma), ['member']);
+  await assert.rejects(approve(ce, r), /Only Uma Named can review/);
   await by(ce, 'set_request_owner', r.id, mel);
-  await assert.rejects(approve(ce, r), /you asked for it yourself/);
-  // nor does deactivating first and submitting after
-  const after = await submit('Submitted after', ce);
-  await assert.rejects(approve(ce, after), /you asked for it yourself/);
-  assert.equal(await status(after), 'Submitted');
+  await assert.rejects(approve(ce, r), /Only Uma Named can review/);
+  assert.equal(await status(r), 'Submitted');
+  assert.deepEqual(await by(ce, 'approver_leaving_problems'), { [uma]: 'Only an Admin can do this: Uma Named approves orders under the rule "Named".',
+    [ce]: 'Only an Admin can do this: Casey Chief approves orders under the rule "Later".', [ce2]: 'Only an Admin can do this: Cara Second approves orders under the rule "Later".' });
+  assert.deepEqual([await by(admin, 'approver_leaving_problems'), await by(mel, 'approver_leaving_problems')], [{}, {}]);
+});
+
+await test('also while a waiting request names them, after the rule is gone; not for a rule that\'s off, or once it\'s decided', async () => {
+  await setRules([people('Named', [uma], { disabled: true })]);
+  const [{ request_number: number }] = (await db.query(`select request_number from requests where status = 'Submitted'`)).rows;
+  await assert.rejects(by(ce, 'deactivate_person', uma, 'x'), new RegExp(`Uma Named is named to approve ${number}, which is still waiting`));
+  await clear();
+  await by(ce, 'deactivate_person', uma, 'x');
+  assert.deepEqual(await roles(uma), ['alumni']);
   await by(ce, 'reactivate_person', uma, []);
-  await assert.rejects(approve(ce, after), /Only Uma Named can review/, 'back on the team, back in the rule');
-  // an Admin's own request is no different; somebody else can approve it
-  await back(uma, 'alumni');
-  const own = await submit('Admin asks', admin);
-  await assert.rejects(approve(admin, own), /you asked for it yourself/);
-  await approve(ce2, own);
-  assert.equal(await status(own), 'Approved');
-  await approve(ce3, r);
+});
+
+await test('an Admin can, and the request goes on; people no rule names are as before', async () => {
+  await rule([uma]);
+  const r = await submit('Admin decides');
+  await by(ce, 'deactivate_person', mel, 'left');
+  await by(ce, 'reactivate_person', mel, []);
+  await by(admin, 'deactivate_person', uma, 'left');
+  await approve(ce2, r);
   assert.equal(await status(r), 'Approved');
   await back(uma, 'member');
-  await clear();
 });
 
-await test('unchanged: with no rule, or named themselves, a Chief Engineer can still approve their own request', async () => {
-  await rule([ce]);
-  const named = await submit('Named myself', ce);
-  await approve(ce, named);
-  assert.equal(await status(named), 'Approved');
-  await as(admin, () => db.query(`select update_settings('workflow', $1)`, [{ rules: [] }]));
-  const none = await submit('No rule, mine', ce);
-  await approve(ce, none);
-  assert.equal(await status(none), 'Approved');
+await test('leaving by yourself is never what this refuses; nor is a change made in the SQL editor', async () => {
+  await rule([uma, ce]);
+  await assert.rejects(by(ce, 'deactivate_person', ce, ''), /yourself|your own/);   // as before 111
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uma]);   // any later way to leave, as the person
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'alumni')`, [uma]);
+  await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  assert.deepEqual(await roles(uma), ['alumni']);
+  await back(uma, 'member');
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'alumni')`, [uma]);
+  await back(uma, 'member');
 });
 
-await test('the first rule has nobody left: a later rule that fits and names people decides, never an automatic one', async () => {
-  const set = (rules) => as(admin, () => db.query(`select update_settings('workflow', $1)`, [{ rules }]));
-  const gone = { name: 'Gone', when: {}, then: { type: 'people', people: [uma] } };
-  const both = { name: 'Both', when: {}, then: { type: 'people', people: [ce, ce2], needAll: true } };
-  const auto = { name: 'Auto', when: {}, then: { type: 'auto' } };
-  await set([gone, auto, both]);
-  const waiting = await submit('Waiting already');
-  assert.deepEqual((await by(ce, 'requests_waiting'))[waiting.id].people, [uma], 'the first rule, while somebody is left');
+await test('there is always someone: one Admin and no Chief Engineer, their own request; also if no role may approve', async () => {
+  await rule([uma]);
+  const r = await submit('Small team', admin);
   await back(uma, 'alumni');
-  const fresh = await submit('New');
-  for (const r of [waiting, fresh]) {
-    const now = (await by(ce, 'requests_waiting'))[r.id];
-    assert.deepEqual([now.rule, now.needAll, now.people], ['Both', true, [ce, ce2]]);
-    await assert.rejects(approve(ce3, r), /Only Casey Chief, Cara Second can review|Only Cara Second, Casey Chief can review/);
-    await approve(ce, r);
-    assert.equal(await status(r), 'Submitted', 'one of two');
-    await approve(ce2, r);
-    assert.equal(await status(r), 'Approved');
-  }
-  await set([gone, { ...both, when: { minTotal: '1000' } }, auto]);
-  const alone = await submit('No later rule with people');
-  assert.equal(await status(alone), 'Submitted', 'not approved by itself');
-  await approve(ce3, alone);
-  assert.equal(await status(alone), 'Approved');
+  for (const x of [ce, ce2, ce3]) await back(x, 'member');
+  assert.deepEqual((await by(mel, 'requests_waiting'))[r.id].can, [admin]);
+  assert.deepEqual(await inbox(admin), ['1 request to approve']);
+  await approve(admin, r);
+  assert.equal(await status(r), 'Approved');
+  const kept = (await db.query(`delete from role_permissions where permission = 'request.review' returning role`)).rows;
+  await rule([], false, 'any');
+  const none = await submit('No role may approve');
+  assert.deepEqual((await by(mel, 'requests_waiting'))[none.id].can, [admin]);
+  assert.deepEqual(await mine(admin), [none.id]);
+  await assert.rejects(approve(ce, none), /request\.review/);
+  await approve(admin, none);
+  assert.equal(await status(none), 'Approved');
+  for (const { role } of kept) await db.query(`insert into role_permissions (role, permission) values ($1, 'request.review')`, [role]);
+  for (const x of [ce, ce2, ce3]) await back(x, 'member', 'ce');
   await back(uma, 'member');
 });
 

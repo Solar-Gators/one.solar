@@ -7,74 +7,71 @@ select public.migration_begin(111);
 --   1. approval_standing(): who can decide a request now. People named by its rule who are no longer on the team (Former
 --      member, or not accepted) don't count, whether the request is new or was already waiting. Nobody named left: the
 --      people who normally approve (request.review) decide. Worked out each time, so someone who comes back counts again.
---      Then the person who asked for the request can't be the one who approves it: a Chief Engineer can deactivate an
---      ordinary member, so without this they could clear the way for their own request.
---   2. If a later rule that fits also names people, and somebody of theirs is still here, that rule decides instead
---      (compute_approval_plan keeps those rules with the request). People who left get no "needs your approval" message.
---   3. review_request() uses it. Nothing is approved by itself: a request that was only waiting for someone who left
---      still needs a person to press Approve (anyone named can, also if they approved before).
+--      They get no "needs your approval" message either (plan_approvers).
+--   2. Only an Admin can take someone a rule names off the team (approver_stays). Otherwise a Chief Engineer could
+--      deactivate the member a rule names, approve their own request alone, and bring them back.
+--      approver_leaving_problems(): the same answer for Admin -> Users.
+--   3. review_request() uses approval_standing. Nothing is approved by itself: a request that was only waiting for someone
+--      who left still needs a person to press Approve (anyone named can, also if they approved before).
 --      Unchanged: with "all of them", an Admin's approval alone doesn't stand in for the people named.
---   4. requests_waiting(): the same answer for the pages. The Inbox and Today (my_inbox_075) count with it: only
+--   4. approval_fallback(): there is always someone. If no role on the team can approve requests, the Admins can.
+--   5. requests_waiting(): the same answer for the pages. The Inbox and Today (my_inbox_075) count with it: only
 --      requests this person can decide, also for someone a rule names who isn't a Chief Engineer.
---   No stored request, rule or approval is changed. To undo: put back the functions from 010, 013 and 101.
+--   No stored request, rule or approval is changed. To undo: put back the functions from 010, 013 and
+--   101, and drop the trigger approver_stays.
 -- =============================================================================
 
+/** Who approves when no rule names anybody (any more): whoever may approve requests, or the Admins if nobody may. */
+create or replace function public.approval_fallback()
+returns uuid[]
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select case when cardinality(r.ids) > 0 then r.ids else array(select user_id from profile_roles where role = 'admin') end
+  from (select users_with_permission('request.review') as ids) r;
+$$;
+
 /**
- * Who can decide this request now, under its plan (its first rule, else the first of the later rules in plan.next that
- * still has somebody):
- *   rule, needAll  the rule that decides
- *   people   named by it and still on the team        left     named, but no longer on the team
- *   anyone   nobody is named (any more): whoever may approve requests
+ * Who can decide this request now, under its plan:
+ *   people   named by the rule and still on the team        left     named, but no longer on the team
+ *   anyone   nobody is named (any more): approval_fallback() decides
  *   missing  "all of them": who still has to approve; empty when nobody has to, then any one of people finishes it
- *   not_by   only when everybody named has left: the people who asked for it can't be the ones who approve it. That's
- *            whose request it is and whoever submitted it (its owner can be changed by hand).
  */
 create or replace function public.approval_standing(p_request uuid, p_plan jsonb)
 returns jsonb
 language sql stable security definer set search_path = public, pg_temp
 as $$
-  with rules as (
-    select 0::bigint as nr, p_plan as r
-    union all
-    select n.nr, n.r from jsonb_array_elements(case when jsonb_typeof(p_plan -> 'next') = 'array' then p_plan -> 'next' else '[]' end) with ordinality n(r, nr)),
-  named as (
-    select rules.nr, x.id, x.ord, is_member(x.id::uuid) as here
-    from rules, jsonb_array_elements_text(case when p_plan ->> 'type' = 'people' and jsonb_typeof(r -> 'people') = 'array' then r -> 'people' else '[]' end)
+  with named as (
+    select x.id, x.ord, is_member(x.id::uuid) as here
+    from jsonb_array_elements_text(case when p_plan ->> 'type' = 'people' and jsonb_typeof(p_plan -> 'people') = 'array' then p_plan -> 'people' else '[]' end)
       with ordinality x(id, ord)
-    where x.id is not null),
-  pick as (select nr, r from rules where nr = coalesce((select min(nr) from named where here), 0)),
-  mine as (select named.* from named join pick using (nr))
+    where x.id is not null)
   select jsonb_build_object(
-    'rule', (select r -> 'rule' from pick),
-    'needAll', coalesce((select r -> 'needAll' from pick), 'false'),
-    'anyone', not exists (select 1 from mine where here),
-    'people', (select coalesce(jsonb_agg(id order by ord), '[]') from mine where here),
-    'left', (select coalesce(jsonb_agg(id order by ord), '[]') from mine where not here),
-    'not_by', case when exists (select 1 from mine) and not exists (select 1 from mine where here) then
-      (select coalesce(jsonb_agg(distinct x.id), '[]') from (
-        select created_by as id from requests where id = p_request
-        union all
-        select actor_id from request_events where request_id = p_request and kind in ('submitted', 'resubmitted')) x where x.id is not null)
-      else '[]' end,
-    'missing', (select coalesce(jsonb_agg(id order by ord), '[]') from mine
-      where here and (select r -> 'needAll' from pick) = 'true'::jsonb and not exists (
+    'anyone', not exists (select 1 from named where here),
+    'people', (select coalesce(jsonb_agg(id order by ord), '[]') from named where here),
+    'left', (select coalesce(jsonb_agg(id order by ord), '[]') from named where not here),
+    'missing', (select coalesce(jsonb_agg(id order by ord), '[]') from named
+      where here and (p_plan -> 'needAll') = 'true'::jsonb and not exists (
         select 1 from approvals a
-        where a.request_id = p_request and a.approver_id = mine.id::uuid and a.decision = 'approve'
+        where a.request_id = p_request and a.approver_id = named.id::uuid and a.decision = 'approve'
           and a.created_at >= coalesce((p_plan ->> 'submitted_at')::timestamptz, '-infinity'))));
 $$;
 
-/** Every request waiting for approval: { request id: approval_standing + mine }. mine: it waits on the signed-in person. */
+/**
+ * Every request waiting for approval: { request id: approval_standing + mine + can }. mine: it waits on the signed-in
+ * person. can: who can approve when nobody is named (any more).
+ */
 create or replace function public.requests_waiting()
 returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 declare
   me       text := auth.uid()::text;
-  reviewer boolean := has_permission('request.review');
+  fallback uuid[] := approval_fallback();
 begin
   if me is null or not is_member() then return '{}'; end if;
-  return (select coalesce(jsonb_object_agg(r.id, s.now || jsonb_build_object('mine',
-      case when (s.now ->> 'anyone')::boolean then reviewer and not s.now -> 'not_by' ? me
+  return (select coalesce(jsonb_object_agg(r.id, s.now || jsonb_build_object(
+    'can', case when (s.now ->> 'anyone')::boolean then to_jsonb(fallback) else '[]' end,
+    'mine', case when (s.now ->> 'anyone')::boolean then auth.uid() = any(fallback)
            when jsonb_array_length(s.now -> 'missing') > 0 then s.now -> 'missing' ? me
            else s.now -> 'people' ? me end)), '{}')
     from requests r cross join lateral (select approval_standing(r.id, r.approval_plan) as now) s
@@ -82,48 +79,58 @@ begin
 end;
 $$;
 
+-- ---- Only an Admin can take a named approver off the team ----------------------------------------------------
+
+/** Everyone on the team an approval depends on by name: in a rule that's on, or in a request that's waiting. */
+create or replace function public.approver_needed()
+returns table (user_id uuid, problem text)
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  with named as (
+    select x.id, 1 as nr, v.ord, format('approves orders under the rule "%s"', coalesce(nullif(v.rule ->> 'name', ''), 'Rule ' || v.ord)) as why
+    from jsonb_array_elements(coalesce((select value -> 'rules' from app_settings where key = 'workflow'), '[]')) with ordinality v(rule, ord),
+      jsonb_array_elements_text(case when jsonb_typeof(v.rule #> '{then,people}') = 'array' then v.rule #> '{then,people}' else '[]' end) x(id)
+    where v.rule #>> '{then,type}' = 'people' and (v.rule -> 'disabled') is distinct from 'true'::jsonb
+    union all
+    select x.id, 2, row_number() over (order by r.request_number), format('is named to approve %s, which is still waiting', r.request_number)
+    from requests r,
+      jsonb_array_elements_text(case when jsonb_typeof(r.approval_plan -> 'people') = 'array' then r.approval_plan -> 'people' else '[]' end) x(id)
+    where r.status = 'Submitted' and r.approval_plan ->> 'type' = 'people')
+  select distinct on (p.id) p.id, format('Only an Admin can do this: %s %s.', coalesce(nullif(p.full_name, ''), p.email), n.why)
+  from named n join profiles p on p.id::text = lower(n.id)
+  where is_member(p.id)
+  order by p.id, n.nr, n.ord;
+$$;
+
 /**
- * The rule that decides a request (010). 111: it keeps everybody the rule names, whether or not they are still on the team
- * (approval_standing sorts that out each time, so someone who comes back counts again), and in `next` the later matching
- * rules that name people, for when nobody of the first is left.
+ * Everybody who leaves the team becomes a Former member, whichever way it happens (Deactivate, Graduated, a new season), so
+ * this is the one place to check. Other role changes leave them a member, who still counts, and only an Admin deletes accounts.
+ * Runs before guest_role_alone (by name), while they still have their roles. Nobody signed in: the SQL editor, or a deploy.
  */
-create or replace function public.compute_approval_plan(p_request_id uuid)
+create or replace function public.approver_stays()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare v_problem text;
+begin
+  if auth.uid() is null or auth.uid() = new.user_id or is_admin() then return new; end if;
+  select problem into v_problem from approver_needed() where user_id = new.user_id;
+  if v_problem is not null then raise exception '%', v_problem; end if;
+  return new;
+end;
+$$;
+drop trigger if exists approver_stays on public.profile_roles;
+create trigger approver_stays before insert on public.profile_roles
+  for each row when (new.role = 'alumni') execute function public.approver_stays();
+
+/** Who the signed-in person can't take off the team, and why: { user id: message }. {} for an Admin. */
+create or replace function public.approver_leaving_problems()
 returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
-declare
-  v_req   jsonb := (select to_jsonb(r) from requests r where r.id = p_request_id);
-  v_total numeric := request_total(p_request_id);
-  v_rule  jsonb;
-  v_type  text;
-  v_people jsonb;
-  v_plan  jsonb;
 begin
-  for v_rule in
-    select * from jsonb_array_elements(coalesce((select value -> 'rules' from app_settings where key = 'workflow'), '[]'))
-  loop
-    continue when (v_rule -> 'disabled') = 'true'::jsonb;
-    if rule_matches(v_rule -> 'when', v_req, v_total) then
-      v_type := coalesce(v_rule #>> '{then,type}', 'any');
-      v_people := case when v_type = 'people' and jsonb_typeof(v_rule #> '{then,people}') = 'array' then v_rule #> '{then,people}' else '[]' end;
-      -- "Specific people" with nobody listed means any CE.
-      if v_type = 'people' and jsonb_array_length(v_people) = 0 then v_type := 'any'; end if;
-      if v_plan is null then
-        v_plan := jsonb_build_object(
-          'rule', coalesce(v_rule ->> 'name', 'Rule'),
-          'type', case when v_type in ('auto', 'any', 'people') then v_type else 'any' end,
-          'people', v_people,
-          'needAll', v_type = 'people' and (v_rule #> '{then,needAll}') = 'true'::jsonb,
-          'submitted_at', now());
-        if v_type <> 'people' then return v_plan; end if;
-        v_plan := v_plan || '{"next": []}';
-      elsif v_type = 'people' then
-        v_plan := jsonb_set(v_plan, '{next}', (v_plan -> 'next') || jsonb_build_object(
-          'rule', coalesce(v_rule ->> 'name', 'Rule'), 'people', v_people, 'needAll', coalesce((v_rule #> '{then,needAll}') = 'true'::jsonb, false)));
-      end if;
-    end if;
-  end loop;
-  return coalesce(v_plan, jsonb_build_object('rule', null, 'type', 'any', 'people', '[]'::jsonb, 'needAll', false, 'submitted_at', now()));
+  if is_admin() or not has_permission('users.manage') then return '{}'; end if;
+  return (select coalesce(jsonb_object_agg(user_id, problem), '{}') from approver_needed());
 end;
 $$;
 
@@ -132,7 +139,7 @@ create or replace function public.plan_approvers(p_plan jsonb)
 returns uuid[]
 language sql stable security definer set search_path = public, pg_temp
 as $$
-  select case when (s.now ->> 'anyone')::boolean then users_with_permission('request.review')
+  select case when (s.now ->> 'anyone')::boolean then approval_fallback()
     else array(select jsonb_array_elements_text(s.now -> 'people')::uuid) end
   from (select approval_standing(null, p_plan) as now) s;
 $$;
@@ -170,11 +177,8 @@ begin
       raise exception 'Only % can review %.',
         (select string_agg(coalesce(nullif(full_name, ''), email), ', ') from profiles where v_now -> 'people' ? id::text), v_req.request_number;
     end if;
-  elsif not (v_plan ->> 'type' = 'people' and has_permission('workflow.edit')) then
+  elsif not (auth.uid() = any(approval_fallback()) or (v_plan ->> 'type' = 'people' and has_permission('workflow.edit'))) then
     perform require_permission('request.review');
-  end if;
-  if p_decision = 'approve' and v_now -> 'not_by' ? auth.uid()::text then
-    raise exception 'Nobody the rule for % names is still on the team, and you asked for it yourself. Another Chief Engineer or an Admin has to approve it.', v_req.request_number;
   end if;
 
   insert into approvals (request_id, approver_id, approver, decision, comment)
@@ -399,7 +403,12 @@ end;
 $$;
 
 revoke execute on function public.approval_standing(uuid, jsonb) from public, anon, authenticated;
+revoke execute on function public.approval_fallback() from public, anon, authenticated;
+revoke execute on function public.approver_needed() from public, anon, authenticated;
+revoke execute on function public.approver_stays() from public, anon, authenticated;
 revoke execute on function public.requests_waiting() from public, anon;
 grant execute on function public.requests_waiting() to authenticated;
+revoke execute on function public.approver_leaving_problems() from public, anon;
+grant execute on function public.approver_leaving_problems() to authenticated;
 
 select public.migration_done(111, '111_approvals_leavers.sql');
