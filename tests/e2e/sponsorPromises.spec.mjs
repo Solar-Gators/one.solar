@@ -1,0 +1,96 @@
+/**
+ * What we promised a sponsor (111): one line each on the sponsor's page, a word on the board when one is late, the
+ * Promises tab, the Inbox, and the next season's card. People who can't edit Sponsors read it.
+ */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp, sql } from './helpers.mjs';
+
+test('promises: add, tick off, undo, see what is late, and take the open ones to the next season', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Bea Coordinator', email: 'bea-promises@ufl.edu', password: 'fake-only-promise-pass-1' }, ['member', 'coordinator']);
+  const [{ id }] = await sql(page, `insert into sponsor_cards (name, stage, season) values ('Ford', (select s ->> 'key' from app_settings, jsonb_array_elements(value -> 'stages') s where key = 'sponsors' and s ->> 'kind' = 'received'), current_season()) returning id`);
+  await open(page, `/sponsors/#/sponsors/${id}`, '#sp-promised');
+  const box = page.locator('#sp-promised');
+  const row = (text) => box.locator('.sp-promises > li', { hasText: text });
+  const toast = page.locator('.os-toast');
+
+  // empty: one line, one button
+  await expect(box).toContainText('Nothing written down yet.');
+  await expect(box.getByRole('button')).toHaveCount(1);
+
+  // add one with a date and a person; an empty one is refused and what was picked stays
+  await box.getByRole('button', { name: 'Add a promise' }).click();
+  await box.getByRole('button', { name: 'Who?' }).click();
+  await page.locator('.pm-pick-q').fill('Bea');
+  await page.keyboard.press('Enter');
+  await box.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#card-errors')).toContainText('Write what you promised');
+  await box.locator('[name="what"]').fill('Logo on the car');
+  await box.getByRole('button', { name: 'By when?' }).click();
+  await page.locator('.pm-pick input[type="date"]').fill('2026-01-15');
+  await expect(box.locator('[data-promise-due]')).toContainText('By Jan 15');
+  await box.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(row('Logo on the car')).toContainText('Was due Jan 15');
+  await expect(row('Logo on the car')).toContainText('Bea Coordinator');
+
+  // Enter adds; a half-written one survives ticking another
+  await box.getByRole('button', { name: 'Add a promise' }).click();
+  await box.locator('[name="what"]').fill('Two posts');
+  await page.keyboard.press('Enter');
+  await expect(row('Two posts')).toBeVisible();
+  await box.getByRole('button', { name: 'Add a promise' }).click();
+  await box.locator('[name="what"]').fill('Half wri');
+  await row('Two posts').getByRole('checkbox').check();
+  await expect(row('Two posts')).toContainText('Done by Bea Coordinator');
+  await expect(box.locator('[name="what"]')).toHaveValue('Half wri');
+  await toast.locator('.os-toast-undo').click();
+  await expect(row('Two posts').getByRole('checkbox')).not.toBeChecked();
+  page.once('dialog', (d) => d.accept());
+  await box.getByRole('button', { name: 'Cancel' }).click();
+
+  // change the words; remove, and Undo
+  await row('Two posts').getByRole('button', { name: /^Edit/ }).click();
+  await box.locator('[name="what"]').fill('Three posts');
+  await box.getByRole('button', { name: 'Save' }).click();
+  await row('Three posts').getByRole('button', { name: /^Edit/ }).click();
+  await box.getByRole('button', { name: 'Remove' }).click();
+  await expect(row('Three posts')).toHaveCount(0);
+  await toast.locator('.os-toast-undo').click();
+  await expect(row('Three posts')).toBeVisible();
+
+  // the Inbox has the late one, the board says so, the Promises tab lists both and ticks one
+  await open(page, '/inbox/', '.os-inbox-row');
+  await expect(page.locator('.os-inbox-row', { hasText: 'Promised to Ford: Logo on the car' })).toContainText('was due Jan 15');
+  await open(page, '/sponsors/', '.kcard');
+  await expect(page.locator('.kcard', { hasText: 'Ford' })).toContainText('1 promise late');
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await expect(page.locator('#sp-body tbody tr')).toHaveCount(2);
+  await page.setViewportSize({ width: 375, height: 800 });   // on a phone the open tab is in view, though the tabs scroll
+  await page.getByRole('tab', { name: 'Board' }).click();
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await expect(page.getByRole('tab', { name: 'Promises', selected: true })).toBeInViewport({ ratio: 0.9 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('#sp-q').fill('logo');
+  await expect(page.locator('#sp-body tbody tr')).toHaveCount(1);
+  await page.locator('#sp-body').getByRole('checkbox').check();
+  await expect(toast).toContainText('Promise kept.');
+  await page.locator('#sp-q').fill('');
+  await expect(page.locator('#sp-body tbody tr')).toHaveCount(1);
+
+  // the next season: the open one comes along, the finished one stays
+  await open(page, `/sponsors/#/sponsors/${id}`, '#sp-promised');
+  page.once('dialog', (d) => (expect(d.message()).toContain('still owe'), d.accept()));
+  await page.locator('#renew').click();
+  await expect(page.locator('.sp-head')).toContainText('Renewed from');
+  await expect(box.locator('.sp-promises > li')).toHaveCount(1);
+  await expect(row('Three posts')).toBeVisible();
+
+  // someone who can only see Sponsors reads it
+  await sql(page, `delete from profile_roles where role = 'coordinator'`);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'treasurer' from profiles where email = 'bea-promises@ufl.edu'`);
+  await page.reload();
+  await expect(row('Three posts').getByRole('checkbox')).toBeDisabled();
+  await expect(box.getByRole('button')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

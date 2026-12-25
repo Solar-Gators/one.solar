@@ -164,6 +164,14 @@ export const api = {
     return [...seen.values()].sort((a, z) => z.n - a.n).slice(0, 60).map((v) => v.name);
   },
 
+  /**
+   * 112: what's already on the shelf or in another open request, for each item, and the vendor's usual delivery time (js/requestHints.js).
+   * items: [{ name, part, link, vendor }]. Throws when it can't be asked; the callers then just say nothing.
+   */
+  async requestHints(items, vendor, requestId) {
+    return unwrap(await supabase.rpc('request_hints', { p_items: items, p_vendor: vendor || '', p_request: requestId || null }));
+  },
+
   // ---- Settings -------------------------------------------------------------
 
   /** { general: {...}, form: {...} }. Only `general` is readable before sign-in. */
@@ -529,6 +537,20 @@ export const api = {
   /** Many cards at once from a spreadsheet (migration 026). Returns { added, skipped: [names] }. */
   async importSponsorCards(cards, source) {
     return unwrap(await supabase.rpc('import_sponsor_cards', { p_cards: cards, p_source: source }));
+  },
+  // ---- What we promised sponsors (migration 111) ----
+  /** One sponsor's promises, or everyone's (no id): soonest first, no date last. */
+  async listSponsorPromises(cardId = null) {
+    const q = supabase.from('sponsor_promises').select('*');
+    return unwrap(await (cardId ? q.eq('card_id', cardId) : q).order('due_on').order('created_at'));
+  },
+  /** Add (id null, to cardId) or change one; `fields`: any of what, due_on, owner_id ('' = none), done. */
+  async saveSponsorPromise(id, cardId, fields) {
+    return unwrap(await supabase.rpc('save_sponsor_promise', { p_id: id, p_card: cardId, p_fields: fields }));
+  },
+  /** Take it off the list, or (on = false) put it back as it was. */
+  async removeSponsorPromise(id, on = true) {
+    unwrap(await supabase.rpc('remove_sponsor_promise', { p_id: id, p_on: on }));
   },
   // ---- Sponsor outreach (migration 027) ----
   /** Copy past sponsors' cards onto a season's board for a car. Returns how many were added. */

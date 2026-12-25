@@ -332,7 +332,7 @@ begin
 end;
 $$;
 
-/** 107, and 113: with my_site_inbox(). */
+/** 111, and 113: with my_site_inbox(). */
 create or replace function public.my_inbox()
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -341,6 +341,9 @@ declare
   out jsonb := my_inbox_075();
 begin
   if auth.uid() is null then return out; end if;
+  -- 111: promises to sponsors sort in with the rest, most urgent first
+  select coalesce(jsonb_agg(x order by (x ->> 'urgent')::boolean desc, x ->> 'due' nulls last), '[]') into out
+  from jsonb_array_elements(out || sponsor_promises_inbox()) x;
   out := season_inbox() || out || my_site_inbox();   -- 113
   if not has_permission('people.accept') then return out; end if;
   select count(*) into n from waiting_people() w where w.email_confirmed;
