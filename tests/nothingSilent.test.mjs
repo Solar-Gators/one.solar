@@ -147,6 +147,11 @@ await test('the owner of work waiting on it is told; its lead when nobody owns i
   assert.deepEqual(await said(wes), []);
   assert.deepEqual(await live(), { status: 'Cancelled', detail: 'Tess Treasurer: Vendor stopped making it' }, "the item's page");
   await clear();
+  const imported = await request('Old fuse', 'Approved', null);
+  const waits = await item('Fit the fuse', sam, imported.id);
+  await cancel(imported, 'No');
+  assert.deepEqual((await news(sam)).map((x) => x.href), [`projects/#/projects/item/${waits.key}`], 'also for an order that is nobody\'s');
+  await clear();
   const got = await request('Busbar', 'Ordered', mia);
   await item('Fit the busbar', sam, got.id);
   await by(tess, 'mark_received', got.id, null, 'Shelf B');

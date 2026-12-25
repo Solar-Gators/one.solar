@@ -10,7 +10,7 @@ import { openPicker } from './projects/pick.js';
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
 /** 111: messages that are also an update in the Inbox unless you say no, and which of them are, when it isn't all. Kept in notify_events as "inbox". */
-const INBOX_CHOICE = { rejected: '', cancelled: '', received: '', request_update: "It's rejected, cancelled or arrives", sponsor_update: "You're made the lead" };
+const INBOX_CHOICE = { rejected: '', cancelled: '', received: '', request_update: "when it's rejected, cancelled or arrives", sponsor_update: "when you're made the lead" };
 /** 101: Workbench's messages, one by one: [kind, wording, by email / Teams unless you say no]. Kept in pm_prefs.notify. */
 const WORKBENCH = [['assigned', 'Something is assigned to you', true], ['mentioned', 'Someone mentions you', true], ['review', 'Someone asks for your approval, or decides on a request you made', true],
   ['due', 'Something of yours is due tomorrow, today, or overdue', true], ['dependency', "What you were waiting on is finished, or an order for it isn't coming", true], ['automation', 'A space rule sends you a message', true],
@@ -246,8 +246,8 @@ export async function renderAccount(el, { config, rerender }) {
             ${CHANNELS.map(([ch, label, col]) => `<td class="center">${box(user[col] !== false, `data-all="${ch}" aria-label="All ${label}"`, false)}</td>`).join('')}</tr>
           ${events
             .map(
-              (ev, i) => `${ev.app !== events[i - 1]?.app ? `<tr class="group-row notify-app"><th colspan="${CHANNELS.length + 2}" scope="rowgroup">${esc(ev.app)}</th></tr>` : ''}<tr><td>${esc(ev.mine)}</td><td class="center muted small">${ALWAYS_IN_INBOX.includes(ev.key) ? 'Always'
-                : ev.key in INBOX_CHOICE ? box(mineOn(ev.key, 'inbox'), `data-ev="${ev.key}" data-ch="inbox" aria-label="Inbox: ${esc(ev.mine)}"`, false, INBOX_CHOICE[ev.key]) + (INBOX_CHOICE[ev.key] ? `<div>${esc(INBOX_CHOICE[ev.key])}</div>` : '') : ev.key === 'project_update' ? '' : '—'}</td>
+              (ev, i) => `${ev.app !== events[i - 1]?.app ? `<tr class="group-row notify-app"><th colspan="${CHANNELS.length + 2}" scope="rowgroup">${esc(ev.app)}</th></tr>` : ''}<tr><td>${esc(ev.mine)}${INBOX_CHOICE[ev.key] ? `<div class="muted small">Inbox: ${esc(INBOX_CHOICE[ev.key])}</div>` : ''}</td><td class="center muted small">${ALWAYS_IN_INBOX.includes(ev.key) ? 'Always'
+                : ev.key in INBOX_CHOICE ? box(mineOn(ev.key, 'inbox'), `data-ev="${ev.key}" data-ch="inbox" aria-label="Inbox: ${esc(ev.mine)}"`, false) : ev.key === 'project_update' ? '' : '—'}</td>
                 ${CHANNELS.map(([ch, label, col]) => {
                   const off = !teamOn(ev.key, ch);
                   return `<td class="center">${

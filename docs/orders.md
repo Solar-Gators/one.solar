@@ -171,7 +171,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
   - **About this sponsor:** who they are, what they gave, what they asked for in return.
   - **Tips for next time:** how we found them, who to ask, when to ask, what worked.
 - **A sponsor's page:** what's next at the top (the follow-up date, and who's reaching out), then **Notes and history**, then the write-ups. The details beside them are plain text: click one to change it. It saves by itself and offers **Undo**. **Show N empty fields** lists what isn't filled in yet. **Log contact** is the main button; **⋯** has Rename, Stop reaching out and Delete. On a phone, Details opens with **Show**.
-- **Watchers:** anyone who can see the board can watch a card; the coordinator can add others. Watchers get an email / Teams message when the card moves or someone adds a note (Admin → one.solar → Notifications → "Sponsor card updated").
+- **Watchers:** anyone who can see the board can watch a card; the coordinator can add others. Watchers get an email / Teams message when the card moves or someone adds a note (Admin → one.solar → Notifications → "Sponsor card updated"). Someone made the **lead** starts watching, and is told in Inbox → Updates (111).
 - **Notes & history:** add notes after each call or email; moves, edits and money received are logged automatically, with who and when.
 - **Money received:** moving a card to a "money received" stage asks how much came in, when, and (for people who see Finances) which Funding source it's part of, so it isn't counted twice. When a card reaches that stage, its amount is added once to the Finances sheet chosen in ⋯ → Settings… (e.g. **Income**), so the **Funds overview** updates on its own.
 - **Follow-ups:** a card's follow-up date shows up on Home ("Follow up with…") for its lead and watchers.
@@ -284,6 +284,8 @@ Once your leads turn them on (**Admin → one.solar → Notifications**), the si
 | Changes requested / Rejected | The requester, with the comment |
 | Ordered / Received | The requester |
 | Any status change | Everyone watching the request |
+
+**In the Inbox (111):** rejected, cancelled and arrived are also in **Inbox → Updates**, with who, why or where it is, for the requester and everyone watching. If the order is put back, the line goes away, or says so if you had read it. Several orders changed in one go are one line. Whoever owns unfinished Workbench items waiting on a rejected or cancelled order (the Space's lead when nobody owns them) reads "This part isn't coming", and so does the item's page. Each kind has a tick box under **Inbox** on My account; turning email off doesn't turn it off there.
 
 Messages go to your UF email and/or a Teams chat from the Power Automate bot, with a button that opens the request. Leads choose which events use email, Teams, or both, and can reword every message. On **My account** you choose for yourself: turn email or Teams off completely, or mute single messages (e.g. keep "needs your approval" but skip "your order arrived"). "Needs your approval" messages wait a little (30 minutes by default) and are skipped if the request was already decided, so a CE approving their own order doesn't ping the other CEs. You never get messages about things you did yourself.
 

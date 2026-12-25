@@ -113,7 +113,7 @@ begin
   if me is null then return v_rows; end if;
   begin
     with mine as (
-      select s.id, s.title as what, s.actor_name, s.created_at, s.read_at, r.request_number as num, r.title as name, r.created_by = me as own, w.n, w.key,
+      select s.id, s.title as what, s.actor_name, s.created_at, s.read_at, r.request_number as num, r.title as name, coalesce(r.created_by = me, false) as own, w.n, w.key,
              case s.title when 'Received' then 'has arrived' when 'Back' then 'was put back: it''s ' || r.status else 'was ' || lower(s.title) end as did,
              nullif(concat_ws(': ', nullif(s.actor_name, ''), nullif(s.body, '')), '') as why,
              case when w.n between 1 and 3 then w.keys || case when w.n = 1 then ' is' else ' are' end || ' waiting on it'
