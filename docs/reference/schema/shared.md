@@ -71,7 +71,7 @@ Read: only through functions
 - `my_inbox()` → jsonb · 113:336 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_notice_updates()` → jsonb · 113:105
-- `my_positions()` → jsonb · 108:247
+- `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
 - `my_updates()` → jsonb · 113:164
