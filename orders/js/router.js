@@ -317,14 +317,15 @@ export function startRouter(ctx, { onRender } = {}) {
     const sk = auth.signedIn && path !== shownPath
       ? setTimeout(() => token === renderToken && document.getElementById('app')?.replaceChildren(placeholder(path)), 300) : null;
     try {
-      await renderPage(token);
+      // `quiet`: the view is waiting for the person, not loading, so no bar
+      await renderPage(token, () => (clearTimeout(slow), token === renderToken && document.body.classList.remove('is-loading')));
     } finally {
       clearTimeout(slow);
       clearTimeout(sk);
       if (token === renderToken) (document.body.classList.remove('is-loading'), (shownPath = path));
     }
   };
-  const renderPage = async (token) => {
+  const renderPage = async (token, quiet) => {
     // No address (the app was just opened): the app's own first page (Orders' Home, the Sponsors board…).
     // "#/inventory/items?q=bolt": the page, then its filters (kept in the address, so a link or Back keeps them).
     const [path, search = ''] = (location.hash.replace(/^#/, '') || homePath()).split('?');
@@ -374,7 +375,7 @@ export function startRouter(ctx, { onRender } = {}) {
       } else if (route.perm && !route.perm.some((p) => auth.can(p))) {
         el.innerHTML = await noAccess(route.perm);
       } else {
-        await route.view(el, { ...ctx, params, rerender: render });
+        await route.view(el, { ...ctx, params, rerender: render, quiet });
       }
     } catch (err) {
       el.innerHTML = errorBox(err);
