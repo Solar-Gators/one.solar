@@ -26,14 +26,14 @@ export const LISTS = {
   treasurerToOrder: {
     label: 'Treasurer — To order',
     help: 'Approved requests waiting to be ordered.',
-    columns: ['requested', 'title', 'requester', 'subsystem', 'total', 'vendors', 'approvedOn', 'step', 'treasurerNote'],
-    sort: { key: 'approvedOn', dir: 'asc' },
+    columns: ['requested', 'title', 'needed_by', 'requester', 'subsystem', 'total', 'vendors', 'approvedOn', 'step', 'treasurerNote'],
+    sort: { key: 'needed_by', dir: 'asc' },
   },
   treasurerOrdered: {
     label: 'Treasurer — Awaiting delivery',
     help: 'Ordered requests waiting to arrive.',
     // Same first columns as To order, so the two tables on the page line up.
-    columns: ['requested', 'title', 'requester', 'subsystem', 'total', 'vendors', 'orderNumber', 'orderedOn', 'arrived', 'treasurerNote'],
+    columns: ['requested', 'title', 'needed_by', 'requester', 'subsystem', 'total', 'vendors', 'orderNumber', 'orderedOn', 'arrived', 'treasurerNote'],
     sort: { key: 'orderedOn', dir: 'asc' },
   },
 };

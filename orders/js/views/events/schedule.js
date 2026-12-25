@@ -22,6 +22,7 @@ import { questionsEditor, bindQuestions, readQuestions } from './form.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { askAvailability, pollOpen } from './poll.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { addToCalendar, calendarItem } from './calendar.js';
 
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
 const isoToday = () => new Date().toISOString().slice(0, 10);
@@ -615,6 +616,8 @@ function sheetTab(box, data, ctx) {
   const mineAll = commitments.filter((c) => c.user_id === me && ACTIVE.includes(c.status) && c.status !== 'proposed');
   const minesOn = new Map(mineAll.map((c) => [c.event_id, c]));
   const holding = mineAll.filter((c) => HOLDING.includes(c.status)).length;
+  const forCalendar = shifts.filter((x) => !x.cancelled_at && new Date(x.ends_at) > now && HOLDING.includes(minesOn.get(x.id)?.status))
+    .map((x) => calendarItem(x, { tentative: minesOn.get(x.id).status !== 'confirmed' }));
   const onlyOpen = remember.get('sheetOpen', false);
   const onlyMine = remember.get('sheetMine', false);
   const canSign = s.status === 'published' && s.mode === 'self' && (!s.signup_opens_at || new Date(s.signup_opens_at) <= now) && (!s.signup_closes_at || new Date(s.signup_closes_at) > now);
@@ -632,7 +635,8 @@ function sheetTab(box, data, ctx) {
     <section class="card">
       <div class="card-head"><h2>${runs ? 'What members see' : 'Shifts'}</h2>
         <div class="ev-chips"><button type="button" class="ev-chip${onlyOpen ? ' is-on' : ''}" data-only-open aria-pressed="${onlyOpen}">Only ones with room</button>
-        <button type="button" class="ev-chip${onlyMine ? ' is-on' : ''}" data-only-mine aria-pressed="${onlyMine}">Only mine</button></div></div>
+        <button type="button" class="ev-chip${onlyMine ? ' is-on' : ''}" data-only-mine aria-pressed="${onlyMine}">Only mine</button>
+        ${forCalendar.length ? '<button type="button" class="btn btn-sm" data-calendar>Add my shifts to my calendar</button>' : ''}</div></div>
       <p class="hint">${[rule, s.per_member_min ? `Asked: at least ${s.per_member_min} shift${s.per_member_min === 1 ? '' : 's'} each (you have ${holding}).` : '',
         s.per_member_max ? `At most ${s.per_member_max} each.` : '', s.cancel_cutoff_h ? `Cancel up to ${s.cancel_cutoff_h} h before; after that, ask the organizers${s.allow_swaps ? ' or give it to someone' : ''}.` : ''].filter(Boolean).map(esc).join(' ')}</p>
       ${list.length ? list.map(([, xs]) => `<h3 class="ev-day">${esc(dayText(xs[0].starts_at))}</h3><div class="ev-sheet">${xs.map((x) => {
@@ -664,6 +668,7 @@ function sheetTab(box, data, ctx) {
   const reload = () => ctx.rerender();
   box.querySelector('[data-only-open]').addEventListener('click', () => (remember.set('sheetOpen', !onlyOpen), reload()));
   box.querySelector('[data-only-mine]').addEventListener('click', () => (remember.set('sheetMine', !onlyMine), reload()));
+  box.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar(forCalendar));
   box.addEventListener('click', async (e) => {
     const roleEl = e.target.closest('[data-role]');
     if (e.target.closest('[data-sign-up]') && roleEl) {
