@@ -191,7 +191,10 @@ export const pm = {
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
   comment: (itemId, body, mentions) => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }),
   editComment: (id, body) => call('pm_edit_comment', { p_id: id, p_body: body }),
-  saveChecklist: (itemId, items) => call('pm_save_checklist', { p_item: itemId, p_items: items }),
+  /** 127: one change to a checklist, { kind: 'add' | 'tick' | 'remove', id, text, done }; gives back the whole list after it. */
+  saveCheck: (itemId, c) => (c.kind === 'add' ? call('pm_add_check', { p_item: itemId, p_step: c.id, p_text: c.text })
+    : c.kind === 'tick' ? call('pm_tick_check', { p_item: itemId, p_step: c.id, p_done: c.done })
+    : call('pm_remove_check', { p_item: itemId, p_step: c.id })),
   watch: (itemId, on) => call('pm_watch', { p_item: itemId, p_on: on }),
   link: (p) => call('pm_link', { p }),
   unlink: (id) => call('pm_unlink', { p_id: id }),
