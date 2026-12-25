@@ -587,7 +587,7 @@ async function download(sheet, columns, rows, values, running) {
   const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${sheet.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'Finances'}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.download = `${sheet.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'Finances'}_${todayISO()}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();

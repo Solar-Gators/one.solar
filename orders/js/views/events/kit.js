@@ -98,7 +98,7 @@ export function downloadFile(filename, text, type = 'text/csv') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-export const fileDate = () => new Date().toISOString().slice(0, 10);
+export const fileDate = () => todayISO();
 export const safeName = (s) => String(s || 'event').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'event';
 
 /** Remembered in this browser (columns, views, filters). */

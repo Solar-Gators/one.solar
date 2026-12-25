@@ -18,7 +18,7 @@
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO } from '../ui.js';
 import { readItemFile } from '../itemImport.js';
 import { readSponsorRows, toSponsorCard, guessCar } from '../sponsorImport.js';
 import { groupSponsors, sponsorKey, tagLookalikes } from '../sponsorGroups.js';
@@ -59,7 +59,7 @@ export function sponsorSettings(config) {
 const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '', stage: '' };
 let before = null;   // the view as it was, when a link opened one stage
 
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = todayISO;
 const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 export const canEdit = () => auth.can('sponsors.edit');
 const hasCars = (config) => Number(config.schemaVersion) >= 26;
