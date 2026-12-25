@@ -10,7 +10,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Changed | Run |
 | --- | --- |
 | Any `.js` or `.html` | `node tests/run-all.mjs syntax site` |
-| A migration | `node tests/run-all.mjs migration rpc schemaDocs tableProtection` and the app's row |
+| A migration | `node tests/run-all.mjs migration rpc schemaDocs tableProtection teamDate` and the app's row |
 | Shared look (`shared/`, `orders/css/`) or the top bar | `smoke`, `layouts`, `phone`, `lists` specs |
 | Orders, approvals | `node tests/run-all.mjs db bugFixes`; `workflows`, `lists` specs |
 | Finances, budgets | `node tests/run-all.mjs ledger finance budget`; `finances` spec |

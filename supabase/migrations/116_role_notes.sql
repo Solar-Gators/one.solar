@@ -1,13 +1,14 @@
-select public.migration_begin(111);
+select public.migration_begin(116);
 
 -- =============================================================================
--- 111: Notes for a role: what the next person needs to know, written by whoever has the role
+-- 116: Notes for a role: what the next person needs to know, written by whoever has the role
 -- =============================================================================
 --
 --   1. role_notes: one note for each person, role (for a lead: the subsystem) and season, in four optional boxes.
 --      It belongs to the role, so each year adds one and the older ones stay.
---   2. Who reads: whoever has the role now, whoever wrote it, and whoever has "Manage people" (Admins, and by default the
---      Chief Engineers and the Treasurer too: role_notes_reader() is the one place that says so). Nobody reads the table itself; my_role_notes() and role_notes_of() check.
+--   2. Who reads: whoever has the role now, whoever wrote it, and Admins (role_notes_reader(); not everyone with "Manage
+--      people", so not the Chief Engineers or the Treasurer). Nobody reads the table itself; my_role_notes() and
+--      role_notes_of() check.
 --      Who writes: whoever has the role, their own note. Whoever handed it over, or lost it when a season started, may
 --      finish theirs for 30 days, also as an alum. Someone an Admin took the role from may only read their own.
 --   3. The Inbox message about a new role (110) links to the notes. Someone given the role on Admin → Users, or a
@@ -62,15 +63,14 @@ as $$
   union all
   select p.user_id, p.role, o.subsystem_id from profile_roles p join person_org o on o.user_id = p.user_id
     join org_subsystems s on s.id = o.subsystem_id and s.archived_at is null
-  where p.role = eval_seed_key('subsystem_lead')
-    and coalesce((to_jsonb(o) ->> 'leads')::boolean, true);   -- person_org.leads (role safety): only the ones they lead, once that column is there
+  where p.role = eval_seed_key('subsystem_lead') and o.leads;
 $$;
 
-/** May the signed-in person read every role's notes? */
+/** May the signed-in person read every role's notes? Admins only: the notes can be frank about people and sponsors. */
 create or replace function public.role_notes_reader()
 returns boolean
 language sql stable security definer set search_path = public, pg_temp
-as $$ select is_member() and has_permission('users.manage') $$;
+as $$ select is_admin() $$;
 
 create or replace function public.role_note_label(p_role text, p_sub uuid)
 returns text
@@ -124,7 +124,7 @@ as $$
 $$;
 
 /**
- * { mine: the roles I have, had with notes of mine, or may still finish; all: every role with notes, for people who manage people }.
+ * { mine: the roles I have, had with notes of mine, or may still finish; all: every role with notes, for Admins }.
  * until: the last day to finish. others: how many notes someone else left (only for a role I have).
  */
 create or replace function public.my_role_notes()
@@ -164,7 +164,7 @@ declare
 begin
   if me is null or not (is_member() or sgaa_is_alum()) or not (v_all or v_open is not null
      or exists (select 1 from role_notes where author_id = me and role = p_role and sub is not distinct from p_sub and written_at is not null)) then
-    raise exception 'Only whoever has this role now, and people who manage accounts, can read its notes.' using errcode = '42501';
+    raise exception 'Only whoever has this role now, and Admins, can read its notes.' using errcode = '42501';
   end if;
   if v_holds then select * into v_mine from role_notes where author_id = me and role = p_role and sub is not distinct from p_sub and season = current_season();
   else select * into v_mine from role_notes where id = v_open; end if;
@@ -224,7 +224,7 @@ $$;
 
 -- ---- When a role changes hands ---------------------------------------------------------------------------------
 
-/** 110's, and 111: the message knows which role it's about, and the person giving it away may finish their notes. */
+/** 110's, and 116: the message knows which role it's about, and the person giving it away may finish their notes. */
 create or replace function public.hand_over_role_now(p_role text, p_sub uuid, p_to uuid)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -242,8 +242,8 @@ begin
 end;
 $$;
 
-/** 110's, and 111: the messages know which role they're about, and whoever lost a role may finish their notes. */
-alter function public.season_apply_people(bigint, text) rename to season_apply_people_110;
+/** 115's, and 116: the messages know which role they're about, and whoever lost a role may finish their notes. */
+alter function public.season_apply_people(bigint, text) rename to season_apply_people_115;
 create or replace function public.season_apply_people(p_change bigint, p_season text)
 returns text[]
 language plpgsql security definer set search_path = public, pg_temp
@@ -252,7 +252,7 @@ declare
   v_leads  jsonb := season_leads(p_season);
   v_had    text[] := (select array_agg(user_id || '|' || role || '|' || coalesce(sub::text, '')) from role_holders());
   v_from   text := (select from_season from season_changes where id = p_change);
-  v_failed text[] := season_apply_people_110(p_change, p_season);
+  v_failed text[] := season_apply_people_115(p_change, p_season);
   r        record;
 begin
   update os_notices n set role = l.role, sub = l.sub
@@ -268,7 +268,7 @@ begin
 end;
 $$;
 
-/** 044's, and 111: tells them when the role they were given has notes. */
+/** 044's, and 116: tells them when the role they were given has notes. */
 alter function public.set_user_roles(uuid, text[]) rename to set_user_roles_044;
 create or replace function public.set_user_roles(p_user_id uuid, p_roles text[])
 returns void
@@ -278,24 +278,27 @@ declare v_had text[] := (select array_agg(role || '|' || coalesce(sub::text, '')
 begin
   perform require_permission('users.manage');
   perform set_user_roles_044(p_user_id, p_roles);
+  -- 115 decides which subsystem a new lead leads at the end of the save: now, so the message can say it
+  set constraints person_lead_settle immediate;
+  set constraints person_lead_settle deferred;
   perform role_notes_tell(p_user_id, v_had);
 end;
 $$;
 
-/** 098's, and 111: the same for a lead who is put in a subsystem. */
-alter function public.set_person_org(uuid, jsonb) rename to set_person_org_098;
+/** 115's, and 116: the same for a lead who is put in a subsystem. */
+alter function public.set_person_org(uuid, jsonb) rename to set_person_org_115;
 create or replace function public.set_person_org(p_user uuid, p_items jsonb)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare v_had text[] := (select array_agg(role || '|' || coalesce(sub::text, '')) from role_holders() where user_id = p_user);
 begin
-  perform set_person_org_098(p_user, p_items);   -- checks who may
+  perform set_person_org_115(p_user, p_items);   -- checks who may
   perform role_notes_tell(p_user, v_had);
 end;
 $$;
 
-/** 110's, and 111: a role's message says when there are notes, and links to them. */
+/** 113's, and 116: a role's message says when there are notes, and links to them. */
 create or replace function public.my_updates()
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -378,6 +381,7 @@ begin
     v_rows := v_rows || part;
   exception when insufficient_privilege or undefined_table or undefined_column then null;
   end;
+  v_rows := v_rows || my_notice_updates();   -- 113
   return jsonb_build_object(
     'unread', (select count(*) from jsonb_array_elements(v_rows) x where (x ->> 'unread')::boolean),
     'items', (select coalesce(jsonb_agg(x order by (x ->> 'at')::timestamptz desc), '[]') from (
@@ -386,10 +390,10 @@ end;
 $$;
 
 revoke execute on function public.role_holders(), public.role_note_positions(), public.role_notes_reader(), public.role_note_label(text, uuid), public.role_note_handed(uuid, text, uuid, text), public.role_note_open(text, uuid),
-  public.role_notes_tell(uuid, text[]), public.season_apply_people(bigint, text), public.season_apply_people_110(bigint, text), public.set_user_roles_044(uuid, text[]), public.set_person_org_098(uuid, jsonb) from public, anon, authenticated;
+  public.role_notes_tell(uuid, text[]), public.season_apply_people(bigint, text), public.season_apply_people_115(bigint, text), public.set_user_roles_044(uuid, text[]), public.set_person_org_115(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.role_notes_left(text, uuid), public.my_role_notes(), public.role_notes_of(text, uuid), public.save_role_note(text, uuid, jsonb, timestamptz),
   public.hand_over_role_now(text, uuid, uuid), public.set_user_roles(uuid, text[]), public.set_person_org(uuid, jsonb), public.my_updates() from public, anon;
 grant execute on function public.role_notes_left(text, uuid), public.my_role_notes(), public.role_notes_of(text, uuid), public.save_role_note(text, uuid, jsonb, timestamptz),
   public.hand_over_role_now(text, uuid, uuid), public.set_user_roles(uuid, text[]), public.set_person_org(uuid, jsonb), public.my_updates() to authenticated;
 
-select public.migration_done(111, '111_role_notes.sql');
+select public.migration_done(116, '116_role_notes.sql');

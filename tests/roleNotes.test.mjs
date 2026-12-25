@@ -1,5 +1,5 @@
 /**
- * Notes for a role (111): who may read and write them, that they stay with the role, and that no season change, undo or
+ * Notes for a role (116): who may read and write them, that they stay with the role, and that no season change, undo or
  * removed account loses one.
  *
  *   node tests/roleNotes.test.mjs
@@ -59,8 +59,8 @@ const div = (await one(`insert into org_divisions (name) values ('Electrical NS'
 const sub = async (name) => (await one(`insert into org_subsystems (division_id, name) values ($1, $2) returning id`, [div, name])).id;
 const battery = await sub('Battery NS');
 const motor = await sub('Motor NS');
-const place = (u, s) => db.query(`insert into person_org (user_id, division_id, subsystem_id) values ($1, $2, $3)`, [u, div, s]);
-await place(nadia, battery);
+const place = (u, s, leads = false) => db.query(`insert into person_org (user_id, division_id, subsystem_id, leads) values ($1, $2, $3, $4)`, [u, div, s, leads]);
+await place(nadia, battery, true);
 await place(mel, battery);   // in the subsystem, but not its lead
 
 const T = ['treasurer', null];
@@ -80,14 +80,13 @@ const refused = async (fn, why) => {
 };
 const later = (days) => db.query(`update role_notes set handed_at = handed_at - make_interval(days => $1)`, [days]);
 
-await test('who may read and write: the person who has the role, and whoever has "Manage people" read; nobody else, signed out and through the table included', async () => {
+await test('who may read and write: the person who has the role, and Admins read; nobody else, Chief Engineers and the Treasurer with "Manage people", signed out and through the table included', async () => {
   await save(theo, T, 'Ask the department');
   await save(nadia, B, 'Cells on order');
   assert.equal((await notes(theo, T)).mine.unfinished, 'Ask the department');
   assert.deepEqual(texts(await notes(admin, T)), [`${FIRST} Theo Treasurer: Ask the department`]);
   assert.equal((await notes(admin, B)).may_write, false);
-  assert.equal((await notes(ce, T)).notes.length, 1);
-  await db.query(`delete from role_permissions where role in ('ce', 'treasurer') and permission = 'users.manage'`);   // with it (the default) they read all, like an Admin
+  assert.equal((await all(`select role from role_permissions where role in ('ce', 'treasurer') and permission = 'users.manage'`)).length, 2);   // having it isn't enough
   for (const who of [ce, kira, nadia, mel, gus, fay]) {
     await assert.rejects(notes(who, T), /Only whoever has this role now/);
     await assert.rejects(by(who, 'save_role_note', ...T, '{"unfinished":"x"}', null), /only write notes for a role you have/);
@@ -102,7 +101,7 @@ await test('who may read and write: the person who has the role, and whoever has
   await assert.rejects(as(theo, () => db.query(`update role_notes set unfinished = 'x'`)), /permission denied/);
   await assert.rejects(by(theo, 'role_note_handed', mel, 'treasurer', null, FIRST), /permission denied/);
   await assert.rejects(by(theo, 'set_user_roles_044', mel, ['treasurer']), /permission denied/);
-  await assert.rejects(by(theo, 'set_person_org_098', mel, '[]'), /permission denied/);
+  await assert.rejects(by(theo, 'set_person_org_115', mel, '[]'), /permission denied/);
   assert.equal(await by(mel, 'role_notes_left', ...T), 0);   // not even how many there are
   assert.deepEqual((await by(ce, 'my_role_notes')).all, []);
   assert.deepEqual((await by(admin, 'my_role_notes')).all.map((x) => [x.label, x.notes]), [['Battery NS lead', 1], ['Treasurer', 1]]);
@@ -159,7 +158,11 @@ await test('two people with one role each write their own and read both', () => 
 }));
 
 await test('a lead of two subsystems: one set of notes each; handing one over opens only that one', () => trial(async () => {
-  await place(nadia, motor);
+  await place(nadia, motor);   // works there too, but doesn't lead it: its notes aren't hers (115)
+  await refused(() => notes(nadia, M), /Only whoever/);
+  await refused(() => by(nadia, 'save_role_note', ...M, '{"unfinished":"x"}', null), /only write/);
+  assert.equal((await by(nadia, 'my_role_notes')).mine.length, 1);
+  await db.query('update person_org set leads = true where user_id = $1', [nadia]);
   await save(nadia, M, 'Spin test');
   assert.deepEqual((await by(nadia, 'my_role_notes')).mine.map((x) => x.label), ['Battery NS lead', 'Motor NS lead']);
   await by(nadia, 'hand_over_role_now', ...B, zara);
@@ -183,10 +186,16 @@ await test('a role nobody has: the notes wait, Admins read them, and whoever an 
   assert.equal((await news(kira)).length, 1);
 }));
 
+await test('a new lead who is in one subsystem leads it as soon as the role is given, and is told about its notes', () => trial(async () => {
+  await place(kira, battery);
+  await by(admin, 'set_user_roles', kira, ['member', LEAD]);
+  assert.deepEqual((await news(kira)).map((x) => [x.title, x.notes]), [["You're now Battery NS lead", `account/#/account?notes=${LEAD}.${battery}`]]);
+}));
+
 await test('a lead an Admin puts in a subsystem is told about its notes; without notes nobody gets a message', () => trial(async () => {
   await by(admin, 'set_user_roles', zara, ['member', LEAD]);
   assert.equal((await news(zara)).length, 0);
-  await by(admin, 'set_person_org', zara, JSON.stringify([{ subsystem_id: battery, main: true }, { subsystem_id: motor }]));
+  await by(admin, 'set_person_org', zara, JSON.stringify([{ subsystem_id: battery, main: true, leads: true }, { subsystem_id: motor }]));
   assert.deepEqual((await news(zara)).map((x) => x.title), ["You're now Battery NS lead"]);
   await by(admin, 'set_person_org', kira, JSON.stringify([{ subsystem_id: battery, main: true }]));   // in it, not its lead
   assert.equal((await news(kira)).length, 0);

@@ -11,7 +11,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash, softReads } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, setFlash, softReads, todayISO } from '../ui.js';
 import { requestFields } from '../formFields.js';
 import { workflowSettings, hasBudgets } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
@@ -587,7 +587,7 @@ async function download(sheet, columns, rows, values, running) {
   const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${sheet.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'Finances'}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.download = `${sheet.name.replace(/[^A-Za-z0-9_-]+/g, '_') || 'Finances'}_${todayISO()}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();

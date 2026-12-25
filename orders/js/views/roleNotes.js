@@ -1,5 +1,5 @@
 /**
- * Notes for a role (111), account/#/account?notes=treasurer (a lead's: ?notes=subsystem_lead.<subsystem id>): what the next
+ * Notes for a role (116), account/#/account?notes=treasurer (a lead's: ?notes=subsystem_lead.<subsystem id>): what the next
  * person needs to know, in four optional boxes. Whoever has the role writes this season's; whoever just handed it over can
  * finish theirs for 30 days. Earlier notes stay below. Who may read and write is decided by the database (role_notes_of, save_role_note).
  */
@@ -38,7 +38,7 @@ export async function renderRoleNotes(el, { role: key, handed = false, rerender 
       ${d.may_write ? `<section class="card">
         <h2>${d.holds ? 'Your notes' : 'Your notes for whoever has it now'}${d.season ? `, ${esc(d.season)}` : ''}</h2>
         <p class="muted small">${d.holds ? 'For whoever has this role after you. ' : `${esc(now)} You can finish these until ${fmtDate(d.until)}. `}Every box is optional.${d.notes.length ? ' Earlier notes stay, so only write what\'s new.' : ''}
-          Whoever has this role, now or later, can read them, and so can the people who manage accounts (Admins, and usually the Chief Engineers and the Treasurer). <strong>No passwords here:</strong> those belong in the team's password manager.</p>
+          Only whoever has this role, now or later, and Admins can read them. <strong>No passwords here:</strong> those belong in the team's password manager.</p>
         ${open ? boxes : `<details class="ns-more"><summary>Write your own notes</summary>${boxes}</details>`}</section>` : ''}
       ${d.notes.length || !d.may_write ? `<section class="card" id="role-notes-before">
         <h2>${d.all ? (d.may_write ? 'Notes from before' : 'Everyone\'s notes') : 'Your notes'}</h2>

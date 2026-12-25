@@ -33,7 +33,7 @@ key text pk, label text!, description text!, sort int!
 Read: `true`
 
 ### person_org
-id uuid pk, user_id uuid! → profiles, division_id uuid! → org_divisions, subsystem_id uuid → org_subsystems, main bool!, updated_at timestamptz!, updated_by_name text!
+id uuid pk, user_id uuid! → profiles, division_id uuid! → org_divisions, subsystem_id uuid → org_subsystems, main bool!, updated_at timestamptz!, updated_by_name text!, leads bool!, leads_by_name text!
 
 Read: `is_member()`
 
@@ -41,7 +41,7 @@ Read: `is_member()`
 user_id uuid pk → profiles, role text pk → roles
 
 Read: `((user_id = auth.uid()) OR is_member())`
-Triggers: guest_role_alone, link_on_team_role, log_unlogged_role_change, sgaa_alum_rejoined
+Triggers: guest_role_alone, link_on_team_role, log_unlogged_role_change, person_lead_settle, sgaa_alum_rejoined
 
 ### profiles
 id uuid pk → users, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!
@@ -91,10 +91,10 @@ Read: `is_member()`
 - `delete_role(key text)` → void · 035:134 · needs `roles.edit` · Built-in roles can't be deleted. People left with no role become Members.
 - `finish_season_people()` → text[] · 107:408 · needs `seasons.manage`
 - `hand_over_role(role text, sub uuid, to uuid)` → void · 108:228
-- `hand_over_role_now(role text, sub uuid, to uuid)` → void · 111:228
+- `hand_over_role_now(role text, sub uuid, to uuid)` → void · 116:228
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
-- `my_role_notes()` → jsonb · 111:130
+- `my_role_notes()` → jsonb · 116:130
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
 - `org_archive_division(id uuid, archived bool)` → void · 050:891 · needs `inventory.manage` / `settings.edit`
 - `org_archive_subsystem(id uuid, archived bool)` → void · 050:946 · needs `inventory.manage` / `settings.edit`
@@ -107,30 +107,30 @@ Read: `is_member()`
 - `remove_person(user_id uuid, note text)` → void · 044:400 · needs `users.manage`
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
 - `restore_settings_version(id bigint)` → void · 008:275 · Put a saved version back. Uses the same checks as a normal save.
-- `role_change_problem(role text)` → text · 042:37
-- `role_notes_left(role text, sub uuid)` → int · 111:118
-- `role_notes_of(role text, sub uuid)` → jsonb · 111:154
-- `save_role_note(role text, sub uuid, note jsonb, seen timestamptz)` → void · 111:186
+- `role_change_problem(role text)` → text · 115:267
+- `role_notes_left(role text, sub uuid)` → int · 116:118
+- `role_notes_of(role text, sub uuid)` → jsonb · 116:154
+- `save_role_note(role text, sub uuid, note jsonb, seen timestamptz)` → void · 116:186
 - `set_permission_matrix(matrix jsonb)` → void · 035:182 · needs `roles.edit` · Save the whole grid at once: { "ce": ["request.review", ...], "treasurer": [...] }. All roles change together…
-- `set_person_org(user uuid, items jsonb)` → void · 111:287 · 056's, with the check on leads
+- `set_person_org(user uuid, items jsonb)` → void · 116:290 · 056's, with the check on leads
 - `set_role_permissions(role text, permissions text[])` → void · 035:153 · needs `roles.edit` · Permission grid saves: same as 005, now also recorded in the settings history.
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
-- `set_user_roles(user_id uuid, roles text[])` → void · 111:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
+- `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `update_my_profile(full_name text)` → void · 001:484 · Update your own name.
 - `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (38)
+## Helpers, only used inside the database (42)
 
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
 - `former_members_blocked()` → bool · 044:111
-- `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 109:192
+- `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 115:487
 - `is_admin(user uuid)` → bool · 035:36
 - `is_former_member(user uuid)` → bool · 044:32
-- `leave_led_subsystem(user uuid, sub uuid)` → jsonb · 109:20
+- `leave_led_subsystem(user uuid, sub uuid)` → jsonb · 115:468
 - `log_role_change(target uuid, old text[], new text[], via text, note text)` → void · 042:96
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
@@ -139,23 +139,27 @@ Read: `is_member()`
 - `person_org_match(division text, subsystem text, OUT division_id uuid, OUT subsystem_id uuid)` → record · 057:19
 - `person_org_may_edit(user uuid, division uuid)` → bool · 056:50 · needs `users.manage` / `people.subsystems`
 - `person_org_needs_other(user uuid)` → bool · 098:387
+- `person_stop_leading(user uuid, sub uuid)` → void · 115:460
 - `profile_for_name(name text)` → uuid · 048:99
 - `record_permissions_snapshot()` → void · 008:253
 - `require_permission(permission text)` → void · 001:239
-- `role_holders()` → TABLE(user_id uuid, role text, sub uuid) · 111:56
+- `role_change_problem_for(by uuid, role text)` → text · 115:244
+- `role_holders()` → TABLE(user_id uuid, role text, sub uuid) · 116:57
 - `role_is_privileged(role text)` → bool · 077:26 · Only Admins hand out positions that can run the site.
-- `role_note_handed(user uuid, role text, sub uuid, season text)` → void · 111:84
-- `role_note_label(role text, sub uuid)` → text · 111:75
-- `role_note_open(role text, sub uuid)` → bigint · 111:94
-- `role_note_positions()` → TABLE(role text, sub uuid) · 111:45
-- `role_notes_reader()` → bool · 111:70 · needs `users.manage`
-- `role_notes_tell(user uuid, had text[])` → void · 111:103
+- `role_move_problem(by uuid, role text, from uuid, to uuid)` → text · 115:275
+- `role_note_handed(user uuid, role text, sub uuid, season text)` → void · 116:84
+- `role_note_label(role text, sub uuid)` → text · 116:75
+- `role_note_open(role text, sub uuid)` → bigint · 116:94
+- `role_note_positions()` → TABLE(role text, sub uuid) · 116:46
+- `role_notes_reader()` → bool · 116:70
+- `role_notes_tell(user uuid, had text[])` → void · 116:103
 - `role_permission_list(role text)` → text[] · 042:20
 - `roles_of(user uuid)` → text[] · 042:85
-- `season_apply_people(change bigint, season text)` → text[] · 111:247
-- `season_apply_people_109(change bigint, season text)` → text[] · 109:44 · needs `users.manage`
-- `season_apply_people_110(change bigint, season text)` → text[] · 110:47
-- `set_person_org_098(user uuid, items jsonb)` → void · 098:395 · needs `people.subsystems` · 056's, with the check on leads
+- `season_apply_people(change bigint, season text)` → text[] · 116:247
+- `season_apply_people_109(change bigint, season text)` → text[] · 115:602
+- `season_apply_people_115(change bigint, season text)` → text[] · 115:734
+- `season_undo_roles_problem()` → text · 115:786 · needs `users.manage`
+- `set_person_org_115(user uuid, items jsonb)` → void · 115:130 · needs `people.subsystems` · 056's, with the check on leads
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `set_user_roles_044(user_id uuid, roles text[])` → void · 044:226 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
@@ -163,7 +167,7 @@ Read: `is_member()`
 - `validate_ledger_settings(value jsonb)` → void · 025:51
 - `validate_onesolar_settings(value jsonb)` → void · 029:15
 
-## Trigger functions (13)
+## Trigger functions (14)
 
 - `guard_sign_up_domains` · 044:135 · Only an Admin changes who can sign up (043) or whether former members can sign in.
 - `guest_no_permissions` · 044:68
@@ -174,6 +178,7 @@ Read: `is_member()`
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110
 - `org_subsystem_renamed` · 099:573
+- `person_lead_settle` · 115:46
 - `record_settings_version` · 008:228
 - `require_member_write` · 044:80 · Writes by someone not on the team: say which of the two they are.
 - `skip_former_member_notifications` · 044:96 · No more emails or Teams messages to former members (whatever queues them).

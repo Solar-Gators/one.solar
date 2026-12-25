@@ -47,6 +47,14 @@ export const fmtPrice = (n) => price.format(Number(n) || 0);
 
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const itemTotal = (item) => round2((Number(item.quantity) || 0) * (Number(item.unit_price) || 0));
+/** A total that says when it's not the whole story: "$120.00 so far, 3 prices missing". Rows with nothing typed don't count. */
+export function totalSoFar(total, items) {
+  const none = (v) => String(v ?? '').trim() === '';
+  const n = items.filter((i) => none(i.unit_price) && !(none(i.item_name) && none(i.part_number))).length;
+  if (!n) return fmtMoney(total);
+  const missing = `${n} price${n === 1 ? '' : 's'} missing`;
+  return Number(total) ? `${fmtMoney(total)} so far, ${missing}` : missing;
+}
 
 /** Format "YYYY-MM-DD" (a calendar date) or an ISO timestamp for display. */
 export function fmtDate(value) {
@@ -158,6 +166,24 @@ export const statusBadge = (status) =>
 
 export const priorityTag = (priority) =>
   priority ? `<span class="priority tone-${priorityColor(priority)}">${esc(priority)}</span>` : '';
+
+/** How many days until this request is needed: 0 today, negative once it has passed, null without a date. */
+export function daysToNeeded(r) {
+  const day = (iso) => Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`);
+  const n = r.needed_by ? Math.round((day(r.needed_by) - day(todayISO())) / 86400000) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+/** The Treasurer's lists: what's needed within this many days is close. */
+export const NEEDED_SOON_DAYS = 7;
+/** Late already, or needed within a week. */
+export const neededSoon = (r) => daysToNeeded(r) !== null && daysToNeeded(r) <= NEEDED_SOON_DAYS;
+/** "5 days late" (red), "today", "in 3 days"; nothing while it's further off. */
+export function neededWords(r) {
+  if (!neededSoon(r)) return '';
+  const n = daysToNeeded(r);
+  const days = (x) => `${x} day${x === 1 ? '' : 's'}`;
+  return n < 0 ? `<span class="late-tag">${days(-n)} late</span>` : `<span class="needed-near">${n ? `in ${days(n)}` : 'today'}</span>`;
+}
 
 /** Is `needed_by` today or earlier (and still in an open status)? */
 export function isOverdue(r) {

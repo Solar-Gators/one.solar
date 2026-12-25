@@ -14,7 +14,7 @@ export async function renderOsSeason(el, { config, rerender }) {
   const q = await api.seasonQuestions();
   const mine = q?.open ? await api.myPositions() : null;   // 108; null before it
   const { season = '', open = false, answer = null, spaces = [], orders = [] } = q || {};
-  const hasNotes = Number(config.schemaVersion) >= 111;
+  const hasNotes = Number(config.schemaVersion) >= 116;
   const keep = ['graduating', 'leaving'].includes(answer) ? 'Nobody picked yet' : "I'm keeping it";
   el.innerHTML = `${takeFlash()}
     <div class="page-header"><div><h1>${season ? `Getting ready for ${esc(season)}` : 'New season'}</h1><p class="subtitle"><a href="#/inbox">Back to the Inbox</a></p></div></div>

@@ -84,7 +84,7 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await page.fill('.pm-pick-q', 'Kira');
   await page.keyboard.press('Enter');
   await expect(page.locator('.ns-row:has([data-over])')).toContainText('Goes to Kira Kaplan');
-  await expect(page.locator('.ns-row:has([data-over]) a')).toHaveText('Leave notes for Kira Kaplan');   // 111: offered as they pick
+  await expect(page.locator('.ns-row:has([data-over]) a')).toHaveText('Leave notes for Kira Kaplan');   // 116: offered as they pick
   await page.click('[data-over]');
   await page.fill('.pm-pick-q', 'keeping');
   await page.keyboard.press('Enter');
@@ -106,11 +106,30 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await page.click('#ns-save');
   await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
 
+  // 115: a line nobody would expect, saved before the site kept who picked it, still shows on steps 3 and 5
+  await q(`update season_plans set choices = jsonb_set(choices, '{leads}', (choices -> 'leads') || jsonb_build_array(jsonb_build_object('role', 'admin', 'sub', '', 'from', '', 'to', $1::text)))`, [theo]);
+  await open(page, '/admin/#/admin/new-season/5', '#start-season');
+  await expect(page.locator('#ns-step')).toContainText('1 leave, 2 get a new role');
+  await expect(page.locator('#ns-leave .ns-row')).toHaveText(/Theo Tran\s*Ada Admin filled this in\s*Graduating: becomes alumni/);
+  await expect(page.locator('.ns-more .ns-row:has(strong:text-is("Admin"))')).toContainText("Won't happen yet: it isn't known who picked this");
+  await expect(page.locator('.ns-more .ns-row:has-text("Treasurer")')).toContainText('Picked by Ada Admin');
+  await page.click('.ns-steps a[href$="/3"]');
+  const odd = page.locator('.ns-row:has-text("Not known who picked this")');
+  await expect(odd).toContainText('Theo Tran');
+  const sure = answer(page, false);   // saving would make it Ada's pick, so it asks
+  await page.click('#ns-save');
+  expect(await sure).toContain('Theo Tran as Admin');
+  await odd.locator('[data-lead]').click();
+  await page.fill('.pm-pick-q', 'Nobody');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#ns-step')).toContainText('Taken out when you save');
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
   await page.click('.ns-steps a[href$="/5"]');
   await expect(page.locator('#ns-step')).toContainText('1 leave, 1 gets a new role');
   const asked = answer(page);
   await page.click('#start-season');
-  await asked;
+  expect(await asked).toContain('Theo Tran leaves the team');
   await expect(page.locator('#season-started')).toBeVisible();
   await expect(page.locator('#ns-pending')).toHaveCount(0);   // an Admin started it: everyone is set
   const roles = async (id) => (await q('select role from profile_roles where user_id = $1 order by role', [id])).map((r) => r.role);
@@ -128,6 +147,59 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await expect(page.locator('.ns-steps [aria-current] .is-done')).toBeVisible();
 
   expect(await q('select season from season_plans')).toEqual([{ season: next }]);
+  expect(problems).toEqual([]);
+});
+
+test('115: after the start too, nobody is taken off the team without being named: finish, step 3, step 1, and when an answer changes meanwhile', async ({ page }) => {
+  const { problems, q, next } = await start(page);
+  const [mia, noah] = ['00000000-0000-0000-0000-0000000005f1', '00000000-0000-0000-0000-0000000005f2'];
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'mia-n@ufl.edu', 'x', '{"full_name":"Mia Moss"}'), ($2, 'noah-n@ufl.edu', 'x', '{"full_name":"Noah North"}')`, [mia, noah]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member'), ($2, 'member') on conflict do nothing`, [mia, noah]);
+  const says = (id, what) => q(`insert into season_answers (season, user_id, answer, by_name, by_user) values ($1, $2, $3, 'x', $2) on conflict (season, user_id) do update set answer = excluded.answer`, [next, id, what]);
+  const gone = async () => (await q(`select user_id u from profile_roles where role = 'alumni' and user_id in ($1, $2) order by 1`, [mia, noah])).map((r) => r.u);
+  await open(page, '/admin/#/admin/new-season/5', '#start-season');
+  let asked = answer(page);
+  await page.click('#start-season');
+  await asked;
+  await expect(page.locator('#season-started')).toBeVisible();
+
+  const steps = [
+    { at: 5, button: '#ns-finish', ready: '#ns-finish' },
+    { at: 3, button: '#ns-save', ready: '[data-lead]' },
+    { at: 1, button: '#ns-save', ready: '.ns-more' },
+  ];
+  for (const { at, button, ready } of steps) {
+    await q('delete from season_answers');
+    await says(mia, 'leaving');
+    await page.goto(`/admin/#/admin/new-season/${at}`);
+    await page.reload();   // the same address doesn't load again by itself
+    await expect(page.locator(ready).first()).toBeVisible();
+    await says(noah, 'leaving');   // while the page is open
+    let dialogs = 0;
+    const count = (d) => { dialogs++; return d.dismiss(); };
+    page.on('dialog', count);
+    await page.click(button);
+    await expect(page.locator('.os-toast', { hasText: 'Nothing was done. Check it again' }).first()).toBeVisible();
+    page.off('dialog', count);
+    expect(dialogs, `step ${at}`).toBe(0);
+    expect(await gone(), `step ${at}`).toEqual([]);
+
+    asked = answer(page, false);   // now both are named, and "no" does nothing
+    await page.click(button);
+    expect(await asked, `step ${at}`).toContain('Mia Moss, Noah North leave the team');
+    await expect(page.locator(button)).toBeEnabled();
+    expect(await gone(), `step ${at}`).toEqual([]);
+  }
+
+  // step 1: an answer filled in on the page itself is named as well
+  await page.click('.ns-more summary');
+  await page.selectOption(`[data-answer="${mia}"]`, 'back');
+  await expect(page.locator('.ns-nums')).toContainText('1 leaving');
+  asked = answer(page);
+  await page.click('#ns-save');
+  expect(await asked).toMatch(/^Noah North leaves the team/);
+  await expect(page.locator('.os-toast', { hasText: 'Saved and done.' }).first()).toBeVisible();
+  expect(await gone()).toEqual([noah]);
   expect(problems).toEqual([]);
 });
 
@@ -187,7 +259,7 @@ test('My account: hand over a role now; saying no changes nothing, yes moves it,
   expect(await pick(false)).toContain('Make Kira Kaplan Treasurer now?');
   expect(await who()).toBe(0);
   await pick(true);
-  await expect(page.locator('h1')).toHaveText('Notes: Treasurer');   // 111: offered right away, never required
+  await expect(page.locator('h1')).toHaveText('Notes: Treasurer');   // 116: offered right away, never required
   await page.click('.form-actions a:has-text("Not now")');
   await expect(page.locator('.ns-row:has-text("Treasurer") [data-give]')).toHaveCount(0);
   await expect(page.locator('[data-had]')).toContainText('Not your role any more. You can finish your notes until');
@@ -246,9 +318,41 @@ test('notes for a role: written any time, kept until saved, and found by the nex
   await expect(page.locator('#role-note')).toBeHidden();   // reading comes first; writing is one click away
   await page.click('.ns-more summary');
   await expect(page.locator('#role-note')).toBeVisible();
-  await q(`delete from role_permissions where role = 'treasurer' and permission = 'users.manage'`);   // with it they'd read every role's
   await page.goto('about:blank');
-  await open(page, '/account/#/account?notes=admin', '.alert, .error-box, [role="alert"]');   // not their role
+  await open(page, '/account/#/account?notes=admin', '.alert, .error-box, [role="alert"]');   // not their role, and "Manage people" isn't enough
   await expect(page.locator('main')).toContainText('Only whoever has this role now');
   expect(problems.filter((x) => !/403|400/.test(x))).toEqual([]);
+});
+
+test('115: Divisions & people says who leads what; it is checked once, chosen for someone in several, and shown on People', async ({ page }) => {
+  const { problems, q } = await start(page);
+  const [nia, omar] = ['00000000-0000-0000-0000-0000000005f1', '00000000-0000-0000-0000-0000000005f2'];
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'nia-l@ufl.edu', 'x', '{"full_name":"Nia Lead"}'), ($2, 'omar-l@ufl.edu', 'x', '{"full_name":"Omar Two"}')`, [nia, omar]);
+  await q(`delete from profile_roles where user_id in ($1, $2)`, [nia, omar]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member'), ($2, 'member'), ($2, eval_seed_key('subsystem_lead'))`, [nia, omar]);
+  const [{ id: d }] = await q(`insert into org_divisions (name) values ('Lead Division') returning id`);
+  await q(`insert into org_subsystems (division_id, name) values ($1, 'Wings'), ($1, 'Doors')`, [d]);
+  await q(`insert into person_org (user_id, division_id, subsystem_id, main, leads) select p, s.division_id, s.id, s.name = 'Doors', p = $2 from org_subsystems s, unnest(array[$1, $2]::uuid[]) p where s.division_id = $3`, [nia, omar, d]);
+
+  await open(page, '/admin/#/admin/users', '.people-table');
+  await page.click(`[data-edit-roles="${nia}"]`);
+  await page.fill('.pm-pick-q', 'Subsystem Lead');
+  await page.locator('.pm-pick-opt', { hasText: 'Subsystem Lead' }).click();
+  await page.click('[data-pick-save]');
+  await expect(page.locator('body')).toContainText('Leads no subsystem yet: choose it in Divisions & people.');
+
+  await open(page, '/admin/#/admin/people', '[data-org-rows] tr');
+  const check = page.locator('[data-org-check]');
+  await expect(check).toContainText('Omar Two leads Doors, Wings');
+  await expect(check).toContainText('Nia Lead is Subsystem Lead, but of no subsystem yet');
+  await page.click(`[data-org-right="${omar}"]`);
+  await expect(check).not.toContainText('Omar Two');
+  await page.getByRole('button', { name: 'Lead of Lead Division · Wings' }).and(page.locator(`[data-org-editor="${nia}"] button`)).click();
+  await expect(page.locator(`[data-org-editor="${nia}"] [aria-pressed="true"]`)).toHaveCount(1);
+  await expect(check).toBeEmpty();
+  expect(await q(`select s.name, o.leads_by_name by from person_org o join org_subsystems s on s.id = o.subsystem_id where o.leads and o.user_id = $1`, [nia])).toEqual([{ name: 'Wings', by: 'Ada Admin' }]);
+  await open(page, `/people/#/people/${nia}`, '.os-phead');
+  await expect(page.locator('.os-phead')).toContainText('Lead Division · Wings (lead)');
+  await expect(page.locator('.os-phead')).not.toContainText('Doors (lead)');
+  expect(problems).toEqual([]);
 });

@@ -10,9 +10,11 @@ import { renderRoleNotes, notesHref } from './roleNotes.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
+/** 113: messages that are also an update in the Inbox unless you say no, and which of them are, when it isn't all. Kept in notify_events as "inbox". */
+const INBOX_CHOICE = { rejected: '', cancelled: '', received: '', request_update: "when it's rejected, cancelled or arrives", sponsor_update: "when you're made the lead" };
 /** 101: Workbench's messages, one by one: [kind, wording, by email / Teams unless you say no]. Kept in pm_prefs.notify. */
 const WORKBENCH = [['assigned', 'Something is assigned to you', true], ['mentioned', 'Someone mentions you', true], ['review', 'Someone asks for your approval, or decides on a request you made', true],
-  ['due', 'Something of yours is due tomorrow, today, or overdue', true], ['dependency', 'What you were waiting on is finished', true], ['automation', 'A space rule sends you a message', true],
+  ['due', 'Something of yours is due tomorrow, today, or overdue', true], ['dependency', "What you were waiting on is finished, or an order for it isn't coming", true], ['automation', 'A space rule sends you a message', true],
   ['comment', "A comment on something you're on", false], ['status', "A status change on something you're on", false], ['updated', "Dates, priority or owner change on something you're on", false]];
 
 function passwordForm(buttonLabel) {
@@ -73,15 +75,15 @@ export function myEvents(config) {
     (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: 'All Workbench messages' },
     { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll, or an event is cancelled", onByDefault: true, channels: ['email'] },
     { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: true, channels: ['email'] },
-    (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: 'A sponsor card you watch moves or gets a note' },
+    (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: "You're made the lead for a sponsor, or a card you watch moves or gets a note" },
     { app: 'Solar Evals', key: 'eval_update', mine: "Someone submits a self-eval to you, you're asked for input on an eval, or your own eval / eval meeting is ready" },
   ].filter(Boolean);
 }
 
-/** The roles I have, each with its notes (111) and "Hand over…" (109: it moves right away); then roles I had, to finish or read my notes. Hidden for people with neither. */
+/** The roles I have, each with its notes (116) and "Hand over…" (109: it moves right away); then roles I had, to finish or read my notes. Hidden for people with neither. */
 async function rolesCard(el, config, rerender) {
   const card = el.querySelector('#roles-card');
-  const hasNotes = Number(config.schemaVersion) >= 111;
+  const hasNotes = Number(config.schemaVersion) >= 116;
   let mine;
   let notes;
   try {
@@ -127,8 +129,8 @@ async function rolesCard(el, config, rerender) {
 }
 
 export async function renderAccount(el, { config, params, rerender }) {
-  const role = params?.query?.get('notes');   // #/account?notes=treasurer: that role's notes (111)
-  if (role && Number(config.schemaVersion) >= 111) return renderRoleNotes(el, { role, handed: params.query.has('handed'), rerender });
+  const role = params?.query?.get('notes');   // #/account?notes=treasurer: that role's notes (116)
+  if (role && Number(config.schemaVersion) >= 116) return renderRoleNotes(el, { role, handed: params.query.has('handed'), rerender });
   const user = auth.user;
   const notify = config.notifications || {};
   // 052: a UF address stops working soon after graduation, so alumni (and former members) are asked to switch.
@@ -263,7 +265,8 @@ export async function renderAccount(el, { config, params, rerender }) {
             ${CHANNELS.map(([ch, label, col]) => `<td class="center">${box(user[col] !== false, `data-all="${ch}" aria-label="All ${label}"`, false)}</td>`).join('')}</tr>
           ${events
             .map(
-              (ev, i) => `${ev.app !== events[i - 1]?.app ? `<tr class="group-row notify-app"><th colspan="${CHANNELS.length + 2}" scope="rowgroup">${esc(ev.app)}</th></tr>` : ''}<tr><td>${esc(ev.mine)}</td><td class="center muted small">${ALWAYS_IN_INBOX.includes(ev.key) ? 'Always' : ev.key === 'project_update' ? '' : '—'}</td>
+              (ev, i) => `${ev.app !== events[i - 1]?.app ? `<tr class="group-row notify-app"><th colspan="${CHANNELS.length + 2}" scope="rowgroup">${esc(ev.app)}</th></tr>` : ''}<tr><td>${esc(ev.mine)}${INBOX_CHOICE[ev.key] ? `<div class="muted small">Inbox: ${esc(INBOX_CHOICE[ev.key])}</div>` : ''}</td><td class="center muted small">${ALWAYS_IN_INBOX.includes(ev.key) ? 'Always'
+                : ev.key in INBOX_CHOICE ? box(mineOn(ev.key, 'inbox'), `data-ev="${ev.key}" data-ch="inbox" aria-label="Inbox: ${esc(ev.mine)}"`, false) : ev.key === 'project_update' ? '' : '—'}</td>
                 ${CHANNELS.map(([ch, label, col]) => {
                   const off = !teamOn(ev.key, ch);
                   return `<td class="center">${

@@ -28,7 +28,7 @@ can set up a completely new kind of project without a developer.
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every project. Leads change it. |
 | **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team). Every number and bar opens the list of items it counts, with **← Back to Dashboards** (`#/projects/list?show=overdue&subsystem=…`, so the link can be sent); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload**; **Weekly review**. |
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
-| **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105) and roles handed over to you (110). Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. |
+| **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, and orders your items wait on that aren't coming (113). Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. |
 
 ### Lists, numbers and Space updates (migration 101)
 
@@ -98,7 +98,7 @@ Two layers:
    boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
    them or make your own.
 
-**Leads run their own Spaces (091, 098).** A Space's project manager, a Subsystem Lead in its subsystem, and a
+**Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
 Chief Engineer in its division (Admin → Divisions & people) can do everything in it without being given a role:
 archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
 - deleting items for good, which needs *Archive and delete items*;
