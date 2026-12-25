@@ -336,7 +336,7 @@ Starting a season also:
 
 **Who may answer for someone (115):** people who start seasons can fill in an answer for someone who hasn't answered. What a person answered themselves, only they or an Admin can change, and only an Admin can answer for an Admin. Step 5 names everyone who leaves, and who filled it in.
 
-**Undo:** step 5 has **Undo** until the first new request is submitted, or a purchase or funding source is added to the new season. It puts back numbers, budgets, moved, cancelled and deleted requests, dates, archived items, owners and roles. Anything someone changed since stays as they left it: a subsystem that somebody else leads by now stays theirs, and step 5 names it before you press Undo. Drafts begun since get an old-season number.
+**Undo:** step 5 has **Undo** until the first new request is submitted, or a purchase or funding source is added to the new season. It puts back numbers, budgets, moved, cancelled and deleted requests, dates, archived items, owners and roles. Anything someone changed since stays as they left it: a subsystem that somebody else leads by now stays theirs, if they're still a lead after the Undo. If the Undo takes the lead role from them, whoever led it when the season started gets it back (if they're still on the team, and you may give that role). Step 5 says all of this before you press Undo, also which subsystems nobody will lead, and keeps naming those afterwards until somebody leads them. Drafts begun since get an old-season number.
 
 **Drafts from last season:** a draft, or a request sent back for changes, joins the new season when it's submitted: it gets a new number, counts against the new budget, and its History says what it was. Links with the old number still open it.
 

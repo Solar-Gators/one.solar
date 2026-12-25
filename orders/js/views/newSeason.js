@@ -370,7 +370,9 @@ export async function renderNewSeason(el, ctx) {
       leaving(who.get(auth.user?.id) || {}) ? `You're leaving too, but nobody can take themselves off the team. Someone else who may do it presses "Finish these now" here after the start.` : '',
       changes.some((l) => l.role === 'admin' && l.from === auth.user?.id) ? "You're handing over Admin. The start does everything else first, so it all happens in one go. After that you may not be able to undo it yourself: an Admin can." : '',
     ].filter(Boolean);
-    box.innerHTML = `<p class="muted">Nothing changes until you press the button.</p>
+    const noLead = plan.no_lead || [];   // 128: since an Undo
+    box.innerHTML = `${noLead.length ? `<div class="alert alert-warning" id="ns-no-lead">The last season change was undone, and nobody leads ${esc(noLead.join(', '))}. <a href="${esc(appUrl('admin/'))}#/admin/people">Choose someone</a></div>` : ''}
+      <p class="muted">Nothing changes until you press the button.</p>
       ${row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
       ${row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}
       ${row('People', 'From steps 1 and 3', `${leavers.length - waits} leave${waits ? ` (${waits} more ${waits === 1 ? 'waits' : 'wait'})` : ''}, ${roles} get${roles === 1 ? 's' : ''} a new role`)}

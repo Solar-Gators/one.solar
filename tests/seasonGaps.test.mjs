@@ -288,7 +288,7 @@ await test('Undo never makes a returning lead the lead of a subsystem they picke
     await start(admin);
     await by(nadia, 'set_person_org', nadia, JSON.stringify([{ subsystem_id: brakes }]));
     await settle();
-    assert.deepEqual((await plan()).started.undo_leads, ["Nadia Lead doesn't lead Battery RS again: their roles or subsystems were changed since the start."]);
+    assert.deepEqual((await plan()).started.undo_leads, ["Nadia Lead doesn't lead Battery RS again: their roles or subsystems were changed since the start.", "After this, nobody leads Battery RS. Choose someone in Admin → Divisions & people."]);
     await undo(admin);
     assert.deepEqual([await leads(nadia), await leads(kim), (await roles(nadia)).includes(LEAD)], ['', '', true]);
     await by(admin, 'set_user_roles', wes, ['member']);   // and giving the role still settles as before afterwards
@@ -337,6 +337,94 @@ await test('only someone who could give the role takes out an Admin\'s "stays wi
     await refused(() => save(ce, [line('treasurer', theo, kim)], [back]), /Only they, or an Admin/);
     await save(admin, [line('treasurer', theo, kim)], [back]);               // an Admin may
     assert.deepEqual(await now(), [['treasurer', kim]]);
+  });
+});
+
+const again = "Nadia Lead gets the lead role back and leads Battery RS again: Kim Member stops being a lead with this Undo.";
+const none = (names) => `After this, nobody leads ${names}. Choose someone in Admin → Divisions & people.`;
+const says = async (who = admin) => (await plan(who)).started.undo_leads;
+const roleAndSpace = async (u) => [(await roles(u)).includes(LEAD), (await one('select lead_id l from pm_projects where id = $1', [await space(battery)])).l];
+
+await test('Undo: a lead the season did not change handed theirs to someone who loses the role by it: they get it back, and it says so', async () => {
+  await db.query('update pm_projects set lead_id = $1 where id = $2', [nadia, await space(battery)]);
+  await trial(async () => {
+    await save(ce, [line(LEAD, omar, kim, brakes)]);
+    assert.deepEqual(await start(admin), []);
+    await by(nadia, 'hand_over_role_now', LEAD, battery, kim);
+    await settle();
+    assert.deepEqual(await says(), [again]);
+    await undo(admin);
+    assert.deepEqual([await leads(nadia), await leads(kim), await leads(omar)], ['battery', '', 'aero brakes']);
+    assert.deepEqual(await roleAndSpace(nadia), [true, nadia]);
+    assert.deepEqual((await plan()).no_lead, []);
+  });
+  await trial(async () => {   // the same through several hands, back to the first and on again
+    await save(ce, [line(LEAD, omar, kim, brakes)]);
+    await start(admin);
+    for (const [a, b] of [[nadia, felix], [felix, kim], [kim, nadia], [nadia, kim]]) { await by(a, 'hand_over_role_now', LEAD, battery, b); await settle(); }
+    await undo(admin);
+    assert.deepEqual([await leads(nadia), await leads(kim)], ['battery', '']);
+  });
+  await trial(async () => {   // someone who leads two and gave one away still has the role: that one comes back too
+    await save(ce, [line(LEAD, nadia, kim, battery)]);
+    await start(admin);
+    await by(omar, 'hand_over_role_now', LEAD, brakes, kim);
+    await settle();
+    assert.deepEqual(await says(), ['Omar Two leads Brakes RS again: Kim Member stops being a lead with this Undo.']);
+    await undo(admin);
+    assert.deepEqual([await leads(omar), await leads(nadia), await leads(kim)], ['aero brakes', 'battery', '']);
+  });
+});
+
+await test('Undo gives nobody a role they did not have, or that this person may not give: the subsystem is named before and after', async () => {
+  const setup = async () => {
+    await save(ce, [line(LEAD, omar, kim, brakes)]);
+    await start(admin);
+    await by(nadia, 'hand_over_role_now', LEAD, battery, kim);
+    await settle();
+  };
+  await trial(async () => {   // left the team since
+    await setup();
+    await by(admin, 'deactivate_person', nadia, 'left');
+    assert.deepEqual(await says(), [none('Battery RS')]);
+    await undo(admin);
+    assert.deepEqual([await leads(nadia), await leads(kim), await roles(nadia)], ['', '', ['alumni']]);
+    assert.deepEqual((await plan()).no_lead, ['Battery RS']);
+    await by(admin, 'set_user_roles', felix, ['member', LEAD]);   // and it's gone once somebody leads it
+    await by(admin, 'set_person_org', felix, JSON.stringify([{ subsystem_id: battery, leads: true }]));
+    assert.deepEqual((await plan()).no_lead, []);
+  });
+  await trial(async () => {   // a lead who left the subsystem: nobody led it before this Undo either
+    await save(ce, [line(LEAD, omar, kim, brakes)]);
+    await start(admin);
+    await by(nadia, 'set_person_org', nadia, '[]');
+    await settle();
+    assert.deepEqual(await says(), [none('Battery RS')]);
+    await undo(admin);
+    assert.deepEqual((await plan()).no_lead, ['Battery RS']);
+  });
+  await trial(async () => {   // someone who may start and undo, but may not give this role (it includes something they can't do)
+    await save(ce, []);
+    await by(ce, 'start_planned_season', SECOND);
+    await db.query(`update season_applied set data = data || jsonb_build_object('roles', jsonb_build_array(jsonb_build_object('user', $1::text, 'was', '["member"]'::jsonb, 'now', to_jsonb(array['member', $2::text]))))`, [kim, LEAD]);
+    await db.query('insert into profile_roles (user_id, role) values ($1, $2)', [kim, LEAD]);
+    await by(nadia, 'hand_over_role_now', LEAD, battery, kim);
+    await settle();
+    assert.equal((await one('select roles_of($1) = (select array(select jsonb_array_elements_text(data #> \'{roles,0,now}\')) from season_applied order by change_id desc limit 1) same', [kim])).same, true);
+    assert.deepEqual(await says(ce), [again]);
+    await db.query(`insert into role_permissions (role, permission) values ($1, 'finances.edit') on conflict do nothing`, [LEAD]);
+    const told = (await plan(ce)).started;
+    if (!told.undo_problem) assert.deepEqual(told.undo_leads, [none('Battery RS')]);
+    else await refused(() => undo(ce), /can't change yourself/);
+    assert.deepEqual(await says(admin), [again]);
+  });
+  await trial(async () => {   // it had no lead before the season
+    await db.query('update person_org set leads = false where user_id = $1', [nadia]);
+    await save(ce, [line(LEAD, '', kim, battery)]);
+    await start(admin);
+    assert.deepEqual(await says(), [none('Battery RS')]);
+    await undo(admin);
+    assert.deepEqual((await plan()).no_lead, ['Battery RS']);
   });
 });
 

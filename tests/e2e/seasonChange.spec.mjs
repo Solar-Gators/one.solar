@@ -240,6 +240,47 @@ test('128: another pick made meanwhile stays, a clash is refused, a hand-over is
   expect(problems).toEqual([]);
 });
 
+test('128: Undo says who leads again and what nobody will lead, before and after', async ({ page }) => {
+  const { problems, q, season, next } = await start(page);
+  const [mia, noah, zoe] = ['1', '2', '3'].map((x) => `00000000-0000-0000-0000-0000000006b${x}`);
+  for (const [id, name] of [[mia, 'Mia Moss'], [noah, 'Noah North'], [zoe, 'Zoe Zane']]) {
+    await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, $2, 'x', $3)`, [id, `${name.split(' ')[0]}-u@ufl.edu`, JSON.stringify({ full_name: name })]);
+    await q(`insert into profile_roles (user_id, role) values ($1, 'member') on conflict do nothing`, [id]);
+  }
+  await q(`insert into roles (key, label) values ('subsystem_lead', 'Subsystem Lead') on conflict do nothing`);
+  const [{ id: div }] = await q(`insert into org_divisions (name) values ('Undo division') returning id`);
+  const [{ id: wing }] = await q(`insert into org_subsystems (division_id, name) values ($1, 'Undo wing') returning id`, [div]);
+  const [{ id: tail }] = await q(`insert into org_subsystems (division_id, name) values ($1, 'Undo tail') returning id`, [div]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'subsystem_lead')`, [mia]);
+  await q('insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, true)', [mia, div, wing]);
+  const [{ id: ada }] = await q(`select id from profiles where email = 'ada-season@ufl.edu'`);
+  await q('insert into season_plans (season, choices) values ($1, $2)', [next, JSON.stringify({ leads: [{ role: 'subsystem_lead', sub: tail, from: '', to: noah, by: ada }] })]);
+  await open(page, '/admin/#/admin/new-season/5', '#start-season');
+  let asked = answer(page);
+  await page.click('#start-season');
+  await asked;
+  await expect(page.locator('#season-started')).toBeVisible();
+  // since the start, Mia gave the wing to Noah (what My account does)
+  await q('update person_org set leads = false where user_id = $1', [mia]);
+  await q(`delete from profile_roles where user_id = $1 and role = 'subsystem_lead'`, [mia]);
+  await q('insert into person_org (user_id, division_id, subsystem_id, leads) values ($1, $2, $3, true)', [noah, div, wing]);
+
+  await page.goto('about:blank');
+  await open(page, '/admin/#/admin/new-season/5', '#undo-season');
+  const again = 'Mia Moss gets the lead role back and leads Undo wing again: Noah North stops being a lead with this Undo.';
+  const none = 'After this, nobody leads Undo tail. Choose someone in Admin → Divisions & people.';
+  await expect(page.locator('[data-undo-stays]')).toHaveText([again, none]);
+  asked = answer(page);
+  await page.click('#undo-season');
+  const question = await asked;
+  expect(question).toContain(again);
+  expect(question).toContain(none);
+  await expect(page.locator('#ns-no-lead')).toContainText('The last season change was undone, and nobody leads Undo tail.');
+  expect((await q(`select value ->> 'season' s from app_settings where key = 'general'`))[0].s).toBe(season);
+  expect((await q('select user_id u from person_org where leads and subsystem_id = $1', [wing])).map((r) => r.u)).toEqual([mia]);
+  expect(problems).toEqual([]);
+});
+
 test('the only Treasurer: a warning before Graduated, Deactivate and taking the role away; then their work is handed over', async ({ page }) => {
   const { problems, q } = await start(page);
   const theo = '00000000-0000-0000-0000-0000000005ea';
