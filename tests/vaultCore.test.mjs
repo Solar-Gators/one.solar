@@ -60,15 +60,20 @@ test('a damaged saved view falls back to the usual one', () => {
   const v = readView({ as: 'x', size: 99, sort: 'nope', cols: ['rev', 'evil'], sideWidth: 5, pins: 'x' });
   assert.deepEqual([v.as, v.size, v.sort, v.cols, v.sideWidth, v.pins], ['details', 4, 'order', ['rev'], 160, []]);
 });
-test('a click picks the whole assembly: what the file says, else the assembly around the part, else the part', () => {
+test('a click picks the whole subsystem, or its projects where the leads split it', () => {
   const root = { name: 'Car' }, mk = (name, parent, area) => ({ name, parent, userData: area ? { area } : {} });
   const front = mk('Front box', root), wires = mk('Wiring', root);
-  const lid = mk('Lid', front, ['Powertrain', 'Battery', 'Front box']), vcu = mk('VCU', front), hv = mk('HV', wires), horn = mk('Horn', root);
-  const { list, of } = findAreas([lid, vcu, hv, horn], root);
-  assert.equal(of(vcu), of(lid));
-  assert.equal(of(vcu).key, 'Powertrain / Battery / Front box');
-  assert.equal(of(hv).name, 'Wiring');
-  assert.equal(of(horn).name, 'Horn');
-  assert.equal(list.length, 3);
+  const lid = mk('Lid', front, ['Powertrain', 'Battery', 'Front box']), cells = mk('Cells', root, ['Powertrain', 'Battery', 'Modules']), bms = mk('BMS', root, ['Powertrain', 'Battery']);
+  const vcu = mk('VCU', front), hv = mk('HV', wires), horn = mk('Horn', root), all = [lid, cells, bms, vcu, hv, horn];
+  const whole = findAreas(all, root);
+  assert.deepEqual(whole.list.map((a) => a.name), ['Battery', 'Horn', 'Wiring']);
+  for (const p of [lid, cells, bms, vcu]) assert.equal(whole.of(p).key, 'Powertrain / Battery');
+  assert.equal(whole.list[0].projects, true);
+  const split = findAreas(all, root, new Set(['Powertrain / Battery']));
+  assert.deepEqual(split.list.map((a) => a.name), ['Battery', 'Front box', 'Modules', 'Horn', 'Wiring']);
+  assert.equal(split.of(vcu), split.of(lid));
+  assert.equal(split.of(cells).name, 'Modules');
+  assert.equal(split.of(bms).name, 'Battery');
+  assert.equal(split.list[0].parts.length, 4);   // the subsystem itself is still all of it
 });
 console.log(`\n${passed} passed`);

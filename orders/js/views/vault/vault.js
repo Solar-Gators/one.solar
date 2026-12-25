@@ -59,6 +59,7 @@ export async function renderVault(el, ctx) {
   const model = data.models.find((m) => m.car === car.id) || null;
   let mode = model && !kind && view.mode === 'model' ? 'model' : 'files', area = null, hidden = 0, trouble = '';
   const linkOf = (a) => { const l = a && data.parts.find((p) => p.car === car.id && p.part === a.key); return l && (l.node ? tree.byId.get(l.node) : data.subById.get(l.sub)) || null; };
+  const splits = () => new Set(data.parts.filter((p) => p.car === car.id && p.split).map((p) => p.part));
   const linkRow = (a) => data.parts.find((p) => p.car === car.id && p.part === a.key);
   const mayEdit = (s) => !!data.subById.get(s)?.edit;
   const edit = !!sub?.edit;
@@ -126,22 +127,23 @@ export async function renderVault(el, ctx) {
     return `<aside class="vault-info" aria-label="${esc(area.name)}"><header><h2>${esc(area.name)}</h2><button type="button" class="btn btn-sm btn-ghost" data-act="close" data-key="close" aria-label="Close">✕</button></header>
       ${area.path.length > 1 ? `<p class="muted">${esc(area.path.slice(0, -1).join(' › '))}</p>` : ''}
       <div class="vault-info-do">${to ? `<a class="btn btn-primary" href="${href(to)}" data-key="open-area">Open ${esc(to.name)}</a>` : ''}${may ? `<button type="button" class="btn${to ? '' : ' btn-primary'}" data-act="linkArea" data-key="link-area">${to ? 'Change folder' : 'Choose its folder'}</button>` : ''}<button type="button" class="btn" data-act="hideArea" data-key="hide-area">Hide it</button></div>
+      ${row && may && area.projects ? `<label class="vault-split-on"><input type="checkbox" data-split-area data-key="split-area"${row.split ? ' checked' : ''}> Pick its projects one by one<small class="muted">For everyone. Otherwise a click picks all of ${esc(area.name)}.</small></label>` : ''}
       <dl><div><dt>Opens</dt><dd>${to ? esc(to.kind ? `${placeOf(to)} › ${to.name}` : to.name) : 'No folder yet. Its leads choose one.'}</dd></div><div><dt>Parts</dt><dd>${area.parts.map((p) => esc(labelOf(p))).join('<br>')}</dd></div></dl></aside>`;
   }
   function stage() {
     const v = car3d?.view;
     return `<div class="vault-stage">${trouble ? empty('The 3D model didn\'t open', esc(trouble), '<button type="button" class="btn" data-act="files">Show the files</button>') : v ? '' : '<p class="vault-wait" role="status">Opening the 3D model…</p>'}</div>
-      ${v ? `<div class="vault-tools">${v.motions.length ? `<select data-motion data-key="motion" aria-label="Open the car up"><option value="">Closed</option>${v.motions.map((m) => `<option${m === v.motion ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}<button type="button" class="btn" data-act="home" data-key="home">Whole car</button>${hidden ? '<button type="button" class="btn" data-act="showAll" data-key="show-all">Show hidden</button>' : ''}</div><div class="vault-tip" hidden></div>` : ''}`;
+      ${v ? `<div class="vault-tools">${v.motions.map((m) => `<button type="button" class="btn btn-sm" data-motion="${esc(m)}" data-key="m-${esc(m)}" aria-pressed="${v.isOpen(m)}">${esc(m)}</button>`).join('')}<button type="button" class="btn btn-sm" data-act="home" data-key="home">Whole car</button>${hidden ? '<button type="button" class="btn btn-sm" data-act="showAll" data-key="show-all">Show hidden</button>' : ''}</div><div class="vault-tip" hidden></div>` : ''}`;
   }
   /** The model's assemblies as a list: the same as clicking them, for the keyboard and for finding one. */
   function areaSide() {
     const v = car3d?.view;
     if (!v) return '<nav class="vault-side" aria-label="Assemblies"></nav>';
-    let last = '';
-    return `<nav class="vault-side" aria-label="Assemblies">${v.areas.map((a) => {
-      const head = a.path.slice(0, -1).join(' › ') || 'Other', h = head === last ? '' : `${last ? '</ul>' : ''}<h2>${esc(head)}</h2><ul>`;
+    let last = null;
+    return `<nav class="vault-side" aria-label="Subsystems on the car"><ul>${v.areas.map((a) => {
+      const head = a.path.length < 2 ? 'Other' : a.path[0], h = head === last ? '' : `</ul><h2>${esc(head)}</h2><ul>`;
       last = head;
-      return `${h}<li><div class="vault-node${area === a ? ' is-here' : ''}" style="--depth:0"><span class="vault-twist" aria-hidden="true">${linkOf(a) ? '•' : ''}</span><button type="button" class="vault-name" data-area="${esc(a.key)}" data-key="a-${esc(a.key)}"${area === a ? ' aria-current="true"' : ''}><span>${esc(a.name)}</span></button></div></li>`;
+      return `${h}<li><div class="vault-node${area === a ? ' is-here' : ''}" style="--depth:${a.of ? 1 : 0}"><span class="vault-twist" aria-hidden="true">${linkOf(a) ? '•' : ''}</span><button type="button" class="vault-name" data-area="${esc(a.key)}" data-key="a-${esc(a.key)}"${area === a ? ' aria-current="true"' : ''}><span>${esc(a.name)}</span></button></div></li>`;
     }).join('')}</ul></nav>`;
   }
   async function openCar() {
@@ -151,10 +153,10 @@ export async function renderVault(el, ctx) {
         const mine = (car3d = { path: model.path, view: null });
         const { openModel } = await import('./model.js');
         const view3 = await openModel(await vaultApi.modelFile(model.path), { onPick: (a, twice) => mine.pick(a, twice), onHover: (a, e) => mine.hover(a, e) });
-        view3.motion = '';
         mine.view = view3;
       }
       Object.assign(car3d, { pick, hover });
+      if (car3d.view) { car3d.view.peeks = view.peek; car3d.view.group(splits()); }
       // from a folder: point at what opens it (or a folder around it)
       if (sub && !area) for (const n of [...trail].reverse()) { area = car3d.view?.areas.find((a) => linkOf(a)?.id === n.id) || null; if (area) break; }
       car3d.view?.select(area?.key, true);
@@ -192,7 +194,7 @@ export async function renderVault(el, ctx) {
     ${choice('as', 'Show as', [['details', 'Details'], ['list', 'List'], ['icons', 'Icons']])}${choice('size', 'Size', [[1, 'Small'], [2, 'Medium'], [3, 'Large'], [4, 'Extra large']])}
     ${choice('sort', 'Sort by', [['order', 'The leads\' order'], ['name', 'Name'], ...Object.entries(COLUMNS)])}${choice('dir', 'Order', [[1, 'First to last'], [-1, 'Last to first']])}${choice('group', 'Group files by', [['', 'Nothing'], ['state', 'State'], ['type', 'Type']])}
     <fieldset><legend>Columns</legend>${Object.entries(COLUMNS).map(([k, t]) => `<label><input type="checkbox" data-column="${k}" data-key="c-${k}"${view.cols.includes(k) ? ' checked' : ''}> ${t}</label>`).join('')}</fieldset>
-    <label><input type="checkbox" data-flag="side" data-key="f-side"${view.side ? ' checked' : ''}> Folder list on the left</label><label><input type="checkbox" data-flag="info" data-key="f-info"${view.info ? ' checked' : ''}> File details on the right</label>
+    <label><input type="checkbox" data-flag="side" data-key="f-side"${view.side ? ' checked' : ''}> Folder list on the left</label><label><input type="checkbox" data-flag="info" data-key="f-info"${view.info ? ' checked' : ''}> File details on the right</label><label><input type="checkbox" data-flag="peek" data-key="f-peek"${view.peek ? ' checked' : ''}> Open parts of the car when I point at them</label>
     <button type="button" class="btn btn-sm" data-act="reset" data-key="reset">Back to normal</button></div>`;
   const addMenu = () => (!edit ? '' : !folder ? '<button type="button" class="btn btn-primary" data-act="project" data-key="bar-project">New project</button>'
     : `<details class="head-more"><summary class="btn btn-primary" data-key="add">Add</summary><div class="head-more-pop"><button type="button" data-act="file">File</button><button type="button" data-act="folders">Folders</button></div></details>`);
@@ -290,6 +292,7 @@ export async function renderVault(el, ctx) {
     if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true') return e.preventDefault();
     if (b.dataset.act) return void tryIt(async () => does[b.dataset.act](tree.byId.get(b.dataset.id)));
+    if (b.dataset.motion) { car3d.view.move(b.dataset.motion, !car3d.view.isOpen(b.dataset.motion)); return draw(); }
     if (b.dataset.area) return pick(car3d.view.areas.find((a) => a.key === b.dataset.area), false, true);
     if (b.dataset.pick) { picked = b.dataset.pick; return draw(); }
     if (b.dataset.twist) { const x = b.dataset.twist; open.has(x) ? open.delete(x) : open.add(x); return draw(); }
@@ -305,11 +308,14 @@ export async function renderVault(el, ctx) {
   };
   el.onchange = (e) => {
     const t = e.target, d = t.dataset;
-    if ('motion' in d) { car3d.view.motion = t.value; return car3d.view.move(t.value); }
+    if ('splitArea' in d) {
+      const key = area.key, on = t.checked;
+      return void tryIt(async () => { await vaultApi.splitPart(car.id, key, on); await load(true); car3d.view.group(splits()); area = car3d.view.areas.find((a) => a.key === key) || null; draw('split-area'); });
+    }
     if ('car' in d) { view.car = t.value; }
     else if (d.view) view[d.view] = ['size', 'dir'].includes(d.view) ? Number(t.value) : t.value;
     else if (d.column) view.cols = Object.keys(COLUMNS).filter((c) => (c === d.column ? t.checked : view.cols.includes(c)));
-    else if (d.flag) view[d.flag] = t.checked;
+    else if (d.flag) { view[d.flag] = t.checked; if (d.flag === 'peek' && car3d?.view) car3d.view.peeks = t.checked; }
     else return;
     saveView();
     'car' in d ? ctx.rerender() : draw();

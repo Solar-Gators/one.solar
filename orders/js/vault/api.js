@@ -36,5 +36,6 @@ export const vaultApi = {
     return rpc('vault_set_model', { p_program: car || null, p_path: path, p_name: file.name || 'model.glb', p_size: file.size });
   },
   linkPart: (car, part, { node = null, sub = null } = {}) => rpc('vault_link_part', { p_program: car || null, p_part: part, p_node: node, p_sub: sub }),
+  splitPart: (car, part, split) => rpc('vault_split_part', { p_program: car || null, p_part: part, p_split: split }),
   saveView: (prefs) => rpc('vault_save_view', { p_prefs: prefs }),
 };

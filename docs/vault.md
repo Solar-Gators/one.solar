@@ -33,9 +33,11 @@ edges of columns and of the folder list. Pinned folders stay at the top left. It
 An Admin adds a `.glb` file (20 MB at most) with **⋯ → Add the 3D model**, one per car. It's kept privately, for people on the
 team. The Vault then opens on it; **Model** and **Files** switch, and each person's choice is remembered.
 
-Click an assembly, or its name in the list, to see its parts and **Open** its folder (or double-click it). A dot in the list
-means it has one. Leads choose which project, folder or subsystem it opens. The list at the bottom left opens the car up, one
-motion at a time, if the file has motions. **Hide it** takes an assembly out of the way.
+Click any part of a subsystem, or its name in the list, to pick the whole subsystem, see its parts and **Open** its folder (or double-click it). A dot in the list
+means it has one. Leads choose which project, folder or subsystem it opens. If the file has motions,
+resting the mouse on the canopy, the top body and so on opens it, and moving away closes it (**My view** turns that off). The
+buttons at the top keep them open, several at once; they're also how it works on a phone. **Hide it** takes an assembly out of the way.
 
-What is clicked as one assembly comes from the file: a part's `area` (division, subsystem, project) if it has one, otherwise
-the assembly around it. Links go by name, so a newer model keeps them as long as those names stay the same.
+For a big subsystem, its leads can tick **Pick its projects one by one** (after choosing what it opens); then a click picks a
+project. Which part is whose comes from the file: a part's `area` (division, subsystem, project) if it has one, otherwise the
+assembly around it. Links go by name, so a newer model keeps them as long as those names stay the same.

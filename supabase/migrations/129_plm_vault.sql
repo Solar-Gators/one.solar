@@ -56,6 +56,7 @@ create table if not exists public.vault_parts (
   part            text not null check (length(part) between 1 and 300),
   subsystem_id    uuid not null references public.org_subsystems(id),
   node_id         uuid references public.vault_nodes(id) on delete cascade,   -- null: the subsystem itself
+  split           boolean not null default false,   -- a subsystem whose projects are picked one by one
   updated_by_name text not null default '',
   updated_at      timestamptz not null default now()
 );
@@ -162,7 +163,7 @@ begin
     'admin', has_permission('site.admin'),
     'models', coalesce((select jsonb_agg(jsonb_build_object('car', coalesce(m.program_id::text, ''), 'path', m.path, 'name', m.name, 'at', m.created_at, 'by', m.created_by_name))
                       from (select distinct on (program_id) * from vault_models order by program_id, created_at desc, id) m), '[]'),
-    'parts', coalesce((select jsonb_agg(jsonb_build_object('car', coalesce(program_id::text, ''), 'part', part, 'sub', subsystem_id, 'node', node_id)) from vault_parts), '[]'),
+    'parts', coalesce((select jsonb_agg(jsonb_build_object('car', coalesce(program_id::text, ''), 'part', part, 'sub', subsystem_id, 'node', node_id, 'split', split)) from vault_parts), '[]'),
     'prefs', coalesce((select prefs from vault_prefs where user_id = auth.uid()), '{}'));
 end;
 $$;
@@ -393,6 +394,20 @@ begin
 end;
 $$;
 
+/** Pick a subsystem's projects one by one on the model, or the whole subsystem again. Its folder is chosen first: that says who leads it. */
+create or replace function public.vault_split_part(p_program uuid, p_part text, p_split boolean)
+returns void language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare was vault_parts;
+begin
+  if not is_member() then raise exception 'Only for people on the team.'; end if;
+  select * into was from vault_parts where program_id is not distinct from p_program and part = btrim(coalesce(p_part, '')) for update;
+  if was.id is null then raise exception 'Choose what it opens first.'; end if;
+  perform vaultx_need(was.subsystem_id);
+  update vault_parts set split = coalesce(p_split, false), updated_by_name = vaultx_who(), updated_at = now() where id = was.id;
+end;
+$$;
+
 -- The model files: private, read by the team, added by Admins, never changed or deleted from the site.
 do $storage$
 begin
@@ -420,9 +435,9 @@ revoke execute on function public.vaultx_can_edit(uuid), public.vaultx_need(uuid
   public.vaultx_free(uuid, uuid, uuid, text, uuid), public.vaultx_who(), public.vaultx_phases(jsonb), public.vaultx_copy_folders(uuid, uuid, uuid), public.vaultx_file(jsonb) from public, anon, authenticated;
 revoke execute on function public.vault_home(), public.vault_add_folders(uuid, text[]), public.vault_add_project(uuid, uuid, text, text[], jsonb, uuid), public.vault_add_file(uuid, text, jsonb),
   public.vault_change(uuid, int, text, jsonb), public.vault_set_phases(uuid, int, jsonb, text), public.vault_move(uuid, uuid), public.vault_shift(uuid, boolean), public.vault_remove(uuid),
-  public.vault_put_back(uuid), public.vault_save_view(jsonb), public.vault_set_model(uuid, text, text, int), public.vault_link_part(uuid, text, uuid, uuid) from public, anon;
+  public.vault_put_back(uuid), public.vault_save_view(jsonb), public.vault_set_model(uuid, text, text, int), public.vault_link_part(uuid, text, uuid, uuid), public.vault_split_part(uuid, text, boolean) from public, anon;
 grant execute on function public.vault_home(), public.vault_add_folders(uuid, text[]), public.vault_add_project(uuid, uuid, text, text[], jsonb, uuid), public.vault_add_file(uuid, text, jsonb),
   public.vault_change(uuid, int, text, jsonb), public.vault_set_phases(uuid, int, jsonb, text), public.vault_move(uuid, uuid), public.vault_shift(uuid, boolean), public.vault_remove(uuid),
-  public.vault_put_back(uuid), public.vault_save_view(jsonb), public.vault_set_model(uuid, text, text, int), public.vault_link_part(uuid, text, uuid, uuid) to authenticated;
+  public.vault_put_back(uuid), public.vault_save_view(jsonb), public.vault_set_model(uuid, text, text, int), public.vault_link_part(uuid, text, uuid, uuid), public.vault_split_part(uuid, text, boolean) to authenticated;
 
 select public.migration_done(129, '129_plm_vault.sql');

@@ -15,7 +15,7 @@ id uuid pk, kind text!, subsystem_id uuid! → org_subsystems, program_id uuid �
 Read: `( SELECT is_member() AS is_member)`
 
 ### vault_parts
-id uuid pk, program_id uuid → pm_programs, part text!, subsystem_id uuid! → org_subsystems, node_id uuid → vault_nodes, updated_by_name text!, updated_at timestamptz!
+id uuid pk, program_id uuid → pm_programs, part text!, subsystem_id uuid! → org_subsystems, node_id uuid → vault_nodes, split bool!, updated_by_name text!, updated_at timestamptz!
 
 Read: `( SELECT is_member() AS is_member)`
 
@@ -24,31 +24,32 @@ user_id uuid pk → profiles, prefs jsonb!, updated_at timestamptz!
 
 Read: `(user_id = ( SELECT auth.uid() AS uid))`
 
-## Functions the website calls (13)
+## Functions the website calls (14)
 
-- `vault_add_file(parent uuid, name text, file jsonb)` → uuid · 129:256
-- `vault_add_folders(parent uuid, names text[])` → uuid[] · 129:185
-- `vault_add_project(sub uuid, program uuid, name text, folders text[], phases jsonb, copy uuid)` → uuid · 129:220
-- `vault_change(id uuid, version int, name text, file jsonb)` → void · 129:272
-- `vault_home()` → jsonb · 129:151 · needs `site.admin`
-- `vault_link_part(program uuid, part text, node uuid, sub uuid)` → void · 129:370
-- `vault_move(id uuid, to uuid)` → void · 129:298
-- `vault_put_back(id uuid)` → void · 129:346
-- `vault_remove(id uuid)` → void · 129:337
-- `vault_save_view(prefs jsonb)` → void · 129:409
-- `vault_set_model(program uuid, path text, name text, size int)` → void · 129:359 · needs `site.admin`
-- `vault_set_phases(project uuid, version int, phases jsonb, now text)` → void · 129:285
-- `vault_shift(id uuid, up bool)` → void · 129:321
+- `vault_add_file(parent uuid, name text, file jsonb)` → uuid · 129:257
+- `vault_add_folders(parent uuid, names text[])` → uuid[] · 129:186
+- `vault_add_project(sub uuid, program uuid, name text, folders text[], phases jsonb, copy uuid)` → uuid · 129:221
+- `vault_change(id uuid, version int, name text, file jsonb)` → void · 129:273
+- `vault_home()` → jsonb · 129:152 · needs `site.admin`
+- `vault_link_part(program uuid, part text, node uuid, sub uuid)` → void · 129:371
+- `vault_move(id uuid, to uuid)` → void · 129:299
+- `vault_put_back(id uuid)` → void · 129:347
+- `vault_remove(id uuid)` → void · 129:338
+- `vault_save_view(prefs jsonb)` → void · 129:424
+- `vault_set_model(program uuid, path text, name text, size int)` → void · 129:360 · needs `site.admin`
+- `vault_set_phases(project uuid, version int, phases jsonb, now text)` → void · 129:286
+- `vault_shift(id uuid, up bool)` → void · 129:322
+- `vault_split_part(program uuid, part text, split bool)` → void · 129:398
 
 ## Helpers, only used inside the database (10)
 
-- `vaultx_can_edit(sub uuid)` → bool · 129:80 · needs `site.admin`
-- `vaultx_copy_folders(from uuid, to uuid, sub uuid)` → void · 129:206
-- `vaultx_file(file jsonb)` → jsonb · 129:243
-- `vaultx_free(parent uuid, sub uuid, program uuid, name text, not uuid)` → void · 129:135
-- `vaultx_get(id uuid)` → vault_nodes · 129:112
-- `vaultx_live(id uuid)` → bool · 129:102
-- `vaultx_name(name text)` → text · 129:124
-- `vaultx_need(sub uuid)` → void · 129:91
-- `vaultx_phases(phases jsonb)` → jsonb · 129:170
-- `vaultx_who()` → text · 129:146
+- `vaultx_can_edit(sub uuid)` → bool · 129:81 · needs `site.admin`
+- `vaultx_copy_folders(from uuid, to uuid, sub uuid)` → void · 129:207
+- `vaultx_file(file jsonb)` → jsonb · 129:244
+- `vaultx_free(parent uuid, sub uuid, program uuid, name text, not uuid)` → void · 129:136
+- `vaultx_get(id uuid)` → vault_nodes · 129:113
+- `vaultx_live(id uuid)` → bool · 129:103
+- `vaultx_name(name text)` → text · 129:125
+- `vaultx_need(sub uuid)` → void · 129:92
+- `vaultx_phases(phases jsonb)` → jsonb · 129:171
+- `vaultx_who()` → text · 129:147

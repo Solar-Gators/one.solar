@@ -191,6 +191,11 @@ await test('a part opens a place only when a person who can change that place sa
   assert.deepEqual((await of()).map((x) => [x.part, x.node, x.sub]), [['Battery', p, pack]]);
   await by(lead, 'vault_link_part', null, 'Battery', null, pack);
   assert.deepEqual((await of()).map((x) => [x.node, x.sub]), [[null, pack]]);
+  await refused(by(mem, 'vault_split_part', null, 'Battery', true));
+  await refused(by(other, 'vault_split_part', null, 'Battery', true));
+  await assert.rejects(by(lead, 'vault_split_part', null, 'Seat', true), /Choose what it opens first/);
+  await by(lead, 'vault_split_part', null, 'Battery', true);
+  assert.equal((await of())[0].split, true);
   await by(lead, 'vault_link_part', null, 'Battery', null, null);
   assert.deepEqual(await of(), []);
 });
