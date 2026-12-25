@@ -68,7 +68,7 @@ let waiting = [
   { id: 'fake-guest-2', full_name: '', email: 'j.doe@ufl.edu', created_at: new Date(Date.now() - 3 * 864e5).toISOString(), email_confirmed: false },
 ];
 
-// "You're in" (116): a new person who hasn't picked a subsystem yet.
+// "You're in" (118): a new person who hasn't picked a subsystem yet.
 let firstWeek = {
   ask: true, places: [], chiefs: ['Blake Barros', 'Camila Castellano'],
   subsystems: [['1', 'Battery', 'Electrical'], ['2', 'Telemetry', 'Electrical'], ['3', 'Chassis', 'Mechanical']].map(([id, name, division]) => ({ id, name, division })),
@@ -125,7 +125,7 @@ export function createFakeClient(kind) {
     from: query,
     rpc: async (fn, { p_key, p_value, p_user, p_items } = {}) => {
       if (fn === 'my_today') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? todayFor(role) : null, error: null };
-      if (fn === 'my_first_week') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? firstWeek : null, error: null };   // 116
+      if (fn === 'my_first_week') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? firstWeek : null, error: null };   // 118
       if (fn === 'set_person_org') {
         const name = firstWeek.subsystems.find((s) => s.id === p_items?.[0]?.subsystem_id)?.name;
         firstWeek = { ...firstWeek, ask: false, places: [{ name, leads: ['Zara Zielinski'], space: { key: 'BATT', name, unowned: 23 } }] };

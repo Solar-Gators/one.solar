@@ -1,7 +1,7 @@
-select public.migration_begin(116);
+select public.migration_begin(118);
 
 -- =============================================================================
--- 116: a new member's first week
+-- 118: a new member's first week
 -- =============================================================================
 --
 --   1. subsystem_leads(): who leads a subsystem (its Space's lead, and Subsystem Leads who were given it to lead: person_org.leads, 115).
@@ -77,7 +77,7 @@ exception when others then
 end;
 $$;
 
-/** 044, and 116: they're on the invitation lists from now on. */
+/** 044, and 118: they're on the invitation lists from now on. */
 alter function public.accept_member(uuid) rename to accept_member_044;
 create or replace function public.accept_member(p_user uuid)
 returns void
@@ -89,7 +89,7 @@ begin
 end;
 $$;
 
-/** 115, and 116: the invitation lists follow, and the leads of a subsystem they weren't in before are told. */
+/** 115, and 118: the invitation lists follow, and the leads of a subsystem they weren't in before are told. */
 alter function public.set_person_org(uuid, jsonb) rename to set_person_org_115;
 create or replace function public.set_person_org(p_user uuid, p_items jsonb)
 returns void
@@ -111,7 +111,7 @@ begin
 end;
 $$;
 
-/** 113, and 116: people who joined a subsystem I lead, while both are still true. Run as the person. */
+/** 113, and 118: people who joined a subsystem I lead, while both are still true. Run as the person. */
 alter function public.my_notice_updates() rename to my_notice_updates_113;
 create or replace function public.my_notice_updates()
 returns jsonb language plpgsql stable set search_path = public, pg_temp
@@ -155,4 +155,4 @@ revoke execute on function public.subsystem_leads(uuid), public.my_first_week(),
 grant execute on function public.subsystem_leads(uuid), public.my_first_week(), public.accept_member(uuid), public.set_person_org(uuid, jsonb),
   public.my_notice_updates(), public.my_notice_updates_113() to authenticated;   -- the last two are called by my_updates, as the person
 
-select public.migration_done(116, '116_first_week.sql');
+select public.migration_done(118, '118_first_week.sql');

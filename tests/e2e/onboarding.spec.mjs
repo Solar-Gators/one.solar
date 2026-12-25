@@ -71,7 +71,7 @@ test.describe('onboarding', () => {
   test('the home screen says "You\'re in" once, until dismissed', async () => {
     await open(page, '/?fake=admin', '#welcome:not([hidden])');
     await expect(page.locator('#welcome')).toContainText("You're in, Riley! Which subsystem are you in?");
-    // 116: not sure is fine, and can be changed; picking one shows its lead, its Space and the next event
+    // 118: not sure is fine, and can be changed; picking one shows its lead, its Space and the next event
     await page.getByRole('button', { name: 'Not sure yet' }).click();
     await expect(page.locator('#welcome')).toContainText('message a Chief Engineer: Blake Barros');
     await page.getByRole('button', { name: 'Pick one now' }).click();

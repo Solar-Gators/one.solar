@@ -38,7 +38,7 @@ test('what needs you: what holds others up, then urgent, links into each app; Sh
 
 test('nothing waiting: one quiet line; guests and signed-out visitors get no list', async ({ page }) => {
   await page.goto('/?fake');
-  // 116: someone new has a question to answer first, so not "all caught up" yet
+  // 118: someone new has a question to answer first, so not "all caught up" yet
   await expect(page.locator('#inbox')).toContainText('Start with the question at the top');
   await expect(page.locator('#inbox .inbox-clear')).toHaveCount(0);
   await page.getByRole('button', { name: 'Not sure yet' }).click();

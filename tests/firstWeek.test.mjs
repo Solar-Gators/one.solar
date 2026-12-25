@@ -1,5 +1,5 @@
 /**
- * Migration 116: a new member's first week. Who leads a subsystem, what the "You're in" card gets, events that show as
+ * Migration 118: a new member's first week. Who leads a subsystem, what the "You're in" card gets, events that show as
  * soon as someone is accepted or picks a subsystem, and the lead's "Pedro joined Battery".
  *
  *   node tests/firstWeek.test.mjs

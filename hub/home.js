@@ -528,7 +528,7 @@ function draw() {
     : '';
 }
 
-// ---- "You're in" (U-1, 116): once, for someone newly on the team: which subsystem, then who and what to start with ----
+// ---- "You're in" (U-1, 118): once, for someone newly on the team: which subsystem, then who and what to start with ----
 
 const WELCOME_DAYS = 45; // people who joined longer ago than this were on the team before this card existed
 const welcomeKey = () => `onesolar:welcomed:${me.user?.id}`;
@@ -540,7 +540,7 @@ const newHere = () => !!me.user && !me.guest && !!me.joinedAt && Date.now() - ne
 function notSure() {
   try { return !!localStorage.getItem(notSureKey()); } catch { return false; }
 }
-let firstWeek = null;   // my_first_week(): null when this card isn't due (or the database is older than 116)
+let firstWeek = null;   // my_first_week(): null when this card isn't due (or the database is older than 118)
 async function loadFirstWeek() {
   firstWeek = null;
   if (!newHere()) return;
