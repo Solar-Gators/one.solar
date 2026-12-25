@@ -14,7 +14,7 @@ Triggers: require_member_write
 id uuid pk, name text!, stage text!, position float8!, season text!, kind text!, amount numeric(12,2), owner_id uuid → profiles, contact_name text!, contact_email text!, contact_phone text!, website text!, tags text[]!, description text!, playbook text!, follow_up date, renewed_from uuid → sponsor_cards, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, car text!, priority smallint, category text!, contacted_on date, sponsor_key text!, updated_by uuid, fund_id uuid → finance_funds, received_on date
 
 Read: `(has_permission('sponsors.view'::text) OR has_permission('sponsors.edit'::text))`
-Triggers: require_member_write, touch_updated_at
+Triggers: os_notice_sponsor_lead, require_member_write, touch_updated_at
 
 ### sponsor_watchers
 card_id uuid pk → sponsor_cards, user_id uuid pk → profiles
@@ -51,3 +51,7 @@ Triggers: require_member_write
 - `sponsors_can_view()` → bool · 069:213 · needs `sponsors.view` / `sponsors.edit`
 - `sponsors_link_describe(ids uuid[])` → SETOF os_link_row · 069:217
 - `sponsors_link_search(q text, limit int)` → SETOF os_link_row · 069:229
+
+## Trigger functions (1)
+
+- `os_notice_sponsor_lead` · 111:79

@@ -884,7 +884,17 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_notice_updates": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_positions": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_site_inbox": {
   "args": "",
   "returns": "jsonb",
   "anon": false

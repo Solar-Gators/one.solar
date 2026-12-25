@@ -1,7 +1,7 @@
 /**
  * one.solar Inbox (inbox/, the bell), for every app, with the selected one beside the list, Linear-style. Two tabs (101):
  * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these) and "Updates"
- * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110) and cancelled events, kept after you read them). Opening one goes to its page in its own app.
+ * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), cancelled events, and orders and sponsors (111), kept after you read them). Opening one goes to its page in its own app.
  * What you're told about is chosen in My account.
  */
 import { api } from '../api.js';
@@ -12,7 +12,7 @@ import { setInboxCount, icon } from '../../../shared/frame.js';
 
 const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin' };
 const KIND_ACTION = { join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events',
-  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"' };
+  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong' };
 
 let filter = 'all';
 let picked = 0;
@@ -59,7 +59,7 @@ export async function renderOsInbox(el, { params }) {
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
-              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, and when an event is cancelled.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
+              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when an event is cancelled, when an order is rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
           <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
