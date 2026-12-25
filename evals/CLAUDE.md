@@ -15,6 +15,8 @@ Usage: [docs/solar-evals.md](../docs/solar-evals.md). Database: [evals.md](../do
 - **Settings are copied onto each eval** when it starts. Changing a type doesn't change evals already going until someone
   presses "Apply to evals in progress".
 - **Rubrics and questionnaires have versions.** A finished eval keeps the version it was written with.
+- **Saving a moment after typing:** remember the eval it was typed on (`st = evalState` when typing, never when the timer fires),
+  and go through `saveAll()` before anything closes or reloads the eval. A save that fails keeps the text and says so.
 - **Buttons work through one click handler** (the CLICKS part) and `data-` attributes, not handlers on each button.
 - **Who evaluates whom** comes from the chart (`eval_chart`, positions). `eval_assignments` holds the exceptions for one
   person, which win over the chart. A type uses the chart only if its switch is on.
