@@ -121,6 +121,7 @@ function itemsTable(r, config) {
     )
     .join('');
   const extra = showArrived ? 1 : 0; // the Arrived column
+  const wide = totalText(r) !== fmtMoney(r.total); // "… so far, 3 prices missing" is too long for the Total column
   return `${tick ? arriveBar(r) : ''}<div class="table-wrap flat"><table class="table detail-items stack-mobile" data-fit>
     <thead><tr><th>${tick ? '<input type="checkbox" data-tick-all aria-label="Tick every item">' : '#'}</th><th>${esc(nameField?.label || 'Item')}</th>${cols
       .map((f) => `<th class="${isNum(f) ? 'num' : ''}">${esc(f.label)}</th>`)
@@ -132,7 +133,7 @@ function itemsTable(r, config) {
       ${r.shipping ? `<tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Items</td><td class="num">${fmtMoney(r.subtotal)}</td></tr>
       <tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Shipping${shippingPerRequest(config) ? ' <span class="muted small">(whole order)</span>' : ''}</td>
         <td class="num"><span class="copy-wrap">${fmtMoney(r.shipping)}${showCopy() ? copyButton(r.shipping.toFixed(2), 'shipping') : ''}</span></td></tr>` : ''}
-      <tr><td colspan="${cols.length + 2 + extra}" class="num"><strong>Request total</strong></td><td class="num"><strong>${totalText(r)}</strong></td></tr>
+      <tr><td colspan="${wide ? 2 : cols.length + 2 + extra}" class="num"><strong>Request total</strong></td><td class="num"${wide ? ` colspan="${cols.length + 1 + extra}"` : ''}><strong>${totalText(r)}</strong></td></tr>
     </tfoot>
   </table></div>`;
 }
