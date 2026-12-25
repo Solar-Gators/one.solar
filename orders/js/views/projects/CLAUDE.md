@@ -31,13 +31,15 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; Ctrl+K and shortcuts |
 
 No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (abilities, field types, wording),
-`schedule.js` (forecast), `links.js`, `formula.js`. `api.js` there holds every read and database call (`pm.…`).
+`schedule.js` (forecast), `links.js`, `formula.js`, `checklist.js` (saves ticks and steps one at a time). `api.js` there holds every read and database call (`pm.…`).
 
 ## Traps
 - **After a save** call `invalidate(projectId)`, or the page keeps showing the old set-up.
 - **Permission** is the person's role *in that Space*: `can(b, item.project_id, 'edit')`. `auth.can('projects.…')` is only
   for team-wide things. The database checks again with `pmx_need`.
 - **In-place edits** save one field without a version check; the full edit form sends the version and handles `OS409`.
+- **Never save a whole list from what the page last saw**: quick clicks and other people undo each other. One call per change, as
+  the checklist does.
 - **A status change is a move** through the workflow (`pm_transition` / `runMove`), never a field edit: it may need fields,
   a comment or an approval.
 - **New built-in field?** It needs `BUILTIN_FIELDS` in `core.js`, `fieldInput` and `readFields` in `kit.js`, `inline.js` if it

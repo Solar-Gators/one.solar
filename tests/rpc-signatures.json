@@ -1059,6 +1059,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_add_check": {
+  "args": "p_item uuid, p_step uuid, p_text text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_add_ref": {
   "args": "p_item uuid, p_kind text, p_ref uuid, p_note text",
   "returns": "jsonb",
@@ -1214,6 +1219,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_remove_check": {
+  "args": "p_item uuid, p_step uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_remove_ref": {
   "args": "p_id uuid",
   "returns": "void",
@@ -1356,6 +1366,11 @@
  },
  "pm_test_automation": {
   "args": "p_project uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_tick_check": {
+  "args": "p_item uuid, p_step uuid, p_done boolean",
   "returns": "jsonb",
   "anon": false
  },
