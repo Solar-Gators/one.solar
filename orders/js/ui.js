@@ -159,6 +159,24 @@ export const statusBadge = (status) =>
 export const priorityTag = (priority) =>
   priority ? `<span class="priority tone-${priorityColor(priority)}">${esc(priority)}</span>` : '';
 
+/** How many days until this request is needed: 0 today, negative once it has passed, null without a date. */
+export function daysToNeeded(r) {
+  const day = (iso) => Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`);
+  const n = r.needed_by ? Math.round((day(r.needed_by) - day(todayISO())) / 86400000) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+/** The Treasurer's lists: what's needed within this many days is close. */
+export const NEEDED_SOON_DAYS = 7;
+/** Late already, or needed within a week. */
+export const neededSoon = (r) => daysToNeeded(r) !== null && daysToNeeded(r) <= NEEDED_SOON_DAYS;
+/** "5 days late" (red), "today", "in 3 days"; nothing while it's further off. */
+export function neededWords(r) {
+  if (!neededSoon(r)) return '';
+  const n = daysToNeeded(r);
+  const days = (x) => `${x} day${x === 1 ? '' : 's'}`;
+  return n < 0 ? `<span class="late-tag">${days(-n)} late</span>` : `<span class="needed-near">${n ? `in ${days(n)}` : 'today'}</span>`;
+}
+
 /** Is `needed_by` today or earlier (and still in an open status)? */
 export function isOverdue(r) {
   return r.needed_by && r.needed_by <= todayISO() && ![STATUS.ORDERED, STATUS.RECEIVED, STATUS.REJECTED, STATUS.CANCELLED].includes(r.status);

@@ -525,6 +525,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .needs-list li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .late-tag { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #b42318; background: #fde4e2; }
 .late-text { color: #b42318; }
+.needed-near { display: inline-block; font-size: 12px; font-weight: 600; }
 .batch-order { display: grid; gap: 12px; margin-bottom: 12px; }
 .batch-order summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .batch-order form { display: grid; gap: 12px; margin-top: 12px; }
@@ -1197,11 +1198,17 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 /* Queue › To order & deliveries: shared columns get the same widths so the two tables line up */
 @media (min-width: 641px) {
   :is(#to-order, #in-transit) th[data-col="requested"] { width: 110px; }
-  :is(#to-order, #in-transit) th[data-col="requester"] { width: 160px; }
+  :is(#to-order, #in-transit) th[data-col="needed_by"] { width: 120px; }
+  :is(#to-order, #in-transit) th[data-col="requester"] { width: 130px; }
   :is(#to-order, #in-transit) th[data-col="subsystem"] { width: 120px; }
   :is(#to-order, #in-transit) th[data-col="total"] { width: 100px; }
   :is(#to-order, #in-transit) th[data-col="vendors"] { width: 140px; }
   :is(#to-order, #in-transit) th[data-col="orderNumber"] { width: 110px; }
+  /* room for Needed by: names and headings may take two lines, and an empty note takes less */
+  :is(#to-order, #in-transit) .sort-btn { white-space: normal; text-align: left; }
+  :is(#to-order, #in-transit) td[data-col="requester"] .os-person > span:last-child { white-space: normal; }
+  #to-order .note-cell { min-width: 96px; }
+  :is(#to-order, #in-transit) td[data-col="needed_by"] span { white-space: nowrap; }
   :is(#to-order, #in-transit) th[data-col="title"] { width: 30%; } /* the last column takes what is left */
 }
 
