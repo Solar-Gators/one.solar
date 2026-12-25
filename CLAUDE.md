@@ -1,7 +1,7 @@
 # one.solar: rules for AI coding assistants
 
 Claude Code reads this at the start of every session, and reads the `CLAUDE.md` in a folder when it works there. Other
-assistants (Cursor, Copilot, Codex…) can be pointed at both. For people: README.md → "Handing over one.solar".
+assistants (Cursor, Copilot, Codex…) can be pointed at both. For people: README.md → "New maintainer".
 
 ## What this is
 - A static site (plain ES modules, no build step) on GitHub Pages: https://one.ufsolargators.org/

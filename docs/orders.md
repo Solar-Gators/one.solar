@@ -340,7 +340,7 @@ Also hand over the roles: give the new Chief Engineer and Treasurer their roles 
 ## Questions
 
 **How do I get an account?**
-Go to the site, click **Create an account**, and use your @ufl.edu email. You start as a Member; ask the Chief Engineer or Treasurer if you need a different role.
+Go to the site, click **Create an account**, and use your @ufl.edu email. Click the link in the email you get. You start as a Guest and see almost nothing until a Chief Engineer, an E-board member or an Admin accepts you.
 
 **I submitted something with a mistake.**
 Ask a Chief Engineer to **Request Changes**. The request comes back to you to edit. Submitted requests can't be edited directly, so what gets approved is what was reviewed.
