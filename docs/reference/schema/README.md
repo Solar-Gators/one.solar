@@ -13,7 +13,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [Sponsors](sponsors.md) | 4 | 31 |
 | [Finances](finances.md) | 8 | 34 |
 | [People, roles and settings](people.md) | 13 | 75 |
-| [Orders](orders.md) | 18 | 83 |
+| [Orders](orders.md) | 18 | 87 |
 | [Shared by every app](shared.md) | 12 | 62 |
 
 **How to read a page**

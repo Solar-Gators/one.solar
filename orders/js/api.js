@@ -164,6 +164,14 @@ export const api = {
     return [...seen.values()].sort((a, z) => z.n - a.n).slice(0, 60).map((v) => v.name);
   },
 
+  /**
+   * 112: what's already on the shelf or in another open request, for each item, and the vendor's usual delivery time (js/requestHints.js).
+   * items: [{ name, part, link, vendor }]. Throws when it can't be asked; the callers then just say nothing.
+   */
+  async requestHints(items, vendor, requestId) {
+    return unwrap(await supabase.rpc('request_hints', { p_items: items, p_vendor: vendor || '', p_request: requestId || null }));
+  },
+
   // ---- Settings -------------------------------------------------------------
 
   /** { general: {...}, form: {...} }. Only `general` is readable before sign-in. */

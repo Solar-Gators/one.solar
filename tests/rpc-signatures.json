@@ -1374,6 +1374,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "request_hints": {
+  "args": "p_items jsonb, p_vendor text, p_request uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "request_steps": {
   "args": "p_season text",
   "returns": "jsonb",
