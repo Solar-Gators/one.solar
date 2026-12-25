@@ -1,7 +1,7 @@
-select public.migration_begin(115);
+select public.migration_begin(120);
 
 -- =============================================================================
--- 115: Orders and Inventory agree again after an undone delivery or a lowered quantity
+-- 120: Orders and Inventory agree again after an undone delivery or a lowered quantity
 -- =============================================================================
 --
 --   1. inv_sync_order_line(): undoing a receipt in Inventory puts the order back to Ordered when Inventory was what marked
@@ -188,7 +188,7 @@ begin
     update requests set updated_at = now() where id = p_id;
   end if;
   perform enqueue_notification('items_changed', p_id, array[v_req.created_by]);
-  -- 115: nothing more to come of what Inventory received? Then it has arrived, and with the last one so has the order.
+  -- 120: nothing more to come of what Inventory received? Then it has arrived, and with the last one so has the order.
   if v_open then
     for v_line in select request_item_id as id, max(received_on) as received_on from inventory_receipts
                   where request_id = p_id and request_item_id is not null and reversed_at is null group by 1 order by 2 loop
@@ -200,4 +200,4 @@ begin
 end;
 $$;
 
-select public.migration_done(115, '115_undo_delivery.sql');
+select public.migration_done(120, '120_undo_delivery.sql');

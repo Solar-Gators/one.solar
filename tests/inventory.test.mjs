@@ -475,7 +475,7 @@ await test('undoing a receipt puts Orders back: the line is not arrived again wh
   assert.match((await one(`select note from request_events where request_id = $1 order by id desc limit 1`, [r.id])).note, /undone: Wrong box/);
 });
 
-// 115: an ordered request with these quantities: { id, lines, now() → 'Received | 2026-… | arrived, not arrived' }
+// 120: an ordered request with these quantities: { id, lines, now() → 'Received | 2026-… | arrived, not arrived' }
 async function delivery(title, quantities) {
   const r = await orderedRequest(title, quantities.map((q, i) => ({ item_name: `${title} ${i + 1}`, quantity: String(q), unit_price: '1' })));
   await by(treasurer, 'mark_ordered', r.id, '2026-11-04', `PO ${title}`, '');
@@ -495,7 +495,7 @@ async function delivery(title, quantities) {
 }
 const messages = async (id) => (await all(`select event from notification_outbox where request_id = $1 order by id`, [id])).map((x) => x.event);
 
-await test('undoing the delivery that finished an order puts it back to Ordered; receiving it again finishes it again (115)', async () => {
+await test('undoing the delivery that finished an order puts it back to Ordered; receiving it again finishes it again (120)', async () => {
   await by(admin, 'update_settings', 'notifications', { enabled: true, events: { ordered: { email: true }, received: { email: true } } });
   const d = await delivery('Undo last', [2, 3]);
   await d.receive(d.lines[0], 2);
@@ -513,7 +513,7 @@ await test('undoing the delivery that finished an order puts it back to Ordered;
   assert.equal(await d.now(), 'Received with a date: arrived, arrived');
 });
 
-await test('undoing one part of a delivery: the order waits for that part; an extra one undone changes nothing (115)', async () => {
+await test('undoing one part of a delivery: the order waits for that part; an extra one undone changes nothing (120)', async () => {
   const d = await delivery('Parts', [5]);
   await d.receive(d.lines[0], 3);
   const second = await d.receive(d.lines[0], 2);
@@ -526,7 +526,7 @@ await test('undoing one part of a delivery: the order waits for that part; an ex
   assert.equal(num((await one(`select public.inv_order_received($1) r`, [d.lines[0]])).r), 3);
 });
 
-await test('an order a person marked Received stays Received when a receipt is undone in Inventory (115)', async () => {
+await test('an order a person marked Received stays Received when a receipt is undone in Inventory (120)', async () => {
   const d = await delivery('By hand', [2, 1]);
   const r1 = await d.receive(d.lines[0], 2);
   await by(member, 'mark_received', d.id, null, 'In our office');
@@ -541,7 +541,7 @@ await test('an order a person marked Received stays Received when a receipt is u
   assert.equal(await e.now(), 'Received with a date: arrived');
 });
 
-await test('lowering the quantity to what arrived finishes the order, once nothing else is on its way (115)', async () => {
+await test('lowering the quantity to what arrived finishes the order, once nothing else is on its way (120)', async () => {
   const d = await delivery('Lowered', [3, 4]);
   await d.receive(d.lines[0], 2);
   assert.equal((await d.edit([[0, 2], [1, 4]])).received, undefined);
@@ -552,7 +552,7 @@ await test('lowering the quantity to what arrived finishes the order, once nothi
   assert.equal((await messages(d.id)).filter((m) => m === 'received').length, 1); // the requester is told it's here, once
 });
 
-await test('taking off the item that never came finishes the order too; other edits don\'t (115)', async () => {
+await test('taking off the item that never came finishes the order too; other edits don\'t (120)', async () => {
   const d = await delivery('Taken off', [2, 1]);
   await d.receive(d.lines[0], 2);
   assert.equal((await d.edit([[0, 2, 1.5], [1, 1]], 'New price')).received, undefined);
