@@ -203,7 +203,7 @@ const splitBucket = (v) => {
 };
 
 /**
- * "For which work item?" (115), optional: type its key or title; items that still need this part come first, before
+ * "For which work item?" (122), optional: type its key or title; items that still need this part come first, before
  * anything is typed. onPick(item or null) runs with { id, key, title, still (left out when not known) }.
  */
 const workField = `<div class="field" data-work>
@@ -447,7 +447,7 @@ export async function stockDialog(kind, b, ctx) {
   return result;
 }
 
-/** Use a part from the Workbench item it's linked to (115). work: { id, key, title, still }. Resolves with the result, or null. */
+/** Use a part from the Workbench item it's linked to (122). work: { id, key, title, still }. Resolves with the result, or null. */
 export async function usePartFor(partId, work) {
   const [b, item, stock, lots] = await Promise.all([loadBase({ fresh: true }), inv.item(partId), inv.stock({ itemId: partId }), inv.lots(partId)]);
   if (!item) throw new Error('That part isn\'t in Inventory any more.');

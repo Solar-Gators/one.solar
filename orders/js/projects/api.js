@@ -202,7 +202,7 @@ export const pm = {
   setRefQty: (id, qty) => call('pm_set_ref_qty', { p_ref: id, p_qty: qty }),
   /** 061: { [inventory item id]: { total, items: [{ qty, key, title, project, start, due }] } } reserved by open project items. */
   inventoryReserved: (ids) => (ids.length ? call('inventory_reserved', { p_items: ids }) : Promise.resolve({})),
-  /** 115: { [inventory item id]: how many were used for this item }. */
+  /** 122: { [inventory item id]: how many were used for this item }. */
   partsUsed: (itemId) => call('pm_parts_used', { p_item: itemId }),
   /** 050: put back what was just used here (the same undo as in Inventory). */
   undoPartUse: (opId, target) => call('inventory_reverse', { p_op: opId, p_target: target, p_reason: 'Undo (from the work item)' }),

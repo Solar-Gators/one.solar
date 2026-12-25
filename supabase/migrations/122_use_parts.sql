@@ -1,7 +1,7 @@
-select public.migration_begin(115);
+select public.migration_begin(122);
 
 -- =============================================================================
--- 115: parts taken out of Inventory for a Workbench item stop counting as reserved
+-- 122: parts taken out of Inventory for a Workbench item stop counting as reserved
 -- =============================================================================
 --
 --   1. inventory_work_uses: which Workbench item stock was taken out for. Its own table, so that the stock history everyone
@@ -82,7 +82,7 @@ $$;
 
 /**
  * 050's: take stock out for a subsystem / division / General shop: p { item_id, location_id, lot_id, qty, unit, use_for,
- * division_id, subsystem_id, project, note }, and 115's work_item_id: the Workbench item it's for. With one, use_for can be
+ * division_id, subsystem_id, project, note }, and 122's work_item_id: the Workbench item it's for. With one, use_for can be
  * left out (the item's own subsystem is used), and the part is linked to the item if it wasn't. "still" is what the page
  * showed as still needed (null: it didn't say): when that's no longer right, OS409, with the number now as the detail.
  */
@@ -198,4 +198,4 @@ revoke execute on function public.pmx_part_used(uuid, uuid), public.pmx_part_use
 revoke execute on function public.pm_parts_used(uuid), public.inventory_reserved(uuid[]), public.inventory_consume(uuid, jsonb) from public, anon;
 grant execute on function public.pm_parts_used(uuid), public.inventory_reserved(uuid[]), public.inventory_consume(uuid, jsonb) to authenticated;
 
-select public.migration_done(115, '115_use_parts.sql');
+select public.migration_done(122, '122_use_parts.sql');

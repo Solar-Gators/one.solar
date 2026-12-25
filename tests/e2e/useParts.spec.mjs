@@ -1,5 +1,5 @@
 /**
- * Parts used for a Workbench item (115), clicked through: "Use" on the item (what's still needed is filled in, a double
+ * Parts used for a Workbench item (122), clicked through: "Use" on the item (what's still needed is filled in, a double
  * tap takes it once, Undo), and "For which work item?" when taking stock out in Inventory.
  *
  * The accounts exist only in this browser's fake database.

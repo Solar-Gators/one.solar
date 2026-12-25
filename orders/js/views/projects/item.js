@@ -57,7 +57,7 @@ export async function renderItem(el, { config, params, rerender }) {
     linkTypes().catch(() => []),
     pm.inventoryByIds(invIds).catch(() => []),
     load(pm.inventoryReserved(invIds), {}, 'what other items reserved, so parts may look more available than they are'),   // 061
-    invIds.length ? load(pm.partsUsed(item.id), {}, 'which parts were used for this, so more may look needed than is') : {},   // 115
+    invIds.length ? load(pm.partsUsed(item.id), {}, 'which parts were used for this, so more may look needed than is') : {},   // 122
     load(linkedProjectItems('item', item.id), [], 'items that link here'),   // 069: items that marked this one as related
   ]);
   const fromLive = relatedFrom.length ? (await describeLinks(relatedFrom.map((o) => ({ kind: 'item', ref_id: o.id })))).get('item') || new Map() : new Map();
@@ -66,7 +66,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const otherDocs = x.links.filter((l) => !isSpDoc(x.resources.find((q) => q.id === l.resource_id)));
   const kindLabel = (kind) => esc(linkKinds.find((k) => k.key === kind)?.label || kind);
   const mayUseParts = !item.archived_at && (auth.can('inventory.use') || auth.can('inventory.manage'));
-  /** What this item still needs of a part: what it said it needs, less what was used for it (115); null when it didn't say. */
+  /** What this item still needs of a part: what it said it needs, less what was used for it (122); null when it didn't say. */
   const partNeeds = (r) => {
     const need = r.qty === null || r.qty === undefined ? null : Number(r.qty);
     const used = Number(partsUsed[r.ref_id]) || 0;

@@ -1,5 +1,5 @@
 /**
- * Parts used for a Workbench item (migration 115): taking stock out for an item lowers what it still needs, Undo and
+ * Parts used for a Workbench item (migration 122): taking stock out for an item lowers what it still needs, Undo and
  * "put back" restore it, and the permissions stay those of taking stock. Run as real users against PGlite.
  *
  *   node tests/useParts.test.mjs
@@ -84,7 +84,7 @@ const used = async (id = strip, uid = member) => Number((await by(uid, 'pm_parts
 const inStock = async (id = strip) => Number((await one(`select sum(qty) q from inventory_stock where item_id = $1`, [id])).q);
 const history = async () => (await db.query(`select summary from pm_events where item_id = $1 order by id`, [task.id])).rows.map((r) => r.summary);
 
-console.log('Parts used for work items (115)');
+console.log('Parts used for work items (122)');
 
 let first;
 await test('using some lowers what is reserved; using the rest ends the reservation', async () => {
