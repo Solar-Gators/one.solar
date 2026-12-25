@@ -127,7 +127,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `mark_received(id uuid, received_date date, notes text)` → void · 033:84 · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
 - `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
 - `rename_category(from text, to text, drop_budget bool)` → int · 097:141 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
-- `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 111:83
+- `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 112:83
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
 - `restore_request(id uuid)` → text · 025:281 · needs `request.order`
 - `review_request(id uuid, decision text, comment text)` → void · 013:526 · needs `workflow.edit` / `request.review` · review_request: same as 010, except going over a blocking budget needs a note instead of being refused.
@@ -170,9 +170,9 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `plan_approvers(plan jsonb)` → uuid[] · 010:124
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
-- `request_link_key(link text)` → text · 111:46
-- `request_name_key(name text)` → text · 111:34
-- `request_part_key(part text, vendor text)` → text · 111:20
+- `request_link_key(link text)` → text · 112:46
+- `request_name_key(name text)` → text · 112:34
+- `request_part_key(part text, vendor text)` → text · 112:20
 - `request_snapshot(id uuid)` → jsonb · 013:41 · The request and its items as one value, for comparing versions.
 - `request_subsystem(name text, person uuid)` → uuid · 099:589
 - `request_total(request_id uuid)` → numeric · 010:57

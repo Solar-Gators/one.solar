@@ -538,6 +538,20 @@ export const api = {
   async importSponsorCards(cards, source) {
     return unwrap(await supabase.rpc('import_sponsor_cards', { p_cards: cards, p_source: source }));
   },
+  // ---- What we promised sponsors (migration 111) ----
+  /** One sponsor's promises, or everyone's (no id): soonest first, no date last. */
+  async listSponsorPromises(cardId = null) {
+    const q = supabase.from('sponsor_promises').select('*');
+    return unwrap(await (cardId ? q.eq('card_id', cardId) : q).order('due_on').order('created_at'));
+  },
+  /** Add (id null, to cardId) or change one; `fields`: any of what, due_on, owner_id ('' = none), done. */
+  async saveSponsorPromise(id, cardId, fields) {
+    return unwrap(await supabase.rpc('save_sponsor_promise', { p_id: id, p_card: cardId, p_fields: fields }));
+  },
+  /** Take it off the list, or (on = false) put it back as it was. */
+  async removeSponsorPromise(id, on = true) {
+    unwrap(await supabase.rpc('remove_sponsor_promise', { p_id: id, p_on: on }));
+  },
   // ---- Sponsor outreach (migration 027) ----
   /** Copy past sponsors' cards onto a season's board for a car. Returns how many were added. */
   async askSponsorsAgain(ids, season, car) {
