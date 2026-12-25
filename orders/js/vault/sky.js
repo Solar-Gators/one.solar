@@ -58,7 +58,8 @@ export function lookOf(sky, date = new Date(), weather = null) {
   return {
     top, low, sun, rain, cloud, day,
     light: ease(-3, 15, sun.up) * (1 - cloud), around: mix(0.42, 1, day) * (1 - 0.25 * cloud), warm,
-    lamps: sun.up < 4 || rain, dark: 1 - day * (rain ? 0.65 : 1),
+    lamps: sun.up < 4 || rain, flood: 1 - ease(-3, 4, sun.up),   // the track's floodlights
+    dark: 1 - day * (rain ? 0.65 : 1),
     glow: clamp(Math.sin(Math.max(0, sun.up) * RAD) / Math.sin(55 * RAD)) * (1 - 0.85 * cloud),   // what the panels get
   };
 }

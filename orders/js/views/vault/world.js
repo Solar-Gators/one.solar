@@ -39,7 +39,7 @@ const SKY = `
   }`;
 
 const GROUND = `
-  varying vec3 w; uniform vec3 low, tint, eye; uniform float wet, time, day, mirrored; uniform vec2 res; uniform sampler2D mirror;
+  varying vec3 w; uniform vec3 low, tint, eye; uniform float wet, time, day, mirrored, flood; uniform vec2 masts[6]; uniform vec2 res; uniform sampler2D mirror;
   ${NOISE}
   float band(float x, float a, float b) { float e = fwidth(x) + 1e-4; return smoothstep(a - e, a + e, x) * (1. - smoothstep(b - e, b + e, x)); }
   void main() {
@@ -55,13 +55,16 @@ const GROUND = `
     vec3 grass = mix(vec3(.24, .37, .15), vec3(.35, .47, .21), fbm(p * .7)) * (.86 + .28 * noise(p * vec2(17., 23.)) * fine + .07 * step(.5, fract(z * .16)));
     float onRoad = 1. - smoothstep(4.42, 4.44 + fwidth(a), a), onCurb = band(a, 4.43, 5.15);
     vec3 c = mix(mix(grass, curb, onCurb), road, onRoad);
-    c *= tint;
+    float lit = 0.;
+    for (int i = 0; i < 6; i++) { vec2 q = p - masts[i] * vec2(.92, .2); lit += exp(-dot(q, q) / 95.); }
+    vec3 amb = tint + vec3(.62, .64, .66) * min(lit, 1.15) * flood;
+    c *= amb;
     float hard = max(onRoad, onCurb * .6), pools = smoothstep(.40, .62, fbm(p * .42 + 3.));
     if (wet > .0) {
       vec3 look = normalize(eye - w); float graze = pow(1. - max(look.y, 0.), 3.);
       c *= 1. - wet * hard * .42;
       float drop = (noise(p * 7. + vec2(time * 3., -time * 2.3)) - .5) + (noise(p * 19. - time * 4.) - .5) * .6;
-      c = mix(c, mix(low, vec3(.55, .6, .65) * tint, .3), wet * hard * (.10 + .50 * graze) * (.45 + .55 * pools));
+      c = mix(c, mix(low, vec3(.55, .6, .65) * amb, .3), wet * hard * (.10 + .50 * graze) * (.45 + .55 * pools));
       if (mirrored > .5) {
         vec2 uv = gl_FragCoord.xy / res; vec4 m = vec4(0.);
         for (int i = 0; i < 9; i++) { float k = float(i) - 4.; m += texture2D(mirror, uv + vec2(drop * .010 + sin(k * 2.4) * .0022, k * .0042 * (1.25 - pools) + drop * .012)); }
@@ -70,6 +73,9 @@ const GROUND = `
     }
     gl_FragColor = vec4(mix(c, mix(vec3(.17, .25, .15) * tint, low, .40), smoothstep(16., 74., far)), 1.);
   }`;
+
+/** Where the floodlights stand, beside the track. */
+const MASTS = [[-31, -17], [-14.5, -18], [0.5, -18], [22, -17], [-18, 16], [20, 16]], TALL = 6.6;
 
 /** A Florida cabbage palm, drawn once and used for all of them. */
 function palm(T) {
@@ -107,7 +113,7 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
   const ground = new T.Mesh(keep(new T.CircleGeometry(size * 13.5, 96)), keep(new T.ShaderMaterial({
     toneMapped: false, fragmentShader: GROUND,
     vertexShader: 'varying vec3 w; void main() { vec4 q = modelMatrix * vec4(position, 1.); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
-    uniforms: { ...shared, eye: { value: camera.position }, wet: { value: 0 }, res: { value: new T.Vector2(1, 1) }, mirror: { value: mirror?.texture || null }, mirrored: { value: 0 } },
+    uniforms: { ...shared, eye: { value: camera.position }, wet: { value: 0 }, res: { value: new T.Vector2(1, 1) }, flood: { value: 0 }, masts: { value: MASTS.map(([x, z]) => new T.Vector2(x, z)) }, mirror: { value: mirror?.texture || null }, mirrored: { value: 0 } },
   })));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = floor;
@@ -141,6 +147,28 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
     s.renderOrder = -6;
     palms.push(m);
     world.add(s);
+  }
+
+  // Floodlights: a mast, a bank of four lamps turned to the track, and their glare at night.
+  const pole = keep(new T.CylinderGeometry(0.07, 0.13, TALL, 8)), bank = keep(new T.BoxGeometry(1.7, 0.5, 0.16)), lens = keep(new T.CircleGeometry(0.17, 16));
+  const steel = keep(new T.MeshStandardMaterial({ color: 0x59636d, roughness: 0.6, metalness: 0.4 })), bulbs = keep(new T.MeshBasicMaterial({ color: 0x9aa3ab, toneMapped: false })), glares = [];
+  const glareMat = keep(new T.SpriteMaterial({ map: spot, color: 0xeaf2ff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  for (const [x, z] of MASTS) {
+    const g = new T.Group(), post = new T.Mesh(pole, steel), head = new T.Group();
+    post.position.y = TALL / 2;
+    head.position.y = TALL;
+    head.add(new T.Mesh(bank, steel));
+    for (let i = 0; i < 4; i++) { const m = new T.Mesh(lens, bulbs); m.position.set(-0.6 + i * 0.4, 0, 0.09); head.add(m); }
+    const glare = new T.Sprite(glareMat);
+    glare.scale.set(4.6, 3, 1);
+    glare.position.z = 0.3;
+    head.add(glare);
+    glares.push(glare);
+    g.add(post, head);
+    g.position.set(x, floor, z);
+    world.add(g);
+    g.updateMatrixWorld(true);
+    head.lookAt(x * 0.75, floor, 0);
   }
 
   // Lamps: a glow on each, and its light on the road.
@@ -182,14 +210,19 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
     renderer.shadowMap.needsUpdate = true;
     for (const [m, [c, k]] of was) { m.emissive.copy(c); m.emissiveIntensity = k; }
     for (const b of [...halos, ...beams]) b.visible = !!l?.lamps;
-    scene.environmentIntensity = l ? l.around : 1;
-    sun.castShadow = !!l && l.light > 0.04;
+    scene.environmentIntensity = l ? l.around + 0.3 * l.flood : 1;
+    sun.castShadow = !!l && (l.light > 0.04 || l.flood > 0.5);
     sun.color.set(0xffffff);
     sun.position.set(4, 8, 5);
     if (!l) { sun.intensity = 1.4; return draw(); }
     const rad = Math.PI / 180, at = (u) => { const r = l.sun.round * rad; return new T.Vector3(Math.sin(r) * Math.cos(u), Math.sin(u), -Math.cos(r) * Math.cos(u)); };
     sun.intensity = l.sun.up < 0 && l.light < 0.05 ? 0.3 * l.dark : 2 * l.light;
     if (l.light > 0.02) { sun.position.copy(at(Math.max(l.sun.up, 5) * rad).multiplyScalar(size * 2)); sun.color.lerp(new T.Color(0xff9a4d), l.warm); } else sun.color.set(0x9db8ff);
+    if (l.flood > 0.5 && l.light < 0.05) { sun.intensity = 1.5 * l.flood; sun.color.set(0xf1f5ff); sun.position.set(13, TALL + 4, 13); }   // the nearest floodlight lights the car
+    ground.material.uniforms.flood.value = l.flood;
+    bulbs.color.set(l.flood > 0.3 ? 0xffffff : 0x9aa3ab);
+    glareMat.opacity = 0.75 * l.flood;
+    for (const b of glares) b.visible = l.flood > 0.05;
     const u = sky.material.uniforms, rgb = (c) => [c[0] / 255, c[1] / 255, c[2] / 255];
     shared.top.value.set(...rgb(l.top)); shared.low.value.set(...rgb(l.low));
     shared.tint.value.set(0.13, 0.16, 0.25).lerp(new T.Vector3(1, 1, 1), l.day).multiplyScalar(1 - 0.22 * l.cloud).multiply(new T.Vector3(1, 1, 1).lerp(new T.Vector3(1.05, 0.78, 0.66), l.warm));
@@ -197,7 +230,7 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
     u.sunDir.value.copy(at(l.sun.up * rad)); u.cloud.value = l.cloud; u.warm.value = l.warm; u.light.value = l.light;
     ground.material.uniforms.wet.value = l.rain ? 1 : 0;
     catcher.visible = sun.castShadow;
-    catcher.material.opacity = 0.5 * l.light;
+    catcher.material.opacity = Math.max(0.5 * l.light, 0.45 * l.flood);
     under.material.opacity = 0.35 + 0.25 * l.day;
     const t = shared.tint.value;
     for (const m of palms) m.color.setRGB(t.x, t.y, t.z, T.SRGBColorSpace);
