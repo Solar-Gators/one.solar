@@ -14,6 +14,7 @@ import { carsOf } from './sponsors.js';
 import { leftOver } from './finances.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { adminHeader } from './admin.js';
+import { notesHref } from './roleNotes.js';
 
 const STEPS = ['Who is coming back?', "Last season's orders", "This year's leads", 'Work not finished', 'Start the season', 'Money', 'Outside one.solar'];
 export const ANSWERS = [['back', 'Coming back'], ['graduating', 'Graduating'], ['leaving', 'Leaving']];
@@ -149,10 +150,12 @@ export async function renderNewSeason(el, ctx) {
     const gets = { ...(choices.leavers || {}) };
     const count = (a) => people.filter((p) => (p.answer || '') === a).length;
     const holds = (p) => positions.filter((x) => x.from === p.id).map((x) => x.label);
+    // An Admin can stand behind what somebody else filled in, without changing it and back.
+    const mayConfirm = (p) => auth.hasRole('admin') && p.answer_by;
     const draw = () => {
       box.innerHTML = `<p class="muted">In May everyone gets one question in their Inbox: coming back, graduating, or leaving? You only check the answers.</p>
         <div class="ns-nums">${[...ANSWERS, ['', "Haven't answered"]].map(([k, label]) => `<span><strong>${count(k)}</strong> ${esc(label.toLowerCase())}</span>`).join('')}</div>
-        ${leavers.map((p) => row(esc(p.name), `${esc(ANSWERS.find(([k]) => k === p.answer)[1])}${p.answer_by ? ` (${esc(said(p))})` : ''}. ${esc([...holds(p), p.items ? many(p.items, 'open item') : 'no open items'].join(', '))}`,
+        ${leavers.map((p) => row(esc(p.name), `${esc(ANSWERS.find(([k]) => k === p.answer)[1])}${p.answer_by ? ` (${esc(said(p))})` : ''}. ${esc([...holds(p), p.items ? many(p.items, 'open item') : 'no open items'].join(', '))}${p.leave_problem ? `<br><span data-waits>Won't happen yet: ${esc(p.leave_problem)}</span>${mayConfirm(p) ? ` <button type="button" class="btn btn-sm" data-confirm="${p.id}">Confirm: ${esc(p.answer)}</button>` : ''}` : ''}`,
           p.items ? personButton(`data-gets="${p.id}"`, gets[p.id] === 'none' ? '' : gets[p.id], gets[p.id] === 'none' ? 'Leave it without an owner' : `Who takes ${first(p.id)}'s work?`, `Who takes ${p.name}'s work`)
             : '<span class="muted small">Nothing to hand over</span>')).join('') || '<p>Nobody has said they\'re leaving yet.</p>'}
         <details class="ns-more"><summary>Fill in someone's answer</summary><p class="muted small">For people who told you in person. They can still change it themselves until the season starts. ${people.some((p) => p.answer_locked) ? "What someone answered themselves, or an Admin's answer, only they or an Admin can change." : ''}</p>
@@ -174,25 +177,40 @@ export async function renderNewSeason(el, ctx) {
       draw();
       $(`[data-gets="${id}"]`)?.focus();
     });
+    const answer = async (id, value) => {
+      await api.answerSeason(value, id);
+      const p = who.get(id);
+      p.answer = value || null;
+      p.answer_by = p.id === auth.user?.id ? null : auth.displayName;
+      p.leave_problem = '';
+      const open = $('.ns-more').open;
+      leavers.splice(0, leavers.length, ...people.filter(leaving));
+      staying.splice(0, staying.length, ...people.filter((p) => !leaving(p)));
+      draw();
+      $('.ns-more').open = open;
+    };
     box.addEventListener('change', async (e) => {
       const s = e.target.closest('[data-answer]');
       if (!s) return;
       errors.innerHTML = '';
       try {
-        await api.answerSeason(s.value, s.dataset.answer);
-        const p = who.get(s.dataset.answer);
-        p.answer = s.value || null;
-        p.answer_by = p.id === auth.user?.id ? null : auth.displayName;
-        p.leave_problem = '';
-        const open = $('.ns-more').open;
-        leavers.splice(0, leavers.length, ...people.filter(leaving));
-        staying.splice(0, staying.length, ...people.filter((p) => !leaving(p)));
-        draw();
-        $('.ns-more').open = open;
+        await answer(s.dataset.answer, s.value);
         $(`[data-answer="${s.dataset.answer}"]`)?.focus();
       } catch (err) {
         errors.innerHTML = errorBox(err);
         s.value = who.get(s.dataset.answer).answer || '';
+      }
+    });
+    box.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-confirm]');
+      if (!btn) return;
+      btn.disabled = true;
+      errors.innerHTML = '';
+      try {
+        await answer(btn.dataset.confirm, who.get(btn.dataset.confirm).answer);
+      } catch (err) {
+        errors.innerHTML = errorBox(err);
+        btn.disabled = false;
       }
     });
   }
@@ -227,6 +245,12 @@ export async function renderNewSeason(el, ctx) {
 
   // ---- 3. This year's leads -----------------------------------------------------------------------------------
   if (at === 3) {
+    // 116: your own role's notes, and for an Admin every role's (also of roles nobody has now)
+    const kept = Number(config.schemaVersion) >= 116 && auth.user.roles?.includes('admin') ? (await api.myRoleNotes().catch(() => ({ all: [] }))).all : [];
+    const notesLink = (x, text) => `<a href="${esc(appUrl('account/'))}${notesHref(x.role, x.sub)}">${esc(text)}</a>`;
+    const notesOf = (x) => (Number(config.schemaVersion) >= 116 && x.from === auth.user.id ? ` · ${notesLink(x, x.to && x.to !== x.from ? `Leave notes for ${who.get(x.to)?.name || x.toName || 'them'}` : 'Notes for this role')}`
+      : kept.some((k) => k.role === x.role && k.sub === x.sub) ? ` · ${notesLink(x, 'Read the notes')}` : '');
+    const others = kept.filter((k) => !positions.some((x) => x.role === k.role && x.sub === k.sub));
     const blocked = [...new Set(positions.filter((x) => x.problem).map((x) => x.label))];
     const draw = () => {
       const empty = positions.some((x) => x.role === 'treasurer' && x.to) ? '' : noTreasurer || 'Nobody is Treasurer yet.';
@@ -234,11 +258,12 @@ export async function renderNewSeason(el, ctx) {
         ${positions.map((x, i) => {
           const p = who.get(x.from);
           const from = x.extra && !x.to ? 'Taken out when you save' : x.check ? `${x.byName ? `Picked by ${esc(x.byName)}` : 'Not known who picked this'}. ${x.problem ? 'An Admin has to check it' : 'Check it before you save'}` : '';   // 115
-          return row(esc(x.label), from || (p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now'),
+          return row(esc(x.label), (from || (p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now')) + notesOf(x),
             personButton(`data-lead="${i}"${x.problem ? ` disabled title="${esc(x.problem)}"` : ''}`, x.to, x.toName || (x.problem ? 'An Admin picks this' : 'Pick someone'), x.label));
         }).join('')}
         ${empty ? `<div class="alert alert-warning">${esc(empty)}</div>` : ''}
         ${blocked.length ? `<p class="muted small">Only an Admin can pick who gets ${esc(blocked.join(', '))}, or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox).</p>` : ''}
+        ${others.length ? `<p class="muted small">Notes for roles that aren't listed here: ${others.map((k) => notesLink(k, k.label)).join(', ')}.</p>` : ''}
         ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
       act('#ns-save', () => {
         const unsure = positions.filter((x) => x.check && x.to && !x.problem);   // 115: saving makes them yours, so that's asked
@@ -320,6 +345,7 @@ export async function renderNewSeason(el, ctx) {
     const gone = chosen('approved', 'cancel') + chosen('drafts', 'delete');
     const changes = (choices.leads || []).filter((l) => l.to && l.to !== l.from);   // as saved, so nothing is left out
     const roles = changes.length;
+    const waits = leavers.filter((p) => p.leave_problem).length;   // 117: named below, with why
     const prefix = `${config.requestIdPrefix || 'SG'}${season.slice(2, 4)}`;
     const budgets = Object.keys(config.workflow?.budgets?.amounts || {}).length;
     const warn = [
@@ -330,7 +356,7 @@ export async function renderNewSeason(el, ctx) {
     box.innerHTML = `<p class="muted">Nothing changes until you press the button.</p>
       ${row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
       ${row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}
-      ${row('People', 'From steps 1 and 3', `${leavers.length} leave, ${roles} get${roles === 1 ? 's' : ''} a new role`)}
+      ${row('People', 'From steps 1 and 3', `${leavers.length - waits} leave${waits ? ` (${waits} more ${waits === 1 ? 'waits' : 'wait'})` : ''}, ${roles} get${roles === 1 ? 's' : ''} a new role`)}
       ${leavers.length ? `<details class="ns-more" open id="ns-leave"><summary>Who leaves</summary>${leavers.map((p) => row(esc(p.name), p.leave_problem ? `Won't happen yet: ${esc(p.leave_problem)}` : esc(said(p)), p.answer === 'graduating' ? 'Graduating: becomes alumni' : 'Leaving: deactivated')).join('')}</details>` : ''}
       ${changes.length ? `<details class="ns-more" open><summary>Who gets a role</summary>${changes.map((l) => row(esc(roleName(plan, l)), l.problem ? `Won't happen yet: ${esc(l.problem)}` : isTheirs(plan.handed || [], l) ? `Handed over by ${esc(who.get(l.from)?.name || 'whoever has it')}` : l.by_name ? `Picked by ${esc(l.by_name)}` : '', esc(l.to_name || who.get(l.to)?.name || 'Someone'))).join('')}</details>` : ''}
       ${row('Orders', 'Your choices in step 2', `${moved} move, ${gone} cancelled or deleted, ${plan.requests.length - moved - gone} stay`)}
@@ -465,7 +491,7 @@ function stillToDo({ choices, people, roles, places, subsystems, handed = [] }) 
       const role = roles.find((r) => r.key === l.role);
       return { text: `${who.get(l.to).name} becomes ${l.sub ? roleName({ roles, subsystems }, l) : role?.label || l.role}`, problem: l.problem ?? (isTheirs(handed, l) ? '' : role?.problem || '') };
     }),
-    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}${p.answer_by ? ` (${p.answer_by} filled this in)` : ''}`,
+    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}${p.answer_by ? ` (${p.answer_by} filled this in)` : ''}${p.leave_problem ? `: ${p.leave_problem.replace(/\.$/, '')}` : ''}`,
       problem: manage || p.leave_problem || roles.find((r) => r.problem && p.roles.includes(r.key))?.problem || '' })),
   ];
 }

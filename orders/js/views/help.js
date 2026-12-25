@@ -13,6 +13,7 @@ export const hasHelp = (config) => String(config.appearance?.helpText || '').tri
 /** What each built-in role does first. {path} becomes a one.solar link. */
 export const FIRST_WEEK = {
   member: ['Member', [
+    'Pick your subsystem in <a href="{account/}">My account</a> if you haven’t: until then you can look at Workbench but not change it. Its lead tells you what needs doing.',
     'Ask for parts with a <a href="{orders/#/new}">New request</a>: one vendor per request, a link and price for every item.',
     'Keep an eye on <a href="{orders/#/requests}">Requests</a>: you get a message when yours is approved, ordered or sent back.',
     'See what is assigned to you in <a href="{projects/}">Workbench → My work</a>, and keep the status of your items up to date.',
@@ -24,6 +25,23 @@ export const FIRST_WEEK = {
     'Approve or send back requests in the <a href="{orders/#/approvals}">Queue</a>. Requests whose maker also approved them are marked “Self-approved”.',
     'Accept new people waiting on the <a href="{}">one.solar home screen</a> (once they have confirmed their email).',
     'Start evaluations for your members in <a href="{evals/}">Solar Evals</a>.',
+  ]],
+  subsystem_lead: ['Subsystem Lead', [
+    'Open your subsystem’s Space in <a href="{projects/#/projects/all}">Workbench</a>. Look at what is overdue and what has no owner, and fix the dates that are wrong.',
+    'Give new people a first item. Your <a href="{inbox/#/inbox/updates}">Inbox</a> says when someone joins your subsystem.',
+    'Post an update in your Space (On track, At risk or Off track) so the Chief Engineers don’t have to ask.',
+    'Link each parts request to the item that needs it. The item then shows whether the part has arrived.',
+    'Leaving the role? Use Hand over a role in <a href="{account/}">My account</a>.',
+  ]],
+  integration_pm: ['Integration Project Manager', [
+    'Open the <a href="{projects/#/projects/timeline}">Timeline</a> of every Space, and look for work that waits on another subsystem.',
+    'Agree on dates with the subsystem leads, and add a dependency where one item has to wait for another.',
+    'Go through what is late or blocked each week in <a href="{projects/#/projects/dashboards}">Dashboards</a>.',
+  ]],
+  inventory_manager: ['Inventory manager', [
+    'See what is running low in <a href="{inventory/}">Inventory</a>, and ask for more with a <a href="{orders/#/new}">New request</a>.',
+    'Receive parts as they arrive and give each one a place, so people can find it.',
+    'Count one shelf or cabinet a week and correct the numbers.',
   ]],
   treasurer: ['Treasurer', [
     'Order approved requests from the <a href="{orders/#/treasurer}">Queue</a>, and mark each one ordered with its ticket number.',

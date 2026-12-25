@@ -68,6 +68,13 @@ let waiting = [
   { id: 'fake-guest-2', full_name: '', email: 'j.doe@ufl.edu', created_at: new Date(Date.now() - 3 * 864e5).toISOString(), email_confirmed: false },
 ];
 
+// "You're in" (118): a new person who hasn't picked a subsystem yet.
+let firstWeek = {
+  ask: true, places: [], chiefs: ['Blake Barros', 'Camila Castellano'],
+  subsystems: [['1', 'Battery', 'Electrical'], ['2', 'Telemetry', 'Electrical'], ['3', 'Chassis', 'Mechanical']].map(([id, name, division]) => ({ id, name, division })),
+  next: { title: 'General body meeting', starts_at: new Date(Date.now() + 864e5).toISOString(), location: 'NEB 100', href: 'events/#/events/e/1', going: null },
+};
+
 export function createFakeClient(kind) {
   let role = kind && PERMS[kind] ? kind : kind === 'alum' ? 'alumni' : 'member';
   let signedIn = kind !== 'out';
@@ -116,8 +123,14 @@ export function createFakeClient(kind) {
   };
   return {
     from: query,
-    rpc: async (fn, { p_key, p_value, p_user } = {}) => {
+    rpc: async (fn, { p_key, p_value, p_user, p_items } = {}) => {
       if (fn === 'my_today') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? todayFor(role) : null, error: null };
+      if (fn === 'my_first_week') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? firstWeek : null, error: null };   // 118
+      if (fn === 'set_person_org') {
+        const name = firstWeek.subsystems.find((s) => s.id === p_items?.[0]?.subsystem_id)?.name;
+        firstWeek = { ...firstWeek, ask: false, places: [{ name, leads: ['Zara Zielinski'], space: { key: 'BATT', name, unowned: 23 } }] };
+        return { data: null, error: null };
+      }
       if (fn === 'season_welcome') return { data: signedIn && new URLSearchParams(location.search).has('newseason') ? { season: '2026-2027', places: [{ name: 'Battery', leads: ['Zara Zielinski'] }], open: 3 } : null, error: null };   // 107
       if (fn === 'my_inbox') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? inboxFor(role) : [], error: null };
       if (['waiting_guests', 'waiting_people', 'accept_member', 'decline_guest'].includes(fn)) {

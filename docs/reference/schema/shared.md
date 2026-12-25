@@ -36,7 +36,7 @@ id bigint pk, user_id uuid! → profiles, comment_id uuid! → os_comments, kind
 Read: `(user_id = auth.uid())`
 
 ### os_notices
-id bigint pk, user_id uuid! → profiles, kind text!, ref_id uuid!, actor_name text!, created_at timestamptz!, read_at timestamptz, title text!, body text!, change_id bigint → season_changes
+id bigint pk, user_id uuid! → profiles, kind text!, ref_id uuid!, actor_name text!, created_at timestamptz!, read_at timestamptz, title text!, body text!, change_id bigint → season_changes, role text, sub uuid
 
 Read: `(user_id = auth.uid())`
 
@@ -65,16 +65,18 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (32)
+## Functions the website calls (34)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
+- `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 113:336 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 113:105
+- `my_inbox_075()` → jsonb · 117:214 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
+- `my_notice_updates()` → jsonb · 118:116
+- `my_notice_updates_113()` → jsonb · 113:105
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
-- `my_updates()` → jsonb · 113:164
+- `my_updates()` → jsonb · 116:302
 - `my_updates_read(ids text[])` → void · 113:254
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_day(at timestamptz)` → date · 114:20

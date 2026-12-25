@@ -478,11 +478,17 @@ const waitingCard = (title, text) => `<section class="card action-card"><h2>${ti
 function approvalNote(r, names) {
   const s = approvalState(r);
   const rule = s.rule ? ` <span class="muted">(rule "${esc(s.rule)}")</span>` : '';
-  if (s.type !== 'people') return `<p class="small">Any Chief Engineer can approve${rule}.</p>`;
+  const gone = s.left.map((id) => esc(names[id] || 'Someone')).join(' and ');
+  const left = gone ? `<p class="muted small" data-left>${gone} ${s.left.length > 1 ? 'are' : 'is'} no longer on the team${s.type === 'people' ? ', so this doesn\'t wait for them' : ''}.</p>` : '';
+  if (s.type !== 'people') {
+    // Few enough to name them: a small team sees exactly who to ask, also when it's one Admin.
+    const who = s.can.length && s.can.length <= 4 ? s.can.map((id) => names[id] || 'Someone').sort().map((name) => `<strong>${esc(name)}</strong>`).join(' or ') : 'Any Chief Engineer or Admin';
+    return `<p class="small" data-can>${who} can approve${rule}.</p>${left}`;
+  }
   const people = s.people
     .map((id) => `<li>${esc(names[id] || 'Someone who left')}${s.approvedBy.includes(id) ? ' <span class="approval-done">✓ approved</span>' : ''}</li>`)
     .join('');
-  return `<p class="small">Needs approval from <strong>${s.needAll ? 'all' : 'any one'}</strong> of${rule}:</p><ul class="approver-list">${people}</ul>`;
+  return `<p class="small">Needs approval from${s.left.length && s.people.length === 1 ? '' : ` <strong>${s.needAll ? 'all' : 'any one'}</strong> of`}${rule}:</p><ul class="approver-list">${people}</ul>${left}${s.finish ? '<p class="small">Everyone still on the team has approved. One of them has to approve again to finish it.</p>' : ''}`;
 }
 
 /** Budget for this request's cost center / subsystem (leads only). */
@@ -551,7 +557,8 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
     const state = approvalState(r);
     // Only for people the database lets decide anyway (workflow.edit, normally Admins).
     const steppingIn = state.type === 'people' && !state.people.includes(auth.user.id) && auth.can('workflow.edit')
-      ? '<p class="muted small">You aren\'t one of the listed approvers, but your role can step in and decide anyway.</p>'
+      ? `<p class="muted small" data-step-in>You aren't one of the listed approvers, but your role can step in${state.needAll && !state.finish
+        ? `: you can request changes or reject it. If you approve, that is recorded, but it still waits for ${state.waitingOn.map((id) => esc(names[id] || 'someone')).join(' and ')}` : ' and decide anyway'}.</p>`
       : '';
     const who = approvalNote(r, names) + budgetNote(r, config, budget) + steppingIn;
     // The requester can pull it back (no longer needed, or to change it before review).
@@ -561,7 +568,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
          <p class="muted small">Moves it back to a draft you can edit or delete.</p>`
       : '';
     // "All of" rule: you already approved; it's waiting on the others.
-    const waitingOthers = state.needAll && state.approvedBy.includes(auth.user.id)
+    const waitingOthers = state.needAll && !state.finish && state.approvedBy.includes(auth.user.id)
       ? state.waitingOn.map((id) => esc(names[id] || 'someone')).join(', ')
       : '';
     if (waitingOthers) {

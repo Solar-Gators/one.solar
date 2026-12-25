@@ -114,6 +114,14 @@ async function attachSteps(rows) {
   return rows;
 }
 
+/** 117: who can decide each request that waits for approval, as r.standing (see approvalState in workflow.js). */
+async function attachStanding(rows) {
+  if (!rows.some((r) => r.status === 'Submitted')) return rows;
+  const now = unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {};
+  for (const r of rows) if (now[r.id]) r.standing = now[r.id];
+  return rows;
+}
+
 function hydrate(row) {
   const items = [...(row.request_items || [])]
     .sort((a, b) => a.position - b.position)
@@ -218,7 +226,8 @@ export const api = {
       if (notSeason) return [];
       res = await run();
     }
-    return attachSteps(remember('request', unwrap(res)).map(hydrate));
+    const rows = remember('request', unwrap(res)).map(hydrate);
+    return status === 'Submitted' ? attachStanding(rows) : attachSteps(rows);
   },
 
   /** Seasons that have requests, newest first. */
@@ -282,6 +291,18 @@ export const api = {
   async handOverRoleNow(role, sub, to) {
     unwrap(await supabase.rpc('hand_over_role_now', { p_role: role, p_sub: sub || null, p_to: to }));
   },
+  /** 116: { mine: the roles whose notes I can open, all: every role with notes (Admins) }. */
+  async myRoleNotes() {
+    return unwrapOr({ mine: [], all: [] }, await supabase.rpc('my_role_notes', {}));
+  },
+  /** 116: one role's notes; sub: a lead's subsystem. */
+  async roleNotes(role, sub) {
+    return unwrap(await supabase.rpc('role_notes_of', { p_role: role, p_sub: sub || null }));
+  },
+  /** Refused (OS409) if I changed them in another tab since `seen`. */
+  async saveRoleNote(role, sub, note, seen) {
+    unwrap(await supabase.rpc('save_role_note', { p_role: role, p_sub: sub || null, p_note: note, p_seen: seen || null }));
+  },
   /** What the season change asks of me (inbox/#/season), or null. */
   async seasonQuestions() {
     return unwrapOr(null, await supabase.rpc('season_questions', {}));
@@ -291,6 +312,13 @@ export const api = {
     const { count, error } = await supabase.from('requests').select('id', { count: 'exact', head: true }).eq('status', status);
     if (error) throw toError(error);
     return count || 0;
+  },
+
+  /** 117: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
+  async countToApprove() {
+    const now = unwrapOr(null, await supabase.rpc('requests_waiting', {}));
+    if (!now) return null; // before 117
+    return Object.values(now).filter((s) => s.mine).length;
   },
 
   /** Look up by request number, e.g. "SG-001". */
@@ -305,6 +333,7 @@ export const api = {
     const ev = await supabase.from('request_events').select('*').eq('request_id', r.id).order('id');
     r.events = ev.error ? [] : ev.data;
     await attachSteps([r]);
+    await attachStanding([r]);
     return r;
   },
 
@@ -875,6 +904,10 @@ export const api = {
   async roleChangeProblems(keys) {
     const answers = await Promise.all(keys.map(async (key) => [key, unwrap(await supabase.rpc('role_change_problem', { p_role: key })) || '']));
     return Object.fromEntries(answers);
+  },
+  /** 117: who only an Admin can take off the team, because an approval depends on them: { user id: why } ({} before 117). */
+  async approverLeavingProblems() {
+    return unwrapOr({}, await supabase.rpc('approver_leaving_problems', {})) || {};
   },
   /** 042: the record of role changes, newest first (people managers only; [] before 042). */
   async listRoleChanges(limit = 200) {
