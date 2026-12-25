@@ -7,6 +7,7 @@
  */
 import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
+import { budgetRows } from './workflow.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
 // cost_changes arrives with migration 004. Until a database has it, fall back to
@@ -198,7 +199,13 @@ export const api = {
     if (res.error) res = await supabase.from('app_settings').select('key, value');
     const rows = unwrap(res);
     for (const r of rows) if (r.updated_at) seen.set(`settings:${r.key}`, r.updated_at);
-    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    // 125: without "See finances", the approval rules and budget lines come without the budget amounts
+    if (!settings.workflow && settings.workflow_open) {
+      settings.workflow = settings.workflow_open;
+      seen.set('settings:workflow', seen.get('settings:workflow_open'));
+    }
+    return settings;
   },
 
   /** Refused (OS409) if someone else saved these settings after this page loaded them (045). */
@@ -405,6 +412,23 @@ export const api = {
   },
   async moveBudget(from, to, amount, note = '') {
     unwrap(await supabase.rpc('move_budget', { p_from: from, p_to: to, p_amount: amount, p_note: note }));
+  },
+  /**
+   * 125: this season's budgets and how much of each is used, added up by the database (the same sum as its approval check):
+   * [{ value, amount, used, pending, remaining, over, near }]. `used` counts approved, ordered and received requests plus
+   * the Treasurer's own purchases; `pending` is what's waiting for approval. except: a request to leave out (the one
+   * being edited). Only for people who see Finances (seesBudgets in workflow.js); everyone else asks one of the two below.
+   */
+  async budgetUse(except = null) {
+    return budgetRows(unwrap(await supabase.rpc('budget_use', { p_except: except })));
+  },
+  /** 125: which of these requests put a budget over, and by how much: [{ id, name, over }]. */
+  async budgetOver(ids) {
+    return ids.length ? unwrap(await supabase.rpc('budget_over', { p_requests: ids.slice(0, 500) })) : [];
+  },
+  /** 125: by how much `total` on this budget line would go over: { name, over }, or null when it fits. */
+  async budgetOverIf(line, total, except = null) {
+    return unwrap(await supabase.rpc('budget_over_if', { p_line: line, p_total: total, p_except: except }));
   },
   /** 058: the latest money moves, newest first. */
   async budgetMoves(limit = 50) {

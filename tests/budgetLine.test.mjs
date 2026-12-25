@@ -159,7 +159,7 @@ await test('saving budgets keeps the starting field, so new requests still get a
     select 'big', 'Submitted', value ->> 'season', 'Mel', 'Competition', $1 from app_settings where key = 'general' returning id`, [ids.member]);
   assert.equal(await line(r.id), 'Competition');
   await db.query(`insert into request_items (request_id, position, item_name, quantity, unit_price) values ($1, 0, 'x', 1, 9999)`, [r.id]);
-  assert.match((await one(`select budget_problem($1) p`, [r.id])).p, /Competition over its budget/);
+  assert.match((await one(`select budget_problem($1) p`, [r.id])).p, /^This would put Competition \$5,899\.00 over budget\.$/);
   await db.query(`delete from requests where id = $1`, [r.id]);
 });
 

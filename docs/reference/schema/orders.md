@@ -176,7 +176,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `plan_approvers(plan jsonb)` → uuid[] · 117:140
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
-- `request_changes_since(id uuid, seen_at timestamptz)` → text[] · 119:14
+- `request_changes_since(id uuid, seen_at timestamptz)` → text[] · 126:10
 - `request_link_key(link text)` → text · 112:46
 - `request_name_key(name text)` → text · 112:34
 - `request_part_key(part text, vendor text)` → text · 112:20

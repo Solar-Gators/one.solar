@@ -7,7 +7,7 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stepTag, takeFlash, introText, helpOpen, softReads } from '../ui.js';
-import { budgetSummary, budgetFor, waitingOnMe, workflowSettings } from '../workflow.js';
+import { budgetFor, seesBudgets, waitingOnMe, workflowSettings } from '../workflow.js';
 import { shippingPerRequest } from '../formFields.js';
 import { sponsorFollowUps } from './sponsors.js';
 import { onTheWaySection, bindReceive } from './receiveButtons.js';
@@ -26,26 +26,30 @@ export async function renderHome(el, { config, rerender }) {
     load(sponsorFollowUps(config), [], 'sponsor follow-ups'),
   ]);
 
-  // What approving each would leave in its budget (the same sum the approval page shows).
+  // What approving each would leave in its budget, or only by how much it goes over (125: without "See finances").
   const approve = submitted.filter(waitingOnMe);
-  const lead = reviews || orders; // only they see budgets and the Queue
+  const lead = reviews || orders; // only they have the Queue
   const waiting = submitted.length - approve.length;
-  const budgets = lead && approve.length && workflowSettings(config).budgets.field
-    ? await load(Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
-      .then(([rows, purchases]) => budgetSummary(config, rows, purchases || [])), null, 'the budgets') : [];
+  const SHOW = 5;
+  const listed = lead ? approve.slice(0, SHOW) : approve;
+  const budgets = listed.length && workflowSettings(config).budgets.field
+    ? await load(seesBudgets() ? api.budgetUse() : api.budgetOver(listed.map((r) => r.id)), null, 'the budgets') : [];
   const after = (r) => {
     if (!budgets) return '<span class="muted">Couldn\'t check</span>';
+    if (!seesBudgets()) {
+      const o = budgets.find((x) => x.id === r.id);
+      return o ? `<span class="chip-tone tone-red" title="${esc(o.name)}">${fmtMoney(o.over)} over</span>` : '<span class="muted">Not over</span>';
+    }
     const b = budgetFor(config, r, budgets);
     if (!b) return '<span class="muted">No budget set</span>';
     const left = b.amount - b.used - r.total;
     return left < 0 ? `<span class="chip-tone tone-red" title="${esc(b.value)}">${fmtMoney(-left)} over</span>` : `<span title="${esc(b.value)}">${fmtMoney(left)} left</span>`;
   };
-  const SHOW = 5;
   const approvals = approve.length ? `<section class="home-block home-approve"><h2>Needs your approval <span class="muted">${approve.length}</span></h2>
     <div class="table-wrap"><table class="table home-table">
-      <thead><tr><th>Request</th><th>Subsystem</th><th class="num">Total</th>${lead ? '<th>Budget after</th>' : ''}<th><span class="sr-only">Review</span></th></tr></thead>
-      <tbody>${(lead ? approve.slice(0, SHOW) : approve).map((r) => `<tr><td class="home-title"><a href="#/requests/${esc(r.request_number)}" title="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a></td>
-        <td class="home-vendor">${esc(r.subsystem || '—')}</td><td class="num">${fmtMoney(r.total)}</td>${lead ? `<td>${after(r)}</td>` : ''}
+      <thead><tr><th>Request</th><th>Subsystem</th><th class="num">Total</th><th>${seesBudgets() ? 'Budget after' : 'Budget'}</th><th><span class="sr-only">Review</span></th></tr></thead>
+      <tbody>${listed.map((r) => `<tr><td class="home-title"><a href="#/requests/${esc(r.request_number)}" title="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a></td>
+        <td class="home-vendor">${esc(r.subsystem || '—')}</td><td class="num">${fmtMoney(r.total)}</td><td>${after(r)}</td>
         <td class="home-act"><a class="btn btn-sm" href="#/requests/${esc(r.request_number)}" aria-label="Review ${esc(r.request_number)}">Review</a></td></tr>`).join('')}</tbody></table></div>
     ${lead && approve.length > SHOW ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
 

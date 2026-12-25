@@ -90,6 +90,24 @@ await test('sent again with nothing changed still asks again; a browser\'s milli
   assert.equal((await now(id)).status, 'Approved');
 });
 
+await test('approved by someone else, then the Treasurer raised it and it needs approval again: the old page is told the new total (126)', async () => {
+  const { used } = await one(`select sum(request_total(id))::float as used from requests where status = 'Approved'`);
+  await db.query(`update app_settings set value = value || $1 where key = 'workflow'`, [{ budgets: { field: 'subsystem', amounts: { Electrical: String(used + 1000) }, block: true } }]);
+  const { id } = await submit('Bolts', 50);
+  const { seen } = await now(id);
+  await by(ce2, 'review_request', id, 'approve', '');
+  const item = await one('select id from request_items where request_id = $1', [id]);
+  await by(treasurer, 'edit_request_items', id, JSON.stringify([{ id: item.id, item_name: 'Bolts', quantity: 1, unit_price: 5000, product_link: 'https://x.test', part_number: '1' }]), 'Wrong price');
+  assert.equal((await now(id)).status, 'Submitted');
+  const e = await refused(review(ce, id, seen, 'approve', 'Fine'));
+  assert.equal(e.code, 'OS409');
+  assert.match(e.detail, /unit price \$50\.00 → \$5,000\.00/);
+  assert.match(e.detail, /Total \$50\.00 → \$5,000\.00/);
+  await review(ce, id, (await now(id)).seen, 'approve', 'Fine');   // the new version, seen: accepted
+  assert.equal((await now(id)).status, 'Approved');
+  await db.query(`update app_settings set value = jsonb_set(value, '{budgets,block}', 'false') where key = 'workflow'`);
+});
+
 await test('moved to another budget line while the approver was reading: asked again', async () => {
   await by(treasurer, 'set_budgets', { field: 'budget_line', amounts: { Travel: '900' } });
   const { id } = await submit('Bolts', 50);
