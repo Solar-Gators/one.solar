@@ -115,6 +115,7 @@ await test(`(c) all ${calls.length} calls in the website match a callable functi
 /** Callable on purpose although no page calls them. Each one checks the caller itself. */
 const CALLABLE_ANYWAY = {
   set_role_permissions: 'saved roles before role_save; checks "Edit roles & permissions"',
+  pm_save_checklist: 'saved the whole checklist before 115, for pages opened before it; checks who may edit the item',
   eval_track_save: 'the old name of eval_form_save, which checks the permission',
   sharepoint_sync_record: 'the SharePoint sync job; needs its key',
   sharepoint_sync_record_many: 'the SharePoint sync job; needs its key',
