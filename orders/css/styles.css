@@ -1219,6 +1219,8 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .import-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 16px; }
 .import-map-row { display: grid; gap: 3px; font-size: 13px; font-weight: 600; }
 .import-map-row select { font-weight: 400; width: 100%; }
+.import-sets { margin-top: 12px; }
+.import-sets input { width: 110px; }
 .import-more { margin-top: 8px; }
 .import-more > .import-map { margin-top: 6px; }
 .import-preview { max-height: 240px; overflow: auto; margin: 6px 0; }
@@ -1243,7 +1245,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .tag-table { max-height: 420px; overflow: auto; }
 .tag-table input { width: 100%; min-width: 120px; }
 .contact-box { margin-bottom: 16px; }
-.sponsor-import tr.is-muted td:not(:first-child) { opacity: 0.5; }
+.import-preview tr.is-muted td:not(:first-child) { opacity: 0.5; }
 .import-skipped ul { margin: 6px 0; padding-left: 18px; max-height: 140px; overflow: auto; }
 .import-vendors, .import-mode { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .import-vendors select { width: auto; display: inline-block; margin-left: 4px; }
