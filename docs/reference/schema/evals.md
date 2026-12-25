@@ -79,7 +79,7 @@ Triggers: require_member_write
 ### evals
 id uuid pk, template_id uuid → eval_templates, template_label text!, rubric jsonb!, member_name text!, member_email text!, member_id uuid → profiles, semester text!, division text!, subsystem text!, lead_id uuid → profiles, evaluator_id uuid → profiles, review_date date, fields jsonb!, ratings jsonb!, answers jsonb!, member_comments text!, member_commented_at timestamptz, status text!, created_at timestamptz!, updated_at timestamptz!, finalized_at timestamptz, shared_at timestamptz, kind text!, ce_id uuid → profiles, self_eval_id uuid → evals, meeting_at timestamptz, meeting_place text!, type_id text → eval_types, type_settings jsonb, subject_id uuid → profiles, input_ids uuid[]!
 
-Read: `(is_member() AND CASE WHEN (kind = 'self'::text) THEN ((evaluator_id = auth.uid()) OR ((status <> 'draft'::text) AND eval_answers_visible(id))) ELSE ((evaluato…` or `(has_permission('evals.all'::text) AND ((kind <> 'self'::text) OR (status <> 'draft'::text)))`
+Read: `(( SELECT is_member() AS is_member) AND CASE WHEN (kind = 'self'::text) THEN ((evaluator_id = auth.uid()) OR ((status <> 'draft'::text) AND eval_answers_visibl…` or `(( SELECT has_permission('evals.all'::text) AS has_permission) AND ((kind <> 'self'::text) OR (status <> 'draft'::text)))`
 Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, evals_fill_person_org, os_notice_eval, require_member_write
 
 ## Functions the website calls (36)
