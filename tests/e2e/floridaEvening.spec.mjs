@@ -5,9 +5,9 @@ import { test, expect } from '@playwright/test';
 import { watch, open, signUp } from './helpers.mjs';
 
 test('in the evening, a new purchase is dated today and a poll can still start today', async ({ page }) => {
-  const problems = watch(page);
-  await page.clock.setFixedTime(new Date('2027-01-20T20:30:00-05:00'));
+  const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'evening@ufl.edu', password: 'Evening-Test-1!' }, ['member', 'treasurer', 'ce']);
+  await page.clock.setFixedTime(new Date('2027-01-20T20:30:00-05:00'));
 
   await open(page, '/finances/', '#ledger-add');
   await page.click('#ledger-add');
