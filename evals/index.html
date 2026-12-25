@@ -1081,6 +1081,7 @@ const iCanComment = e => S(e).comments !== false && ((e.status === "shared" && e
 function sendQueued(){ try { sb.functions?.invoke("send-notifications", {body:{}}).catch(() => {}); } catch {} }
 
 function showSignIn(msg=""){
+  dropUnsaved(evalState); $("#main").inert = false;
   me = null; people = []; roleRows = []; permRows = []; evals = []; inbox = []; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
   types = []; groups = []; qnaires = []; setupView = {id:null, draft:null, dirty:false}; groupDrafts = {};
   // One sign-in for all of one.solar (sign-in/), which comes back here. The local fake backend keeps its own form.
@@ -1112,7 +1113,7 @@ async function boot(session){
   if (booting) return booting;
   booting = (async () => {
     try {
-      evalState = null;
+      dropUnsaved(evalState); evalState = null;
       await loadMe(session);
       if (me.guest) { showGuest(); return; }
       await Promise.all([loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
@@ -1162,7 +1163,8 @@ async function showGuest(){
 function drawAccount(){
   renderAccount($("#acct"), { user: me && { email: me.email }, name: me?.name, role: me?.roleLabel, signIn: false,
     onSignOut: async () => {
-      if (evalState && (evalState.dirty || evalState.saving)) await flushEval();
+      if (!(await saveAll()) && !leaveUnsaved("Sign out")) return;
+      dropUnsaved(evalState);
       await sb.auth.signOut();
     } });
 }
@@ -1282,15 +1284,20 @@ let section = "evals";
 let view = {trackId:"master", versionId:null, mode:"view", cmpA:null, cmpB:null};
 let draft = lsGet("sg-evals-draft");   // unsaved rubric edits: {trackId, baseId, rubric}
 const saveDraft = () => lsSet("sg-evals-draft", draft);
-let draftT; const saveDraftSoon = () => { clearTimeout(draftT); draftT = setTimeout(saveDraft, 400); };
+let draftT = 0; const saveDraftSoon = () => { clearTimeout(draftT); draftT = setTimeout(flushDraft, 400); };
+const flushDraft = () => { if (draftT) { clearTimeout(draftT); draftT = 0; saveDraft(); } };
 
 let routeSeq = 0;
 async function route(){
   if (!me || me.guest) return;
   const seq = ++routeSeq;                       // if a newer navigation starts while this one waits, it wins
   const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
-  if (evalState && !(a === "evals" && b === evalState.row.id)) { await flushEval(); evalState = null; }
-  if (seq !== routeSeq) return;
+  if (evalState && !(a === "evals" && b === evalState.row.id)) {
+    const st = evalState, saved = await saveAll();
+    if (seq !== routeSeq) return;
+    if (!saved && !leaveUnsaved("Leave")) { history.replaceState(null, "", "#/evals/" + st.row.id); return; }   // still on it, with the text
+    dropUnsaved(st); evalState = null;
+  }
   if (a === "rubrics") {
     section = "rubrics";
     view.trackId = track(b) ? b : firstForm();
@@ -1301,7 +1308,9 @@ async function route(){
   } else if (a === "evals" && b === "preview" && !evalState?.row.preview) {   // a preview lives only on the page it was started on
     location.hash = can("evals.types") ? "#/setup" : "#/evals"; return;
   } else if (a === "evals" && b) {
-    await openEval(b);
+    if (!evalState) $("#main").inert = true;   // the old page stays up while this one loads: nothing typed there could be saved
+    try { await openEval(b); }
+    catch (e) { if (seq !== routeSeq) return; fail("Couldn't open that evaluation", e); location.hash = "#/evals"; return; }
     if (seq !== routeSeq) return;
     section = "eval";
   } else if (a === "questions" && (can("evals.write") || can("evals.templates"))) section = "questions";
@@ -1326,7 +1335,7 @@ function render(){
   const seen = formsISee(); $('#tabs a[data-tab="rubrics"]').hidden = !!seen && !seen.size;
   $$("#tabs a").forEach(a => a.classList.toggle("active", a.dataset.tab === (["rubrics", "questions", "setup", "summary", "assign"].includes(section) ? section : "evals")));
   $("#layout").classList.toggle("nosb", section !== "rubrics" && section !== "setup");
-  $("#main").classList.remove("editing", "filling");
+  $("#main").classList.remove("editing", "filling"); $("#main").inert = false;
   if (section === "rubrics") { renderSide(); renderRubric(); }
   else if (section === "setup") {
     try { renderSetupSide(); renderSetup(); }
@@ -2920,7 +2929,7 @@ function renderEval(){
     if (iCanComment(e)) h += `<div class="notesbox"><h4>Your comments</h4><span class="savest" id="mcState"></span><textarea class="fi" data-mc maxlength="4000" aria-label="Your comments">${esc(e.member_comments || "")}</textarea></div>`;
     else if (e.member_comments) h += `<div class="notesbox"><h4>${who}'s comments${e.member_commented_at ? ` · ${fmtDate(e.member_commented_at)}` : ""}</h4><div class="nb"><span style="white-space:pre-wrap">${esc(e.member_comments)}</span></div></div>`;
   }
-  m.innerHTML = h; afterPages(); showSaveState();
+  m.innerHTML = h; afterPages(); showSaveState(); showAsides();
 }
 const rubricHasComments = e => (e.rubric?.pages || []).some(p => (p.boxes || []).some(isMemberBox));
 
@@ -2999,7 +3008,7 @@ async function refreshQuestions(){
 }
 async function submitSelf(on){
   const r = evalState.row, s = S(r), evL = L(s, "evaluator");
-  await flushEval();
+  if (!(await savedFirst())) return;
   if (on) {
     if (!r.ce_id) { toast(`Pick your ${evL} first.`, 5000); ($('[data-sf="ce_id"]') || $('[data-bind="ce_id"]'))?.focus(); return; }
     const qs = questionsOf(r);
@@ -3533,7 +3542,7 @@ function openMeeting(){
 }
 $("#dMeet").addEventListener("close", async () => {
   const how = $("#dMeet").returnValue; if (how !== "ok" && how !== "clear") return;
-  const r = evalState?.row; if (!r) return;
+  const r = evalState?.row; if (!r || !(await savedFirst())) return;
   const at = how === "ok" && $("#mAt").value ? new Date($("#mAt").value).toISOString() : null;
   if (how === "ok" && !at) return;
   try {
@@ -3547,8 +3556,8 @@ $("#dMeet").addEventListener("close", async () => {
 function onEvalInput(ev){
   const st = evalState, t = ev.target; if (!st) return;
   if (t.matches("textarea.bta")) grow(t);
-  if (t.matches("[data-mc]")) { if (ev.type === "input") memberCommentSoon(t.value); return; }
-  if (t.id === "inNote") { if (ev.type === "input") inputNoteSoon(t.value); return; }
+  if (t.matches("[data-mc]")) { if (ev.type === "input") asideTyped("comment", t.value); return; }
+  if (t.id === "inNote") { if (ev.type === "input") asideTyped("note", t.value); return; }
   if (!evalLive()) return;
   const r = st.row;
   if (orgPickChange(t) || t.closest?.("[data-orgpick]")) {   // CE division / subsystem at the top of a self-eval
@@ -3590,10 +3599,11 @@ function setRating(critId, v){
   const no = $(".nob", tr); if (no) { no.classList.toggle("on", next === "NO"); no.setAttribute("aria-pressed", next === "NO"); }
   markDirty();
 }
-function markDirty(){ const st = evalState; if (st.row.preview) { showSaveState(); return; } st.dirty = true; showSaveState(); clearTimeout(st.timer); st.timer = setTimeout(flushEval, 900); }
+function markDirty(){ const st = evalState; if (st.row.preview) { showSaveState(); return; } st.dirty = true; st.told = false; showSaveState(); clearTimeout(st.timer); st.timer = setTimeout(flushEval, 900); }
 async function flushEval(){
-  const st = evalState; if (!st || !st.dirty || st.row.missing || st.row.preview) return;
-  if (st.saving) { await st.saving; return flushEval(); }
+  const st = evalState; if (!st || st.row.missing || st.row.preview) return;
+  if (st.saving) { await st.saving; return flushEval(); }   // also when nothing new was typed: it may still fail
+  if (!st.dirty) return;
   clearTimeout(st.timer); st.dirty = false;
   const r = st.row, ins = setupReady ? {input_ids:r.input_ids || []} : {lead_id:(r.input_ids || [])[0] || ""};
   st.saving = (r.kind === "self"
@@ -3620,26 +3630,80 @@ function showSaveState(){
 }
 window.addEventListener("beforeunload", e => {
   if (qDirty || setupView.dirty) { e.preventDefault(); e.returnValue = ""; return; }
-  if (evalState && (evalState.dirty || evalState.saving)) { flushEval(); e.preventDefault(); e.returnValue = ""; }
+  if (isUnsaved(evalState)) { saveAll(); e.preventDefault(); e.returnValue = ""; }
 });
 
-let mcT;
-function memberCommentSoon(text){
-  const el = $("#mcState"); if (el) el.textContent = "Saving…";
-  clearTimeout(mcT);
-  mcT = setTimeout(async () => {
-    try { await call("eval_member_comment", {p_id:evalState.row.id, p_text:text}); evalState.row.member_comments = text; if (el) el.textContent = "Saved"; }
-    catch (e) { if (el) el.textContent = "Not saved: " + e.message; }
-  }, 900);
+/* "Your comments" (the person evaluated) and "Your notes" (people giving input). They belong to the eval they were typed on
+   (st), whatever is open by the time they're saved: st.asides = {comment, note}, each {text, dirty, saving, err, timer}. */
+const ASIDES = {
+  comment:{el:"#mcState", save:(id, text) => call("eval_member_comment", {p_id:id, p_text:text})},
+  note:{el:"#inNoteState", save:(id, text) => call("eval_input_note_save", {p_eval:id, p_body:text})}
+};
+function asideTyped(kind, text){
+  const st = evalState, a = (st.asides ||= {})[kind] ||= {};
+  a.text = text; a.dirty = true; st.told = false;
+  if (kind === "comment") st.row.member_comments = text;   // so drawing the page again keeps it
+  else { const n = st.notes.find(x => x.author_id === me.id); if (n) n.body = text; else st.notes.push({author_id:me.id, body:text}); }
+  showAsides();
+  clearTimeout(a.timer); a.timer = setTimeout(() => flushAside(st, kind), 900);
 }
-let noteT;
-function inputNoteSoon(text){
-  const el = $("#inNoteState"); if (el) el.textContent = "Saving…";
-  clearTimeout(noteT);
-  noteT = setTimeout(async () => {
-    try { await call("eval_input_note_save", {p_eval:evalState.row.id, p_body:text}); if (el) el.textContent = "Saved"; }
-    catch (e) { if (el) el.textContent = "Not saved: " + e.message; }
-  }, 900);
+/** One save at a time, so an older one can't land on top of a newer one. */
+async function flushAside(st, kind){
+  const a = st.asides?.[kind]; if (!a) return;
+  if (a.saving) { await a.saving; return a.err ? undefined : flushAside(st, kind); }
+  if (!a.dirty) return;
+  clearTimeout(a.timer); a.dirty = false;
+  a.saving = ASIDES[kind].save(st.row.id, a.text)
+    .then(() => { a.err = ""; })
+    .catch(e => {
+      if (evalState !== st) return;   // signed out meanwhile: nothing left to try again
+      a.err = e.message || String(e); a.dirty = true; clearTimeout(a.timer); a.timer = setTimeout(() => flushAside(st, kind), 8000);
+    })
+    .finally(() => { a.saving = null; showAsides(); });
+  showAsides();
+  await a.saving;
+}
+function showAsides(){
+  for (const [kind, a] of Object.entries(evalState?.asides || {})) {
+    const el = $(ASIDES[kind].el); if (!el) continue;
+    el.textContent = a.err ? `Not saved: ${a.err} (retrying)` : a.dirty || a.saving ? "Saving…" : "Saved";
+  }
+}
+
+const asidesOf = st => Object.values(st?.asides || {});
+const isUnsaved = st => !!st && !!(st.dirty || st.saving || asidesOf(st).some(a => a.dirty || a.saving));
+/** Save everything typed on the open eval now, including what's typed while it saves. True when it's all saved. */
+async function saveAll(){
+  const st = evalState;
+  for (let i = 0; i < 5 && evalState === st && isUnsaved(st); i++) {
+    await Promise.all([flushEval(), ...Object.keys(st.asides || {}).map(k => flushAside(st, k))]);
+    if (st.err || asidesOf(st).some(a => a.err)) break;
+  }
+  return !isUnsaved(st);
+}
+/** Why something on this eval isn't saved. */
+const unsavedWhy = st => (st.err || asidesOf(st).find(a => a.err)?.err || "it's still saving").replace(/\.$/, "");
+/** Leaving the open eval though something couldn't be saved: the first time it says so and stays (false), the second time it goes. */
+function leaveUnsaved(what){
+  const st = evalState;
+  if (!st || st.told) return true;
+  st.told = true;
+  toast(`What you typed isn't saved: ${unsavedWhy(st)}. It's still here. ${what} again to go without saving it.`, 0, "bad");
+  return false;
+}
+/** Before changing the open eval's stage or meeting, which loads it again: only with everything saved. */
+async function savedFirst(){
+  const st = evalState, saved = await saveAll();
+  if (!st || evalState !== st) return false;   // they went to another page while it saved
+  if (saved) return true;
+  toast(`What you typed isn't saved: ${unsavedWhy(st)}. Nothing else was changed. Try again in a moment.`, 0, "bad");
+  return false;
+}
+/** Forget what couldn't be saved: nothing tries again after the eval is closed. */
+function dropUnsaved(st){
+  if (!st) return;
+  clearTimeout(st.timer); st.dirty = false;
+  asidesOf(st).forEach(a => { clearTimeout(a.timer); a.dirty = false; });
 }
 
 /* Things to double-check before marking an eval finished. */
@@ -3654,7 +3718,7 @@ function evalProblems(r){
 }
 async function setEvalStatus(s){
   const r = evalState.row, st = S(r);
-  await flushEval();
+  if (!(await savedFirst())) return;
   if (s === "final" && r.status === "draft") {
     const p = evalProblems(r);
     const who = listText(readers(r, "final")) || "nobody else";
@@ -3672,7 +3736,7 @@ async function setEvalStatus(s){
 }
 async function shareEval(){
   const r = evalState.row, s = S(r), name = r.member_name || `the ${lc(L(s, "subject"))}`;
-  await flushEval();
+  if (!(await savedFirst())) return;
   if (r.self_eval_id || r.subject_id) {
     if (!(await ask({title:`Share with ${name}${s.meeting ? " now that you've met" : ""}?`, ok:"Share", text:`They'll read your evaluation${r.self_eval_id ? " next to their self-eval" : ""}${s.comments ? " and can add their own comments" : ""}.${s.notify.shared ? " They're emailed." : ""} You can't edit it while it's shared.`}))) return;
     try { await call("eval_set_status", {p_id:r.id, p_status:"shared"}); sendQueued(); await reloadEval(); toast(`Shared with ${name}.`); }
@@ -3688,14 +3752,21 @@ async function shareEval(){
   catch (e) { fail("Couldn't share it", e); }
 }
 async function reloadEval(){
-  const id = evalState.row.id; evalState = null;
-  await Promise.all([openEval(id), loadEvals()]); renderEval();
+  const id = evalState.row.id;
+  if (!(await saveAll())) toast(`What you typed last wasn't saved: ${unsavedWhy(evalState)}.`, 0, "bad");
+  const st = evalState; dropUnsaved(st); evalState = null;
+  $("#main").inert = true;   // until the new page is drawn, nothing typed on the old one could be saved
+  try { await Promise.all([openEval(id), loadEvals()]); }
+  catch (e) { evalState ||= st; throw e; }
+  finally { $("#main").inert = false; }
+  renderEval();
 }
 async function deleteEval(){
   const r = evalState.row;
   if (!(await ask({title:r.kind === "self" ? "Delete your self-eval draft?" : `Delete the draft for ${r.member_name || "them"}?`, text:"This can't be undone.", ok:"Delete draft", danger:true}))) return;
-  try { clearTimeout(evalState.timer); evalState.dirty = false; await call("eval_delete", {p_id:r.id}); evalState = null; await loadEvals(); location.hash = "#/evals"; toast("Draft deleted."); }
-  catch (e) { fail("Couldn't delete it", e); }
+  const st = evalState, had = st.dirty;
+  try { dropUnsaved(st); await call("eval_delete", {p_id:r.id}); evalState = null; await loadEvals(); location.hash = "#/evals"; toast("Draft deleted."); }
+  catch (e) { fail("Couldn't delete it", e); if (had && evalState === st) markDirty(); }
 }
 function printEval(){
   const r = evalState.row, title = document.title;
@@ -3788,7 +3859,8 @@ document.addEventListener("click", async e => {
 
 /* Pick up other people's changes when you come back to the tab. */
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState !== "visible" || !me) return;
+  if (document.visibilityState !== "visible") { flushDraft(); if (me) saveAll(); return; }   // a phone may close a hidden page without asking
+  if (!me) return;
   try {
     if ((section === "setup" && setupView.dirty) || (section === "questions" && qDirty)) return;
     await Promise.all([loadRubrics(), loadEvals(), loadSetup()]);
