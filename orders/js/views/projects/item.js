@@ -52,11 +52,12 @@ export async function renderItem(el, { config, params, rerender }) {
   const otherById = new Map(others.map((o) => [o.id, o]));
   const invIds = x.refs.filter((r) => r.kind === 'inventory').map((r) => r.ref_id);
   const load = softReads();
-  const [live, linkKinds, stock, reserved, relatedFrom] = await Promise.all([
+  const [live, linkKinds, stock, reserved, partsUsed, relatedFrom] = await Promise.all([
     describeLinks(x.refs),                    // 068: every linked record as it is now, from its own app
     linkTypes().catch(() => []),
     pm.inventoryByIds(invIds).catch(() => []),
     load(pm.inventoryReserved(invIds), {}, 'what other items reserved, so parts may look more available than they are'),   // 061
+    invIds.length ? load(pm.partsUsed(item.id), {}, 'which parts were used for this, so more may look needed than is') : {},   // 122
     load(linkedProjectItems('item', item.id), [], 'items that link here'),   // 069: items that marked this one as related
   ]);
   const fromLive = relatedFrom.length ? (await describeLinks(relatedFrom.map((o) => ({ kind: 'item', ref_id: o.id })))).get('item') || new Map() : new Map();
@@ -64,17 +65,26 @@ export async function renderItem(el, { config, params, rerender }) {
   // documents in SharePoint / Teams show in the Files card; other links (GitHub, Onshape…) stay in "Links & files"
   const otherDocs = x.links.filter((l) => !isSpDoc(x.resources.find((q) => q.id === l.resource_id)));
   const kindLabel = (kind) => esc(linkKinds.find((k) => k.key === kind)?.label || kind);
+  const mayUseParts = !item.archived_at && (auth.can('inventory.use') || auth.can('inventory.manage'));
+  /** What this item still needs of a part: what it said it needs, less what was used for it (122); null when it didn't say. */
+  const partNeeds = (r) => {
+    const need = r.qty === null || r.qty === undefined ? null : Number(r.qty);
+    const used = Number(partsUsed[r.ref_id]) || 0;
+    return { need, used, still: need === null ? null : Math.max(0, need - used) };
+  };
   /** 061: an Inventory part's stock for this item: what it needs, and whether what's left after other open items is enough. */
   const partLine = (r, o) => {
     if (!o) return '<span class="muted small">(open Inventory to see stock)</span>';
     const unit = esc(o.unit || '');
-    const need = r.qty === null || r.qty === undefined ? null : Number(r.qty);
-    const others = (Number(reserved[r.ref_id]?.total) || 0) - (item.category !== 'done' && !item.archived_at ? need || 0 : 0);
+    const { need, used, still } = partNeeds(r);
+    const others = (Number(reserved[r.ref_id]?.total) || 0) - (item.category !== 'done' && !item.archived_at ? still || 0 : 0);
     const free = Number(o.available) - others;
-    const short = need !== null && item.category !== 'done' ? need - free : 0;
+    const short = still && item.category !== 'done' ? still - free : 0;
     return `<span class="chip-tone tone-${short > 0 ? 'red' : Number(o.available) > 0 ? 'green' : 'amber'}">${esc(Number(o.available))} ${unit} available</span>`
       + (others > 0 ? ` <span class="muted small" title="${esc((reserved[r.ref_id]?.items || []).filter((q) => q.key !== item.key).map((q) => `${q.qty} for ${q.key ? `${q.key} ${q.title}` : q.project}`).join('\n'))}">${esc(others)} reserved for other items</span>` : '')
-      + (need !== null ? ` · needs <strong>${esc(need)}</strong> ${unit}${short > 0 ? ` <span class="chip-tone tone-red">short by ${esc(short)}</span>` : ''}` : '')
+      + (used ? ` · <span class="chip-tone tone-${still === 0 ? 'green' : 'gray'}">Used ${esc(used)}${need === null ? ` ${unit}` : ` of ${esc(need)}`}</span>` : '')
+      + (still !== null && !(used && !still) ? ` · needs <strong>${esc(still)}</strong> ${used ? 'more ' : ''}${unit}${short > 0 ? ` <span class="chip-tone tone-red">short by ${esc(short)}</span>` : ''}` : '')
+      + (mayUseParts && Number(o.available) > 0 && (item.category !== 'done' || still) ? ` <button type="button" class="btn btn-sm${still ? '' : ' btn-ghost'}" data-use-part="${esc(r.id)}" aria-label="Use ${esc(o.name)}">Use</button>` : '')
       + (mayEdit ? ` <button type="button" class="btn btn-sm btn-ghost" data-ref-qty="${esc(r.id)}" data-qty="${esc(need ?? '')}">${need === null ? 'How many?' : 'Change'}</button>` : '');
   };
   // 113: a linked order that was rejected or cancelled, while the item still needs the part; its owner is told in the Inbox too
@@ -257,7 +267,7 @@ export async function renderItem(el, { config, params, rerender }) {
           ${x.depsOut.length ? `<h3>Waiting on this</h3><ul class="pm-mini">${x.depsOut.map((d) => depRow(d, d.to_item, false)).join('')}</ul>` : ''}
           <p class="pm-related-foot">${x.depsIn.length || x.depsOut.length ? '' : '<span class="muted small">No dependencies.</span> '}${may('plan') && !item.archived_at ? '<button type="button" class="btn btn-sm btn-ghost" data-add-dep>+ Dependency</button>' : ''}</p></section>
 
-        <section class="card pm-links"><h2>Links &amp; files ${infoTip('Linked records show as they are now in their own app; linking never changes them. Saying how many of a part this needs reserves them in Inventory until this is done. Documents are links to Teams or SharePoint. Files are uploaded here (10 MB each); whoever can edit the item adds and removes them.')}</h2>
+        <section class="card pm-links"><h2>Links &amp; files ${infoTip('Linked records show as they are now in their own app; linking never changes them. Saying how many of a part this needs reserves them in Inventory; Use takes them out of stock for this item. Documents are links to Teams or SharePoint. Files are uploaded here (10 MB each); whoever can edit the item adds and removes them.')}</h2>
           ${x.refs.length || relatedFrom.length || x.hiddenRefs.length ? `<ul class="pm-mini">${x.refs.map((r) => {
             const d = live.get(r.kind)?.get(r.ref_id);   // null when it's gone or this person can't see it
             const now = r.kind === 'inventory' ? partLine(r, stock.find((q) => q.id === r.ref_id))   // 061: stock and reservations
@@ -508,9 +518,21 @@ export async function renderItem(el, { config, params, rerender }) {
     else if (d.unlinkDoc) fresh(() => pm.removeResourceLink(d.unlinkDoc));
     else if (d.addRef !== undefined) (await refDialog(item, d.addRef || null)) && again();
     else if (d.unref) fresh(() => pm.removeRef(d.unref));
+    else if (d.usePart) {
+      const r = x.refs.find((q) => q.id === d.usePart);
+      t.disabled = true;   // a second tap doesn't open a second one
+      const { usePartFor, qty, newOpId } = await import('../inventory/kit.js');
+      const done = await attempt(() => usePartFor(r.ref_id, { id: item.id, key: item.key, title: item.title, still: partNeeds(r).still }).then((v) => v || 'cancelled'));
+      t.disabled = false;
+      if (!done || done === 'cancelled') return;
+      await again();
+      const o = stock.find((q) => q.id === r.ref_id);
+      toast(`Used ${qty(done.qty, o)} of ${o.name}. ${qty(done.available, o)} left in stock.`, 'ok', {
+        undo: () => fresh(() => pm.undoPartUse(newOpId(), done.op), 'Undone: back in stock.') });
+    }
     else if (d.refQty) {
       const v = await askText({ title: 'How many does this need?', label: 'Quantity', required: false, ok: 'Save', value: d.qty,
-        hint: "While this item isn't done, that many are reserved for it in Inventory. Leave it empty to reserve none." });
+        hint: "The whole amount, counting any already used. What isn't used yet is reserved in Inventory until this item is done. Leave it empty to reserve none." });
       if (v === null) return;
       const n = v.trim() === '' ? null : Number(v);
       if (n !== null && !(n > 0)) return alert('Enter a quantity above 0, or leave it empty.');

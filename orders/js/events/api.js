@@ -30,6 +30,8 @@ export const ev = {
   // ---- reading ----
   events: () => rows(() => supabase.from('ev_events').select('*').order('starts_at', { ascending: false }).order('id')),
   event: async (id) => unwrap(await supabase.from('ev_events').select('*').eq('id', id).maybeSingle()),
+  /** Past events with an answer to "What should we do differently next time?" (121), newest first: those I can see. */
+  lessons: () => rows(() => supabase.from('ev_events').select('id, title, category_id, starts_at, lesson').not('lesson', 'is', null).order('starts_at', { ascending: false }).order('id')),
   categories: () => rows(() => supabase.from('ev_categories').select('*').order('sort').order('name').order('id')),
   templates: () => rows(() => supabase.from('ev_templates').select('*').is('archived_at', null).order('name').order('id')),
   /** Everyone's (for leads), or one event's. */
@@ -78,6 +80,7 @@ export const ev = {
   sync: () => call('ev_sync'),
   save: (id, p) => call('ev_save_event', { p_id: id, p }),
   remove: (id) => call('ev_delete_event', { p_id: id }),
+  saveLesson: (eventId, text, was) => call('ev_save_lesson', { p_event: eventId, p_text: text, p_was: was }),
   rsvp: (eventId, answer, note = '') => call('ev_rsvp', { p_event: eventId, p_answer: answer, p_note: note }),
   setCheckin: (eventId, open) => call('ev_set_checkin', { p_event: eventId, p_open: open }),
   code: (eventId) => call('ev_checkin_code', { p_event: eventId }),

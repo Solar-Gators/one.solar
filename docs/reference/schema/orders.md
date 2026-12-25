@@ -19,7 +19,7 @@ Triggers: require_member_write
 ### archive_orders
 id uuid pk, import_id uuid! → archive_imports, season text!, row_number int!, fields jsonb!, order_date date, requester text!, subteam text!, item text!, status text!, approver text!, ticket text!, cost numeric
 
-Read: `is_member()`
+Read: `( SELECT is_member() AS is_member)`
 Triggers: require_member_write
 
 ### attachments
@@ -117,7 +117,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `delete_archive_import(id uuid)` → void · 008:387 · needs `seasons.manage`
 - `delete_attachment(id uuid)` → text · 069:699
 - `delete_request(id uuid)` → void · 013:111 · The requester: delete a Draft or a request with Changes Requested.
-- `edit_request_items(id uuid, items jsonb, reason text)` → jsonb · 034:42 · needs `request.order`
+- `edit_request_items(id uuid, items jsonb, reason text)` → jsonb · 120:63 · needs `request.order` · Same as 034, plus the two parts marked v_open.
 - `edit_request_items_checked(id uuid, items jsonb, reason text, expected_updated_at timestamptz)` → jsonb · 045:111
 - `fix_request_wording(id uuid, request jsonb, items jsonb)` → int · 019:53 · needs `request.review` / `request.order` · p_request: { key: new text } for request fields; p_items: [{ id, item_name?, notes? }]. Returns how many thin…
 - `import_archive(season text, source_file text, sheet text, columns jsonb, rows jsonb)` → uuid · 008:352 · needs `seasons.manage` · Seasons & imports: same as before, now checking "seasons.manage".

@@ -339,6 +339,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_save_lesson": {
+  "args": "p_event uuid, p_text text, p_was text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_save_list": {
   "args": "p_id uuid, p jsonb",
   "returns": "jsonb",
@@ -1171,6 +1176,11 @@
  },
  "pm_order_warnings": {
   "args": "p_project uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_parts_used": {
+  "args": "p_item uuid",
   "returns": "jsonb",
   "anon": false
  },

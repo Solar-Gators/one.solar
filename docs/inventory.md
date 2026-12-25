@@ -31,7 +31,8 @@ the division it was recorded under. The list is edited in Inventory → Settings
 
 **History is permanent.** Nothing is edited or deleted: Undo adds an entry that puts stock back. You can undo your
 own use / put-back / move / receipt for a day; inventory managers can undo anything once. Undoing an Orders receipt
-un-marks the line as arrived (if the request is still Ordered).
+un-marks the line as arrived. If Inventory had marked the order Received (the last item came in there), the order goes back
+to Ordered. If a person had marked it Received in Orders, it stays that way: use **Undo received** on the request.
 
 **Lots and safety.** Items marked "Track lots" (epoxies, resins, adhesives, chemicals, cells) ask for a lot, expiry
 and retest date on receipt; expired, damaged or suspect lots can't be used or released until fixed. Hazardous items
@@ -73,7 +74,9 @@ checks every change (the buttons only hide what you can't do).
 
 ### Reserved for projects (061)
 
-When a Projects item links a part and says how many it needs, that many are **reserved** while the item is open (not done, not archived). The part's page shows **Reserved for projects**: the total, what's free after it (or how much more than available), and which items, with links (items in private projects show only as "a private project"). Nothing is taken out of stock: someone still uses the parts as usual.
+When a Projects item links a part and says how many it needs, that many are **reserved** while the item is open (not done, not archived). The part's page shows **Reserved for projects**: the total, what's free after it (or how much more than available), and which items, with links (items in private projects show only as "a private project"). Reserving takes nothing out of stock.
+
+**Using them for the item (122)** does, and lowers what's still reserved: either **Use** beside the part on the work item, or **Use** here with **For which work item?** filled in (items that still need the part are offered first; picking one also answers "What's it for?"). The item then shows "Used 4 of 10". Undo puts the stock and the need back. It takes the same permission as before (`inventory.use`), plus being able to see the item, and to edit it if the part isn't linked to it yet. The first page's quick **Used 1** button doesn't ask for a work item. If someone else used some since the page opened, nothing is taken: the person is told what's still needed and the box is corrected. What was used is worked out from the history (`inventory_work_uses` says which item a use was for), never stored as a number.
 
 ## How it's built
 

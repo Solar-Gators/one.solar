@@ -35,18 +35,18 @@ Read: `true`
 ### person_org
 id uuid pk, user_id uuid! → profiles, division_id uuid! → org_divisions, subsystem_id uuid → org_subsystems, main bool!, updated_at timestamptz!, updated_by_name text!, leads bool!, leads_by_name text!
 
-Read: `is_member()`
+Read: `( SELECT is_member() AS is_member)`
 
 ### profile_roles
 user_id uuid pk → profiles, role text pk → roles
 
-Read: `((user_id = auth.uid()) OR is_member())`
+Read: `((user_id = auth.uid()) OR ( SELECT is_member() AS is_member))`
 Triggers: approver_stays, guest_role_alone, link_on_team_role, log_unlogged_role_change, person_lead_settle, sgaa_alum_rejoined
 
 ### profiles
 id uuid pk → users, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!
 
-Read: `((id = auth.uid()) OR is_member())`
+Read: `((id = auth.uid()) OR ( SELECT is_member() AS is_member))`
 Triggers: eval_assignments_cleanup
 
 ### removed_people
@@ -57,7 +57,7 @@ Read: `has_permission('users.manage'::text)`
 ### role_changes
 id bigint pk, changed_at timestamptz!, actor_id uuid, actor_name text!, target_id uuid, target_name text!, target_email text!, old_roles text[]!, new_roles text[]!, via text!, note text!
 
-Read: `has_permission('users.manage'::text)`
+Read: `( SELECT has_permission('users.manage'::text) AS has_permission)`
 
 ### role_notes
 id bigint pk, season text!, role text!, sub uuid, label text!, author_id uuid → profiles, author_name text!, unfinished text!, yearly text!, contacts text!, differently text!, written_at timestamptz, handed_at timestamptz
@@ -79,7 +79,7 @@ Triggers: eval_assignments_cleanup, eval_chart_role_gone, guest_role_kept
 ### settings_history
 id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_name text!, changed_at timestamptz!, note text!
 
-Read: `is_member()`
+Read: `( SELECT is_member() AS is_member)`
 
 ## Functions the website calls (39)
 
