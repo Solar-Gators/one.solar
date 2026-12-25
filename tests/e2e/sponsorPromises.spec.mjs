@@ -92,5 +92,11 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
   await page.reload();
   await expect(row('Three posts').getByRole('checkbox')).toBeDisabled();
   await expect(box.getByRole('button')).toHaveCount(0);
+  // …and ticks the one they're named on, nothing else
+  await sql(page, `update sponsor_promises set owner_id = (select id from profiles where email = 'bea-promises@ufl.edu') where what = 'Three posts'`);
+  await page.reload();
+  await row('Three posts').getByRole('checkbox').check();
+  await expect(row('Three posts')).toContainText('Done by Bea Coordinator');
+  await expect(box.getByRole('button')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
