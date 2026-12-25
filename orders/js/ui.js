@@ -47,6 +47,14 @@ export const fmtPrice = (n) => price.format(Number(n) || 0);
 
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const itemTotal = (item) => round2((Number(item.quantity) || 0) * (Number(item.unit_price) || 0));
+/** A total that says when it's not the whole story: "$120.00 so far, 3 prices missing". Rows with nothing typed don't count. */
+export function totalSoFar(total, items) {
+  const none = (v) => String(v ?? '').trim() === '';
+  const n = items.filter((i) => none(i.unit_price) && !(none(i.item_name) && none(i.part_number))).length;
+  if (!n) return fmtMoney(total);
+  const missing = `${n} price${n === 1 ? '' : 's'} missing`;
+  return Number(total) ? `${fmtMoney(total)} so far, ${missing}` : missing;
+}
 
 /** Format "YYYY-MM-DD" (a calendar date) or an ISO timestamp for display. */
 export function fmtDate(value) {

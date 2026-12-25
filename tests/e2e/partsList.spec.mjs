@@ -39,5 +39,24 @@ test('a circuit board\'s list: no prices, several boards, a part not to fit, and
   await expect(page.locator('#form-errors')).toContainText('Item 1: Unit price is required');
   await expect(page.locator('#form-errors')).toContainText('Item 2: Unit price is required');
   expect(await sql(page, 'select count(*)::int as n from requests')).toEqual([{ n: 0 }]);
+
+  // The total never passes for the whole order while prices are missing, on the form or on the saved draft.
+  const total = page.locator('#grand-total');
+  await expect(total).toHaveText('2 prices missing');
+  await price.first().fill('0.5');
+  await expect(total).toHaveText('$10.00 so far, 1 price missing');
+  await price.nth(1).fill('0');   // free is a price
+  await expect(total).toHaveText('$10.00');
+  await price.nth(1).fill('');
+  await page.locator('[data-action="add-item"]').click();   // an empty row isn't a missing price until it's named
+  await expect(total).toHaveText('$10.00 so far, 1 price missing');
+  await page.locator('#items-body [data-ifield="item_name"]').nth(2).fill('Solder');
+  await expect(total).toHaveText('$10.00 so far, 2 prices missing');
+  await page.setViewportSize({ width: 375, height: 800 });   // the longer total wraps instead of widening the page
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await page.locator('#f-title').fill('Battery board');
+  await page.locator('[data-submit="draft"]').click();
+  await expect(page.locator('.detail-items tfoot')).toContainText('$10.00 so far, 2 prices missing');
+  await expect(page.locator('.os-record-id')).toContainText('$10.00 so far, 2 prices missing');
   expect(problems).toEqual([]);
 });

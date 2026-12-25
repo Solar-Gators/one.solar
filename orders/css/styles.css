@@ -1253,6 +1253,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .compact-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
 .compact-bar > span { margin-right: auto; }
+.items-table tfoot tr:has(#grand-total) { flex-wrap: wrap; } /* "$120.00 so far, 3 prices missing" gets its own line on a phone */
 .item-needs { color: var(--amber); font-weight: 600; }
 .items-table tbody tr.item-summary { display: flex !important; align-items: center; gap: 10px; padding: 6px 10px !important; margin-bottom: 6px !important; }
 .items-table tbody tr.item-summary.needs-more { border-left: 3px solid var(--amber) !important; }
