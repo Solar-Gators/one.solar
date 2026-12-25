@@ -19,6 +19,8 @@ import { startRichText } from '../../shared/rich-text.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
 import { ask } from '../../shared/ask.js';
+import { signedOutOnPurpose } from '../../shared/drafts.js';
+import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './views/admin.js';
 import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
 
@@ -207,7 +209,7 @@ function bindMenu() {
   // Finances, Sponsors and Admin have no page links in the top bar, so no Menu button.
   document.getElementById('menu-btn')?.addEventListener('click', () => setMenu(!document.body.classList.contains('nav-open')));
   document.getElementById('account-btn').addEventListener('click', () => setAccountMenu(document.getElementById('account-pop').hidden));
-  document.getElementById('menu-sign-out').addEventListener('click', () => (closeMenus(), auth.signOut()));
+  document.getElementById('menu-sign-out').addEventListener('click', () => (closeMenus(), signOut()));
   document.getElementById('menu-report')?.addEventListener('click', () => (closeMenus(), openReportDialog()));
   bindInstall();
   bindTheme();
@@ -318,6 +320,26 @@ function createFromLink() {
   import('./views/projects/command.js').then((m) => m.newItem()).catch(() => {});
 }
 
+/** "Sign out": asks first if something isn't saved. */
+async function signOut() {
+  if (unsaved() && !(await askLeave())) return;
+  releaseGuard();
+  await auth.signOut();
+}
+
+/**
+ * The sign-in ended by itself while something on this page isn't saved and couldn't be put back later: the page stays,
+ * with a line saying what to do. `back`: the same person is signed in again (from another tab), so the line goes.
+ */
+let stayingFor = null;
+function stayOnPage(uid) {
+  stayingFor = uid;
+  document.getElementById('signed-out-note')?.remove();
+  if (!uid) return;
+  document.getElementById('banner').insertAdjacentHTML('afterend', `<div id="signed-out-note" class="announcement announcement-warning" role="alert"><div class="container">
+    Your sign-in expired. What you typed here isn't saved yet: <a href="${esc(appUrl('sign-in/'))}" target="_blank" rel="noopener">sign in again in another tab</a>, then come back here and save.</div></div>`);
+}
+
 async function main() {
   if (!isConfigured) {
     app.innerHTML = `
@@ -347,13 +369,24 @@ async function main() {
   };
 
   try {
+    let lastUser = null;
     const settings = await auth.init(async (event) => {
       if (event === 'SIGNED_IN' && goNext()) return;
+      const expired = event === 'SIGNED_OUT' && !signedOutOnPurpose();
+      if (expired && unsaved()) {
+        if (!unsavedKept()) return stayOnPage(lastUser);
+        releaseGuard();
+      }
+      if (auth.user) lastUser = auth.user.id;
+      const back = stayingFor && auth.user?.id === stayingFor;
+      if (auth.signedIn || !expired) stayOnPage(null);
+      if (back && unsaved()) return;   // the page is as they left it
       await reloadConfig().catch(() => {});
       updateChrome();
-      if (event === 'SIGNED_OUT') location.hash = `#${homePath()}`;
+      if (event === 'SIGNED_OUT' && !expired) location.hash = `#${homePath()}`;   // (expired: signing in comes back to this page)
       render();
     }, () => api.getSettings());
+    lastUser = auth.user?.id || null;
     useSettings(settings);
   } catch (err) {
     app.innerHTML = errorBox(new Error(`Could not connect to the database: ${err.message}`));

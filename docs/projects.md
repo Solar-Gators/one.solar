@@ -59,6 +59,11 @@ changes and saves them once there is one again, as long as one.solar stays open.
 **Descriptions and comments** have a small toolbar (bold, italic, heading, lists, link). They're kept as plain text with marks: `**bold**`, `- lists`, `# headings`,
 `[text](https://link)`. Everything typed is escaped first; nothing typed is ever run.
 
+You can keep typing while something else on the item saves. A description, comment or long field you were writing when
+your sign-in expired is back once you sign in again in the same tab (`orders/js/keepTyping.js`, `shared/drafts.js`: kept in
+that tab only, 12 hours at most, gone when you save, throw it away or sign out). A new box that people write in only needs
+`data-typing="<name>"`.
+
 ### Working fast (the same everywhere)
 
 - **Change things where they show.** Click a status, owner, due or start date, priority, estimate or progress (in
