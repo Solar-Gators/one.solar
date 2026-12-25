@@ -29,7 +29,6 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
   await box.locator('[name="what"]').fill('Logo on the car');
   await box.getByRole('button', { name: 'By when?' }).click();
   await page.locator('.pm-pick input[type="date"]').fill('2026-01-15');
-  await page.locator('.pm-pick input[type="date"]').press('Enter').catch(() => {});   // (picking the day already closed it)
   await expect(box.locator('[data-promise-due]')).toContainText('By Jan 15');
   await box.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(row('Logo on the car')).toContainText('Was due Jan 15');
@@ -67,6 +66,11 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
   await expect(page.locator('.kcard', { hasText: 'Ford' })).toContainText('1 promise late');
   await page.getByRole('tab', { name: 'Promises' }).click();
   await expect(page.locator('#sp-body tbody tr')).toHaveCount(2);
+  await page.setViewportSize({ width: 375, height: 800 });   // on a phone the open tab is in view, though the tabs scroll
+  await page.getByRole('tab', { name: 'Board' }).click();
+  await page.getByRole('tab', { name: 'Promises' }).click();
+  await expect(page.getByRole('tab', { name: 'Promises', selected: true })).toBeInViewport({ ratio: 0.9 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('#sp-q').fill('logo');
   await expect(page.locator('#sp-body tbody tr')).toHaveCount(1);
   await page.locator('#sp-body').getByRole('checkbox').check();

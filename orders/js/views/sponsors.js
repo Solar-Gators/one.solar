@@ -631,10 +631,12 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   });
 
   draw();
-  // on a phone the tabs scroll sideways: keep the open one in view
-  const tabs = el.querySelector('.page-tabs');
-  const openTab = tabs.querySelector('[aria-selected="true"]');
-  if (openTab.offsetLeft + openTab.offsetWidth > tabs.offsetLeft + tabs.clientWidth) tabs.scrollLeft = tabs.scrollWidth;
+  // on a phone the tabs scroll sideways: keep the open one in view (once the page is on screen and has a width)
+  requestAnimationFrame(() => {
+    const tabs = el.querySelector('.page-tabs');
+    const tab = tabs?.querySelector('[aria-selected="true"]');
+    if (tab) tabs.scrollLeft += Math.max(0, tab.getBoundingClientRect().right - tabs.getBoundingClientRect().right);
+  });
 }
 
 // ---- Tags: rename or merge across every card (027) ---------------------------------------
