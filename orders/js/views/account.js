@@ -2,10 +2,11 @@
 import { homePath } from '../appMode.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, errorBox, setFlash, takeFlash } from '../ui.js';
+import { esc, errorBox, fmtDate, setFlash, takeFlash } from '../ui.js';
 import { accountOrgSection } from './peopleOrg.js';
 import { pm } from '../projects/api.js';
 import { openPicker } from './projects/pick.js';
+import { renderRoleNotes, notesHref } from './roleNotes.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
@@ -77,31 +78,47 @@ export function myEvents(config) {
   ].filter(Boolean);
 }
 
-/** 109: the roles I have, each with "Hand over…": it moves right away. Hidden for people with no role to give. */
-async function rolesCard(el, rerender) {
+/** The roles I have, each with its notes (111) and "Hand over…" (109: it moves right away); then roles I had, to finish or read my notes. Hidden for people with neither. */
+async function rolesCard(el, config, rerender) {
   const card = el.querySelector('#roles-card');
-  const mine = await api.myPositions().catch((err) => ({ err }));
-  if (!mine?.err && !mine?.positions.length) return;
+  const hasNotes = Number(config.schemaVersion) >= 111;
+  let mine;
+  let notes;
+  try {
+    [mine, { mine: notes }] = await Promise.all([api.myPositions(), hasNotes ? api.myRoleNotes() : { mine: [] }]);
+  } catch (err) {
+    card.hidden = false;
+    card.innerHTML = `<h2>Your roles</h2>${errorBox(err)}`;
+    return;
+  }
+  const positions = mine?.positions || [];
+  const had = notes.filter((n) => !n.holds);
+  if (!positions.length && !had.length) return;
   card.hidden = false;
-  if (mine.err) return void (card.innerHTML = `<h2>Hand over a role</h2>${errorBox(mine.err)}`);
-  const leads = mine.positions.filter((p) => p.sub).length;
-  card.innerHTML = `<h2>Hand over a role</h2>
-    <p class="muted small">Pick your successor and the role moves to them right away. You don't keep it. Everything else about your account stays the same.</p>
-    ${mine.positions.map((p, i) => { const next = mine.people.find((x) => x.id === p.to)?.name; return `<div class="ns-row"><strong>${esc(p.label)}</strong><span class="muted small">${next ? `Goes to ${esc(next)} when the season changes` : ''}</span>
-      <div><button type="button" class="btn btn-sm" data-give="${i}" aria-haspopup="listbox" aria-label="Hand over ${esc(p.label)}">Hand over…</button></div></div>`; }).join('')}
+  const leads = positions.filter((p) => p.sub).length;
+  const count = (p) => notes.find((n) => n.role === p.role && n.sub === p.sub)?.others || 0;
+  card.innerHTML = `<h2>Your roles</h2>
+    ${positions.length ? `<p class="muted small">${hasNotes ? 'Keep notes for whoever has your role after you, any time of the year. ' : ''}Handing a role over moves it to your successor right away. You don't keep it. Everything else about your account stays the same.</p>` : ''}
+    ${positions.map((p, i) => { const next = mine.people.find((x) => x.id === p.to)?.name; const n = count(p); return `<div class="ns-row"><strong>${esc(p.label)}</strong><span class="muted small">${[
+      n && `${n} note${n === 1 ? '' : 's'} from before you`, next && `Goes to ${esc(next)} when the season changes`].filter(Boolean).join(' · ')}</span>
+      <div>${hasNotes ? `<a class="btn btn-sm" href="${notesHref(p.role, p.sub)}" aria-label="Notes for ${esc(p.label)}">Notes</a>` : ''}
+        <button type="button" class="btn btn-sm" data-give="${i}" aria-haspopup="listbox" aria-label="Hand over ${esc(p.label)}">Hand over…</button></div></div>`; }).join('')}
+    ${had.map((n) => `<div class="ns-row" data-had><strong>${esc(n.label)}</strong><span class="muted small">Not your role any more${n.until ? `. You can finish your notes until ${fmtDate(n.until)}` : ''}</span>
+      <div><a class="btn btn-sm" href="${notesHref(n.role, n.sub)}">${n.until ? (n.written ? 'Finish your notes' : 'Leave notes') : 'Read your notes'}</a></div></div>`).join('')}
     <div id="roles-errors"></div>`;
   card.querySelectorAll('[data-give]').forEach((b) => b.addEventListener('click', async () => {
-    const p = mine.positions[b.dataset.give];
+    const p = positions[b.dataset.give];
     const to = await openPicker(b, { label: `Who becomes ${p.label}?`, value: '', search: true, placeholder: 'Type a name', width: 260, options: mine.people.map((x) => ({ value: x.id, label: x.name })) });
     if (!to) return;
     const name = mine.people.find((x) => x.id === to).name;
-    if (!confirm(`Make ${name} ${p.label} now?\n\nYou stop being ${p.label} right away${p.sub && leads > 1 ? ", and you're taken out of that subsystem. You keep the others" : ''}. Only ${name} or an Admin can give it back.`)) return;
+    if (!confirm(`Make ${name} ${p.label} now?\n\nYou stop being ${p.label} right away${p.sub && leads > 1 ? ", and you're taken out of that subsystem. You keep the others" : ''}. Only ${name} or an Admin can give it back.${hasNotes ? '\n\nNext you can leave them notes, if you like.' : ''}`)) return;
     b.disabled = true;
     try {
       await api.handOverRoleNow(p.role, p.sub, to);
       await auth.refresh();
       setFlash(`${name} is now ${p.label}. They'll see it in their Inbox.`);
-      await rerender();
+      if (hasNotes) location.hash = `${notesHref(p.role, p.sub)}&handed=1`;
+      else await rerender();
     } catch (err) {
       card.querySelector('#roles-errors').innerHTML = errorBox(err);
       b.disabled = false;
@@ -109,7 +126,9 @@ async function rolesCard(el, rerender) {
   }));
 }
 
-export async function renderAccount(el, { config, rerender }) {
+export async function renderAccount(el, { config, params, rerender }) {
+  const role = params?.query?.get('notes');   // #/account?notes=treasurer: that role's notes (111)
+  if (role && Number(config.schemaVersion) >= 111) return renderRoleNotes(el, { role, handed: params.query.has('handed'), rerender });
   const user = auth.user;
   const notify = config.notifications || {};
   // 052: a UF address stops working soon after graduation, so alumni (and former members) are asked to switch.
@@ -176,7 +195,7 @@ export async function renderAccount(el, { config, rerender }) {
       </section>
     </div>`;
 
-  if (Number(config.schemaVersion) >= 109) rolesCard(el, rerender);   // fills in after loading
+  if (Number(config.schemaVersion) >= 109) rolesCard(el, config, rerender);   // fills in after loading
   accountOrgSection(el, config);   // 056: your division & subsystems (fills in after loading)
   el.querySelector('#email-form').addEventListener('submit', async (e) => {
     e.preventDefault();

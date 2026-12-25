@@ -305,7 +305,12 @@ Starting a season also:
 - **Requests, Export & Archive:** the new season shows by default, and last season's requests are in the Archive with their full history.
 - **Welcome:** everyone sees their subsystem, who leads it, and their open work once on Today.
 
-**In the middle of the year:** My account → **Hand over a role** gives a role you have to someone else right away (109). You don't keep it, and Admin → Users → Role changes shows it. Someone who leads two subsystems keeps the other one. The successor is told in Inbox → Updates, here and when the season starts (110).
+**In the middle of the year:** My account → **Your roles** → **Hand over…** gives a role you have to someone else right away (109). You don't keep it, and Admin → Users → Role changes shows it. Someone who leads two subsystems keeps the other one. The successor is told in Inbox → Updates, here and when the season starts (110).
+
+**Notes for a role (111):** My account → **Your roles** → **Notes** has four optional boxes for whoever comes next: what's half finished, what comes up every year, who to talk to outside the team, and what you'd do differently. They belong to the role (for a lead: the subsystem), so each season adds one and the older ones stay below. You can write any time you have the role; they're offered when you pick a successor, and you can finish yours for 30 days after handing over, also as an alum. The successor's Inbox message links to them, also when an Admin gives them the role.
+- **Who reads them:** whoever has the role now, whoever wrote them (their own), and whoever has "Manage people" (Admins, and by default the Chief Engineers and the Treasurer). If two people have a role, each writes their own and reads both.
+- **A role nobody has:** the notes wait. People with "Manage people" open them from **New season → This year's leads**.
+- **Undo** of a season change, deleting an account or deleting a role never deletes a note. No passwords belong in them.
 
 **Who may change people** is the same as on Admin → Users. Changes the person starting may not make (Treasurer and Chief Engineer are handed over by an Admin, or by whoever has them now) are listed on step 5 for someone who may, with **Finish these now**.
 

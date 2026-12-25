@@ -889,6 +889,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_role_notes": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_today": {
   "args": "",
   "returns": "jsonb",
@@ -1404,6 +1409,16 @@
   "returns": "text",
   "anon": false
  },
+ "role_notes_left": {
+  "args": "p_role text, p_sub uuid",
+  "returns": "integer",
+  "anon": false
+ },
+ "role_notes_of": {
+  "args": "p_role text, p_sub uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "save_finance_season": {
   "args": "p_season text, p_fields jsonb",
   "returns": "void",
@@ -1442,6 +1457,11 @@
  "save_request_once": {
   "args": "p_client_token uuid, p_request jsonb, p_items jsonb, p_action text",
   "returns": "text",
+  "anon": false
+ },
+ "save_role_note": {
+  "args": "p_role text, p_sub uuid, p_note jsonb, p_seen timestamp with time zone",
+  "returns": "void",
   "anon": false
  },
  "save_season_step": {

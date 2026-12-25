@@ -274,6 +274,18 @@ export const api = {
   async handOverRoleNow(role, sub, to) {
     unwrap(await supabase.rpc('hand_over_role_now', { p_role: role, p_sub: sub || null, p_to: to }));
   },
+  /** 111: { mine: the roles whose notes I can open, all: every role with notes (people who manage people) }. */
+  async myRoleNotes() {
+    return unwrapOr({ mine: [], all: [] }, await supabase.rpc('my_role_notes', {}));
+  },
+  /** 111: one role's notes; sub: a lead's subsystem. */
+  async roleNotes(role, sub) {
+    return unwrap(await supabase.rpc('role_notes_of', { p_role: role, p_sub: sub || null }));
+  },
+  /** Refused (OS409) if I changed them in another tab since `seen`. */
+  async saveRoleNote(role, sub, note, seen) {
+    unwrap(await supabase.rpc('save_role_note', { p_role: role, p_sub: sub || null, p_note: note, p_seen: seen || null }));
+  },
   /** What the season change asks of me (inbox/#/season), or null. */
   async seasonQuestions() {
     return unwrapOr(null, await supabase.rpc('season_questions', {}));

@@ -1,6 +1,6 @@
 /** Changing the season (106, 107): the seven-step New season page, Undo, warnings before the last Treasurer goes, and old links that still open. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp } from './helpers.mjs';
+import { watch, open, signUp, signOut } from './helpers.mjs';
 
 const start = async (page) => {
   const problems = await watch(page);
@@ -84,6 +84,7 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await page.fill('.pm-pick-q', 'Kira');
   await page.keyboard.press('Enter');
   await expect(page.locator('.ns-row:has([data-over])')).toContainText('Goes to Kira Kaplan');
+  await expect(page.locator('.ns-row:has([data-over]) a')).toHaveText('Leave notes for Kira Kaplan');   // 111: offered as they pick
   await page.click('[data-over]');
   await page.fill('.pm-pick-q', 'keeping');
   await page.keyboard.press('Enter');
@@ -166,7 +167,7 @@ test('the only Treasurer: a warning before Graduated, Deactivate and taking the 
   expect(problems).toEqual([]);
 });
 
-test('My account: hand over a role now; saying no changes nothing, yes moves it and the row is gone', async ({ page }) => {
+test('My account: hand over a role now; saying no changes nothing, yes moves it, offers the notes, and they can be finished later', async ({ page }) => {
   const { problems, q } = await start(page);
   const kira = '00000000-0000-0000-0000-0000000005e2';
   await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'kira-now@ufl.edu', 'x', '{"full_name":"Kira Kaplan"}')`, [kira]);
@@ -186,9 +187,67 @@ test('My account: hand over a role now; saying no changes nothing, yes moves it 
   expect(await pick(false)).toContain('Make Kira Kaplan Treasurer now?');
   expect(await who()).toBe(0);
   await pick(true);
-  await expect(page.locator('.ns-row:has-text("Treasurer")')).toHaveCount(0);
-  await expect(page.locator('#roles-card')).toContainText('Admin');   // the other role stays
+  await expect(page.locator('h1')).toHaveText('Notes: Treasurer');   // 111: offered right away, never required
+  await page.click('.form-actions a:has-text("Not now")');
+  await expect(page.locator('.ns-row:has-text("Treasurer") [data-give]')).toHaveCount(0);
+  await expect(page.locator('[data-had]')).toContainText('Not your role any more. You can finish your notes until');
+  await expect(page.locator('.ns-row:has-text("Admin") [data-give]')).toBeVisible();   // the other role stays
   expect(await who()).toBe(1);
   expect((await q(`select title, body from os_notices where user_id = $1 and kind = 'role'`, [kira]))[0]).toMatchObject({ title: "You're now Treasurer" });
   expect(problems).toEqual([]);
+});
+
+test('notes for a role: written any time, kept until saved, and found by the next person from their Inbox', async ({ page }) => {
+  const { problems, q, season } = await start(page);
+  const kira = '00000000-0000-0000-0000-0000000005e2';
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'kira-notes@ufl.edu', 'correct-horse-9', '{"full_name":"Kira Kaplan"}')`, [kira]);
+  await q(`delete from profile_roles where user_id = $1`, [kira]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member')`, [kira]);
+  await q(`insert into profile_roles (user_id, role) select id, 'treasurer' from profiles where email = 'ada-season@ufl.edu'`);
+  const box = (name) => page.locator(`.field:has([name="${name}"]) .rt-area`);
+
+  await open(page, '/account/', '[data-give]');
+  await page.click('[aria-label="Notes for Treasurer"]');
+  await expect(page.locator('.account-page')).toContainText('No passwords here');
+  await box('unfinished').click();
+  await page.keyboard.type('The cell quote is waiting on the vendor');
+  const asked = answer(page, false);
+  await page.click('.subtitle a');   // leaving with something unsaved asks first
+  expect(await asked).toContain('unsaved changes');
+  await page.click('#role-note [type="submit"]');
+  await expect(page.locator('#role-note')).toContainText('Saved ');
+  await expect(box('unfinished')).toHaveText('The cell quote is waiting on the vendor');
+
+  await page.click('.subtitle a');
+  await page.locator('.ns-row:has-text("Treasurer") [data-give]').click();
+  await page.fill('.pm-pick-q', 'Kira');
+  const sure = answer(page);
+  await page.keyboard.press('Enter');
+  expect(await sure).toContain('Next you can leave them notes');
+  await expect(page.locator('.account-page')).toContainText('Kira Kaplan has this role now. You can finish these until');
+  await box('contacts').click();
+  await page.keyboard.type('Ask at the front desk');
+  await page.click('#role-note [type="submit"]');
+  await expect(page.locator('[data-had]')).toContainText('Finish your notes');
+
+  await signOut(page);
+  await page.fill('#l-email', 'kira-notes@ufl.edu');
+  await page.fill('#l-pass', 'correct-horse-9');
+  await page.locator('#auth-form [type="submit"]').click();
+  await expect(page.locator('#auth-form')).toHaveCount(0);
+  await page.waitForFunction(() => location.pathname.startsWith('/orders/'));
+  await open(page, '/inbox/#/inbox/updates', '.os-inbox-row');
+  await expect(page.locator('.os-inbox-preview')).toContainText('There are notes from whoever had it before you.');
+  await expect(page.locator('.os-inbox-preview .form-actions')).toContainText('Your first week');
+  await page.click('[data-open-sel]');
+  await expect(page.locator('.role-note h3')).toContainText(`${season} · Ada Admin`);
+  await expect(page.locator('.role-note')).toContainText('The cell quote is waiting on the vendor');
+  await expect(page.locator('.role-note')).toContainText('Ask at the front desk');
+  await expect(page.locator('#role-note')).toBeHidden();   // reading comes first; writing is one click away
+  await page.click('.ns-more summary');
+  await expect(page.locator('#role-note')).toBeVisible();
+  await page.goto('about:blank');
+  await open(page, '/account/#/account?notes=admin', '.alert, .error-box, [role="alert"]');   // not their role
+  await expect(page.locator('main')).toContainText('Only whoever has this role now');
+  expect(problems.filter((x) => !/403|400/.test(x))).toEqual([]);
 });

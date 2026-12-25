@@ -2097,6 +2097,9 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .ns-nums { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 10px 0 14px; color: var(--muted); }
 .ns-nums strong { display: block; font-size: 24px; line-height: 1.2; color: var(--text); }
 .ns-more { margin: 4px 0 10px; }
+.role-note + .role-note { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
+.role-note h3 { margin: 0 0 4px; font-size: var(--fs-lg); }
+.role-note h4 { margin: 12px 0 2px; font-size: var(--fs-base); }
 .ns-more summary { cursor: pointer; padding: 6px 0; color: var(--blue); }
 .ns-pick { width: 100%; min-height: var(--h-control); padding: 4px 10px; font: inherit; text-align: left; color: var(--text); background: var(--control-bg); border: 1px solid var(--control-border); border-radius: var(--r); cursor: pointer; }
 .ns-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; padding: 6px 0 12px; }

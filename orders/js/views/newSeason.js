@@ -14,6 +14,7 @@ import { carsOf } from './sponsors.js';
 import { leftOver } from './finances.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { adminHeader } from './admin.js';
+import { notesHref } from './roleNotes.js';
 
 const STEPS = ['Who is coming back?', "Last season's orders", "This year's leads", 'Work not finished', 'Start the season', 'Money', 'Outside one.solar'];
 export const ANSWERS = [['back', 'Coming back'], ['graduating', 'Graduating'], ['leaving', 'Leaving']];
@@ -202,17 +203,24 @@ export async function renderNewSeason(el, ctx) {
 
   // ---- 3. This year's leads -----------------------------------------------------------------------------------
   if (at === 3) {
+    // 111: your own role's notes, and for whoever manages people every role's (also of roles nobody has now)
+    const kept = Number(config.schemaVersion) >= 111 && auth.can('users.manage') ? (await api.myRoleNotes().catch(() => ({ all: [] }))).all : [];
+    const notesLink = (x, text) => `<a href="${esc(appUrl('account/'))}${notesHref(x.role, x.sub)}">${esc(text)}</a>`;
+    const notesOf = (x) => (Number(config.schemaVersion) >= 111 && x.from === auth.user.id ? ` · ${notesLink(x, x.to && x.to !== x.from ? `Leave notes for ${who.get(x.to).name}` : 'Notes for this role')}`
+      : kept.some((k) => k.role === x.role && k.sub === x.sub) ? ` · ${notesLink(x, 'Read the notes')}` : '');
+    const others = kept.filter((k) => !positions.some((x) => x.role === k.role && x.sub === k.sub));
     const blocked = [...new Set(positions.filter((x) => x.problem).map((x) => x.label))];
     const draw = () => {
       const empty = positions.some((x) => x.role === 'treasurer' && x.to) ? '' : noTreasurer || 'Nobody is Treasurer yet.';
       box.innerHTML = `<p class="muted">Last year's person is on the left. ${started ? 'New roles start as soon as you save.' : 'New roles start the day the season starts, so nobody loses access early.'}</p>
         ${positions.map((x, i) => {
           const p = who.get(x.from);
-          return row(esc(x.label), p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now',
+          return row(esc(x.label), p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) + notesOf(x) : `Nobody now${notesOf(x)}`,
             personButton(`data-lead="${i}"`, x.to, 'Pick someone', x.label));
         }).join('')}
         ${empty ? `<div class="alert alert-warning">${esc(empty)}</div>` : ''}
         ${blocked.length ? `<p class="muted small">Save your picks here. ${esc(blocked.join(', '))} can only be handed over by an Admin or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox). Otherwise an Admin is asked to finish ${blocked.length === 1 ? 'it' : 'them'}.</p>` : ''}
+        ${others.length ? `<p class="muted small">Notes for roles that aren't listed here: ${others.map((k) => notesLink(k, k.label)).join(', ')}.</p>` : ''}
         ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
       act('#ns-save', () => saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to }))));
     };
