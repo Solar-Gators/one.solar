@@ -1,7 +1,7 @@
-select public.migration_begin(115);
+select public.migration_begin(124);
 
 -- =============================================================================
--- 115: a short email or Teams outage no longer loses messages
+-- 124: a short email or Teams outage no longer loses messages
 -- =============================================================================
 --
 --   1. finish_notification(): a failed message waits 5 minutes, 30 minutes, 2 hours, then 12 hours before each new try
@@ -226,4 +226,4 @@ grant execute on function public.finish_notification_unsure(bigint, text) to ser
 revoke execute on function public.retry_failed_notifications(boolean), public.retry_notification_anyway(bigint) from public, anon;
 grant execute on function public.retry_failed_notifications(boolean), public.retry_notification_anyway(bigint) to authenticated;
 
-select public.migration_done(115, '115_message_retries.sql');
+select public.migration_done(124, '124_message_retries.sql');

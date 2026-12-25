@@ -1068,12 +1068,12 @@ await test('the sender claims each message once, retries failures, then gives up
     assert.equal(new Set([...first, ...second].map((r) => r.id)).size, first.length + second.length); // no overlap
     const id = first[0].id;
     await db.query(`select finish_notification($1, true, '')`, [first[1].id]);
-    await db.query(`update notification_outbox set event = 'items_changed' where id = $1`, [id]); // news that stays true: outdated news isn't tried again (115)
+    await db.query(`update notification_outbox set event = 'items_changed' where id = $1`, [id]); // news that stays true: outdated news isn't tried again (124)
     for (let i = 0; i < 5; i++) {
       await db.query(`select finish_notification($1, false, 'Mailbox unavailable')`, [id]);
       if (i === 4) break;
       const wait = (await db.query(`select status, round(extract(epoch from send_after - now()) / 60)::int m from notification_outbox where id = $1`, [id])).rows[0];
-      assert.deepEqual(wait, { status: 'pending', m: [5, 30, 120, 720][i] }); // longer before each new try (115)
+      assert.deepEqual(wait, { status: 'pending', m: [5, 30, 120, 720][i] }); // longer before each new try (124)
       assert.equal((await db.query(`select * from claim_notifications(100)`)).rows.filter((r) => r.id === id).length, 0); // not yet
       await db.query(`update notification_outbox set send_after = now() where id = $1`, [id]);
       await db.query(`select * from claim_notifications(100)`); // time's up → picked up again

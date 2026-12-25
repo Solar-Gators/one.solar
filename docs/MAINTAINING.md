@@ -256,7 +256,7 @@ Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifica
 (With the Supabase CLI instead: `supabase functions deploy send-notifications`.)
 
 #### Going live: messages that fail are tried again later
-**This update's number: 115** (the file `supabase/migrations/…_message_retries.sql`). If it gets another number when it's merged, change it on this line only; "the number" below means this one.
+**This update's number: 124** (the file `supabase/migrations/…_message_retries.sql`). If it gets another number when it's merged, change it on this line only; "the number" below means this one.
 
 1. **Before merging, check that the 5-minute schedule works.** The later tries depend on it. In the SQL Editor:
    - `select status, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'send-notifications') order by start_time desc limit 5;` shows five runs, 5 minutes apart. "succeeded" only means the call was started.

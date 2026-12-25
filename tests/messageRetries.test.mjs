@@ -1,5 +1,5 @@
 /**
- * Emails and Teams messages when sending fails (migration 115). Runs the real send-notifications code against the real
+ * Emails and Teams messages when sending fails (migration 124). Runs the real send-notifications code against the real
  * database functions, with a mail / Teams service that refuses, drops the line or works.
  *
  *   node tests/messageRetries.test.mjs
@@ -76,7 +76,7 @@ const people = {};
 for (const [name, roles] of Object.entries({ admin: ['admin'], member: ['member'], lead: ['member', 'subsystem_lead'], treasurer: ['member', 'treasurer'], ce: ['member', 'ce'], guest: ['guest'], former: ['alumni'] })) people[name] = await person(name, roles);
 const retryAll = () => as(people.admin, async () => (await q(`select retry_failed_notifications() r`))[0].r);
 
-console.log('Messages when sending fails (115)');
+console.log('Messages when sending fails (124)');
 
 await test('a short outage: one try per message, then all of them arrive 5 minutes later, once', async () => {
   await add(3);
@@ -271,7 +271,7 @@ await test('Retry on a message to someone who left asks first', async () => {
 
 await test('with the old sender still running: its cut-off batch goes out later instead of all stopping, and failures wait', async () => {
   await add(30);
-  const old = async (die) => { // what the sender did before 115: 25 at a time, no word when it is cut off
+  const old = async (die) => { // what the sender did before 124: 25 at a time, no word when it is cut off
     for (let round = 0; round < 10; round++) {
       const rows = await q(`select * from claim_notifications(25)`);
       if (!rows.length) return;

@@ -289,7 +289,7 @@ function statusText(m) {
 /** "3 emails sent, 2 messages handed to Teams". */
 function sentText(r) {
   const some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
-  if (r.teams === undefined) return some(r.sent, 'message sent', 'messages sent').join(''); // the sender from before 115 doesn't say
+  if (r.teams === undefined) return some(r.sent, 'message sent', 'messages sent').join(''); // the sender from before 124 doesn't say
   const teams = r.teams;
   return [...some(r.sent - teams, 'email sent', 'emails sent'), ...some(teams, 'message handed to Teams', 'messages handed to Teams')].join(', ');
 }
