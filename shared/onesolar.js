@@ -6,7 +6,7 @@
  * Links between apps are worked out from where this file is served, so the same code works at
  * solar-gators.github.io/one.solar/, on a custom domain, and on localhost.
  */
-export { SUPABASE_URL, SUPABASE_ANON_KEY, PRACTICE } from './config.js';
+export { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 /** The site root: the folder holding the home screen (index.html) and every app folder. */
 export const ROOT = new URL('../', import.meta.url);

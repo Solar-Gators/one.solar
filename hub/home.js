@@ -25,7 +25,7 @@
 // A namespace import, so a browser still holding an older cached apps.js (GitHub Pages caches files
 // for 10 minutes) gets the default sections instead of a blank page.
 import * as appList from './apps.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, PRACTICE, appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
 
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
@@ -38,6 +38,8 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 const APPS = appList.APPS || [];
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
 
+// npm run dev:fake: its server (tools/dev-server.mjs) puts this made-up address in place of the real database's.
+const PRACTICE = SUPABASE_URL.endsWith('.invalid');
 const FAKE = isLocal && new URLSearchParams(location.search).has('fake');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

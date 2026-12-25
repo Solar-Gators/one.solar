@@ -749,7 +749,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 /* The one.solar Supabase project and links (../shared/config.js). The key is meant to be public:
    row-level security in the database protects the data. */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, PRACTICE, appUrl, signInUrl, registerServiceWorker } from "../shared/onesolar.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, signInUrl, registerServiceWorker } from "../shared/onesolar.js";
 registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
@@ -772,6 +772,7 @@ const MASTER_SEED = "00000000-0000-4000-8000-0000000000a1";
 
 /* Local testing only. With npm run dev:fake (PRACTICE) every app shares one pretend database: an in-browser Postgres with
    every migration, so the database's own rules apply. ?fake on localhost does the same, with a sign-in form of its own. */
+const PRACTICE = SUPABASE_URL.endsWith(".invalid");
 const FAKE = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("fake");
 const sb = PRACTICE ? (await import("../orders/js/supabase.js")).supabase
   : FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
