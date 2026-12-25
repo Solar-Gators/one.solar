@@ -38,6 +38,7 @@ export const ICONS = {
   finances: 'M12 3v18M16 7h-6a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8',
   sponsors: 'M12 4l2.5 5l5.5.8l-4 3.9l1 5.5l-5-2.6l-5 2.6l1-5.5l-4-3.9l5.5-.8z',
   events: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4',
+  vault: 'M3 6h6l2 2h10v11H3zM3 11h18',
   evals: 'M8 4h8v3H8zM6 5.5H5V21h14V5.5h-1M9 12h6M9 16h4',
   sgaa: 'M3 9l9-4l9 4l-9 4zM7 11v4c2 2 8 2 10 0v-4',
   gatorwire: 'M4 7h6v10H4zM14 7h6v10h-6zM10 12h4',
@@ -73,11 +74,11 @@ export const CREATE = [
 ];
 
 /** Which apps sit under "Apps" (the rest of the home screen's cards are tools and links, under "More"). */
-const TEAM_APPS = ['orders', 'projects', 'inventory', 'finances', 'sponsors', 'events', 'evals', 'sgaa'];
+const TEAM_APPS = ['orders', 'projects', 'vault', 'inventory', 'finances', 'sponsors', 'events', 'evals', 'sgaa'];
 /** Names and addresses of the apps built from the shared code, for when the list above doesn't have them. */
 const THIS_APP = {
   orders: { name: 'Orders', href: 'orders/' }, projects: { name: 'Workbench', href: 'projects/' }, inventory: { name: 'Inventory', href: 'inventory/' },
-  finances: { name: 'Finances', href: 'finances/' }, sponsors: { name: 'Sponsors', href: 'sponsors/' }, events: { name: 'Events', href: 'events/' },
+  finances: { name: 'Finances', href: 'finances/' }, sponsors: { name: 'Sponsors', href: 'sponsors/' }, events: { name: 'Events', href: 'events/' }, vault: { name: 'PLM Vault', href: 'vault/' },
   admin: { name: 'Admin', href: 'admin/' },
 };
 

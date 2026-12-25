@@ -18,11 +18,11 @@
 | How do records in two apps link to each other? | [integrations.md](integrations.md) |
 
 **One page per app:** [Orders, Finances, Sponsors, Admin](orders.md) · [Workbench](projects.md) · [Inventory](inventory.md) ·
-[Events](events.md) · [Solar Evals](solar-evals.md) · [Alumni hub](sgaa.md) · [GatorWire](gatorwire.md)
+[PLM Vault](vault.md) · [Events](events.md) · [Solar Evals](solar-evals.md) · [Alumni hub](sgaa.md) · [GatorWire](gatorwire.md)
 
 **Before changing an app's code**, read the short `CLAUDE.md` in its folder. It is written for AI assistants, but it's the
 quickest way in for a person too: [Workbench](../orders/js/views/projects/CLAUDE.md) ·
-[Inventory](../orders/js/views/inventory/CLAUDE.md) · [Events](../orders/js/views/events/CLAUDE.md) ·
+[Inventory](../orders/js/views/inventory/CLAUDE.md) · [PLM Vault](../orders/js/views/vault/CLAUDE.md) · [Events](../orders/js/views/events/CLAUDE.md) ·
 [Solar Evals](../evals/CLAUDE.md)
 
 Each fact lives in one place; the others link to it. `node tests/run-all.mjs guides` checks the links and file names.

@@ -34,6 +34,7 @@ export const SITE_PATHS = [
   'inventory/',
   'projects/',
   'events/',
+  'vault/',
   'evals/',
   'gatorwire/',
   'scope-map/',

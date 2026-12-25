@@ -60,6 +60,7 @@ import { renderItem } from './views/projects/item.js';
 import { renderDashboards } from './views/projects/dashboards.js';
 import { renderTemplates } from './views/projects/templates.js';
 import { renderKinds } from './views/projects/kinds.js';
+import { renderVault } from './views/vault/vault.js';
 import { renderEventsHome } from './views/events/home.js';
 import { renderEventList } from './views/events/list.js';
 import { renderEventForm } from './views/events/form.js';
@@ -213,6 +214,8 @@ const ROUTES = [
   { pattern: /^\/projects\/templates$/, nav: 'pm-templates', view: renderTemplates, perm: ['projects.create', 'projects.manage'] },
   { pattern: /^\/projects\/inbox$/, view: async () => location.replace(`${appUrl('inbox/')}${location.search}#/inbox/updates`) },   // 101: one Inbox
   { pattern: /^\/projects\/kinds$/, nav: 'pm-kinds', view: renderKinds, perm: PM_PERMS },
+  // PLM Vault (128). Everyone on the team looks; leads and above change their subsystem's part.
+  { pattern: /^\/vault(?:\/([sf])\/([0-9a-f-]{36}))?$/, nav: 'vault', view: renderVault },
   // Events (064). Every member: their invitations, RSVPs, check-in. Leads: create, run check-in, stats.
   { pattern: /^\/events$/, nav: 'ev-mine', view: renderEventsHome },
   { pattern: /^\/events\/all$/, nav: 'ev-all', view: renderEventList },

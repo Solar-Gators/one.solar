@@ -1904,6 +1904,61 @@
   "returns": "timestamp with time zone",
   "anon": false
  },
+ "vault_add_file": {
+  "args": "p_parent uuid, p_name text, p_file jsonb",
+  "returns": "uuid",
+  "anon": false
+ },
+ "vault_add_folders": {
+  "args": "p_parent uuid, p_names text[]",
+  "returns": "uuid[]",
+  "anon": false
+ },
+ "vault_add_project": {
+  "args": "p_sub uuid, p_program uuid, p_name text, p_folders text[], p_phases jsonb, p_copy uuid",
+  "returns": "uuid",
+  "anon": false
+ },
+ "vault_change": {
+  "args": "p_id uuid, p_version integer, p_name text, p_file jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "vault_home": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "vault_move": {
+  "args": "p_id uuid, p_to uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "vault_put_back": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "vault_remove": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "vault_save_view": {
+  "args": "p_prefs jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "vault_set_phases": {
+  "args": "p_project uuid, p_version integer, p_phases jsonb, p_now text",
+  "returns": "void",
+  "anon": false
+ },
+ "vault_shift": {
+  "args": "p_id uuid, p_up boolean",
+  "returns": "void",
+  "anon": false
+ },
  "waiting_guests": {
   "args": "",
   "returns": "TABLE(id uuid, full_name text, email text, created_at timestamp with time zone)",
