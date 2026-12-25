@@ -65,7 +65,7 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (31)
+## Functions the website calls (32)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
 - `my_inbox()` → jsonb · 113:336 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
@@ -77,6 +77,7 @@ Read: only through functions
 - `my_updates()` → jsonb · 113:164
 - `my_updates_read(ids text[])` → void · 113:254
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
+- `os_day(at timestamptz)` → date · 114:20
 - `os_delete_comment(id uuid)` → void · 082:88
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 068:122
@@ -99,7 +100,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 113:273
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (28)
+## Helpers, only used inside the database (29)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 013:212 · Same as 010, plus: only messages whose time has come, and "needs your approval" messages for requests that ar…
@@ -117,6 +118,7 @@ Read: only through functions
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
 - `os_put_back(parts jsonb)` → void · 083:84
+- `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 096:263 · needs `Space role: delete`
 - `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`

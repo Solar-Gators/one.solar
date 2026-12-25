@@ -9,6 +9,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 5199;
+// The team's clock, for the browser and for the tests' own dates: GitHub's computers run on world time, which is already
+// tomorrow in the evening.
+process.env.TZ = 'America/New_York';
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -21,6 +24,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
+    timezoneId: 'America/New_York',
     trace: 'retain-on-failure',
     ...devices['Desktop Chrome'],
   },
