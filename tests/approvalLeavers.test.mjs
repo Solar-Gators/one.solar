@@ -1,5 +1,5 @@
 /**
- * Someone who left the team never blocks an approval (115): new and already waiting requests, "any of" and "all of" rules,
+ * Someone who left the team never blocks an approval (116): new and already waiting requests, "any of" and "all of" rules,
  * a rule with nobody left, and nothing approved without a person. The Inbox counts what each person can decide now.
  *
  *   node tests/approvalLeavers.test.mjs
@@ -219,9 +219,70 @@ await test('an Admin can, and the request goes on; people no rule names are as b
   await back(uma, 'member');
 });
 
+await test('new season: nobody else\'s answer takes a named approver off the team, also when an Admin starts it', async () => {
+  const { s: season } = await one(`select season_planned() s`);
+  const plan = async (who) => Object.fromEntries((await by(who, 'season_plan')).people.map((p) => [p.id, p]));
+  const row = (who, answer, from) => db.query(`insert into season_answers (season, user_id, answer, by_name, by_user) values ($1, $2, $3, 'x', $4)
+    on conflict (season, user_id) do update set answer = excluded.answer, by_user = excluded.by_user`, [season, who, answer, from]);
+  /** Everything put back afterwards. */
+  const trial = async (fn) => { await db.exec('begin'); try { await fn(); } finally { await db.exec('rollback'); } };
+  const start = (who) => by(who, 'start_planned_season', season);
+  await clear();
+  await rule([uma]);
+  const r = await submit('Own request', ce);
+  for (const who of [ce, treasurer]) for (const a of ['graduating', 'leaving'])
+    await assert.rejects(by(who, 'answer_season', a, uma), /Only an Admin can do this: Uma Named approves orders under the rule "Named"/);
+  await by(ce, 'answer_season', 'back', uma);
+  await by(ce, 'answer_season', 'leaving', mel);   // nobody a rule names: as before
+
+  // the answer was there first, and then a rule (or a waiting request) named them
+  await setRules([]);
+  await clear();
+  await by(ce, 'answer_season', 'leaving', uma);
+  assert.equal((await plan(admin))[uma].leave_problem, '');
+  await rule([uma]);
+  const own = await submit('Own again', ce);
+  for (const who of [admin, ce]) assert.match((await plan(who))[uma].leave_problem, /^Uma Named approves orders under the rule "Named"\. They, or an Admin, have to answer again/);
+  for (const who of [admin, ce]) await trial(async () => {
+    const { failed } = await start(who);
+    assert.match(failed.join('\n'), /Uma Named \(leaving\): Uma Named approves orders under the rule "Named"/);
+    assert.match((await by(who, 'finish_season_people')).join('\n'), /Uma Named \(leaving\)/);
+    assert.deepEqual([await roles(uma), await roles(mel)], [['member'], ['alumni']]);
+    assert.deepEqual((await by(ce, 'requests_waiting'))[own.id].people, [uma], 'still theirs to decide');
+  });
+  await trial(async () => {   // the rule is gone, the waiting request still names them
+    await setRules([]);
+    assert.match((await plan(admin))[uma].leave_problem, new RegExp(`is named to approve ${own.request_number}`));
+    assert.match((await start(admin)).failed.join('\n'), /is named to approve/);
+  });
+
+  // their own answer, or an Admin's: an Admin carries it out, a Chief Engineer can't
+  for (const from of [uma, admin]) {
+    await row(uma, 'leaving', from);
+    assert.equal((await plan(admin))[uma].leave_problem, '');
+    assert.match((await plan(ce))[uma].leave_problem, /^Only an Admin can do this: Uma Named approves/);
+    await trial(async () => {
+      assert.match((await start(ce)).failed.join('\n'), /Uma Named \(leaving\): Only an Admin can do this/);
+      assert.deepEqual(await roles(uma), ['member']);
+      assert.deepEqual(await by(admin, 'finish_season_people'), []);
+      assert.deepEqual(await roles(uma), ['alumni']);
+    });
+    await trial(async () => {
+      assert.deepEqual((await start(admin)).failed, []);
+      assert.deepEqual(await roles(uma), ['alumni']);
+    });
+  }
+  await row(uma, 'leaving', null);   // it isn't known who said so
+  assert.match((await plan(admin))[uma].leave_problem, /have to answer again/);
+  await by(admin, 'answer_season', 'leaving', uma);   // an Admin stands behind it
+  assert.equal((await plan(admin))[uma].leave_problem, '');
+  await db.query('delete from season_answers');
+  await clear();
+});
+
 await test('leaving by yourself is never what this refuses; nor is a change made in the SQL editor', async () => {
   await rule([uma, ce]);
-  await assert.rejects(by(ce, 'deactivate_person', ce, ''), /yourself|your own/);   // as before 115
+  await assert.rejects(by(ce, 'deactivate_person', ce, ''), /yourself|your own/);   // as before 116
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uma]);   // any later way to leave, as the person
   await db.query(`insert into profile_roles (user_id, role) values ($1, 'alumni')`, [uma]);
   await db.query(`select set_config('request.jwt.claim.sub', '', false)`);

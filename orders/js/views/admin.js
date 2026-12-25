@@ -17,7 +17,7 @@ import { guardLeaving } from '../leaveGuard.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
-import { loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
+import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
@@ -167,7 +167,7 @@ async function renderPeople(el, { rerender, config }, part) {
     showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
     part === 'users' && v52 ? load(api.listAlumStatuses(), {}, 'who is an alum') : {},
     part === 'users' && Number(config?.schemaVersion) >= 56 ? load(loadOrg(), null, 'divisions and subsystems') : null,   // 056: divisions & subsystems
-    showChanges && !auth.hasRole('admin') && Number(config?.schemaVersion) >= 115 ? api.approverLeavingProblems().catch(() => ({})) : {},   // 115
+    showChanges && !auth.hasRole('admin') && Number(config?.schemaVersion) >= 116 ? api.approverLeavingProblems().catch(() => ({})) : {},   // 116
   ]);
   const me = auth.user.id;
   // 035: only Admins give or take the Admin role (or change an Admin), and only "Edit roles &
@@ -207,7 +207,7 @@ async function renderPeople(el, { rerender, config }, part) {
     }
     if (isGuest(p)) return iAmAdmin ? `<button type="button" class="btn btn-sm btn-ghost danger-link" data-remove="${esc(p.id)}">Delete…</button>` : '';
     // Deactivating takes their roles away, so the same rule as unticking them applies (042).
-    const why = (p.roles || []).map((r) => problems[r]).find(Boolean) || needed[p.id]; // 115: an approval rule names them
+    const why = (p.roles || []).map((r) => problems[r]).find(Boolean) || needed[p.id]; // 116: an approval rule names them
     const graduate = (attrs) => (v52 ? `<button type="button" class="btn btn-sm" ${attrs}>Graduated…</button> ` : '');
     if (why) return `${graduate(`disabled title="${esc(why)}"`)}<button type="button" class="btn btn-sm btn-ghost" disabled title="${esc(why)}">Deactivate…</button>${needed[p.id] ? `<p class="muted small" data-needed>${esc(needed[p.id])}</p>` : ''}`;
     return `${graduate(`data-graduate="${esc(p.id)}" title="They graduated: they leave the team and become an alum"`)}<button type="button" class="btn btn-sm btn-ghost danger-link" data-deactivate="${esc(p.id)}" title="For someone who left the team">Deactivate…</button>`;
@@ -405,7 +405,12 @@ async function renderPeople(el, { rerender, config }, part) {
       try {
         await api.setUserRoles(person.id, next);
         if (self) await auth.refresh(); // your menus and access change right away
-        setFlash(`${self ? 'You are' : `${person.full_name || person.email} is`} now: ${['Member', ...next.map(label)].join(' + ')}.`);
+        // 115: a lead leads the one subsystem they're in; with several (or none) someone chooses
+        const lead = next.find((k) => !had.includes(k) && k === leadRole());
+        const org = lead ? await loadOrg().catch(() => null) : null;
+        const led = (org?.byUser.get(person.id) || []).filter((r) => r.leads).map((r) => org.subById.get(r.subsystem_id)?.name);
+        setFlash(`${self ? 'You are' : `${person.full_name || person.email} is`} now: ${['Member', ...next.map(label)].join(' + ')}.${!org ? ''
+          : led.length ? ` Leads ${led.join(' and ')}.` : ' Leads no subsystem yet: choose it in Divisions & people.'}`);
         await rerender();
       } catch (err) {
         userErrors.innerHTML = errorBox(err);

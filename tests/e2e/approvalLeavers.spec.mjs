@@ -1,5 +1,5 @@
 /**
- * Someone who left the team never blocks an approval (115), in the pages: a waiting "all of them" request can be finished,
+ * Someone who left the team never blocks an approval (116), in the pages: a waiting "all of them" request can be finished,
  * the rule says who left, and an Admin reads what their approval does.
  */
 import { test, expect } from '@playwright/test';
@@ -88,4 +88,34 @@ test('a request that waited for someone who left can be finished; the rule page 
   await open(page, '/orders/#/approvals', '#queue');
   await expect(page.locator('[data-tab-count="approvals"]')).toHaveText('2');
   expect(problems.filter((p) => !/requests_waiting/.test(p))).toEqual([]);
+});
+
+test('new season: someone else said a named approver is leaving; it waits, by name, until an Admin confirms it', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada-leavers2@ufl.edu', password: PASS }, ['admin']);
+  await page.waitForFunction(() => typeof window.fakeSql === 'function');
+  await page.evaluate(async () => {
+    const hal = crypto.randomUUID();
+    await window.fakeSql(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'hal-leavers2@ufl.edu', 'fake', '{"full_name":"Hal Here"}')`, [hal]);
+    await window.fakeSql(`insert into profile_roles (user_id, role) values ($1, 'member') on conflict do nothing`, [hal]);
+    await window.fakeSql(`insert into season_answers (season, user_id, answer, by_name) select season_planned(), $1, 'leaving', 'Gail Gone'`, [hal]);
+    await window.fakeSql(`insert into app_settings (key, value) values ('workflow', $1) on conflict (key) do update set value = excluded.value`,
+      [{ rules: [{ name: 'Big orders', when: {}, then: { type: 'people', people: [hal] } }] }]);
+  });
+  await open(page, '/admin/#/admin/new-season/5', '#ns-leave');
+  await expect(page.locator('#ns-leave')).toContainText('Won\'t happen yet: Hal Here approves orders under the rule "Big orders"');
+  await expect(page.locator('#ns-step')).toContainText('0 leave (1 more waits)');
+  const asks = [];
+  page.on('dialog', (d) => { asks.push(d.message()); d.dismiss(); });
+  await page.click('#start-season');
+  await expect.poll(() => asks.length).toBe(1);
+  expect(asks[0]).not.toContain('Hal Here');   // nobody is said to leave who won't
+  await page.click('.ns-steps a[href$="/1"]');
+  await expect(page.locator('[data-waits]')).toContainText('Hal Here approves orders');
+  await page.click('[data-confirm]');
+  await expect(page.locator('[data-waits]')).toHaveCount(0);
+  await page.click('.ns-steps a[href$="/5"]');
+  await expect(page.locator('#ns-leave')).toContainText('Ada Admin filled this in');
+  await expect(page.locator('#ns-leave')).not.toContainText('Won\'t happen yet');
+  expect(problems).toEqual([]);
 });

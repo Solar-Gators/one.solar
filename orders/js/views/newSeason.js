@@ -105,8 +105,30 @@ export async function renderNewSeason(el, ctx) {
     }
   });
   const next = (n) => { releaseGuard(); history.replaceState(null, '', `#/admin/new-season/${n}`); };
+  /** 115: whoever filled in an answer for someone else is named, and nobody leaves without being named first. */
+  const said = (p) => (p.answer_by === undefined ? '' : p.answer_by ? `${p.answer_by} filled this in` : 'Said so themselves');
+  const peopleKey = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);
+  /**
+   * Before anything that changes people: look again, as someone may have answered or picked while this page was open.
+   * `question` gets "Ann, Bo leave the team…" ('' when nobody does) and returns what to ask ('' to go on without asking).
+   * true: go on. false: they said no. null: it changed, so nothing is done and the page redraws.
+   */
+  const agreed = async (question = (names) => names && `${names} Do this now?`) => {
+    const now = await api.seasonPlan();
+    if (peopleKey(now) !== peopleKey(plan)) {
+      setFlash('Someone changed who leaves or who gets a role while this page was open. Nothing was done. Check it again, then press the button.', 'warning');
+      return null;
+    }
+    const goes = now.people.filter((p) => leaving(p) && !p.leave_problem);
+    const text = question(goes.length ? `${goes.map((p) => p.name).join(', ')} ${goes.length === 1 ? 'leaves' : 'leave'} the team and ${goes.length === 1 ? 'loses' : 'lose'} access to its pages.` : '');
+    return !text || confirm(text);
+  };
   /** Save a step, tick it, and go to the next one. After the start, people changes happen right away. */
   const saveStep = async (n, value) => {
+    if (started && (n === 1 || n === 3)) {
+      const ok = await agreed();
+      if (!ok) return ok;
+    }
     await api.saveSeasonStep(season, n, value, true);
     if (started && (n === 1 || n === 3)) {
       const failed = await api.finishSeasonPeople();
@@ -127,15 +149,17 @@ export async function renderNewSeason(el, ctx) {
     const gets = { ...(choices.leavers || {}) };
     const count = (a) => people.filter((p) => (p.answer || '') === a).length;
     const holds = (p) => positions.filter((x) => x.from === p.id).map((x) => x.label);
+    // An Admin can stand behind what somebody else filled in, without changing it and back.
+    const mayConfirm = (p) => auth.hasRole('admin') && p.answer_by;
     const draw = () => {
       box.innerHTML = `<p class="muted">In May everyone gets one question in their Inbox: coming back, graduating, or leaving? You only check the answers.</p>
         <div class="ns-nums">${[...ANSWERS, ['', "Haven't answered"]].map(([k, label]) => `<span><strong>${count(k)}</strong> ${esc(label.toLowerCase())}</span>`).join('')}</div>
-        ${leavers.map((p) => row(esc(p.name), `${esc(ANSWERS.find(([k]) => k === p.answer)[1])}. ${esc([...holds(p), p.items ? many(p.items, 'open item') : 'no open items'].join(', '))}`,
+        ${leavers.map((p) => row(esc(p.name), `${esc(ANSWERS.find(([k]) => k === p.answer)[1])}${p.answer_by ? ` (${esc(said(p))})` : ''}. ${esc([...holds(p), p.items ? many(p.items, 'open item') : 'no open items'].join(', '))}${p.leave_problem ? `<br><span data-waits>Won't happen yet: ${esc(p.leave_problem)}</span>${mayConfirm(p) ? ` <button type="button" class="btn btn-sm" data-confirm="${p.id}">Confirm: ${esc(p.answer)}</button>` : ''}` : ''}`,
           p.items ? personButton(`data-gets="${p.id}"`, gets[p.id] === 'none' ? '' : gets[p.id], gets[p.id] === 'none' ? 'Leave it without an owner' : `Who takes ${first(p.id)}'s work?`, `Who takes ${p.name}'s work`)
             : '<span class="muted small">Nothing to hand over</span>')).join('') || '<p>Nobody has said they\'re leaving yet.</p>'}
-        <details class="ns-more"><summary>Fill in someone's answer</summary><p class="muted small">For people who told you in person. They can still change it themselves until the season starts.</p>
-          ${[...people].sort((a, b) => !!a.answer - !!b.answer || a.name.localeCompare(b.name)).map((p) => row(esc(p.name), p.answer ? '' : "Hasn't answered",
-            select(`data-answer="${p.id}"`, [['', 'No answer yet'], ...ANSWERS], p.answer || '', `${p.name}'s answer`))).join('')}</details>
+        <details class="ns-more"><summary>Fill in someone's answer</summary><p class="muted small">For people who told you in person. They can still change it themselves until the season starts. ${people.some((p) => p.answer_locked) ? "What someone answered themselves, or an Admin's answer, only they or an Admin can change." : ''}</p>
+          ${[...people].sort((a, b) => !!a.answer - !!b.answer || a.name.localeCompare(b.name)).map((p) => row(esc(p.name), p.answer ? esc(said(p)) : "Hasn't answered",
+            select(`data-answer="${p.id}"${p.answer_locked ? ` disabled title="${esc(p.answer_locked)}"` : ''}`, [['', 'No answer yet'], ...ANSWERS], p.answer || '', `${p.name}'s answer`))).join('')}</details>
         ${go('ns-save', started ? 'Save and do it now' : leavers.length ? `Make the ${leavers.length === 1 ? 'one who\'s leaving' : leavers.length} alumni when the season starts` : 'Done: nobody is leaving')}
         ${leavers.some((p) => p.answer === 'leaving') ? '<p class="muted small">People who are leaving without graduating are deactivated instead. Their history stays.</p>' : ''}`;
       act('#ns-save', () => saveStep(1, Object.fromEntries(Object.entries(gets).filter(([id]) => leaving(who.get(id) || {})))));
@@ -152,22 +176,40 @@ export async function renderNewSeason(el, ctx) {
       draw();
       $(`[data-gets="${id}"]`)?.focus();
     });
+    const answer = async (id, value) => {
+      await api.answerSeason(value, id);
+      const p = who.get(id);
+      p.answer = value || null;
+      p.answer_by = p.id === auth.user?.id ? null : auth.displayName;
+      p.leave_problem = '';
+      const open = $('.ns-more').open;
+      leavers.splice(0, leavers.length, ...people.filter(leaving));
+      staying.splice(0, staying.length, ...people.filter((p) => !leaving(p)));
+      draw();
+      $('.ns-more').open = open;
+    };
     box.addEventListener('change', async (e) => {
       const s = e.target.closest('[data-answer]');
       if (!s) return;
       errors.innerHTML = '';
       try {
-        await api.answerSeason(s.value, s.dataset.answer);
-        who.get(s.dataset.answer).answer = s.value || null;
-        const open = $('.ns-more').open;
-        leavers.splice(0, leavers.length, ...people.filter(leaving));
-        staying.splice(0, staying.length, ...people.filter((p) => !leaving(p)));
-        draw();
-        $('.ns-more').open = open;
+        await answer(s.dataset.answer, s.value);
         $(`[data-answer="${s.dataset.answer}"]`)?.focus();
       } catch (err) {
         errors.innerHTML = errorBox(err);
         s.value = who.get(s.dataset.answer).answer || '';
+      }
+    });
+    box.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-confirm]');
+      if (!btn) return;
+      btn.disabled = true;
+      errors.innerHTML = '';
+      try {
+        await answer(btn.dataset.confirm, who.get(btn.dataset.confirm).answer);
+      } catch (err) {
+        errors.innerHTML = errorBox(err);
+        btn.disabled = false;
       }
     });
   }
@@ -208,22 +250,28 @@ export async function renderNewSeason(el, ctx) {
       box.innerHTML = `<p class="muted">Last year's person is on the left. ${started ? 'New roles start as soon as you save.' : 'New roles start the day the season starts, so nobody loses access early.'}</p>
         ${positions.map((x, i) => {
           const p = who.get(x.from);
-          return row(esc(x.label), p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now',
-            personButton(`data-lead="${i}"`, x.to, 'Pick someone', x.label));
+          const from = x.extra && !x.to ? 'Taken out when you save' : x.check ? `${x.byName ? `Picked by ${esc(x.byName)}` : 'Not known who picked this'}. ${x.problem ? 'An Admin has to check it' : 'Check it before you save'}` : '';   // 115
+          return row(esc(x.label), from || (p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now'),
+            personButton(`data-lead="${i}"${x.problem ? ` disabled title="${esc(x.problem)}"` : ''}`, x.to, x.toName || (x.problem ? 'An Admin picks this' : 'Pick someone'), x.label));
         }).join('')}
         ${empty ? `<div class="alert alert-warning">${esc(empty)}</div>` : ''}
-        ${blocked.length ? `<p class="muted small">Save your picks here. ${esc(blocked.join(', '))} can only be handed over by an Admin or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox). Otherwise an Admin is asked to finish ${blocked.length === 1 ? 'it' : 'them'}.</p>` : ''}
+        ${blocked.length ? `<p class="muted small">Only an Admin can pick who gets ${esc(blocked.join(', '))}, or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox).</p>` : ''}
         ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
-      act('#ns-save', () => saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to }))));
+      act('#ns-save', () => {
+        const unsure = positions.filter((x) => x.check && x.to && !x.problem);   // 115: saving makes them yours, so that's asked
+        if (unsure.length && !confirm(`Saving makes these your picks: ${unsure.map((x) => `${who.get(x.to)?.name || x.toName} as ${x.label}`).join(', ')}. ${unsure.length === 1 ? "It isn't" : "They aren't"} confirmed by anyone who may give the role yet. Are they right?`)) return false;
+        return saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to })));
+      });
     };
     draw();
     box.addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-lead]');
       if (!btn) return;
       const x = positions[btn.dataset.lead];
-      const v = await pickPerson(btn, x.label, x.to);
+      const v = await pickPerson(btn, x.label, x.to, x.extra ? [{ value: 'none', label: 'Nobody: take this out' }] : []);
       if (!v) return;
-      x.to = v;
+      x.to = v === 'none' ? '' : v;
+      x.toName = '';
       x.theirs = false;
       dirty = true;
       draw();
@@ -268,10 +316,12 @@ export async function renderNewSeason(el, ctx) {
     box.innerHTML = `<div class="alert alert-success" id="season-started">Started by ${esc(started.by || 'someone')} on ${fmtDate(started.at)}. New requests are numbered from ${esc(config.seasonPrefix || '')}-001.</div>
       ${pending.length ? `<div class="alert alert-warning" id="ns-pending"><strong>${canFinish ? 'Still to do' : 'An Admin needs to finish'}:</strong> ${esc(pending.map((x) => x.text).join(' · '))}
         ${canFinish ? '<p><button type="button" class="btn" id="ns-finish">Finish these now</button></p>' : ''}</div>` : ''}
-      ${started.undo_problem ? `<p class="muted">It can't be undone any more: ${esc(started.undo_problem)}</p>` : `
+      ${started.undo_problem ? `<p class="muted">${started.undo_wait ? '' : "It can't be undone any more: "}${esc(started.undo_problem)}</p>` : `
       <div class="form-actions"><button type="button" class="btn" id="undo-season">Undo, go back to ${esc(from)}</button></div>
       <p class="muted small">Undo puts numbers, budgets, orders, work and roles back. It works until the first new request is submitted, or money is added to ${esc(season)}.</p>`}`;
     act('#ns-finish', async () => {
+      const ok = await agreed();
+      if (!ok) return ok;
       const failed = await api.finishSeasonPeople();
       setFlash(failed.length ? `Still to do: ${failed.join(' · ')}` : 'Everyone is set for the new season.', failed.length ? 'warning' : 'success');
     });
@@ -285,7 +335,9 @@ export async function renderNewSeason(el, ctx) {
     const chosen = (key, v) => inGroup(key).filter((r) => (orders.one?.[r.id] || orders[key]) === v).length;
     const moved = chosen('approved', 'move') + chosen('drafts', 'move') + chosen('submitted', 'move');
     const gone = chosen('approved', 'cancel') + chosen('drafts', 'delete');
-    const roles = positions.filter((x) => x.to && x.to !== x.from).length;
+    const changes = (choices.leads || []).filter((l) => l.to && l.to !== l.from);   // as saved, so nothing is left out
+    const roles = changes.length;
+    const waits = leavers.filter((p) => p.leave_problem).length;   // 116: named below, with why
     const prefix = `${config.requestIdPrefix || 'SG'}${season.slice(2, 4)}`;
     const budgets = Object.keys(config.workflow?.budgets?.amounts || {}).length;
     const warn = [
@@ -296,7 +348,9 @@ export async function renderNewSeason(el, ctx) {
     box.innerHTML = `<p class="muted">Nothing changes until you press the button.</p>
       ${row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
       ${row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}
-      ${row('People', 'From steps 1 and 3', `${leavers.length} leave, ${roles} get${roles === 1 ? 's' : ''} a new role`)}
+      ${row('People', 'From steps 1 and 3', `${leavers.length - waits} leave${waits ? ` (${waits} more ${waits === 1 ? 'waits' : 'wait'})` : ''}, ${roles} get${roles === 1 ? 's' : ''} a new role`)}
+      ${leavers.length ? `<details class="ns-more" open id="ns-leave"><summary>Who leaves</summary>${leavers.map((p) => row(esc(p.name), p.leave_problem ? `Won't happen yet: ${esc(p.leave_problem)}` : esc(said(p)), p.answer === 'graduating' ? 'Graduating: becomes alumni' : 'Leaving: deactivated')).join('')}</details>` : ''}
+      ${changes.length ? `<details class="ns-more" open><summary>Who gets a role</summary>${changes.map((l) => row(esc(roleName(plan, l)), l.problem ? `Won't happen yet: ${esc(l.problem)}` : isTheirs(plan.handed || [], l) ? `Handed over by ${esc(who.get(l.from)?.name || 'whoever has it')}` : l.by_name ? `Picked by ${esc(l.by_name)}` : '', esc(l.to_name || who.get(l.to)?.name || 'Someone'))).join('')}</details>` : ''}
       ${row('Orders', 'Your choices in step 2', `${moved} move, ${gone} cancelled or deleted, ${plan.requests.length - moved - gone} stay`)}
       ${warn.length ? `<div class="alert alert-warning"><ul>${warn.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
       ${go('start-season', `Start ${season}`)}
@@ -304,7 +358,8 @@ export async function renderNewSeason(el, ctx) {
     act('#start-season', async () => {
       const month = new Date().getMonth(); // seasons change in summer: May to August
       const odd = month < 4 || month > 7 ? `It's ${new Date().toLocaleDateString('en-US', { month: 'long' })}, and seasons usually change between May and August. ` : '';
-      if (!confirm(`${odd}Start the ${season} season now? New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`)) return false;
+      const ok = await agreed((names) => `${odd}Start the ${season} season now? ${names}${names ? ' ' : ''}New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`);
+      if (!ok) return ok;
       const res = await api.startPlannedSeason(season);
       await reloadConfig();
       setFlash(`Welcome to ${season}! New requests will be numbered ${res.prefix}-001, ${res.prefix}-002, …`);
@@ -378,11 +433,15 @@ export async function renderNewSeason(el, ctx) {
 /** 108: was this pick made by the person who has the role? Then it needs nobody else's permission. */
 const isTheirs = (handed, l) => handed.some((h) => h.role === l.role && h.sub === (l.sub || '') && h.from === l.from && h.to === l.to);
 
+/** "Treasurer", or "Battery lead". */
+const roleName = ({ roles, subsystems }, l) => (l.sub ? `${subsystems.find((s) => s.id === l.sub)?.name || 'A subsystem'} lead` : roles.find((r) => r.key === l.role)?.label || l.role);
+
 /**
  * Every lead position: who holds it (from) and who will (to: the plan's pick, or the same person if they're not leaving).
  * Chief Engineer and Treasurer always have a line, and so does every subsystem.
  */
-function leadPositions({ roles, people, places, subsystems, choices, handed = [] }) {
+function leadPositions(plan) {
+  const { roles, people, places, subsystems, choices, handed = [] } = plan;
   const answer = new Map(people.map((p) => [p.id, p.answer]));
   const stays = (id) => (['graduating', 'leaving'].includes(answer.get(id)) ? '' : id);
   const out = [];
@@ -391,7 +450,7 @@ function leadPositions({ roles, people, places, subsystems, choices, handed = []
     // already handed over: the plan's new person now holds it
     if (!from && !pick && (choices.leads || []).some((l) => l.role === role.key && (l.sub || '') === sub)) return;
     out.push({ role: role.key, sub, label, from, to: (answer.has(pick?.to) && pick.to) || (from && stays(from)) || '',
-      theirs: !!pick && isTheirs(handed, pick), problem: (from && from === auth.user?.id) || (pick && isTheirs(handed, pick)) ? '' : role.problem });   // 108: whoever has it may hand it over
+      check: !!pick?.problem && !pick.by && pick.to !== from, theirs: !!pick && isTheirs(handed, pick), problem: (from && from === auth.user?.id) || (pick && isTheirs(handed, pick)) ? '' : role.problem });   // 108: whoever has it may hand it over
   };
   for (const role of roles.filter((r) => !r.lead)) {
     const holders = people.filter((p) => p.roles.includes(role.key));
@@ -400,24 +459,31 @@ function leadPositions({ roles, people, places, subsystems, choices, handed = []
   }
   const lead = roles.find((r) => r.lead);
   for (const s of lead ? subsystems : []) {
-    const holders = people.filter((p) => p.roles.includes(lead.key) && places.some((x) => x.user === p.id && x.sub === s.id));
+    const holders = people.filter((p) => p.roles.includes(lead.key) && places.some((x) => x.user === p.id && x.sub === s.id && x.leads !== false));
     for (const p of holders) add(lead, s.id, `${s.name} lead`, p.id);
     if (!holders.length) add(lead, s.id, `${s.name} lead`, '');
   }
-  return out.sort((a, b) => !!(a.to && a.to === a.from) - !!(b.to && b.to === b.from));   // the ones that need a pick (or got one) first
+  // 115: anything else that was saved shows too, so nothing happens at the start that nobody saw
+  const done = (l) => people.some((p) => p.id === l.to && p.roles.includes(l.role)) && (!l.sub || places.some((x) => x.user === l.to && x.sub === l.sub && x.leads !== false));
+  for (const l of choices.leads || []) {
+    if (!l.to || l.to === l.from || done(l) || out.some((x) => x.role === l.role && x.sub === (l.sub || '') && x.from === (l.from || '') && x.to === l.to)) continue;
+    out.push({ role: l.role, sub: l.sub || '', label: roleName(plan, l), from: l.from || '', to: l.to, toName: answer.has(l.to) ? '' : l.to_name, extra: true, check: true, byName: l.by_name,
+      problem: roles.find((r) => r.key === l.role)?.problem || '' });
+  }
+  return out.sort((a, b) => !!b.extra - !!a.extra || !!(a.to && a.to === a.from) - !!(b.to && b.to === b.from));   // the ones that need a pick (or got one) first
 }
 
 /** After the start: the plan's people changes that haven't happened, and why this person can't do them ('' when they can). */
-function stillToDo({ choices, people, roles, places, handed = [] }) {
+function stillToDo({ choices, people, roles, places, subsystems, handed = [] }) {
   const who = new Map(people.map((p) => [p.id, p]));
   const manage = auth.can('users.manage') ? '' : 'needs "Manage people"';
   return [
     ...(choices.leads || []).filter((l) => who.has(l.to) && (!who.get(l.to).roles.includes(l.role)
-      || (l.sub && !places.some((x) => x.user === l.to && x.sub === l.sub)))).map((l) => {
+      || (l.sub && !places.some((x) => x.user === l.to && x.sub === l.sub && x.leads !== false)))).map((l) => {
       const role = roles.find((r) => r.key === l.role);
-      return { text: `${who.get(l.to).name} becomes ${role?.label || l.role}`, problem: isTheirs(handed, l) ? '' : role?.problem || '' };
+      return { text: `${who.get(l.to).name} becomes ${l.sub ? roleName({ roles, subsystems }, l) : role?.label || l.role}`, problem: l.problem ?? (isTheirs(handed, l) ? '' : role?.problem || '') };
     }),
-    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}`,
-      problem: manage || roles.find((r) => r.problem && p.roles.includes(r.key))?.problem || '' })),
+    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}${p.answer_by ? ` (${p.answer_by} filled this in)` : ''}${p.leave_problem ? `: ${p.leave_problem.replace(/\.$/, '')}` : ''}`,
+      problem: manage || p.leave_problem || roles.find((r) => r.problem && p.roles.includes(r.key))?.problem || '' })),
   ];
 }

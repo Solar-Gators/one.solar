@@ -1,7 +1,7 @@
-select public.migration_begin(115);
+select public.migration_begin(116);
 
 -- =============================================================================
--- 115: someone who left the team never blocks an approval
+-- 116: someone who left the team never blocks an approval
 -- =============================================================================
 --
 --   1. approval_standing(): who can decide a request now. People named by its rule who are no longer on the team (Former
@@ -11,13 +11,15 @@ select public.migration_begin(115);
 --   2. Only an Admin can take someone a rule names off the team (approver_stays). Otherwise a Chief Engineer could
 --      deactivate the member a rule names, approve their own request alone, and bring them back.
 --      approver_leaving_problems(): the same answer for Admin -> Users.
+--      New season: "graduating" or "leaving" for them counts only from themselves or an Admin (answer_season, and
+--      season_leaver_problem for answers saved before a rule named them). Until then the start leaves them on the team.
 --   3. review_request() uses approval_standing. Nothing is approved by itself: a request that was only waiting for someone
 --      who left still needs a person to press Approve (anyone named can, also if they approved before).
 --      Unchanged: with "all of them", an Admin's approval alone doesn't stand in for the people named.
 --   4. approval_fallback(): there is always someone. If no role on the team can approve requests, the Admins can.
 --   5. requests_waiting(): the same answer for the pages. The Inbox and Today (my_inbox_075) count with it: only
 --      requests this person can decide, also for someone a rule names who isn't a Chief Engineer.
---   No stored request, rule or approval is changed. To undo: put back the functions from 010, 013 and
+--   No stored request, rule or approval is changed. To undo: put back the functions from 010, 013, 115 and
 --   101 (that one with os_day() for its dates, as 114 left it), and drop the trigger approver_stays.
 -- =============================================================================
 
@@ -83,7 +85,7 @@ $$;
 
 /** Everyone on the team an approval depends on by name: in a rule that's on, or in a request that's waiting. */
 create or replace function public.approver_needed()
-returns table (user_id uuid, problem text)
+returns table (user_id uuid, why text)
 language sql stable security definer set search_path = public, pg_temp
 as $$
   with named as (
@@ -96,7 +98,7 @@ as $$
     from requests r,
       jsonb_array_elements_text(case when jsonb_typeof(r.approval_plan -> 'people') = 'array' then r.approval_plan -> 'people' else '[]' end) x(id)
     where r.status = 'Submitted' and r.approval_plan ->> 'type' = 'people')
-  select distinct on (p.id) p.id, format('Only an Admin can do this: %s %s.', coalesce(nullif(p.full_name, ''), p.email), n.why)
+  select distinct on (p.id) p.id, coalesce(nullif(p.full_name, ''), p.email) || ' ' || n.why
   from named n join profiles p on p.id::text = lower(n.id)
   where is_member(p.id)
   order by p.id, n.nr, n.ord;
@@ -111,11 +113,11 @@ create or replace function public.approver_stays()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
-declare v_problem text;
+declare v_why text;
 begin
   if auth.uid() is null or auth.uid() = new.user_id or is_admin() then return new; end if;
-  select problem into v_problem from approver_needed() where user_id = new.user_id;
-  if v_problem is not null then raise exception '%', v_problem; end if;
+  select n.why into v_why from approver_needed() n where n.user_id = new.user_id;
+  if found then raise exception 'Only an Admin can do this: %.', v_why; end if;
   return new;
 end;
 $$;
@@ -130,11 +132,11 @@ language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 begin
   if is_admin() or not has_permission('users.manage') then return '{}'; end if;
-  return (select coalesce(jsonb_object_agg(user_id, problem), '{}') from approver_needed());
+  return (select coalesce(jsonb_object_agg(user_id, 'Only an Admin can do this: ' || why || '.'), '{}') from approver_needed());
 end;
 $$;
 
-/** Who should approve under a plan (010; 115: only people still on the team). */
+/** Who should approve under a plan (010; 116: only people still on the team). */
 create or replace function public.plan_approvers(p_plan jsonb)
 returns uuid[]
 language sql stable security definer set search_path = public, pg_temp
@@ -171,7 +173,7 @@ begin
   end if;
 
   v_plan := coalesce(v_req.approval_plan, jsonb_build_object('type', 'any', 'submitted_at', v_req.updated_at));
-  v_now := approval_standing(p_id, v_plan);   -- 115: only people still on the team count
+  v_now := approval_standing(p_id, v_plan);   -- 116: only people still on the team count
   if not (v_now ->> 'anyone')::boolean then
     if not (v_now -> 'people' ? auth.uid()::text or has_permission('workflow.edit')) then
       raise exception 'Only % can review %.',
@@ -244,7 +246,7 @@ begin
 
   -- ---- Orders: the queues -------------------------------------------------------------------------------
   begin
-    -- 115: only the ones this person can decide now, by the same rule as the approval page.
+    -- 116: only the ones this person can decide now, by the same rule as the approval page.
     mine := array(select w.key::uuid from jsonb_each(requests_waiting()) w where (w.value ->> 'mine')::boolean);
     n := cardinality(mine);
     if n > 0 and not (has_permission('request.review') or has_permission('request.order')) then
@@ -402,6 +404,57 @@ begin
 end;
 $$;
 
+-- ---- New season: an Admin must know they take a named approver off the team -------------------------------------
+
+/** 115, and 116: someone an approval depends on leaves only on their own answer or an Admin's, and only an Admin carries it out. */
+create or replace function public.season_leaver_problem(p_answer season_answers)
+returns text
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select case when p_answer.answer in ('graduating', 'leaving') and is_admin(p_answer.user_id) and p_answer.by_user is distinct from p_answer.user_id
+      and not coalesce(is_admin(p_answer.by_user), false)
+    then 'only an Admin can answer for an Admin. They, or an Admin, have to answer again on step 1.'
+    when p_answer.answer in ('graduating', 'leaving') and p_answer.by_user is distinct from p_answer.user_id and not coalesce(is_admin(p_answer.by_user), false)
+      then coalesce((select n.why || '. They, or an Admin, have to answer again on step 1.' from approver_needed() n where n.user_id = p_answer.user_id), '')
+    when p_answer.answer in ('graduating', 'leaving') and auth.uid() is not null and not is_admin()
+      then coalesce((select 'Only an Admin can do this: ' || n.why || '.' from approver_needed() n where n.user_id = p_answer.user_id), '')
+    else '' end;
+$$;
+
+/** 115, and 116: "graduating" or "leaving" for someone an approval depends on comes from them or an Admin. */
+create or replace function public.answer_season(p_answer text, p_user uuid)
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_user   uuid := coalesce(p_user, auth.uid());
+  v_season text := season_planned();
+  v_why    text;
+begin
+  if auth.uid() is null or not is_member() then raise exception 'Only people on the team can answer.'; end if;
+  if v_user <> auth.uid() then perform require_permission('seasons.manage'); end if;
+  if not is_member(v_user) then raise exception 'They''re not on the team any more.'; end if;
+  if v_season = '' then raise exception 'There''s no season to answer for.'; end if;
+  if v_season = current_season() and v_user = auth.uid() and not has_permission('seasons.manage') then
+    raise exception '% has already started. Tell a Chief Engineer if your plans changed.', v_season;
+  end if;
+  perform 1 from season_answers where season = v_season and user_id = v_user for update;
+  v_why := season_answer_problem(auth.uid(), v_user, v_season);
+  if v_why <> '' then raise exception '%', v_why using errcode = '42501'; end if;
+  if p_answer is null or p_answer = '' then
+    delete from season_answers where season = v_season and user_id = v_user;
+    return;
+  end if;
+  if p_answer not in ('back', 'graduating', 'leaving') then raise exception 'Answer coming back, graduating or leaving.'; end if;
+  if p_answer <> 'back' and v_user <> auth.uid() and not is_admin() then   -- 116
+    select 'Only an Admin can do this: ' || n.why || '. They can also answer themselves.' into v_why from approver_needed() n where n.user_id = v_user;
+    if found then raise exception '%', v_why using errcode = '42501'; end if;
+  end if;
+  insert into season_answers (season, user_id, answer, by_name, by_user) values (v_season, v_user, p_answer, coalesce(my_display_name(), ''), auth.uid())
+  on conflict (season, user_id) do update set answer = excluded.answer, answered_at = now(), by_name = excluded.by_name, by_user = excluded.by_user;
+end;
+$$;
+
 revoke execute on function public.approval_standing(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.approval_fallback() from public, anon, authenticated;
 revoke execute on function public.approver_needed() from public, anon, authenticated;
@@ -411,4 +464,4 @@ grant execute on function public.requests_waiting() to authenticated;
 revoke execute on function public.approver_leaving_problems() from public, anon;
 grant execute on function public.approver_leaving_problems() to authenticated;
 
-select public.migration_done(115, '115_approvals_leavers.sql');
+select public.migration_done(116, '116_approvals_leavers.sql');
