@@ -8,7 +8,7 @@
  * Each shift is an event underneath: "Open" goes to its page (attendance, check-in screen, log).
  */
 import { auth } from '../../auth.js';
-import { esc, setFlash, errorBox, takeFlash, fmtDateTime, askText, renderRichText } from '../../ui.js';
+import { esc, setFlash, errorBox, takeFlash, fmtDateTime, askText, renderRichText, todayISO } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput } from '../../events/core.js';
 import { zonedToUtc, utcToZoned, minuteLabel, FREE, MAYBE } from '../../events/slots.js';
@@ -22,9 +22,9 @@ import { questionsEditor, bindQuestions, readQuestions } from './form.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { askAvailability, pollOpen } from './poll.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { addToCalendar, calendarItem } from './calendar.js';
 
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
-const isoToday = () => new Date().toISOString().slice(0, 10);
 const TZ = 'America/New_York';
 const LOG_WORDS = {
   schedule_created: 'made the schedule', schedule_edited: 'changed the settings', schedule_published: 'published it', schedule_closed: 'closed sign-up',
@@ -63,7 +63,7 @@ export async function renderScheduleForm(el, ctx) {
   el.innerHTML = `${header(editing ? `Settings: ${esc(s.title)}` : 'New shift schedule', editing ? '' : 'Shifts people sign up for or are given: shop days, testing, outreach, driving, anything that needs people at set times. You add the shifts next.')}
     ${!editing && templates.length ? `<section class="card"><div class="card-head"><h2>Start from a template</h2></div>
       <div class="row-fields"><select data-template aria-label="Template">${opt('', 'Pick a template…', true)}${templates.map((t) => opt(t.id, t.title, false)).join('')}</select>
-      <label>First day <input type="date" data-template-start value="${isoToday()}"></label><button type="button" class="btn btn-sm" data-use-template>Use it</button></div>
+      <label>First day <input type="date" data-template-start value="${todayISO()}"></label><button type="button" class="btn btn-sm" data-use-template>Use it</button></div>
       <p class="hint">Copies its settings and shifts (moved to start on that day). Nobody is put on them.</p></section>` : ''}
     <form class="card ev-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
@@ -117,7 +117,7 @@ export async function renderScheduleForm(el, ctx) {
   el.querySelector('[data-use-template]')?.addEventListener('click', async () => {
     const tpl = el.querySelector('[data-template]').value;
     if (!tpl) return toast('Pick a template first.', 'bad');
-    const made = await attempt(() => ev.copySchedule(tpl, el.querySelector('[data-template-start]').value || isoToday(), form.elements.title.value.trim() || null, false));
+    const made = await attempt(() => ev.copySchedule(tpl, el.querySelector('[data-template-start]').value || todayISO(), form.elements.title.value.trim() || null, false));
     if (!made) return;
     releaseGuard();
     setFlash('Made from the template. Check the shifts, then publish.');
@@ -163,7 +163,7 @@ const lenWords = (m) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h
 
 /** Add or change repeating shifts. */
 async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
-  const r = series?.rule || { freq: 'weekly', every: 1, days: [2, 4], from: isoToday(), until: '', start: '18:00', length_min: 180, split_min: null };
+  const r = series?.rule || { freq: 'weekly', every: 1, days: [2, 4], from: todayISO(), until: '', start: '18:00', length_min: 180, split_min: null };
   const [hh, mm] = String(r.start || '18:00').split(':').map(Number);
   const startMin = hh * 60 + mm;
   return formDialog({
@@ -174,7 +174,7 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
         <div data-weekly class="pm-checks" ${r.freq === 'weekly' ? '' : 'hidden'}>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) =>
           `<label class="pm-check"><input type="checkbox" name="day" value="${i}" ${(r.days || []).includes(i) ? 'checked' : ''}> ${d}</label>`).join('')}</div>
         <label data-every ${r.freq === 'once' ? 'hidden' : ''}>Every <select name="every">${[1, 2, 3, 4].map((k) => opt(k, k === 1 ? (r.freq === 'daily' ? 'day' : 'week') : `${k} ${r.freq === 'daily' ? 'days' : 'weeks'}`, (r.every || 1) === k)).join('')}</select></label></div>
-      <div class="row-fields"><label><span data-from-label>${r.freq === 'once' ? 'Day' : 'From'}</span> <input type="date" name="from" required value="${esc(r.from || isoToday())}"></label>
+      <div class="row-fields"><label><span data-from-label>${r.freq === 'once' ? 'Day' : 'From'}</span> <input type="date" name="from" required value="${esc(r.from || todayISO())}"></label>
         <label data-until ${r.freq === 'once' ? 'hidden' : ''}>until <input type="date" name="until" value="${esc(r.until || '')}"></label></div>
       <div class="row-fields"><label>Starts <select name="start">${timeOptions(startMin)}</select></label>
         <label>for <select name="shift_length">${LENGTHS.map((m) => opt(m, lenWords(m), m === (r.length_min || 180))).join('')}</select></label>
@@ -185,7 +185,7 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
       ${rolesEditor(b, lists, series?.roles || [{ name: 'Anyone', min: 1, max: null }])}
       ${keyBreaks.length && !series ? `<label class="pm-check"><input type="checkbox" name="skip_breaks" checked> Skip the team's breaks (${keyBreaks.map((k) => esc(k.name)).join(', ')})</label>` : ''}
       ${series ? `<div class="field"><span class="label">Change</span><label class="pm-check"><input type="radio" name="scope" value="all" checked> All its shifts still to come</label>
-        <label class="pm-check"><input type="radio" name="scope" value="from"> Only from <input type="date" name="scope_from" value="${isoToday()}" aria-label="From"> on</label>
+        <label class="pm-check"><input type="radio" name="scope" value="from"> Only from <input type="date" name="scope_from" value="${todayISO()}" aria-label="From"> on</label>
         <p class="hint">Shifts you changed one at a time are left alone. People on a shift that moves are asked to confirm again.</p></div>` : ''}
       <p class="ev-preview" data-preview aria-live="polite"></p></div>`,
     onOpen: (f) => {
@@ -239,7 +239,7 @@ const breakDays = (breaks) => breaks.flatMap((k) => {
 
 /** Add or change one shift (team time). */
 function shiftDialog(b, lists, s, shift = null) {
-  const at = shift ? utcToZoned(Date.parse(shift.starts_at), TZ) : { date: isoToday(), minutes: 18 * 60 };
+  const at = shift ? utcToZoned(Date.parse(shift.starts_at), TZ) : { date: todayISO(), minutes: 18 * 60 };
   const end = shift ? utcToZoned(Date.parse(shift.ends_at), TZ) : { minutes: 21 * 60 };
   return formDialog({
     title: shift ? 'Change this shift' : 'Add one shift', wide: !shift, submit: shift ? 'Save' : 'Add it',
@@ -387,7 +387,7 @@ function bindTop(el, { s }, ctx) {
   const copy = (template) => formDialog({
     title: template ? 'Save as a template' : 'Copy to new dates',
     body: `<div class="field"><label for="cp-title">Title</label><input id="cp-title" name="title" maxlength="120" required value="${esc(template ? `${s.title} (template)` : s.title)}"></div>
-      <div class="field"><label for="cp-start">First day</label><input id="cp-start" name="start" type="date" required value="${isoToday()}"></div>
+      <div class="field"><label for="cp-start">First day</label><input id="cp-start" name="start" type="date" required value="${todayISO()}"></div>
       <p class="hint">Copies the settings, repeating shifts and one-off shifts (with their roles), moved to start that day. Nobody is put on them.${template ? ' A template is offered when someone makes a new schedule.' : ''}</p>`,
     submit: template ? 'Save template' : 'Copy',
     onSubmit: (f) => ev.copySchedule(s.id, f.elements.start.value, f.elements.title.value.trim(), template),
@@ -494,7 +494,7 @@ function coverageTab(box, data, ctx) {
   const breaks = async () => {
     try {
       const { supabase } = await import('../../supabase.js');
-      const { data: rows } = await supabase.from('pm_key_dates').select('day, end_day, name, kind').eq('kind', 'break').gte('day', isoToday()).order('day');
+      const { data: rows } = await supabase.from('pm_key_dates').select('day, end_day, name, kind').eq('kind', 'break').gte('day', todayISO()).order('day');
       return rows || [];
     } catch { return []; }
   };
@@ -615,6 +615,8 @@ function sheetTab(box, data, ctx) {
   const mineAll = commitments.filter((c) => c.user_id === me && ACTIVE.includes(c.status) && c.status !== 'proposed');
   const minesOn = new Map(mineAll.map((c) => [c.event_id, c]));
   const holding = mineAll.filter((c) => HOLDING.includes(c.status)).length;
+  const forCalendar = shifts.filter((x) => !x.cancelled_at && new Date(x.ends_at) > now && HOLDING.includes(minesOn.get(x.id)?.status))
+    .map((x) => calendarItem(x, { tentative: minesOn.get(x.id).status !== 'confirmed' }));
   const onlyOpen = remember.get('sheetOpen', false);
   const onlyMine = remember.get('sheetMine', false);
   const canSign = s.status === 'published' && s.mode === 'self' && (!s.signup_opens_at || new Date(s.signup_opens_at) <= now) && (!s.signup_closes_at || new Date(s.signup_closes_at) > now);
@@ -632,7 +634,8 @@ function sheetTab(box, data, ctx) {
     <section class="card">
       <div class="card-head"><h2>${runs ? 'What members see' : 'Shifts'}</h2>
         <div class="ev-chips"><button type="button" class="ev-chip${onlyOpen ? ' is-on' : ''}" data-only-open aria-pressed="${onlyOpen}">Only ones with room</button>
-        <button type="button" class="ev-chip${onlyMine ? ' is-on' : ''}" data-only-mine aria-pressed="${onlyMine}">Only mine</button></div></div>
+        <button type="button" class="ev-chip${onlyMine ? ' is-on' : ''}" data-only-mine aria-pressed="${onlyMine}">Only mine</button>
+        ${forCalendar.length ? '<button type="button" class="btn btn-sm" data-calendar>Add my shifts to my calendar</button>' : ''}</div></div>
       <p class="hint">${[rule, s.per_member_min ? `Asked: at least ${s.per_member_min} shift${s.per_member_min === 1 ? '' : 's'} each (you have ${holding}).` : '',
         s.per_member_max ? `At most ${s.per_member_max} each.` : '', s.cancel_cutoff_h ? `Cancel up to ${s.cancel_cutoff_h} h before; after that, ask the organizers${s.allow_swaps ? ' or give it to someone' : ''}.` : ''].filter(Boolean).map(esc).join(' ')}</p>
       ${list.length ? list.map(([, xs]) => `<h3 class="ev-day">${esc(dayText(xs[0].starts_at))}</h3><div class="ev-sheet">${xs.map((x) => {
@@ -664,6 +667,7 @@ function sheetTab(box, data, ctx) {
   const reload = () => ctx.rerender();
   box.querySelector('[data-only-open]').addEventListener('click', () => (remember.set('sheetOpen', !onlyOpen), reload()));
   box.querySelector('[data-only-mine]').addEventListener('click', () => (remember.set('sheetMine', !onlyMine), reload()));
+  box.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar(forCalendar));
   box.addEventListener('click', async (e) => {
     const roleEl = e.target.closest('[data-role]');
     if (e.target.closest('[data-sign-up]') && roleEl) {

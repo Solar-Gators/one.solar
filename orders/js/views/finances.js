@@ -14,7 +14,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
 import { requestFields, fieldOptions } from '../formFields.js';
@@ -58,7 +58,6 @@ const readBudgetAs = () => {
   }
 };
 
-const todayLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const money = (n) => (n === null || n === undefined || n === '' ? '' : fmtMoney(Number(n)));
 const toAmount = (v) => {
   const s = String(v ?? '').trim();
@@ -197,7 +196,7 @@ export async function renderFinances(el, ctx) {
   el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
   el.querySelector('#ledger-add')?.addEventListener('click', async () => {
     try {
-      const id = await api.savePurchase(null, { season, purchased_on: new Date().toISOString().slice(0, 10), category: view.tab === 'purchases' ? view.category || '' : '' });
+      const id = await api.savePurchase(null, { season, purchased_on: todayISO(), category: view.tab === 'purchases' ? view.category || '' : '' });
       Object.assign(view, { sort: 'newest', status: '', q: '', receipt: '', when: '', open: `p:${id}` });
       await openTab('purchases');
       document.querySelector(`tr[data-purchase="${CSS.escape(id)}"] [data-f="description"]`)?.focus();
@@ -211,7 +210,7 @@ export async function renderFinances(el, ctx) {
     if (file) importSpreadsheet(file, { config, season, requests, purchases, budgets: inUse, canBudget: canBudget && thisSeason, reloadConfig, rerender }).catch(showError);
   });
 
-  const today = todayLocal();
+  const today = todayISO();
   const shared = { ...ctx, view, openTab, openPurchases, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
     due: moneyDue(funds, sponsors.pledged, today), canEdit, canBudget: canBudget && thisSeason, thisSeason, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   if (view.tab === 'overview') drawOverview(box, shared);
@@ -558,7 +557,7 @@ function drawPurchases(box, s) {
     } else if (btn.hasAttribute('data-refund')) {
       const done = await pickDialog({ title: `Refund for ${l.number || `"${l.description}"`}`, ok: 'Record it',
         body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(l.amount.toFixed(2))}"></div>
-            <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayLocal()}"></div>
+            <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayISO()}"></div>
             <div class="field span-2"><label for="rf-note">Why</label><input id="rf-note" name="note" maxlength="300" placeholder="e.g. Two cells arrived damaged"></div></div>
           <p class="hint">Adds a line of its own with a minus amount${l.category ? `, so ${esc(l.category)} gets it back` : ''}. The original purchase stays as it was.</p>`,
         read: async (f) => {
@@ -566,7 +565,7 @@ function drawPurchases(box, s) {
           if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
           if (Number(amount) > l.amount) throw new Error(`That's more than the ${fmtMoney(l.amount)} it cost.`);
           await api.savePurchase(null, { season: s.season, description: `Refund: ${l.number ? `${l.number} ` : ''}${l.description}`.slice(0, 200), amount: `-${amount}`, category: l.category,
-            dept: l.dept, order_number: l.orderNumber, purchased_on: f.elements.date.value || todayLocal(), dept_status: 'received', notes: f.elements.note.value.trim() });
+            dept: l.dept, order_number: l.orderNumber, purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim() });
           return `Refund of ${fmtMoney(Number(amount))} recorded.`;
         } });
       if (!done) return;

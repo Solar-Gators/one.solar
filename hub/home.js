@@ -85,7 +85,7 @@ async function loadSettings() {
 function drawAnnouncement() {
   const box = $('#announcement');
   const ann = appearance.announcement;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA'); // 2027-01-20, on this device's clock;
   const show = !!me.user && !!ann?.text && (!ann.until || today <= ann.until);
   box.hidden = !show;
   const tone = ['info', 'warning', 'success', 'error'].includes(ann?.tone) ? ann.tone : 'info';

@@ -13,6 +13,7 @@ import { HOLDING, STATUS_WORDS, STATUS_TONES } from '../../events/shifts.js';
 import { loadBase, needsDatabase, header, eventHref, pollHref, scheduleHref, categoryChip, phaseChip, standingChip, inviteWords, attempt,
   organizes, tone, dayText, spanText, personName } from './kit.js';
 import { pollOpen } from './poll.js';
+import { addToCalendar, calendarItem } from './calendar.js';
 
 const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
 
@@ -119,6 +120,13 @@ export async function renderEventsHome(el, ctx) {
   const runPolls = polls.filter((p) => organizes(p) && !p.schedule_id && (pollOpen(p) || !p.event_id));
   const runSch = schedules.filter((s) => organizes(s) && s.status !== 'closed' && !s.is_template);
 
+  // What "Add to my calendar" offers: what I'm invited to (unless I said no) or host, and my shifts (not a waitlist place).
+  const forCalendar = [
+    ...events.filter((e) => (invited.has(e.id) || hostsIt(e)) && ['upcoming', 'now'].includes(phase(e, now)) && (hostsIt(e) || rsvpOf.get(e.id)?.answer !== 'no'))
+      .map((e) => calendarItem(e, { tentative: rsvpOf.get(e.id)?.answer === 'maybe' })),
+    ...myShifts.filter(({ c, x }) => HOLDING.includes(c.status) && !x.cancelled_at).map(({ c, x }) => calendarItem(x, { tentative: c.status !== 'confirmed' })),
+  ].sort((a, z) => (a.starts_at < z.starts_at ? -1 : 1));
+
   // Attendance: events and shifts apart.
   const past = minePlus.filter((e) => phase(e, now) === 'over' || (e.cancelled_at && new Date(e.starts_at) <= now)).sort((a, z) => (a.starts_at < z.starts_at ? 1 : -1));
   const sem = semesterOf(now.toISOString());
@@ -130,7 +138,8 @@ export async function renderEventsHome(el, ctx) {
   const shiftsCame = pastShifts.filter((x) => attOf.has(x.id)).length;
 
   const needs = toAnswer.length + toConfirm.length + offeredMe.length;
-  el.innerHTML = `${takeFlash()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.')}
+  el.innerHTML = `${takeFlash()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.',
+    forCalendar.length ? '<button type="button" class="btn" data-calendar>Add to my calendar</button>' : '')}
     ${load.note()}
     ${needs ? `<section class="card ev-needs"><h2>Needs you <span class="ev-count">${needs}</span></h2><ul class="ev-plain">
       ${toAnswer.map((p) => `<li><span>${tone('blue', 'When are you free?')} <strong>${esc(p.title)}</strong>${p.deadline ? ` <span class="muted small">by ${esc(dayText(p.deadline))}</span>` : ''}</span>
@@ -175,6 +184,7 @@ export async function renderEventsHome(el, ctx) {
       </tbody></table></div>` : '<p class="empty">No past events yet.</p>'}</section>`;
 
   bindRsvp(el, (id) => rsvpOf.get(id), () => ctx.rerender());
+  el.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar(forCalendar));
   el.querySelector('.ev-needs')?.addEventListener('click', async (e) => {
     const li = e.target.closest('li');
     if (!li) return;
