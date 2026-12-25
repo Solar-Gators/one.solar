@@ -5,7 +5,7 @@
  * A shift poll (a schedule asking "which of these shifts can you do?") shows a list of shifts instead of a grid.
  */
 import { auth } from '../../auth.js';
-import { esc, setFlash, errorBox, takeFlash, fmtDateTime, renderRichText } from '../../ui.js';
+import { esc, setFlash, errorBox, takeFlash, fmtDateTime, renderRichText, todayISO } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput, whenText } from '../../events/core.js';
 import {
@@ -20,7 +20,6 @@ import { linkBox, bindLinkBox } from './linkbox.js';
 import { peoplePicker, bindPeoplePicker } from './people.js';
 
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
-const isoToday = () => new Date().toISOString().slice(0, 10);
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240];
 const lengthWords = (m) => (m < 60 ? `${m} minutes` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} hour${m === 60 ? '' : 's'}`);
 const timeOptions = (sel, from = 0, to = 1440) => {
@@ -48,7 +47,7 @@ function calendarHtml(start, picked) {
     for (let i = 0; i < lead; i++) cells += '<span></span>';
     for (let d = 1; d <= days; d++) {
       const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const past = iso < isoToday();
+      const past = iso < todayISO();
       cells += `<button type="button" class="ev-cal-day${picked.has(iso) ? ' is-on' : ''}" data-day="${iso}" ${past ? 'disabled' : ''} aria-pressed="${picked.has(iso)}">${d}</button>`;
     }
     return `<div class="ev-cal-month"><div class="ev-cal-title">${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</div>
@@ -79,7 +78,7 @@ export async function renderPollForm(el, ctx) {
   const p = source || { title: '', notes: '', dates: [], day_start: 960, day_end: 1260, slot_min: 30, length_min: 60, invite: { all: true },
     required: [], allow_maybe: true, names_visible: false, deadline: null, host_id: auth.user?.id, cohosts: [] };
   const picked = new Set(p.dates);
-  let calStart = new Date(`${(p.dates[0] || isoToday()).slice(0, 7)}-01T00:00:00Z`);
+  let calStart = new Date(`${(p.dates[0] || todayISO()).slice(0, 7)}-01T00:00:00Z`);
   const lock = answered > 0;
 
   el.innerHTML = `${header(editing ? `Edit ${esc(source.title)}` : 'Find a time', 'Pick the days and hours to ask about. People paint when they\'re free.')}
@@ -95,7 +94,7 @@ export async function renderPollForm(el, ctx) {
             <p class="hint" data-days-count></p></div>
           <div data-days-weekdays hidden>
             <div class="pm-checks">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => `<label class="pm-check"><input type="checkbox" name="wd" value="${i}" ${i >= 1 && i <= 5 ? 'checked' : ''}> ${d}</label>`).join('')}</div>
-            <div class="row-fields"><label>From <input type="date" name="wd_from" value="${isoToday()}"></label>
+            <div class="row-fields"><label>From <input type="date" name="wd_from" value="${todayISO()}"></label>
               <label>for <select name="wd_weeks">${[1, 2, 3, 4].map((w) => opt(w, `${w} week${w > 1 ? 's' : ''}`, w === 1)).join('')}</select></label>
               <button type="button" class="btn btn-sm" data-wd-apply>Use these days</button></div>
           </div>
@@ -185,10 +184,10 @@ export async function renderPollForm(el, ctx) {
   }));
   form.querySelector('[data-wd-apply]').addEventListener('click', () => {
     const days = [...form.querySelectorAll('[name=wd]:checked')].map((x) => Number(x.value));
-    const list = weekdaysFor(form.elements.wd_from.value || isoToday(), days, Number(form.elements.wd_weeks.value));
+    const list = weekdaysFor(form.elements.wd_from.value || todayISO(), days, Number(form.elements.wd_weeks.value));
     picked.clear();
     list.forEach((d) => picked.add(d));
-    calStart = new Date(`${(list[0] || isoToday()).slice(0, 7)}-01T00:00:00Z`);
+    calStart = new Date(`${(list[0] || todayISO()).slice(0, 7)}-01T00:00:00Z`);
     drawCal();
     form.querySelector('[data-days-mode="dates"]').click();
     toast(`Picked ${list.length} day${list.length === 1 ? '' : 's'}`);

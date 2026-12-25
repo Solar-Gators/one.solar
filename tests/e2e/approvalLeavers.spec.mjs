@@ -1,5 +1,5 @@
 /**
- * Someone who left the team never blocks an approval (111), in the pages: a waiting "all of them" request can be finished,
+ * Someone who left the team never blocks an approval (115), in the pages: a waiting "all of them" request can be finished,
  * the rule says who left, and an Admin reads what their approval does.
  */
 import { test, expect } from '@playwright/test';

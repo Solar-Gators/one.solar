@@ -13,7 +13,7 @@ import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets, NEAR } from '../workflow.js';
@@ -27,6 +27,7 @@ import { appUrl } from '../../../shared/onesolar.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
+import { askHints, hintItem, hintLine } from '../requestHints.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
 let layout = null; // set on each render from the `layout` settings
@@ -55,6 +56,9 @@ function itemsAsTable(r, config) {
   if (perRequest && r.shipping) rows.push(['Shipping (whole order)', ...fields.slice(1).map(() => ''), r.shipping.toFixed(2)]);
   return [header, ...rows].map((row) => row.join('\t')).join('\n');
 }
+
+/** The request's total; a draft says when prices are still missing. */
+const totalText = (r) => (r.status === STATUS.DRAFT ? totalSoFar(r.total, r.items) : fmtMoney(r.total));
 
 /** Item columns on this page; whole-order shipping is a line under the items, not a column. */
 function itemFieldsShown(config, r = null) {
@@ -118,6 +122,7 @@ function itemsTable(r, config) {
     )
     .join('');
   const extra = showArrived ? 1 : 0; // the Arrived column
+  const wide = totalText(r) !== fmtMoney(r.total); // "… so far, 3 prices missing" is too long for the Total column
   return `${tick ? arriveBar(r) : ''}<div class="table-wrap flat"><table class="table detail-items stack-mobile" data-fit>
     <thead><tr><th>${tick ? '<input type="checkbox" data-tick-all aria-label="Tick every item">' : '#'}</th><th>${esc(nameField?.label || 'Item')}</th>${cols
       .map((f) => `<th class="${isNum(f) ? 'num' : ''}">${esc(f.label)}</th>`)
@@ -129,7 +134,7 @@ function itemsTable(r, config) {
       ${r.shipping ? `<tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Items</td><td class="num">${fmtMoney(r.subtotal)}</td></tr>
       <tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Shipping${shippingPerRequest(config) ? ' <span class="muted small">(whole order)</span>' : ''}</td>
         <td class="num"><span class="copy-wrap">${fmtMoney(r.shipping)}${showCopy() ? copyButton(r.shipping.toFixed(2), 'shipping') : ''}</span></td></tr>` : ''}
-      <tr><td colspan="${cols.length + 2 + extra}" class="num"><strong>Request total</strong></td><td class="num"><strong>${fmtMoney(r.total)}</strong></td></tr>
+      <tr><td colspan="${wide ? 2 : cols.length + 2 + extra}" class="num"><strong>Request total</strong></td><td class="num"${wide ? ` colspan="${cols.length + 1 + extra}"` : ''}><strong>${totalText(r)}</strong></td></tr>
     </tfoot>
   </table></div>`;
 }
@@ -333,7 +338,7 @@ function propsList(r, config) {
     o.order_date && row('Ordered', fmtDate(o.order_date)),
     o.received_date && row('Received', fmtDate(o.received_date)),
     o.received_notes && row('Where', esc(o.received_notes)),
-    row('Total', `<span class="copy-wrap mono">${fmtMoney(r.total)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
+    row('Total', `<span class="copy-wrap mono">${totalText(r)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
     r.season && row('Season', esc(r.season)),
   ].filter(Boolean).join('')}</dl>`;
 }
@@ -797,7 +802,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       <header class="os-record-head">
         <div class="os-record-meta">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
         <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
-        <div class="os-record-id muted small"><span class="copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span> · <span class="mono">${fmtMoney(r.total)}</span>${r.season ? ` · ${esc(r.season)} season` : ''}</div>
+        <div class="os-record-id muted small"><span class="copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span> · <span class="mono">${totalText(r)}</span>${r.season ? ` · ${esc(r.season)} season` : ''}</div>
       </header>
       <div class="os-record-main">
         ${layout.itemsFirst ? '' : detailsCard}
@@ -836,6 +841,15 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   inventoryPanel(el.querySelector('#inventory-panel'), r, config);
   // Related (approved record layout): Workbench items it's for, Inventory parts it restocks, earlier orders of the same parts
   requestRelated(r).catch(() => []).then((rows) => relatedPanel(el.querySelector('#projects-panel'), { kind: 'order', refId: r.id, rows }));
+
+  // 112: whoever approves or orders it sees the same line under an item as the requester did ("12 on the shelf in Cabinet A")
+  if (isLead() && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)) {
+    askHints(config, r.items.map((i) => hintItem(i, i.vendor)), '', r.id).then((got) => {
+      for (const l of got?.lines || []) {
+        el.querySelector(`#items-body tr[data-item="${r.items[l.n].id}"] .cell-primary`)?.insertAdjacentHTML('beforeend', `<div class="item-hint">${hintLine(l)}</div>`);
+      }
+    });
+  }
 
   const errors = el.querySelector('#action-errors');
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").

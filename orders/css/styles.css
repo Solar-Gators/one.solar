@@ -526,6 +526,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .needs-list li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .late-tag { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #b42318; background: #fde4e2; }
 .late-text { color: #b42318; }
+.needed-near { display: inline-block; font-size: 12px; font-weight: 600; }
 .batch-order { display: grid; gap: 12px; margin-bottom: 12px; }
 .batch-order summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .batch-order form { display: grid; gap: 12px; margin-top: 12px; }
@@ -1198,11 +1199,17 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 /* Queue › To order & deliveries: shared columns get the same widths so the two tables line up */
 @media (min-width: 641px) {
   :is(#to-order, #in-transit) th[data-col="requested"] { width: 110px; }
-  :is(#to-order, #in-transit) th[data-col="requester"] { width: 160px; }
+  :is(#to-order, #in-transit) th[data-col="needed_by"] { width: 120px; }
+  :is(#to-order, #in-transit) th[data-col="requester"] { width: 130px; }
   :is(#to-order, #in-transit) th[data-col="subsystem"] { width: 120px; }
   :is(#to-order, #in-transit) th[data-col="total"] { width: 100px; }
   :is(#to-order, #in-transit) th[data-col="vendors"] { width: 140px; }
   :is(#to-order, #in-transit) th[data-col="orderNumber"] { width: 110px; }
+  /* room for Needed by: names and headings may take two lines, and an empty note takes less */
+  :is(#to-order, #in-transit) .sort-btn { white-space: normal; text-align: left; }
+  :is(#to-order, #in-transit) td[data-col="requester"] .os-person > span:last-child { white-space: normal; }
+  #to-order .note-cell { min-width: 96px; }
+  :is(#to-order, #in-transit) td[data-col="needed_by"] span { white-space: nowrap; }
   :is(#to-order, #in-transit) th[data-col="title"] { width: 30%; } /* the last column takes what is left */
 }
 
@@ -1220,6 +1227,8 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .import-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 16px; }
 .import-map-row { display: grid; gap: 3px; font-size: 13px; font-weight: 600; }
 .import-map-row select { font-weight: 400; width: 100%; }
+.import-sets { margin-top: 12px; }
+.import-sets input { width: 110px; }
 .import-more { margin-top: 8px; }
 .import-more > .import-map { margin-top: 6px; }
 .import-preview { max-height: 240px; overflow: auto; margin: 6px 0; }
@@ -1244,7 +1253,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .tag-table { max-height: 420px; overflow: auto; }
 .tag-table input { width: 100%; min-width: 120px; }
 .contact-box { margin-bottom: 16px; }
-.sponsor-import tr.is-muted td:not(:first-child) { opacity: 0.5; }
+.import-preview tr.is-muted td:not(:first-child) { opacity: 0.5; }
 .import-skipped ul { margin: 6px 0; padding-left: 18px; max-height: 140px; overflow: auto; }
 .import-vendors, .import-mode { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .import-vendors select { width: auto; display: inline-block; margin-left: 4px; }
@@ -1252,6 +1261,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .compact-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
 .compact-bar > span { margin-right: auto; }
+.items-table tfoot tr:has(#grand-total) { flex-wrap: wrap; } /* "$120.00 so far, 3 prices missing" gets its own line on a phone */
 .item-needs { color: var(--amber); font-weight: 600; }
 .items-table tbody tr.item-summary { display: flex !important; align-items: center; gap: 10px; padding: 6px 10px !important; margin-bottom: 6px !important; }
 .items-table tbody tr.item-summary.needs-more { border-left: 3px solid var(--amber) !important; }
@@ -1266,6 +1276,10 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .item-summary-name { font-weight: 600; color: var(--navy); overflow-wrap: anywhere; }
 .items-table tbody tr.item-open { border-color: var(--orange) !important; }
 .items-table td.w-remove .item-done { margin-top: 6px; }
+/* 112: "12 on the shelf in Cabinet A", under an item */
+.item-hint { color: var(--muted); font-size: 12.5px; font-weight: 400; overflow-wrap: anywhere; }
+.items-table.is-stacked td.item-hint { grid-column: 1 / -1; }
+.items-table.is-stacked td.item-hint:empty { position: absolute; } /* takes no room, but is still announced when it fills */
 @media (max-width: 640px) {
   .items-table tbody tr.item-summary { gap: 6px; padding: 6px 4px 6px 8px !important; }
   .items-table tbody tr.item-summary td.w-idx { width: 20px; }
@@ -1795,6 +1809,17 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .sp-edit { display: grid; gap: 6px; }
 .sp-edit input { width: 100%; }
 .sp-edit-actions { display: flex; gap: 6px; }
+.sp-promises { list-style: none; margin: 0 0 10px; padding: 0; }
+.sp-promises > li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.sp-promises > li:first-child { border-top: 0; padding-top: 0; }
+.sp-promises > li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sp-promises input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
+.sp-promises .is-done .sp-promise-what { color: var(--muted); text-decoration: line-through; }
+.sp-promise-tick { display: flex; align-items: flex-start; gap: 10px; font: inherit; margin: 0; }
+.sp-promise-tick input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.sp-promise-form { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.sp-promise-form input { width: 100%; }
+.sp-promise-form .sp-edit-actions { flex-wrap: wrap; }
 .sp-fold { display: none; }
 .sponsor-timeline .rt-text { margin-top: 4px; }
 @media (max-width: 760px) {
@@ -1804,6 +1829,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
   .sp-page { gap: 0; }
   .sp-main { display: contents; }
   .sp-main > .sp-next { order: -2; }
+  .sp-main > #sp-promised { order: -1; }
   .detail-side > .sp-details.sp-details { order: -1; }
   .sp-fold { display: inline-block; }
   .sp-details:not(.is-open) .sp-details-body { display: none; }

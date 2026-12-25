@@ -1,5 +1,5 @@
 /**
- * Someone who left the team never blocks an approval (111): new and already waiting requests, "any of" and "all of" rules,
+ * Someone who left the team never blocks an approval (115): new and already waiting requests, "any of" and "all of" rules,
  * a rule with nobody left, and nothing approved without a person. The Inbox counts what each person can decide now.
  *
  *   node tests/approvalLeavers.test.mjs
@@ -221,7 +221,7 @@ await test('an Admin can, and the request goes on; people no rule names are as b
 
 await test('leaving by yourself is never what this refuses; nor is a change made in the SQL editor', async () => {
   await rule([uma, ce]);
-  await assert.rejects(by(ce, 'deactivate_person', ce, ''), /yourself|your own/);   // as before 111
+  await assert.rejects(by(ce, 'deactivate_person', ce, ''), /yourself|your own/);   // as before 115
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uma]);   // any later way to leave, as the person
   await db.query(`insert into profile_roles (user_id, role) values ($1, 'alumni')`, [uma]);
   await db.query(`select set_config('request.jwt.claim.sub', '', false)`);

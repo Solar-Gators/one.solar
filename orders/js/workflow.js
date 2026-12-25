@@ -73,8 +73,8 @@ export const workflowSettings = (config) => ({
 /**
  * Where a Submitted request stands:
  *   { type, rule, people, left, needAll, approvedBy: [ids], waitingOn: [ids] | null (= any CE), finish }
- * 111: people counts only those still on the team (`left`: named, but gone); with nobody left it's any CE.
- * can: who can approve when it's any CE (empty before 111).
+ * 115: people counts only those still on the team (`left`: named, but gone); with nobody left it's any CE.
+ * can: who can approve when it's any CE (empty before 115).
  * finish: everyone who had to approve has, so one of them approving again finishes it.
  */
 export function approvalState(request) {
@@ -85,7 +85,7 @@ export function approvalState(request) {
       (request.approvals || []).filter((a) => a.decision === 'approve' && a.approver_id && (!since || a.created_at >= since)).map((a) => a.approver_id)
     ),
   ];
-  const now = request.standing; // api.js; missing before 111
+  const now = request.standing; // api.js; missing before 115
   const type = now?.anyone ? 'any' : plan.type || 'any';
   const people = type === 'people' ? now?.people || plan.people || [] : [];
   const missing = plan.needAll ? now?.missing || people.filter((p) => !approvedBy.includes(p)) : [];

@@ -1,7 +1,7 @@
-select public.migration_begin(111);
+select public.migration_begin(115);
 
 -- =============================================================================
--- 111: someone who left the team never blocks an approval
+-- 115: someone who left the team never blocks an approval
 -- =============================================================================
 --
 --   1. approval_standing(): who can decide a request now. People named by its rule who are no longer on the team (Former
@@ -18,7 +18,7 @@ select public.migration_begin(111);
 --   5. requests_waiting(): the same answer for the pages. The Inbox and Today (my_inbox_075) count with it: only
 --      requests this person can decide, also for someone a rule names who isn't a Chief Engineer.
 --   No stored request, rule or approval is changed. To undo: put back the functions from 010, 013 and
---   101, and drop the trigger approver_stays.
+--   101 (that one with os_day() for its dates, as 114 left it), and drop the trigger approver_stays.
 -- =============================================================================
 
 /** Who approves when no rule names anybody (any more): whoever may approve requests, or the Admins if nobody may. */
@@ -134,7 +134,7 @@ begin
 end;
 $$;
 
-/** Who should approve under a plan (010; 111: only people still on the team). */
+/** Who should approve under a plan (010; 115: only people still on the team). */
 create or replace function public.plan_approvers(p_plan jsonb)
 returns uuid[]
 language sql stable security definer set search_path = public, pg_temp
@@ -171,7 +171,7 @@ begin
   end if;
 
   v_plan := coalesce(v_req.approval_plan, jsonb_build_object('type', 'any', 'submitted_at', v_req.updated_at));
-  v_now := approval_standing(p_id, v_plan);   -- 111: only people still on the team count
+  v_now := approval_standing(p_id, v_plan);   -- 115: only people still on the team count
   if not (v_now ->> 'anyone')::boolean then
     if not (v_now -> 'people' ? auth.uid()::text or has_permission('workflow.edit')) then
       raise exception 'Only % can review %.',
@@ -208,7 +208,7 @@ begin
 end;
 $$;
 
--- my_inbox_075: same as 101, except the "to approve" lines.
+-- my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 create or replace function public.my_inbox_075()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -233,7 +233,7 @@ begin
              case when status = 'Changes Requested' then request_number || ' · sent back: make the changes and resubmit'
                   else request_number || ' · draft: not submitted yet' end as note,
              'orders/#/requests/' || request_number as href, null::int as count,
-             updated_at::date as due, status = 'Changes Requested' as urgent
+             os_day(updated_at) as due, status = 'Changes Requested' as urgent
       from requests
       where created_by = me and status in ('Changes Requested', 'Draft')
       order by updated_at desc
@@ -244,7 +244,7 @@ begin
 
   -- ---- Orders: the queues -------------------------------------------------------------------------------
   begin
-    -- 111: only the ones this person can decide now, by the same rule as the approval page.
+    -- 115: only the ones this person can decide now, by the same rule as the approval page.
     mine := array(select w.key::uuid from jsonb_each(requests_waiting()) w where (w.value ->> 'mine')::boolean);
     n := cardinality(mine);
     if n > 0 and not (has_permission('request.review') or has_permission('request.order')) then
@@ -302,7 +302,7 @@ begin
       select 'evals' as app, 'eval' as kind,
              case when e.kind = 'self' then 'Finish your self-evaluation' else 'Finish ' || coalesce(nullif(e.member_name, ''), 'an') || '''s evaluation' end as title,
              concat_ws(' · ', 'Solar Evals', nullif(e.semester, ''), 'draft') as note,
-             'evals/#/evals/' || e.id as href, null::int as count, e.updated_at::date as due, false as urgent
+             'evals/#/evals/' || e.id as href, null::int as count, os_day(e.updated_at) as due, false as urgent
       from evals e
       where e.evaluator_id = me and e.status = 'draft'
       order by e.updated_at
@@ -329,7 +329,7 @@ begin
     select coalesce(jsonb_agg(r order by r.due), '[]') into part from (
       select 'projects' as app, 'approval' as kind, i.key || ' · ' || i.title as title,
              coalesce(nullif((select pr.full_name from profiles pr where pr.id = a.requested_by), ''), 'Someone') || ' asked for approval' as note,
-             'projects/#/projects/item/' || i.key as href, null::int as count, a.requested_at::date as due, true as urgent
+             'projects/#/projects/item/' || i.key as href, null::int as count, os_day(a.requested_at) as due, true as urgent
       from pm_approvals a join pm_items i on i.id = a.item_id
       where a.status = 'pending' and a.requested_by is distinct from me and i.archived_at is null
         and exists (select 1 from pm_projects p where p.id = a.project_id and p.archived_at is null)
@@ -411,4 +411,4 @@ grant execute on function public.requests_waiting() to authenticated;
 revoke execute on function public.approver_leaving_problems() from public, anon;
 grant execute on function public.approver_leaving_problems() to authenticated;
 
-select public.migration_done(111, '111_approvals_leavers.sql');
+select public.migration_done(115, '115_approvals_leavers.sql');

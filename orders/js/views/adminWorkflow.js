@@ -31,7 +31,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
   const isReviewer = (p) => (p.roles || []).some((r) => reviewerRoles.has(r));
   // Chief Engineers first, then everyone else.
   const everyone = [...people].sort((a, b) => isReviewer(b) - isReviewer(a) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
-  // 111: someone who left the team never holds a request up: the database leaves them out.
+  // 115: someone who left the team never holds a request up: the database leaves them out.
   const onTeam = (id) => (people.find((p) => p.id === id)?.roles || []).some((r) => !['guest', 'alumni'].includes(r));
   const nameOf = (id) => {
     const p = people.find((x) => x.id === id);

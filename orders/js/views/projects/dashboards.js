@@ -7,7 +7,7 @@
 import { esc, fmtDate, fmtDateTime, about } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { progressOf, attention, workload, PRIORITIES, relDay } from '../../projects/core.js';
-import { schedule, todayISO } from '../../projects/schedule.js';
+import { schedule, toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, personName, avatar, formDialog, toast, dueChip, statusChip, filterOf } from './kit.js';
 import { progressBar } from './projects.js';
 import { fromAddress } from './list.js';
@@ -93,7 +93,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
       projectIds.length ? pm.events({ projectIds, since, kinds: ['updated'], limit: 500 }) : [], pm.deps(projectIds), pm.approvals(),
     ]);
     const byId = new Map(items.map((i) => [i.id, i]));
-    const soon = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+    const soon = toISO(toDay(todayISO()) + 14);
     const newlyBlocked = [...new Set(events.filter((e) => e.data?.changes?.blocked?.[1] === true).map((e) => e.item_id))].map((id) => byId.get(id)).filter((i) => i?.blocked);
     const moved = events.filter((e) => e.data?.changes?.due_date && byId.has(e.item_id)).map((e) => ({ item: byId.get(e.item_id), from: e.data.changes.due_date[0], to: e.data.changes.due_date[1], who: e.actor_name }));
     const cross = deps.filter((d) => byId.has(d.to_item) && byId.has(d.from_item) && (byId.get(d.from_item).subsystem_id || byId.get(d.from_item).project_id) !== (byId.get(d.to_item).subsystem_id || byId.get(d.to_item).project_id));
