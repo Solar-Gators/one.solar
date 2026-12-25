@@ -1449,7 +1449,17 @@
   "returns": "void",
   "anon": false
  },
+ "retry_failed_notifications": {
+  "args": "p_only_count boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "retry_notification": {
+  "args": "p_id bigint",
+  "returns": "void",
+  "anon": false
+ },
+ "retry_notification_anyway": {
   "args": "p_id bigint",
   "returns": "void",
   "anon": false

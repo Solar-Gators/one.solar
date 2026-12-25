@@ -232,7 +232,14 @@ Supabase's API finds a function by **name and the names of the arguments sent**.
 
 ## Email & Teams notifications
 
-How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. Failed messages are retried up to 5 times, and the log on that page shows each one.
+How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. The log on that page shows each message.
+
+When a message doesn't go out:
+- **It is tried again** after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed. This needs the schedule in step 3 below. A test message is tried once.
+- **More than a day late, it isn't sent by itself.** It is marked failed, and an Admin decides. Once the problem is fixed, **Retry all failed** says how many it will send and asks first. It takes everything up to a week old, except messages that were in the log before this was added, that are no longer true ("was cancelled" for a request that was put back), that may have arrived, or whose person left the team. **Retry** on one message sends it whatever its age, and asks first in those three cases. A message more than 2 hours late says so at the top, with the time it was meant to arrive.
+- **Nothing is sent twice by itself.** If the connection breaks while a message is going out, nobody knows whether it arrived. It is marked "may have arrived" and waits for an Admin.
+- **Admins are told:** messages given up on are counted under **Waiting on you**, and the log keeps them in sight for 30 days with the reason.
+- **"Handed to Teams" isn't "arrived".** The flow says yes first and posts afterwards. If people say Teams is quiet, send yourself a test, look in Teams, then look at the flow's run history in Power Automate.
 
 Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifications**. You need the Edge Function plus **at least one** way to send:
 - **Email via Gmail** (simplest, reliable): a team Gmail account sends the emails.
@@ -243,11 +250,31 @@ Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifica
 2. Name it exactly `send-notifications`.
 3. Replace the sample code with the contents of `supabase/functions/send-notifications/index.ts` and click **Deploy**.
 4. **Turn "Verify JWT" off** for this function (its details page). The function checks callers itself (S-7): only someone signed in who is on the team, or the scheduled job with `CRON_SECRET`, can make it send; everything else gets 401. With "Verify JWT" on, the scheduled job can't call it. Deploy the new code **before** turning it off.
-5. To update it later, open the function → **Code**, paste the new file, and deploy again.
+5. Later updates go live by themselves: when a merge changes this file, the GitHub integration deploys it, after the database update (see *Automatic* above). **By hand** only if the integration is off or its run failed: open the function → **Code**, paste the new file, and deploy again.
    **After migration 015 (Sponsors board), redeploy it once.** Older versions send "Sponsor card updated" messages with blanks like {sponsor} in them.
    **After migration 052 (alumni hub), redeploy it once.** Older versions send alumni messages without the Reply-To, so a contact's reply would go to the team's sending address instead of the alum.
 
 (With the Supabase CLI instead: `supabase functions deploy send-notifications`.)
+
+#### Going live: messages that fail are tried again later
+**This update's number: 124** (the file `supabase/migrations/…_message_retries.sql`). If it gets another number when it's merged, change it on this line only; "the number" below means this one.
+
+1. **Before merging, check that the 5-minute schedule works.** The later tries depend on it. In the SQL Editor:
+   - `select status, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'send-notifications') order by start_time desc limit 5;` shows five runs, 5 minutes apart. "succeeded" only means the call was started.
+   - `select status_code, timed_out, error_msg, created from net._http_response order by created desc limit 5;` shows the answers (kept for 6 hours). **200** is good. **401** means the secret in the schedule isn't the function's `CRON_SECRET`.
+   - An error that `cron.job_run_details`, `cron.job` or `net._http_response` does not exist means pg_cron or pg_net is off: the schedule was never set up. No rows from the first query means the same. For all of these, and for 401, do *Schedule the sender* below first.
+2. **Merge.** Supabase updates the database, then deploys the sender. Nothing to paste.
+3. **Wait for the database:** `select max(version) from schema_migrations;` shows the number (or a higher one).
+4. **Check the sender:** Edge Functions → send-notifications → **Code** contains `surelyNotSent`.
+5. **Wait for the website**, about 15 minutes after the merge. The new page is there when **Recent messages** says "tried again after 5 minutes, 30 minutes, 2 hours and 12 hours". Until then the test buttons already work, but the old page answers "1 message sent." for both. That is fine, not a failure.
+6. **Send the two tests** (Admin → one.solar → Notifications). The new page answers "1 email sent." and "1 message handed to Teams." Check that both arrive.
+
+If it goes differently:
+- **After 15 minutes the number isn't there:** don't paste the sender. Open the run (Supabase → **Settings → Integrations → GitHub**, or the commit's checks) and read the error.
+- **The number is there, but the code has no `surelyNotSent`:** paste `supabase/functions/send-notifications/index.ts`, **Deploy**, and leave "Verify JWT" off.
+- **"Deploy to production" is off:** *before* merging, run the migration file in the SQL Editor, then paste and deploy the sender. Then merge and go on with step 5. If you turn the integration on later, run `supabase/ops/record_migration_history.sql` first.
+
+The sender must never be newer than the database: a dropped connection would then stop the whole run, and a message could arrive twice. The other way round is safe: the old sender works with the new database, and nothing is lost. A run that is cut off can still send one message twice, as before, and late messages don't say they're late yet.
 
 ### 2a. Email with Gmail
 1. Make a team Gmail account, e.g. `solargators.orders@gmail.com`. Don't use a personal one; it has to outlive your time on the team.
@@ -289,6 +316,6 @@ If both are set, email goes through Gmail and Teams through the flow. If only `F
    1. Supabase → **Integrations**: turn on **pg_cron** and **pg_net**.
    2. Make a long random secret (`openssl rand -hex 32`) and add it as **CRON_SECRET** in Edge Functions → Secrets.
    3. Open [`supabase/ops/cron_send_notifications.sql`](../supabase/ops/cron_send_notifications.sql), put the same secret where it says, run it in the SQL Editor, and clear it from the editor. The secret is stored in Supabase Vault, not in the schedule or the repo.
-   4. Check: `select * from cron.job_run_details order by start_time desc limit 5;` shows runs every 5 minutes.
+   4. Check: `select * from cron.job_run_details order by start_time desc limit 5;` shows runs every 5 minutes, and `select status_code, created from net._http_response order by created desc limit 5;` shows 200 (401: the two secrets differ).
 
 Two more schedules are optional: `supabase/ops/cron_events.sql` and `supabase/ops/cron_projects.sql` send Events and Workbench reminders on days nobody opens those apps. `select jobname, schedule, active from cron.job;` lists the ones that are on.

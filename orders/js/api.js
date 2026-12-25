@@ -1024,11 +1024,16 @@ export const api = {
   async updateMyNotificationEvents(events) {
     unwrap(await supabase.rpc('update_my_notification_events', { p_events: events }));
   },
-  /** Recent queued / sent messages (needs "Workflow, budgets & notifications"). */
+  /** The newest messages, and every one from the last 30 days that didn't go out, however many came after it (needs site.admin). */
   async listNotifications(limit = 100) {
-    return unwrap(
-      await supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, sent_at, error, payload').order('id', { ascending: false }).range(0, limit - 1)
-    );
+    const rows = () => supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, send_after, sent_at, error, maybe_arrived, payload');
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const [newest, stuck] = await Promise.all([
+      rows().order('id', { ascending: false }).range(0, limit - 1),
+      rows().in('status', ['failed', 'pending']).gte('created_at', since).order('id', { ascending: false }).range(0, 299),
+    ]);
+    const byId = new Map([...unwrap(newest), ...unwrap(stuck)].map((m) => [m.id, m]));
+    return [...byId.values()].sort((a, b) => b.id - a.id);
   },
   async queueTestNotification(channel) {
     unwrap(await supabase.rpc('queue_test_notification', { p_channel: channel }));
@@ -1036,7 +1041,15 @@ export const api = {
   async retryNotification(id) {
     unwrap(await supabase.rpc('retry_notification', { p_id: id }));
   },
-  /** Run the sender now and wait for its answer: { sent, failed, errors }. */
+  /** …although there's a doubt about it (retry_notification said which: OS428). */
+  async retryNotificationAnyway(id) {
+    unwrap(await supabase.rpc('retry_notification_anyway', { p_id: id }));
+  },
+  /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (124). onlyCount: how many it would be. */
+  async retryFailedNotifications({ onlyCount = false } = {}) {
+    return unwrap(await supabase.rpc('retry_failed_notifications', { p_only_count: onlyCount }));
+  },
+  /** Run the sender now and wait for its answer: { sent, teams (how many of those), failed, errors }. */
   async sendNotificationsNow() {
     if (!supabase.functions) throw new Error('Sending is not available in local test mode.');
     const { data, error } = await supabase.functions.invoke('send-notifications', { body: {} });

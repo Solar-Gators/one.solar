@@ -44,7 +44,9 @@ small change while you watch.
       Secrets and variables → Actions → `SUPABASE_ACCESS_TOKEN`. They change the minute in the `cron` line of
       `nightly-backup.yml`, so the failure email comes to them. Then Actions → **Nightly backup** → **Run workflow** goes green.
 - [ ] **Backup passphrase:** they open last night's backup with it ([RECOVERY.md](RECOVERY.md#restoring), step 1).
-- [ ] **Power Automate:** each flow → **Share** → add them as co-owner.
+- [ ] **Power Automate:** each flow → **Share** → add them as co-owner. They sign in to its connections, then send themselves a
+      test from Admin → one.solar → Notifications and see it arrive in Teams: the log can't tell you. Microsoft can switch off a
+      flow nobody used over the summer.
 - [ ] **Team Gmail:** they can sign in, and the phone that gets its codes is changed.
 - [ ] **Cloudflare and the domain:** they can sign in; the renewal date and card are checked.
 
