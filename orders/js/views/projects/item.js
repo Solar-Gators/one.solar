@@ -207,6 +207,14 @@ export async function renderItem(el, { config, params, rerender }) {
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',
   ].filter(Boolean).join('');
 
+  // Only looking: say why, and how to change that (115)
+  const team = b.subsystemById.get(project.subsystem_id);
+  const leads = mayEdit || !team || !b.myOrg ? [] : (await pm.subsystemLeads(team.id).catch(() => [])).map((id) => personName(b, id));
+  const readOnly = mayEdit || may('transition') || item.archived_at || project.archived_at ? '' : `<div class="alert alert-info pm-readonly"><strong>You can look at this, but not change it.</strong> ${
+    !b.myOrg ? `You haven't picked your subsystem yet${team ? `, and only people in ${esc(team.name)} change its work` : ''}. <a href="${esc(appUrl('account/'))}">Pick yours in My account</a>.`
+      : team ? `Only people in ${esc(team.name)} change its work. Need to? Ask ${leads.length ? esc(leads.join(' or ')) : 'its lead'}${may('comment') ? ', or leave a comment below' : ''}.`
+        : 'Ask whoever leads this Space to add you.'}</div>`;
+
   el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${projectHref(project.key, 'list')}">← ${esc(project.name)}</a>
     ${header(`${typeBadge(type)} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
       `<button type="button" class="pm-key pm-key-copy" data-copy-link title="Copy a link to ${esc(item.key)}">${esc(item.key)}</button> · ${esc(type?.name || '')}${item.program_id && b.programs.find((g) => g.id === item.program_id) ? ` · <span class="pm-item-car" title="The car cycle this is for">${esc(b.programs.find((g) => g.id === item.program_id).name)}</span>` : ''}
@@ -215,6 +223,7 @@ export async function renderItem(el, { config, params, rerender }) {
        <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
+    ${readOnly}
     ${pending ? `<div class="alert alert-info pm-approval"><strong>Waiting for approval:</strong> ${esc(personName(b, pending.requested_by))} asked for "${esc(cfg.transitions.find((t) => t.id === pending.transition_id)?.name || 'a move')}" ${esc(relDay(pending.requested_at))}.
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
     ${!pending && lastDecision && item.category !== 'done' && lastDecision.decided_at > (x.events.find((e) => e.kind === 'status')?.created_at || '') ? `<div class="alert alert-error"><strong>Not approved</strong> by ${esc(personName(b, lastDecision.decided_by))}: ${esc(lastDecision.note)}</div>` : ''}

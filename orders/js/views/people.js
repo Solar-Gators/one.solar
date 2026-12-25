@@ -59,10 +59,12 @@ export function personLink(id, name) {
 // ---- The directory ------------------------------------------------------------------------------------------
 
 let dirQuery = '';
+let dirUnplaced = false;
+const SETTLED_DAYS = 14;   // after this, someone with no subsystem has probably been missed
 
 export async function renderPeople(el) {
   const [profiles, { byPerson, divisions }] = await Promise.all([
-    supabase.from('profiles').select('id, full_name, email, profile_roles(role)').order('full_name').then(ok),
+    supabase.from('profiles').select('id, full_name, email, created_at, accepted_at, profile_roles(role)').order('full_name').then(ok),
     loadOrg(),
   ]);
   const people = profiles
@@ -70,10 +72,17 @@ export async function renderPeople(el) {
     .filter((p) => p.roles.length);
   const order = new Map(divisions.map((d, i) => [d.name, i]));
 
+  // For whoever can change people's subsystems (Chief Engineers, Admins): on the team two weeks or more, and in none
+  const mayPlace = auth.can('people.subsystems') || auth.can('users.manage');
+  const isUnplaced = (p) => !p.org.length && Date.now() - new Date(p.accepted_at || p.created_at) > SETTLED_DAYS * 864e5;
+  const unplaced = mayPlace ? people.filter(isUnplaced).length : 0;
+  if (!unplaced) dirUnplaced = false;
+
   const draw = () => {
     const q = dirQuery.trim().toLowerCase();
     const words = q.split(/\s+/).filter(Boolean);   // every word, in any order: "chassis lead"
     const shown = people.filter((p) => {
+      if (dirUnplaced && !isUnplaced(p)) return false;
       const about = [p.full_name, p.email, ...p.org.flatMap((o) => [o.name, o.division]), ...roleLabels(p.roles)].join(' ').toLowerCase();
       return words.every((w) => about.includes(w));
     });
@@ -107,9 +116,18 @@ export async function renderPeople(el) {
     <div class="page-header"><div><h1>People</h1><p class="subtitle">Everyone on the team, by division. Open someone to see what they're working on.</p></div></div>
     <div class="list-bar">
       <input type="search" class="os-people-q" placeholder="Search by name, subsystem or role" aria-label="Search people" value="${esc(dirQuery)}">
+      ${unplaced ? `<button type="button" class="os-chip" aria-pressed="false" data-unplaced>No subsystem yet (${unplaced})</button>` : ''}
       <span class="muted small" data-people-count></span>
     </div>
+    <p class="muted small" data-unplaced-note hidden>On the team for two weeks or more, and in no subsystem. Ask them, then set it in <a href="${esc(appUrl('admin/'))}#/admin/people?show=none">Admin → Divisions &amp; people</a>.</p>
     <div data-people-list></div>`;
+  const chip = el.querySelector('[data-unplaced]');
+  const drawChip = () => {
+    chip?.setAttribute('aria-pressed', String(dirUnplaced));
+    el.querySelector('[data-unplaced-note]').hidden = !dirUnplaced;
+  };
+  chip?.addEventListener('click', () => ((dirUnplaced = !dirUnplaced), drawChip(), draw()));
+  drawChip();
   const q = el.querySelector('.os-people-q');
   q.addEventListener('input', () => ((dirQuery = q.value), draw()));
   draw();

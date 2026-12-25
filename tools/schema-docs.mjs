@@ -22,7 +22,7 @@ const APPS = [
   ['alumni', 'Alumni hub', /^sgaa_|graduate_person|alumni/],
   ['sponsors', 'Sponsors', /sponsor/],
   ['finances', 'Finances', /finance|budget|fund|purchase|^ledger/],
-  ['people', 'People, roles and settings', /^(profiles?|profile_roles|roles?|role_|permissions|person_org|org_|removed_people|app_settings|settings_)|person|member|guest|people|_role|permission|settings|my_profile|new_user|admin|domains|manage_users|clear_removed_flag|set_sign_in_blocked|sync_profile_email|link_after_profile|first_last_key|leave_led/],
+  ['people', 'People, roles and settings', /^(profiles?|profile_roles|roles?|role_|permissions|person_org|org_|removed_people|app_settings|settings_)|person|member|guest|people|_role|permission|settings|my_profile|new_user|admin|domains|manage_users|clear_removed_flag|set_sign_in_blocked|sync_profile_email|link_after_profile|first_last_key|leave_led|subsystem_leads/],
   ['orders', 'Orders', /request|order|approval|archive|attachment|^cost_|item_cost|received|import_batches|season|category|items_arrived|form_field|form_value|field_visible|custom_fields|repeat_import|plan_approvers|rule_matches|wording_field|step_label|fix_refs/],
   ['shared', 'Shared by every app', /^(os|osx)_|^my_|^search_|sharepoint|^schema_|^migration_|client_error|diagnostic|notif|deleted_records|deleted_record|outbox|^(assert_unchanged|fmt_money|is_valid_date|keep_deleted|name_key|rows_as_json|touch_updated_at)$/],
 ];

@@ -76,9 +76,9 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `is_member()`
 
-## Functions the website calls (34)
+## Functions the website calls (35)
 
-- `accept_member(user uuid)` → void · 044:309 · needs `people.accept`
+- `accept_member(user uuid)` → void · 115:70
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
 - `create_role(label text)` → text · 035:90 · needs `roles.edit` · Custom roles (e.g. "Subsystem Lead", "Faculty Advisor"). Returns the new key.
 - `deactivate_person(user uuid, note text)` → void · 044:154 · needs `users.manage`
@@ -103,18 +103,20 @@ Read: `is_member()`
 - `restore_settings_version(id bigint)` → void · 008:275 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 042:37
 - `set_permission_matrix(matrix jsonb)` → void · 035:182 · needs `roles.edit` · Save the whole grid at once: { "ce": ["request.review", ...], "treasurer": [...] }. All roles change together…
-- `set_person_org(user uuid, items jsonb)` → void · 098:395 · needs `people.subsystems` · 056's, with the check on leads
+- `set_person_org(user uuid, items jsonb)` → void · 115:82 · 056's, with the check on leads
 - `set_role_permissions(role text, permissions text[])` → void · 035:153 · needs `roles.edit` · Permission grid saves: same as 005, now also recorded in the settings history.
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 044:226 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
+- `subsystem_leads(sub uuid)` → uuid[] · 115:22
 - `update_my_profile(full_name text)` → void · 001:484 · Update your own name.
 - `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (28)
+## Helpers, only used inside the database (30)
 
+- `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
 - `former_members_blocked()` → bool · 044:111
@@ -138,6 +140,7 @@ Read: `is_member()`
 - `roles_of(user uuid)` → text[] · 042:85
 - `season_apply_people(change bigint, season text)` → text[] · 110:47
 - `season_apply_people_109(change bigint, season text)` → text[] · 109:44 · needs `users.manage`
+- `set_person_org_098(user uuid, items jsonb)` → void · 098:395 · needs `people.subsystems` · 056's, with the check on leads
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39

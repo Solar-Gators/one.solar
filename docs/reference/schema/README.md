@@ -12,9 +12,9 @@ What the database looks like now, one page per app. Generated from every file in
 | [Alumni hub](alumni.md) | 8 | 34 |
 | [Sponsors](sponsors.md) | 4 | 32 |
 | [Finances](finances.md) | 8 | 34 |
-| [People, roles and settings](people.md) | 13 | 75 |
+| [People, roles and settings](people.md) | 13 | 78 |
 | [Orders](orders.md) | 18 | 88 |
-| [Shared by every app](shared.md) | 12 | 66 |
+| [Shared by every app](shared.md) | 12 | 68 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.
