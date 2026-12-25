@@ -35,8 +35,9 @@ team. The Vault then opens on it; **Model** and **Files** switch, and each perso
 
 Click any part of a subsystem, or its name in the list, to pick the whole subsystem, see its parts and **Open** its folder (or double-click it). A dot in the list
 means it has one. Leads choose which project, folder or subsystem it opens. If the file has motions,
-resting the mouse on the canopy, the top body and so on opens it, and moving away closes it (**My view** turns that off). The
-buttons at the top keep them open, several at once; they're also how it works on a phone. **Hide it** takes an assembly out of the way.
+rest the mouse on something to open it, then on what's inside to open that. It closes when you leave. A click opens the
+subsystem's folder. Pointing at a name in the list shows it through the rest of the car. **Open** (top right) keeps things open,
+which is how it works on a phone; **My view** turns opening by pointing off. ⋯ beside a name says more about it. **Hide it** takes an assembly out of the way.
 
 For a big subsystem, its leads can tick **Pick its projects one by one** (after choosing what it opens); then a click picks a
 project. Which part is whose comes from the file: a part's `area` (division, subsystem, project) if it has one, otherwise the

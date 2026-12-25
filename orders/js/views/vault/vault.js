@@ -58,7 +58,7 @@ export async function renderVault(el, ctx) {
   const car = cars.find((c) => c.id === (project ? project.program_id || '' : view.car)) || cars[0];
   const model = data.models.find((m) => m.car === car.id) || null;
   let mode = model && !kind && view.mode === 'model' ? 'model' : 'files', area = null, hidden = 0, trouble = '';
-  const linkOf = (a) => { const l = a && data.parts.find((p) => p.car === car.id && p.part === a.key); return l && (l.node ? tree.byId.get(l.node) : data.subById.get(l.sub)) || null; };
+  const linkOf = (a) => { const l = a && (linkRow(a) || (a.of && data.parts.find((p) => p.car === car.id && p.part === a.of))); return l && (l.node ? tree.byId.get(l.node) : data.subById.get(l.sub)) || null; };
   const splits = () => new Set(data.parts.filter((p) => p.car === car.id && p.split).map((p) => p.part));
   const linkRow = (a) => data.parts.find((p) => p.car === car.id && p.part === a.key);
   const mayEdit = (s) => !!data.subById.get(s)?.edit;
@@ -133,7 +133,7 @@ export async function renderVault(el, ctx) {
   function stage() {
     const v = car3d?.view;
     return `<div class="vault-stage">${trouble ? empty('The 3D model didn\'t open', esc(trouble), '<button type="button" class="btn" data-act="files">Show the files</button>') : v ? '' : '<p class="vault-wait" role="status">Opening the 3D model…</p>'}</div>
-      ${v ? `<div class="vault-tools">${v.motions.map((m) => `<button type="button" class="btn btn-sm" data-motion="${esc(m)}" data-key="m-${esc(m)}" aria-pressed="${v.isOpen(m)}">${esc(m)}</button>`).join('')}<button type="button" class="btn btn-sm" data-act="home" data-key="home">Whole car</button>${hidden ? '<button type="button" class="btn btn-sm" data-act="showAll" data-key="show-all">Show hidden</button>' : ''}</div><div class="vault-tip" hidden></div>` : ''}`;
+      ${v ? `<div class="vault-tools"><button type="button" class="btn btn-sm" data-act="home" data-key="home">Whole car</button>${hidden ? '<button type="button" class="btn btn-sm" data-act="showAll" data-key="show-all">Show hidden</button>' : ''}${v.motions.length ? `<details class="head-more"><summary class="btn btn-sm" data-key="open-parts">Open ▾</summary><div class="head-more-pop">${v.motions.map((m) => `<button type="button" data-motion="${esc(m)}" aria-pressed="${v.isOpen(m)}">${esc(m)}</button>`).join('')}</div></details>` : ''}</div><div class="vault-tip" hidden></div>` : ''}`;
   }
   /** The model's assemblies as a list: the same as clicking them, for the keyboard and for finding one. */
   function areaSide() {
@@ -143,7 +143,7 @@ export async function renderVault(el, ctx) {
     return `<nav class="vault-side" aria-label="Subsystems on the car"><ul>${v.areas.map((a) => {
       const head = a.path.length < 2 ? 'Other' : a.path[0], h = head === last ? '' : `</ul><h2>${esc(head)}</h2><ul>`;
       last = head;
-      return `${h}<li><div class="vault-node${area === a ? ' is-here' : ''}" style="--depth:${a.of ? 1 : 0}"><span class="vault-twist" aria-hidden="true">${linkOf(a) ? '•' : ''}</span><button type="button" class="vault-name" data-area="${esc(a.key)}" data-key="a-${esc(a.key)}"${area === a ? ' aria-current="true"' : ''}><span>${esc(a.name)}</span></button></div></li>`;
+      return `${h}<li><div class="vault-node${area === a ? ' is-here' : ''}" style="--depth:${a.of ? 1 : 0}"><span class="vault-twist" aria-hidden="true">${linkOf(a) ? '•' : ''}</span><button type="button" class="vault-name" data-area="${esc(a.key)}" data-key="a-${esc(a.key)}"${area === a ? ' aria-current="true"' : ''}><span>${esc(a.name)}</span></button><button type="button" class="vault-twist" data-area="${esc(a.key)}" data-about data-key="i-${esc(a.key)}" aria-label="About ${esc(a.name)}">⋯</button></div></li>`;
     }).join('')}</ul></nav>`;
   }
   async function openCar() {
@@ -163,21 +163,23 @@ export async function renderVault(el, ctx) {
     } catch (err) { trouble = /WebGL/i.test(err.message) ? 'This browser can\'t show 3D. The files are all here.' : err.message; car3d = null; }
     draw();
   }
-  function pick(a, twice, see = false) {
-    if (twice && a && linkOf(a)) return void (location.hash = href(linkOf(a)));
+  /** One click opens its folder. A finger can't point first, so a tap shows what it is, with Open under it. */
+  function pick(a, go, see = false) {
+    if (go && a && linkOf(a)) return void (location.hash = href(linkOf(a)));
     area = a;
     car3d.view.select(a?.key, see);
     draw();
   }
-  function hover(a, e) {
-    const tip = el.querySelector('.vault-tip');
+  function hover(at, e) {
+    const tip = el.querySelector('.vault-tip'), a = at?.area;
     if (!tip) return;
     tip.hidden = !a;
     if (!a) return;
-    const box = tip.parentElement.getBoundingClientRect();
-    tip.textContent = a.name;
-    tip.style.left = `${Math.min(e.clientX - box.left + 14, box.width - 160)}px`;
-    tip.style.top = `${e.clientY - box.top + 14}px`;
+    const box = tip.parentElement.getBoundingClientRect(), to = linkOf(a);
+    const words = [at.cover ? 'Behind this panel' : at.part !== a.name && at.part, to && `Click to open ${to.name}`].filter(Boolean).join(' · ');
+    tip.innerHTML = `<strong>${esc(a.name)}</strong>${words ? `<small>${esc(words)}</small>` : ''}`;
+    tip.style.left = `${Math.max(4, Math.min(e.clientX - box.left + 18, box.width - tip.offsetWidth - 8))}px`;
+    tip.style.top = `${Math.max(4, e.clientY - box.top - tip.offsetHeight - 14)}px`;   // above the mouse: what's inside is mostly below it
   }
   function details() {
     if (mode === 'model') return areaDetails();
@@ -292,12 +294,15 @@ export async function renderVault(el, ctx) {
     if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true') return e.preventDefault();
     if (b.dataset.act) return void tryIt(async () => does[b.dataset.act](tree.byId.get(b.dataset.id)));
-    if (b.dataset.motion) { car3d.view.move(b.dataset.motion, !car3d.view.isOpen(b.dataset.motion)); return draw(); }
-    if (b.dataset.area) return pick(car3d.view.areas.find((a) => a.key === b.dataset.area), false, true);
+    if (b.dataset.motion) { car3d.view.move(b.dataset.motion, !car3d.view.isOpen(b.dataset.motion)); el.querySelectorAll('[data-motion]').forEach((x) => x.setAttribute('aria-pressed', car3d.view.isOpen(x.dataset.motion))); return; }
+    if (b.dataset.area) return pick(car3d.view.areas.find((a) => a.key === b.dataset.area), !('about' in b.dataset), true);
     if (b.dataset.pick) { picked = b.dataset.pick; return draw(); }
     if (b.dataset.twist) { const x = b.dataset.twist; open.has(x) ? open.delete(x) : open.add(x); return draw(); }
     if (b.dataset.sort) { const c = b.dataset.sort; view.dir = view.sort === c ? -view.dir : 1; view.sort = c; saveView(); return draw(); }
   };
+  const showListed = (e) => { if (mode === 'model') car3d?.view?.show(e.target.closest?.('.vault-node')?.querySelector('[data-area]')?.dataset.area); };
+  el.onpointerover = (e) => { if (e.pointerType === 'mouse') showListed(e); };
+  el.onpointerleave = () => car3d?.view?.show();
   el.ondblclick = (e) => { const n = tree.byId.get(e.target.closest('[data-pick]')?.dataset.pick); if (n?.link) window.open(n.link, '_blank', 'noopener'); };
   el.oncontextmenu = (e) => {
     const menu = e.target.closest('[data-row]')?.querySelector('details.head-more');

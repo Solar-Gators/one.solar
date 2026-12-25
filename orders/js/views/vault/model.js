@@ -2,7 +2,7 @@
  * The car in 3D (PLM Vault): turn it, open it up, click an assembly. Loaded only when someone opens the Model view. The page
  * around it is vault.js; what counts as one assembly is ../../vault/areas.js. It draws only when something moves.
  */
-import { findAreas } from '../../vault/areas.js';
+import { findAreas, labelOf } from '../../vault/areas.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.180.0';
 let lib = null;
@@ -10,7 +10,7 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
   .then(([T, a, b, c]) => ({ T, GLTFLoader: a.GLTFLoader, OrbitControls: b.OrbitControls, RoomEnvironment: c.RoomEnvironment }))
   .catch((err) => { lib = null; throw err; }));
 
-/** onPick(area or null, twice), onHover(area or null). Returns { el, areas, motions, select, hide, showAll, move, home, dispose }. */
+/** onPick(area or null, with a mouse), onHover({ area, part, cover } or null, event). Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }. */
 export async function openModel(blob, { onPick, onHover }) {
   const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes] = await Promise.all([library(), blob.arrayBuffer()]);
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
@@ -51,35 +51,52 @@ export async function openModel(blob, { onPick, onHover }) {
   let { list, of } = findAreas(parts, top);
   const shapesOf = (a) => { const mine = new Set(a?.parts); return shapes.filter((s) => mine.has(partOf.get(s))); };
 
-  let chosen = null, over = null, through = false, touched = false, gone = false, asked = false, wide = 1;
+  let chosen = null, listed = null, over = null, through = false, touched = false, gone = false, asked = false, wide = 1;
   const plain = new Map(shapes.map((s) => [s, s.material]));
   const tinted = new Map();
   const tint = (m, k, color) => { const key = `${m.uuid}${k}`; if (!tinted.has(key)) { const c = m.clone(); c.emissive?.set(color); c.emissiveIntensity = k === 'on' ? 0.55 : 0.22; if (k === 'ghost') Object.assign(c, { transparent: true, opacity: 0.07, depthWrite: false, emissiveIntensity: 0 }); tinted.set(key, c); } return tinted.get(key); };
   function paint() {
-    const on = new Set(shapesOf(chosen)), near = new Set(shapesOf(over));
-    for (const s of shapes) s.material = on.has(s) ? tint(plain.get(s), 'on', 0xf26b1d) : near.has(s) ? tint(plain.get(s), 'over', 0x78a9ff) : through && chosen ? tint(plain.get(s), 'ghost', 0) : plain.get(s);
+    const main = listed || chosen, glass = listed || (through && chosen);
+    const on = new Set(shapesOf(main)), near = new Set(shapesOf(over));
+    for (const s of shapes) s.material = on.has(s) ? tint(plain.get(s), 'on', 0xf26b1d) : near.has(s) ? tint(plain.get(s), 'over', 0x78a9ff) : glass ? tint(plain.get(s), 'ghost', 0) : plain.get(s);
     draw();
   }
 
   const clock = new T.Clock(), mixer = new T.AnimationMixer(gltf.scene);
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const known = new Map((gltf.animations || []).map((clip) => [clip.name, { name: clip.name, action: mixer.clipAction(clip), nodes: new Set(clip.tracks.map((k) => gltf.scene.getObjectByName(k.name.slice(0, k.name.lastIndexOf('.')))).filter(Boolean)) }]));
+  const known = new Map((gltf.animations || []).map((clip) => [clip.name, { name: clip.name, action: mixer.clipAction(clip), turns: clip.tracks.some((k) => k.name.endsWith('.quaternion')), nodes: new Set(clip.tracks.map((k) => gltf.scene.getObjectByName(k.name.slice(0, k.name.lastIndexOf('.')))).filter(Boolean)) }]));
   // One that moves what several others move (the exploded view) opens on its own, and never by pointing at something.
   const meets = (a, b) => a !== b && [...a.nodes].some((n) => b.nodes.has(n));
   for (const x of known.values()) x.whole = [...known.values()].filter((y) => meets(x, y)).length > 2;
-  /** What pointing at a shape opens: the motion of the nearest thing around it that moves. */
-  const motionOf = new Map(shapes.map((s) => {
+  const inside = (n, up) => { for (let x = n; x; x = x.parent) if (x === up) return true; return false; };
+  const wideOf = (nodes) => { const s = new T.Box3(); for (const n of nodes) s.expandByObject(n); const v = s.getSize(new T.Vector3()); return v.x * v.z; };
+  // A skin (the solar panels on the top body) slides, and covers most of the thing that swings open under it: pointing at it opens what's under it.
+  for (const x of known.values()) {
+    const on = x.whole ? null : [...known.values()].find((y) => y !== x && !y.whole && [...x.nodes].every((n) => [...y.nodes].some((u) => n !== u && inside(n, u))));
+    x.skin = !!on?.turns && !x.turns && wideOf(x.nodes) > wideOf(on.nodes) / 2;
+  }
+  /** The motions that move a shape, the outer one first. */
+  const waysOf = new Map(shapes.map((s) => {
+    const ways = [];
     for (let n = s; n; n = n.parent) {
-      const at = [...known.values()].filter((x) => !x.whole && x.nodes.has(n)).sort((x, y) => x.nodes.size - y.nodes.size)[0];
-      if (at) return [s, at.name];
+      const at = [...known.values()].filter((x) => !x.whole && !x.skin && x.nodes.has(n)).sort((x, y) => x.nodes.size - y.nodes.size)[0];
+      if (at && !ways.includes(at.name)) ways.unshift(at.name);
     }
-    return [s, ''];
+    return [s, ways];
   }));
-  const open = new Set();   // kept open with a button
-  let peek = '';            // open only while it's pointed at
+  /** What a cover hides: the battery, for the panel that comes off with it. */
+  const hides = (name, s) => {
+    const x = known.get(name);
+    if (!x || x.nodes.size !== 2) return null;
+    const other = [...x.nodes].find((n) => !inside(s, n)), its = shapes.find((q) => other && inside(q, other));
+    const area = its && of(partOf.get(its));
+    return area && area !== of(partOf.get(s)) ? area : null;
+  };
+  const open = new Set();   // kept open from the menu
+  let stack = [];           // open while pointed at: each is inside the one before
   function settle() {
     for (const x of known.values()) {
-      const on = open.has(x.name) || peek === x.name;
+      const on = open.has(x.name) || stack.includes(x.name);
       if (on === !!x.on) continue;
       x.on = on;
       const { action } = x;
@@ -96,21 +113,43 @@ export async function openModel(blob, { onPick, onHover }) {
     const x = known.get(name);
     if (!x) return;
     clearTimeout(rest);
-    if (peek === name) peek = '';
+    stack = [];
+    waiting = '';
     on ? open.add(name) : open.delete(name);
     if (on) for (const y of known.values()) if ((x.whole || y.whole) && meets(x, y)) open.delete(y.name);
     settle();
   }
-  let rest = 0, waiting = '';
-  /** Resting the mouse on something opens it; leaving closes it a moment later. */
-  function point(name) {
-    if (name === waiting) return;
-    waiting = name;
+  let rest = 0, waiting = '', anchor = null;
+  /** Rest the mouse on something and it opens; what's inside opens next. It closes a moment after the mouse has left it. */
+  function point(next, e = null, spot = null) {
+    const key = next.join('\n'), deeper = next.length > stack.length;
+    if (key === stack.join('\n')) { clearTimeout(rest); waiting = key; return; }
+    // Don't open one thing after another under a mouse that hasn't moved on.
+    if (deeper && anchor && Math.hypot(e.clientX - anchor[0], e.clientY - anchor[1]) < 14) return;
+    if (key === waiting) return;
+    waiting = key;
     clearTimeout(rest);
-    if (still() || [...open].some((o) => known.get(o).whole)) name = '';
-    if (name && open.has(name)) name = '';
-    if (name === peek) return;
-    rest = setTimeout(() => { peek = name; settle(); }, name ? 240 : 145);
+    rest = setTimeout(() => {
+      const more = next.length > stack.length;
+      stack = next;
+      anchor = e ? [e.clientX, e.clientY] : null;
+      settle();
+      if (more && spot) closer(spot); else if (!next.length) back();
+    }, deeper ? 240 : next.length ? 400 : 650);
+  }
+  let glide = null, before = null;
+  /** Step towards what opened. The spot under the mouse stays under the mouse. */
+  function closer(spot) {
+    if (still()) return;
+    before ||= [camera.position.clone(), controls.target.clone()];
+    if (camera.position.distanceTo(spot) < size * 0.45) return;
+    glide = { t: 0, from: [camera.position.clone(), controls.target.clone()], to: [camera.position, controls.target].map((v) => v.clone().sub(spot).multiplyScalar(0.86).add(spot)) };
+    draw();
+  }
+  function back() {
+    if (before) glide = { t: 0, from: [camera.position.clone(), controls.target.clone()], to: before };
+    before = null;
+    draw();
   }
 
   function frame() {
@@ -120,7 +159,14 @@ export async function openModel(blob, { onPick, onHover }) {
     wide = 1;
     const dt = Math.min(clock.getDelta(), 0.1), busy = [...known.values()].some((x) => x.action.isRunning());
     if (busy) mixer.update(dt);
-    const moving = controls.update();
+    if (glide) {
+      glide.t = Math.min(1, glide.t + dt * 2.2);
+      const k = glide.t * glide.t * (3 - 2 * glide.t);
+      camera.position.lerpVectors(glide.from[0], glide.to[0], k);
+      controls.target.lerpVectors(glide.from[1], glide.to[1], k);
+      if (glide.t === 1) glide = null;
+    }
+    const moving = controls.update() || glide;
     renderer.render(scene, camera);
     if (busy || moving) draw();
   }
@@ -139,42 +185,57 @@ export async function openModel(blob, { onPick, onHover }) {
     camera.position.set(1, 0.62, 1.15).normalize().multiplyScalar(far);
     controls.target.set(0, 0, 0);
     touched = false;
+    glide = before = null;
     draw();
   }
 
   const ray = new T.Raycaster(), at = new T.Vector2();
-  const cast = () => ray.intersectObjects(shapes.filter((s) => s.visible), false)[0]?.object || null;
-  /** The shape there, and what it opens. What was opened by pointing stays open while the mouse is where it was closed. */
+  const cast = () => ray.intersectObjects(shapes.filter((s) => s.visible), false)[0] || null;
+  /** The shape there if only these were open, of the ones open now. */
+  const castIn = (names) => {
+    const was = [...known.values()].filter((x) => stack.includes(x.name)).map((x) => [x.action, x.action.time, names.includes(x.name) ? x.action.getClip().duration : 0]);
+    const pose = (i) => { for (const w of was) w[0].time = w[i]; mixer.update(0); gltf.scene.updateMatrixWorld(true); };
+    pose(2);
+    const s = cast()?.object;
+    pose(1);
+    return s;
+  };
+  const waysAt = (s) => (s && waysOf.get(s)) || [];
+  /** What's there: its area, its own name, what covers it, and what should be open with the mouse there. */
   const hit = (e) => {
     const r = el.getBoundingClientRect();
     at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(at, camera);
-    const s = cast(), was = known.get(peek);
-    let opens = s ? motionOf.get(s) : '';
-    if (was && opens !== peek) {
-      const time = was.action.time;
-      was.action.time = 0; mixer.update(0); gltf.scene.updateMatrixWorld(true);
-      const shut = cast();
-      was.action.time = time; mixer.update(0); gltf.scene.updateMatrixWorld(true);
-      if (shut && motionOf.get(shut) === peek) opens = peek;
+    const found = cast(), s = found?.object, whole = [...open].some((o) => known.get(o).whole);
+    let keep = whole ? 0 : stack.length, shut = s;
+    // One stays open while the mouse is on what it moved, or where it was before it moved.
+    while (keep) {
+      const name = stack[keep - 1];
+      if (waysAt(s).includes(name)) break;
+      shut = castIn(stack.slice(0, keep - 1));
+      if (waysAt(shut).includes(name)) break;
+      keep--;
     }
-    return { area: s ? of(partOf.get(s)) : null, opens };
+    const on = stack.slice(0, keep), next = waysAt(keep === stack.length ? s : shut).at(-1);
+    const opens = whole ? [] : next && !on.includes(next) && !open.has(next) ? [...on, next] : on;
+    const cover = next && !known.get(next).on ? hides(next, s || shut) : null, last = on.at(-1);
+    const area = cover || (s ? of(partOf.get(s)) : last && shut ? hides(last, shut) : null);
+    return { area, part: s && !cover ? labelOf(partOf.get(s)) : '', cover: !!cover, opens, spot: found?.point };
   };
   let down = null, checked = 0, peeks = true;
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
-  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) onPick(hit(e).area, false); down = null; });
-  el.addEventListener('dblclick', (e) => onPick(hit(e).area, true));
+  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) onPick(hit(e).area, e.pointerType !== 'touch'); down = null; });
   el.addEventListener('pointermove', (e) => {
     if (e.buttons || e.pointerType === 'touch' || performance.now() - checked < 60) return;
     checked = performance.now();
-    const { area: a, opens } = hit(e);
-    point(peeks ? opens : '');
-    if (a !== over) { over = a; el.style.cursor = a ? 'pointer' : ''; paint(); }
-    onHover(a, e);
+    const at2 = hit(e);
+    if (peeks && !still()) point(at2.opens, e, at2.spot);
+    if (at2.area !== over) { over = at2.area; el.style.cursor = over ? 'pointer' : ''; paint(); }
+    onHover(at2, e);
   });
-  el.addEventListener('pointerleave', () => { over = null; point(''); paint(); onHover(null); });
+  el.addEventListener('pointerleave', () => { over = null; point([]); paint(); onHover(null); });
   controls.addEventListener('change', draw);
-  controls.addEventListener('start', () => { touched = true; point(''); });
+  controls.addEventListener('start', () => { touched = true; glide = before = null; });
   sizer.observe(el);
   function dispose() {
     if (gone) return;
@@ -188,13 +249,15 @@ export async function openModel(blob, { onPick, onHover }) {
   return {
     el, get areas() { return list; },
     /** split: the keys of the subsystems picked by project. */
-    group(split) { ({ list, of } = findAreas(parts, top, split)); chosen = list.find((a) => a.key === chosen?.key) || null; over = null; paint(); },
+    group(split) { ({ list, of } = findAreas(parts, top, split)); chosen = list.find((a) => a.key === chosen?.key) || null; over = listed = null; paint(); },
     motions: [...known.keys()], move, isOpen: (name) => open.has(name),
     /** Whether resting the mouse on something opens it: the person's own choice. */
-    set peeks(on) { peeks = on; if (!on) point(''); },
+    set peeks(on) { peeks = on; if (!on) point([]); },
     home, dispose, get gone() { return gone; },
     /** see: the rest turns to glass, for a part that's inside. */
     select(key, see = false) { through = see; chosen = list.find((a) => a.key === key) || null; paint(); },
+    /** Show one from the list, through the rest, while its name is pointed at. */
+    show(key) { const a = list.find((x) => x.key === key) || null; if (a !== listed) { listed = a; paint(); } },
     hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => { s.visible = false; }); draw(); },
     showAll() { shapes.forEach((s) => { s.visible = true; }); draw(); },
     watch() { const w = el.parentElement; if (w) { sizer.disconnect(); sizer.observe(w); } draw(); },
