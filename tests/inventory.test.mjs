@@ -475,6 +475,101 @@ await test('undoing a receipt puts Orders back: the line is not arrived again wh
   assert.match((await one(`select note from request_events where request_id = $1 order by id desc limit 1`, [r.id])).note, /undone: Wrong box/);
 });
 
+// 115: an ordered request with these quantities: { id, lines, now() → 'Received | 2026-… | arrived, not arrived' }
+async function delivery(title, quantities) {
+  const r = await orderedRequest(title, quantities.map((q, i) => ({ item_name: `${title} ${i + 1}`, quantity: String(q), unit_price: '1' })));
+  await by(treasurer, 'mark_ordered', r.id, '2026-11-04', `PO ${title}`, '');
+  const lines = (await all(`select id from request_items where request_id = $1 order by position`, [r.id])).map((x) => x.id);
+  const now = async () => {
+    const { status, received_date: d } = await one(`select r.status, o.received_date from requests r join order_information o on o.request_id = r.id where r.id = $1`, [r.id]);
+    const items = await all(`select arrived_on from request_items where request_id = $1 order by position`, [r.id]);
+    return `${status}${d ? ' with a date' : ''}: ${items.map((i) => (i.arrived_on ? 'arrived' : 'not yet')).join(', ')}`;
+  };
+  const receive = async (line, qty) => {
+    const id = op();
+    await by(ce, 'inventory_receive_order', id, { line_id: line, qty, destination: 'non_inventory' });
+    return id;
+  };
+  const edit = (items, reason = 'Supplier cancelled the rest') => by(treasurer, 'edit_request_items', r.id, items.map(([i, q, price = 1]) => ({ id: lines[i], item_name: `${title} ${i + 1}`, quantity: q, unit_price: price })), reason);
+  return { ...r, lines, now, receive, edit };
+}
+const messages = async (id) => (await all(`select event from notification_outbox where request_id = $1 order by id`, [id])).map((x) => x.event);
+
+await test('undoing the delivery that finished an order puts it back to Ordered; receiving it again finishes it again (115)', async () => {
+  await by(admin, 'update_settings', 'notifications', { enabled: true, events: { ordered: { email: true }, received: { email: true } } });
+  const d = await delivery('Undo last', [2, 3]);
+  await d.receive(d.lines[0], 2);
+  const last = await d.receive(d.lines[1], 3);
+  assert.equal(await d.now(), 'Received with a date: arrived, arrived');
+  const told = await messages(d.id);
+  assert.deepEqual(told, ['ordered', 'received']);
+  await as(other, () => rejects(call('inventory_reverse', op(), last, 'Not mine'), /Only an inventory manager/));
+  assert.equal(await d.now(), 'Received with a date: arrived, arrived');
+  await by(ce, 'inventory_reverse', op(), last, 'Wrong order');
+  assert.equal(await d.now(), 'Ordered: arrived, not yet'); // the other item did arrive
+  assert.deepEqual(await messages(d.id), told); // nobody is emailed "ordered" a second time
+  assert.equal((await one(`select kind from request_events where request_id = $1 order by id desc limit 1`, [d.id])).kind, 'unreceived');
+  await d.receive(d.lines[1], 3);
+  assert.equal(await d.now(), 'Received with a date: arrived, arrived');
+});
+
+await test('undoing one part of a delivery: the order waits for that part; an extra one undone changes nothing (115)', async () => {
+  const d = await delivery('Parts', [5]);
+  await d.receive(d.lines[0], 3);
+  const second = await d.receive(d.lines[0], 2);
+  const extra = op();
+  await by(manager, 'inventory_receive_order', extra, { line_id: d.lines[0], qty: 1, destination: 'non_inventory', over_reason: 'One more in the box' });
+  await by(manager, 'inventory_reverse', op(), extra, 'Miscounted');
+  assert.equal(await d.now(), 'Received with a date: arrived');
+  await by(ce, 'inventory_reverse', op(), second, 'Miscounted');
+  assert.equal(await d.now(), 'Ordered: not yet');
+  assert.equal(num((await one(`select public.inv_order_received($1) r`, [d.lines[0]])).r), 3);
+});
+
+await test('an order a person marked Received stays Received when a receipt is undone in Inventory (115)', async () => {
+  const d = await delivery('By hand', [2, 1]);
+  const r1 = await d.receive(d.lines[0], 2);
+  await by(member, 'mark_received', d.id, null, 'In our office');
+  await by(ce, 'inventory_reverse', op(), r1, 'Not for stock');
+  assert.equal(await d.now(), 'Received with a date: arrived, arrived');
+  // …also when Inventory had finished it once, and the person did it after "Undo received"
+  const e = await delivery('By hand later', [2]);
+  const r2 = await e.receive(e.lines[0], 2);
+  await by(member, 'undo_received', e.id);
+  await by(member, 'mark_received', e.id, null, 'In our office');
+  await by(ce, 'inventory_reverse', op(), r2, 'Not for stock');
+  assert.equal(await e.now(), 'Received with a date: arrived');
+});
+
+await test('lowering the quantity to what arrived finishes the order, once nothing else is on its way (115)', async () => {
+  const d = await delivery('Lowered', [3, 4]);
+  await d.receive(d.lines[0], 2);
+  assert.equal((await d.edit([[0, 2], [1, 4]])).received, undefined);
+  assert.equal(await d.now(), 'Ordered: arrived, not yet');
+  await d.receive(d.lines[1], 1);
+  assert.equal((await d.edit([[0, 2], [1, 1]])).received, true);
+  assert.equal(await d.now(), 'Received with a date: arrived, arrived');
+  assert.equal((await messages(d.id)).filter((m) => m === 'received').length, 1); // the requester is told it's here, once
+});
+
+await test('taking off the item that never came finishes the order too; other edits don\'t (115)', async () => {
+  const d = await delivery('Taken off', [2, 1]);
+  await d.receive(d.lines[0], 2);
+  assert.equal((await d.edit([[0, 2, 1.5], [1, 1]], 'New price')).received, undefined);
+  assert.equal(await d.now(), 'Ordered: arrived, not yet');
+  assert.equal((await d.edit([[0, 2, 1.5]])).received, true);
+  assert.equal(await d.now(), 'Received with a date: arrived');
+  // "Undo received" was a person's choice: a new price doesn't finish the order behind their back
+  await by(treasurer, 'undo_received', d.id);
+  assert.equal((await d.edit([[0, 2, 1.25]], 'New price')).received, undefined);
+  assert.equal(await d.now(), 'Ordered: arrived');
+  // Nothing received in Inventory: an edit never marks anything arrived
+  const e = await delivery('Untouched', [2, 1]);
+  assert.equal((await e.edit([[0, 1]])).received, undefined);
+  assert.equal(await e.now(), 'Ordered: not yet');
+  await by(admin, 'update_settings', 'notifications', { enabled: false });
+});
+
 await test('Orders\' own buttons still work: Mark as Received / Undo, ticking items, the Treasurer\'s item edits', async () => {
   const r = await orderedRequest('Orders compatibility', [{ item_name: 'Bolt', quantity: '5', unit_price: '0.1' }, { item_name: 'Nut', quantity: '5', unit_price: '0.05' }]);
   await by(treasurer, 'mark_ordered', r.id, '2026-11-05', 'PO-5', '');

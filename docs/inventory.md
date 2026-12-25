@@ -31,7 +31,8 @@ the division it was recorded under. The list is edited in Inventory → Settings
 
 **History is permanent.** Nothing is edited or deleted: Undo adds an entry that puts stock back. You can undo your
 own use / put-back / move / receipt for a day; inventory managers can undo anything once. Undoing an Orders receipt
-un-marks the line as arrived (if the request is still Ordered).
+un-marks the line as arrived. If Inventory had marked the order Received (the last item came in there), the order goes back
+to Ordered. If a person had marked it Received in Orders, it stays that way: use **Undo received** on the request.
 
 **Lots and safety.** Items marked "Track lots" (epoxies, resins, adhesives, chemicals, cells) ask for a lot, expiry
 and retest date on receipt; expired, damaged or suspect lots can't be used or released until fixed. Hazardous items

@@ -149,7 +149,7 @@ Read: `inv_can_view()`
 - `inv_require(perms text[])` → void · 050:73
 - `inv_resolve_lot(item inventory_items, p jsonb, create bool, received date)` → uuid · 050:646
 - `inv_settings()` → jsonb · 050:837
-- `inv_sync_order_line(line uuid, date date, where text)` → void · 050:1712
+- `inv_sync_order_line(line uuid, date date, where text)` → void · 115:16 · Same as 050 (with 114's dates), plus: back to Ordered.
 - `inv_totals(item uuid)` → jsonb · 050:804
 - `inventory_link_describe(ids uuid[])` → SETOF os_link_row · 068:78 · Only people with an Inventory permission (inv_can_view, 050). Stock and reservations stay on the item page, r…
 - `inventory_link_search(q text, limit int)` → SETOF os_link_row · 068:84

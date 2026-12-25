@@ -1223,7 +1223,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         setFlash(!res.changes ? 'Nothing changed.'
           : res.reapproval
             ? `Items changed. The total is now ${fmtMoney(res.total)}, which needs approval again, so ${r.request_number} is back to Submitted and the approvers were asked.`
-            : `Items changed on ${r.request_number} (now ${fmtMoney(res.total)}).${r.created_by === auth.user.id ? '' : ` ${r.requester || 'The requester'} is told what changed.`}`);
+            : `Items changed on ${r.request_number} (now ${fmtMoney(res.total)}).${r.created_by === auth.user.id ? '' : ` ${r.requester || 'The requester'} is told what changed.`}${res.received ? ' Everything left on it has arrived, so it\'s now Received.' : ''}`);
         await rerender();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
