@@ -10,7 +10,7 @@
  * On a laptop, picking a file shows SharePoint's own small preview next to the list (Word, Excel, PowerPoint
  * and PDF). On a phone the list opens files in SharePoint and says previews are on a laptop.
  */
-import { esc, fmtDate } from '../../ui.js';
+import { esc, fmtDate, askText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { resourceIcon, fileTypeLabel, recognise } from '../../projects/links.js';
 import { sp, previewUrl, whereIn, uidOf, channelFolderUrl, roomForPreview } from '../../sharepoint.js';
@@ -40,7 +40,7 @@ export async function copyKey(key) {
     await navigator.clipboard.writeText(key);
     toast(`Copied ${key}. Put it in the file's name in SharePoint.`);
   } catch {
-    prompt("Copy this and put it in the file's name in SharePoint:", key);
+    askText({ title: `Copy ${key}`, label: "Copy this and put it in the file's name in SharePoint", value: key, ok: 'Done', readonly: true });
   }
 }
 const keyChip = (key) => `<code class="sp-key">${esc(key)}</code>`;

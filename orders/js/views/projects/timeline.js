@@ -30,6 +30,7 @@
  * choices (zoom, colors, what's shown) are remembered per project in this browser.
  */
 import { esc, fmtDate, askText, softReads } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '../../projects/schedule.js';
 import { kindIcon, DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
@@ -1191,7 +1192,7 @@ export async function renderTimeline(el, scope) {
     // an arrow: remove that dependency
     const dep = e.target.closest('[data-dep]');
     if (dep) {
-      if (confirm(`Remove the dependency ${dep.dataset.what}?`) && (await attempt(() => pm.unlink(dep.dataset.dep), 'Dependency removed.'))) again();
+      if ((await ask({ title: `Remove the dependency ${dep.dataset.what}?`, ok: 'Remove dependency', danger: true })) && (await attempt(() => pm.unlink(dep.dataset.dep), 'Dependency removed.'))) again();
       return;
     }
     if (!e.target.closest('.pm-pop')) closePops();

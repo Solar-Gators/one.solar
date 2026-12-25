@@ -9,6 +9,7 @@ import { auth } from '../auth.js';
 import { esc, fmtDate, fmtMoney, errorBox, setFlash, takeFlash } from '../ui.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openPicker } from './projects/pick.js';
+import { ask } from '../../../shared/ask.js';
 import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
 import { leftOver } from './finances.js';
@@ -95,7 +96,7 @@ export async function renderNewSeason(el, ctx) {
     btn.disabled = true;
     errors.innerHTML = '';
     try {
-      if ((await fn()) === false) return void (btn.disabled = false);
+      if ((await fn()) === false) return void ((btn.disabled = false), btn.focus());
       dirty = false;
       releaseGuard();
       await rerender();
@@ -111,18 +112,18 @@ export async function renderNewSeason(el, ctx) {
   const peopleKey = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);
   /**
    * Before anything that changes people: look again, as someone may have answered or picked while this page was open.
-   * `question` gets "Ann, Bo leave the team…" ('' when nobody does) and returns what to ask ('' to go on without asking).
+   * `question` gets "Ann, Bo leave the team…" ('' when nobody does) and returns what to ask() ('' to go on without asking).
    * true: go on. false: they said no. null: it changed, so nothing is done and the page redraws.
    */
-  const agreed = async (question = (names) => names && `${names} Do this now?`) => {
+  const agreed = async (question = (names) => names && { title: 'Do this now?', text: names, ok: 'Do it now' }) => {
     const now = await api.seasonPlan();
     if (peopleKey(now) !== peopleKey(plan)) {
       setFlash('Someone changed who leaves or who gets a role while this page was open. Nothing was done. Check it again, then press the button.', 'warning');
       return null;
     }
     const goes = now.people.filter((p) => leaving(p) && !p.leave_problem);
-    const text = question(goes.length ? `${goes.map((p) => p.name).join(', ')} ${goes.length === 1 ? 'leaves' : 'leave'} the team and ${goes.length === 1 ? 'loses' : 'lose'} access to its pages.` : '');
-    return !text || confirm(text);
+    const q = question(goes.length ? `${goes.map((p) => p.name).join(', ')} ${goes.length === 1 ? 'leaves' : 'leave'} the team and ${goes.length === 1 ? 'loses' : 'lose'} access to its pages.` : '');
+    return !q || (await ask(q));
   };
   /** Save a step, tick it, and go to the next one. After the start, people changes happen right away. */
   const saveStep = async (n, value) => {
@@ -233,12 +234,12 @@ export async function renderNewSeason(el, ctx) {
       }).join('') || '<p>Every order is finished. There\'s nothing to choose.</p>'}
       ${go('ns-save', groups.length ? 'Save these choices' : 'Done')}`;
     box.addEventListener('change', () => (dirty = true));
-    act('#ns-save', () => {
+    act('#ns-save', async () => {
       const value = { one: {} };
       box.querySelectorAll('[data-all]').forEach((s) => (value[s.dataset.all] = s.value));
       box.querySelectorAll('[data-one]').forEach((s) => s.value && (value.one[s.dataset.one] = s.value));
       const gone = plan.requests.filter((r) => ['cancel', 'delete'].includes(value.one[r.id] || value[ORDER_GROUPS.find(([, st]) => st.includes(r.status))[0]])).length;
-      if (gone && !confirm(`${many(gone, 'order')} will be cancelled or deleted when the season starts. Save these choices?`)) return false;
+      if (gone && !(await ask({ title: 'Save these choices?', text: `${many(gone, 'order')} will be cancelled or deleted when the season starts.`, ok: 'Save these choices' }))) return false;
       return saveStep(2, value);
     });
   }
@@ -265,9 +266,10 @@ export async function renderNewSeason(el, ctx) {
         ${blocked.length ? `<p class="muted small">Only an Admin can pick who gets ${esc(blocked.join(', '))}, or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox).</p>` : ''}
         ${others.length ? `<p class="muted small">Notes for roles that aren't listed here: ${others.map((k) => notesLink(k, k.label)).join(', ')}.</p>` : ''}
         ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
-      act('#ns-save', () => {
+      act('#ns-save', async () => {
         const unsure = positions.filter((x) => x.check && x.to && !x.problem);   // 115: saving makes them yours, so that's asked
-        if (unsure.length && !confirm(`Saving makes these your picks: ${unsure.map((x) => `${who.get(x.to)?.name || x.toName} as ${x.label}`).join(', ')}. ${unsure.length === 1 ? "It isn't" : "They aren't"} confirmed by anyone who may give the role yet. Are they right?`)) return false;
+        if (unsure.length && !(await ask({ title: unsure.length === 1 ? 'Is this pick right?' : 'Are these picks right?', ok: 'Save as my picks',
+          text: `Saving makes these your picks: ${unsure.map((x) => `${who.get(x.to)?.name || x.toName} as ${x.label}`).join(', ')}. ${unsure.length === 1 ? "It isn't" : "They aren't"} confirmed by anyone who may give the role yet.` }))) return false;
         return saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to })));
       });
     };
@@ -306,7 +308,7 @@ export async function renderNewSeason(el, ctx) {
       const s = e.target.closest('[data-work]');
       if (!s?.value) return;
       const name = plan.spaces.find((x) => x.id === s.dataset.work).name;
-      if (started && s.value !== 'leave' && !confirm(`${WORK.find(([k]) => k === s.value)[1]}: do this now for ${name}?`)) return void (s.value = choices.work?.[s.dataset.work]?.choice || '');
+      if (started && s.value !== 'leave' && !(await ask({ title: `Do this now for ${name}?`, text: `${WORK.find(([k]) => k === s.value)[1]}.`, ok: 'Do it now' }))) return void (s.value = choices.work?.[s.dataset.work]?.choice || '');
       errors.innerHTML = '';
       try {
         await api.decideSeasonWork(s.dataset.work, s.value);
@@ -334,7 +336,7 @@ export async function renderNewSeason(el, ctx) {
       setFlash(failed.length ? `Still to do: ${failed.join(' · ')}` : 'Everyone is set for the new season.', failed.length ? 'warning' : 'success');
     });
     act('#undo-season', async () => {
-      if (!confirm(`Go back to ${from}? Everything starting ${season} changed is put back, and drafts begun since get a ${from} number. Your plan is kept.`)) return false;
+      if (!(await ask({ title: `Go back to ${from}?`, text: `Everything starting ${season} changed is put back, and drafts begun since get a ${from} number. Your plan is kept.`, ok: `Go back to ${from}`, danger: true }))) return false;
       await api.undoNewSeason();
       await reloadConfig();
       setFlash(`Back to ${from}.`);
@@ -366,7 +368,8 @@ export async function renderNewSeason(el, ctx) {
     act('#start-season', async () => {
       const month = new Date().getMonth(); // seasons change in summer: May to August
       const odd = month < 4 || month > 7 ? `It's ${new Date().toLocaleDateString('en-US', { month: 'long' })}, and seasons usually change between May and August. ` : '';
-      const ok = await agreed((names) => `${odd}Start the ${season} season now? ${names}${names ? ' ' : ''}New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`);
+      const ok = await agreed((names) => ({ title: `Start the ${season} season now?`, ok: `Start ${season}`,
+        text: `${odd}${names}${names ? ' ' : ''}New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.` }));
       if (!ok) return ok;
       const res = await api.startPlannedSeason(season);
       await reloadConfig();

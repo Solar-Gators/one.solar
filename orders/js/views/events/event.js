@@ -122,7 +122,7 @@ function bindHostActions(el, e, ctx) {
       if (await attempt(() => save({ cancelled: false }), 'It\'s back on')) ctx.rerender();
       return;
     }
-    const note = await askText({ title: 'Cancel this event?', label: 'Why (shown to everyone invited; optional)', required: false, ok: 'Cancel the event' });
+    const note = await askText({ title: 'Cancel this event?', label: 'Why (shown to everyone invited; optional)', required: false, ok: 'Cancel the event', danger: true });
     if (note === null) return;
     if (await attempt(() => save({ cancelled: true, cancel_note: note }), 'Cancelled')) ctx.rerender();
   });
@@ -293,7 +293,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       return drawViews();
     }
     if (v === 'delete') {
-      const name = await askText({ title: 'Delete a view', label: `Which one? (${views().map((w) => w.name).join(', ')})`, ok: 'Delete' });
+      const name = await askText({ title: 'Delete a view', label: `Which one? (${views().map((w) => w.name).join(', ')})`, ok: 'Delete view', danger: true });
       if (name) remember.set('views', views().filter((w) => w.name !== name));
       return drawViews();
     }

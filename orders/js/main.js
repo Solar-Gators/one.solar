@@ -18,6 +18,7 @@ import { startVersionCheck } from '../../shared/version-check.js';
 import { startRichText } from '../../shared/rich-text.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
+import { ask } from '../../shared/ask.js';
 import { rejoinedFlag } from './views/admin.js';
 import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
 
@@ -286,7 +287,7 @@ function bindInstall() {
       if ((await prompt.userChoice).outcome === 'accepted') btn.hidden = true;
       prompt = null;
     } else {
-      alert('To install it on an iPhone or iPad: open this site in Safari, tap Share (the square with the arrow), then "Add to Home Screen".');
+      ask({ title: 'Install one.solar', text: 'To install it on an iPhone or iPad: open this site in Safari, tap Share (the square with the arrow), then "Add to Home Screen".', ok: 'Got it', cancel: '' });
     }
   });
 }

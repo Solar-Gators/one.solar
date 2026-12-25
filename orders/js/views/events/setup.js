@@ -4,6 +4,7 @@
  */
 import { esc, COLOR_TONES } from '../../ui.js';
 import { ev } from '../../events/api.js';
+import { ask } from '../../../../shared/ask.js';
 import { loadBase, needsDatabase, header, mayCreate, invalidate, attempt, formDialog, personName } from './kit.js';
 import { questionsEditor, bindQuestions, readQuestions, peoplePicker, bindPeoplePicker } from './form.js';
 
@@ -71,7 +72,7 @@ export async function renderEventSetup(el, ctx) {
     const list = lists.find((l) => l.id === x.target.closest('[data-list]')?.dataset.list);
     if (x.target.closest('[data-edit-list]') && (await listDialog(list))) done();
     if (x.target.closest('[data-retire-list]') && (await attempt(() => ev.saveList(list.id, { archived: !list.archived_at }), list.archived_at ? 'Brought back' : 'Retired'))) done();
-    if (x.target.closest('[data-delete-set]') && confirm(`Delete the set "${set.name}"? Events that used it keep their questions.`)
+    if (x.target.closest('[data-delete-set]') && (await ask({ title: `Delete the set "${set.name}"?`, text: 'Events that used it keep their questions.', ok: 'Delete set', danger: true }))
       && (await attempt(() => ev.saveTemplate(set.id, { archived: true }), 'Deleted'))) done();
   });
 }

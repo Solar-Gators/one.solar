@@ -3,7 +3,7 @@
  * side panel, searches that found nothing, and a form that started in the wrong box.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, answer } from './helpers.mjs';
 
 const PASS = ['py', 'fake', 'mode', 'only', '5173'].join('-');
 const focused = (page) => page.evaluate(() => {
@@ -112,18 +112,16 @@ test('a half-filled request is kept on this device, only for its owner, until it
   await open(page, '/orders/#/new', '#f-title');
   await page.locator('#f-title').fill('Bearings for the hub');
   await page.locator('#f-vendor').fill('McMaster-Carr');
-  const asked = [];
-  page.on('dialog', (d) => (asked.push(d.message()), d.accept()));
   await page.evaluate(() => { location.hash = '#/requests'; });
   await expect(page.locator('#f-title')).toHaveCount(0);
-  expect(asked).toEqual([]);   // nothing is lost, so nothing is asked
+  await expect(page.locator('.ask-dialog')).toHaveCount(0);   // nothing is lost, so nothing is asked
   await open(page, '/orders/#/new', '#app [data-kept]');
   await expect(page.locator('#f-title')).toHaveValue('Bearings for the hub');
   await expect(page.locator('#f-vendor')).toHaveValue('McMaster-Carr');
   await page.locator('[data-start-over]').click();
+  expect(await answer(page)).toContain('Clear what you typed and start over?');
   await expect(page.locator('[data-kept]')).toHaveCount(0);
   await expect(page.locator('#f-title')).toHaveValue('');
-  expect(asked).toHaveLength(1);
 });
 
 test('on schedule, and handing over someone\'s work from their page', async ({ page }) => {

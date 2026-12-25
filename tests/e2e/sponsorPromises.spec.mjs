@@ -3,7 +3,7 @@
  * Promises tab, the Inbox, and the next season's card. People who can't edit Sponsors read it.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, answer } from './helpers.mjs';
 
 test('promises: add, tick off, undo, see what is late, and take the open ones to the next season', async ({ page }) => {
   test.setTimeout(240_000);
@@ -46,8 +46,11 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
   await expect(box.locator('[name="what"]')).toHaveValue('Half wri');
   await toast.locator('.os-toast-undo').click();
   await expect(row('Two posts').getByRole('checkbox')).not.toBeChecked();
-  page.once('dialog', (d) => d.accept());
+  await box.locator('[name="what"]').press('Escape');   // the key that asks doesn't answer
+  expect(await answer(page, false)).toContain('Throw away what you typed?');
+  await expect(box.locator('[name="what"]')).toHaveValue('Half wri');
   await box.getByRole('button', { name: 'Cancel' }).click();
+  await answer(page);
 
   // change the words; remove, and Undo
   await row('Two posts').getByRole('button', { name: /^Edit/ }).click();
@@ -80,8 +83,8 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
 
   // the next season: the open one comes along, the finished one stays
   await open(page, `/sponsors/#/sponsors/${id}`, '#sp-promised');
-  page.once('dialog', (d) => (expect(d.message()).toContain('still owe'), d.accept()));
   await page.locator('#renew').click();
+  expect(await answer(page)).toContain('still owe');
   await expect(page.locator('.sp-head')).toContainText('Renewed from');
   await expect(box.locator('.sp-promises > li')).toHaveCount(1);
   await expect(row('Three posts')).toBeVisible();

@@ -6,6 +6,7 @@
  * and hide empty ones (kept on this device). "Copy this item" makes a new one like it.
  */
 import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
 import { PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
@@ -375,7 +376,7 @@ export async function renderItem(el, { config, params, rerender }) {
     };
     form.onsubmit = (e) => (e.preventDefault(), save());
     area.addEventListener('keydown', (e) => (e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? (e.preventDefault(), save()) : e.key === 'Escape' && area.value === (item.description || '') ? again() : null));
-    form.querySelector('[data-cancel-desc]').onclick = () => (area.value === (item.description || '') || confirm('Throw away what you typed?')) && again();
+    form.querySelector('[data-cancel-desc]').onclick = async () => (area.value === (item.description || '') || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) && again();
   };
   /**
    * Change one field right where it shows: the value turns into that field's input (the same one the "new item"
@@ -437,7 +438,7 @@ export async function renderItem(el, { config, params, rerender }) {
   });
   const copyLink = async () => {
     const url = location.href.split('#')[0] + itemHref(item.key);
-    try { await navigator.clipboard.writeText(url); toast(`Link to ${item.key} copied.`); } catch { prompt('Copy this link:', url); }
+    try { await navigator.clipboard.writeText(url); toast(`Link to ${item.key} copied.`); } catch { askText({ title: 'Copy this link', label: `Link to ${item.key}`, value: url, ok: 'Done', readonly: true }); }
   };
   // Item-page keys (shown under "?"): A assign to me, M comment, S status, E rename, . the command bar
   const keys = (e) => {
@@ -476,7 +477,8 @@ export async function renderItem(el, { config, params, rerender }) {
       return void saveField({ b, item, cfg, root: el, after: again }, { blocked: true, blocked_reason: why.trim() });
     }
     if (d.shareAlumni !== undefined) {
-      const ok = confirm(`Share ${item.key} with alumni? It goes on the alumni hub's "What we need" list${auth.can('sgaa.edit') ? '' : ' as a draft that someone with "Edit the alumni hub" makes public'}, so alumni can offer parts, money or know-how.`);
+      const ok = await ask({ title: `Share ${item.key} with alumni?`, ok: 'Share with alumni',
+        text: `It goes on the alumni hub's "What we need" list${auth.can('sgaa.edit') ? '' : ' as a draft that someone with "Edit the alumni hub" makes public'}, so alumni can offer parts, money or know-how.` });
       if (ok) fresh(() => pm.shareWithAlumni(project.id, item.id, true), 'Shared with alumni.');
       return;
     }
@@ -505,7 +507,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (!ok) return;
       setFlash(`Deleted ${item.key}${under ? ` and ${under} item${under === 1 ? '' : 's'} under it` : ''}.`);
       location.hash = projectHref(project.key, 'list');
-    } else if (d.archive !== undefined) confirm(item.archived_at ? `Restore ${item.key}?` : `Archive ${item.key} and everything under it? It can be restored.`) && fresh(() => pm.archiveItem(item.id, !item.archived_at));
+    } else if (d.archive !== undefined) (await ask(item.archived_at ? { title: `Restore ${item.key}?`, ok: 'Restore' } : { title: `Archive ${item.key} and everything under it?`, text: 'It can be restored.', ok: 'Archive' })) && fresh(() => pm.archiveItem(item.id, !item.archived_at));
     else if (d.approve || d.reject) {
       const note = d.reject ? await askText({ title: 'Send it back', label: 'Why isn\'t it approved?', ok: 'Send back', multiline: true }) : '';
       if (d.reject && !note) return;
@@ -532,13 +534,13 @@ export async function renderItem(el, { config, params, rerender }) {
     }
     else if (d.refQty) {
       const v = await askText({ title: 'How many does this need?', label: 'Quantity', required: false, ok: 'Save', value: d.qty,
-        hint: "The whole amount, counting any already used. What isn't used yet is reserved in Inventory until this item is done. Leave it empty to reserve none." });
+        hint: "The whole amount, counting any already used. What isn't used yet is reserved in Inventory until this item is done. Leave it empty to reserve none.",
+        check: (t) => (Number(t) > 0 ? '' : 'Enter a quantity above 0, or leave it empty.') });
       if (v === null) return;
       const n = v.trim() === '' ? null : Number(v);
-      if (n !== null && !(n > 0)) return alert('Enter a quantity above 0, or leave it empty.');
       fresh(() => pm.setRefQty(d.refQty, n), n === null ? 'Not reserved.' : 'Reserved.');
     }
-    else if (d.delComment) confirm('Remove this comment?') && fresh(() => pm.editComment(d.delComment, null));
+    else if (d.delComment) (await ask({ title: 'Remove this comment?', ok: 'Remove comment', danger: true })) && fresh(() => pm.editComment(d.delComment, null));
     else if (d.moveProject !== undefined) {
       const moved = await moveDialog(b, item);
       if (moved) {
