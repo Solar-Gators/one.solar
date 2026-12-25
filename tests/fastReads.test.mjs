@@ -1,5 +1,5 @@
 /**
- * Read rules ask "may this person?" once per read, not once per row (migration 115).
+ * Read rules ask "may this person?" once per read, not once per row (migration 123).
  *
  *   node tests/fastReads.test.mjs
  *
@@ -50,7 +50,7 @@ const perRow = (rule) => [...withoutOnce(rule).matchAll(/\b[a-z_][\w.]*\((?:'[^'
 const slowRules = async () => (await q(`select tablename as t, policyname as p, concat_ws(' ', qual, with_check) as rule from pg_policies where schemaname = 'public' order by 1, 2`))
   .map((r) => ({ ...r, calls: perRow(r.rule) })).filter((r) => r.calls.length);
 
-console.log('Read rules check once per read (115)');
+console.log('Read rules check once per read (123)');
 
 await test('no table outside the short lists asks the same question for every row', async () => {
   const slow = (await slowRules()).filter((r) => !SHORT.has(r.t)).map((r) => `${r.t} "${r.p}": write (select ${r.calls[0]})`);

@@ -1,7 +1,7 @@
-select public.migration_begin(115);
+select public.migration_begin(123);
 
 -- =============================================================================
--- 115: long lists load faster (the permission check runs once per read, not once per row)
+-- 123: long lists load faster (the permission check runs once per read, not once per row)
 -- =============================================================================
 --
 -- A read rule like `using (has_permission('finances.view'))` asks the same question again for every row. Written as
@@ -70,4 +70,4 @@ alter policy "eval readers" on public.evals
 alter policy "troubleshooting readers" on public.evals
   using ((select has_permission('evals.all')) and (kind <> 'self' or status <> 'draft'));
 
-select public.migration_done(115, '115_fast_reads.sql');
+select public.migration_done(123, '123_fast_reads.sql');
