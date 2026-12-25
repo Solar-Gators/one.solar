@@ -5,7 +5,7 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [Workbench](workbench.md) | 37 | 130 |
+| [Workbench](workbench.md) | 37 | 133 |
 | [Events](events.md) | 21 | 93 |
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 16 | 61 |

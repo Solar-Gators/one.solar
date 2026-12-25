@@ -789,6 +789,10 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .sheet-table .is-negative, .sheet-table .is-negative input { color: var(--red); }
 .calc-dialog, .sheet-dialog { width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; border: 1px solid var(--border); padding: 20px; margin: auto; /* not .card's bottom margin: that pushes it off center */ }
 .calc-dialog::backdrop, .sheet-dialog::backdrop { background: rgba(11, 37, 69, .35); }
+/* Inventory's stock dialogs, here because a Workbench item opens "Use" too */
+.inv-dialog [hidden] { display: none !important; }
+.inv-amount-row { display: flex; gap: 8px; align-items: center; }
+.inv-amount-row input { flex: 1; min-width: 0; font-size: 18px; }
 /* askText(): a short typed answer (new sponsor's name, why a request is cancelled) */
 .ask-dialog { width: min(440px, calc(100vw - 32px)); }
 .ask-dialog h2 { margin: 0 0 12px; font-size: 19px; color: var(--navy); }

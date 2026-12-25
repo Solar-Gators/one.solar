@@ -55,9 +55,10 @@ Read: `inv_can_view()`
 Triggers: inv_history_is_permanent
 
 ### inventory_ops
-id uuid pk, kind text!, item_id uuid → inventory_items, actor_id uuid → profiles, actor_name text!, note text!, reverses uuid → inventory_ops, reversed_by uuid → inventory_ops, result jsonb!, created_at timestamptz!
+id uuid pk, kind text!, item_id uuid → inventory_items, actor_id uuid → profiles, actor_name text!, note text!, reverses uuid → inventory_ops, reversed_by uuid → inventory_ops, result jsonb!, created_at timestamptz!, work_item_id uuid
 
 Read: `inv_can_view()`
+Triggers: pmx_part_use_undone
 
 ### inventory_order_links
 request_item_id uuid pk → request_items, item_id uuid! → inventory_items, units_per numeric!, linked_by uuid → profiles, linked_at timestamptz!
@@ -96,7 +97,7 @@ Read: `inv_can_view()`
 - `inventory_adjust(op uuid, p jsonb)` → jsonb · 050:1599 · needs `inventory.manage`
 - `inventory_archive_category(id uuid, archived bool)` → void · 050:1062 · needs `inventory.manage`
 - `inventory_archive_location(id uuid, archived bool)` → void · 050:1120 · needs `inventory.manage`
-- `inventory_consume(op uuid, p jsonb)` → jsonb · 050:1470 · needs `inventory.use` / `inventory.manage`
+- `inventory_consume(op uuid, p jsonb)` → jsonb · 111:77 · needs `inventory.use` / `inventory.manage`
 - `inventory_count_add_line(count uuid, p jsonb)` → uuid · 050:2095 · needs `inventory.count` / `inventory.manage`
 - `inventory_count_cancel(count uuid)` → void · 050:2262 · needs `inventory.manage` / `inventory.count`
 - `inventory_count_reconcile(op uuid, count uuid)` → jsonb · 050:2223 · needs `inventory.manage` / `inventory.count`
@@ -114,7 +115,7 @@ Read: `inv_can_view()`
 - `inventory_quarantine(op uuid, p jsonb)` → jsonb · 050:1650 · needs `inventory.manage` / `inventory.receive` / `inventory.count`
 - `inventory_receive(op uuid, p jsonb)` → jsonb · 050:1432 · needs `inventory.receive` / `inventory.manage`
 - `inventory_receive_order(op uuid, p jsonb)` → jsonb · 050:1791 · needs `inventory.manage` / `inventory.receive`
-- `inventory_reserved(items uuid[])` → jsonb · 061:100
+- `inventory_reserved(items uuid[])` → jsonb · 111:47
 - `inventory_return(op uuid, p jsonb)` → jsonb · 050:1513 · needs `inventory.use` / `inventory.manage`
 - `inventory_reverse(op uuid, target uuid, reason text)` → jsonb · 050:1978 · needs `inventory.manage` / `inventory.use` / `inventory.receive` / `inventory.count`
 - `inventory_save_category(id uuid, name text, parent uuid)` → uuid · 050:1036 · needs `inventory.manage`
