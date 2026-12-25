@@ -16,6 +16,7 @@ select public.migration_begin(125);
 --     settings_history               versions of 'workflow' only for people who see Finances
 --     season_budgets, budget_moves   the same (before: also "Place orders" and "Edit approval rules")
 --     move_budget, copy_season_budgets   their messages say amounts, so they need "See finances" too
+--     update_settings ('workflow'), set_budgets, rename_category   write the budgets: the same, so nobody blanks amounts they can't see
 --
 --   For an hour after this runs, members can still read the 'workflow' row: the pages that are live now read it, and the
 --   new ones follow about 15 minutes later. (Without it, those pages lose the budget lines to pick from.)
@@ -350,6 +351,35 @@ begin
   return v_n;
 end;
 $$;
+
+-- The other ways to write the budgets: nobody blanks or replaces amounts they can't see. (The current versions are edited in
+-- place: each is long, and only this line changes.)
+do $do$
+declare
+  v_fix record;
+  v_def text;
+begin
+  for v_fix in select * from (values
+    -- the approval rules: budgets_keep puts the real budgets back, whatever was sent
+    ('public.update_settings(text, jsonb)', 'perform require_permission(''workflow.edit'');',
+     'perform require_permission(''workflow.edit'');
+    if not sees_finances() then   -- 125
+      p_value := (p_value - ''budgets'') || case when exists (select 1 from app_settings where key = ''workflow'' and value ? ''budgets'')
+        then ''{"budgets": {"hidden": true}}''::jsonb else ''{}''::jsonb end;
+    end if;'),
+    ('public.set_budgets(jsonb)', 'if not (has_permission(''request.order'') or has_permission(''workflow.edit'')) then',
+     'if not (sees_finances() and (has_permission(''request.order'') or has_permission(''workflow.edit''))) then'),
+    ('public.rename_category(text, text, boolean)', 'if not (has_permission(''request.order'') or has_permission(''workflow.edit'')) then',
+     'if not (sees_finances() and (has_permission(''request.order'') or has_permission(''workflow.edit''))) then')
+  ) t(fn, old, new) loop
+    v_def := pg_get_functiondef(v_fix.fn::regprocedure);
+    if (length(v_def) - length(replace(v_def, v_fix.old, ''))) <> length(v_fix.old) then
+      raise exception '125: % is not as expected, so nothing was changed.', v_fix.fn;
+    end if;
+    execute replace(v_def, v_fix.old, v_fix.new);
+  end loop;
+end;
+$do$;
 
 revoke execute on function public.sees_finances(), public.old_pages_still_open(), public.budget_use(uuid), public.budget_over(uuid[]),
   public.budget_over_if(text, numeric, uuid) from public, anon;

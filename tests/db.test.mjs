@@ -1211,6 +1211,8 @@ await test('marking Ordered needs a ticket number unless Settings says otherwise
   await as(ce, async () => rpc('update_settings', ['form', { ...(await currentForm()), requireOrderNumber: true }]));
 });
 
+// 125: changing budgets needs Finances too, which the real Treasurer role has (014)
+await db.exec(`insert into role_permissions (role, permission) values ('treasurer', 'finances.view'), ('treasurer', 'finances.edit') on conflict do nothing`);
 await test('the Treasurer sets budgets; approving over budget needs a note', async () => {
   const budgets = { field: 'subsystem', amounts: { Aero: '50' }, block: true };
   await as(member, () => rejects(rpc('set_budgets', [budgets]), /Only the Treasurer/));
