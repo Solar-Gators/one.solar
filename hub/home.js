@@ -19,12 +19,13 @@
  *
  * Signing in happens on the shared sign-in page (orders/), which sends you back here.
  * On localhost, ?fake (or ?fake=admin, ?fake=treasurer, ?fake=coordinator, ?fake=guest, ?fake=out)
- * uses a made-up account instead of the real database.
+ * uses a made-up account with made-up cards. Without it, `npm run dev:fake` uses the same pretend database as every
+ * other app, and `npm run dev` uses the real one.
  */
 // A namespace import, so a browser still holding an older cached apps.js (GitHub Pages caches files
 // for 10 minutes) gets the default sections instead of a blank page.
 import * as appList from './apps.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, PRACTICE, appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
 
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
@@ -44,6 +45,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 
 const sb = FAKE
   ? (await import('./fake.js')).createFakeClient(new URLSearchParams(location.search).get('fake'))
+  : PRACTICE ? (await import('../orders/js/supabase.js')).supabase   // npm run dev:fake: the pretend database every app shares
   : (await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm')).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: false },
     });
