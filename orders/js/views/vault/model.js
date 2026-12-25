@@ -51,12 +51,15 @@ export async function openModel(blob, { onPick, onHover }) {
   let { list, of } = findAreas(parts, top);
   const shapesOf = (a) => { const mine = new Set(a?.parts); return shapes.filter((s) => mine.has(partOf.get(s))); };
 
-  let chosen = null, listed = null, over = null, through = false, touched = false, gone = false, asked = false, wide = 1;
+  let chosen = null, listed = null, alone = null, asked2 = new Set(), over = null, through = false, touched = false, gone = false, asked = false, wide = 1;
+  const hiddenOnes = new Set();
+  gltf.scene.updateMatrixWorld(true);   // the boxes are measured where the centred car stands
+  const restBox = new Map(shapes.map((s) => [s, new T.Box3().setFromObject(s)]));
   const plain = new Map(shapes.map((s) => [s, s.material]));
   const tinted = new Map();
   const tint = (m, k, color) => { const key = `${m.uuid}${k}`; if (!tinted.has(key)) { const c = m.clone(); c.emissive?.set(color); c.emissiveIntensity = k === 'on' ? 0.55 : 0.22; if (k === 'ghost') Object.assign(c, { transparent: true, opacity: 0.07, depthWrite: false, emissiveIntensity: 0 }); tinted.set(key, c); } return tinted.get(key); };
   function paint() {
-    const main = listed || chosen, glass = listed || (through && chosen);
+    const main = listed === alone ? chosen : listed || chosen, glass = (listed !== alone && listed) || (through && chosen);
     const on = new Set(shapesOf(main)), near = new Set(shapesOf(over));
     for (const s of shapes) s.material = on.has(s) ? tint(plain.get(s), 'on', 0xf26b1d) : near.has(s) ? tint(plain.get(s), 'over', 0x78a9ff) : glass ? tint(plain.get(s), 'ghost', 0) : plain.get(s);
     draw();
@@ -119,6 +122,13 @@ export async function openModel(blob, { onPick, onHover }) {
     if (on) for (const y of known.values()) if ((x.whole || y.whole) && meets(x, y)) open.delete(y.name);
     settle();
   }
+  let own = new Set();      // with one subsystem alone: the motions that move only its parts
+  function only(area) {
+    alone = area;
+    const mine = new Set(shapesOf(area));
+    own = new Set([...known.values()].filter((x) => !x.whole && [...x.nodes].every((n) => shapes.every((s) => !inside(s, n) || mine.has(s)))).map((x) => x.name));
+    for (const s of shapes) s.visible = (!area || mine.has(s)) && !hiddenOnes.has(s);
+  }
   let rest = 0, waiting = '', anchor = null;
   /** Rest the mouse on something and it opens; what's inside opens next. It closes a moment after the mouse has left it. */
   function point(next, e = null, spot = null) {
@@ -177,15 +187,23 @@ export async function openModel(blob, { onPick, onHover }) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (!touched) home();
+    if (!touched) home(!!glide);
     draw();
   });
-  function home() {
-    const far = (size / 2) / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 1 / camera.aspect : 1) * 0.92;
-    camera.position.set(1, 0.62, 1.15).normalize().multiplyScalar(far);
-    controls.target.set(0, 0, 0);
+  /** The whole car, or all of the subsystem that's alone. */
+  function placed() {
+    const b = new T.Box3();
+    if (alone) for (const s of shapesOf(alone)) b.union(restBox.get(s));
+    const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * 0.08) : size;
+    const far = (wide2 / 2) / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 1 / camera.aspect : 1) * (alone ? 1.08 : 0.92);
+    return [new T.Vector3(1, 0.62, 1.15).normalize().multiplyScalar(far).add(mid), mid];
+  }
+  function home(slowly = false) {
+    const to = placed();
+    before = glide = null;
+    if (slowly && !still()) glide = { t: 0, from: [camera.position.clone(), controls.target.clone()], to };
+    else { camera.position.copy(to[0]); controls.target.copy(to[1]); }
     touched = false;
-    glide = before = null;
     draw();
   }
 
@@ -200,7 +218,7 @@ export async function openModel(blob, { onPick, onHover }) {
     pose(1);
     return s;
   };
-  const waysAt = (s) => (s && waysOf.get(s)) || [];
+  const waysAt = (s) => ((s && waysOf.get(s)) || []).filter((name) => !alone || own.has(name));
   /** What's there: its area, its own name, what covers it, and what should be open with the mouse there. */
   const hit = (e) => {
     const r = el.getBoundingClientRect();
@@ -219,12 +237,14 @@ export async function openModel(blob, { onPick, onHover }) {
     const on = stack.slice(0, keep), next = waysAt(keep === stack.length ? s : shut).at(-1);
     const opens = whole ? [] : next && !on.includes(next) && !open.has(next) ? [...on, next] : on;
     const cover = next && !known.get(next).on ? hides(next, s || shut) : null, last = on.at(-1);
-    const area = cover || (s ? of(partOf.get(s)) : last && shut ? hides(last, shut) : null);
-    return { area, part: s && !cover ? labelOf(partOf.get(s)) : '', cover: !!cover, opens, spot: found?.point };
+    // Where a cover came off still means what it covered, whatever shows through the opening.
+    const gone2 = last && shut && !waysAt(s).includes(last) ? hides(last, shut) : null;
+    const area = cover || gone2 || (s ? of(partOf.get(s)) : null);
+    return { area, part: s && !cover && !gone2 ? labelOf(partOf.get(s)) : '', cover: !!cover, opens, spot: found?.point };
   };
   let down = null, checked = 0, peeks = true;
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
-  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) onPick(hit(e).area, e.pointerType !== 'touch'); down = null; });
+  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) onPick(e.pointerType === 'mouse' ? over : hit(e).area); down = null; });
   el.addEventListener('pointermove', (e) => {
     if (e.buttons || e.pointerType === 'touch' || performance.now() - checked < 60) return;
     checked = performance.now();
@@ -249,17 +269,27 @@ export async function openModel(blob, { onPick, onHover }) {
   return {
     el, get areas() { return list; },
     /** split: the keys of the subsystems picked by project. */
-    group(split) { ({ list, of } = findAreas(parts, top, split)); chosen = list.find((a) => a.key === chosen?.key) || null; over = listed = null; paint(); },
+    group(split) { asked2 = split; ({ list, of } = findAreas(parts, top, split)); chosen = list.find((a) => a.key === chosen?.key) || null; over = listed = null; paint(); },
     motions: [...known.keys()], move, isOpen: (name) => open.has(name),
     /** Whether resting the mouse on something opens it: the person's own choice. */
     set peeks(on) { peeks = on; if (!on) point([]); },
-    home, dispose, get gone() { return gone; },
+    home: () => home(true), dispose, get gone() { return gone; },
+    /** Show one subsystem or project by itself, its projects ready to pick. Without a key: the whole car. */
+    isolate(key, root2 = '') {
+      const sub = root2 || key;
+      ({ list, of } = findAreas(parts, top, new Set([...asked2, ...(sub ? [sub] : [])])));
+      const area = list.find((a) => a.key === key) || null;
+      if (area?.key !== alone?.key) { stack = []; waiting = ''; anchor = null; clearTimeout(rest); open.clear(); settle(); only(area); touched = false; home(true); } else only(area);
+      chosen = over = listed = null;
+      paint();
+      return area;
+    },
     /** see: the rest turns to glass, for a part that's inside. */
     select(key, see = false) { through = see; chosen = list.find((a) => a.key === key) || null; paint(); },
     /** Show one from the list, through the rest, while its name is pointed at. */
     show(key) { const a = list.find((x) => x.key === key) || null; if (a !== listed) { listed = a; paint(); } },
-    hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => { s.visible = false; }); draw(); },
-    showAll() { shapes.forEach((s) => { s.visible = true; }); draw(); },
+    hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => hiddenOnes.add(s)); only(alone); draw(); },
+    showAll() { hiddenOnes.clear(); only(alone); draw(); },
     watch() { const w = el.parentElement; if (w) { sizer.disconnect(); sizer.observe(w); } draw(); },
   };
 }
