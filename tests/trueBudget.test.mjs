@@ -189,6 +189,25 @@ await test('approval rules saved by someone who can\'t see the amounts leave the
   assert.equal((await one(`select count(*)::int n from settings_history where key = 'workflow_open'`)).n, 0);
 });
 
+await test('nobody who can\'t see the amounts can blank or replace them, whatever they send', async () => {
+  const now = async () => (await one(`select value from app_settings where key = 'workflow'`)).value;
+  const before = await now();
+  const { budgets, ...rest } = before;
+  for (const value of [rest, { ...rest, budgets: { ...budgets, amounts: {} } }, { ...rest, budgets: { amounts: { Electrical: '1' }, block: false } }, { ...rest, budgets: 'gone' }, { ...rest, budgets: null }]) {
+    await by(rules, 'update_settings', 'workflow', JSON.stringify(value));
+    assert.deepEqual((await now()).budgets, budgets);
+  }
+  for (const who of [buyer, rules]) {
+    await assert.rejects(by(who, 'set_budgets', JSON.stringify({ ...budgets, amounts: {} })), /Only the Treasurer can change budgets/);
+    await assert.rejects(by(who, 'rename_category', 'Electrical', 'Travel', true), /Only the Treasurer can change budgets/);
+  }
+  assert.deepEqual((await now()).budgets, budgets);
+  await db.query(`update app_settings set value = value - 'budgets' where key = 'workflow'`);   // none set yet: none appear
+  await by(rules, 'update_settings', 'workflow', JSON.stringify(rest));
+  assert.equal('budgets' in (await now()), false);
+  await db.query(`update app_settings set value = $1 where key = 'workflow'`, [{ ...rest, budgets: Object.fromEntries(Object.entries(budgets).filter(([k]) => k !== 'rev')) }]);
+});
+
 await test('the amounts are nowhere: every table, and every function these people can call without arguments', async () => {
   const { value: { budgets } } = await one(`select value from app_settings where key = 'workflow'`);
   await by(treasurer, 'set_budgets', { ...budgets, amounts: { Electrical: '98765.43', Cells: '7654.21', Travel: '500' } });
