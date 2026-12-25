@@ -108,4 +108,4 @@ You can copy questions from the defaults, other questionnaires and other evaluat
 - **The banner** on every eval says who can read it now and who will next.
 - **Print / PDF** prints the filled-in form on the same landscape pages as the paper one.
 
-For testing on your own computer, `/evals/?fake` on `localhost` uses the same in-browser database as Orders' fake mode (`tools/fake-supabase.js`, every migration).
+For testing on your own computer, run `npm run dev:fake` and open `/evals/`: it shares the practice copy's in-browser database with every other app.

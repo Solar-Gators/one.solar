@@ -5,16 +5,16 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [Workbench](workbench.md) | 37 | 135 |
-| [Events](events.md) | 21 | 93 |
+| [Workbench](workbench.md) | 37 | 138 |
+| [Events](events.md) | 21 | 95 |
 | [Solar Evals](evals.md) | 14 | 79 |
-| [Inventory](inventory.md) | 16 | 61 |
+| [Inventory](inventory.md) | 17 | 61 |
 | [Alumni hub](alumni.md) | 8 | 34 |
 | [Sponsors](sponsors.md) | 4 | 32 |
-| [Finances](finances.md) | 8 | 34 |
-| [People, roles and settings](people.md) | 13 | 75 |
-| [Orders](orders.md) | 18 | 88 |
-| [Shared by every app](shared.md) | 12 | 66 |
+| [Finances](finances.md) | 8 | 43 |
+| [People, roles and settings](people.md) | 14 | 97 |
+| [Orders](orders.md) | 18 | 101 |
+| [Shared by every app](shared.md) | 12 | 73 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.

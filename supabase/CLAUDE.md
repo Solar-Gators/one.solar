@@ -19,6 +19,8 @@ open now must keep working: add first, remove in a later migration.
 ## Tables
 - `enable row level security`, a read policy, and `revoke` the rest: nobody writes to a table directly. New tables are
   open to everyone by default in Supabase, so forgetting this is a leak. `tests/tableProtection.test.mjs` catches it.
+- In a read rule, put `(select …)` around a check that doesn't use the row: `using ((select has_permission('x')))`. Without it the
+  check runs again for every row, and long lists get slow. `tests/fastReads.test.mjs` catches it.
 - A new table's name must match an app in `APPS` in `tools/schema-docs.mjs`.
 
 ## Functions

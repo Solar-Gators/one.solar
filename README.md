@@ -2,7 +2,8 @@
 
 Every Solar Gators team app, in one place and one repo: **https://one.ufsolargators.org/**
 
-**New admin?** Start with [Handing over one.solar](#handing-over-onesolar-read-this-if-youre-the-new-admin).
+**New maintainer?** Start with [your first hour](#new-maintainer-your-first-hour). **Taking over the accounts?** [docs/HANDOVER.md](docs/HANDOVER.md).
+Every other question: [docs/README.md](docs/README.md).
 
 | App | Address | Folder | Guide |
 | --- | --- | --- | --- |
@@ -11,10 +12,10 @@ Every Solar Gators team app, in one place and one repo: **https://one.ufsolargat
 | Finances | `/finances/` | [`finances/`](finances) | [docs/orders.md](docs/orders.md#finances-treasurer) |
 | Sponsors | `/sponsors/` | [`sponsors/`](sponsors) | [docs/orders.md](docs/orders.md#sponsors-business-coordinator) |
 | Admin (people, permissions, settings) | `/admin/` | [`admin/`](admin) | [docs/orders.md](docs/orders.md#admin) |
-| Inventory (needs migration 050) | `/inventory/` | [`inventory/`](inventory) | [docs/inventory.md](docs/inventory.md) |
-| Workbench, formerly Projects (needs migration 051) | `/projects/` | [`projects/`](projects) | [docs/projects.md](docs/projects.md) |
-| Events (attendance, needs migration 064) | `/events/` | [`events/`](events) | [docs/events.md](docs/events.md) |
-| Alumni hub (SGAA, needs migration 052) | `/sgaa/` | [`sgaa/`](sgaa) | [docs/sgaa.md](docs/sgaa.md) |
+| Inventory | `/inventory/` | [`inventory/`](inventory) | [docs/inventory.md](docs/inventory.md) |
+| Workbench, formerly Projects | `/projects/` | [`projects/`](projects) | [docs/projects.md](docs/projects.md) |
+| Events (attendance) | `/events/` | [`events/`](events) | [docs/events.md](docs/events.md) |
+| Alumni hub (SGAA) | `/sgaa/` | [`sgaa/`](sgaa) | [docs/sgaa.md](docs/sgaa.md) |
 | Solar Evals | `/evals/` | [`evals/`](evals) | [docs/solar-evals.md](docs/solar-evals.md) |
 | GatorWire | `/gatorwire/` | [`gatorwire/`](gatorwire) | [docs/gatorwire.md](docs/gatorwire.md) |
 | CE Scope Map | `/scope-map/` | [`scope-map/`](scope-map) | an editable four-way Venn diagram of Chief Engineer responsibilities |
@@ -32,9 +33,112 @@ running it locally, database updates and how the code fits together, see **[docs
 
 The old addresses (`/Orders-Form/…`, `/Custom-Apps/…`) still work: those repos now only send people here.
 
+## New maintainer: your first hour
+
+You don't need to be a programmer. Day to day the site runs itself; you add people, ship a change now and then (usually written
+with an AI assistant), or fix something. You need a computer and a GitHub account in the `Solar-Gators` organization.
+
+**Three words you'll meet.** *Repository*: the folder with all the code, on GitHub. *Supabase*: the company that runs our
+database and sign-ins. *Migration*: a numbered file that changes the database; it runs once, by itself, when it reaches `main`.
+
+### 1. Run a practice copy
+1. Install [Git](https://git-scm.com/) and [Node.js 22](https://nodejs.org/). Then, in a terminal:
+   ```bash
+   git clone https://github.com/Solar-Gators/one.solar
+   cd one.solar
+   npm install
+   npm run dev:fake
+   ```
+2. Open http://localhost:5173/ and **create an account** with any made-up @ufl.edu address. No email is sent. You start as a
+   Guest, who sees almost nothing.
+3. Make yourself an Admin: press F12, open **Console**, paste this with your made-up address, and reload the page.
+   ```js
+   await fakeSql("insert into profile_roles select id, 'admin' from profiles where email = 'you@ufl.edu' on conflict do nothing")
+   ```
+
+Every page says "Practice" at the top and can't reach the real database, so try anything. `await fakeReset()` in the console
+starts again; Ctrl + C in the terminal stops the site. **`npm run dev`, without `:fake`, uses the real database.**
+
+### 2. Change a word on a page
+**Look in Admin first.** The banner, the sign-in message, the Help page, page intros, status names, form questions and home
+cards are changed on the site, without code. For anything else:
+1. Find the words: `git grep -n "Nothing is waiting on you"`. Pages are in `orders/js/views/`, `hub/`, `evals/` and `sgaa/`.
+2. Change the text between the quotes. Leave the quotes and anything like `${...}` alone. Reload the practice copy and look.
+3. If a file in `tests/` has the old words too, change them there.
+4. Send it in, then open the link it prints, press **Create pull request** and **Enable auto-merge**:
+   ```bash
+   git switch -c fix-wording
+   git add -A
+   git commit -m "Clearer wording on the home screen"
+   git push -u origin fix-wording
+   ```
+
+### 3. Add a question to the order form
+No code: **Orders → Settings → Request form → + Add field**, choose its kind, **Save form**. The Excel export follows. **History**
+at the top of the page puts the old form back.
+
+### How a change goes live
+
+```
+your branch → pull request → "Tests" run → auto-merge into main
+   → Supabase runs any new database migration at once
+   → the tests run again, then the site is published (about 15 minutes after the merge)
+```
+
+`main` only accepts pull requests whose **Tests** pass; if they fail, nothing changes anywhere. What's live now:
+https://one.ufsolargators.org/version.json shows the commit.
+
+### Making changes with an AI assistant ("vibecoding")
+
+Most changes to one.solar were written with [Claude Code](https://claude.com/claude-code). You describe what you
+want; it reads the code, makes the change, runs the tests and opens the pull request. You stay the reviewer.
+
+**Set up once**, after the practice copy above:
+1. Install the [GitHub CLI](https://cli.github.com/) (`winget install GitHub.cli` on Windows), then `gh auth login`.
+2. Install Claude Code: the Claude desktop app (Code tab), or `npm install -g @anthropic-ai/claude-code` and run `claude`.
+3. In the `one.solar` folder, `npx playwright install chromium` (the browser the tests use).
+
+**The rules the AI follows** are in [`CLAUDE.md`](CLAUDE.md), with a short `CLAUDE.md` in the folders that need their own
+(database, tests, Workbench, Inventory, Events, Solar Evals). Claude Code reads them automatically, along with
+the ways of working in `.claude/skills/` and the limits in `.claude/settings.json`: no secrets in
+the repo, never edit a migration that already ran, never run SQL on the live database itself, tests must pass,
+changes go through a PR. Keep that file up to date when you learn something the hard way.
+
+**A good session looks like this:**
+1. Say what you want in plain words, the way a member would: *"On the Sponsors board, let me filter by who's the
+   lead"*, *"The Treasurer wants a 'Waiting on quote' step"*. Mention who uses it and why.
+2. Ask it to **show you** before shipping: *"Run it in fake mode and take a screenshot"*, or open
+   the practice copy yourself.
+3. *"Run the tests for what you changed."* GitHub runs all of them on the pull request.
+4. *"Open a PR with auto-merge."*
+5. **If there's a database migration** (a new file in `supabase/migrations/`): read what it does in plain words
+   (ask the AI to explain it), and make sure there's a recent backup. It runs on the live database the moment
+   the PR merges.
+
+**Watch out for:**
+- Anything asking you to paste a secret key, password or `CRON_SECRET` into the code or the chat: don't.
+  Secrets go in Supabase (Edge Functions → Secrets, or Vault) and the password manager.
+- Big "rewrite everything" changes. Ask for small steps, one PR each; they're easier to check and to undo.
+- A change that makes tests pass by deleting or loosening tests. Ask why.
+- Real people's data in examples, screenshots or committed files. The repo is **public**.
+
+### When something goes wrong
+
+| What you see | Where to look |
+| --- | --- |
+| Someone can't see a page or a record | [docs/MAINTAINING.md → "I can't see it"](docs/MAINTAINING.md#i-cant-see-it-how-to-find-out-why) |
+| Someone deleted something by mistake | Sidebar → **Recently deleted** (90 days); a form or setting: **History** on its Admin page |
+| Errors people hit | Admin → one.solar → **Diagnostics** |
+| Yellow "Database update needed" banner | A migration didn't run: Supabase → Settings → Integrations → GitHub shows why ([docs/MAINTAINING.md → Database updates](docs/MAINTAINING.md#database-updates)) |
+| Messages not going out | Admin → one.solar → Notifications (log + "Send waiting messages now"); then [docs/MAINTAINING.md → notifications](docs/MAINTAINING.md#email--teams-notifications) |
+| The whole site says it can't reach the database | Supabase pauses free projects after a week without use: Supabase dashboard → **Restore project** |
+| A change broke the site | Undo it ([docs/RELEASING.md](docs/RELEASING.md#reverting-a-front-end-change)) |
+| Data is actually lost | [docs/RECOVERY.md](docs/RECOVERY.md) |
+| An account, or the only person who could open it, is gone | [docs/HANDOVER.md](docs/HANDOVER.md#if-an-account-is-lost) |
+
 ## One account, one look
 - **One sign-in.** Every app is on the same site, so signing in on one signs you in to all of them.
-  Signing in, creating an account and resetting a password all happen on the Orders sign-in page, which
+  Signing in, creating an account and resetting a password all happen on one page, `/sign-in/`, which
   then goes back to the app you came from.
 - **One look.** [`shared/onesolar.css`](shared/onesolar.css) has the colours (light and dark), the top bar, the
   account menu, buttons, form controls, cards, tables and alerts. Every app loads it first, then its own styles.
@@ -131,134 +235,6 @@ more cards there's a search box (**/** jumps to it, **Enter** opens the first ma
 `029_onesolar.sql`, no new migration needed): only what differs from `hub/apps.js`, so later changes to that file
 still show through.
 
-## Running it locally
-```bash
-npm install
-npm run dev:fake
-```
-Open http://localhost:5173/. `dev:fake` needs no database: Orders runs every migration in an in-browser Postgres,
-and the home screen and Solar Evals use stand-ins (`/?fake`, `/?fake=admin`, `/evals/?fake`). `npm run dev` uses the
-real database. `npm test` runs the database, notification and import tests, and checks what gets published;
-`npm run test:smoke` opens every app in a browser (run `npx playwright install chromium` once first).
-
 ## Publishing
-Merging to `main` (through a pull request; it merges itself when **Tests** pass) runs the tests and then publishes the site with the **Deploy site** workflow: nothing is
-published if a test fails. Setup, releasing, checking what's live and reverting: **[docs/RELEASING.md](docs/RELEASING.md)**.
-Since 2026-11-14 Pages publishes through that tested deploy (Source: **GitHub Actions**), at **https://one.ufsolargators.org/**.
-Everything committed here is public; spreadsheets are kept out by `.gitignore`.
-
-The custom domain `one.ufsolargators.org` is set in **Settings → Pages → Custom domain**, with a CNAME DNS record
-pointing at `solar-gators.github.io`. The apps link to each other with relative paths, so they all move together.
-Then add the new address to Supabase → Authentication → URL Configuration, and update Admin → one.solar → Notifications →
-Website address.
-
-## Handing over one.solar (read this if you're the new admin)
-
-You don't need to be a programmer to run this. Day to day it runs itself; you step in to add people, ship a change
-(usually written with an AI assistant), or fix something. This section is the map. The details are in `docs/`.
-
-### What you're taking over
-
-| Piece | What it does | Where it lives |
-| --- | --- | --- |
-| The website | Every app's pages | This repo, published by GitHub Pages at https://one.ufsolargators.org/ |
-| The database | Requests, finances, sponsors, evals, people, sign-ins, attached files | Supabase (organization "UF Solar Gators", project "Orders Form", free plan) |
-| Database updates | New tables and functions for new features | `supabase/migrations/`, run automatically by Supabase when they reach `main` |
-| Notifications | Email / Teams messages | The `send-notifications` Edge Function, run every 5 minutes by a scheduled job (`cron`) |
-| The address | `one.ufsolargators.org` | A CNAME DNS record (Cloudflare, for `ufsolargators.org`) pointing at `solar-gators.github.io` |
-| Backups | A nightly copy of the database | The **private** repo [one.solar-ops](https://github.com/Solar-Gators/one.solar-ops) ([docs/RECOVERY.md](docs/RECOVERY.md)) |
-
-### The handover checklist (old admin and new admin, together)
-
-Do this before the old admin graduates: several pieces are tied to one person's accounts and break quietly once
-that account goes away.
-
-1. **one.solar:** Admin → one.solar → **Users**: give the new admin the **Admin** role (and "Manage people").
-2. **Supabase:** Organization settings → **Team** → invite them as **Owner** (not just Developer), so they can change
-   settings, run SQL and restore the project if it's paused.
-3. **GitHub:** the `Solar-Gators` organization → this repo → Settings → **Collaborators and teams** → give them
-   **Admin**. Admin is what lets them change settings, and push straight to `main` past the rules when needed.
-4. **Supabase ↔ GitHub link:** it was authorised with the old admin's GitHub account. The new admin opens
-   Supabase → Settings → **Integrations → GitHub**, disconnects and reconnects it as themselves (repo
-   `Solar-Gators/one.solar`, working directory `.`, **Deploy to production** on, branch `main`).
-5. **Secrets → the team's password manager** (never in this repo, never in chat):
-   the Supabase database password, `CRON_SECRET`, the backup encryption passphrase, the team Gmail's password
-   and app password (if email is set up), and the Power Automate `FLOW_URL` (if Teams is set up).
-6. **Power Automate flow** (Teams messages): flow → **Share** → add the new admin as co-owner. It runs under the
-   builder's UF account and dies with it.
-7. **DNS:** make sure the new admin (or the team's web lead) can log in to Cloudflare for `ufsolargators.org`.
-8. **Backup repo:** give them access to the private backup repository and check the last nightly run is green.
-9. **AI assistant:** they set up Claude Code (or another assistant) as below. Nothing is tied to the old admin's account.
-10. **Then** the yearly steps (new season, roles, approval rules naming people who left):
-    [docs/MAINTAINING.md → Yearly handover checklist](docs/MAINTAINING.md#yearly-handover-checklist).
-11. Last: the old admin removes their own Admin role in one.solar (and leaves the Supabase org / repo, or is
-    downgraded), once the new admin has confirmed every step above works.
-
-### How a change goes live
-
-```
-your branch → pull request → "Tests" run (about 5 min) → auto-merge into main
-   → GitHub Pages republishes the site (about 2 min)
-   → Supabase runs any new database migration and redeploys send-notifications
-```
-
-- `main` is protected: changes come through a pull request, and it only merges when **Tests** pass. Tick
-  **Enable auto-merge** on the PR and it merges itself. If Tests fail, nothing changes anywhere.
-- Check what's live: https://one.ufsolargators.org/version.json shows the commit. If the website and database are
-  out of step, leads see a yellow banner saying which update is missing.
-- Undo a bad change: [docs/RELEASING.md → Reverting](docs/RELEASING.md#reverting-a-front-end-change).
-
-### Making changes with an AI assistant ("vibecoding")
-
-Most changes to one.solar were written with [Claude Code](https://claude.com/claude-code). You describe what you
-want; it reads the code, makes the change, runs the tests and opens the pull request. You stay the reviewer.
-
-**Set up once (Windows, Mac or Linux):**
-1. Install [Git](https://git-scm.com/), [Node.js 22](https://nodejs.org/), and the [GitHub CLI](https://cli.github.com/)
-   (`winget install GitHub.cli` on Windows), then `gh auth login`.
-2. Install Claude Code: the Claude desktop app (Code tab), or `npm install -g @anthropic-ai/claude-code` and run `claude`.
-3. Get the code and the tools:
-   ```bash
-   gh repo clone Solar-Gators/one.solar
-   cd one.solar
-   npm install
-   npx playwright install chromium
-   ```
-4. Try it: `npm run dev:fake`, then open http://localhost:5173/. Fake mode runs the whole site with a pretend
-   database inside your browser. Nothing touches the real data, so try anything.
-
-**The rules the AI follows** are in [`CLAUDE.md`](CLAUDE.md), with a short `CLAUDE.md` in the folders that need their own
-(database, tests, Workbench, Inventory, Events, Solar Evals). Claude Code reads them automatically, along with
-the ways of working in `.claude/skills/` and the limits in `.claude/settings.json`: no secrets in
-the repo, never edit a migration that already ran, never run SQL on the live database itself, tests must pass,
-changes go through a PR. Keep that file up to date when you learn something the hard way.
-
-**A good session looks like this:**
-1. Say what you want in plain words, the way a member would: *"On the Sponsors board, let me filter by who's the
-   lead"*, *"The Treasurer wants a 'Waiting on quote' step"*. Mention who uses it and why.
-2. Ask it to **show you** before shipping: *"Run it in fake mode and take a screenshot"*, or open
-   http://localhost:5173/ yourself.
-3. *"Run `npm test` and `npm run test:smoke`."* Both must pass.
-4. *"Open a PR with auto-merge."*
-5. **If there's a database migration** (a new file in `supabase/migrations/`): read what it does in plain words
-   (ask the AI to explain it), and make sure there's a recent backup. It runs on the live database the moment
-   the PR merges.
-
-**Watch out for:**
-- Anything asking you to paste a secret key, password or `CRON_SECRET` into the code or the chat: don't.
-  Secrets go in Supabase (Edge Functions → Secrets, or Vault) and the password manager.
-- Big "rewrite everything" changes. Ask for small steps, one PR each; they're easier to check and to undo.
-- A change that makes tests pass by deleting or loosening tests. Ask why.
-- Real people's data in examples, screenshots or committed files. The repo is **public**.
-
-### When something goes wrong
-
-| What you see | Where to look |
-| --- | --- |
-| Someone deleted something by mistake | **Recently deleted** at the bottom of Finances / Sponsors (90 days), or the request's History |
-| Errors people hit | Admin → one.solar → **Diagnostics** |
-| Yellow "Database update needed" banner | A migration didn't run: Supabase → Integrations → GitHub shows why ([docs/MAINTAINING.md → Database updates](docs/MAINTAINING.md#database-updates)) |
-| Messages not going out | Admin → one.solar → Notifications (log + "Send waiting messages now"); then [docs/MAINTAINING.md → notifications](docs/MAINTAINING.md#email--teams-notifications) |
-| The whole site says it can't reach the database | Supabase pauses free projects after a week without use: Supabase dashboard → **Restore project** |
-| A change broke the site | Revert it ([docs/RELEASING.md](docs/RELEASING.md#reverting-a-front-end-change)) |
-| Data is actually lost | [docs/RECOVERY.md](docs/RECOVERY.md) |
+How a change is tested, published, checked and undone: **[docs/RELEASING.md](docs/RELEASING.md)**. Everything committed here is
+public; spreadsheets are kept out by `.gitignore`.

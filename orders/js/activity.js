@@ -10,6 +10,8 @@ import { supabase } from './supabase.js';
 import { auth } from './auth.js';
 import { esc, fmtDate, fmtDateTime, initials, renderRichText } from './ui.js';
 import { bindMentions } from './mentions.js';
+import { ask } from '../../shared/ask.js';
+import { toast } from '../../shared/toast.js';
 
 function unwrap({ data, error }) {
   if (error) throw new Error(error.message || 'Something went wrong.');
@@ -118,7 +120,7 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
   bindMentions(box, { people: team });
   box.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del-comment]');
-    if (!del || !confirm('Delete this comment? It shows as "deleted" to everyone.')) return;
+    if (!del || !(await ask({ title: 'Delete this comment?', text: 'It shows as "deleted" to everyone.', ok: 'Delete comment', danger: true }))) return;
     del.disabled = true;
     const draft = box.querySelector('textarea')?.value || '';
     try {
@@ -127,7 +129,7 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
       draw(draft);
     } catch (err) {
       del.disabled = false;
-      alert(err.message);
+      toast(err.message, 'bad');
     }
   });
 }

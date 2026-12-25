@@ -52,7 +52,7 @@ old name still opens it).
 **Finished and accepted are two things.** An item is finished when its status is in the *Done* category. Someone
 whose role may approve can then **review and accept** it; reopening it clears both.
 
-**The checklist** saves each tick, new step and removal on its own (115), so you can tick as fast as you like and two people can
+**The checklist** saves each tick, new step and removal on its own (127), so you can tick as fast as you like and two people can
 work through the same list; the other person's changes show after your next one. Without a connection it says so, keeps your
 changes and saves them once there is one again, as long as one.solar stays open.
 
@@ -102,7 +102,7 @@ Two layers:
    boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
    them or make your own.
 
-**Leads run their own Spaces (091, 098).** A Space's project manager, a Subsystem Lead in its subsystem, and a
+**Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
 Chief Engineer in its division (Admin → Divisions & people) can do everything in it without being given a role:
 archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
 - deleting items for good, which needs *Archive and delete items*;
@@ -446,7 +446,8 @@ app says what matches a search and what each record is now. Adding an app needs 
 - **Orders**: link an item to a purchase request; the request's status is read live (so "not here yet" shows on the
   item). Projects never changes a request. The project's **Summary** shows everything its subsystem ordered this season (`pm_subsystem_spend`, 097), and adds up its linked requests (spent: ordered or received; committed: approved, not ordered yet; waiting for approval) next to the project's own budget (**Set budget…**, for whoever can configure the project), and the request's page in Orders lists the project items it's linked to (migration 060).
 - **Inventory**: link an item to an inventory item; what's available is read live for people who can see Inventory.
-  Projects never changes stock. **How many?** on a linked part (061) reserves that many while the item is open: the
+  **How many?** on a linked part (061) reserves that many while the item is open, and **Use** beside it (122)
+  takes stock out for the item through Inventory's own function, lowering what's still reserved ("Used 4 of 10"): the
   item shows what's left after other open items' reservations ("short by 4" in red when there isn't enough), and the
   part's page in Inventory lists **Reserved for projects**.
 - **CE divisions and subsystems**: the same list Inventory uses (`org_divisions` / `org_subsystems`, edited in Admin →

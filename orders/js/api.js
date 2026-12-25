@@ -7,6 +7,7 @@
  */
 import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
+import { budgetRows } from './workflow.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
 // cost_changes arrives with migration 004. Until a database has it, fall back to
@@ -20,20 +21,30 @@ const requestSelect = () => (withCostChanges ? `${BASE_SELECT}, cost_changes(*)`
  * can grow past that are fetched a page at a time. `build()` returns a fresh, ordered query each time; the
  * order must be stable (end with a unique column) so pages don't overlap or skip rows.
  *
- * The cap isn't known here, so the first page's size is taken as the cap: after that, a shorter page is
- * the last one. (A short first page costs one more, empty, request to be sure.)
+ * The first page also says how many rows there are, so a list that fits in it takes one request. The cap isn't
+ * known here: when there is more, the first page's size is taken as the cap, and after that a shorter page is the
+ * last one. (Not the total: a row added in between moves the others along, and the last one would be missed.)
  */
 export const PAGE_SIZE = 1000;
 export async function allPages(build, pageSize = PAGE_SIZE) {
-  const rows = [];
-  let cap = 0;
-  for (;;) {
-    const res = await build().range(rows.length, rows.length + pageSize - 1);
+  const first = await build().setHeader('Prefer', 'count=exact').range(0, pageSize - 1);
+  if (first.error) return first;
+  const rows = first.data || [];
+  const cap = rows.length;
+  if (!cap || (Number.isInteger(first.count) && first.count <= cap)) return { data: rows, error: null };
+  const ids = new Set(rows.map((r) => r.id));
+  for (let from = cap; ; ) {
+    const res = await build().range(from, from + pageSize - 1);
     if (res.error) return res;
     const page = res.data || [];
-    rows.push(...page);
-    if (page.length === 0 || (cap && page.length < cap)) return { data: rows, error: null };
-    cap ||= page.length;
+    // a row added in between can bring back one we have
+    for (const r of page) {
+      if (r.id !== undefined && ids.has(r.id)) continue;
+      ids.add(r.id);
+      rows.push(r);
+    }
+    if (page.length < cap) return { data: rows, error: null };
+    from += page.length;
   }
 }
 
@@ -114,6 +125,14 @@ async function attachSteps(rows) {
   return rows;
 }
 
+/** 117: who can decide each request that waits for approval, as r.standing (see approvalState in workflow.js). */
+async function attachStanding(rows) {
+  if (!rows.some((r) => r.status === 'Submitted')) return rows;
+  const now = unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {};
+  for (const r of rows) if (now[r.id]) r.standing = now[r.id];
+  return rows;
+}
+
 function hydrate(row) {
   const items = [...(row.request_items || [])]
     .sort((a, b) => a.position - b.position)
@@ -180,7 +199,13 @@ export const api = {
     if (res.error) res = await supabase.from('app_settings').select('key, value');
     const rows = unwrap(res);
     for (const r of rows) if (r.updated_at) seen.set(`settings:${r.key}`, r.updated_at);
-    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    // 125: without "See finances", the approval rules and budget lines come without the budget amounts
+    if (!settings.workflow && settings.workflow_open) {
+      settings.workflow = settings.workflow_open;
+      seen.set('settings:workflow', seen.get('settings:workflow_open'));
+    }
+    return settings;
   },
 
   /** Refused (OS409) if someone else saved these settings after this page loaded them (045). */
@@ -218,7 +243,8 @@ export const api = {
       if (notSeason) return [];
       res = await run();
     }
-    return attachSteps(remember('request', unwrap(res)).map(hydrate));
+    const rows = remember('request', unwrap(res)).map(hydrate);
+    return status === 'Submitted' ? attachStanding(rows) : attachSteps(rows);
   },
 
   /** Seasons that have requests, newest first. */
@@ -282,6 +308,18 @@ export const api = {
   async handOverRoleNow(role, sub, to) {
     unwrap(await supabase.rpc('hand_over_role_now', { p_role: role, p_sub: sub || null, p_to: to }));
   },
+  /** 116: { mine: the roles whose notes I can open, all: every role with notes (Admins) }. */
+  async myRoleNotes() {
+    return unwrapOr({ mine: [], all: [] }, await supabase.rpc('my_role_notes', {}));
+  },
+  /** 116: one role's notes; sub: a lead's subsystem. */
+  async roleNotes(role, sub) {
+    return unwrap(await supabase.rpc('role_notes_of', { p_role: role, p_sub: sub || null }));
+  },
+  /** Refused (OS409) if I changed them in another tab since `seen`. */
+  async saveRoleNote(role, sub, note, seen) {
+    unwrap(await supabase.rpc('save_role_note', { p_role: role, p_sub: sub || null, p_note: note, p_seen: seen || null }));
+  },
   /** What the season change asks of me (inbox/#/season), or null. */
   async seasonQuestions() {
     return unwrapOr(null, await supabase.rpc('season_questions', {}));
@@ -291,6 +329,13 @@ export const api = {
     const { count, error } = await supabase.from('requests').select('id', { count: 'exact', head: true }).eq('status', status);
     if (error) throw toError(error);
     return count || 0;
+  },
+
+  /** 117: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
+  async countToApprove() {
+    const now = unwrapOr(null, await supabase.rpc('requests_waiting', {}));
+    if (!now) return null; // before 117
+    return Object.values(now).filter((s) => s.mine).length;
   },
 
   /** Look up by request number, e.g. "SG-001". */
@@ -305,6 +350,7 @@ export const api = {
     const ev = await supabase.from('request_events').select('*').eq('request_id', r.id).order('id');
     r.events = ev.error ? [] : ev.data;
     await attachSteps([r]);
+    await attachStanding([r]);
     return r;
   },
 
@@ -366,6 +412,23 @@ export const api = {
   },
   async moveBudget(from, to, amount, note = '') {
     unwrap(await supabase.rpc('move_budget', { p_from: from, p_to: to, p_amount: amount, p_note: note }));
+  },
+  /**
+   * 125: this season's budgets and how much of each is used, added up by the database (the same sum as its approval check):
+   * [{ value, amount, used, pending, remaining, over, near }]. `used` counts approved, ordered and received requests plus
+   * the Treasurer's own purchases; `pending` is what's waiting for approval. except: a request to leave out (the one
+   * being edited). Only for people who see Finances (seesBudgets in workflow.js); everyone else asks one of the two below.
+   */
+  async budgetUse(except = null) {
+    return budgetRows(unwrap(await supabase.rpc('budget_use', { p_except: except })));
+  },
+  /** 125: which of these requests put a budget over, and by how much: [{ id, name, over }]. */
+  async budgetOver(ids) {
+    return ids.length ? unwrap(await supabase.rpc('budget_over', { p_requests: ids.slice(0, 500) })) : [];
+  },
+  /** 125: by how much `total` on this budget line would go over: { name, over }, or null when it fits. */
+  async budgetOverIf(line, total, except = null) {
+    return unwrap(await supabase.rpc('budget_over_if', { p_line: line, p_total: total, p_except: except }));
   },
   /** 058: the latest money moves, newest first. */
   async budgetMoves(limit = 50) {
@@ -658,8 +721,13 @@ export const api = {
     return number;
   },
 
-  async review(id, decision, comment) {
-    unwrap(await supabase.rpc('review_request', { p_id: id, p_decision: decision, p_comment: comment }));
+  /**
+   * Decide on a request. seenAt: the updated_at of the version on the approver's screen (not the last one read: a panel
+   * may have read it again since). Refused (OS409, err.details = what changed) if it changed after that (119).
+   */
+  async review(id, decision, comment, seenAt) {
+    unwrap(await checkedRpc('review_request_checked', { p_id: id, p_decision: decision, p_comment: comment, p_expected_updated_at: seenAt },
+      'review_request', { p_id: id, p_decision: decision, p_comment: comment }));
     deliver();
   },
 
@@ -876,6 +944,10 @@ export const api = {
     const answers = await Promise.all(keys.map(async (key) => [key, unwrap(await supabase.rpc('role_change_problem', { p_role: key })) || '']));
     return Object.fromEntries(answers);
   },
+  /** 117: who only an Admin can take off the team, because an approval depends on them: { user id: why } ({} before 117). */
+  async approverLeavingProblems() {
+    return unwrapOr({}, await supabase.rpc('approver_leaving_problems', {})) || {};
+  },
   /** 042: the record of role changes, newest first (people managers only; [] before 042). */
   async listRoleChanges(limit = 200) {
     const res = await supabase.from('role_changes').select('*').order('id', { ascending: false }).range(0, limit - 1);
@@ -976,11 +1048,16 @@ export const api = {
   async updateMyNotificationEvents(events) {
     unwrap(await supabase.rpc('update_my_notification_events', { p_events: events }));
   },
-  /** Recent queued / sent messages (needs "Workflow, budgets & notifications"). */
+  /** The newest messages, and every one from the last 30 days that didn't go out, however many came after it (needs site.admin). */
   async listNotifications(limit = 100) {
-    return unwrap(
-      await supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, sent_at, error, payload').order('id', { ascending: false }).range(0, limit - 1)
-    );
+    const rows = () => supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, send_after, sent_at, error, maybe_arrived, payload');
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const [newest, stuck] = await Promise.all([
+      rows().order('id', { ascending: false }).range(0, limit - 1),
+      rows().in('status', ['failed', 'pending']).gte('created_at', since).order('id', { ascending: false }).range(0, 299),
+    ]);
+    const byId = new Map([...unwrap(newest), ...unwrap(stuck)].map((m) => [m.id, m]));
+    return [...byId.values()].sort((a, b) => b.id - a.id);
   },
   async queueTestNotification(channel) {
     unwrap(await supabase.rpc('queue_test_notification', { p_channel: channel }));
@@ -988,7 +1065,15 @@ export const api = {
   async retryNotification(id) {
     unwrap(await supabase.rpc('retry_notification', { p_id: id }));
   },
-  /** Run the sender now and wait for its answer: { sent, failed, errors }. */
+  /** …although there's a doubt about it (retry_notification said which: OS428). */
+  async retryNotificationAnyway(id) {
+    unwrap(await supabase.rpc('retry_notification_anyway', { p_id: id }));
+  },
+  /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (124). onlyCount: how many it would be. */
+  async retryFailedNotifications({ onlyCount = false } = {}) {
+    return unwrap(await supabase.rpc('retry_failed_notifications', { p_only_count: onlyCount }));
+  },
+  /** Run the sender now and wait for its answer: { sent, teams (how many of those), failed, errors }. */
   async sendNotificationsNow() {
     if (!supabase.functions) throw new Error('Sending is not available in local test mode.');
     const { data, error } = await supabase.functions.invoke('send-notifications', { body: {} });

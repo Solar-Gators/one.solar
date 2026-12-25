@@ -12,7 +12,8 @@ import { setInboxCount, icon } from '../../../shared/frame.js';
 
 const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin' };
 const KIND_ACTION = { join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events',
-  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong' };
+  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page' };
+const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r.kind === 'assigned' && 'Open My work') || KIND_ACTION[r.kind] || (r.app === 'projects' ? 'Open in Workbench' : 'Open'));
 
 let filter = 'all';
 let picked = 0;
@@ -28,7 +29,7 @@ export async function renderOsInbox(el, { params }) {
   setInboxCount(todo.length);
   const updates = tab === 'updates';
   // an update: the dot marks one you haven't read; its time is when it happened
-  const rows = updates ? news.items.filter((r) => safeHref(r.href)).map((r) => ({ ...r, note: plainText(r.note), urgent: r.unread, when: fmtDateTime(r.at) }))
+  const rows = updates ? news.items.filter((r) => safeHref(r.href)).map((r) => ({ ...r, notes: safeHref(r.notes), note: plainText(r.note), urgent: r.unread, when: fmtDateTime(r.at) }))
     : todo.map((r) => ({ ...r, when: r.due ? fmtDate(r.due) : '' }));
   const unread = () => rows.filter((r) => r.urgent).length;
   const tabs = () => [['waiting', 'Waiting on you', todo.length || '', '#/inbox'], ['updates', 'Updates', (updates ? unread() : news.unread) ? `${updates ? unread() : news.unread} new` : '', '#/inbox/updates']]
@@ -59,14 +60,14 @@ export async function renderOsInbox(el, { params }) {
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
-              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when an event is cancelled, when an order is rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
+              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event is cancelled, when an order is rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
           <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
           <h2>${esc(sel.title)}</h2>
           ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : `<p>${esc(sel.note || '')}</p>`}
           ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
-          <div class="form-actions"><a class="btn btn-primary" data-open-sel href="${esc(appUrl(safeHref(sel.href)))}">${esc((sel.list && sel.kind === 'assigned' && 'Open My work') || KIND_ACTION[sel.kind] || (sel.app === 'projects' ? 'Open in Workbench' : 'Open'))}</a>${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
+          <div class="form-actions"><a class="btn btn-primary" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
           <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;

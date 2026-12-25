@@ -5,6 +5,7 @@
  */
 import { esc, fmtDateTime, setFlash, softReads } from '../../ui.js';
 import { auth } from '../../auth.js';
+import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
@@ -152,7 +153,7 @@ async function people(el, { b, project, cfg, reload }) {
     const t = e.target.closest('button');
     if (!t) return;
     const user = t.closest('[data-user]')?.dataset.user;
-    if (t.dataset.remove !== undefined && confirm(`Remove ${personName(b, user)} from this space? Their items and history stay.`)) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && (invalidate(), reload());
+    if (t.dataset.remove !== undefined && (await ask({ title: `Remove ${personName(b, user)} from this space?`, text: 'Their items and history stay.', ok: 'Remove from space', danger: true }))) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && (invalidate(), reload());
     else if (t.dataset.newRole !== undefined || t.dataset.rename) {
       const r = cfg.roles.find((x) => x.id === t.dataset.rename);
       const res = await formDialog({ title: r ? 'Rename role' : 'New role', submit: 'Save',
@@ -160,7 +161,7 @@ async function people(el, { b, project, cfg, reload }) {
           ${r ? '' : '<p class="hint">A new role can see and comment. Tick anything else it should be able to do in the table.</p>'}`,
         onSubmit: (f) => pm.saveRole(project.id, r?.id || null, { name: f.elements.name.value.trim(), caps: r?.caps || ['view', 'comment'] }) });
       if (res) (invalidate(), reload());
-    } else if (t.dataset.delRole && confirm('Delete this role?')) (await attempt(() => pm.deleteRole(t.dataset.delRole), 'Deleted.')) && reload();
+    } else if (t.dataset.delRole && (await ask({ title: 'Delete this role?', ok: 'Delete role', danger: true }))) (await attempt(() => pm.deleteRole(t.dataset.delRole), 'Deleted.')) && reload();
   });
   el.querySelector('[data-add]').onsubmit = async (e) => {
     e.preventDefault();

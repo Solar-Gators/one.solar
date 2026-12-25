@@ -6,6 +6,7 @@
  * what will change first (each item, now and after), and only happens after "Change them".
  */
 import { esc, fmtDate } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { moveTo, moveNeeds, PRIORITIES } from '../../projects/core.js';
 import { toast, friendly, formDialog, personName } from './kit.js';
@@ -147,7 +148,7 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
       const v = await pickPriority(t, null);
       if (v) bulk({ priority: v });
     } else if (what === 'archive') {
-      if (confirm(`Archive ${list.length} item${list.length === 1 ? '' : 's'} and everything under them? They can be restored.`)) bulk({ archived: true });
+      if (await ask({ title: `Archive ${list.length} item${list.length === 1 ? '' : 's'} and everything under them?`, text: 'They can be restored.', ok: 'Archive' })) bulk({ archived: true });
     } else if (what === 'status') {
       // statuses by name, across the projects the items are in
       const names = new Map();

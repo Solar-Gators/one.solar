@@ -19,7 +19,8 @@
  *
  * Signing in happens on the shared sign-in page (orders/), which sends you back here.
  * On localhost, ?fake (or ?fake=admin, ?fake=treasurer, ?fake=coordinator, ?fake=guest, ?fake=out)
- * uses a made-up account instead of the real database.
+ * uses a made-up account with made-up cards. Without it, `npm run dev:fake` uses the same pretend database as every
+ * other app, and `npm run dev` uses the real one.
  */
 // A namespace import, so a browser still holding an older cached apps.js (GitHub Pages caches files
 // for 10 minutes) gets the default sections instead of a blank page.
@@ -28,6 +29,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBr
 
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
+import { ask, askText } from '../shared/ask.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
@@ -37,6 +39,8 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 const APPS = appList.APPS || [];
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
 
+// npm run dev:fake: its server (tools/dev-server.mjs) puts this made-up address in place of the real database's.
+const PRACTICE = SUPABASE_URL.endsWith('.invalid');
 const FAKE = isLocal && new URLSearchParams(location.search).has('fake');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -44,6 +48,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 
 const sb = FAKE
   ? (await import('./fake.js')).createFakeClient(new URLSearchParams(location.search).get('fake'))
+  : PRACTICE ? (await import('../orders/js/supabase.js')).supabase   // npm run dev:fake: the pretend database every app shares
   : (await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm')).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: false },
     });
@@ -100,11 +105,11 @@ async function loadMe() {
   waiting = [];
   if (!me.user) return;
   const [{ data: profile }, { data: roles }] = await Promise.all([
-    sb.from('profiles').select('full_name, email, created_at').eq('id', me.user.id).maybeSingle(),
+    sb.from('profiles').select('full_name, email, created_at, accepted_at').eq('id', me.user.id).maybeSingle(),
     sb.from('profile_roles').select('role').eq('user_id', me.user.id),
   ]);
   me.name = profile?.full_name || me.user.email || '';
-  me.createdAt = profile?.created_at || null;
+  me.joinedAt = profile?.accepted_at || profile?.created_at || null;
   me.roles = (roles || []).map((r) => r.role);
   if (!me.roles.length) me.roles = ['guest'];
   me.guest = me.roles.every((r) => r === 'guest' || r === 'alumni'); // not on the team: not accepted yet (040) or deactivated (044)
@@ -121,7 +126,7 @@ async function loadMe() {
   ]);
   me.perms = new Set((perms || []).map((p) => p.permission));
   me.roleLabel = roleLabelOf(me.roles, labels);   // same order as the other apps
-  await Promise.all([loadWaiting(), loadInbox(), loadToday()]);
+  await Promise.all([loadWaiting(), loadInbox(), loadToday(), loadFirstWeek()]);
 }
 
 // ---- "Waiting on you" (067): what needs me, from every app --------------------------------------
@@ -177,7 +182,7 @@ function statsHTML() {
   return [
     today?.season ? cell('Season', String(today.season).replace('-', '–'), 'the current season', '') : '',
     cell('Next up', next ? whenDated(next.starts_at) : 'Nothing', next ? `${next.title}${next.kind === 'shift' ? ` · your shift${next.role ? `: ${next.role}` : ''}` : ''}` : 'in the next two weeks', next ? next.href : 'events/'),
-    c.open_requests != null ? cell('Open requests', c.open_requests, [c.to_approve ? `${c.to_approve} to approve` : '', c.to_order ? `${c.to_order} to order` : ''].filter(Boolean).join(' · ') || 'nothing to approve', 'orders/#/requests') : '',
+    c.open_requests != null ? cell('Open requests', c.open_requests, [c.to_approve ? `${c.to_approve} awaiting approval` : '', c.to_order ? `${c.to_order} to order` : ''].filter(Boolean).join(' · ') || 'nothing awaiting approval', 'orders/#/requests') : '',
     c.my_work != null ? cell('Your work', c.my_work, c.my_overdue ? `${c.my_overdue} overdue` : 'nothing overdue', 'projects/#/projects') : '',
   ].join('');
 }
@@ -237,6 +242,7 @@ function drawInbox() {
           ${r.count ? `<span class="today-count">${esc(r.count)}</span>` : ''}
           <span class="btn btn-sm today-act">${esc(ACTION[r.kind] || 'Open')}</span></a></li>`).join('')}</ul>
         <div class="today-card-foot">${inbox.length > shown ? `<button type="button" class="link-btn" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : '<span></span>'}<a href="${esc(appUrl('inbox/'))}">Open Inbox</a></div>`
+      : askingSubsystem() ? '<p class="today-empty">Nothing yet. Start with the question at the top.</p>'
       : '<p class="today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
   $('#inbox-more')?.addEventListener('click', () => {
     try { localStorage.setItem(INBOX_ALL, all ? '0' : '1'); } catch {}
@@ -332,7 +338,7 @@ async function decline(btn) {
   const w = waiting.find((x) => x.id === btn.dataset.decline);
   if (!w) return;
   const who = w.full_name || w.email;
-  const note = prompt(`Turn away ${who}? Their account is deleted. If they sign up again, Admin → Users flags it.\n\nWhy (optional; only people who manage people see it):`, '');
+  const note = await askText({ title: `Turn away ${who}?`, text: 'Their account is deleted. If they sign up again, Admin → Users flags it.', label: 'Why (optional; only people who manage people see it)', ok: 'Turn away', required: false, danger: true });
   if (note === null) return;
   btn.disabled = true;
   const { error } = await sb.rpc('decline_guest', { p_user: w.id, p_note: note });
@@ -485,7 +491,7 @@ function draw() {
     : me.guest
     ? "You're signed up! Someone on the team needs to accept you before you can use the team's apps. Ask your Chief Engineer or anyone on the e-board. Until then, here are the public tools."
     : me.user && inbox
-    ? `${dayLine()} · ${inbox.length ? `${inbox.length} ${inbox.length === 1 ? 'thing is' : 'things are'} waiting on you` : 'nothing is waiting on you'}`
+    ? `${dayLine()}${!inbox.length && askingSubsystem() ? '' : ` · ${inbox.length ? `${inbox.length} ${inbox.length === 1 ? 'thing is' : 'things are'} waiting on you` : 'nothing is waiting on you'}`}`
     : me.user
     ? 'Everything Solar Gators, in one place. Pick an app.'
     : 'Solar Gators\' team apps, in one place. Sign in with your one.solar account to see everything you have access to.');
@@ -495,7 +501,7 @@ function draw() {
   drawInbox();
   drawToday();
   if (editing) return drawEditing();
-  drawWelcome(cardsOf(settings).filter((c) => sees(c)));
+  drawWelcome();
   drawSeasonWelcome();
 
   const cards = cardsOf(settings);
@@ -527,31 +533,93 @@ function draw() {
     : '';
 }
 
-// ---- "You're in" (U-1): once, for someone newly on the team ---------------------------------------
+// ---- "You're in" (U-1, 118): once, for someone newly on the team: which subsystem, then who and what to start with ----
 
-const WELCOME_DAYS = 45; // accounts older than this were on the team before this card existed
+const WELCOME_DAYS = 45; // people who joined longer ago than this were on the team before this card existed
 const welcomeKey = () => `onesolar:welcomed:${me.user?.id}`;
+const notSureKey = () => `onesolar:subsystem-not-sure:${me.user?.id}`;
 function welcomed() {
   try { return !!localStorage.getItem(welcomeKey()); } catch { return true; } // no storage: don't nag
 }
-function drawWelcome(shown) {
+const newHere = () => !!me.user && !me.guest && !!me.joinedAt && Date.now() - new Date(me.joinedAt).getTime() < WELCOME_DAYS * 864e5 && !welcomed();
+function notSure() {
+  try { return !!localStorage.getItem(notSureKey()); } catch { return false; }
+}
+let firstWeek = null;   // my_first_week(): null when this card isn't due (or the database is older than 118)
+async function loadFirstWeek() {
+  firstWeek = null;
+  if (!newHere()) return;
+  const { data, error } = await sb.rpc('my_first_week', {});
+  if (!error && data) firstWeek = data;
+}
+/** Still to answer: the card is a question, and nothing else on the page should say "all done". */
+const askingSubsystem = () => newHere() && !!firstWeek?.ask && !!firstWeek.subsystems.length && !notSure();
+const andList = (names) => names.map((n) => `<strong>${esc(n)}</strong>`).join(' and ');
+
+function drawWelcome() {
   const box = $('#welcome');
-  const recent = me.createdAt && Date.now() - new Date(me.createdAt).getTime() < WELCOME_DAYS * 864e5;
-  box.hidden = !me.user || me.guest || !recent || welcomed();
+  box.hidden = !newHere();
   if (box.hidden) return;
-  const apps = shown.filter((c) => c.access && c.access !== 'public' && !isExternal(safeHref(c.href) || ''));
-  box.innerHTML = `<div class="welcome-head"><h2>You're in, ${esc(me.name.split(' ')[0] || 'welcome')}!</h2>
+  const first = esc(me.name.split(' ')[0] || '');
+  const hi = first ? `, ${first}` : '';
+  if (askingSubsystem()) {
+    const twice = (s) => firstWeek.subsystems.filter((x) => x.name === s.name).length > 1;
+    box.innerHTML = `<div class="welcome-head"><h2>You're in${hi}! Which subsystem are you in?</h2></div>
+      <div class="welcome-pick" role="group" aria-label="Your subsystem">
+        ${firstWeek.subsystems.map((s) => `<button type="button" class="btn" data-my-sub="${esc(s.id)}" title="${esc(s.division)}">${esc(s.name)}${twice(s) ? ` (${esc(s.division)})` : ''}</button>`).join('')}
+        <button type="button" class="btn btn-ghost" id="welcome-not-sure">Not sure yet</button></div>
+      <p class="muted small">You can then work in its Workbench Space, and you're invited to its events. Change it any time in My account.</p>
+      <p class="alert alert-error" id="welcome-error" role="alert" hidden></p>`;
+    box.querySelectorAll('[data-my-sub]').forEach((b) => (b.onclick = () => pickSubsystem(b)));
+    $('#welcome-not-sure').onclick = () => {
+      try { localStorage.setItem(notSureKey(), '1'); } catch { firstWeek.subsystems = []; }
+      draw();
+      $('#welcome-done').focus();
+    };
+    return;
+  }
+  const places = firstWeek?.places || [];
+  const next = firstWeek?.next;
+  const chiefs = (firstWeek?.chiefs || []).slice(0, 3);
+  const space = (p) => (p.space ? `<li>Its work is in the <a href="${esc(appUrl(`projects/#/projects/p/${encodeURIComponent(p.space.key)}/list${p.space.unowned ? '?show=noowner' : ''}`))}">${esc(p.space.name)} Space</a>${p.space.unowned
+    ? `: ${p.space.unowned} item${p.space.unowned === 1 ? ' has' : 's have'} no owner yet. Ask which one suits you.` : '.'}</li>` : '');
+  box.innerHTML = `<div class="welcome-head"><h2>${places.length ? `You're in ${places.map((p) => esc(p.name)).join(' and ')}${hi}!` : `You're in${hi}!`}</h2>
       <button type="button" class="btn btn-sm btn-ghost" id="welcome-done">Got it</button></div>
-    <p>You're on the team as <strong>${esc(me.roleLabel)}</strong>. ${apps.length ? `That opens ${apps.map((c) => `<a href="${esc(appUrl(safeHref(c.href) || '#'))}">${esc(c.name)}</a>`).join(', ')}.` : 'The apps below are the ones you can use.'}</p>
     <ul class="welcome-next">
-      <li><a href="${esc(appUrl('help/'))}">Read the 2-minute guide</a>: what to do in your first week.</li>
-      <li><a href="${esc(appUrl('account/'))}">Choose your notifications</a>: email or Teams, and for what.</li>
-      <li>Stuck, or something looks broken? Use <strong>+ Create → Report a problem</strong>, or your name at the bottom of the sidebar.</li>
+      ${places.map((p) => `${p.leads.length ? `<li>${andList(p.leads)} lead${p.leads.length === 1 ? 's' : ''} ${esc(p.name)}. Say hello, and ask what needs doing.</li>` : ''}${space(p)}`).join('')}
+      ${firstWeek && !places.length ? `<li>No subsystem yet? Ask at the next meeting${chiefs.length ? `, or message a Chief Engineer: ${esc(chiefs.join(', '))}` : ''}. ${firstWeek.ask
+        ? '<button type="button" class="link-btn" id="welcome-pick-now">Pick one now</button>' : 'They add you to it.'}</li>` : ''}
+      ${next ? `<li>Next event: <a href="${esc(appUrl(safeHref(next.href) || 'events/'))}">${esc(next.title)}</a>, ${esc(whenDated(next.starts_at))}${next.location ? `, ${esc(next.location)}` : ''}.${next.going ? '' : ' Open it to say if you\'re coming.'}</li>` : ''}
+      <li><a href="${esc(appUrl('help/'))}">Your first week</a> has the rest. <a href="${esc(appUrl('account/'))}">My account</a> is where you change your subsystem and choose your messages.</li>
+      <li>Something looks broken? Use <strong>+ Create → Report a problem</strong>.</li>
     </ul>`;
+  $('#welcome-pick-now')?.addEventListener('click', () => {
+    try { localStorage.removeItem(notSureKey()); } catch {}
+    draw();
+    $('[data-my-sub]')?.focus();
+  });
   $('#welcome-done').onclick = () => {
     try { localStorage.setItem(welcomeKey(), new Date().toISOString()); } catch {}
     box.hidden = true;
   };
+}
+
+/** One press saves it (the same setting as My account), and Today follows: its events, its lead, its Space. */
+async function pickSubsystem(btn) {
+  const all = document.querySelectorAll('#welcome button');
+  all.forEach((b) => (b.disabled = true));
+  const { error } = await sb.rpc('set_person_org', { p_user: me.user.id, p_items: [{ subsystem_id: btn.dataset.mySub, main: true }] })
+    .catch((e) => ({ error: e }));
+  if (error) {
+    all.forEach((b) => (b.disabled = false));
+    const e = $('#welcome-error');
+    e.textContent = `That didn't save: ${error.message}`;
+    e.hidden = false;
+    return;
+  }
+  await Promise.all([loadFirstWeek(), loadToday(), loadInbox()]);
+  draw();
+  $('#welcome-done')?.focus();
 }
 
 // ---- A new season's welcome (107): your subsystem, who leads it, what you still have open ---------
@@ -784,8 +852,8 @@ function openCardDialog(id) {
   });
   f('#cd-cancel').onclick = close;
   dlg.addEventListener('cancel', () => setTimeout(() => dlg.remove()));
-  f('#cd-delete')?.addEventListener('click', () => {
-    if (!confirm(`Delete the ${card.name} link? (It's gone once you save.)`)) return;
+  f('#cd-delete')?.addEventListener('click', async () => {
+    if (!(await ask({ title: `Delete the ${card.name} link?`, text: "It's gone once you save.", ok: 'Delete link', danger: true }))) return;
     draft.links = draft.links.filter((l) => l.id !== card.id);
     delete draft.cards[card.id];
     draft.order = (draft.order || []).filter((x) => x !== card.id);
@@ -849,7 +917,7 @@ document.addEventListener('click', async (e) => {
   }
   if (!editing || t.closest('dialog')) return;
   if (t.closest('#edit-cancel')) {
-    if (unsaved() && !confirm('Throw away your changes to the home screen?')) return;
+    if (unsaved() && !(await ask({ title: 'Throw away your changes to the home screen?', ok: 'Throw them away', cancel: 'Keep editing', danger: true }))) return;
     return stopEditing();
   }
   if (t.closest('#edit-save')) return save(t.closest('#edit-save'));

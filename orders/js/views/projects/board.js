@@ -9,6 +9,7 @@
  * person at a time (V9).
  */
 import { esc, askText } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
@@ -242,7 +243,7 @@ export async function renderBoard(el, scope) {
       entries.push({ label: 'Add a related item', run: async () => (await refDialog(i, 'item')) && toast(`Related to ${i.key}.`) });
     }
     if (can(b, i.project_id, 'archive')) {
-      entries.push({ label: 'Archive', run: async () => confirm(`Archive ${i.key} and everything under it? It can be restored.`)
+      entries.push({ label: 'Archive', run: async () => (await ask({ title: `Archive ${i.key} and everything under it?`, text: 'It can be restored.', ok: 'Archive' }))
         && (await attempt(() => pm.archiveItem(i.id, true), `${i.key} is archived.`)) && scope.rerender() });
     }
     openMenu(x, y, entries, `${i.key} actions`);

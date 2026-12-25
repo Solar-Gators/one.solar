@@ -16,7 +16,7 @@ import { auth } from '../auth.js';
 import { STATUS, DECISION_LABELS, esc, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
-import { approvalState, canReview, workflowSettings, budgetSummary, budgetFor, hasBudgets, NEAR } from '../workflow.js';
+import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, overSentence, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
@@ -24,12 +24,14 @@ import { arriveDialog, arrivedMessage } from './inventory/arrive.js';
 import { canAddToInventory } from './receiveButtons.js';
 import { confetti } from '../confetti.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { ask } from '../../../shared/ask.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
 import { askHints, hintItem, hintLine } from '../requestHints.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
+let changedSince = null; // 119: { id, err, comment } while a decision was refused because the request changed
 let layout = null; // set on each render from the `layout` settings
 let wholeOrderShipping = true; // Admin → Request form → Dropdowns & rules: shipping is one total per request
 const showCopy = () => copyAllowed(layout);
@@ -478,20 +480,32 @@ const waitingCard = (title, text) => `<section class="card action-card"><h2>${ti
 function approvalNote(r, names) {
   const s = approvalState(r);
   const rule = s.rule ? ` <span class="muted">(rule "${esc(s.rule)}")</span>` : '';
-  if (s.type !== 'people') return `<p class="small">Any Chief Engineer can approve${rule}.</p>`;
+  const gone = s.left.map((id) => esc(names[id] || 'Someone')).join(' and ');
+  const left = gone ? `<p class="muted small" data-left>${gone} ${s.left.length > 1 ? 'are' : 'is'} no longer on the team${s.type === 'people' ? ', so this doesn\'t wait for them' : ''}.</p>` : '';
+  if (s.type !== 'people') {
+    // Few enough to name them: a small team sees exactly who to ask, also when it's one Admin.
+    const who = s.can.length && s.can.length <= 4 ? s.can.map((id) => names[id] || 'Someone').sort().map((name) => `<strong>${esc(name)}</strong>`).join(' or ') : 'Any Chief Engineer or Admin';
+    return `<p class="small" data-can>${who} can approve${rule}.</p>${left}`;
+  }
   const people = s.people
     .map((id) => `<li>${esc(names[id] || 'Someone who left')}${s.approvedBy.includes(id) ? ' <span class="approval-done">✓ approved</span>' : ''}</li>`)
     .join('');
-  return `<p class="small">Needs approval from <strong>${s.needAll ? 'all' : 'any one'}</strong> of${rule}:</p><ul class="approver-list">${people}</ul>`;
+  return `<p class="small">Needs approval from${s.left.length && s.people.length === 1 ? '' : ` <strong>${s.needAll ? 'all' : 'any one'}</strong> of`}${rule}:</p><ul class="approver-list">${people}</ul>${left}${s.finish ? '<p class="small">Everyone still on the team has approved. One of them has to approve again to finish it.</p>' : ''}`;
 }
 
-/** Budget for this request's cost center / subsystem (leads only). */
+/** Would approving it go over its budget? (Submitted; an approved one counts already.) */
+const goesOver = (r, budget) => !!budget && (budget.name ? true : budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0) > budget.amount);
+
+/** Budget for this request's cost center / subsystem (leads only). 125: without "See finances", only by how much it goes over. */
 function budgetNote(r, config, budget) {
   if (!budget) return '';
   if (budget.unknown) return '<div class="budget-note is-near" data-missed>Couldn\'t check the budget. Reload the page before you decide.</div>';
-  const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
-  const over = after > budget.amount;
+  const over = goesOver(r, budget);
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
+  if (budget.name) {
+    return `<div class="budget-note is-over">${overSentence(budget, r.status !== STATUS.SUBMITTED)}${blocks ? ' To approve it anyway, add a note below saying why.' : ''}</div>`;
+  }
+  const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
   const near = !over && budget.amount > 0 && after >= budget.amount * NEAR;
   return `<div class="budget-note ${over ? 'is-over' : near ? 'is-near' : ''}">
     <strong>${esc(budget.value)} budget:</strong> ${fmtMoney(budget.used)} of ${fmtMoney(budget.amount)} used · ${budget.remaining >= 0 ? `${fmtMoney(budget.remaining)} left` : `already ${fmtMoney(-budget.remaining)} over`}
@@ -529,6 +543,12 @@ function stepPicker(purchase, config) {
   </div>`;
 }
 
+/** 119: the request changed while the approver had it open: what changed, above the new version. */
+function changedNotice(err) {
+  return `<div class="alert alert-warning" role="alert" id="changed-since"><strong>${esc(err.message)}</strong>
+    <ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`;
+}
+
 function actionPanel(r, config, { names = {}, budget = null, purchase = null } = {}) {
   const isOwner = r.created_by === auth.user.id;
 
@@ -551,7 +571,8 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
     const state = approvalState(r);
     // Only for people the database lets decide anyway (workflow.edit, normally Admins).
     const steppingIn = state.type === 'people' && !state.people.includes(auth.user.id) && auth.can('workflow.edit')
-      ? '<p class="muted small">You aren\'t one of the listed approvers, but your role can step in and decide anyway.</p>'
+      ? `<p class="muted small" data-step-in>You aren't one of the listed approvers, but your role can step in${state.needAll && !state.finish
+        ? `: you can request changes or reject it. If you approve, that is recorded, but it still waits for ${state.waitingOn.map((id) => esc(names[id] || 'someone')).join(' and ')}` : ' and decide anyway'}.</p>`
       : '';
     const who = approvalNote(r, names) + budgetNote(r, config, budget) + steppingIn;
     // The requester can pull it back (no longer needed, or to change it before review).
@@ -561,7 +582,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
          <p class="muted small">Moves it back to a draft you can edit or delete.</p>`
       : '';
     // "All of" rule: you already approved; it's waiting on the others.
-    const waitingOthers = state.needAll && state.approvedBy.includes(auth.user.id)
+    const waitingOthers = state.needAll && !state.finish && state.approvedBy.includes(auth.user.id)
       ? state.waitingOn.map((id) => esc(names[id] || 'someone')).join(', ')
       : '';
     if (waitingOthers) {
@@ -578,7 +599,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
       <form id="review-form" novalidate>
         <p class="muted small">Signing as <strong>${esc(auth.displayName)}</strong></p>
         <div class="field">
-          <label for="r-comment">Comment <span class="muted">(required to request changes or reject${workflowSettings(config).budgets.block && budget && budget.used + r.total > budget.amount ? '; also to approve this one, since it goes over budget' : ''})</span></label>
+          <label for="r-comment">Comment <span class="muted">(required to request changes or reject${workflowSettings(config).budgets.block && goesOver(r, budget) ? '; also to approve this one, since it goes over budget' : ''})</span></label>
           <textarea id="r-comment" name="comment" rows="3"></textarea>
         </div>
         <div id="action-errors"></div>
@@ -767,6 +788,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <a class="btn" href="#/requests">Back to requests</a></div>`;
     return;
   }
+  const refused = changedSince?.id === r.id && r.status === STATUS.SUBMITTED ? changedSince : null;
+  changedSince = null;
   layout = pageLayout(config);
   budgetPathFor = (name) => (name ? budgetPath(config, name) : '');
   wholeOrderShipping = shippingPerRequest(config);
@@ -776,13 +799,11 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   const [people, summary, purchase] = await Promise.all([
     isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
     isLead() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
-      ? Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
-          .then(([rows, purchases]) => budgetSummary(config, rows, purchases || []))
-          .catch((err) => (console.error(err), null))
+      ? (seesBudgets() ? api.budgetUse() : api.budgetOver([r.id])).catch((err) => (console.error(err), null))
       : [],
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
   ]);
-  const budget = summary ? budgetFor(config, r, summary) : { unknown: true };   // unknown: it couldn't be worked out, and the page says so
+  const budget = !summary ? { unknown: true } : seesBudgets() ? budgetFor(config, r, summary) : summary[0] || null;   // unknown: it couldn't be worked out, and the page says so
   const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
   const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;
@@ -791,6 +812,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   el.innerHTML = `
     ${takeFlash()}
     ${load.note()}
+    ${refused ? changedNotice(refused.err) : ''}
     <div class="os-record">
       <header class="os-record-head">
         <div class="os-record-meta">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
@@ -845,6 +867,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   }
 
   const errors = el.querySelector('#action-errors');
+  const commentBox = el.querySelector('#r-comment');
+  if (refused && commentBox) commentBox.value = refused.comment;   // what they typed isn't lost
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").
   const run = async (form, fn, message) => {
     form.querySelectorAll('button').forEach((b) => (b.disabled = true));
@@ -863,18 +887,24 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
+      if (err.conflict && form.id === 'review-form') {
+        changedSince = { id: r.id, err, comment: form.comment.value };   // drawn above the new version, to decide on
+        await rerender();
+        document.getElementById('changed-since')?.scrollIntoView({ block: 'center' });
+        return;
+      }
       errors.innerHTML = errorBox(err);
       form.querySelectorAll('button').forEach((b) => (b.disabled = false));
     }
   };
 
   // ---- The requester: withdraw a submitted request, or delete a draft ----
-  el.querySelector('#withdraw-request')?.addEventListener('click', (e) => {
-    if (!confirm(`Withdraw ${r.request_number}? It goes back to a draft. Only you can edit it, and besides you only the people who approve and place orders can see it.`)) return;
+  el.querySelector('#withdraw-request')?.addEventListener('click', async (e) => {
+    if (!(await ask({ title: `Withdraw ${r.request_number}?`, text: 'It goes back to a draft. Only you can edit it, and besides you only the people who approve and place orders can see it.', ok: 'Withdraw request' }))) return;
     run(e.target.closest('section'), () => api.withdrawRequest(r.id), `${r.request_number} withdrawn. It's a draft again.`);
   });
   el.querySelector('#delete-request')?.addEventListener('click', async (e) => {
-    if (!confirm(`Delete ${r.request_number} for good? This can't be undone.`)) return;
+    if (!(await ask({ title: `Delete ${r.request_number} for good?`, text: "This can't be undone.", ok: 'Delete request', danger: true }))) return;
     e.target.disabled = true;
     try {
       await api.deleteRequest(r.id);
@@ -923,7 +953,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       box.focus();
       return;
     }
-    run(e.target, () => api.review(r.id, decision, comment), async () => {
+    run(e.target, () => api.review(r.id, decision, comment, r.updated_at), async () => {
       if (decision !== 'approve') return `${r.request_number} ${DECISION_LABELS[decision].toLowerCase()}.`;
       // "All of" rules: your approval may not be the last one.
       const now = await api.getRequest(r.request_number).catch(() => null);
@@ -945,7 +975,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     run(e.target, () => api.markOrdered(r.id, Object.fromEntries(new FormData(e.target))), `${r.request_number} marked as ordered.`);
   });
 
-  el.querySelector('#cancel-form')?.addEventListener('submit', (e) => {
+  el.querySelector('#cancel-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const reason = e.target.reason;
     if (!reason.value.trim()) {
@@ -954,12 +984,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       reason.focus();
       return;
     }
-    if (!confirm(`Cancel ${r.request_number}? It won't be ordered, and ${r.requester || 'the requester'} is told why.`)) return;
+    if (!(await ask({ title: `Cancel ${r.request_number}?`, text: `It won't be ordered, and ${r.requester || 'the requester'} is told why.`, ok: 'Cancel request', cancel: 'Keep it', danger: true }))) return;
     run(e.target, () => api.cancelRequest(r.id, reason.value), `${r.request_number} cancelled. It's off the ${r.status === STATUS.ORDERED ? 'Awaiting delivery' : 'To order'} list.`);
   });
-  el.querySelector('#restore-request')?.addEventListener('click', (e) => {
+  el.querySelector('#restore-request')?.addEventListener('click', async (e) => {
     const where = r.order ? 'Ordered (Awaiting delivery)' : 'Approved (To order)';
-    if (!confirm(`Put ${r.request_number} back? It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`)) return;
+    if (!(await ask({ title: `Put ${r.request_number} back?`, text: `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
     let to = '';
     run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Ordered' ? 'Ordered, awaiting delivery' : 'in To order'}.`);
   });
@@ -993,7 +1023,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       reason.classList.add('is-invalid');
       return reason.focus();
     }
-    if (!confirm(`Delete ${r.request_number} "${r.title || 'Untitled'}" for good? It disappears for everyone, with its items, history and files.`)) return;
+    if (!(await ask({ title: `Delete ${r.request_number} "${r.title || 'Untitled'}" for good?`, text: 'It disappears for everyone, with its items, history and files.', ok: 'Delete request', danger: true }))) return;
     e.target.querySelector('button').disabled = true;
     try {
       await api.purgeRequest(r.id, reason.value);
@@ -1062,7 +1092,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
   });
 
-  el.querySelector('#receive-form')?.addEventListener('submit', (e) => {
+  el.querySelector('#receive-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const where = e.target.received_notes;
     if (!where.value.trim()) {
@@ -1074,17 +1104,18 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
     // Ticked boxes aren't saved until "Ticked ones arrived" is clicked: don't let Received swallow them.
     const unsaved = ticked().length;
-    if (unsaved && !confirm(`You ticked ${unsaved} item${unsaved === 1 ? '' : 's'} but didn't click "Ticked ones arrived", so they aren't saved.\n\nMarking the whole request Received marks every item arrived. Do that anyway?\n\n(Cancel, then click "Ticked ones arrived" to save just those.)`)) return;
+    if (unsaved && !(await ask({ title: 'Mark every item arrived anyway?', ok: 'Mark all as received',
+      text: `You ticked ${unsaved} item${unsaved === 1 ? '' : 's'} but didn't click "Ticked ones arrived", so they aren't saved.\n\nMarking the whole request Received marks every item arrived.\n\nTo save just the ticked ones, cancel, then click "Ticked ones arrived".` }))) return;
     run(e.target, async () => {
       await api.markReceived(r.id, Object.fromEntries(new FormData(e.target)));
       confetti();
     },
       canUndoReceived(r, config) ? `${r.request_number} marked as received. Didn't mean to? Use "Undo received" on this page.` : `${r.request_number} marked as received.`);
   });
-  el.querySelector('#undo-received')?.addEventListener('click', (e) => {
+  el.querySelector('#undo-received')?.addEventListener('click', async (e) => {
     const auto = r.items.filter((i) => i.arrived_with_request).length;
-    if (!confirm(`Undo received for ${r.request_number}? It goes back to Ordered (Awaiting delivery).${
-      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}`)) return;
+    if (!(await ask({ title: `Undo received for ${r.request_number}?`, ok: 'Undo received', text: `It goes back to Ordered (Awaiting delivery).${
+      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}` }))) return;
     let n = 0;
     run(e.target.closest('section'), async () => (n = await api.undoReceived(r.id)),
       () => `${r.request_number} is back to Ordered.${n ? ` ${n} item${n === 1 ? '' : 's'} back to not arrived; the ones you ticked off are still ticked.` : ''}`);
@@ -1215,7 +1246,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         return;
       }
       const removed = tbody.querySelectorAll('tr.is-removed').length;
-      if (removed && !confirm(`Remove ${removed} item${removed === 1 ? '' : 's'} from ${r.request_number}?`)) return;
+      if (removed && !(await ask({ title: `Remove ${removed} item${removed === 1 ? '' : 's'} from ${r.request_number}?`, ok: `Remove ${removed} item${removed === 1 ? '' : 's'}`, danger: true }))) return;
       const buttons = form.querySelectorAll('button');
       buttons.forEach((b) => (b.disabled = true));
       try {
@@ -1223,7 +1254,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         setFlash(!res.changes ? 'Nothing changed.'
           : res.reapproval
             ? `Items changed. The total is now ${fmtMoney(res.total)}, which needs approval again, so ${r.request_number} is back to Submitted and the approvers were asked.`
-            : `Items changed on ${r.request_number} (now ${fmtMoney(res.total)}).${r.created_by === auth.user.id ? '' : ` ${r.requester || 'The requester'} is told what changed.`}`);
+            : `Items changed on ${r.request_number} (now ${fmtMoney(res.total)}).${r.created_by === auth.user.id ? '' : ` ${r.requester || 'The requester'} is told what changed.`}${res.received ? ' Everything left on it has arrived, so it\'s now Received.' : ''}`);
         await rerender();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {

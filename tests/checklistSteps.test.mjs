@@ -1,5 +1,5 @@
 /**
- * Migration 115: a Workbench checklist is changed one step at a time (pm_add_check, pm_tick_check, pm_remove_check), so two
+ * Migration 127: a Workbench checklist is changed one step at a time (pm_add_check, pm_tick_check, pm_remove_check), so two
  * people, or two quick ticks, don't undo each other. The same people may do it as with the whole list (pm_save_checklist),
  * which still works for pages opened before the update.
  *
@@ -63,7 +63,7 @@ const newItem = async (checklist) => (await by(admin, 'pm_create_item', randomUU
 const list = (item) => rows(`select id, text, done, sort, done_by, done_at from pm_checklist where item_id = $1 order by sort, id`, [item]);
 const texts = async (item) => (await list(item)).map((c) => c.text + (c.done ? '✓' : '')).join(' ');
 
-console.log('Checklist steps (115)');
+console.log('Checklist steps (127)');
 
 await test('two people tick, add and remove on the same list, each from an older copy: nothing is undone', async () => {
   const item = await newItem(['A', 'B', 'C', 'D']);

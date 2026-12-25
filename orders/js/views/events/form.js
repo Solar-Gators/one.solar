@@ -5,11 +5,12 @@
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
-import { toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
+import { phase, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, invalidate, toast, attempt } from './kit.js';
 import { inviteMode, linkHint, bindInviteMode } from './pickers.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
+import { lessonsInForm } from './lessons.js';
 
 const TYPES = [['text', 'Text'], ['check', 'Yes / no (tick box)'], ['select', 'Pick one'], ['number', 'Number']];
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
@@ -86,6 +87,7 @@ export async function renderEventForm(el, ctx) {
     copyOf ? 'Same set-up, a week later. Change anything before saving.' : poll ? `From the poll "${esc(poll.title)}": the time you picked and the same people. Saving it closes the poll and tells them.` : '')}
     <form class="card ev-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
+      <div data-lessons></div>
       <fieldset><legend>What and when</legend>
       <div class="form-grid">
         <div class="field span-4"><label for="ev-title">Title</label><input id="ev-title" name="title" maxlength="120" required value="${esc(e.title)}" placeholder="e.g. Fall town hall"></div>
@@ -142,6 +144,7 @@ export async function renderEventForm(el, ctx) {
     </form>`;
 
   const form = el.querySelector('form');
+  if (!editing || phase(source) === 'upcoming') lessonsInForm(form.querySelector('[data-lessons]'), form, { except: editing, config: ctx.config });
   bindPeoplePicker(form, b);
   bindPersonSelects(form, b);
   let dirty = false;

@@ -16,6 +16,8 @@ import { fitTopbarNav } from '../shared/nav-more.js';
 import { howItWorks } from '../shared/help.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 import { startVersionCheck } from '../shared/version-check.js';
+import { toast } from '../shared/toast.js';
+import { ask, askText } from '../shared/ask.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, fileSlug, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
 
@@ -138,7 +140,7 @@ function showError(err, host = main) {
     box.hidden = false;
     box.textContent = err.message;
     box.scrollIntoView({ block: 'nearest' });
-  } else alert(err.message);
+  } else toast(err.message, 'bad');
 }
 
 // ---- pieces ----------------------------------------------------------------------------------------------
@@ -1131,25 +1133,25 @@ async function onAct(el) {
         await loadHub();
         return route();
       case 'delete-need':
-        if (!confirm(el.textContent.trim() === 'Archive' ? 'Archive this need? It comes off the public page.' : 'Delete this draft?')) return;
+        if (!(await ask(el.textContent.trim() === 'Archive' ? { title: 'Archive this need?', text: 'It comes off the public page.', ok: 'Archive' } : { title: 'Delete this draft?', ok: 'Delete draft', danger: true }))) return;
         await rpc('sgaa_delete_need', { p_id: id });
         await loadHub();
         location.hash = '#/manage/needs';
         return;
       case 'delete-update':
-        if (!confirm('Delete this update?')) return;
+        if (!(await ask({ title: 'Delete this update?', ok: 'Delete update', danger: true }))) return;
         await rpc('sgaa_delete_update', { p_id: id });
         await loadHub();
         location.hash = '#/manage/updates';
         return;
       case 'delete-event':
-        if (!confirm('Delete this event?')) return;
+        if (!(await ask({ title: 'Delete this event?', ok: 'Delete event', danger: true }))) return;
         await rpc('sgaa_delete_event', { p_id: id });
         await loadHub();
         location.hash = '#/manage/events';
         return;
       case 'delete-contact':
-        if (!confirm('Remove this contact? Messages already sent stay in the log.')) return;
+        if (!(await ask({ title: 'Remove this contact?', text: 'Messages already sent stay in the log.', ok: 'Remove contact', danger: true }))) return;
         await rpc('sgaa_delete_contact', { p_id: id });
         await loadHub();
         location.hash = '#/manage/contacts';
@@ -1160,7 +1162,7 @@ async function onAct(el) {
         say('success', `${el.dataset.name} is now an alum.`);
         return route();
       case 'alum-decline': {
-        const note = prompt(`Decline ${el.dataset.name}? They'll see this note if they try again (optional):`, '');
+        const note = await askText({ title: `Decline ${el.dataset.name}?`, label: "Note (optional). They'll see it if they try again", ok: 'Decline', required: false, danger: true });
         if (note === null) return;
         await rpc('sgaa_review_alum', { p_user: id, p_approve: false, p_note: note });
         say('info', `Declined ${el.dataset.name}.`);

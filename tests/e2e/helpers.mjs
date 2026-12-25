@@ -69,6 +69,16 @@ export async function createFromMenu(page, hrefEnd) {
   await page.click(`.os-create-pop a[href$="${hrefEnd}"]`);
 }
 
+/** Answer the next one.solar question (shared/ask.js) and return what it said. Call it after what opens the question, or keep the promise from before. */
+export async function answer(page, yes = true) {
+  const box = page.locator('.ask-dialog');
+  await expect(box).toBeVisible();
+  const said = await box.innerText();
+  await box.locator(yes ? '[data-ask-ok]' : '[data-ask-cancel]').click();
+  await expect(box).toHaveCount(0);
+  return said;
+}
+
 /** Run SQL as the database owner (fake mode only). */
 export async function sql(page, query, params = []) {
   // Right after signing in, the sign-in page is still sending you back to the app: wait until it has loaded.

@@ -132,6 +132,7 @@ body:not(.ready) main { visibility: hidden; }
 .welcome-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .welcome-head h2 { margin: 0; font-size: 1.15rem; }
 .welcome p { margin: 8px 0; }
+.welcome-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .welcome-next { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 
 /* ---- Today (078): stats strip, Waiting on you (067), Coming up, Your open requests, Recently visited ---- */

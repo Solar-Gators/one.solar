@@ -9,6 +9,7 @@ import { esc, fmtMoney, fmtDate, fmtDateTime, statusBadge, errorBox, setFlash, t
 import { itemFields, requestFields, fieldOptions } from '../formFields.js';
 import { readWorkbook, pickSheet, guessSeason, toArchiveRows, toRequests, guessSubsystem, detectColumns } from '../sheetImport.js';
 import { adminTop } from './admin.js';
+import { ask } from '../../../shared/ask.js';
 
 // Kept between re-renders of this page.
 const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {} };
@@ -101,7 +102,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
   el.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-delete]');
     if (!del) return;
-    if (!confirm(`Delete the archived season ${del.dataset.label}? Its rows will be removed from the Archive.`)) return;
+    if (!(await ask({ title: `Delete the archived season ${del.dataset.label}?`, text: 'Its rows will be removed from the Archive.', ok: 'Delete archived season', danger: true }))) return;
     try {
       await api.deleteArchiveImport(del.dataset.delete);
       setFlash('Archived season deleted.');
@@ -207,8 +208,8 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
       e.target.textContent = 'Importing…';
       try {
         const archive = { season: state.season, sourceFile: state.file.name, sheet: sheet.name, columns: sheet.columns, rows };
-        await api.importArchive(archive).catch((err) => {
-          if (err.repeat && confirm(err.message)) return api.importArchive({ ...archive, allowRepeat: true });
+        await api.importArchive(archive).catch(async (err) => {
+          if (err.repeat && (await ask({ title: 'Import again anyway?', text: err.message.replace(/\s*Import (it )?again( anyway)?\?$/i, ''), ok: 'Import again' }))) return api.importArchive({ ...archive, allowRepeat: true });
           throw err;
         });
         setFlash(`Imported ${rows.length} rows into the ${state.season} archive.`);
@@ -348,7 +349,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
 
     button.addEventListener('click', async (e) => {
       const picked = chosen();
-      if (!confirm(`Create ${picked.length} request${picked.length === 1 ? '' : 's'} from ${state.file.name}?`)) return;
+      if (!(await ask({ title: `Create ${picked.length} request${picked.length === 1 ? '' : 's'} from ${state.file.name}?`, ok: `Create ${picked.length} request${picked.length === 1 ? '' : 's'}` }))) return;
       e.target.disabled = true;
       e.target.textContent = 'Importing…';
       try {
@@ -366,8 +367,8 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         }
         // One call, so the database imports all of them or none (no half-imported sheets).
         const sheetRows = picked.map(({ total, subteam, mapped, ...r }) => r);
-        const created = await api.importRequests(sheetRows, { sourceFile: state.file.name }).catch((err) => {
-          if (err.repeat && confirm(err.message)) return api.importRequests(sheetRows, { sourceFile: state.file.name, allowRepeat: true });
+        const created = await api.importRequests(sheetRows, { sourceFile: state.file.name }).catch(async (err) => {
+          if (err.repeat && (await ask({ title: 'Import again anyway?', text: err.message.replace(/\s*Import (it )?again( anyway)?\?$/i, ''), ok: 'Import again' }))) return api.importRequests(sheetRows, { sourceFile: state.file.name, allowRepeat: true });
           throw err;
         });
         await reloadConfig();

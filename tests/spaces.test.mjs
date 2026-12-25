@@ -190,8 +190,8 @@ await test('a Subsystem Lead in the subsystem, a Chief Engineer in the division 
   const lead = await person('sp-lead@ufl.edu', 'Lee Lead', ['member', await role('subsystem_lead')]);
   const otherLead = await person('sp-lead2@ufl.edu', 'Pat Pe-lead', ['member', await role('subsystem_lead')]);
   const ce = await person('sp-ce@ufl.edu', 'Cee Engineer', ['member', await role('ce')]);
-  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [lead, elec, battery]);
-  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [otherLead, elec, pe]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, true)`, [lead, elec, battery]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, true)`, [otherLead, elec, pe]);
   await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, null, true)`, [ce, elec]);
   const caps = async (uid, id = s.id) => (await one(`select public.pmx_caps_for($1, $2) as c`, [id, uid])).c;
   assert.ok((await caps(lead)).includes('archive'));
@@ -267,7 +267,7 @@ await test('a Subsystem Lead, a Chief Engineer and the project manager run their
   const cells = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Cells') returning id`, [elec])).id;
   const shell = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Shell') returning id`, [aeroDiv])).id;
   const s = await space(cells);
-  const put = (u, d, x) => db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [u, d, x]);
+  const put = (u, d, x) => db.query(`insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, $4)`, [u, d, x, u === who.lead || u === no.otherLead]);
   await put(who.lead, elec, cells); await put(who.ce, elec, null); await put(no.contributor, elec, cells);
   await put(no.otherLead, elec, pe); await put(no.otherCe, aeroDiv, null); await put(no.former, elec, cells); await put(no.guest, elec, cells);
   await by(admin, 'pm_save_project', s.id, { lead_id: who.pm });

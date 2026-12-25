@@ -14,6 +14,7 @@ import { LISTS, availableColumns, availableFilters, listSettings } from '../list
 import { requestFields, itemFields, fieldOptions } from '../formFields.js';
 import { adminHeader, adminTop } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { ask } from '../../../shared/ask.js';
 
 const toneOptions = (selected) =>
   COLOR_TONES.map((t) => `<option value="${t.key}" ${t.key === selected ? 'selected' : ''}>${esc(t.label)}</option>`).join('');
@@ -609,7 +610,7 @@ export async function renderHistory(el, { rerender, reloadConfig, params }) {
     const btn = e.target.closest('[data-restore]');
     if (!btn) return;
     const row = rows.find((r) => String(r.id) === btn.dataset.restore);
-    if (!confirm(`Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}? You can undo this from this page.`)) return;
+    if (!(await ask({ title: `Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}?`, text: 'You can undo this from this page.', ok: 'Restore' }))) return;
     btn.disabled = true;
     try {
       await api.restoreSettingsVersion(row.id);

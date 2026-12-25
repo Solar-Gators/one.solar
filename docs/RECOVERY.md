@@ -6,8 +6,9 @@ drill (below) once a semester.
 ## Before reaching for a backup
 
 Most accidents can be undone on the site, without a backup:
-- **A sponsor card or a Finances record** (custom sheet, sheet row, purchase, funding source) deleted by mistake: **Recently deleted** at the bottom of Sponsors or Finances, for 90 days. It comes back with its history, watchers and files (047).
-- **A request** deleted by the Treasurer: its History; **settings**: the **History** link on each Admin page.
+- **A sponsor card, Finances record, Workbench item, event, evaluation or draft request** deleted by mistake: sidebar → **Recently deleted**, for 90 days.
+  It comes back as it was. Each person sees only what they may put back: if it isn't there, ask an Admin to look.
+- **Settings**, forms and permissions: the **History** link on each Admin page.
 - **Someone who left:** they were *deactivated*, not deleted; Admin → Users → Former members → **Reactivate** (044).
 - **A role change:** Admin → Users → Role changes shows who changed what (042).
 
@@ -21,7 +22,7 @@ Most accidents can be undone on the site, without a backup:
 | Attached files (receipts, quotes, photos) | Supabase Storage, bucket `attachments` | **No**: copied separately |
 | The website | This GitHub repo | n/a (redeploy from git) |
 | Edge Function secrets (Power Automate URL, email keys, `CRON_SECRET`) | Supabase → Edge Functions → Secrets | **No**: keep them in the team's password manager |
-| The notification schedule and its secret | `cron` schema and Supabase Vault | **No**: re-run `supabase/ops/cron_send_notifications.sql` |
+| The notification schedule and its secret | `cron` schema and Supabase Vault | **No**: step 8 of [Restoring](#restoring) |
 
 Supabase's free plan keeps **no** automatic backups. Ours run every night (below), and you can start one by
 hand before a risky database update.
@@ -44,10 +45,23 @@ backup can be opened.
 - **Without GitHub:** `backup.sh` runs on any Mac, Linux or WSL computer with the Supabase CLI (the version named in the
   workflow), `gpg`, and the values from the workflow's `env:` block. Keep the result somewhere private, never in a git repo.
 
+## Get back one thing from yesterday
+
+**Don't restore over the live database for one lost thing: everything the team did since would be lost.**
+1. Write down what is missing, and when it was last right.
+2. `one.solar-ops` → Actions → **Nightly backup** → the last green run **before** the mistake → **Artifacts** → download it.
+   Backups are kept 7 days, so download it now even if the rest waits.
+3. Restore it into a new, empty Supabase project ([Restoring](#restoring), steps 1 to 4).
+4. Find the record there, and enter it again on the live site by hand.
+5. Delete that project and the downloaded files: they hold members' data.
+
 ## Restoring
 
 Restore into a **new** Supabase project first (staging or a scratch project), check it, and only then
 point the site at it, or restore over production if that's the decision.
+
+The steps need `gpg`, `psql` and the Supabase CLI. On Windows, use WSL (Ubuntu): `sudo apt install gnupg postgresql-client`,
+then the [Supabase CLI](https://supabase.com/docs/guides/cli). Allow an afternoon the first time.
 
 1. **Decrypt** the backup: `gpg -d one.solar-<date>.tar.gz.gpg > backup.tar.gz`, then `tar -xzf backup.tar.gz`.
 2. **Create the project** (or pick the scratch one) and get its connection string.
@@ -56,8 +70,8 @@ point the site at it, or restore over production if that's the decision.
    psql --single-transaction --variable ON_ERROR_STOP=1 --file roles.sql --file schema.sql --command 'SET session_replication_role = replica' --file data.sql --dbname "$NEW_DB_URL"
    ```
 4. **Run `supabase/restore/post_restore.sql`** in the new project's SQL Editor. It re-creates the sign-up
-   trigger and the attachments bucket and rules. Its last line should show `signup_trigger = true` and
-   `attachment_rules = 3`.
+   trigger and the attachments bucket and rules. Its last line should show `signup_trigger = true`,
+   `email_sync_trigger = true`, `attachment_rules = 3` and `sgaa_rules = 2`.
 5. **Copy the files back**: `supabase link --project-ref <new ref>`, then, for each store's folder in the backup
    (`attachments/`, `sgaa/`), `supabase storage cp -r attachments ss:///attachments --experimental` (run it from
    the folder that holds them). These commands have changed between CLI versions: check `--help` if one is refused.
@@ -69,8 +83,17 @@ point the site at it, or restore over production if that's the decision.
    - Authentication → URL Configuration: the Site URL and redirect URLs (see `docs/MAINTAINING.md`).
    - Authentication → Email templates and SMTP, if they were customized.
    - Edge Functions: deploy them and re-enter their secrets from the password manager.
-8. **Point the site at it** (only if it replaces production): update `SUPABASE_URL` and the anon key in
-   `shared/config.js`, then release as usual (`docs/RELEASING.md`).
+8. **Point the site at it** (only if it replaces the live project):
+   - **Website:** change `SUPABASE_URL` and the key in `shared/config.js`, then run `node tools/csp.mjs`, which writes the new
+     address into the pages. Without it they refuse to talk to the new database. `sgaa/index.html` isn't on that tool's list:
+     change the address in its `Content-Security-Policy` line by hand. Release as usual ([RELEASING.md](RELEASING.md)).
+   - **Schedules:** in `supabase/ops/cron_send_notifications.sql`, change the project address after `url :=` (it's the old
+     one) and follow the steps at its top. Run `cron_events.sql` and `cron_projects.sql` too, if the team used them.
+   - **Automatic database updates:** disconnect GitHub in the old project, then follow
+     [MAINTAINING.md → Automatic](MAINTAINING.md#automatic-once-set-up-below) in the new one. Otherwise the next change goes to the old database.
+   - **Backups:** in `one.solar-ops`, change the secret `SUPABASE_DB_URL` and the `SUPABASE_PROJECT_REF` line in
+     `nightly-backup.yml`, then run a backup.
+   - **SharePoint files:** `sharepoint-sync` must be told the new address too (**CONFIRM**: where it keeps it).
 9. **Smoke test** with a real account: sign in, open a request with an attachment, open Finances and an
    eval, and sign up a test account (it should arrive as a Guest).
 

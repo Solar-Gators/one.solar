@@ -12,6 +12,7 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, softReads, todayISO } from '../ui.js';
+import { ask } from '../../../shared/ask.js';
 import { requestFields } from '../formFields.js';
 import { workflowSettings, hasBudgets } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
@@ -21,6 +22,7 @@ import {
 } from '../financeCalc.js';
 import { openColumnEditor, newSheetDialog, optionsOf, formFieldOf, newKey } from './financeColumns.js';
 import { openAttachmentsDialog } from '../attachments.js';
+import { toast } from '../../../shared/toast.js';
 
 // Kept while moving around the app.
 const view = { sheetId: null, q: '', sort: null };
@@ -459,7 +461,7 @@ export async function renderSheets(el, { config, rerender, reloadConfig }) {
       return;
     }
     if (btn.dataset.deleteRow) {
-      if (!confirm('Delete this row? You can restore it from Recently deleted (bottom of Finances) for 90 days.')) return;
+      if (!(await ask({ title: 'Delete this row?', text: 'You can restore it from Recently deleted (bottom of Finances) for 90 days.', ok: 'Delete row', danger: true }))) return;
       try {
         await api.deleteFinanceRows([btn.dataset.deleteRow]);
         rows.splice(rows.findIndex((r) => r.id === btn.dataset.deleteRow), 1);
@@ -537,8 +539,8 @@ export async function renderSheets(el, { config, rerender, reloadConfig }) {
     const ordered = (await api.listRequests(['Ordered', 'Received']))
       .filter((r) => !linked.has(r.id))
       .sort((a, b) => String(a.order?.order_date || a.created_at).localeCompare(String(b.order?.order_date || b.created_at)));
-    if (!ordered.length) return alert('Every ordered request is already in this sheet.');
-    if (!confirm(`Add ${ordered.length} ordered request${ordered.length === 1 ? '' : 's'} not yet in "${sheet.name}"?`)) return;
+    if (!ordered.length) return void toast('Every ordered request is already in this sheet.');
+    if (!(await ask({ title: `Add ${ordered.length} ordered request${ordered.length === 1 ? '' : 's'} not yet in "${sheet.name}"?`, ok: `Add ${ordered.length} row${ordered.length === 1 ? '' : 's'}` }))) return;
     const list = ordered.map((r) => ({
       request_id: r.id,
       data: Object.fromEntries(

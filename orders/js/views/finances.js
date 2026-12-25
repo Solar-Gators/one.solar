@@ -17,6 +17,7 @@ import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
+import { ask } from '../../../shared/ask.js';
 import { requestFields, fieldOptions } from '../formFields.js';
 import { workflowSettings, hasBudgets, NEAR } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
@@ -48,6 +49,8 @@ const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['status'
 // Kept while moving around the app.
 // when: a month ("2026-10") or "none" (no date). status: a step, or "@spent" / "@waiting" for every step that counts as bought / approved.
 const view = { tab: readTab(), season: '', q: '', status: '', category: '', receipt: '', when: '', sort: 'newest' };
+let adding = false;   // "+ Add a purchase" is working: a second click waits for it
+let added = '';       // the blank purchase it made, until something is typed in it
 const NO_CATEGORY = '(no category)';
 const BUDGET_AS = 'onesolar.finances.budgetAs';   // the Budget tab as a table or a pie chart
 const readBudgetAs = () => {
@@ -66,13 +69,62 @@ const toAmount = (v) => {
   return Number.isFinite(n) ? n.toFixed(2) : null;
 };
 
+// ---- Typing while a save redraws the page ----
+// A cost, category, date or budget redraws the whole page once it's saved, and by then the person is typing in the next
+// box. So a redraw waits for the box being typed in (then reads again: that box was saved too), and gives the focus back.
+let saving = Promise.resolve();   // every save so far, whether it worked or not
+const track = (p) => ((saving = Promise.allSettled([saving, p])), p);
+const SAVED_BOXES = 'input[data-f], textarea[data-f], [data-budget], [data-category-note]';
+/** The box being typed in. A date counts as long as it has the focus: it reports a change for every digit. */
+const typingIn = () => {
+  const t = document.activeElement;
+  return t?.matches(SAVED_BOXES) && t.closest('#fin-tab') && (t.type === 'date' || t.value !== t.defaultValue) ? t : null;
+};
+let changes = 0;   // boxes changed so far: one that changed while a redraw was reading makes what it read old
+globalThis.document?.addEventListener('change', (e) => { if (e.target.matches?.(SAVED_BOXES)) changes += 1; }, true);
+let boxError = '';   // why the last box couldn't be saved: stays through redraws (an earlier box's save) until the next change
+const showBoxError = (err) => {
+  boxError = errorBox(err);
+  const at = document.querySelector('#fin-errors');
+  if (at) at.innerHTML = boxError;
+};
+const typedIn = () => new Promise((done) => {
+  const check = () => setTimeout(() => {   // after the box's own "change" has started its save
+    if (typingIn()) return;
+    for (const type of ['change', 'focusout']) document.removeEventListener(type, check);
+    done();
+  });
+  for (const type of ['change', 'focusout']) document.addEventListener(type, check);
+});
+/** Gives the focus (and the cursor's place) to the same box after a redraw. */
+let refocus = () => {};
+function rememberFocus() {
+  const t = document.activeElement?.closest('#fin-tab') && document.activeElement;
+  const { f, budget } = t?.dataset || {};
+  const css = CSS.escape;
+  const same = t?.id ? `#${css(t.id)}` : f ? `[data-line="${css(t.closest('[data-line]')?.dataset.line || '')}"] [data-f="${css(f)}"]` : budget !== undefined ? `[data-budget="${css(budget)}"]` : '';
+  const [from, to] = [t?.selectionStart, t?.selectionEnd];
+  refocus = () => {
+    refocus = () => {};
+    const now = same && document.querySelector(`#fin-tab ${same}`);
+    if (!now || now === document.activeElement) return;
+    now.focus();
+    if (Number.isInteger(from)) now.setSelectionRange?.(from, to);
+  };
+}
+
 /** The dropdowns budgets can follow (Cost center, Subsystem…). */
 const budgetFields = (config) => requestFields(config).filter((f) => (f.type === 'select' || f.type === 'budget') && f.key !== 'priority' && !f.hidden);
 
 export async function renderFinances(el, ctx) {
-  const { config, rerender, reloadConfig } = ctx;
+  const { config, reloadConfig } = ctx;
+  const rerender = async () => {
+    await ctx.rerender();
+    refocus();
+  };
   const canEdit = auth.can('finances.edit');
   const canBudget = canEdit && (auth.can('request.order') || auth.can('workflow.edit'));
+  const changesBefore = changes;
   const purchases = await api.listPurchases();
   if (!view.season) view.season = config.season;
   const season = view.season;
@@ -105,6 +157,16 @@ export async function renderFinances(el, ctx) {
     schema >= 104 ? api.listFundPayments() : [],
     lastSeason ? load(api.listRequests(['Approved', 'Ordered', 'Received'], { season: lastSeason }), [], "last season's purchases") : [],
   ]);
+  // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
+  if (typingIn() || changes !== changesBefore) {
+    if (typingIn()) {
+      ctx.quiet?.();
+      await typedIn();
+    }
+    await saving;
+    return renderFinances(el, ctx);
+  }
+  rememberFocus();
   const budgets = thisSeason ? inUse : { ...inUse, ...(filed || {}), amounts: filed?.amounts || {}, field: inUse.field };
   const hasAmount = new Set(Object.keys(budgets.amounts || {}).map((k) => k.trim().toLowerCase()));
   const copyFrom = last && { season: last.season, count: Object.keys(last.budgets.amounts || {}).filter((k) => !hasAmount.has(k.trim().toLowerCase())).length };
@@ -157,7 +219,7 @@ export async function renderFinances(el, ctx) {
 
     <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}
       <details class="head-more fin-more"><summary${MORE_TABS.some(([k]) => k === view.tab) ? ' aria-current="page"' : ''}>${esc(MORE_TABS.find(([k]) => k === view.tab)?.[1] || 'More')} <span aria-hidden="true">▾</span></summary><div class="head-more-pop">${MORE_TABS.map(tabLink).join('')}</div></details></nav>
-    <div id="fin-errors"></div>
+    <div id="fin-errors">${boxError}</div>
     <div id="fin-tab"></div>
     ${canEdit ? '<div id="fin-deleted"></div>' : ''}`;
 
@@ -165,10 +227,16 @@ export async function renderFinances(el, ctx) {
   mountRecentlyDeleted(el.querySelector('#fin-deleted'), ['purchase', 'fund', 'finance_sheet', 'finance_row'], { onRestored: () => rerender() });
   const showError = (err) => (errors.innerHTML = errorBox(err));
   const box = el.querySelector('#fin-tab');
+  box.addEventListener('change', (e) => {
+    if (!e.target.matches(SAVED_BOXES)) return;
+    boxError = '';
+    errors.replaceChildren();
+  }, true);
 
   /** Another tab. category: the one picked on the Budget tab. */
   const openTab = (tab, category = '') => {
     view.tab = tab;
+    boxError = '';
     if (category) view.budgetPick = category;
     try { sessionStorage.setItem(TAB_KEY, tab); } catch { /* private window: a reload starts on Overview */ }
     return rerender();
@@ -189,19 +257,27 @@ export async function renderFinances(el, ctx) {
   });
   el.querySelector('#fin-season')?.addEventListener('change', (e) => {
     view.season = e.target.value;
+    boxError = '';
     rerender();
   });
   el.querySelector('#fin-download').addEventListener('click', () => download({ season, lines, table, funds, funding, sponsors, seasonInfo, payments }).catch(showError));
   el.querySelector('#fin-import-pick')?.addEventListener('click', () => el.querySelector('#fin-import').click());
   el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
   el.querySelector('#ledger-add')?.addEventListener('click', async () => {
+    if (adding) return;
+    adding = true;
     try {
-      const id = await api.savePurchase(null, { season, purchased_on: todayISO(), category: view.tab === 'purchases' ? view.category || '' : '' });
+      // the one added last is still blank: back to it
+      const id = lines.some((l) => l.purchaseId === added) ? added
+        : await api.savePurchase(null, { season, purchased_on: todayISO(), category: view.tab === 'purchases' ? view.category || '' : '' });
+      added = id;
       Object.assign(view, { sort: 'newest', status: '', q: '', receipt: '', when: '', open: `p:${id}` });
       await openTab('purchases');
       document.querySelector(`tr[data-purchase="${CSS.escape(id)}"] [data-f="description"]`)?.focus();
     } catch (err) {
       showError(err);
+    } finally {
+      adding = false;
     }
   });
   el.querySelector('#fin-import')?.addEventListener('change', async (e) => {
@@ -211,7 +287,7 @@ export async function renderFinances(el, ctx) {
   });
 
   const today = todayISO();
-  const shared = { ...ctx, view, openTab, openPurchases, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
+  const shared = { ...ctx, rerender, view, openTab, openPurchases, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
     due: moneyDue(funds, sponsors.pledged, today), canEdit, canBudget: canBudget && thisSeason, thisSeason, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   if (view.tab === 'overview') drawOverview(box, shared);
   else if (view.tab === 'cash') drawCashFlow(box, shared);
@@ -465,14 +541,18 @@ function drawPurchases(box, s) {
 
   bindListBar(box, { id: 'finances-purchases', filters, values: view, onChange: draw });
   const lineOf = (node) => lines.find((l) => l.key === node.closest('[data-line]')?.dataset.line);
-  const save = async (l, fields) => {
+  // one at a time: the second change to a purchase needs to know the first one's version (and that it's there)
+  const save = (l, fields) => {
+    const before = saving;
+    return track(before.then(() => saveNow(l, fields)));
+  };
+  const saveNow = async (l, fields) => {
     try {
       if (l.purchaseId) await api.savePurchase(l.purchaseId, fields);
       else l.purchaseId = await api.savePurchase(null, { ...fields, request_id: l.request.id });
-      document.querySelector('#fin-errors').innerHTML = '';
       return true;
     } catch (err) {
-      showError(err);
+      showBoxError(err);
       return false;
     }
   };
@@ -484,12 +564,13 @@ function drawPurchases(box, s) {
     const f = t.dataset.f;
     const l = f && lineOf(t);
     if (!l) return;
+    if (l.purchaseId === added) added = '';
     if (f === 'dept_status' && t.value === 'goto') {
       location.hash = `#/requests/${l.number}`;
       return;
     }
     if (f === 'dept_status' && t.value === 'cancel') {
-      const reason = await askText({ title: `Cancel ${l.number}?`, label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', multiline: true });
+      const reason = await askText({ title: `Cancel ${l.number}?`, label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', danger: true, multiline: true });
       if (!reason?.trim()) return draw(); // put the dropdown back
       try {
         await api.cancelRequest(l.request.id, reason);
@@ -504,10 +585,11 @@ function drawPurchases(box, s) {
     // 079: a request's category is its Budget line, on the request itself (kept in its History).
     if (f === 'category' && l.kind === 'request' && budgets.field === 'budget_line') {
       try {
-        await api.setRequestBudgetLine(l.request.id, value);
+        t.defaultValue = t.value;
+        await track(api.setRequestBudgetLine(l.request.id, value));
         return rerender();
       } catch (err) {
-        showError(err);
+        showBoxError(err);
         return draw();
       }
     }
@@ -515,9 +597,10 @@ function drawPurchases(box, s) {
     if (f === 'category' && l.kind === 'request' && value.toLowerCase() === l.answer.toLowerCase()) value = '';
     if (f === 'amount') {
       value = toAmount(value);
-      if (value === null) return showError(new Error(`"${t.value}" isn't a number.`));
+      if (value === null) return showBoxError(new Error(`"${t.value}" isn't a number.`));
       t.value = value;
     }
+    if (t.type !== 'date') t.defaultValue = t.value;   // being saved, so no longer "being typed" if Enter left the cursor here
     const fresh = !l.purchaseId;
     if (await save(l, { [f]: value })) {
       if (fresh && l.purchaseId) view.open = `p:${l.purchaseId}`;
@@ -547,6 +630,7 @@ function drawPurchases(box, s) {
     if (btn.hasAttribute('data-open')) return openLine(l, true);
     if (btn.hasAttribute('data-files')) {
       if (l.kind === 'own' && !l.purchaseId) return;
+      if (l.purchaseId === added) added = '';
       openAttachmentsDialog({
         title: `Files · ${l.number || l.description || 'Purchase'}`,
         kind: l.kind === 'request' ? 'request' : 'purchase',
@@ -842,20 +926,24 @@ function drawBudget(box, s) {
 
   // `next`: what changes, or a function of the budgets as they are now (two amounts typed quickly are both kept).
   // One save at a time; if someone else changed the budgets meanwhile, the database refuses it (095).
-  const saveBudgets = (next) => (budgetSaving = budgetSaving.then(async () => {
+  const saveBudgets = async (next) => {
+    budgetSaving = track(budgetSaving.then(() => saveBudgetsNow(next)));
+    const saved = await budgetSaving;   // the redraw isn't part of the line: it may wait for the next amount
+    if (saved !== false) await rerender();
+    return saved === true;
+  };
+  const saveBudgetsNow = async (next) => {
     try {
       const now = typeof next === 'function' ? workflowSettings(config).budgets : budgets;
       await api.setBudgets({ ...now, ...(typeof next === 'function' ? next(now) : next) });
       await reloadConfig();
-      await rerender();
       return true;
     } catch (err) {
-      if (!err.conflict) return (showError(err), false);
+      if (!err.conflict) return (showBoxError(err), false);
       setFlash('The budgets were changed while this page was open. Here they are now: make your change again.', 'error');
-      await reloadConfig().then(rerender).catch(showError);
-      return false;
+      return reloadConfig().then(() => 'changed', (e) => (showError(e), false));
     }
-  }));
+  };
   const focusNew = () => requestAnimationFrame(() => document.querySelector('.budget-new-row [data-new-name]')?.focus());
   const startAdding = async (under) => {
     budgetAdding = under;
@@ -868,7 +956,8 @@ function drawBudget(box, s) {
     const t = e.target;
     if (t.dataset.budget !== undefined) {
       const value = toAmount(t.value);
-      if (value === null) return showError(new Error(`"${t.value}" isn't a number.`));
+      if (value === null) return showBoxError(new Error(`"${t.value}" isn't a number.`));
+      t.defaultValue = t.value;
       return saveBudgets((now) => {
         const amounts = { ...(now.amounts || {}) };
         if (value === '') delete amounts[t.dataset.budget];
@@ -880,7 +969,8 @@ function drawBudget(box, s) {
     if (t.dataset.categoryNote !== undefined) {
       const notes = Object.fromEntries(Object.entries(CATEGORY_NOTES).filter(([k]) => key(k) !== key(t.dataset.categoryNote)));
       if (t.value.trim()) notes[t.dataset.categoryNote] = t.value.trim();
-      return api.updateSettings('ledger', { ...(config.ledger || {}), categoryNotes: notes }).then(reloadConfig).then(rerender).catch(showError);
+      t.defaultValue = t.value;
+      return track(api.updateSettings('ledger', { ...(config.ledger || {}), categoryNotes: notes }).then(reloadConfig)).then(rerender).catch(showBoxError);
     }
     if (t.id === 'budget-block') return saveBudgets({ block: t.checked });
   });
@@ -1309,7 +1399,7 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
     if (t.dataset.hide !== undefined) steps[t.dataset.hide].hidden = t.checked;
     if (t.id === 'steps-shown-to') shownTo = t.value;
   });
-  dialog.addEventListener('click', (e) => {
+  dialog.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     const swap = (i, j) => ([steps[i], steps[j]] = [steps[j], steps[i]]);
@@ -1319,7 +1409,7 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
       const x = steps[Number(b.dataset.remove)];
       const at = used(x.key);
       const to = x.counts === 'spent' ? 'paid' : 'to_submit';
-      if (at.length && !confirm(`${at.length} purchase${at.length === 1 ? ' is' : 's are'} at "${x.label}". Move ${at.length === 1 ? 'it' : 'them'} to "${stepOf(to).label}" and remove the step?`)) return;
+      if (at.length && !(await ask({ title: `Remove the step "${x.label}"?`, text: `${at.length} purchase${at.length === 1 ? ' is' : 's are'} at "${x.label}". ${at.length === 1 ? 'It moves' : 'They move'} to "${stepOf(to).label}".`, ok: 'Remove step', danger: true }))) return;
       if (at.length) moves.push({ lines: at, to });
       steps.splice(Number(b.dataset.remove), 1);
       draw();
@@ -1332,7 +1422,7 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
       draw();
       dialog.querySelectorAll('[data-label]')[Math.max(0, steps.findIndex((x) => x.key === `step_${n}`))]?.focus();
     } else if (b.id === 'steps-reset') {
-      if (!confirm('Go back to the standard names, colors and order? Your own steps stay, at the end.')) return;
+      if (!(await ask({ title: 'Go back to the standard names, colors and order?', text: 'Your own steps stay, at the end.', ok: 'Use the standard steps' }))) return;
       const own = steps.filter((x) => !isStandardStep(x.key));
       steps = [...STANDARD_STEPS.map((x) => ({ ...x })), ...own];
       draw();
@@ -1374,14 +1464,14 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
  * every purchase in it (requests too) moves to the other category. Renaming carries
  * the budget over (added to the other's when combining); deleting drops it.
  */
-function moveCategory(name, mode, { lines, categories, budgets, season, config, reloadConfig, rerender, showError }) {
+async function moveCategory(name, mode, { lines, categories, budgets, season, config, reloadConfig, rerender, showError }) {
   const key = (c) => String(c || '').trim().toLowerCase();
   const all = Number(config.schemaVersion) >= 21; // one step, every season (migration 021)
   const using = lines.filter((l) => key(l.category) === key(name));
   const others = categories.filter((c) => key(c) !== key(name));
   const deleting = mode === 'delete';
   if (deleting && !using.length) {
-    if (!confirm(`Delete the "${name}" category and its budget?`)) return;
+    if (!(await ask({ title: `Delete the "${name}" category and its budget?`, ok: 'Delete category', danger: true }))) return;
     const amounts = Object.fromEntries(Object.entries(budgets.amounts || {}).filter(([k]) => key(k) !== key(name)));
     const order = (budgets.order || []).filter((c) => key(c) !== key(name));
     return api.setBudgets({ ...budgets, amounts, order })

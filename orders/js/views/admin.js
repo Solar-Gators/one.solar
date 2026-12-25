@@ -14,10 +14,11 @@ import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { esc, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
-import { loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
+import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
@@ -160,13 +161,14 @@ async function renderPeople(el, { rerender, config }, part) {
   const showChanges = part === 'users' && Number(config?.schemaVersion) >= 42 && auth.can('users.manage');
   const v52 = Number(config?.schemaVersion) >= 52;
   const load = softReads();
-  const [people, removed, problems, changes, alums, org] = await Promise.all([
+  const [people, removed, problems, changes, alums, org, needed] = await Promise.all([
     api.listProfiles(),
     part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
     showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
     part === 'users' && v52 ? load(api.listAlumStatuses(), {}, 'who is an alum') : {},
     part === 'users' && Number(config?.schemaVersion) >= 56 ? load(loadOrg(), null, 'divisions and subsystems') : null,   // 056: divisions & subsystems
+    showChanges && !auth.hasRole('admin') && Number(config?.schemaVersion) >= 117 ? api.approverLeavingProblems().catch(() => ({})) : {},   // 117
   ]);
   const me = auth.user.id;
   // 035: only Admins give or take the Admin role (or change an Admin), and only "Edit roles &
@@ -206,9 +208,9 @@ async function renderPeople(el, { rerender, config }, part) {
     }
     if (isGuest(p)) return iAmAdmin ? `<button type="button" class="btn btn-sm btn-ghost danger-link" data-remove="${esc(p.id)}">Delete…</button>` : '';
     // Deactivating takes their roles away, so the same rule as unticking them applies (042).
-    const why = (p.roles || []).map((r) => problems[r]).find(Boolean);
+    const why = (p.roles || []).map((r) => problems[r]).find(Boolean) || needed[p.id]; // 117: an approval rule names them
     const graduate = (attrs) => (v52 ? `<button type="button" class="btn btn-sm" ${attrs}>Graduated…</button> ` : '');
-    if (why) return `${graduate(`disabled title="${esc(why)}"`)}<button type="button" class="btn btn-sm btn-ghost" disabled title="${esc(why)}">Deactivate…</button>`;
+    if (why) return `${graduate(`disabled title="${esc(why)}"`)}<button type="button" class="btn btn-sm btn-ghost" disabled title="${esc(why)}">Deactivate…</button>${needed[p.id] ? `<p class="muted small" data-needed>${esc(needed[p.id])}</p>` : ''}`;
     return `${graduate(`data-graduate="${esc(p.id)}" title="They graduated: they leave the team and become an alum"`)}<button type="button" class="btn btn-sm btn-ghost danger-link" data-deactivate="${esc(p.id)}" title="For someone who left the team">Deactivate…</button>`;
   };
   const holds = (p, key) => (p.roles || []).includes(key);
@@ -397,14 +399,19 @@ async function renderPeople(el, { rerender, config }, part) {
       if (!next || (next.length === had.length && next.every((k) => had.includes(k)))) return;
       const lost = had.filter((k) => !next.includes(k));
       const gap = await lastOne(person, lost);
-      if (gap && !confirm(`${gap}\n\nTake it away anyway?`)) return;
-      if (self && lost.length && !confirm(`Remove your own ${lost.map(label).join(' and ')} role? You'll lose what it lets you do right away.`)) return;
+      if (gap && !(await ask({ title: `Take away the ${lost.map(label).join(' and ')} role anyway?`, text: gap, ok: 'Take it away', danger: true }))) return;
+      if (self && lost.length && !(await ask({ title: `Remove your own ${lost.map(label).join(' and ')} role?`, text: "You'll lose what it lets you do right away.", ok: 'Remove my role', danger: true }))) return;
       button.disabled = true;
       userErrors.innerHTML = '';
       try {
         await api.setUserRoles(person.id, next);
         if (self) await auth.refresh(); // your menus and access change right away
-        setFlash(`${self ? 'You are' : `${person.full_name || person.email} is`} now: ${['Member', ...next.map(label)].join(' + ')}.`);
+        // 115: a lead leads the one subsystem they're in; with several (or none) someone chooses
+        const lead = next.find((k) => !had.includes(k) && k === leadRole());
+        const org = lead ? await loadOrg().catch(() => null) : null;
+        const led = (org?.byUser.get(person.id) || []).filter((r) => r.leads).map((r) => org.subById.get(r.subsystem_id)?.name);
+        setFlash(`${self ? 'You are' : `${person.full_name || person.email} is`} now: ${['Member', ...next.map(label)].join(' + ')}.${!org ? ''
+          : led.length ? ` Leads ${led.join(' and ')}.` : ' Leads no subsystem yet: choose it in Divisions & people.'}`);
         await rerender();
       } catch (err) {
         userErrors.innerHTML = errorBox(err);
@@ -442,6 +449,7 @@ async function renderPeople(el, { rerender, config }, part) {
           placeholder: person.email,
           hint: 'Their login is deleted and can\'t be brought back. Their requests, approvals, evals and eval notes keep their name. If they sign up again, they\'re flagged here.',
           ok: 'Delete permanently',
+          danger: true,
         });
         if (typed === null) return;
         if (typed.toLowerCase() !== (person.email || '').toLowerCase()) {
@@ -466,6 +474,7 @@ async function renderPeople(el, { rerender, config }, part) {
         placeholder: 'e.g. Graduated, left the team',
         hint: `Their login is deleted, so they can't sign in. Their requests, approvals and evals keep their name. If ${person.email} signs up again, they're flagged here.`,
         ok: 'Remove',
+        danger: true,
         multiline: true,
         required: false,
       });
@@ -546,7 +555,8 @@ async function renderPeople(el, { rerender, config }, part) {
       const on = 'alumOn' in button.dataset;
       const person = people.find((p) => p.id === (button.dataset.alumOn || button.dataset.alumOff));
       const name = person.full_name || person.email;
-      if (!on && !confirm(`${name} won't be an alum any more: no alumni hub${config?.formerMembersCanSignIn ? '' : ', and they can\'t sign in'}.`)) return;
+      if (!on && !(await ask({ title: `Mark ${name} as not an alum?`, ok: 'Not an alum', danger: true,
+        text: `${name} won't be an alum any more: no alumni hub${config?.formerMembersCanSignIn ? '' : ', and they can\'t sign in'}.` }))) return;
       userErrors.innerHTML = '';
       button.disabled = true;
       try {
@@ -563,7 +573,7 @@ async function renderPeople(el, { rerender, config }, part) {
     button.addEventListener('click', async () => {
       const person = people.find((p) => p.id === button.dataset.reactivate);
       const name = person.full_name || person.email;
-      if (!confirm(`Reactivate ${name}? They come back as a Member and can sign in again. Tick any other roles they need afterwards.`)) return;
+      if (!(await ask({ title: `Reactivate ${name}?`, text: 'They come back as a Member and can sign in again. Tick any other roles they need afterwards.', ok: 'Reactivate' }))) return;
       userErrors.innerHTML = '';
       button.disabled = true;
       try {
@@ -611,7 +621,7 @@ async function renderPeople(el, { rerender, config }, part) {
   el.querySelectorAll('[data-delete-role]').forEach((button) =>
     button.addEventListener('click', async () => {
       const key = button.dataset.deleteRole;
-      if (!confirm(`Delete the ${label(key)} role? ${count(key)} ${count(key) === 1 ? 'person loses' : 'people lose'} it (anyone left with no role becomes a Member).`)) return;
+      if (!(await ask({ title: `Delete the ${label(key)} role?`, text: `${count(key)} ${count(key) === 1 ? 'person loses' : 'people lose'} it (anyone left with no role becomes a Member).`, ok: 'Delete role', danger: true }))) return;
       roleErrors.innerHTML = '';
       try {
         await api.deleteRole(key);
@@ -701,8 +711,8 @@ async function renderPermissions(box, { rerender, canEditRoles = true }) {
   box.querySelector('#save-perms').addEventListener('click', async (e) => {
     const toSave = changedRoles();
     const label = (key) => roles.find((r) => r.key === key)?.label || key;
-    const own = toSave.some((r) => myRoles.includes(r)) ? ' This includes one of your own roles.' : '';
-    if (!confirm(`Save new permissions for ${toSave.map(label).join(', ')}?${own}`)) return;
+    const own = toSave.some((r) => myRoles.includes(r)) ? 'This includes one of your own roles.' : '';
+    if (!(await ask({ title: `Save new permissions for ${toSave.map(label).join(', ')}?`, text: own, ok: 'Save permissions' }))) return;
     e.target.disabled = true;
     box.querySelector('#perm-errors').innerHTML = '';
     try {
@@ -1207,7 +1217,7 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
     if (prop !== 'required') draw(); // type changes the options cell; shown changes row styling
   });
 
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', async (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
     const t = target(btn);
@@ -1222,7 +1232,7 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
       draw();
     } else if (btn.hasAttribute('data-delete') && t) {
       const f = t.list[t.idx];
-      if (!confirm(`Delete the field "${f.label}"? Answers already saved stay in the database but won't be shown or exported.`)) return;
+      if (!(await ask({ title: `Delete the field "${f.label}"?`, text: "Answers already saved stay in the database but won't be shown or exported.", ok: 'Delete field', danger: true }))) return;
       t.list.splice(t.idx, 1);
       markDirty();
       draw();

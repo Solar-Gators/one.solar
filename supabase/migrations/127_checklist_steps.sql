@@ -1,7 +1,7 @@
-select public.migration_begin(115);
+select public.migration_begin(127);
 
 -- =============================================================================
--- 115: a Workbench checklist is saved one step at a time
+-- 127: a Workbench checklist is saved one step at a time
 -- =============================================================================
 --
 --   The page used to send the whole list for every tick (pm_save_checklist, 051), as it last saw it: two quick ticks, or two
@@ -86,4 +86,4 @@ revoke execute on function public.pm_tick_check(uuid, uuid, boolean) from public
 revoke execute on function public.pm_remove_check(uuid, uuid) from public, anon;
 grant execute on function public.pm_add_check(uuid, uuid, text), public.pm_tick_check(uuid, uuid, boolean), public.pm_remove_check(uuid, uuid) to authenticated;
 
-select public.migration_done(115, '115_checklist_steps.sql');
+select public.migration_done(127, '127_checklist_steps.sql');
