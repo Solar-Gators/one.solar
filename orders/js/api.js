@@ -638,7 +638,7 @@ export const api = {
 
   /**
    * Decide on a request. seenAt: the updated_at of the version on the approver's screen (not the last one read: a panel
-   * may have read it again since). Refused (OS409, err.details = what changed) if it changed after that (111).
+   * may have read it again since). Refused (OS409, err.details = what changed) if it changed after that (119).
    */
   async review(id, decision, comment, seenAt) {
     unwrap(await checkedRpc('review_request_checked', { p_id: id, p_decision: decision, p_comment: comment, p_expected_updated_at: seenAt },

@@ -29,7 +29,7 @@ import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
-let changedSince = null; // 111: { id, err, comment } while a decision was refused because the request changed
+let changedSince = null; // 119: { id, err, comment } while a decision was refused because the request changed
 let layout = null; // set on each render from the `layout` settings
 let wholeOrderShipping = true; // Admin → Request form → Dropdowns & rules: shipping is one total per request
 const showCopy = () => copyAllowed(layout);
@@ -525,7 +525,7 @@ function stepPicker(purchase, config) {
   </div>`;
 }
 
-/** 111: the request changed while the approver had it open: what changed, above the new version. */
+/** 119: the request changed while the approver had it open: what changed, above the new version. */
 function changedNotice(err) {
   return `<div class="alert alert-warning" role="alert" id="changed-since"><strong>${esc(err.message)}</strong>
     <ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`;

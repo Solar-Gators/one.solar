@@ -1,6 +1,6 @@
-select public.migration_begin(111);
+select public.migration_begin(119);
 
--- 111: a decision counts only for the version of the request the approver was looking at.
+-- 119: a decision counts only for the version of the request the approver was looking at.
 --
 -- A requester can withdraw a request, change it and submit it again while an approver has it open. review_request
 -- only checks that it's still waiting, so a $50 request could be approved at $5,000 without anyone seeing it.
@@ -87,4 +87,4 @@ revoke execute on function public.request_changes_since(uuid, timestamptz) from 
 revoke execute on function public.review_request_checked(uuid, text, text, timestamptz) from public, anon;
 grant execute on function public.review_request_checked(uuid, text, text, timestamptz) to authenticated;
 
-select public.migration_done(111, '111_approve_what_you_see.sql');
+select public.migration_done(119, '119_approve_what_you_see.sql');

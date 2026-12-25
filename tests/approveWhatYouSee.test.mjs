@@ -1,5 +1,5 @@
 /**
- * A decision counts only for the version the approver was looking at (111): refused when the request was changed since,
+ * A decision counts only for the version the approver was looking at (119): refused when the request was changed since,
  * with what changed; never refused because another approver approved, or for a page that doesn't say what it saw.
  *
  *   node tests/approveWhatYouSee.test.mjs

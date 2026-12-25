@@ -130,7 +130,7 @@ test('Queue: approve a request from the peek panel, and the queue updates when i
   expect(problems).toEqual([]);
 });
 
-test('Queue: a request changed while its panel is open isn\'t approved; what changed is shown, then it can be (111)', async ({ page }) => {
+test('Queue: a request changed while its panel is open isn\'t approved; what changed is shown, then it can be (119)', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { ...LEAD, name: 'Quinn Queue', email: 'quinn-queue@ufl.edu' }, ['admin', 'ce']);
   await sql(page, `insert into requests (request_number, title, status, season, requester)
