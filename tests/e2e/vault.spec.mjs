@@ -1,5 +1,5 @@
 /**
- * PLM Vault (128), clicked through on the fake backend: it starts empty; a lead makes a project, folders and a file; a
+ * PLM Vault (129), clicked through on the fake backend: it starts empty; a lead makes a project, folders and a file; a
  * member sees them, can't change them, and keeps a view of their own. No console errors.
  */
 import { test, expect } from '@playwright/test';
@@ -84,6 +84,7 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   await page.locator('.os-toast-undo').click();
   await expect(page.locator('[data-row]')).toContainText('Lid.SLDPRT');
   const link = page.url();
+  await expect(page.locator('[data-key="model"]')).toBeDisabled();   // no 3D model added yet
 
   // a member looks, with the keyboard, and keeps their own view
   await signIn(page, MEM);

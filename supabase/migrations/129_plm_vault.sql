@@ -1,7 +1,7 @@
 -- PLM Vault: each subsystem's projects, folders and file links, set up by its leads. Files stay where they are
 -- (SolidWorks PDM, Altium 365, Teams): only a name, a link or a PDM path, a number, a revision and a state are kept here.
 -- It starts empty. Everyone on the team reads; a subsystem's leads, its division's Chief Engineers and Admins change it.
-select public.migration_begin(128);
+select public.migration_begin(129);
 
 create table if not exists public.vault_nodes (
   id              uuid primary key default gen_random_uuid(),
@@ -38,14 +38,43 @@ create table if not exists public.vault_prefs (
   updated_at timestamptz not null default now()
 );
 
+/** The 3D model of a car, kept in private storage (bucket "vault-models"). The newest one for a car is shown. */
+create table if not exists public.vault_models (
+  id              uuid primary key default gen_random_uuid(),
+  program_id      uuid references public.pm_programs(id) on delete cascade,   -- null: no car
+  path            text not null unique,
+  name            text not null default '',
+  size            int not null default 0,
+  created_by      uuid references public.profiles(id) on delete set null,
+  created_by_name text not null default '',
+  created_at      timestamptz not null default now()
+);
+/** Which project, folder or subsystem a part of the model opens. By the part's name, so a newer model keeps its links. */
+create table if not exists public.vault_parts (
+  id              uuid primary key default gen_random_uuid(),
+  program_id      uuid references public.pm_programs(id) on delete cascade,
+  part            text not null check (length(part) between 1 and 300),
+  subsystem_id    uuid not null references public.org_subsystems(id),
+  node_id         uuid references public.vault_nodes(id) on delete cascade,   -- null: the subsystem itself
+  updated_by_name text not null default '',
+  updated_at      timestamptz not null default now()
+);
+create unique index if not exists vault_parts_one on public.vault_parts (coalesce(program_id, '00000000-0000-0000-0000-000000000000'::uuid), part);
+
+alter table public.vault_models enable row level security;
+alter table public.vault_parts enable row level security;
 alter table public.vault_nodes enable row level security;
 alter table public.vault_prefs enable row level security;
 drop policy if exists "team reads" on public.vault_nodes;
 create policy "team reads" on public.vault_nodes for select to authenticated using ((select is_member()));
 drop policy if exists "own view" on public.vault_prefs;
 create policy "own view" on public.vault_prefs for select to authenticated using (user_id = (select auth.uid()));
-revoke all on public.vault_nodes, public.vault_prefs from public, anon, authenticated;
-grant select on public.vault_nodes, public.vault_prefs to authenticated;
+drop policy if exists "team reads" on public.vault_models;
+create policy "team reads" on public.vault_models for select to authenticated using ((select is_member()));
+drop policy if exists "team reads" on public.vault_parts;
+create policy "team reads" on public.vault_parts for select to authenticated using ((select is_member()));
+revoke all on public.vault_nodes, public.vault_prefs, public.vault_models, public.vault_parts from public, anon, authenticated;
+grant select on public.vault_nodes, public.vault_prefs, public.vault_models, public.vault_parts to authenticated;
 
 /** Who may change a subsystem's part of the Vault: Admins, its leads, and Chief Engineers of its division. */
 create or replace function public.vaultx_can_edit(p_sub uuid)
@@ -130,6 +159,10 @@ begin
     'subsystems', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'division', d.name, 'edit', vaultx_can_edit(s.id)) order by d.sort, d.name, s.sort, s.name)
                       from org_subsystems s join org_divisions d on d.id = s.division_id
                       where (s.archived_at is null and d.archived_at is null) or exists (select 1 from vault_nodes v where v.subsystem_id = s.id and v.archived_at is null)), '[]'),
+    'admin', has_permission('site.admin'),
+    'models', coalesce((select jsonb_agg(jsonb_build_object('car', coalesce(m.program_id::text, ''), 'path', m.path, 'name', m.name, 'at', m.created_at, 'by', m.created_by_name))
+                      from (select distinct on (program_id) * from vault_models order by program_id, created_at desc, id) m), '[]'),
+    'parts', coalesce((select jsonb_agg(jsonb_build_object('car', coalesce(program_id::text, ''), 'part', part, 'sub', subsystem_id, 'node', node_id)) from vault_parts), '[]'),
     'prefs', coalesce((select prefs from vault_prefs where user_id = auth.uid()), '{}'));
 end;
 $$;
@@ -279,6 +312,7 @@ begin
   if n.subsystem_id <> t.subsystem_id then
     with recursive down as (select id from vault_nodes where id = p_id union all select v.id from vault_nodes v join down on v.parent_id = down.id)
     update vault_nodes set subsystem_id = t.subsystem_id where id in (select id from down);
+    update vault_parts p set subsystem_id = n2.subsystem_id from vault_nodes n2 where n2.id = p.node_id and p.subsystem_id <> n2.subsystem_id;
   end if;
 end;
 $$;
@@ -321,6 +355,57 @@ begin
 end;
 $$;
 
+/** Record a model already uploaded to storage. Admins: it's the whole car, for everyone. Earlier ones are kept. */
+create or replace function public.vault_set_model(p_program uuid, p_path text, p_name text, p_size int)
+returns void language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  if not coalesce(is_member() and has_permission('site.admin'), false) then raise exception 'Only an Admin can change the 3D model.'; end if;
+  if p_path !~ '^[0-9a-f-]{36}\.glb$' then raise exception 'That isn''t a model file.'; end if;
+  insert into vault_models (program_id, path, name, size, created_by, created_by_name) values (p_program, p_path, left(coalesce(p_name, ''), 160), greatest(coalesce(p_size, 0), 0), auth.uid(), vaultx_who());
+end;
+$$;
+
+/** What a part of the model opens: a project or folder (p_node), a subsystem (p_sub), or nothing (both empty). The person must be able to change the new place and the one it opened before. */
+create or replace function public.vault_link_part(p_program uuid, p_part text, p_node uuid, p_sub uuid)
+returns void language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare was vault_parts; n vault_nodes; v_sub uuid := p_sub; v_part text := btrim(coalesce(p_part, ''));
+begin
+  if not is_member() then raise exception 'Only for people on the team.'; end if;
+  if v_part = '' or length(v_part) > 300 then raise exception 'Pick a part of the model.'; end if;
+  select * into was from vault_parts where program_id is not distinct from p_program and part = v_part for update;
+  if was.id is not null then perform vaultx_need(was.subsystem_id); end if;
+  if p_node is not null then
+    n := vaultx_get(p_node);
+    if n.kind = 'file' or not vaultx_live(p_node) then raise exception 'Pick a project or a folder.'; end if;
+  end if;
+  if p_node is null and p_sub is null then delete from vault_parts where id = was.id; return; end if;
+  v_sub := coalesce(n.subsystem_id, p_sub);
+  perform vaultx_need(v_sub);
+  if was.id is not null then
+    update vault_parts set node_id = p_node, subsystem_id = v_sub, updated_by_name = vaultx_who(), updated_at = now() where id = was.id;
+  else
+    insert into vault_parts (program_id, part, subsystem_id, node_id, updated_by_name) values (p_program, v_part, v_sub, p_node, vaultx_who())
+      on conflict do nothing;
+    if not found then raise exception 'Someone else linked this a moment ago. Look again.' using errcode = 'OS409'; end if;
+  end if;
+end;
+$$;
+
+-- The model files: private, read by the team, added by Admins, never changed or deleted from the site.
+do $storage$
+begin
+  if to_regclass('storage.buckets') is null then return; end if;
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('vault-models', 'vault-models', false, 20971520, array['model/gltf-binary']) on conflict (id) do nothing;
+  execute 'drop policy if exists "vault models: read" on storage.objects';
+  execute 'drop policy if exists "vault models: add" on storage.objects';
+  execute $p$ create policy "vault models: read" on storage.objects for select to authenticated using (bucket_id = 'vault-models' and (select public.is_member())) $p$;
+  execute $p$ create policy "vault models: add" on storage.objects for insert to authenticated with check (bucket_id = 'vault-models' and (select public.is_member()) and (select public.has_permission('site.admin')) and name ~ '^[0-9a-f-]{36}\.glb$') $p$;
+end
+$storage$;
+
 create or replace function public.vault_save_view(p_prefs jsonb)
 returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
@@ -335,9 +420,9 @@ revoke execute on function public.vaultx_can_edit(uuid), public.vaultx_need(uuid
   public.vaultx_free(uuid, uuid, uuid, text, uuid), public.vaultx_who(), public.vaultx_phases(jsonb), public.vaultx_copy_folders(uuid, uuid, uuid), public.vaultx_file(jsonb) from public, anon, authenticated;
 revoke execute on function public.vault_home(), public.vault_add_folders(uuid, text[]), public.vault_add_project(uuid, uuid, text, text[], jsonb, uuid), public.vault_add_file(uuid, text, jsonb),
   public.vault_change(uuid, int, text, jsonb), public.vault_set_phases(uuid, int, jsonb, text), public.vault_move(uuid, uuid), public.vault_shift(uuid, boolean), public.vault_remove(uuid),
-  public.vault_put_back(uuid), public.vault_save_view(jsonb) from public, anon;
+  public.vault_put_back(uuid), public.vault_save_view(jsonb), public.vault_set_model(uuid, text, text, int), public.vault_link_part(uuid, text, uuid, uuid) from public, anon;
 grant execute on function public.vault_home(), public.vault_add_folders(uuid, text[]), public.vault_add_project(uuid, uuid, text, text[], jsonb, uuid), public.vault_add_file(uuid, text, jsonb),
   public.vault_change(uuid, int, text, jsonb), public.vault_set_phases(uuid, int, jsonb, text), public.vault_move(uuid, uuid), public.vault_shift(uuid, boolean), public.vault_remove(uuid),
-  public.vault_put_back(uuid), public.vault_save_view(jsonb) to authenticated;
+  public.vault_put_back(uuid), public.vault_save_view(jsonb), public.vault_set_model(uuid, text, text, int), public.vault_link_part(uuid, text, uuid, uuid) to authenticated;
 
-select public.migration_done(128, '128_plm_vault.sql');
+select public.migration_done(129, '129_plm_vault.sql');

@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { buildTree, sorted, grouped, search, fileType, openLabel, nameFromLink, linesOf, readView, VIEW } from '../orders/js/vault/core.js';
+import { findAreas } from '../orders/js/vault/areas.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -58,5 +59,16 @@ test('a damaged saved view falls back to the usual one', () => {
   assert.deepEqual(readView(null), { ...VIEW, cols: [...VIEW.cols], pins: [], widths: {} });
   const v = readView({ as: 'x', size: 99, sort: 'nope', cols: ['rev', 'evil'], sideWidth: 5, pins: 'x' });
   assert.deepEqual([v.as, v.size, v.sort, v.cols, v.sideWidth, v.pins], ['details', 4, 'order', ['rev'], 160, []]);
+});
+test('a click picks the whole assembly: what the file says, else the assembly around the part, else the part', () => {
+  const root = { name: 'Car' }, mk = (name, parent, area) => ({ name, parent, userData: area ? { area } : {} });
+  const front = mk('Front box', root), wires = mk('Wiring', root);
+  const lid = mk('Lid', front, ['Powertrain', 'Battery', 'Front box']), vcu = mk('VCU', front), hv = mk('HV', wires), horn = mk('Horn', root);
+  const { list, of } = findAreas([lid, vcu, hv, horn], root);
+  assert.equal(of(vcu), of(lid));
+  assert.equal(of(vcu).key, 'Powertrain / Battery / Front box');
+  assert.equal(of(hv).name, 'Wiring');
+  assert.equal(of(horn).name, 'Horn');
+  assert.equal(list.length, 3);
 });
 console.log(`\n${passed} passed`);

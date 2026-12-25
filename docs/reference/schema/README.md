@@ -5,7 +5,7 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [PLM Vault](vault.md) | 2 | 21 |
+| [PLM Vault](vault.md) | 4 | 23 |
 | [Workbench](workbench.md) | 37 | 138 |
 | [Events](events.md) | 21 | 95 |
 | [Solar Evals](evals.md) | 14 | 79 |
@@ -14,7 +14,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [Sponsors](sponsors.md) | 4 | 32 |
 | [Finances](finances.md) | 8 | 43 |
 | [People, roles and settings](people.md) | 14 | 97 |
-| [Orders](orders.md) | 18 | 101 |
+| [Orders](orders.md) | 18 | 104 |
 | [Shared by every app](shared.md) | 12 | 73 |
 
 **How to read a page**

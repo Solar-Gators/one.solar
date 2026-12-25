@@ -1,5 +1,5 @@
 /**
- * PLM Vault (migration 128): it starts empty; leads and above set up projects, folders and file links; everyone on the team
+ * PLM Vault (migration 129): it starts empty; leads and above set up projects, folders and file links; everyone on the team
  * reads. Runs against PGlite with every migration loaded.
  *
  *   node tests/vault.test.mjs
@@ -169,6 +169,30 @@ await test('a person\'s view is their own', async () => {
   assert.equal((await by(mem, 'vault_home')).prefs.as, 'icons');
   assert.deepEqual((await by(lead, 'vault_home')).prefs, {});
   assert.equal((await as(lead, () => db.query(`select * from vault_prefs`))).rows.length, 0);
+});
+await test('the 3D model: only an Admin sets it, and the newest one shows', async () => {
+  const path = (c) => `00000000-0000-4000-8000-00000000000${c}.glb`;
+  for (const u of [lead, ce, mem]) await assert.rejects(by(u, 'vault_set_model', null, path(1), 'car.glb', 5), /Only an Admin/);
+  await assert.rejects(by(admin, 'vault_set_model', null, '../x.glb', 'car.glb', 5), /model file/);
+  await by(admin, 'vault_set_model', null, path(1), 'old.glb', 5);
+  await by(admin, 'vault_set_model', null, path(2), 'new.glb', 5);
+  assert.deepEqual((await by(mem, 'vault_home')).models.map((m) => m.name), ['new.glb']);
+});
+await test('a part opens a place only when a person who can change that place says so', async () => {
+  const seat1 = (await one(`select id from vault_nodes where name = 'Seat 1'`)).id;
+  await refused(by(mem, 'vault_link_part', null, 'Battery', p, null));
+  await refused(by(lead, 'vault_link_part', null, 'Seat', seat1, null));
+  await refused(by(lead, 'vault_link_part', null, 'Seat', null, seat));
+  await by(lead, 'vault_link_part', null, 'Battery', p, null);
+  await assert.rejects(by(lead, 'vault_link_part', null, 'Battery', file, null), /project or a folder/);
+  await refused(by(other, 'vault_link_part', null, 'Battery', seat1, null));   // not theirs to take over
+  await refused(by(other, 'vault_link_part', null, 'Battery', null, null));
+  const of = async () => (await by(mem, 'vault_home')).parts;
+  assert.deepEqual((await of()).map((x) => [x.part, x.node, x.sub]), [['Battery', p, pack]]);
+  await by(lead, 'vault_link_part', null, 'Battery', null, pack);
+  assert.deepEqual((await of()).map((x) => [x.node, x.sub]), [[null, pack]]);
+  await by(lead, 'vault_link_part', null, 'Battery', null, null);
+  assert.deepEqual(await of(), []);
 });
 await test('a lead who steps down can\'t change it any more', async () => {
   await db.query(`delete from profile_roles where user_id = $1`, [lead]);

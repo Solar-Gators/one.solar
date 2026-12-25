@@ -1,7 +1,7 @@
 # PLM Vault
 
 Where each subsystem's design files are: CAD in SolidWorks PDM, boards in Altium 365, parts lists and documents in Teams.
-It works like a folder window. Address: **`/vault/`**. Needs [`128_plm_vault.sql`](../supabase/migrations/128_plm_vault.sql).
+It works like a folder window. Address: **`/vault/`**. Needs [`129_plm_vault.sql`](../supabase/migrations/129_plm_vault.sql).
 
 The files stay where they are. The Vault keeps a name, a link or a PDM path, and optionally a number, a revision and a
 state (Working, In review, Released), all typed by a person. It starts empty.
@@ -28,4 +28,14 @@ Subsystems come from Admin → Divisions & people; cars come from Workbench.
 **My view** changes only what you see: details, list or icons, size, columns, sorting, grouping, and the side lists. Drag the
 edges of columns and of the folder list. Pinned folders stay at the top left. It's saved with your account.
 
-The **Model** button is for the 3D model of the car, which isn't there yet.
+## The 3D model
+
+An Admin adds a `.glb` file (20 MB at most) with **⋯ → Add the 3D model**, one per car. It's kept privately, for people on the
+team. The Vault then opens on it; **Model** and **Files** switch, and each person's choice is remembered.
+
+Click an assembly, or its name in the list, to see its parts and **Open** its folder (or double-click it). A dot in the list
+means it has one. Leads choose which project, folder or subsystem it opens. The list at the bottom left opens the car up, one
+motion at a time, if the file has motions. **Hide it** takes an assembly out of the way.
+
+What is clicked as one assembly comes from the file: a part's `area` (division, subsystem, project) if it has one, otherwise
+the assembly around it. Links go by name, so a newer model keeps them as long as those names stay the same.

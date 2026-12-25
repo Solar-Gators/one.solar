@@ -1574,6 +1574,11 @@
   "returns": "void",
   "anon": false
  },
+ "save_season_step_seen": {
+  "args": "p_season text, p_step integer, p_choices jsonb, p_done boolean, p_seen jsonb",
+  "returns": "void",
+  "anon": false
+ },
  "save_sponsor_card": {
   "args": "p_id uuid, p_fields jsonb",
   "returns": "uuid",
@@ -1929,6 +1934,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "vault_link_part": {
+  "args": "p_program uuid, p_part text, p_node uuid, p_sub uuid",
+  "returns": "void",
+  "anon": false
+ },
  "vault_move": {
   "args": "p_id uuid, p_to uuid",
   "returns": "void",
@@ -1946,6 +1956,11 @@
  },
  "vault_save_view": {
   "args": "p_prefs jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "vault_set_model": {
+  "args": "p_program uuid, p_path text, p_name text, p_size integer",
   "returns": "void",
   "anon": false
  },

@@ -328,9 +328,15 @@ Starting a season also:
 
 **Who may change people** is the same as on Admin → Users. Changes the person starting may not make (Treasurer and Chief Engineer are handed over by an Admin, or by whoever has them now) are listed on step 5 for someone who may, with **Finish these now**. A pick also waits when whoever made it couldn't give that role, or when it was saved before 115 and nobody knows who made it: an Admin checks step 3 and saves it again. **Undo** is refused when it would change roles you couldn't change yourself (an Admin can undo it), or when it would leave the team with no Admin (make one more person an Admin first).
 
+**Two people on the same step (128):** saving keeps what someone else saved meanwhile. Only when both changed the same line is the second one refused, with a message saying who it is now. If someone handed over their own role, an Admin can put it back on step 3 by picking them again; the holder can still choose once more from their Inbox.
+
+**Someone who is leaving too:** steps 1, 3 and 5 say when the person picked for someone's work or role is leaving as well. Work picked for them is left without an owner when the season starts, and step 5 lists it.
+
+**An Admin who hands over Admin in the same start:** everything else is done first, so it all happens in one go. Nobody can take themselves off the team: an Admin who is leaving too is finished by the new one.
+
 **Who may answer for someone (115):** people who start seasons can fill in an answer for someone who hasn't answered. What a person answered themselves, only they or an Admin can change, and only an Admin can answer for an Admin. Step 5 names everyone who leaves, and who filled it in.
 
-**Undo:** step 5 has **Undo** until the first new request is submitted, or a purchase or funding source is added to the new season. It puts back numbers, budgets, moved, cancelled and deleted requests, dates, archived items, owners and roles. Anything someone changed since stays as they left it, and drafts begun since get an old-season number.
+**Undo:** step 5 has **Undo** until the first new request is submitted, or a purchase or funding source is added to the new season. It puts back numbers, budgets, moved, cancelled and deleted requests, dates, archived items, owners and roles. Anything someone changed since stays as they left it: a subsystem that somebody else leads by now stays theirs, if they're still a lead after the Undo. If the Undo takes the lead role from them, whoever led it when the season started gets it back (if they're still on the team, and you may give that role). Step 5 says all of this before you press Undo, also which subsystems nobody will lead, and keeps naming those afterwards until somebody leads them. Drafts begun since get an old-season number.
 
 **Drafts from last season:** a draft, or a request sent back for changes, joins the new season when it's submitted: it gets a new number, counts against the new budget, and its History says what it was. Links with the old number still open it.
 

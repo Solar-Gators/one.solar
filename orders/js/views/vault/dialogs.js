@@ -139,6 +139,12 @@ export function moveForm(node, places) {
     read: (f) => vaultApi.move(node.id, f.elements.to.value).then(() => f.elements.to.value) });
 }
 
+/** What a part of the model opens. places: [{ id, label }]; an id is "n:<folder>" or "s:<subsystem>". */
+export function linkForm(area, places, now) {
+  return pickDialog({ title: `What does ${area.name} open?`, ok: 'Save', body: `<div class="field"><label for="v-to">Folder</label><select id="v-to" name="to"><option value="">Nothing yet</option>${places.map((p) => `<option value="${p.id}"${p.id === now ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select><div class="hint">For everyone on the team.</div></div>`,
+    read: (f) => ({ to: f.elements.to.value }) });
+}
+
 /** Resolves true when something was put back. mayEdit(subsystemId) */
 export async function removedList(mayEdit, nameOf) {
   const rows = (await vaultApi.removed()).filter((n) => mayEdit(n.subsystem_id));
