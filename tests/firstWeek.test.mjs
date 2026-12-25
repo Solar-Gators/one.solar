@@ -1,5 +1,5 @@
 /**
- * Migration 115: a new member's first week. Who leads a subsystem, what the "You're in" card gets, events that show as
+ * Migration 116: a new member's first week. Who leads a subsystem, what the "You're in" card gets, events that show as
  * soon as someone is accepted or picks a subsystem, and the lead's "Pedro joined Battery".
  *
  *   node tests/firstWeek.test.mjs
@@ -85,7 +85,7 @@ await test('who may accept or move people is as before, and the older versions c
   const guest = await person('f-guest@ufl.edu', 'Gus Guest', null);
   await assert.rejects(by(guest, 'accept_member', guest));
   await assert.rejects(by(pedro, 'accept_member_044', guest), /permission denied/);
-  await assert.rejects(by(pedro, 'set_person_org_098', pedro, '[]'), /permission denied/);
+  await assert.rejects(by(pedro, 'set_person_org_115', pedro, '[]'), /permission denied/);
   await assert.rejects(pick(pedro, lead, radio), /only change subsystems in your own divisions/);
 });
 
@@ -129,6 +129,62 @@ await test('saving the same places again tells nobody, and each lead hears about
   await pick(admin, zoe, pack, radio);
   assert.deepEqual((await joined(lead)).filter((r) => r.unread).map((r) => r.title), ['Zoe New joined Pack']);
   assert.deepEqual((await joined(other)).map((r) => r.title), ['Zoe New joined Radio']);
+});
+
+await test('someone listed in a subsystem they don\'t lead isn\'t shown as its lead, or told', async () => {
+  await pick(admin, other, radio, pack);   // Omar leads Radio, and is only in Pack
+  assert.deepEqual(await by(pedro, 'subsystem_leads', pack), [lead]);
+  assert.deepEqual((await by(pedro, 'my_first_week')).places[0].leads, ['Nadia Lead']);
+  const ned = await person('f-ned@ufl.edu', 'Ned New');
+  await pick(ned, ned, pack);
+  assert.ok((await joined(lead)).some((r) => r.title === 'Ned New joined Pack'));
+  assert.ok(!(await joined(other)).some((r) => /Ned New/.test(r.title)));
+});
+
+await test('picking a subsystem never makes a new member its lead', async () => {
+  const nia = await person('f-nia@ufl.edu', 'Nia New');
+  await pick(nia, nia, pack);
+  assert.equal((await one(`select leads from person_org where user_id = $1`, [nia])).leads, false);
+  await assert.rejects(by(nia, 'set_person_org', nia, JSON.stringify([{ subsystem_id: pack, leads: true }])), /role first/);
+  assert.deepEqual(await by(nia, 'subsystem_leads', pack), [lead]);
+});
+
+/** Try something and take it back. */
+const trial = async (fn) => {
+  await db.exec('begin');
+  try { await fn(); } finally { await db.exec('rollback'); }
+};
+const lines = async () => (await one(`select count(*)::int c from os_notices where kind = 'joined'`)).c;
+
+await test('a hand-over and a new season put people in places without "joined" lines', async () => {
+  const before = await lines();
+  const ria = await person('f-ria@ufl.edu', 'Ria Next');
+  const sid = await person('f-sid@ufl.edu', 'Sid Next');
+  await trial(async () => {
+    await by(lead, 'hand_over_role_now', leadRole, pack, ria);
+    assert.equal((await one(`select leads from person_org where user_id = $1 and subsystem_id = $2`, [ria, pack])).leads, true);
+    assert.equal(await lines(), before);
+  });
+  await trial(async () => {
+    const next = (await one(`select current_season() s`)).s.split('-').map((y) => Number(y) + 1).join('-');
+    await by(admin, 'save_season_step', next, 3, JSON.stringify([{ role: leadRole, sub: radio, from: other, to: sid }]), true);
+    const { failed } = await by(admin, 'start_planned_season', next);
+    assert.deepEqual(failed, []);
+    assert.equal((await one(`select leads from person_org where user_id = $1 and subsystem_id = $2`, [sid, radio])).leads, true);
+    assert.equal(await lines(), before);
+  });
+});
+
+await test('if the invitation lists can\'t be updated, the acceptance and the pick still stand', async () => {
+  const gia = await person('f-gia@ufl.edu', 'Gia Guest', null);
+  await trial(async () => {
+    await db.exec(`create or replace function public.ev_sync() returns int language plpgsql as $$ begin raise exception 'broken on purpose'; end $$`);
+    await by(chief, 'accept_member', gia);
+    await pick(gia, gia, pack);
+    assert.equal((await one(`select is_member($1) r`, [gia])).r, true);
+    assert.equal((await one(`select count(*)::int c from person_org where user_id = $1 and subsystem_id = $2`, [gia, pack])).c, 1);
+    assert.ok((await joined(lead)).some((r) => r.title === 'Gia Guest joined Pack'));
+  });
 });
 
 await test('a lead with no place isn\'t asked: someone else has to add them (098)', async () => {

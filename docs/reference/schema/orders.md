@@ -79,7 +79,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((status <> 'Draft'::text) OR (cr
 Triggers: link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
 
 ### season_answers
-season text pk, user_id uuid pk → profiles, answer text!, answered_at timestamptz!, by_name text!
+season text pk, user_id uuid pk → profiles, answer text!, answered_at timestamptz!, by_name text!, by_user uuid → profiles
 
 Read: `((user_id = auth.uid()) OR (is_member() AND has_permission('seasons.manage'::text)))`
 
@@ -106,7 +106,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 ## Functions the website calls (43)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
-- `answer_season(answer text, user uuid)` → void · 107:304 · needs `seasons.manage`
+- `answer_season(answer text, user uuid)` → void · 115:428 · needs `seasons.manage`
 - `attachment_access(kind text, owner uuid, edit bool)` → bool · 099:39 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · Files: only for people on the team (this also covers the storage bucket's policies).
 - `attachment_counts(kind text)` → jsonb · 018:367
 - `attachment_kind(a attachments)` → text · 080:29 · signed-out too
@@ -133,23 +133,23 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `review_request(id uuid, decision text, comment text)` → void · 013:526 · needs `workflow.edit` / `request.review` · review_request: same as 010, except going over a blocking budget needs a note instead of being refused.
 - `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 106:220 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 045:131
-- `save_season_step(season text, step int, choices jsonb, done bool)` → void · 108:210 · needs `seasons.manage`
+- `save_season_step(season text, step int, choices jsonb, done bool)` → void · 115:307 · needs `seasons.manage`
 - `season_inbox()` → jsonb · 107:659 · needs `seasons.manage` / `request.order`
-- `season_plan()` → jsonb · 108:192 · needs `seasons.manage`
+- `season_plan()` → jsonb · 115:367 · needs `seasons.manage`
 - `season_questions()` → jsonb · 107:630
-- `season_undo_problem()` → text · 107:424 · needs `seasons.manage`
-- `season_welcome()` → jsonb · 107:702
+- `season_undo_problem()` → text · 115:820
+- `season_welcome()` → jsonb · 115:106
 - `set_items_arrived(request uuid, items uuid[], arrived bool, date date, note text)` → int · 033:43 · needs `request.order` · Ticking items: same as 025, and a ticked item is its own arrival.
 - `set_request_owner(id uuid, user_id uuid)` → void · 012:92 · needs `request.review` / `request.order` / `settings.edit` · A request's page (leads): choose whose account a request belongs to, or none. Fixes a wrong or missing automa…
 - `set_request_watch(request uuid, user uuid, on bool)` → void · 099:113 · needs `request.review` / `request.order`
 - `start_new_season(season text)` → text · 106:39 · needs `seasons.manage` · Start a new season, e.g. '2027-2028'. Returns the new ID prefix (e.g. 'SG27').
 - `start_planned_season(season text)` → jsonb · 107:354
-- `undo_new_season()` → text · 109:166 · needs `seasons.manage`
+- `undo_new_season()` → text · 115:828 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 033:121 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 096:177 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (40)
+## Helpers, only used inside the database (45)
 
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, OUT o_data jsonb, OUT o_errors text[])` → record · 002:137 · Validates and cleans the answers to custom (non built-in) fields.
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
@@ -179,14 +179,19 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `request_visible(id uuid)` → bool · 099:17 · needs `request.review` / `request.order`
 - `rule_matches(when jsonb, request jsonb, total numeric)` → bool · 010:75 · Does a rule's "when" match this request? Empty conditions match everything.
 - `save_season_step_107(season text, step int, choices jsonb, done bool)` → void · 107:275 · needs `seasons.manage` / `request.order`
+- `season_answer_problem(by uuid, user uuid, season text)` → text · 115:406
 - `season_apply_work(change bigint, project uuid, choice text)` → void · 107:84
 - `season_due()` → bool · 107:64
-- `season_hand_over(season text, role text, sub uuid, to uuid)` → void · 108:47
+- `season_hand_over(season text, role text, sub uuid, to uuid)` → void · 115:552
 - `season_leads(season text)` → jsonb · 108:35
+- `season_leaver_problem(answer season_answers)` → text · 115:418
 - `season_note(change bigint, key text, rows jsonb)` → void · 107:74
+- `season_picker_problem(pick jsonb)` → text · 115:289
 - `season_plan_107()` → jsonb · 107:234 · needs `seasons.manage` / `users.manage`
 - `season_planned()` → text · 107:53
 - `season_put_back_request(id bigint)` → void · 107:449
+- `season_undo_after()` → jsonb · 115:766
+- `season_undo_problem_107()` → text · 107:424 · needs `seasons.manage`
 - `step_label(key text)` → text · 049:29
 - `undo_new_season_107()` → text · 107:463 · needs `seasons.manage`
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…

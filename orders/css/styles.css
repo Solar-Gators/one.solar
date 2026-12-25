@@ -1674,6 +1674,9 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .org-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--border, #d0d7e2); border-radius: 999px; background: var(--surface-2, #f4f6fa); font-size: 13.5px; }
 .org-chip.is-main { border-color: var(--accent, #f26b1d); }
 .org-x { border: 0; background: none; cursor: pointer; color: inherit; opacity: .6; font-size: 15px; line-height: 1; padding: 2px 6px; border-radius: 999px; }
+.org-lead { font-size: 12px; font-weight: 600; padding: 2px 7px; }
+.org-x.org-lead { border: 1px dashed currentColor; }
+.org-lead[aria-pressed="true"] { border-style: solid; opacity: 1; background: var(--accent-soft, rgba(242, 107, 29, .16)); }
 .org-x:hover, .org-x:focus-visible { opacity: 1; background: rgba(0,0,0,.06); }
 .org-add { max-width: 220px; font-size: 13.5px; padding: 3px 6px; }
 .org-err:empty { display: none; }
@@ -2125,6 +2128,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .ns-more { margin: 4px 0 10px; }
 .ns-more summary { cursor: pointer; padding: 6px 0; color: var(--blue); }
 .ns-pick { width: 100%; min-height: var(--h-control); padding: 4px 10px; font: inherit; text-align: left; color: var(--text); background: var(--control-bg); border: 1px solid var(--control-border); border-radius: var(--r); cursor: pointer; }
+.ns-pick:disabled { cursor: not-allowed; color: var(--muted); background: var(--surface-2); }
 .ns-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; padding: 6px 0 12px; }
 .ns-ticks[hidden] { display: none; }
 .ns .alert ul { margin: 0; padding-left: 18px; }

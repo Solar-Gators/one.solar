@@ -33,13 +33,13 @@ async function loadOrg() {
   const [divs, subs, links] = await Promise.all([
     tryRead(supabase.from('org_divisions').select('id, name, sort').order('sort').order('name')),
     tryRead(supabase.from('org_subsystems').select('id, division_id, name, sort').order('sort').order('name')),
-    tryRead(supabase.from('person_org').select('user_id, division_id, subsystem_id, main')),
+    tryRead(supabase.from('person_org').select('*')),
   ]);
   const div = new Map((divs || []).map((d) => [d.id, d]));
   const sub = new Map((subs || []).map((s) => [s.id, s]));
   const byPerson = new Map();
   for (const l of links || []) {
-    const name = [div.get(l.division_id)?.name, sub.get(l.subsystem_id)?.name].filter(Boolean).join(' · ');
+    const name = [div.get(l.division_id)?.name, sub.get(l.subsystem_id)?.name].filter(Boolean).join(' · ') + (l.leads ? ' (lead)' : '');
     if (!name) continue;
     const list = byPerson.get(l.user_id) || [];
     list.push({ name, main: l.main, division: div.get(l.division_id)?.name || '', subsystem: sub.get(l.subsystem_id)?.name || '', subSort: sub.get(l.subsystem_id)?.sort ?? 999, divSort: div.get(l.division_id)?.sort ?? 999 });

@@ -288,7 +288,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_has(user uuid, permission text)` → bool · 096:35
 - `pmx_kind_into(project uuid, k pm_kinds)` → void · 063:87
 - `pmx_lead_caps()` → text[] · 098:24
-- `pmx_leads_space(project uuid, user uuid)` → bool · 098:42
+- `pmx_leads_space(project uuid, user uuid)` → bool · 115:75
 - `pmx_log(project uuid, item uuid, kind text, summary text, data jsonb)` → bigint · 051:724
 - `pmx_main_workflow(project uuid)` → uuid · 063:77
 - `pmx_make_config(statuses jsonb, types jsonb, fields jsonb, gate text, free bool)` → jsonb · 070:10 · new projects: the Project Manager role includes "workflows"

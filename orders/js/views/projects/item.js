@@ -207,7 +207,7 @@ export async function renderItem(el, { config, params, rerender }) {
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',
   ].filter(Boolean).join('');
 
-  // Only looking: say why, and how to change that (115)
+  // Only looking: say why, and how to change that (116)
   const team = b.subsystemById.get(project.subsystem_id);
   const leads = mayEdit || !team || !b.myOrg ? [] : (await pm.subsystemLeads(team.id).catch(() => [])).map((id) => personName(b, id));
   const readOnly = mayEdit || may('transition') || item.archived_at || project.archived_at ? '' : `<div class="alert alert-info pm-readonly"><strong>You can look at this, but not change it.</strong> ${

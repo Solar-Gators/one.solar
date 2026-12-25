@@ -138,7 +138,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_default_settings()` → jsonb · 036:156
 - `eval_holders(roles text[])` → uuid[] · 054:69
 - `eval_inputs_from(p jsonb)` → uuid[] · 036:630
-- `eval_is_subsystem_lead_of(lead uuid, member uuid, division text, subsystem text)` → bool · 084:21
+- `eval_is_subsystem_lead_of(lead uuid, member uuid, division text, subsystem text)` → bool · 115:92
 - `eval_latest_template(track text)` → uuid · 036:461
 - `eval_lbl(s jsonb, k text)` → text · 036:179
 - `eval_names(ids uuid[])` → text · 053:116

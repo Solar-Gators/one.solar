@@ -6,14 +6,14 @@ What the database looks like now, one page per app. Generated from every file in
 | Page | Tables | Functions |
 | --- | --- | --- |
 | [Workbench](workbench.md) | 37 | 130 |
-| [Events](events.md) | 21 | 93 |
+| [Events](events.md) | 21 | 94 |
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 16 | 61 |
 | [Alumni hub](alumni.md) | 8 | 34 |
 | [Sponsors](sponsors.md) | 4 | 32 |
 | [Finances](finances.md) | 8 | 34 |
-| [People, roles and settings](people.md) | 13 | 78 |
-| [Orders](orders.md) | 18 | 88 |
+| [People, roles and settings](people.md) | 13 | 83 |
+| [Orders](orders.md) | 18 | 93 |
 | [Shared by every app](shared.md) | 12 | 68 |
 
 **How to read a page**

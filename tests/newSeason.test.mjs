@@ -56,7 +56,7 @@ const SECOND = FIRST.split('-').map((y) => Number(y) + 1).join('-');
 
 const div = (await one(`insert into org_divisions (name) values ('Electrical NS') returning id`)).id;
 const battery = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Battery NS') returning id`, [div])).id;
-await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [nadia, div, battery]);
+await db.query(`insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, true)`, [nadia, div, battery]);
 let space = (await one(`select id from pm_projects where subsystem_id = $1`, [battery]))?.id;
 if (!space) { await by(admin, 'pm_save_project', null, { name: 'Battery NS', key: 'BNS', subsystem_id: battery, division_id: div }); space = (await one(`select id from pm_projects where key = 'BNS'`)).id; }
 await db.query(`update pm_projects set lead_id = $1 where id = $2`, [nadia, space]);
@@ -85,7 +85,7 @@ const snapshot = async () => JSON.stringify({
   lines: await all(`select request_id, item_name, quantity, unit_price from request_items order by request_id, position`),
   watchers: await all(`select request_id, user_id from request_watchers order by 1, 2`),
   roles: await all(`select user_id, role from profile_roles order by 1, 2`),
-  places: await all(`select user_id, subsystem_id, main from person_org order by 1, 2`),
+  places: await all(`select user_id, subsystem_id, main, leads from person_org order by 1, 2`),
   spaces: await all(`select id, lead_id from pm_projects order by id`),
   items: await all(`select id, owner_id, start_date::text, due_date::text, archived_at is null as open from pm_items order by id`),
 });
@@ -144,15 +144,13 @@ await test('someone who starts seasons but can\'t manage people changes nobody\'
   await db.query(`insert into role_permissions (role, permission) values ('season_only', 'seasons.manage')`);
   const sam = await person('Sam Season', ['member', 'season_only']);
   await db.exec('begin');
-  await by(sam, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: zara }]), true);
+  await by(admin, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: zara }]), true);
   const res = await by(sam, 'start_planned_season', SECOND);
   assert.match(res.failed.join('\n'), /Zara Newlead as Subsystem Lead: needs someone who can manage people/);
   assert.match(res.failed.join('\n'), /Theo Treasurer \(graduating\)/);
   await db.exec('rollback');
-  await db.exec('begin');
-  await by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: ce }]), true);
-  assert.match((await by(ce, 'start_planned_season', SECOND)).failed.join('\n'), /can't change your own roles/);
-  await db.exec('rollback');
+  await assert.rejects(by(sam, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: zara }]), true), /needs someone who can manage people/);   // 115: already when it's picked
+  await assert.rejects(by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: ce }]), true), /can't change your own roles/);
   assert.deepEqual((await all(`select user_id from profile_roles where role = $1`, [LEAD])).map((r) => r.user_id), [nadia]);
   await db.query(`delete from profile_roles where user_id = $1`, [sam]);
 });
@@ -166,8 +164,8 @@ await test('108: whoever has a role hands it over themselves; then a Chief Engin
   await assert.rejects(as(theo, () => db.query(`insert into season_handovers (season, role, from_user, to_user) values ('x', 'treasurer', $1, $2)`, [theo, kira])), /permission denied/);
   await assert.rejects(by(theo, 'season_hand_over', SECOND, 'treasurer', null, kira), /permission denied/);
   await db.exec('begin');
-  // a Chief Engineer's own pick isn't the Treasurer's permission
-  await by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', from: theo, to: mel }]), true);
+  // whoever has the role decides, also after someone else picked
+  await by(admin, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', from: theo, to: mel }]), true);
   await by(theo, 'hand_over_role', 'treasurer', null, kira);
   await by(nadia, 'hand_over_role', LEAD, battery, zara);
   assert.deepEqual((await by(theo, 'my_positions')).positions.map((p) => [p.label, p.to]), [['Treasurer', kira]]);
@@ -180,7 +178,8 @@ await test('108: whoever has a role hands it over themselves; then a Chief Engin
   assert.deepEqual(await roles(kira), ['member', 'treasurer']);
   assert.ok(!(await roles(theo)).includes('treasurer'));   // handed over, not copied
   assert.ok((await roles(zara)).includes(LEAD));
-  await by(ce, 'undo_new_season');
+  assert.match(await by(ce, 'season_undo_problem'), /roles you can't change yourself \(Kira Next, Theo Treasurer\)/);   // 115
+  await by(admin, 'undo_new_season');
   assert.equal(await snapshot(), was);
   await db.exec('rollback');
 });
@@ -188,7 +187,7 @@ await test('108: whoever has a role hands it over themselves; then a Chief Engin
 await test('108: a hand-over counts only while they still have the role, and only for the person they picked', async () => {
   await db.exec('begin');
   await by(theo, 'hand_over_role', 'treasurer', null, kira);
-  await by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', from: theo, to: mel }]), true);
+  await by(admin, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', from: theo, to: mel }]), true);
   assert.match((await by(ce, 'start_planned_season', SECOND)).failed.join('\n'), /Mel Member as Treasurer: Only an Admin/);
   await db.exec('rollback');
   await db.exec('begin');
@@ -236,7 +235,7 @@ await test('109: any time of the year, whoever has a role gives it away at once 
 await test('109: a lead of two subsystems hands over one and keeps the other, now and when the season starts; Undo puts it back', async () => {
   await db.exec('begin');
   const other = (await one(`insert into org_subsystems (division_id, name) select division_id, 'Second one' from org_subsystems where id = $1 returning id`, [battery])).id;
-  await db.query(`insert into person_org (user_id, division_id, subsystem_id) select $1, division_id, id from org_subsystems where id = $2`, [nadia, other]);
+  await db.query(`insert into person_org (user_id, division_id, subsystem_id, leads) select $1, division_id, id, true from org_subsystems where id = $2`, [nadia, other]);
   await db.query('delete from season_answers where user_id = $1', [nadia]);   // not graduating in this one
   await db.exec('savepoint two');
   const subs = async (u) => (await all(`select subsystem_id s from person_org where user_id = $1`, [u])).map((r) => r.s);
@@ -306,7 +305,8 @@ const leads = [{ role: 'treasurer', from: theo, to: kira }, { role: LEAD, sub: b
 let before;
 await test('a Chief Engineer starts it: orders and work are carried out; what only an Admin may do is listed, not done', async () => {
   await by(ce, 'save_season_step', SECOND, 1, { [theo]: kira, [nadia]: zara }, true);
-  await by(ce, 'save_season_step', SECOND, 3, JSON.stringify(leads), true);
+  await assert.rejects(by(ce, 'save_season_step', SECOND, 3, JSON.stringify(leads), true), /can't pick Kira Next as Treasurer: Only an Admin/);   // 115
+  await by(admin, 'save_season_step', SECOND, 3, JSON.stringify(leads), true);
   before = await snapshot();
   const res = await by(ce, 'start_planned_season', SECOND);
   assert.match(res.prefix, /^SG\d\d$/);
@@ -365,8 +365,10 @@ await test('a cleared-out draft is in Recently deleted for whoever made it, not 
 });
 
 await test('Undo puts every one of those back exactly', async () => {
-  assert.equal(await by(ce, 'season_undo_problem'), '');
-  assert.equal(await by(ce, 'undo_new_season'), FIRST);
+  assert.match(await by(ce, 'season_undo_problem'), /Ask an Admin to undo it/);   // 115: it takes the Treasurer role back
+  await assert.rejects(by(ce, 'undo_new_season'), /roles you can't change yourself/);
+  assert.equal(await by(admin, 'season_undo_problem'), '');
+  assert.equal(await by(admin, 'undo_new_season'), FIRST);
   assert.equal(await snapshot(), before);
   assert.equal((await plan(ce)).done['6'], undefined);   // the money is asked about again next time
   assert.equal((await plan(ce)).choices.orders.approved, 'move');   // the plan is kept, to start again
