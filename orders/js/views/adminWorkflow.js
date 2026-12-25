@@ -13,6 +13,7 @@ import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '.
 import { RULE_TYPES, EVENTS, PLACEHOLDERS, workflowSettings } from '../workflow.js';
 import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { ask } from '../../../shared/ask.js';
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -222,7 +223,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
       markDirty();
       draw();
     } else if (act === 'delete') {
-      if (!confirm(`Delete "${state.rules[i].name || `Rule ${i + 1}`}"?`)) return;
+      if (!(await ask({ title: `Delete "${state.rules[i].name || `Rule ${i + 1}`}"?`, ok: 'Delete rule', danger: true }))) return;
       state.rules.splice(i, 1);
       open = null;
       markDirty();

@@ -12,6 +12,7 @@ import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTo
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
+import { ask } from '../../../shared/ask.js';
 import { workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
 
 // Example placeholders for built-in item columns (custom fields use their help text).
@@ -845,8 +846,8 @@ export async function renderRequestForm(el, ctx) {
     if (!existing && !source) keep();   // what was typed in the last moment too
     return !safe || !!pendingFile;
   });
-  el.querySelector('[data-start-over]')?.addEventListener('click', () => {
-    if (!window.confirm('Clear what you typed and start over?')) return;
+  el.querySelector('[data-start-over]')?.addEventListener('click', async () => {
+    if (!(await ask({ title: 'Clear what you typed and start over?', ok: 'Clear and start over', danger: true }))) return;
     releaseGuard();
     clearTimeout(keepTimer);
     dropKept();

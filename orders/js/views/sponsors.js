@@ -19,6 +19,7 @@ import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu } from '../ui.js';
+import { ask } from '../../../shared/ask.js';
 import { readItemFile } from '../itemImport.js';
 import { readSponsorRows, toSponsorCard, guessCar } from '../sponsorImport.js';
 import { groupSponsors, sponsorKey, tagLookalikes } from '../sponsorGroups.js';
@@ -549,7 +550,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     if (btn.id === 'ask-go') {
       const car = askCar();
       const ids = [...picked].map((k) => groups.get(k)?.[0]?.id).filter(Boolean);
-      if (!confirm(`Add ${ids.length} past sponsor${ids.length === 1 ? '' : 's'} to the ${config.season} board${car ? ` for ${car}` : ''}, in "${stages[0].label}"?`)) return;
+      if (!(await ask({ title: `Add ${ids.length} past sponsor${ids.length === 1 ? '' : 's'} to the ${config.season} board${car ? ` for ${car}` : ''}, in "${stages[0].label}"?`, ok: `Add ${ids.length} sponsor${ids.length === 1 ? '' : 's'}` }))) return;
       btn.disabled = true;
       try {
         const n = await api.askSponsorsAgain(ids, config.season, car);
@@ -622,7 +623,7 @@ function openTags(box, { cards, rerender, onDone }) {
       box.querySelector('#tag-errors').innerHTML = errorBox(err);
     }
   };
-  box.onclick = (e) => {
+  box.onclick = async (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.id === 'tags-done') {
@@ -638,11 +639,14 @@ function openTags(box, { cards, rerender, onDone }) {
     if (!row) return;
     const from = row.dataset.tag;
     if (btn.hasAttribute('data-remove')) {
-      if (!confirm(`Remove the tag "${from}" from every card?`)) return;
+      if (!(await ask({ title: `Remove the tag "${from}" from every card?`, ok: 'Remove tag', danger: true }))) return;
       return run([[from, '']], `Removed "${from}" from {n}.`);
     }
     const to = row.querySelector('[data-new-name]').value.trim();
-    if (!to) return alert('Write the new name, or use × to remove the tag.');
+    if (!to) {
+      box.querySelector('#tag-errors').innerHTML = errorBox(new Error('Write the new name, or use × to remove the tag.'));
+      return row.querySelector('[data-new-name]').focus();
+    }
     if (to !== from) run([[from, to]], `Renamed "${from}" to "${to}" on {n}.`);
   };
   box.onkeydown = (e) => {
@@ -887,8 +891,8 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
       [state.stages[i], state.stages[to]] = [state.stages[to], state.stages[i]];
       draw();
     } else if (btn.hasAttribute('data-stage-del')) {
-      if (state.stages.length === 1) return alert('The board needs at least one stage.');
-      if (!confirm(`Delete the stage "${state.stages[i].label}"? Its cards move to the first stage.`)) return;
+      if (state.stages.length === 1) return void (box.querySelector('#set-errors').innerHTML = errorBox(new Error('The board needs at least one stage.')));
+      if (!(await ask({ title: `Delete the stage "${state.stages[i].label}"?`, text: 'Its cards move to the first stage.', ok: 'Delete stage', danger: true }))) return;
       state.stages.splice(i, 1);
       draw();
     } else if (btn.id === 'stage-add') {

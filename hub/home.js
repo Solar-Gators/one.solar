@@ -28,6 +28,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBr
 
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
+import { ask, askText } from '../shared/ask.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
@@ -332,7 +333,7 @@ async function decline(btn) {
   const w = waiting.find((x) => x.id === btn.dataset.decline);
   if (!w) return;
   const who = w.full_name || w.email;
-  const note = prompt(`Turn away ${who}? Their account is deleted. If they sign up again, Admin → Users flags it.\n\nWhy (optional; only people who manage people see it):`, '');
+  const note = await askText({ title: `Turn away ${who}?`, text: 'Their account is deleted. If they sign up again, Admin → Users flags it.', label: 'Why (optional; only people who manage people see it)', ok: 'Turn away', required: false, danger: true });
   if (note === null) return;
   btn.disabled = true;
   const { error } = await sb.rpc('decline_guest', { p_user: w.id, p_note: note });
@@ -784,8 +785,8 @@ function openCardDialog(id) {
   });
   f('#cd-cancel').onclick = close;
   dlg.addEventListener('cancel', () => setTimeout(() => dlg.remove()));
-  f('#cd-delete')?.addEventListener('click', () => {
-    if (!confirm(`Delete the ${card.name} link? (It's gone once you save.)`)) return;
+  f('#cd-delete')?.addEventListener('click', async () => {
+    if (!(await ask({ title: `Delete the ${card.name} link?`, text: "It's gone once you save.", ok: 'Delete link', danger: true }))) return;
     draft.links = draft.links.filter((l) => l.id !== card.id);
     delete draft.cards[card.id];
     draft.order = (draft.order || []).filter((x) => x !== card.id);
@@ -849,7 +850,7 @@ document.addEventListener('click', async (e) => {
   }
   if (!editing || t.closest('dialog')) return;
   if (t.closest('#edit-cancel')) {
-    if (unsaved() && !confirm('Throw away your changes to the home screen?')) return;
+    if (unsaved() && !(await ask({ title: 'Throw away your changes to the home screen?', ok: 'Throw them away', cancel: 'Keep editing', danger: true }))) return;
     return stopEditing();
   }
   if (t.closest('#edit-save')) return save(t.closest('#edit-save'));

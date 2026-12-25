@@ -12,6 +12,7 @@ import { pm } from '../../projects/api.js';
 import { CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses } from '../../projects/core.js';
 import { formDialog, toast, conditionDialog, personName, invalidate, loadConfig, can } from './kit.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
+import { ask } from '../../../../shared/ask.js';
 import { helpOpen } from '../../../../shared/help.js';
 
 const NODE = { w: 150, h: 46 };
@@ -356,7 +357,7 @@ export async function renderWorkflows(el, scope) {
       if (next === mode) return;
       const keep = next === 'free' ? freeSet() : next === 'steps' ? stepSet() : m.transitions;
       const lose = m.transitions.filter((q) => ruled(q) && !keep.some((x) => pairKey(x) === pairKey(q)));
-      if (lose.length && !confirm(`${lose.length === 1 ? 'A move with rules' : `${lose.length} moves with rules`} (${lose.map((q) => q.name).join(', ')}) won't exist any more. Switch anyway?`)) return;
+      if (lose.length && !(await ask({ title: 'Switch anyway?', text: `${lose.length === 1 ? 'A move with rules' : `${lose.length} moves with rules`} (${lose.map((q) => q.name).join(', ')}) won't exist any more.`, ok: 'Switch', danger: true }))) return;
       mode = next;
       touch();
     } else if (t.dataset.sAdd) {

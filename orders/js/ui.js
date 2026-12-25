@@ -621,38 +621,5 @@ export function adminSideNav(root) {
   watch();
 }
 
-/**
- * Ask for a line (or a few lines) of text in a one.solar dialog, instead of the browser's prompt()
- * (which looks out of place, especially on phones). Resolves with the trimmed text, or null if cancelled.
- *   const name = await askText({ title: 'New sponsor', label: 'Sponsor or donor name', ok: 'Add sponsor' });
- */
-export function askText({ title, label, warn = '', hint = '', placeholder = '', ok = 'OK', multiline = false, required = true, value = '' } = {}) {
-  return new Promise((resolve) => {
-    const dialog = document.createElement('dialog');
-    dialog.className = 'sheet-dialog ask-dialog';
-    const field = multiline
-      ? `<textarea id="ask-text" rows="3" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`
-      : `<input id="ask-text" type="text" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off">`;
-    dialog.innerHTML = `<form method="dialog" novalidate>
-      <h2>${esc(title)}</h2>
-      ${warn ? `<div class="alert alert-warning" role="alert">${esc(warn)}</div>` : ''}
-      <div class="field"><label for="ask-text">${esc(label)}</label>${field}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-ask-cancel>Cancel</button><button type="submit" class="btn btn-primary">${esc(ok)}</button></div>
-    </form>`;
-    document.body.append(dialog);
-    const input = dialog.querySelector('#ask-text');
-    let answer = null;
-    const done = () => (dialog.remove(), resolve(answer));
-    dialog.addEventListener('close', done);
-    dialog.querySelector('[data-ask-cancel]').onclick = () => dialog.close();
-    dialog.querySelector('form').onsubmit = (e) => {
-      e.preventDefault();
-      const v = input.value.trim();
-      if (required && !v) return input.focus();
-      answer = v;
-      dialog.close();
-    };
-    dialog.showModal();
-    input.focus();
-  });
-}
+/** Ask for a line of text in a one.solar dialog (shared/ask.js, which also has ask() for yes / no). */
+export { askText } from '../../shared/ask.js';

@@ -8,6 +8,7 @@ import { esc, fmtDate, errorBox, setFlash, takeFlash } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { ANSWERS, WORK } from './newSeason.js';
 import { openPicker } from './projects/pick.js';
+import { ask } from '../../../shared/ask.js';
 
 export async function renderOsSeason(el, { rerender }) {
   const q = await api.seasonQuestions();
@@ -52,10 +53,10 @@ export async function renderOsSeason(el, { rerender }) {
     if (!v || v === (p.to || 'me')) return;
     save(() => api.handOverRole(p.role, p.sub, v === 'me' ? null : v), v === 'me' ? `Saved: nobody is picked for ${p.label}.` : `Saved: ${mine.people.find((x) => x.id === v).name} becomes ${p.label} when ${season} starts.`);
   }));
-  el.querySelectorAll('[data-space]').forEach((s) => s.addEventListener('change', () => {
+  el.querySelectorAll('[data-space]').forEach((s) => s.addEventListener('change', async () => {
     if (!s.value) return;
     const name = spaces.find((x) => x.id === s.dataset.space).name;
-    if (!open && s.value !== 'leave' && !confirm(`${WORK.find(([k]) => k === s.value)[1]}: do this now for ${name}?`)) return void (s.value = spaces.find((x) => x.id === s.dataset.space).choice || '');
+    if (!open && s.value !== 'leave' && !(await ask({ title: `Do this now for ${name}?`, text: `${WORK.find(([k]) => k === s.value)[1]}.`, ok: 'Do it now' }))) return void (s.value = spaces.find((x) => x.id === s.dataset.space).choice || '');
     save(() => api.decideSeasonWork(s.dataset.space, s.value), `Saved for ${name}.`);
   }));
 }

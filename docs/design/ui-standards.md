@@ -37,15 +37,20 @@ app's stylesheet: dark mode only follows the variables.
 - **People: always a box you can type into.** Never a list of tick boxes, and never a plain `<select>` of the whole team.
   `openPicker` in [`pick.js`](../../orders/js/views/projects/pick.js); in a form `peoplePicker` (several) or `personSelect`
   (one) in [`events/people.js`](../../orders/js/views/events/people.js).
-- **One line of text:** `askText()` in `ui.js`, not the browser's `prompt()`.
+- **One line of text:** `askText()` in [`shared/ask.js`](../../shared/ask.js). `check` says what's wrong right under the box.
 - **Long text** (descriptions, comments, notes, anything over a line): add `data-rich` to the `<textarea>`. It gets the
   small toolbar, keeps plain text with marks (`**bold**`), and everything that reads the textarea still works. Show it with
   `renderRichText()` in a box with class `rt-text`; in table cells, exports and notices use `plainText()`. Never show the
   saved text as it is ([`shared/rich-text.js`](../../shared/rich-text.js)).
 - **"@" in a text box** picks a person: `bindMentions` in [`mentions.js`](../../orders/js/mentions.js).
 - **A pop-up form** in Workbench and Events: `formDialog` in Workbench's `kit.js`.
-- Many older pages still ask "Are you sure?" with the browser's own `confirm()`. A replacement hasn't been approved yet;
-  don't invent one on a single page.
+- **"Are you sure?":** `await ask({ title, text, ok, danger })` in [`shared/ask.js`](../../shared/ask.js), never the browser's own
+  `confirm()`, `alert()` or `prompt()` (`tests/askPopups.test.mjs` refuses them).
+  - The title is the question; the button says what happens ("Delete comment", "Withdraw request"), never "OK".
+  - Deleting, throwing away or ending something: `danger: true` (red button, and the cursor starts on Cancel).
+  - Keep it for what can't be undone or surprises someone else. For the rest, do it and offer Undo.
+  - A wrong value isn't a pop-up: say it next to the box. After the `await`, `event.currentTarget` is gone.
+  - Only "close or reload this tab with unsaved changes?" stays the browser's: browsers allow nothing else there.
 
 ## Saying what happened
 - **Done:** `toast('Saved')` in [`shared/toast.js`](../../shared/toast.js), with **Undo** wherever it can be undone. Prefer

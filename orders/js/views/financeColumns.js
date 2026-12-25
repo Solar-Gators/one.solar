@@ -6,6 +6,7 @@
  */
 import { api } from '../api.js';
 import { esc, errorBox, setFlash, about } from '../ui.js';
+import { ask } from '../../../shared/ask.js';
 import { requestFields, fieldOptions } from '../formFields.js';
 import { workflowSettings } from '../workflow.js';
 import { ORDER_METRICS, PLAIN_NUMERIC, requestDetails, isNumeric, isCalc, checkColumns } from '../financeCalc.js';
@@ -259,7 +260,7 @@ export function openColumnEditor(box, { sheet, sheets, rowsCount, config, onDone
       draw();
     } else if (btn.hasAttribute('data-col-delete')) {
       const users = state.columns.filter((x) => x !== c && [x.by, x.req, x.of, x.match?.mine, ...(x.terms || []).map((t) => t.col)].includes(c.key));
-      if (!confirm(`Delete the column "${c.label}"?${users.length ? ` ${users.map((x) => `"${x.label}"`).join(', ')} use${users.length === 1 ? 's' : ''} it and will need fixing.` : ''}`)) return;
+      if (!(await ask({ title: `Delete the column "${c.label}"?`, text: users.length ? `${users.map((x) => `"${x.label}"`).join(', ')} use${users.length === 1 ? 's' : ''} it and will need fixing.` : '', ok: 'Delete column', danger: true }))) return;
       state.columns.splice(i, 1);
       draw();
     } else if (btn.hasAttribute('data-term-add')) {
@@ -275,7 +276,7 @@ export function openColumnEditor(box, { sheet, sheets, rowsCount, config, onDone
     } else if (btn.id === 'col-cancel') {
       onDone();
     } else if (btn.id === 'sheet-delete') {
-      if (!confirm(`Delete the sheet "${sheet.name}" and all ${rowsCount} of its rows? You can restore it, rows and all, from Recently deleted (bottom of Finances) for 90 days.`)) return;
+      if (!(await ask({ title: `Delete the sheet "${sheet.name}" and all ${rowsCount} of its rows?`, text: 'You can restore it, rows and all, from Recently deleted (bottom of Finances) for 90 days.', ok: 'Delete sheet', danger: true }))) return;
       try {
         await api.deleteFinanceSheet(sheet.id);
         setView({ sheetId: null });

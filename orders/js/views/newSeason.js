@@ -9,6 +9,7 @@ import { auth } from '../auth.js';
 import { esc, fmtDate, fmtMoney, errorBox, setFlash, takeFlash } from '../ui.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openPicker } from './projects/pick.js';
+import { ask } from '../../../shared/ask.js';
 import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
 import { leftOver } from './finances.js';
@@ -94,7 +95,7 @@ export async function renderNewSeason(el, ctx) {
     btn.disabled = true;
     errors.innerHTML = '';
     try {
-      if ((await fn()) === false) return void (btn.disabled = false);
+      if ((await fn()) === false) return void ((btn.disabled = false), btn.focus());
       dirty = false;
       releaseGuard();
       await rerender();
@@ -190,12 +191,12 @@ export async function renderNewSeason(el, ctx) {
       }).join('') || '<p>Every order is finished. There\'s nothing to choose.</p>'}
       ${go('ns-save', groups.length ? 'Save these choices' : 'Done')}`;
     box.addEventListener('change', () => (dirty = true));
-    act('#ns-save', () => {
+    act('#ns-save', async () => {
       const value = { one: {} };
       box.querySelectorAll('[data-all]').forEach((s) => (value[s.dataset.all] = s.value));
       box.querySelectorAll('[data-one]').forEach((s) => s.value && (value.one[s.dataset.one] = s.value));
       const gone = plan.requests.filter((r) => ['cancel', 'delete'].includes(value.one[r.id] || value[ORDER_GROUPS.find(([, st]) => st.includes(r.status))[0]])).length;
-      if (gone && !confirm(`${many(gone, 'order')} will be cancelled or deleted when the season starts. Save these choices?`)) return false;
+      if (gone && !(await ask({ title: 'Save these choices?', text: `${many(gone, 'order')} will be cancelled or deleted when the season starts.`, ok: 'Save these choices' }))) return false;
       return saveStep(2, value);
     });
   }
@@ -250,7 +251,7 @@ export async function renderNewSeason(el, ctx) {
       const s = e.target.closest('[data-work]');
       if (!s?.value) return;
       const name = plan.spaces.find((x) => x.id === s.dataset.work).name;
-      if (started && s.value !== 'leave' && !confirm(`${WORK.find(([k]) => k === s.value)[1]}: do this now for ${name}?`)) return void (s.value = choices.work?.[s.dataset.work]?.choice || '');
+      if (started && s.value !== 'leave' && !(await ask({ title: `Do this now for ${name}?`, text: `${WORK.find(([k]) => k === s.value)[1]}.`, ok: 'Do it now' }))) return void (s.value = choices.work?.[s.dataset.work]?.choice || '');
       errors.innerHTML = '';
       try {
         await api.decideSeasonWork(s.dataset.work, s.value);
@@ -276,7 +277,7 @@ export async function renderNewSeason(el, ctx) {
       setFlash(failed.length ? `Still to do: ${failed.join(' · ')}` : 'Everyone is set for the new season.', failed.length ? 'warning' : 'success');
     });
     act('#undo-season', async () => {
-      if (!confirm(`Go back to ${from}? Everything starting ${season} changed is put back, and drafts begun since get a ${from} number. Your plan is kept.`)) return false;
+      if (!(await ask({ title: `Go back to ${from}?`, text: `Everything starting ${season} changed is put back, and drafts begun since get a ${from} number. Your plan is kept.`, ok: `Go back to ${from}`, danger: true }))) return false;
       await api.undoNewSeason();
       await reloadConfig();
       setFlash(`Back to ${from}.`);
@@ -304,7 +305,8 @@ export async function renderNewSeason(el, ctx) {
     act('#start-season', async () => {
       const month = new Date().getMonth(); // seasons change in summer: May to August
       const odd = month < 4 || month > 7 ? `It's ${new Date().toLocaleDateString('en-US', { month: 'long' })}, and seasons usually change between May and August. ` : '';
-      if (!confirm(`${odd}Start the ${season} season now? New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`)) return false;
+      if (!(await ask({ title: `Start the ${season} season now?`, ok: `Start ${season}`,
+        text: `${odd}New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.` }))) return false;
       const res = await api.startPlannedSeason(season);
       await reloadConfig();
       setFlash(`Welcome to ${season}! New requests will be numbered ${res.prefix}-001, ${res.prefix}-002, …`);

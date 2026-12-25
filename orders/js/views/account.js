@@ -6,6 +6,7 @@ import { esc, errorBox, setFlash, takeFlash } from '../ui.js';
 import { accountOrgSection } from './peopleOrg.js';
 import { pm } from '../projects/api.js';
 import { openPicker } from './projects/pick.js';
+import { ask } from '../../../shared/ask.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
@@ -95,7 +96,8 @@ async function rolesCard(el, rerender) {
     const to = await openPicker(b, { label: `Who becomes ${p.label}?`, value: '', search: true, placeholder: 'Type a name', width: 260, options: mine.people.map((x) => ({ value: x.id, label: x.name })) });
     if (!to) return;
     const name = mine.people.find((x) => x.id === to).name;
-    if (!confirm(`Make ${name} ${p.label} now?\n\nYou stop being ${p.label} right away${p.sub && leads > 1 ? ", and you're taken out of that subsystem. You keep the others" : ''}. Only ${name} or an Admin can give it back.`)) return;
+    if (!(await ask({ title: `Make ${name} ${p.label} now?`, ok: 'Hand over the role', danger: true,
+      text: `You stop being ${p.label} right away${p.sub && leads > 1 ? ", and you're taken out of that subsystem. You keep the others" : ''}. Only ${name} or an Admin can give it back.` }))) return;
     b.disabled = true;
     try {
       await api.handOverRoleNow(p.role, p.sub, to);

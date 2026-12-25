@@ -1,6 +1,6 @@
 /** Changing the season (106, 107): the seven-step New season page, Undo, warnings before the last Treasurer goes, and old links that still open. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp } from './helpers.mjs';
+import { watch, open, signUp, answer } from './helpers.mjs';
 
 const start = async (page) => {
   const problems = await watch(page);
@@ -10,13 +10,6 @@ const start = async (page) => {
   const next = season.split('-').map((y) => Number(y) + 1).join('-');
   return { problems, q, season, next };
 };
-/** Answer the next browser question, and keep what it said. */
-const answer = (page, yes = true) => new Promise((resolve) => page.once('dialog', async (d) => {
-  const text = d.message();
-  await (yes ? d.accept() : d.dismiss());
-  resolve(text);
-}));
-
 test('start the next season, undo it, and an old draft gets a new number while its old link still opens', async ({ page }) => {
   const { problems, q, season, next } = await start(page);
   await open(page, '/orders/#/requests', '.page-header');
@@ -176,9 +169,8 @@ test('My account: hand over a role now; saying no changes nothing, yes moves it 
   const pick = async (yes) => {
     await page.locator('.ns-row:has-text("Treasurer") [data-give]').click();
     await page.fill('.pm-pick-q', 'Kira');
-    const asked = answer(page, yes);
-    await page.keyboard.press('Enter');
-    return asked;
+    await page.keyboard.press('Enter');   // picks the name; it doesn't also answer the question
+    return answer(page, yes);
   };
   const who = async () => (await q(`select user_id from profile_roles where role = 'treasurer' and user_id = $1`, [kira])).length;
 

@@ -761,6 +761,7 @@ import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { toast as sharedToast } from "../shared/toast.js";
+import { ask } from "../shared/ask.js";
 
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
@@ -1304,7 +1305,7 @@ async function route(){
   } else if (a === "questions" && (can("evals.write") || can("evals.templates"))) section = "questions";
   else if (a === "summary" && can("evals.view")) section = "summary";
   else if (a === "assign" && can("evals.assign")) { section = "assign"; if (typeById(b)) asgView.type = b; }
-  else if (a === "setup" && can("evals.types")) { section = "setup"; openSetup(b || null); }
+  else if (a === "setup" && can("evals.types")) { if (!(await openSetup(b || null, () => seq !== routeSeq))) return; section = "setup"; }
   else section = "evals";
   render();
 }
@@ -1470,15 +1471,15 @@ async function chartSave(){
   renderAssign();
 }
 async function chartRemove(){
-  if (!chartEdit?.role || !confirm(`Take ${roleLabel(chartEdit.role)} off the chart? The positions under it move up to its place.`)) return;
+  if (!chartEdit?.role || !(await ask({title:`Take ${roleLabel(chartEdit.role)} off the chart?`, text:"The positions under it move up to its place.", ok:"Take it off", danger:true}))) return;
   try { await call("eval_chart_remove", {p_role:chartEdit.role}); await chartReload(); chartEdit = null; toast("Taken off the chart."); }
   catch (e) { fail("Couldn't take it off", e); }
   renderAssign();
 }
 async function chartUse(t){
   const id = t.dataset.chUse, on = t.checked;
-  if (!confirm(on ? `Use the chart for ${typeById(id)?.name}? Who evaluates whom then comes from the chart (evals already started keep their settings).`
-                  : `Stop using the chart for ${typeById(id)?.name}? Its earlier rules come back.`)) { t.checked = !on; return; }
+  if (!(await ask(on ? {title:`Use the chart for ${typeById(id)?.name}?`, text:"Who evaluates whom then comes from the chart (evals already started keep their settings).", ok:"Use the chart"}
+                    : {title:`Stop using the chart for ${typeById(id)?.name}?`, text:"Its earlier rules come back.", ok:"Stop using it"}))) { t.checked = !on; return; }
   try { await call("eval_chart_use", {p_type:id, p_on:on}); await loadSetup(); toast(on ? "Uses the chart now." : "Back to its own rules."); }
   catch (e) { fail("Couldn't change that", e); t.checked = !on; }
   renderAssign();
@@ -2066,10 +2067,10 @@ let undoStack = [];
 function pushUndo(){ undoStack.push(JSON.stringify(draft.rubric)); if (undoStack.length > 60) undoStack.shift(); }
 $("#main").addEventListener("focusin", e => { if (e.target.closest("[data-path]") && draft && view.mode === "edit") pushUndo(); });
 
-function startDraft(trackId, baseId){
+async function startDraft(trackId, baseId){
   const fresh = () => normalizeRubric(baseId === "__blank" ? blankRubric() : clone(version(baseId).rubric));
-  if (draft && draft.trackId !== trackId && !confirm(`You have an unsaved draft for ${track(draft.trackId)?.name}. Throw it away and start a new one?`)) return;
-  if (draft && draft.trackId === trackId && draft.baseId !== baseId && !confirm("You already have an unsaved draft here. Replace it with a fresh copy?")) { go(trackId, null, "edit"); return; }
+  if (draft && draft.trackId !== trackId && !(await ask({title:`Throw away your draft for ${track(draft.trackId)?.name} and start a new one?`, text:"That draft isn't saved.", ok:"Throw away and start", danger:true}))) return;
+  if (draft && draft.trackId === trackId && draft.baseId !== baseId && !(await ask({title:"Replace your draft with a fresh copy?", text:"You already have an unsaved draft here.", ok:"Replace my draft", cancel:"Keep my draft", danger:true}))) { go(trackId, null, "edit"); return; }
   if (!draft || draft.trackId !== trackId || draft.baseId !== baseId) { draft = {trackId, baseId, rubric:fresh()}; undoStack = []; saveDraft(); }
   else normalizeRubric(draft.rubric);
   go(trackId, null, "edit");
@@ -2081,7 +2082,7 @@ function blankPage(r){
   return {id:uid(), name:"New page", subtitle:first?.subtitle || "", fields:clone(first?.fields || []).map(fieldOf), instruction:"", legend:"", capsNames:false,
     criteria:[], boxes:[], notesTitle:"", notes:[], footer:first?.footer || ""};
 }
-function editAct(act, d){
+async function editAct(act, d){
   const r = draft.rubric, pi = +d.pi, p = r.pages[pi], i = +d.i, n = r.scale.length;
   const swap = (a, x, y) => { if (y < 0 || y >= a.length) return false; [a[x], a[y]] = [a[y], a[x]]; return true; };
   if (act === "undo") {
@@ -2089,6 +2090,8 @@ function editAct(act, d){
     draft.rubric = JSON.parse(undoStack.pop()); saveDraft(); renderRubric(); toast("Undone."); return;
   }
   pushUndo();
+  // Asking first: a "no" leaves nothing to undo.
+  const sure = async q => { undoStack.pop(); const yes = await ask({...q, danger:true}); if (yes) pushUndo(); return yes; };
   switch (act) {
     case "scaleMore":
       if (n >= 10) return;
@@ -2099,7 +2102,7 @@ function editAct(act, d){
     case "scaleLess": {
       if (n <= 2) { undoStack.pop(); return; }
       const lost = r.pages.flatMap(pg => pg.criteria).filter(c => (c.levels[n - 1] || "").trim()).length;
-      if (lost && !confirm(`Remove level ${n} (“${r.scale[n - 1]}”)? ${lost} row${lost === 1 ? " has" : "s have"} a description for it, which will be removed. (Undo brings it back.)`)) { undoStack.pop(); return; }
+      if (lost && !(await sure({title:`Remove level ${n} (“${r.scale[n - 1]}”)?`, text:`${lost} row${lost === 1 ? " has" : "s have"} a description for it, which will be removed. (Undo brings it back.)`, ok:"Remove level"}))) return;
       r.scale.pop(); r.pages.forEach(pg => pg.criteria.forEach(c => c.levels.length = n - 1));
       break;
     }
@@ -2108,13 +2111,14 @@ function editAct(act, d){
     case "dupPage": r.pages.splice(pi + 1, 0, freshIds(clone(p))); break;
     case "delPage": {
       if (r.pages.length <= 1) { undoStack.pop(); return; }
-      if (!confirm(`Delete page ${pi + 1}${p.name ? ` (“${p.name}”)` : ""} and everything on it? (Undo brings it back.)`)) { undoStack.pop(); return; }
+      if (!(await sure({title:`Delete page ${pi + 1}${p.name ? ` (“${p.name}”)` : ""} and everything on it?`, text:"Undo brings it back.", ok:"Delete page"}))) return;
       r.pages.splice(pi, 1); break;
     }
     case "resetPage": {
       const parent = track(view.trackId)?.parent, pl = parent && latest(parent);
       const mp = pl && (pl.rubric.pages.find(x => x.id === p.id) || pl.rubric.pages[pi]);
-      if (!mp || !confirm(`Replace page ${pi + 1} with ${track(parent).name} ${pl.label}'s? Your changes on this page are lost.`)) { undoStack.pop(); return; }
+      if (!mp) { undoStack.pop(); return; }
+      if (!(await sure({title:`Replace page ${pi + 1} with ${track(parent).name} ${pl.label}'s?`, text:"Your changes on this page are lost.", ok:"Replace page"}))) return;
       const np = normalizeRubric({scale:r.scale, pages:[clone(mp)]}).pages[0];
       if (pl.rubric.scale.length !== n) toast(`Note: ${track(parent).name} has a ${pl.rubric.scale.length}-level scale; this page was fitted to your ${n} levels.`, 6000);
       r.pages[pi] = np; break;
@@ -2333,7 +2337,7 @@ function openPick(){
 $("#dPick").addEventListener("close", () => { if ($("#dPick").returnValue === "ok" && $("#pSel").value) startDraft(view.trackId, $("#pSel").value); });
 async function removeVersion(id){
   const v = version(id); if (!v) return;
-  if (!confirm(`Remove ${vName(v)}${v.author ? ` (saved by ${v.author})` : ""}?\n\nOnly do this for a version saved by mistake. It disappears for everyone. Evaluations already written on it keep their own copy.`)) return;
+  if (!(await ask({title:`Remove ${vName(v)}${v.author ? ` (saved by ${v.author})` : ""}?`, text:"Only do this for a version saved by mistake. It disappears for everyone. Evaluations already written on it keep their own copy.", ok:"Remove version", danger:true}))) return;
   try { await call("eval_template_remove", {p_id:id}); $("#dHist").close(); await loadRubrics(); go(view.trackId); toast(`Removed ${vName(v)}.`); }
   catch (e) { fail("Couldn't remove it", e); }
 }
@@ -2363,7 +2367,7 @@ $("#dTrack").addEventListener("close", async () => {
 async function removeForm(){
   const t = track(view.trackId); if (!t) return;
   const kids = variantsOf(t.id);
-  if (!confirm(`Remove ${t.parent ? "the variant" : "the form"} “${t.name}”${kids.length ? ` and its ${kids.length} variant${kids.length === 1 ? "" : "s"}` : ""}?\n\nIt disappears from Forms and can't be picked for new evals. Evals already written on it keep their own copy.`)) return;
+  if (!(await ask({title:`Remove ${t.parent ? "the variant" : "the form"} “${t.name}”${kids.length ? ` and its ${kids.length} variant${kids.length === 1 ? "" : "s"}` : ""}?`, text:"It disappears from Forms and can't be picked for new evals. Evals already written on it keep their own copy.", ok:t.parent ? "Remove variant" : "Remove form", danger:true}))) return;
   try {
     await call("eval_form_remove", {p_id:t.id});
     if (draft && (draft.trackId === t.id || kids.some(k => k.id === draft.trackId))) { draft = null; saveDraft(); }
@@ -3000,7 +3004,7 @@ async function submitSelf(on){
     const p = qs ? qs.filter(q => !(r.answers?.[q.id] || "").trim() && !/optional/i.test(q.hint || "")).map(q => `No answer yet for “${q.text}”`)
       : evalProblems(r).filter(x => !/need specific examples/.test(x));
     if (usesOrg(s) && !(r.division || "").trim()) p.unshift("No CE division picked yet (at the top)");
-    if (!confirm(`${p.length ? `Before you submit:\n\n• ${p.join("\n• ")}\n\n` : ""}Submit your self-eval to ${personName(r.ce_id)}?\n\n${answersWhen(s)} You can take it back until they start their eval.`)) return;
+    if (!(await ask({title:`Submit your self-eval to ${personName(r.ce_id)}?`, text:`${p.length ? `Before you submit:\n\n• ${p.join("\n• ")}\n\n` : ""}${answersWhen(s)} You can take it back until they start their eval.`, ok:"Submit self-eval"}))) return;
   }
   if (r.preview) { toast(`Preview: nothing was submitted. A member's self-eval would now go to ${personName(r.ce_id) || "their " + evL}${s.notify.submitted ? ", who is emailed" : ""}.`, 6000); return; }
   try {
@@ -3033,9 +3037,9 @@ function qPicks(){
   return [...(can("evals.write") ? [{k:"mine", n:"Your own questions"}] : []), ...qnaires.map(q => ({k:q.id, n:q.name})),
     ...(can("evals.templates") ? [{k:"new", n:"+ New questionnaire"}] : [])];
 }
-function qSelect(k){
+async function qSelect(k){
   if (k === qSel) return;
-  if (qDirty && !confirm("Throw away your unsaved changes to these questions?")) return;
+  if (qDirty && !(await ask({title:"Throw away your unsaved changes to these questions?", ok:"Throw them away", cancel:"Keep editing", danger:true}))) return;
   qSel = k; qDraft = null; renderQuestions();
 }
 function renderQuestions(){
@@ -3091,18 +3095,18 @@ function qChanged(rerender = true){
   if (rerender) { const y = window.scrollY; renderQuestions(); window.scrollTo({top:y}); return; }
   const b = $('[data-act="qSave"]'); if (b) b.disabled = false;
 }
-function qAct(act, d){
+async function qAct(act, d){
   const i = +d.i;
   if (act === "qNew") { qDraft.push({id:uid(), text:"", hint:""}); qChanged(); $$("[data-qtext]").at(-1)?.focus(); return; }
   if (act === "qMove") { const j = i + +d.d; if (j < 0 || j >= qDraft.length) return; [qDraft[i], qDraft[j]] = [qDraft[j], qDraft[i]]; }
-  if (act === "qDel") { if ((qDraft[i].text || "").trim() && !confirm(`Remove “${qDraft[i].text}”?`)) return; qDraft.splice(i, 1); }
+  if (act === "qDel") { if ((qDraft[i].text || "").trim() && !(await ask({title:"Remove this question?", text:`“${qDraft[i].text}”`, ok:"Remove question", danger:true}))) return; qDraft.splice(i, 1); }
   if (act === "qPick") {
     if (qDraft.length >= 20) { toast("You can have up to 20 questions."); return; }
     const q = clone(qSet(d.set)[i]); if (qDraft.some(x => x.id === q.id)) q.id = uid();
     qDraft.push(q); toast("Added to the end of the list.");
   }
   if (act === "qUseAll") {
-    if (!confirm("Replace the questions above with this list? You can still change them before saving.")) return;
+    if (!(await ask({title:"Replace the questions above with this list?", text:"You can still change them before saving.", ok:"Replace questions"}))) return;
     qDraft = clone(qSet(d.set));
   }
   qChanged();
@@ -3110,7 +3114,7 @@ function qAct(act, d){
 async function saveQuestions(){
   const list = qDraft.map(q => ({id:/^[a-z0-9][a-z0-9-]{0,39}$/.test(q.id) ? q.id : uid(), text:(q.text || "").trim(), hint:(q.hint || "").trim()})).filter(q => q.text);
   if (!list.length) { toast("Add at least one question."); return; }
-  if (list.some(q => longHint(q.hint)) && !confirm("Some hints are long. A hint shows under the question for everyone who answers it; it isn't an answer. Save anyway?")) return;
+  if (list.some(q => longHint(q.hint)) && !(await ask({title:"Save anyway?", text:"Some hints are long. A hint shows under the question for everyone who answers it; it isn't an answer.", ok:"Save anyway"}))) return;
   try {
     if (qSel === "mine") {
       await call("eval_questions_save", {p:list});
@@ -3125,7 +3129,7 @@ async function saveQuestions(){
   } catch (e) { fail("Couldn't save the questions", e); }
 }
 async function removeQuestionnaire(){
-  const q = qnaire(qSel); if (!q || !confirm(`Remove the “${q.name}” questionnaire? Self-evals already answered keep their questions.`)) return;
+  const q = qnaire(qSel); if (!q || !(await ask({title:`Remove the “${q.name}” questionnaire?`, text:"Self-evals already answered keep their questions.", ok:"Remove questionnaire", danger:true}))) return;
   try { await call("eval_questionnaire_remove", {p_id:q.id}); await loadSetup(); qSel = null; qDraft = null; qDirty = false; renderQuestions(); toast(`Removed ${q.name}.`); }
   catch (e) { fail("Couldn't remove it", e); }
 }
@@ -3172,15 +3176,21 @@ async function runRuleCheck(){
   catch (e) { setupView.check = {type:id, rows:[], err:e.message || String(e)}; }
   if (section === "setup" && setupView.id === id) { const y = window.scrollY; renderSetup(); window.scrollTo({top:y}); }
 }
-function openSetup(id){
-  if (id === setupView.id && setupView.draft) return;
-  if (setupView.dirty && !confirm("Throw away your unsaved changes to this eval type?")) { history.replaceState(null, "", "#/setup/" + (setupView.id || "")); return; }
+/** Show an eval type in Setup, asking first about unsaved changes. False: the address changed again meanwhile (`stale`), so leave the page to that. */
+async function openSetup(id, stale = () => false){
+  if (id === setupView.id && setupView.draft) return true;
+  if (setupView.dirty) {
+    const yes = await ask({title:"Throw away your unsaved changes to this eval type?", ok:"Throw them away", cancel:"Keep editing", danger:true});
+    if (stale()) return false;
+    if (!yes) { history.replaceState(null, "", "#/setup/" + (setupView.id || "")); return true; }
+  }
   if (!id || (id !== "groups" && id !== "new" && !typeById(id))) id = types[0]?.id || "new";   // #/setup opens the first type
   const t = id !== "groups" && id !== "new" ? typeById(id) : null;
   const base = id === "new" ? (typeById(lsGet("sg-evals-setup-copy")) || typeById("member")) : typeById(id);
   setupView = {id, dirty:false, draft:id === "groups" ? null : id === "new"
     ? {name:"", description:"", active:true, settings:fillSettings(clone(base?.settings || DEFAULT_SETTINGS))}
     : {name:t.name, description:t.description, active:t.active, settings:fillSettings(clone(t.settings))}};
+  return true;
 }
 /** Older or partial settings get every key, so the editor always has something to show. */
 function fillSettings(s){
@@ -3424,7 +3434,7 @@ $("#dTSave").addEventListener("close", async () => {
   typeSaving = true;
   try {
     const id = await call("eval_type_save", {p_id:isNew ? null : setupView.id, p_name:d.name.trim(), p_description:d.description.trim(), p_active:d.active, p_settings:d.settings, p_note:$("#tsNote").value.trim()});
-    await loadSetup(); setupView.dirty = false; setupView.id = null; openSetup(id);
+    await loadSetup(); setupView.dirty = false; setupView.id = null; await openSetup(id);
     history.replaceState(null, "", "#/setup/" + id); render();
     const n = evals.filter(e => (e.type_id || "member") === id && e.status !== "shared").length;
     toast(isNew ? `Created ${d.name.trim()}.` : `Saved.${n ? " Evals already started keep their old settings; use “Apply to evals in progress” to update them." : ""}`, 6000);
@@ -3446,17 +3456,17 @@ async function openTypeHistory(){
 async function applyType(){
   const t = typeById(setupView.id);
   const n = evals.filter(e => (e.type_id || "member") === t.id && e.status !== "shared").length;
-  if (!confirm(`Give ${t.name} evals that aren't shared yet (${n} you can see, maybe more) the current settings?\n\nThis changes who can see them, what's emailed next, and the steps left. Shared evals keep theirs.`)) return;
+  if (!(await ask({title:`Give ${t.name} evals that aren't shared yet the current settings?`, text:`That's ${n} you can see, maybe more.\n\nThis changes who can see them, what's emailed next, and the steps left. Shared evals keep theirs.`, ok:"Give them these settings"}))) return;
   try { const c = await call("eval_type_apply", {p_id:t.id}); await loadEvals(); toast(`Updated ${c} eval${c === 1 ? "" : "s"}.`); }
   catch (e) { fail("Couldn't apply it", e); }
 }
 async function deleteType(){
   const t = typeById(setupView.id), used = evals.some(e => (e.type_id || "member") === t.id);
-  if (used || !confirm(`Delete the ${t.name} eval type? Nobody has written one yet. This can't be undone.`)) {
-    if (!used) return;
+  if (!used && !(await ask({title:`Delete the ${t.name} eval type?`, text:"Nobody has written one yet. This can't be undone.", ok:"Delete eval type", danger:true}))) return;
+  if (used) {
     if (!t.active) { toast("It's already turned off."); return; }
-    if (!confirm(`${t.name} evals have been written, so it can't be deleted. Turn it off instead? Nobody can start new ones; the existing ones keep working.`)) return;
-    try { await call("eval_type_save", {p_id:t.id, p_name:t.name, p_description:t.description, p_active:false, p_settings:t.settings, p_note:"Turned off"}); await loadSetup(); setupView.id = null; openSetup(t.id); render(); toast(`Turned off ${t.name}.`); }
+    if (!(await ask({title:`Turn ${t.name} off instead?`, text:`${t.name} evals have been written, so it can't be deleted. Turned off, nobody can start new ones; the existing ones keep working.`, ok:"Turn it off"}))) return;
+    try { await call("eval_type_save", {p_id:t.id, p_name:t.name, p_description:t.description, p_active:false, p_settings:t.settings, p_note:"Turned off"}); await loadSetup(); setupView.id = null; await openSetup(t.id); render(); toast(`Turned off ${t.name}.`); }
     catch (e) { fail("Couldn't turn it off", e); }
     return;
   }
@@ -3502,7 +3512,7 @@ async function groupAct(act, d){
   }
   if (act === "gRemove") {
     const g = groups.find(x => x.id === id);
-    if (!confirm(`Delete the “${g.name}” group?`)) return;
+    if (!(await ask({title:`Delete the “${g.name}” group?`, ok:"Delete group", danger:true}))) return;
     try { await call("eval_group_delete", {p_id:id}); await loadSetup(); delete groupDrafts[id]; renderGroups(); renderSetupSide(); toast(`Deleted ${g.name}.`); }
     catch (e) { fail("Couldn't delete it", e); }
   }
@@ -3645,10 +3655,10 @@ async function setEvalStatus(s){
   if (s === "final" && r.status === "draft") {
     const p = evalProblems(r);
     const who = listText(readers(r, "final")) || "nobody else";
-    if (!confirm(`${p.length ? `Before you mark it finished:\n\n• ${p.join("\n• ")}\n\n` : ""}Mark it finished? ${who.charAt(0).toUpperCase() + who.slice(1)} can then read it.`
-      + (st.notify.finished && (r.subject_id || r.self_eval_id) ? ` ${r.member_name || "They"} ${st.visibility.eval.subject === "final" ? "can read it and" : ""} will be told it's complete.` : ""))) return;
+    if (!(await ask({title:"Mark it finished?", ok:"Mark finished", text:`${p.length ? `Before you mark it finished:\n\n• ${p.join("\n• ")}\n\n` : ""}${who.charAt(0).toUpperCase() + who.slice(1)} can then read it.`
+      + (st.notify.finished && (r.subject_id || r.self_eval_id) ? ` ${r.member_name || "They"} ${st.visibility.eval.subject === "final" ? "can read it and" : ""} will be told it's complete.` : "")}))) return;
   }
-  if (s === "draft" && !confirm(`Move it back to draft? ${listText(readers(r, "final").filter(x => !readers(r, "draft").includes(x))) || "Others"} won't see it until you mark it finished again.`)) return;
+  if (s === "draft" && !(await ask({title:"Move it back to draft?", ok:"Back to draft", text:`${listText(readers(r, "final").filter(x => !readers(r, "draft").includes(x))) || "Others"} won't see it until you mark it finished again.`}))) return;
   try {
     await call("eval_set_status", {p_id:r.id, p_status:s});
     if (s === "final") sendQueued();
@@ -3661,7 +3671,7 @@ async function shareEval(){
   const r = evalState.row, s = S(r), name = r.member_name || `the ${lc(L(s, "subject"))}`;
   await flushEval();
   if (r.self_eval_id || r.subject_id) {
-    if (!confirm(`Share with ${name}${s.meeting ? " now that you've met" : ""}?\n\nThey'll read your evaluation${r.self_eval_id ? " next to their self-eval" : ""}${s.comments ? " and can add their own comments" : ""}.${s.notify.shared ? " They're emailed." : ""} You can't edit it while it's shared.`)) return;
+    if (!(await ask({title:`Share with ${name}${s.meeting ? " now that you've met" : ""}?`, ok:"Share", text:`They'll read your evaluation${r.self_eval_id ? " next to their self-eval" : ""}${s.comments ? " and can add their own comments" : ""}.${s.notify.shared ? " They're emailed." : ""} You can't edit it while it's shared.`}))) return;
     try { await call("eval_set_status", {p_id:r.id, p_status:"shared"}); sendQueued(); await reloadEval(); toast(`Shared with ${name}.`); }
     catch (e) { fail("Couldn't share it", e); }
     return;
@@ -3669,8 +3679,8 @@ async function shareEval(){
   const email = (r.member_email || "").toLowerCase();
   if (!email) { toast("Add their email first (in the bar above the form).", 5000); $("#evEmail")?.focus(); return; }
   const acct = people.find(p => (p.email || "").toLowerCase() === email);
-  if (!acct) { alert(`Nobody has a one.solar account with ${email} yet.\n\nAsk ${r.member_name || "them"} to create one at ${ORDERS_URL} with that email, then share again.`); return; }
-  if (!confirm(`Share with ${acct.full_name || acct.email} (${acct.email})?\n\nThey'll be able to read this evaluation when signed in${s.comments ? ", and add their own comments" : ""}. You can't edit it while it's shared.`)) return;
+  if (!acct) { await ask({title:`Nobody has a one.solar account with ${email} yet`, text:`Ask ${r.member_name || "them"} to create one at ${ORDERS_URL} with that email, then share again.`, ok:"Got it", cancel:""}); return; }
+  if (!(await ask({title:`Share with ${acct.full_name || acct.email} (${acct.email})?`, ok:"Share", text:`They'll be able to read this evaluation when signed in${s.comments ? ", and add their own comments" : ""}. You can't edit it while it's shared.`}))) return;
   try { await call("eval_set_status", {p_id:r.id, p_status:"shared"}); sendQueued(); await reloadEval(); toast(`Shared with ${acct.full_name || acct.email}.`); }
   catch (e) { fail("Couldn't share it", e); }
 }
@@ -3680,7 +3690,7 @@ async function reloadEval(){
 }
 async function deleteEval(){
   const r = evalState.row;
-  if (!confirm(r.kind === "self" ? "Delete your self-eval draft? This can't be undone." : `Delete the draft for ${r.member_name || "them"}? This can't be undone.`)) return;
+  if (!(await ask({title:r.kind === "self" ? "Delete your self-eval draft?" : `Delete the draft for ${r.member_name || "them"}?`, text:"This can't be undone.", ok:"Delete draft", danger:true}))) return;
   try { clearTimeout(evalState.timer); evalState.dirty = false; await call("eval_delete", {p_id:r.id}); evalState = null; await loadEvals(); location.hash = "#/evals"; toast("Draft deleted."); }
   catch (e) { fail("Couldn't delete it", e); }
 }
@@ -3693,7 +3703,7 @@ function printEval(){
 /* =========================================================
    CLICKS
    ========================================================= */
-document.addEventListener("click", e => {
+document.addEventListener("click", async e => {
   const rate = e.target.closest("[data-rate]");
   if (rate && evalLive()) { setRating(rate.dataset.rate, rate.dataset.v === "NO" ? "NO" : +rate.dataset.v); return; }
   const b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT") return;
@@ -3706,7 +3716,7 @@ document.addEventListener("click", e => {
     case "startBlank": startDraft(view.trackId, "__blank"); break;
     case "startOther": openPick(); break;
     case "resume": go(view.trackId, null, "edit"); break;
-    case "discard": if (confirm("Throw away this draft? This can't be undone.")) { const t = draft.trackId; draft = null; undoStack = []; saveDraft(); go(t); } break;
+    case "discard": if (await ask({title:"Throw away this draft?", text:"This can't be undone.", ok:"Throw it away", danger:true})) { const t = draft.trackId; draft = null; undoStack = []; saveDraft(); go(t); } break;
     case "openSave": openSave(); break;
     case "cmpDraft": openCompare(draft.baseId, "__draft"); break;
     case "pickLatest": go(view.trackId); break;
@@ -3751,18 +3761,18 @@ document.addEventListener("click", e => {
     case "newSelf": openNewSelf(); break;
     case "evStart": startReview(d.id); break;
     case "selfSubmit": submitSelf(true); break;
-    case "selfBack": if (confirm("Take your self-eval back? It becomes a draft only you can see, until you submit it again.")) submitSelf(false); break;
+    case "selfBack": if (await ask({title:"Take your self-eval back?", text:"It becomes a draft only you can see, until you submit it again.", ok:"Take it back"})) submitSelf(false); break;
     case "evMeet": openMeeting(); break;
     case "inDel": if (evalLive()) { const r = evalState.row; r.input_ids = (r.input_ids || []).filter(x => x !== d.id); markDirty(); rerenderEval(); } break;
     case "qTab": qSelect(d.k); break;
     case "qNew": case "qMove": case "qDel": case "qPick": case "qUseAll": qAct(act, d); break;
     case "qSave": saveQuestions(); break;
     case "qRemove": removeQuestionnaire(); break;
-    case "qDiscard": if (confirm("Throw away your unsaved changes to the questions?")) { qDraft = null; qDirty = false; renderQuestions(); } break;
+    case "qDiscard": if (await ask({title:"Throw away your unsaved changes to the questions?", ok:"Throw them away", cancel:"Keep editing", danger:true})) { qDraft = null; qDirty = false; renderQuestions(); } break;
     case "evPrint": printEval(); break;
     case "stype": location.hash = "#/setup/" + d.id; break;
     case "sSave": openTypeSave(); break;
-    case "sDiscard": if (confirm("Throw away your unsaved changes?")) { const id = setupView.id; setupView = {id:null, draft:null, dirty:false}; if (id === "new") location.hash = "#/setup"; else { openSetup(id); render(); } } break;
+    case "sDiscard": if (await ask({title:"Throw away your unsaved changes?", ok:"Throw them away", cancel:"Keep editing", danger:true})) { const id = setupView.id; setupView = {id:null, draft:null, dirty:false}; if (id === "new") location.hash = "#/setup"; else { await openSetup(id); render(); } } break;
     case "sHist": openTypeHistory(); break;
     case "sCheck": runRuleCheck(); break;
     case "sLoad": { const x = window._thist?.[+d.i]; if (x) { $("#dTHist").close(); setupView.draft = {name:x.name, description:x.description, active:x.active, settings:fillSettings(clone(x.settings))}; setupView.dirty = true; renderSetup(); toast("Loaded. Save to make it current again."); } break; }
