@@ -19,7 +19,7 @@ Triggers: require_member_write
 ### archive_orders
 id uuid pk, import_id uuid! → archive_imports, season text!, row_number int!, fields jsonb!, order_date date, requester text!, subteam text!, item text!, status text!, approver text!, ticket text!, cost numeric
 
-Read: `is_member()`
+Read: `( SELECT is_member() AS is_member)`
 Triggers: require_member_write
 
 ### attachments
