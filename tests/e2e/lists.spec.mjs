@@ -129,3 +129,33 @@ test('Queue: approve a request from the peek panel, and the queue updates when i
   await expect(page.locator('tr[data-href]')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
+
+test('Queue: a request changed while its panel is open isn\'t approved; what changed is shown, then it can be (119)', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { ...LEAD, name: 'Quinn Queue', email: 'quinn-queue@ufl.edu' }, ['admin', 'ce']);
+  await sql(page, `insert into requests (request_number, title, status, season, requester)
+    values ('SG27-941', 'Bench parts', 'Submitted', (select value ->> 'season' from app_settings where key = 'general'), 'Someone Else')`);
+  const snap = (item, price) => JSON.stringify({ request: { title: 'Bench parts' }, items: [{ item_name: item, quantity: 1, unit_price: price }] });
+  const version = async (kind, item, price) => {
+    await sql(page, `delete from request_items where request_id = (select id from requests where request_number = 'SG27-941')`);
+    await sql(page, `insert into request_items (request_id, position, item_name, quantity, unit_price) select id, 1, $1, 1, $2 from requests where request_number = 'SG27-941'`, [item, price]);
+    await sql(page, `insert into request_events (request_id, kind, actor_name, snapshot, created_at) select id, $1, 'Someone Else', $2::jsonb, ${kind === 'submitted' ? 'updated_at' : 'now()'} from requests where request_number = 'SG27-941'`, [kind, snap(item, price)]);
+    if (kind !== 'submitted') await sql(page, `update requests set updated_at = now() where request_number = 'SG27-941'`);
+  };
+  await version('submitted', 'Bolts', 50);
+  await open(page, '/orders/#/approvals', 'tr[data-href]');
+  await page.locator('tr[data-href]').first().click();
+  const peek = page.locator('aside.peek');
+  await expect(peek.locator('#items-body')).toContainText('$50.00');
+  await version('resubmitted', 'Oscilloscope', 5000);
+  await peek.locator('#r-comment').fill('Needed for the pack');
+  await peek.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(peek.locator('#changed-since')).toContainText('Total: $50.00 → $5,000.00');
+  await expect(peek.locator('#items-body')).toContainText('Oscilloscope');
+  await expect(peek.locator('#r-comment')).toHaveValue('Needed for the pack');
+  await peek.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.locator('.os-toast').filter({ hasText: 'approved' })).toBeVisible();
+  await expect(peek.locator('#changed-since')).toHaveCount(0);
+  // the refusal itself is a 409 the browser may log; nothing else went wrong
+  expect(problems.filter((p) => !/409|OS409/.test(p))).toEqual([]);
+});

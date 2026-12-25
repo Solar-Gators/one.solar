@@ -30,6 +30,7 @@ import { activityFeed } from '../activity.js';
 import { askHints, hintItem, hintLine } from '../requestHints.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
+let changedSince = null; // 119: { id, err, comment } while a decision was refused because the request changed
 let layout = null; // set on each render from the `layout` settings
 let wholeOrderShipping = true; // Admin → Request form → Dropdowns & rules: shipping is one total per request
 const showCopy = () => copyAllowed(layout);
@@ -535,6 +536,12 @@ function stepPicker(purchase, config) {
   </div>`;
 }
 
+/** 119: the request changed while the approver had it open: what changed, above the new version. */
+function changedNotice(err) {
+  return `<div class="alert alert-warning" role="alert" id="changed-since"><strong>${esc(err.message)}</strong>
+    <ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`;
+}
+
 function actionPanel(r, config, { names = {}, budget = null, purchase = null } = {}) {
   const isOwner = r.created_by === auth.user.id;
 
@@ -774,6 +781,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <a class="btn" href="#/requests">Back to requests</a></div>`;
     return;
   }
+  const refused = changedSince?.id === r.id && r.status === STATUS.SUBMITTED ? changedSince : null;
+  changedSince = null;
   layout = pageLayout(config);
   budgetPathFor = (name) => (name ? budgetPath(config, name) : '');
   wholeOrderShipping = shippingPerRequest(config);
@@ -798,6 +807,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   el.innerHTML = `
     ${takeFlash()}
     ${load.note()}
+    ${refused ? changedNotice(refused.err) : ''}
     <div class="os-record">
       <header class="os-record-head">
         <div class="os-record-meta">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
@@ -852,6 +862,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   }
 
   const errors = el.querySelector('#action-errors');
+  const commentBox = el.querySelector('#r-comment');
+  if (refused && commentBox) commentBox.value = refused.comment;   // what they typed isn't lost
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").
   const run = async (form, fn, message) => {
     form.querySelectorAll('button').forEach((b) => (b.disabled = true));
@@ -868,6 +880,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         setFlash(`Someone else already updated ${r.request_number}: it's now ${stale[1]}. Here's the latest.`);
         await rerender();
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (err.conflict && form.id === 'review-form') {
+        changedSince = { id: r.id, err, comment: form.comment.value };   // drawn above the new version, to decide on
+        await rerender();
+        document.getElementById('changed-since')?.scrollIntoView({ block: 'center' });
         return;
       }
       errors.innerHTML = errorBox(err);
@@ -930,7 +948,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       box.focus();
       return;
     }
-    run(e.target, () => api.review(r.id, decision, comment), async () => {
+    run(e.target, () => api.review(r.id, decision, comment, r.updated_at), async () => {
       if (decision !== 'approve') return `${r.request_number} ${DECISION_LABELS[decision].toLowerCase()}.`;
       // "All of" rules: your approval may not be the last one.
       const now = await api.getRequest(r.request_number).catch(() => null);
