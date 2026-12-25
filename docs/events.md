@@ -47,6 +47,17 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 it and its attendance but marks it cancelled for everyone; **Bring it back** undoes that. **Delete** removes it and
 everything about it.
 
+### What to do differently next time
+
+Once an event is over, its page asks its host, co-hosts and Admins **What should we do differently next time?** One box;
+they can change or clear it later. When someone plans an event, the last answers (at most three) are at the top of the
+form with the event each came from: first from events with the same title (numbers and dates in the title don't count),
+then from the same category. **Duplicate** shows them straight away; a new event shows them as the title and category are
+filled in. If nobody wrote anything, nothing shows.
+
+Whoever can see an event can read its answer, and nobody else: the form only shows answers from events the person may
+see. Cancelled events and shifts aren't asked. Writing one is in the event's log.
+
 ### Checking in
 
 1. The host opens **Check-in screen** → **Open check-in**, and puts it on a screen.
@@ -242,6 +253,8 @@ optionally runs them every 15 minutes from the database.
   subsystems / positions / people, who sees what, RSVPs, the check-in code, questions and answers, walk-ins, late,
   hand check-in, undo, excused, the log, syncing invite lists, cancelling, categories, question sets, emails).
 - [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs): standing, wording, CSV and every stat.
+- [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
+  what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,
   escaping, long lines) and the Google link.
 - [`tests/e2e/events.spec.mjs`](../tests/e2e/events.spec.mjs): a lead makes an event, a member RSVPs and scans in,
