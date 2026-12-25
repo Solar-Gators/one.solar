@@ -105,7 +105,7 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await page.click('#ns-save');
   await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
 
-  // 111: a line nobody would expect, saved before the site kept who picked it, still shows on steps 3 and 5
+  // 115: a line nobody would expect, saved before the site kept who picked it, still shows on steps 3 and 5
   await q(`update season_plans set choices = jsonb_set(choices, '{leads}', (choices -> 'leads') || jsonb_build_array(jsonb_build_object('role', 'admin', 'sub', '', 'from', '', 'to', $1::text)))`, [theo]);
   await open(page, '/admin/#/admin/new-season/5', '#start-season');
   await expect(page.locator('#ns-step')).toContainText('1 leave, 2 get a new role');
@@ -212,7 +212,7 @@ test('My account: hand over a role now; saying no changes nothing, yes moves it 
   expect(problems).toEqual([]);
 });
 
-test('111: Divisions & people says who leads what; it is checked once, chosen for someone in several, and shown on People', async ({ page }) => {
+test('115: Divisions & people says who leads what; it is checked once, chosen for someone in several, and shown on People', async ({ page }) => {
   const { problems, q } = await start(page);
   const [nia, omar] = ['00000000-0000-0000-0000-0000000005f1', '00000000-0000-0000-0000-0000000005f2'];
   await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'nia-l@ufl.edu', 'x', '{"full_name":"Nia Lead"}'), ($2, 'omar-l@ufl.edu', 'x', '{"full_name":"Omar Two"}')`, [nia, omar]);

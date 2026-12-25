@@ -149,7 +149,7 @@ await test('someone who starts seasons but can\'t manage people changes nobody\'
   assert.match(res.failed.join('\n'), /Zara Newlead as Subsystem Lead: needs someone who can manage people/);
   assert.match(res.failed.join('\n'), /Theo Treasurer \(graduating\)/);
   await db.exec('rollback');
-  await assert.rejects(by(sam, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: zara }]), true), /needs someone who can manage people/);   // 111: already when it's picked
+  await assert.rejects(by(sam, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: zara }]), true), /needs someone who can manage people/);   // 115: already when it's picked
   await assert.rejects(by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: LEAD, sub: battery, from: nadia, to: ce }]), true), /can't change your own roles/);
   assert.deepEqual((await all(`select user_id from profile_roles where role = $1`, [LEAD])).map((r) => r.user_id), [nadia]);
   await db.query(`delete from profile_roles where user_id = $1`, [sam]);
@@ -178,7 +178,7 @@ await test('108: whoever has a role hands it over themselves; then a Chief Engin
   assert.deepEqual(await roles(kira), ['member', 'treasurer']);
   assert.ok(!(await roles(theo)).includes('treasurer'));   // handed over, not copied
   assert.ok((await roles(zara)).includes(LEAD));
-  assert.match(await by(ce, 'season_undo_problem'), /roles you can't change yourself \(Kira Next, Theo Treasurer\)/);   // 111
+  assert.match(await by(ce, 'season_undo_problem'), /roles you can't change yourself \(Kira Next, Theo Treasurer\)/);   // 115
   await by(admin, 'undo_new_season');
   assert.equal(await snapshot(), was);
   await db.exec('rollback');
@@ -305,7 +305,7 @@ const leads = [{ role: 'treasurer', from: theo, to: kira }, { role: LEAD, sub: b
 let before;
 await test('a Chief Engineer starts it: orders and work are carried out; what only an Admin may do is listed, not done', async () => {
   await by(ce, 'save_season_step', SECOND, 1, { [theo]: kira, [nadia]: zara }, true);
-  await assert.rejects(by(ce, 'save_season_step', SECOND, 3, JSON.stringify(leads), true), /can't pick Kira Next as Treasurer: Only an Admin/);   // 111
+  await assert.rejects(by(ce, 'save_season_step', SECOND, 3, JSON.stringify(leads), true), /can't pick Kira Next as Treasurer: Only an Admin/);   // 115
   await by(admin, 'save_season_step', SECOND, 3, JSON.stringify(leads), true);
   before = await snapshot();
   const res = await by(ce, 'start_planned_season', SECOND);
@@ -365,7 +365,7 @@ await test('a cleared-out draft is in Recently deleted for whoever made it, not 
 });
 
 await test('Undo puts every one of those back exactly', async () => {
-  assert.match(await by(ce, 'season_undo_problem'), /Ask an Admin to undo it/);   // 111: it takes the Treasurer role back
+  assert.match(await by(ce, 'season_undo_problem'), /Ask an Admin to undo it/);   // 115: it takes the Treasurer role back
   await assert.rejects(by(ce, 'undo_new_season'), /roles you can't change yourself/);
   assert.equal(await by(admin, 'season_undo_problem'), '');
   assert.equal(await by(admin, 'undo_new_season'), FIRST);

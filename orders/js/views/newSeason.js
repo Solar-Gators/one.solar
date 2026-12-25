@@ -105,7 +105,7 @@ export async function renderNewSeason(el, ctx) {
     }
   });
   const next = (n) => { releaseGuard(); history.replaceState(null, '', `#/admin/new-season/${n}`); };
-  /** 111: whoever filled in an answer for someone else is named, and nobody leaves without being named first. */
+  /** 115: whoever filled in an answer for someone else is named, and nobody leaves without being named first. */
   const said = (p) => (p.answer_by === undefined ? '' : p.answer_by ? `${p.answer_by} filled this in` : 'Said so themselves');
   const goes = leavers.filter((p) => !p.leave_problem);
   const leaveText = () => (goes.length ? `${goes.map((p) => p.name).join(', ')} ${goes.length === 1 ? 'leaves' : 'leave'} the team and ${goes.length === 1 ? 'loses' : 'lose'} access to its pages.` : '');
@@ -217,7 +217,7 @@ export async function renderNewSeason(el, ctx) {
       box.innerHTML = `<p class="muted">Last year's person is on the left. ${started ? 'New roles start as soon as you save.' : 'New roles start the day the season starts, so nobody loses access early.'}</p>
         ${positions.map((x, i) => {
           const p = who.get(x.from);
-          const from = x.extra && !x.to ? 'Taken out when you save' : x.check ? `${x.byName ? `Picked by ${esc(x.byName)}` : 'Not known who picked this'}. ${x.problem ? 'An Admin has to check it' : 'Check it before you save'}` : '';   // 111
+          const from = x.extra && !x.to ? 'Taken out when you save' : x.check ? `${x.byName ? `Picked by ${esc(x.byName)}` : 'Not known who picked this'}. ${x.problem ? 'An Admin has to check it' : 'Check it before you save'}` : '';   // 115
           return row(esc(x.label), from || (p ? (x.theirs && !started ? `${esc(p.name)} chose who takes over` : leaving(p) ? `Was ${esc(p.name)}, ${p.answer}` : started ? 'Now' : `${esc(p.name)} ${p.answer ? 'is coming back' : "hasn't answered"}`) : 'Nobody now'),
             personButton(`data-lead="${i}"${x.problem ? ` disabled title="${esc(x.problem)}"` : ''}`, x.to, x.toName || (x.problem ? 'An Admin picks this' : 'Pick someone'), x.label));
         }).join('')}
@@ -225,7 +225,7 @@ export async function renderNewSeason(el, ctx) {
         ${blocked.length ? `<p class="muted small">Only an Admin can pick who gets ${esc(blocked.join(', '))}, or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox).</p>` : ''}
         ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
       act('#ns-save', () => {
-        const unsure = positions.filter((x) => x.check && x.to && !x.problem);   // 111: saving makes them yours, so that's asked
+        const unsure = positions.filter((x) => x.check && x.to && !x.problem);   // 115: saving makes them yours, so that's asked
         if (unsure.length && !confirm(`Saving makes these your picks: ${unsure.map((x) => `${who.get(x.to)?.name || x.toName} as ${x.label}`).join(', ')}. ${unsure.length === 1 ? "It isn't" : "They aren't"} confirmed by anyone who may give the role yet. Are they right?`)) return false;
         return saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to })));
       });
@@ -321,7 +321,7 @@ export async function renderNewSeason(el, ctx) {
       ${go('start-season', `Start ${season}`)}
       <p class="muted small">It asks if you're sure first, and it can be undone until the first new request is submitted.</p>`;
     act('#start-season', async () => {
-      // 111: someone may have answered or picked while this page was open
+      // 115: someone may have answered or picked while this page was open
       const key = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);
       if (key(await api.seasonPlan()) !== key(plan)) return void setFlash('Someone changed who leaves or who gets a role while this page was open. Check the list again, then start.', 'warning');
       const month = new Date().getMonth(); // seasons change in summer: May to August
@@ -430,7 +430,7 @@ function leadPositions(plan) {
     for (const p of holders) add(lead, s.id, `${s.name} lead`, p.id);
     if (!holders.length) add(lead, s.id, `${s.name} lead`, '');
   }
-  // 111: anything else that was saved shows too, so nothing happens at the start that nobody saw
+  // 115: anything else that was saved shows too, so nothing happens at the start that nobody saw
   const done = (l) => people.some((p) => p.id === l.to && p.roles.includes(l.role)) && (!l.sub || places.some((x) => x.user === l.to && x.sub === l.sub && x.leads !== false));
   for (const l of choices.leads || []) {
     if (!l.to || l.to === l.from || done(l) || out.some((x) => x.role === l.role && x.sub === (l.sub || '') && x.from === (l.from || '') && x.to === l.to)) continue;

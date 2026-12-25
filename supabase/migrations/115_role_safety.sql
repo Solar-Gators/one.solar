@@ -1,7 +1,7 @@
-select public.migration_begin(111);
+select public.migration_begin(115);
 
 -- =============================================================================
--- 111: Roles only come from someone who may give them
+-- 115: Roles only come from someone who may give them
 -- =============================================================================
 --
 --   1. person_org.leads: which subsystems a Subsystem Lead leads. Until now it was every subsystem they were listed in,
@@ -33,7 +33,7 @@ end $$;
 do $$
 begin
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'season_answers' and column_name = 'by_user') then
-    alter table public.season_answers add column by_user uuid references public.profiles(id) on delete set null;   -- null: from before 111, somebody else's
+    alter table public.season_answers add column by_user uuid references public.profiles(id) on delete set null;   -- null: from before 115, somebody else's
     update public.season_answers a set by_user = a.user_id from public.profiles p
     where p.id = a.user_id and a.by_name <> '' and a.by_name in (p.full_name, p.email);
   end if;
@@ -71,7 +71,7 @@ drop trigger if exists person_lead_settle on public.profile_roles;
 create constraint trigger person_lead_settle after insert or delete on public.profile_roles
   deferrable initially deferred for each row execute function public.person_lead_settle();
 
-/** 098: whoever the Space names as its lead, a lead of its subsystem (111: one they were given to lead), or a Chief Engineer of its division. */
+/** 098: whoever the Space names as its lead, a lead of its subsystem (115: one they were given to lead), or a Chief Engineer of its division. */
 create or replace function public.pmx_leads_space(p_project uuid, p_user uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp
 as $$
@@ -88,7 +88,7 @@ as $$
           and exists (select 1 from person_org po where po.user_id = p_user and po.division_id = coalesce(s.division_id, p.division_id)))));
 $$;
 
-/** 084, and 111: a lead reads for the subsystems they lead, not every one they're in. */
+/** 084, and 115: a lead reads for the subsystems they lead, not every one they're in. */
 create or replace function public.eval_is_subsystem_lead_of(p_lead uuid, p_member uuid, p_division text default '', p_subsystem text default '')
 returns boolean
 language sql stable security definer set search_path = public, pg_temp
@@ -102,7 +102,7 @@ as $$
              or l.subsystem_id = (select x.subsystem_id from person_org_match(p_division, p_subsystem) x)));
 $$;
 
-/** 107, and 111: only who really leads it. */
+/** 107, and 115: only who really leads it. */
 create or replace function public.season_welcome()
 returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp
@@ -126,7 +126,7 @@ begin
 end;
 $$;
 
-/** 098's, and 111: which of them they lead. */
+/** 098's, and 115: which of them they lead. */
 create or replace function public.set_person_org(p_user uuid, p_items jsonb)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -166,7 +166,7 @@ begin
          select 1 from person_org where user_id = p_user and division_id = v_div.id and subsystem_id is not distinct from v_sub.id) then
       raise exception '% has been archived. Pick another one.', coalesce(v_sub.name, v_div.name);
     end if;
-    -- 111: do they lead it? As asked ("leads"); else as it was; else a lead who leads nothing yet leads the place someone else puts them in.
+    -- 115: do they lead it? As asked ("leads"); else as it was; else a lead who leads nothing yet leads the place someone else puts them in.
     v_leads := v_lead and v_sub.id is not null and coalesce((it ->> 'leads')::boolean, v_sub.id = any(v_led)
       or (v_gives and v_led = '{}' and not exists (select 1 from person_org where user_id = p_user and subsystem_id = v_sub.id)
           and not exists (select 1 from jsonb_array_elements(v_new) x where (x ->> 'leads')::boolean)));
@@ -303,7 +303,7 @@ $$;
 
 -- ---- Step 3 keeps who picked what ------------------------------------------------------------------------------
 
-/** 108, and 111: a pick needs someone who could give that role; the ones already there stay as they were. */
+/** 108, and 115: a pick needs someone who could give that role; the ones already there stay as they were. */
 create or replace function public.save_season_step(p_season text, p_step int, p_choices jsonb, p_done boolean)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -363,7 +363,7 @@ begin
 end;
 $$;
 
-/** 108, and 111: who leads which subsystem, who made each pick, why one would be left out, and an Undo only an Admin can do. */
+/** 108, and 115: who leads which subsystem, who made each pick, why one would be left out, and an Undo only an Admin can do. */
 create or replace function public.season_plan()
 returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp
@@ -424,7 +424,7 @@ as $$
     then 'only an Admin can answer for an Admin. They, or an Admin, have to answer again on step 1.' else '' end;
 $$;
 
-/** 107, and 111: not over someone's own answer, nor for an Admin, unless an Admin does it. */
+/** 107, and 115: not over someone's own answer, nor for an Admin, unless an Admin does it. */
 create or replace function public.answer_season(p_answer text, p_user uuid)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -464,7 +464,7 @@ as $$
   update person_org set leads = false, leads_by_name = '' where user_id = p_user and subsystem_id = p_sub and leads;
 $$;
 
-/** 109, and 111: only when they lead another one. */
+/** 109, and 115: only when they lead another one. */
 create or replace function public.leave_led_subsystem(p_user uuid, p_sub uuid)
 returns jsonb
 language plpgsql security definer set search_path = public, pg_temp
@@ -483,7 +483,7 @@ begin
 end;
 $$;
 
-/** 109, and 111: only a subsystem they lead, and they stop leading it. */
+/** 109, and 115: only a subsystem they lead, and they stop leading it. */
 create or replace function public.hand_over_role_now_109(p_role text, p_sub uuid, p_to uuid)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -548,7 +548,7 @@ begin
 end;
 $$;
 
-/** 108, and 111: only a subsystem they lead. */
+/** 108, and 115: only a subsystem they lead. */
 create or replace function public.season_hand_over(p_season text, p_role text, p_sub uuid, p_to uuid)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -569,7 +569,7 @@ begin
 end;
 $$;
 
-/** 108, and 111: only the subsystems they lead. */
+/** 108, and 115: only the subsystems they lead. */
 create or replace function public.my_positions()
 returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp
@@ -598,7 +598,7 @@ begin
 end;
 $$;
 
-/** 109, and 111: a pick counts only if whoever made it could give that role; the lead of a subsystem is written down (and undone). */
+/** 109, and 115: a pick counts only if whoever made it could give that role; the lead of a subsystem is written down (and undone). */
 create or replace function public.season_apply_people_109(p_change bigint, p_season text)
 returns text[]
 language plpgsql security definer set search_path = public, pg_temp
@@ -641,7 +641,7 @@ begin
           where h.season = p_season and h.role = v_role and h.sub is not distinct from v_sub and h.from_user = v_from and h.to_user = v_to)
           and (v_sub is null or exists (select 1 from person_org where user_id = v_from and leads and subsystem_id = v_sub));
         if v_ok is not true then
-          -- 111: both whoever starts it and whoever picked it have to be allowed
+          -- 115: both whoever starts it and whoever picked it have to be allowed
           v_problem := coalesce(nullif(role_move_problem(auth.uid(), v_role, v_from, v_to), ''), v_pickers[r.o]);
           if v_problem <> '' then raise exception '%', v_problem; end if;
         end if;
@@ -653,7 +653,7 @@ begin
           perform season_note(p_change, 'roles', jsonb_build_array(jsonb_build_object('user', v_to, 'was', to_jsonb(v_was), 'now', to_jsonb(roles_of(v_to)))));
         end if;
         if v_from is not null and exists (select 1 from profile_roles where user_id = v_from and role = v_role)
-           and (v_role is distinct from v_lead or v_sub is null or exists (select 1 from person_org where user_id = v_from and leads and subsystem_id = v_sub)) then   -- 111: a lead of something else stays one
+           and (v_role is distinct from v_lead or v_sub is null or exists (select 1 from person_org where user_id = v_from and leads and subsystem_id = v_sub)) then   -- 115: a lead of something else stays one
           v_left := case when v_role = v_lead and v_sub is not null then leave_led_subsystem(v_from, v_sub) end;
           if v_left is not null then perform season_note(p_change, 'left', jsonb_build_array(v_left)); end if;
           v_was := roles_of(v_from);
@@ -730,7 +730,7 @@ begin
 end;
 $$;
 
-/** 110, and 111: "another subsystem to lead", not just to be in. */
+/** 110, and 115: "another subsystem to lead", not just to be in. */
 create or replace function public.season_apply_people(p_change bigint, p_season text)
 returns text[]
 language plpgsql security definer set search_path = public, pg_temp
@@ -815,7 +815,7 @@ begin
 end;
 $$;
 
-/** 107, and 111: nor when it would change roles this person can't change. */
+/** 107, and 115: nor when it would change roles this person can't change. */
 alter function public.season_undo_problem() rename to season_undo_problem_107;
 create or replace function public.season_undo_problem()
 returns text
@@ -824,7 +824,7 @@ as $$
   select coalesce(nullif(season_undo_problem_107(), ''), season_undo_roles_problem());
 $$;
 
-/** 109, and 111: whoever led a subsystem before leads it again; refused when it would change roles this person can't change. */
+/** 109, and 115: whoever led a subsystem before leads it again; refused when it would change roles this person can't change. */
 create or replace function public.undo_new_season()
 returns text
 language plpgsql security definer set search_path = public, pg_temp
@@ -842,7 +842,7 @@ begin
   where a.change_id = (select id from season_changes where undone_at is null order by id desc limit 1);
   v_out := undo_new_season_107();
   for r in select x from jsonb_array_elements(coalesce(v_data -> 'left', '[]')) with ordinality e(x, o) order by o desc loop
-    v := jsonb_populate_record(null::person_org, '{"leads": true, "leads_by_name": ""}'::jsonb || r.x);   -- (left before 111: they led it)
+    v := jsonb_populate_record(null::person_org, '{"leads": true, "leads_by_name": ""}'::jsonb || r.x);   -- (left before 115: they led it)
     continue when not exists (select 1 from profiles where id = v.user_id) or not exists (select 1 from org_subsystems where id = v.subsystem_id)
       or exists (select 1 from person_org where user_id = v.user_id and subsystem_id = v.subsystem_id);
     if v.main then update person_org set main = false where user_id = v.user_id and main; end if;
@@ -863,4 +863,4 @@ revoke execute on function public.person_lead_settle(), public.role_change_probl
 revoke execute on function public.season_undo_problem() from public, anon;
 grant execute on function public.season_undo_problem() to authenticated;
 
-select public.migration_done(111, '111_role_safety.sql');
+select public.migration_done(115, '115_role_safety.sql');

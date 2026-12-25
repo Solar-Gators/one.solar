@@ -7,5 +7,5 @@
 **What it means**
 - Leads do everything in their own Spaces except delete for good, and move, hide or archive the Space (098).
 - It covers their own subsystem or division only, and is checked in the database. So leads can't add themselves to a new one.
-- Which subsystem someone leads is written down by whoever gives them the role (111), not read from where they're
+- Which subsystem someone leads is written down by whoever gives them the role (115), not read from where they're
   listed: people list themselves.

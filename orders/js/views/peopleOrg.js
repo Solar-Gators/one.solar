@@ -65,7 +65,7 @@ export function orgEditorHTML(org, uid, { compact = false } = {}) {
   const chips = mine.map((r, i) => {
     const can = mayEdit(scope, r.division_id);
     const name = esc(placeLabel(org, r));
-    const sets = can && r.subsystem_id && 'leads' in r && org.leadRole?.has(uid) && (uid !== auth.user?.id || auth.hasRole('admin'));   // 111: never for yourself
+    const sets = can && r.subsystem_id && 'leads' in r && org.leadRole?.has(uid) && (uid !== auth.user?.id || auth.hasRole('admin'));   // 115: never for yourself
     return `<span class="org-chip${r.main ? ' is-main' : ''}" title="${r.main ? 'Main subsystem' : ''}">${r.main ? '<span aria-hidden="true">★</span> ' : ''}${esc(placeLabel(org, r))}
       ${sets ? `<button type="button" class="org-x org-lead" data-org-lead="${i}" aria-pressed="${!!r.leads}" title="${r.leads ? 'Leads it. Press to stop' : 'Is in it, but doesn\'t lead it. Press to make them its lead'}" aria-label="Lead of ${name}">Lead</button>` : r.leads ? '<span class="org-lead" aria-label="Leads it">Lead</span>' : ''}
       ${can && !r.main && mine.length > 1 ? `<button type="button" class="org-x" data-org-main="${i}" title="Make this their main one" aria-label="Make ${esc(placeLabel(org, r))} the main one">☆</button>` : ''}
@@ -172,10 +172,10 @@ export async function renderPeopleOrg(el, { config }, { adminHeader, listProfile
       <thead><tr><th>Name</th><th>Positions</th><th>Divisions & subsystems</th></tr></thead>
       <tbody data-org-rows></tbody></table></div>`;
   const roleLabel = (k) => auth.roles.find((r) => r.key === k)?.label || k;
-  /** 111: leads to look at: several subsystems nobody confirmed (before 111 a lead led every one they were in), or none at all. */
+  /** 115: leads to look at: several subsystems nobody confirmed (before 115 a lead led every one they were in), or none at all. */
   const drawCheck = () => {
     const box = el.querySelector('[data-org-check]');
-    if (Number(config?.schemaVersion) < 111 || scope) return void (box.innerHTML = '');
+    if (Number(config?.schemaVersion) < 115 || scope) return void (box.innerHTML = '');
     const led = (p) => (org.byUser.get(p.id) || []).filter((r) => r.leads);
     const several = team.filter((p) => led(p).length > 1 && led(p).some((r) => !r.leads_by_name) && (p.id !== auth.user?.id || auth.hasRole('admin')));
     const none = team.filter((p) => org.leadRole.has(p.id) && !led(p).length);

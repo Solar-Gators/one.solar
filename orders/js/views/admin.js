@@ -404,7 +404,7 @@ async function renderPeople(el, { rerender, config }, part) {
       try {
         await api.setUserRoles(person.id, next);
         if (self) await auth.refresh(); // your menus and access change right away
-        // 111: a lead leads the one subsystem they're in; with several (or none) someone chooses
+        // 115: a lead leads the one subsystem they're in; with several (or none) someone chooses
         const lead = next.find((k) => !had.includes(k) && k === leadRole());
         const org = lead ? await loadOrg().catch(() => null) : null;
         const led = (org?.byUser.get(person.id) || []).filter((r) => r.leads).map((r) => org.subById.get(r.subsystem_id)?.name);

@@ -1,5 +1,5 @@
 /**
- * Roles only come from someone who may give them (111): the new season's picks, who leads which subsystem, handing
+ * Roles only come from someone who may give them (115): the new season's picks, who leads which subsystem, handing
  * over, and undoing a season. Also what happens to the leads who were there before the update.
  *
  *   node tests/roleSafety.test.mjs
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb, MIGRATIONS_DIR } from './support/supabase-stub.mjs';
 
-const db = await freshDb({ upTo: 110 });
+const db = await freshDb({ upTo: 114 });
 let passed = 0;
 async function test(name, fn) {
   try {
@@ -97,7 +97,7 @@ const roles = async (u) => (await one('select roles_of($1) r', [u])).r;
 const picks = async () => (await one(`select choices -> 'leads' l from season_plans where season = $1`, [SECOND]))?.l;
 const save = (who, list) => by(who, 'save_season_step', SECOND, 3, JSON.stringify(list), true);
 
-console.log('Roles only come from someone who may give them (111)');
+console.log('Roles only come from someone who may give them (115)');
 
 const before = {};
 for (const u of [nadia, omar, wes, kim, ce]) before[u] = await leads(u);
@@ -105,7 +105,7 @@ await by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'admin', sub
 const eve = await person('Eve Admin', ['member', 'admin']);
 await by(theo, 'answer_season', 'back', null);
 await by(ce, 'answer_season', 'leaving', eve);   // a Chief Engineer for an Admin, before the update
-await db.exec(readFileSync(new URL('111_role_safety.sql', MIGRATIONS_DIR), 'utf8'));
+await db.exec(readFileSync(new URL('115_role_safety.sql', MIGRATIONS_DIR), 'utf8'));
 const oldAnswer = await one('delete from season_answers where user_id = $1 returning *', [eve]);   // as the update left it; back in the test about step 1
 const picture = async () => JSON.stringify(await all(`select user_id, subsystem_id, main, leads from person_org order by 1, 2`)) + JSON.stringify(await all('select user_id, role from profile_roles order by 1, 2'));
 

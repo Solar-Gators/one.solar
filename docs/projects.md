@@ -98,7 +98,7 @@ Two layers:
    boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
    them or make your own.
 
-**Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (111), and a
+**Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
 Chief Engineer in its division (Admin → Divisions & people) can do everything in it without being given a role:
 archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
 - deleting items for good, which needs *Archive and delete items*;
