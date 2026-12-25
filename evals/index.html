@@ -1297,7 +1297,6 @@ async function route(){
     if (seq !== routeSeq) return;
     if (!saved && !leaveUnsaved("Leave")) { history.replaceState(null, "", "#/evals/" + st.row.id); return; }   // still on it, with the text
     dropUnsaved(st); evalState = null;
-    $("#main").inert = true;   // the old page stays up while the next one loads: nothing typed there could be saved
   }
   if (a === "rubrics") {
     section = "rubrics";
@@ -1309,6 +1308,7 @@ async function route(){
   } else if (a === "evals" && b === "preview" && !evalState?.row.preview) {   // a preview lives only on the page it was started on
     location.hash = can("evals.types") ? "#/setup" : "#/evals"; return;
   } else if (a === "evals" && b) {
+    if (!evalState) $("#main").inert = true;   // the old page stays up while this one loads: nothing typed there could be saved
     try { await openEval(b); }
     catch (e) { if (seq !== routeSeq) return; fail("Couldn't open that evaluation", e); location.hash = "#/evals"; return; }
     if (seq !== routeSeq) return;

@@ -16,7 +16,7 @@ const slow = (page, fn, waits) => page.evaluate(([f, w]) => (window.__net.waits[
 const fail = (page, fn, on) => page.evaluate(([f, o]) => (window.__net.fails[f] = o), [fn, on]);
 async function control(page) {
   await page.evaluate(async () => {
-    const { supabase } = await import('/tools/fake-supabase.js');
+    const { supabase } = await import('/orders/js/supabase.js');
     window.__net = { waits: {}, fails: {} };
     const rpc = supabase.rpc.bind(supabase);
     supabase.rpc = async (fn, args) => {
