@@ -36,7 +36,10 @@ const MIGRATIONS = { 2: '002_form_fields.sql', 3: '003_archive_and_import.sql', 
 const config = {};
 
 async function reloadConfig() {
-  const settings = await api.getSettings(); // `form` is only readable once signed in
+  useSettings(await api.getSettings()); // `form` is only readable once signed in
+}
+
+function useSettings(settings) {
   Object.assign(config, {
     teamName: 'Solar Gators',
     season: '',
@@ -342,14 +345,14 @@ async function main() {
   };
 
   try {
-    await auth.init(async (event) => {
+    const settings = await auth.init(async (event) => {
       if (event === 'SIGNED_IN' && goNext()) return;
       await reloadConfig().catch(() => {});
       updateChrome();
       if (event === 'SIGNED_OUT') location.hash = `#${homePath()}`;
       render();
-    });
-    await reloadConfig();
+    }, () => api.getSettings());
+    useSettings(settings);
   } catch (err) {
     app.innerHTML = errorBox(new Error(`Could not connect to the database: ${err.message}`));
     return;

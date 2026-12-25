@@ -24,9 +24,12 @@ async function loadProfile() {
     state.permissions = new Set();
     return;
   }
-  const [{ data: profile, error }, { data: roles }] = await Promise.all([
+  // All asked at once; nothing is set until every answer is in.
+  const [{ data: profile, error }, { data: roles }, { data: mine, error: rolesError }, everyRole] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
     supabase.from('roles').select('*').order('sort'),
+    supabase.from('profile_roles').select('role').eq('user_id', uid),
+    supabase.from('role_permissions').select('role, permission', { count: 'exact' }), // which roles are theirs isn't known yet
   ]);
   if (error) throw error;
   state.roles = roles || [];
@@ -41,15 +44,19 @@ async function loadProfile() {
   }
 
   // A person can have several roles (migration 008); before that, one `role` column.
-  const { data: mine, error: rolesError } = await supabase.from('profile_roles').select('role').eq('user_id', uid);
   profile.roles = rolesError ? [profile.role].filter(Boolean) : mine.map((r) => r.role);
   // 040: new accounts are Guests (no rows would mean the same to the database) until someone accepts them.
   if (!profile.roles.length) profile.roles = ['guest'];
 
   // 096: everyone on the team can do what Member can, whatever else they are (the database says the same).
   const onTeam = profile.roles.some((r) => r !== 'guest' && r !== 'alumni');
-  const { data: perms } = await supabase.from('role_permissions').select('permission').in('role', onTeam ? [...profile.roles, 'member'] : profile.roles);
-  state.permissions = new Set((perms || []).map((p) => p.permission));
+  const theirs = onTeam ? [...profile.roles, 'member'] : profile.roles;
+  let perms = (everyRole.data || []).filter((p) => theirs.includes(p.role));
+  // It didn't load, or the database sent only part of the list (its row limit): ask for just their roles.
+  if (everyRole.error || !(everyRole.count <= everyRole.data?.length)) {
+    perms = (await supabase.from('role_permissions').select('permission').in('role', theirs)).data || [];
+  }
+  state.permissions = new Set(perms.map((p) => p.permission));
 }
 
 export const auth = {
@@ -109,10 +116,17 @@ export const auth = {
     return state.permissions.has(permission);
   },
 
-  /** Load the current session and re-run `onChange(event)` when it changes. */
-  async init(onChange) {
+  /**
+   * Load the current session and re-run `onChange(event)` when it changes. `readSettings` is asked at the same time as
+   * the person's access; returns its answer.
+   */
+  async init(onChange, readSettings) {
     const { data } = await supabase.auth.getSession();
     state.session = data.session;
+    const uid = () => state.session?.user?.id;
+    const asked = uid();
+    const early = readSettings();
+    early.catch(() => {}); // reported below, after anything wrong with the person's own access
     await loadProfile();
 
     supabase.auth.onAuthStateChange((event, session) => {
@@ -131,6 +145,13 @@ export const auth = {
     // A password-reset link announces itself while the page loads, usually before the listener above exists
     // (emailLink.js catches it). Either way, open "Choose a new password" instead of Home.
     if (emailLink.recovery && state.session) state.recovering = true;
+
+    // Signed out meanwhile (their account was removed) or someone else now: what that person may read, not this answer.
+    if (uid() === asked) {
+      const settings = await early;
+      if (uid() === asked) return settings;
+    }
+    return readSettings();
   },
 
   async refresh() {
