@@ -14,7 +14,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [Finances](finances.md) | 8 | 34 |
 | [People, roles and settings](people.md) | 14 | 97 |
 | [Orders](orders.md) | 18 | 101 |
-| [Shared by every app](shared.md) | 12 | 68 |
+| [Shared by every app](shared.md) | 12 | 73 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.

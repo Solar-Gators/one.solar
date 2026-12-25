@@ -207,7 +207,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 ## Trigger functions (6)
 
 - `approver_stays` · 117:112
-- `delay_approval_messages` · 013:193
+- `delay_approval_messages` · 124:90 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
 - `os_notice_request` · 113:31
