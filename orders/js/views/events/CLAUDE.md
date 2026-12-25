@@ -12,6 +12,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 | `stats.js` | Who came to what |
 | `setup.js` | Categories, saved questions, lists of people |
 | `linkbox.js` | "Anyone on the team with the link" |
+| `calendar.js` | "Add to calendar": the pop-up; the file itself is made in `orders/js/events/ics.js` |
 | `people.js`, `pickers.js` | Picking people (`peoplePicker`, `personSelect`), and who's invited: use these in any form |
 | `kit.js` | Shared: the team, categories; dialogs come from Workbench's `kit.js` |
 
