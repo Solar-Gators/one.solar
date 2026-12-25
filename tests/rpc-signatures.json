@@ -1415,7 +1415,7 @@
   "anon": false
  },
  "retry_failed_notifications": {
-  "args": "",
+  "args": "p_only_count boolean",
   "returns": "jsonb",
   "anon": false
  },

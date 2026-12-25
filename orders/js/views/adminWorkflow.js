@@ -456,7 +456,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       const r = await api.sendNotificationsNow();
       box.innerHTML = r.failed
         ? errorBox(Object.assign(new Error(`${r.failed} message${r.failed === 1 ? '' : 's'} didn't go out${r.sent ? ` (${sentText(r)})` : ''}. The list below says what happens next.`), { details: r.errors || [] })) + note
-        : `<div class="alert alert-success">${r.sent ? `${sentText(r)}.` : log.some(needsRetry) ? 'Nothing is due yet. "Retry all failed" sends the ones below now.' : 'Nothing was waiting.'}${r.teams ? ' Look in Teams to see that it arrived.' : ''}</div>${note}`;
+        : `<div class="alert alert-success">${r.sent ? `${sentText(r)}.` : log.some((m) => m.status === 'pending' && m.attempts > 0) ? 'Nothing is due yet. The list below says when each message is tried again.' : 'Nothing was waiting.'}${r.teams ? ' Look in Teams to see that it arrived.' : ''}</div>${note}`;
     } catch (err) {
       box.innerHTML = errorBox(err) + note;
     }
@@ -514,8 +514,13 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       btn.disabled = true;
       const box = el.querySelector('#send-result');
       try {
-        const { left_out: left } = await api.retryFailedNotifications();
-        await sendNow(box, left ? `<p class="muted small">${left} left out: more than a week old, may have arrived already, no longer true, or the person left the team. Retry on one of them says which.</p>` : '');
+        const { retried: n, left_out: left } = await api.retryFailedNotifications({ onlyCount: true });
+        const note = left ? `<p class="muted small">${left} left out: more than a week old, from before "Retry all failed" was added, may have arrived already, no longer true, or the person left the team. Each has its own Retry below.</p>` : '';
+        if (!n) box.innerHTML = `<div class="alert alert-info">There is nothing "Retry all failed" can send.</div>${note}`;
+        else if (confirm(`Send ${n} message${n === 1 ? '' : 's'} again?`)) {
+          await api.retryFailedNotifications();
+          await sendNow(box, note);
+        }
       } catch (err) {
         box.innerHTML = errorBox(err);
       }

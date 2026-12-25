@@ -997,9 +997,9 @@ export const api = {
   async retryNotificationAnyway(id) {
     unwrap(await supabase.rpc('retry_notification_anyway', { p_id: id }));
   },
-  /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (115). */
-  async retryFailedNotifications() {
-    return unwrap(await supabase.rpc('retry_failed_notifications', {}));
+  /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (115). onlyCount: how many it would be. */
+  async retryFailedNotifications({ onlyCount = false } = {}) {
+    return unwrap(await supabase.rpc('retry_failed_notifications', { p_only_count: onlyCount }));
   },
   /** Run the sender now and wait for its answer: { sent, teams (how many of those), failed, errors }. */
   async sendNotificationsNow() {

@@ -156,6 +156,40 @@ await test('"Retry all failed" doesn\'t wait for the next try, and skips tests a
   assert.equal((await q(`select status, attempts from notification_outbox where event = 'test'`))[0].status, 'failed'); // tried once
 });
 
+await test('"Retry all failed" counts first, and never sends what was in the log before the update', async () => {
+  const { freshDb: fresh } = await import('./support/supabase-stub.mjs');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const file = readdirSync(dir).find((f) => f.endsWith('_message_retries.sql'));
+  const old = await fresh({ upTo: Number(file.slice(0, 3)) - 1 });
+  const oq = async (sql, p) => (await old.query(sql, p)).rows;
+  await oq(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'ada@ufl.edu', '{"full_name":"Ada"}')`, [people.admin]);
+  await oq(`insert into profile_roles (user_id, role) values ($1, 'admin') on conflict do nothing`, [people.admin]);
+  const put = (who, status, ago, attempts) => oq(`insert into notification_outbox (event, email, channel, payload, status, attempts, created_at, send_after) values ('approved', $1, 'teams', '{}', $2, $3, now() - $4::interval, now() - $4::interval)`, [who, status, attempts, ago]);
+  await put('failed@ufl.edu', 'failed', '1 hour', 5);
+  await put('waiting3days@ufl.edu', 'pending', '3 days', 0);
+  await put('waiting1hour@ufl.edu', 'pending', '1 hour', 0);
+  await old.exec(readFileSync(new URL(file, dir), 'utf8'));
+  await oq(`select claim_notifications(25)`);
+  await oq(`select finish_notification(id, false, 'busy') from notification_outbox where status = 'sending'`); // the last one fails after the update
+  await put('new@ufl.edu', 'failed', '1 hour', 5);
+  const asAda = async (sql) => {
+    await oq(`select set_config('request.jwt.claim.sub', $1, false)`, [people.admin]);
+    await old.exec('set role authenticated');
+    try { return await oq(sql); } finally { await old.exec('reset role'); }
+  };
+  const due = async () => (await oq(`select email from notification_outbox where status = 'pending' and send_after <= now() order by id`)).map((r) => r.email);
+  const press = async (only) => (await asAda(`select retry_failed_notifications(${only}) r`))[0].r;
+  assert.deepEqual(await press(true), { retried: 1, left_out: 2 });
+  assert.deepEqual(await due(), [], 'counting changes nothing');
+  assert.deepEqual(await press(false), { retried: 1, left_out: 2 });
+  assert.deepEqual(await due(), ['new@ufl.edu']);
+  assert.deepEqual(await press(true), { retried: 0, left_out: 2 }, 'already on its way');
+  await asAda(`select retry_notification(id) from notification_outbox where email = 'failed@ufl.edu'`); // the button on its row
+  assert.deepEqual(await due(), ['failed@ufl.edu', 'new@ufl.edu']);
+  await old.close();
+});
+
 await test('a person deactivated while their message was going out doesn\'t get it later', async () => {
   const [{ id }] = await add(1);
   await q(`select * from claim_notifications(1)`);

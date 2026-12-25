@@ -15,7 +15,7 @@ id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot j
 Read: `(is_member() AND (((kind = 'sponsor_card'::text) AND has_permission('sponsors.edit'::text)) OR ((kind = ANY (ARRAY['finance_sheet'::text, 'finance_row'::text,…`
 
 ### notification_outbox
-id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int
+id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!
 
 Read: `has_permission('site.admin'::text)`
 Triggers: delay_approval_messages, skip_former_member_notifications
@@ -90,9 +90,9 @@ Read: only through functions
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
 - `restore_deleted_record(id bigint)` → jsonb · 111:198
-- `retry_failed_notifications()` → jsonb · 115:197 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
-- `retry_notification(id bigint)` → void · 115:168 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
-- `retry_notification_anyway(id bigint)` → void · 115:183 · needs `site.admin` · The Admin was told what the doubt is, and wants it sent.
+- `retry_failed_notifications(only_count bool)` → jsonb · 115:200 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
+- `retry_notification(id bigint)` → void · 115:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
+- `retry_notification_anyway(id bigint)` → void · 115:186 · needs `site.admin` · The Admin was told what the doubt is, and wants it sent.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
@@ -105,10 +105,10 @@ Read: only through functions
 ## Helpers, only used inside the database (32)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 115:103 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
+- `claim_notifications(limit int)` → SETOF notification_outbox · 115:106 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 034:175 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
-- `finish_notification(id bigint, ok bool, error text)` → void · 115:142 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
-- `finish_notification_unsure(id bigint, error text)` → void · 115:158 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
+- `finish_notification(id bigint, ok bool, error text)` → void · 115:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
+- `finish_notification_unsure(id bigint, error text)` → void · 115:161 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
 - `fmt_money(p numeric)` → text · 034:28
 - `is_valid_date(value text)` → bool · 002:49 · Helpers
 - `keep_deleted(kind text, id uuid, label text, season text, snapshot jsonb, children jsonb)` → void · 047:45 · Keeping a copy
@@ -117,8 +117,8 @@ Read: only through functions
 - `my_display_name()` → text · 001:253
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
-- `notification_doubt(m notification_outbox)` → text · 115:76 · '' if a failed message can simply be sent again, or what an Admin should know first.
-- `notification_outdated(event text, request uuid, payload jsonb)` → text · 115:37 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
+- `notification_doubt(m notification_outbox)` → text · 115:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
+- `notification_outdated(event text, request uuid, payload jsonb)` → text · 115:40 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104

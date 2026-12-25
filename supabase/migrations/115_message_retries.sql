@@ -12,6 +12,7 @@ select public.migration_begin(115);
 --   3. retry_failed_notifications(): "Retry all failed", for messages up to a week old. It leaves out the ones there is a
 --      doubt about (notification_doubt): may have arrived, the person left the team, or no longer true ("was cancelled" for
 --      a request that was put back). Retry on one of those asks first: retry_notification_anyway().
+--      It also leaves out everything from before this update (old_backlog): only Retry on the message itself sends those.
 --   4. Every message given up on gets failed_at, so "Waiting on you" tells Admins about it (113). The error says why.
 --
 --   This runs before the new sender (functions/send-notifications) is live, so the old one has to work with it. The old one
@@ -25,7 +26,9 @@ alter table public.notification_outbox
   add column if not exists due_at timestamptz,                       -- when it was first meant to go out (send_after moves with each try)
   add column if not exists retried_at timestamptz,                   -- when an Admin pressed Retry
   add column if not exists maybe_arrived boolean not null default false,
-  add column if not exists claimed_with int;                         -- how many the sender took at once (1: the new sender)
+  add column if not exists claimed_with int,                         -- how many the sender took at once (1: the new sender)
+  add column if not exists old_backlog boolean not null default true; -- in the log before this update: every row there is now
+alter table public.notification_outbox alter column old_backlog set default false;
 update public.notification_outbox set due_at = send_after where due_at is null;
 alter table public.notification_outbox alter column due_at set default now(), alter column due_at set not null;
 update public.notification_outbox set status = 'failed', maybe_arrived = status = 'sending',
@@ -192,30 +195,35 @@ end;
 $$;
 
 -- Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now.
--- Left out: older than a week, test messages, and the ones notification_doubt() says something about.
--- Answers { retried, left_out }.
-create or replace function public.retry_failed_notifications()
+-- Left out: older than a week, from before this update, test messages, and the ones notification_doubt() says something about.
+-- Answers { retried, left_out }. With p_only_count it changes nothing: the page asks "Send 12 messages again?" first.
+create or replace function public.retry_failed_notifications(p_only_count boolean default false)
 returns jsonb
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
-  v_retried int;
+  v_ids bigint[];
   v_left int;
 begin
   perform require_permission('site.admin');
-  update notification_outbox o set status = 'pending', attempts = 0, error = '', failed_at = null, send_after = now(), retried_at = now()
-  where (status = 'failed' or (status = 'pending' and attempts > 0)) and event <> 'test'
-    and due_at >= now() - interval '7 days' and notification_doubt(o) = '';
-  get diagnostics v_retried = row_count;
-  select count(*) into v_left from notification_outbox where status = 'failed' and event <> 'test' and due_at >= now() - interval '30 days';
-  return jsonb_build_object('retried', v_retried, 'left_out', v_left);
+  select coalesce(array_agg(o.id), '{}') into v_ids from notification_outbox o
+  where (o.status = 'failed' or (o.status = 'pending' and o.attempts > 0)) and o.event <> 'test' and not o.old_backlog
+    and o.due_at >= now() - interval '7 days' and notification_doubt(o) = '';
+  select count(*) into v_left from notification_outbox
+  where status = 'failed' and event <> 'test' and due_at >= now() - interval '30 days' and id <> all (v_ids);
+  if not p_only_count then
+    -- the status again: the sender may have taken one meanwhile
+    update notification_outbox set status = 'pending', attempts = 0, error = '', failed_at = null, send_after = now(), retried_at = now()
+    where id = any (v_ids) and (status = 'failed' or (status = 'pending' and attempts > 0));
+  end if;
+  return jsonb_build_object('retried', cardinality(v_ids), 'left_out', v_left);
 end;
 $$;
 
 revoke execute on function public.finish_notification_unsure(bigint, text), public.notification_outdated(text, uuid, jsonb),
   public.notification_doubt(public.notification_outbox) from public, anon, authenticated;
 grant execute on function public.finish_notification_unsure(bigint, text) to service_role;
-revoke execute on function public.retry_failed_notifications(), public.retry_notification_anyway(bigint) from public, anon;
-grant execute on function public.retry_failed_notifications(), public.retry_notification_anyway(bigint) to authenticated;
+revoke execute on function public.retry_failed_notifications(boolean), public.retry_notification_anyway(bigint) from public, anon;
+grant execute on function public.retry_failed_notifications(boolean), public.retry_notification_anyway(bigint) to authenticated;
 
 select public.migration_done(115, '115_message_retries.sql');

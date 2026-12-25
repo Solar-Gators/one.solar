@@ -29,6 +29,11 @@ test('messages that failed: what the log says, and Retry all failed', async ({ p
   });
   await page.click('#send-now');
   await expect(page.locator('#send-result')).toContainText('Nothing is due yet');
+  page.once('dialog', (d) => { expect(d.message()).toBe('Send 2 messages again?'); d.dismiss(); });
+  await page.click('#retry-all');
+  await expect(row('two@')).toContainText('failed'); // Cancel sends nothing
+  await expect(page.locator('#retry-all')).toBeEnabled();
+  page.once('dialog', (d) => d.accept());
   await page.click('#retry-all');
   await expect(page.locator('#send-result')).toContainText('1 email sent, 1 message handed to Teams.');
   await expect(page.locator('#send-result')).toContainText('1 left out');
@@ -38,5 +43,14 @@ test('messages that failed: what the log says, and Retry all failed', async ({ p
   page.once('dialog', (d) => { expect(d.message()).toContain('It may have arrived already'); d.accept(); });
   await row('three@').locator('[data-retry]').click();
   await expect(row('three@')).toContainText('handed to Teams');
+
+  // One from before the update: Retry all says there is nothing to send, its own Retry sends it.
+  await sql(page, `insert into notification_outbox (event, email, channel, status, attempts, old_backlog) values ('approved', 'old@ufl.edu', 'teams', 'failed', 5, true)`);
+  await page.click('#send-now');
+  await page.click('#retry-all');
+  await expect(page.locator('#send-result')).toContainText('There is nothing "Retry all failed" can send.');
+  await expect(page.locator('#send-result')).toContainText('1 left out');
+  await row('old@').locator('[data-retry]').click();
+  await expect(row('old@')).toContainText('handed to Teams');
   expect(problems).toEqual([]);
 });
