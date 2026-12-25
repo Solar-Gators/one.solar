@@ -1,7 +1,7 @@
 /**
  * one.solar Inbox (inbox/, the bell), for every app, with the selected one beside the list, Linear-style. Two tabs (101):
  * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these) and "Updates"
- * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), cancelled events, and orders and sponsors (111), kept after you read them). Opening one goes to its page in its own app.
+ * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), cancelled events, and orders and sponsors (113), kept after you read them). Opening one goes to its page in its own app.
  * What you're told about is chosen in My account.
  */
 import { api } from '../api.js';

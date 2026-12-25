@@ -77,7 +77,7 @@ export async function renderItem(el, { config, params, rerender }) {
       + (need !== null ? ` · needs <strong>${esc(need)}</strong> ${unit}${short > 0 ? ` <span class="chip-tone tone-red">short by ${esc(short)}</span>` : ''}` : '')
       + (mayEdit ? ` <button type="button" class="btn btn-sm btn-ghost" data-ref-qty="${esc(r.id)}" data-qty="${esc(need ?? '')}">${need === null ? 'How many?' : 'Change'}</button>` : '');
   };
-  // 111: a linked order that was rejected or cancelled, while the item still needs the part; its owner is told in the Inbox too
+  // 113: a linked order that was rejected or cancelled, while the item still needs the part; its owner is told in the Inbox too
   const lost = item.category === 'done' || item.archived_at ? [] : x.refs.filter((r) => r.kind === 'order').map((r) => live.get('order')?.get(r.ref_id)).filter((d) => ['Rejected', 'Cancelled'].includes(d?.status));
   const waitingOn = x.depsIn.filter((d) => otherById.get(d.from_item)?.category !== 'done');
 

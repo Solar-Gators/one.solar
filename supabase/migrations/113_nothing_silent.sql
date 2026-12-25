@@ -1,7 +1,7 @@
-select public.migration_begin(111);
+select public.migration_begin(113);
 
 -- =============================================================================
--- 111: nothing that concerns you happens silently
+-- 113: nothing that concerns you happens silently
 -- =============================================================================
 --
 --   Inbox → Updates (os_notices, 105) also tells:
@@ -160,7 +160,7 @@ begin
 end;
 $$;
 
-/** 110, and 111: with my_notice_updates(). */
+/** 110, and 113: with my_notice_updates(). */
 create or replace function public.my_updates()
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -242,7 +242,7 @@ begin
     v_rows := v_rows || part;
   exception when insufficient_privilege or undefined_table or undefined_column then null;
   end;
-  v_rows := v_rows || my_notice_updates();   -- 111
+  v_rows := v_rows || my_notice_updates();   -- 113
   return jsonb_build_object(
     'unread', (select count(*) from jsonb_array_elements(v_rows) x where (x ->> 'unread')::boolean),
     'items', (select coalesce(jsonb_agg(x order by (x ->> 'at')::timestamptz desc), '[]') from (
@@ -261,7 +261,7 @@ begin
           and f.kind = n.kind and f.actor_name = n.actor_name and f.created_at = n.created_at)));
   update os_mentions set read_at = now() where user_id = auth.uid() and read_at is null and (p_ids is null or 'm' || id = any(p_ids));
   update os_notices n set read_at = now() where n.user_id = auth.uid() and n.read_at is null and (p_ids is null or 's' || n.id = any(p_ids)
-    -- 111: orders changed in one go are one line
+    -- 113: orders changed in one go are one line
     or (n.kind = 'order' and exists (select 1 from os_notices f where f.user_id = auth.uid() and 's' || f.id = any(p_ids)
           and f.kind = n.kind and f.title = n.title and f.actor_name = n.actor_name and f.created_at = n.created_at)));
 end;
@@ -269,7 +269,7 @@ $$;
 
 -- ---- 3. choices -------------------------------------------------------------------------------------------------
 
-/** 011, and 111: every message My account lists, and "inbox" beside email and teams. */
+/** 011, and 113: every message My account lists, and "inbox" beside email and teams. */
 create or replace function public.update_my_notification_events(p_events jsonb)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -298,7 +298,7 @@ $$;
 alter table public.notification_outbox add column if not exists failed_at timestamptz;
 create index if not exists notification_outbox_failed_idx on public.notification_outbox (failed_at) where status = 'failed';
 
-/** 010, and 111: when it gave up. (A message to someone who was deactivated is 'failed' without failed_at: nothing to fix.) */
+/** 010, and 113: when it gave up. (A message to someone who was deactivated is 'failed' without failed_at: nothing to fix.) */
 create or replace function public.finish_notification(p_id bigint, p_ok boolean, p_error text)
 returns void
 language sql security definer set search_path = public, pg_temp
@@ -332,7 +332,7 @@ begin
 end;
 $$;
 
-/** 107, and 111: with my_site_inbox(). */
+/** 107, and 113: with my_site_inbox(). */
 create or replace function public.my_inbox()
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -341,7 +341,7 @@ declare
   out jsonb := my_inbox_075();
 begin
   if auth.uid() is null then return out; end if;
-  out := season_inbox() || out || my_site_inbox();   -- 111
+  out := season_inbox() || out || my_site_inbox();   -- 113
   if not has_permission('people.accept') then return out; end if;
   select count(*) into n from waiting_people() w where w.email_confirmed;
   if n = 0 then return out; end if;
@@ -353,7 +353,7 @@ $$;
 
 -- ---- 5. the item's own page -------------------------------------------------------------------------------------
 
-/** 099, and 111: detail says who rejected or cancelled it, and why. */
+/** 099, and 113: detail says who rejected or cancelled it, and why. */
 create or replace function public.orders_link_describe(p_ids uuid[])
 returns setof public.os_link_row language sql stable security definer set search_path = public, pg_temp
 as $$
@@ -375,4 +375,4 @@ revoke execute on function public.my_notice_updates(), public.my_site_inbox(), p
 grant execute on function public.my_notice_updates(), public.my_site_inbox(), public.my_updates(), public.my_updates_read(text[]), public.my_inbox(),
   public.update_my_notification_events(jsonb) to authenticated;   -- the first two are called by the others, as the person
 
-select public.migration_done(111, '111_nothing_silent.sql');
+select public.migration_done(113, '113_nothing_silent.sql');

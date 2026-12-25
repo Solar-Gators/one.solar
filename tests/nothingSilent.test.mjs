@@ -1,5 +1,5 @@
 /**
- * Migration 111: a request rejected, cancelled or arrived tells its requester, watchers and whoever owns the work waiting
+ * Migration 113: a request rejected, cancelled or arrived tells its requester, watchers and whoever owns the work waiting
  * on it; a new sponsor lead is told and watches the card; people who run the site see problem reports and failed messages.
  * Run as real users against PGlite with every migration.
  *
@@ -89,7 +89,7 @@ const said = async (who) => (await news(who)).map((x) => `${x.title} | ${x.note}
 const clear = () => db.query(`delete from os_notices`);
 const cancel = (r, why, who = tess) => by(who, 'cancel_request', r.id, why);
 
-console.log('Nothing silent (111)');
+console.log('Nothing silent (113)');
 
 await test('rejected: the requester and the watchers are told who and why, not whoever did it, and nobody else', async () => {
   const r = await request('Nickel strip', 'Submitted', mia, [wes, admin]);
@@ -263,7 +263,7 @@ await test('people who run the site: one line for open problem reports and faile
   await db.query(`insert into notification_outbox (event, recipient_id, email, channel, payload, status) values ('test', $1, 'a@ufl.edu', 'email', '{}', 'failed')`, [mia]);
   const [a, b] = [await msg(), await msg()];
   for (const id of [a, b]) await call('finish_notification', id, false, 'mailbox full');
-  assert.deepEqual(await line(admin), [['1 problem report and 2 messages that could not be sent', 3, 'admin/#/admin/diagnostics']], 'failures from before 111 don\'t count');
+  assert.deepEqual(await line(admin), [['1 problem report and 2 messages that could not be sent', 3, 'admin/#/admin/diagnostics']], 'failures from before 113 don\'t count');
   for (const p of [mia, tess, cory, guest]) assert.deepEqual(await line(p), []);
   await by(admin, 'set_client_error_status', (await one(`select id from client_errors where kind = 'report'`)).id, 'resolved');
   await by(admin, 'retry_notification', a);

@@ -9,7 +9,7 @@ import { openPicker } from './projects/pick.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
-/** 111: messages that are also an update in the Inbox unless you say no, and which of them are, when it isn't all. Kept in notify_events as "inbox". */
+/** 113: messages that are also an update in the Inbox unless you say no, and which of them are, when it isn't all. Kept in notify_events as "inbox". */
 const INBOX_CHOICE = { rejected: '', cancelled: '', received: '', request_update: "when it's rejected, cancelled or arrives", sponsor_update: "when you're made the lead" };
 /** 101: Workbench's messages, one by one: [kind, wording, by email / Teams unless you say no]. Kept in pm_prefs.notify. */
 const WORKBENCH = [['assigned', 'Something is assigned to you', true], ['mentioned', 'Someone mentions you', true], ['review', 'Someone asks for your approval, or decides on a request you made', true],
