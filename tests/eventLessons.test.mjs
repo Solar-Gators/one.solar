@@ -1,5 +1,5 @@
 /**
- * "What should we do differently next time?" (115): who may write and read it, when, two hosts at once, and which past
+ * "What should we do differently next time?" (121): who may write and read it, when, two hosts at once, and which past
  * answers a new event shows. Against PGlite with every migration loaded.
  *
  *   node tests/eventLessons.test.mjs
@@ -46,7 +46,7 @@ const [admin, host, cohost, lead, ce, invited, outsider, guest, alum, former] = 
   await person('Gus', ['guest']), await person('Al', ['alumni']), await person('Fay', [])];
 const event = async (p = {}) => (await by(host, 'ev_save_event', null, { title: 'Test day', starts_at: hours(-5), ends_at: hours(-1), invite: { people: [invited] }, cohosts: [cohost], ...p })).id;
 
-console.log('What to do differently next time (115)');
+console.log('What to do differently next time (121)');
 
 const past = await event();
 // Made after it was over, so nobody was put on its list: put Mia there, as if she'd been invited in time.

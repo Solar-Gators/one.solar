@@ -1,5 +1,5 @@
 /**
- * Events → "What should we do differently next time?" (115). On an event that's over, the people running it get one box;
+ * Events → "What should we do differently next time?" (121). On an event that's over, the people running it get one box;
  * everyone else who can see the event reads the answer. In the form, the last answers for the same event (or its
  * category) are at the top, while there's still time to use them. Empty: nothing shows.
  */
@@ -18,7 +18,7 @@ const drafts = new Map();
 
 /** The card on the event's page. Leaves the box empty when there's nothing to show. */
 export function lessonCard(box, e, config) {
-  if (Number(config.schemaVersion) < 115 || (e.kind || 'event') !== 'event' || phase(e) !== 'over') return;
+  if (Number(config.schemaVersion) < 121 || (e.kind || 'event') !== 'event' || phase(e) !== 'over') return;
   const host = runs(e);
   if (!host && !e.lesson) return;
   const show = () => {
@@ -68,7 +68,7 @@ export function lessonCard(box, e, config) {
 
 /** At the top of the form: follows the title and category as they're filled in. */
 export async function lessonsInForm(box, form, { except, config }) {
-  if (Number(config.schemaVersion) < 115) return;
+  if (Number(config.schemaVersion) < 121) return;
   const rows = await ev.lessons().catch(() => null);
   if (!rows) return void (box.innerHTML = '<p class="hint">Couldn\'t load the notes from past events. You can still plan this one.</p>');
   const draw = () => {

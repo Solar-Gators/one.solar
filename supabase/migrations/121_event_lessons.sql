@@ -1,7 +1,7 @@
-select public.migration_begin(115);
+select public.migration_begin(121);
 
 -- =============================================================================
--- 115: "What should we do differently next time?" on an event that's over
+-- 121: "What should we do differently next time?" on an event that's over
 -- =============================================================================
 --
 --   1. Three new columns on ev_events: the answer, who wrote it last and when. Whoever can see the event can read it
@@ -46,4 +46,4 @@ $$;
 revoke execute on function public.ev_save_lesson(uuid, text, text) from public, anon;
 grant execute on function public.ev_save_lesson(uuid, text, text) to authenticated;
 
-select public.migration_done(115, '115_event_lessons.sql');
+select public.migration_done(121, '121_event_lessons.sql');
