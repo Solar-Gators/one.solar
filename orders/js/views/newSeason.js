@@ -337,7 +337,7 @@ export async function renderNewSeason(el, ctx) {
     const gone = chosen('approved', 'cancel') + chosen('drafts', 'delete');
     const changes = (choices.leads || []).filter((l) => l.to && l.to !== l.from);   // as saved, so nothing is left out
     const roles = changes.length;
-    const waits = leavers.filter((p) => p.leave_problem).length;   // 116: named below, with why
+    const waits = leavers.filter((p) => p.leave_problem).length;   // 117: named below, with why
     const prefix = `${config.requestIdPrefix || 'SG'}${season.slice(2, 4)}`;
     const budgets = Object.keys(config.workflow?.budgets?.amounts || {}).length;
     const warn = [

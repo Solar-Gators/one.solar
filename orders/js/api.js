@@ -114,7 +114,7 @@ async function attachSteps(rows) {
   return rows;
 }
 
-/** 116: who can decide each request that waits for approval, as r.standing (see approvalState in workflow.js). */
+/** 117: who can decide each request that waits for approval, as r.standing (see approvalState in workflow.js). */
 async function attachStanding(rows) {
   if (!rows.some((r) => r.status === 'Submitted')) return rows;
   const now = unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {};
@@ -302,10 +302,10 @@ export const api = {
     return count || 0;
   },
 
-  /** 116: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
+  /** 117: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
   async countToApprove() {
     const now = unwrapOr(null, await supabase.rpc('requests_waiting', {}));
-    if (!now) return null; // before 116
+    if (!now) return null; // before 117
     return Object.values(now).filter((s) => s.mine).length;
   },
 
@@ -893,7 +893,7 @@ export const api = {
     const answers = await Promise.all(keys.map(async (key) => [key, unwrap(await supabase.rpc('role_change_problem', { p_role: key })) || '']));
     return Object.fromEntries(answers);
   },
-  /** 116: who only an Admin can take off the team, because an approval depends on them: { user id: why } ({} before 116). */
+  /** 117: who only an Admin can take off the team, because an approval depends on them: { user id: why } ({} before 117). */
   async approverLeavingProblems() {
     return unwrapOr({}, await supabase.rpc('approver_leaving_problems', {})) || {};
   },

@@ -1,7 +1,7 @@
-select public.migration_begin(116);
+select public.migration_begin(117);
 
 -- =============================================================================
--- 116: someone who left the team never blocks an approval
+-- 117: someone who left the team never blocks an approval
 -- =============================================================================
 --
 --   1. approval_standing(): who can decide a request now. People named by its rule who are no longer on the team (Former
@@ -136,7 +136,7 @@ begin
 end;
 $$;
 
-/** Who should approve under a plan (010; 116: only people still on the team). */
+/** Who should approve under a plan (010; 117: only people still on the team). */
 create or replace function public.plan_approvers(p_plan jsonb)
 returns uuid[]
 language sql stable security definer set search_path = public, pg_temp
@@ -173,7 +173,7 @@ begin
   end if;
 
   v_plan := coalesce(v_req.approval_plan, jsonb_build_object('type', 'any', 'submitted_at', v_req.updated_at));
-  v_now := approval_standing(p_id, v_plan);   -- 116: only people still on the team count
+  v_now := approval_standing(p_id, v_plan);   -- 117: only people still on the team count
   if not (v_now ->> 'anyone')::boolean then
     if not (v_now -> 'people' ? auth.uid()::text or has_permission('workflow.edit')) then
       raise exception 'Only % can review %.',
@@ -246,7 +246,7 @@ begin
 
   -- ---- Orders: the queues -------------------------------------------------------------------------------
   begin
-    -- 116: only the ones this person can decide now, by the same rule as the approval page.
+    -- 117: only the ones this person can decide now, by the same rule as the approval page.
     mine := array(select w.key::uuid from jsonb_each(requests_waiting()) w where (w.value ->> 'mine')::boolean);
     n := cardinality(mine);
     if n > 0 and not (has_permission('request.review') or has_permission('request.order')) then
@@ -406,7 +406,7 @@ $$;
 
 -- ---- New season: an Admin must know they take a named approver off the team -------------------------------------
 
-/** 115, and 116: someone an approval depends on leaves only on their own answer or an Admin's, and only an Admin carries it out. */
+/** 115, and 117: someone an approval depends on leaves only on their own answer or an Admin's, and only an Admin carries it out. */
 create or replace function public.season_leaver_problem(p_answer season_answers)
 returns text
 language sql stable security definer set search_path = public, pg_temp
@@ -421,7 +421,7 @@ as $$
     else '' end;
 $$;
 
-/** 115, and 116: "graduating" or "leaving" for someone an approval depends on comes from them or an Admin. */
+/** 115, and 117: "graduating" or "leaving" for someone an approval depends on comes from them or an Admin. */
 create or replace function public.answer_season(p_answer text, p_user uuid)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -446,7 +446,7 @@ begin
     return;
   end if;
   if p_answer not in ('back', 'graduating', 'leaving') then raise exception 'Answer coming back, graduating or leaving.'; end if;
-  if p_answer <> 'back' and v_user <> auth.uid() and not is_admin() then   -- 116
+  if p_answer <> 'back' and v_user <> auth.uid() and not is_admin() then   -- 117
     select 'Only an Admin can do this: ' || n.why || '. They can also answer themselves.' into v_why from approver_needed() n where n.user_id = v_user;
     if found then raise exception '%', v_why using errcode = '42501'; end if;
   end if;
@@ -464,4 +464,4 @@ grant execute on function public.requests_waiting() to authenticated;
 revoke execute on function public.approver_leaving_problems() from public, anon;
 grant execute on function public.approver_leaving_problems() to authenticated;
 
-select public.migration_done(116, '116_approvals_leavers.sql');
+select public.migration_done(117, '117_approvals_leavers.sql');
