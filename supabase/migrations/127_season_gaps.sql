@@ -1,4 +1,4 @@
-select public.migration_begin(125);
+select public.migration_begin(127);
 
 -- =============================================================================
 -- 128: gaps in the season change
@@ -491,4 +491,4 @@ revoke execute on function public.season_undo_leads(), public.season_plan_115() 
 revoke execute on function public.season_plan(), public.save_season_step_seen(text, int, jsonb, boolean, jsonb) from public, anon;
 grant execute on function public.season_plan(), public.save_season_step_seen(text, int, jsonb, boolean, jsonb) to authenticated;
 
-select public.migration_done(125, '125_season_gaps.sql');
+select public.migration_done(127, '127_season_gaps.sql');

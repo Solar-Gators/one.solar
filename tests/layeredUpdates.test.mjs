@@ -83,7 +83,7 @@ await test('set_person_org: a lead given a subsystem is told about its notes (11
 const items = (price) => JSON.stringify([{ item_name: 'Bolt', vendor: 'McMaster', quantity: 1, unit_price: price, product_link: 'https://x.test', part_number: '1' }]);
 const send = (id, price) => by(mel, 'save_request', id, { title: 'Bolts', requester: 'Mel', subsystem: 'Electrical', priority: '', needed_by: '2027-03-01', justification: 'x' }, items(price), 'submit');
 
-await test('an approval: the only person named left (117), the request changed while a Chief Engineer read it (119), and it is over a budget the Treasurer\'s own purchase used up (097)', async () => {
+await test('an approval: the only person named left (117), the request changed while a Chief Engineer read it (119), and it is over a budget the Treasurer\'s own purchase used up, without saying the budget (125)', async () => {
   await as(admin, () => db.query(`select update_settings('workflow', $1)`, [{ rules: [{ name: 'Named', when: {}, then: { type: 'people', people: [kira] } }],
     budgets: { field: 'subsystem', amounts: { Electrical: '100' }, block: true } }]));
   const number = await send(null, 5);
@@ -97,7 +97,7 @@ await test('an approval: the only person named left (117), the request changed w
   await assert.rejects(by(ce, 'review_request_checked', first.id, 'approve', '', first.seen), (e) => e.code === 'OS409' && /\$5\.00 → \$30\.00/.test(e.detail));
   await db.query(`insert into finance_purchases (season, category, amount, description) values ($1, 'Electrical', 90, 'Bought by hand')`, [FIRST]);
   const again = await r();
-  await assert.rejects(by(ce, 'review_request_checked', first.id, 'approve', '', again.seen), /over its budget: \$90\.00 used \+ \$30\.00/);
+  await assert.rejects(by(ce, 'review_request_checked', first.id, 'approve', '', again.seen), /This would put Electrical \$20\.00 over budget/);
   await by(ce, 'review_request_checked', first.id, 'approve', 'We need it', again.seen);
   assert.equal((await r()).status, 'Approved');
 });

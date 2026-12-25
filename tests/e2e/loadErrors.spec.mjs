@@ -37,7 +37,7 @@ test('A read that fails is never shown as "nothing here"', async ({ page }) => {
   await visit('/finances/', '.alert-error');
   await expect(page.locator('.fin-tabs')).toHaveCount(0);
   await visit('/orders/#/treasurer', '[data-missed]');
-  await expect(page.locator('[data-missed]').first()).toContainText('Budgets, steps and notes are left out');
+  await expect(page.locator('[data-missed]').first()).toContainText('Steps and notes are left out');
 
   // Inbox: not "all caught up".
   await fail('my_inbox');

@@ -4,7 +4,7 @@
  * same rules (migration 010); this module only explains them.
  */
 import { auth } from './auth.js';
-import { STATUS } from './ui.js';
+import { STATUS, esc, fmtMoney } from './ui.js';
 
 export const RULE_TYPES = [
   { key: 'any', label: 'Any Chief Engineer', hint: 'Anyone with "Approve requests".' },
@@ -124,38 +124,28 @@ const answer = (r, key) => String(r?.[key] ?? r?.data?.[key] ?? '').trim();
 export const NEAR = 0.8;
 
 /**
- * Budget use for the current season: one row per budgeted value,
- * { value, amount, used, pending, remaining, over }. `used` counts Approved,
- * Ordered and Received requests, plus purchases the Treasurer logged on their own
- * (Finances → Purchases; cancelled ones don't count); `pending` is what's waiting
- * for approval. Same rule as the database's over-budget check.
+ * 125: budget amounts are for people who can see Finances. Everyone else is told only by how much a request goes over
+ * (api.budgetOver, api.budgetOverIf); the database doesn't send them more.
  */
-export function budgetSummary(config, requests, purchases = []) {
-  const { field, amounts } = workflowSettings(config).budgets;
-  if (!field) return [];
-  const spent = [STATUS.APPROVED, STATUS.ORDERED, STATUS.RECEIVED];
-  const inSeason = requests.filter((r) => !r.season || !config.season || r.season === config.season);
-  const tree = budgetParents(config);
-  return Object.entries(amounts || {})
-    .filter(([, amount]) => amount !== '' && Number.isFinite(Number(amount)))
-    .map(([value, amount]) => {
-      // 058: a category's use includes every category under it
-      const names = new Set([value.trim().toLowerCase(), ...below(tree, value)]);
-      const mine = inSeason.filter((r) => names.has(answer(r, field).trim().toLowerCase()));
-      const sum = (rows) => rows.reduce((s, r) => s + (r.total || 0), 0);
-      const own = (purchases || []).filter(
-        (p) => !p.request_id && p.dept_status !== 'cancelled' && (!config.season || p.season === config.season)
-          && names.has(String(p.category || '').trim().toLowerCase())
-      );
-      const used = sum(mine.filter((r) => spent.includes(r.status))) + own.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-      const pending = sum(mine.filter((r) => r.status === STATUS.SUBMITTED));
-      return { value, amount: Number(amount), used, pending, remaining: Number(amount) - used, over: used > Number(amount), near: used <= Number(amount) && used >= Number(amount) * NEAR };
-    });
-}
+export const seesBudgets = () => auth.can('finances.view') || auth.can('finances.edit');
+/** "This would put Suspension $140.00 over budget.", as HTML. `already`: it counts by now (approved). */
+export const overSentence = ({ name, over }, already = false) => `This ${already ? 'puts' : 'would put'} ${esc(name)} <strong>${fmtMoney(over)} over budget</strong>.`;
+/** The budget line this request counts toward ('' when it isn't this season's). */
+export const budgetLine = (config, request) => {
+  const { field } = workflowSettings(config).budgets;
+  return !field || (request.season && config.season && request.season !== config.season) ? '' : answer(request, field).trim();
+};
 
-/** Are any budgets set (so it's worth loading the season's requests to check them)? */
+/** The database's totals per budget (api.budgetUse), with what's left and whether it's over or nearly used up. */
+export const budgetRows = (rows) => (rows || []).map((r) => {
+  const [amount, used, pending] = [Number(r.amount), Number(r.used), Number(r.pending)];
+  return { value: r.value, amount, used, pending, remaining: amount - used, over: used > amount, near: used <= amount && used >= amount * NEAR };
+});
+
+/** Are any budgets set (so it's worth asking how much is used)? */
 export const hasBudgets = (config) => {
-  const { field, amounts } = workflowSettings(config).budgets;
+  const { field, amounts, hidden } = workflowSettings(config).budgets;
+  if (hidden) return !!field && Object.keys(amounts || {}).length > 0;   // 125: which ones have a budget isn't said
   return !!field && Object.values(amounts || {}).some((a) => a !== '' && Number.isFinite(Number(a)));
 };
 
@@ -163,18 +153,6 @@ export const hasBudgets = (config) => {
 const budgetParents = (config) => (Number(config?.schemaVersion) >= 58
   ? Object.fromEntries(Object.entries(workflowSettings(config).budgets.parents || {}).map(([c, p]) => [c.trim().toLowerCase(), String(p).trim().toLowerCase()]))
   : {});
-/** Every category under `name` (lower-cased). */
-function below(tree, name) {
-  const out = new Set();
-  const todo = [String(name).trim().toLowerCase()];
-  while (todo.length && out.size < 500) {
-    const p = todo.pop();
-    for (const [c, q] of Object.entries(tree)) if (q === p && !out.has(c)) (out.add(c), todo.push(c));
-  }
-  out.delete(String(name).trim().toLowerCase());
-  return [...out];
-}
-
 /**
  * The budget row this request counts against, or null: its own category's, else the nearest one above it
  * with a budget (058). If a budget further up is the one it would go over, that one is returned instead

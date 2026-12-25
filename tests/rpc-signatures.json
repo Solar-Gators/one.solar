@@ -59,9 +59,24 @@
   "returns": "uuid",
   "anon": true
  },
+ "budget_over": {
+  "args": "p_requests uuid[]",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "budget_over_if": {
+  "args": "p_line text, p_total numeric, p_except uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "budget_rename_parents": {
   "args": "p_from text, p_to text, p_deleting boolean",
   "returns": "void",
+  "anon": false
+ },
+ "budget_use": {
+  "args": "p_except uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "cancel_request": {
@@ -939,6 +954,11 @@
   "returns": "void",
   "anon": false
  },
+ "old_pages_still_open": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
  "org_add_subsystems": {
   "args": "p_division uuid, p_names text[]",
   "returns": "integer",
@@ -1597,6 +1617,11 @@
  "season_welcome": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "sees_finances": {
+  "args": "",
+  "returns": "boolean",
   "anon": false
  },
  "set_budgets": {

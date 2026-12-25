@@ -71,6 +71,7 @@ test('Orders home: approvals first with the budget after, deliveries three at a 
   await request(page, 'SG27-811', 'Motor controller spare', 'Submitted', 'Motor', 'Mitsuba', 410);
   await request(page, 'SG27-812', 'Thermal pads', 'Submitted', 'Battery', 'Digikey', 96.25);
   for (const [i, [t, v, d]] of [['Carbon cloth for the lower shell', 'Rock West', 16], ['Cell holders', 'Mouser', 5], ['M4 titanium bolts', 'McMaster-Carr', 2], ['Kapton tape', 'Digikey', 1]].entries()) await request(page, `SG27-82${i}`, t, 'Ordered', 'Chassis', v, 20, d);
+  await page.reload();   // the budget was changed in the database: a page that's open has read the settings already
   await open(page, '/orders/#/home', '.home-approve');
   const first = page.locator('.home-approve tr', { hasText: 'Motor controller spare' });
   await expect(first).toContainText('$180.00 left');
