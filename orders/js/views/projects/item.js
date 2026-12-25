@@ -25,6 +25,7 @@ import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
 import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
+import { typingOn, typed } from '../../keepTyping.js';
 
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
@@ -299,7 +300,7 @@ export async function renderItem(el, { config, params, rerender }) {
         <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
-          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions required></textarea>
+          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions required></textarea>
             <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
@@ -337,9 +338,13 @@ export async function renderItem(el, { config, params, rerender }) {
   // change in place; then the page refreshes quietly (history, warnings) behind the new value
   bindInline(el, { b, itemOf: (id) => (id === item.id ? item : null), cfgOf: () => cfg, after: () => again() });
   bindQuickAdd(el, { b, done: again });
+  // The boxes' names for keepTyping.js: what's in them moves over when the page is drawn again.
+  const [titleBox, descBox, fieldBox] = [`~item:${item.id}:title`, `item:${item.id}:description`, (key, tag) => `${tag === 'TEXTAREA' ? '' : '~'}item:${item.id}:f:${key}`];
   const renameTitle = (node) => {
     const input = Object.assign(document.createElement('input'), { type: 'text', value: item.title, maxLength: 200, className: 'pm-title-input' });
     input.setAttribute('aria-label', 'Title');
+    input.dataset.typing = titleBox;
+    input.defaultValue = item.title;
     node.replaceWith(input);
     input.focus();
     input.select();
@@ -355,28 +360,30 @@ export async function renderItem(el, { config, params, rerender }) {
     };
     input.addEventListener('keydown', (e) => (e.key === 'Enter' ? (e.preventDefault(), finish(true)) : e.key === 'Escape' ? finish(false) : null));
     input.addEventListener('blur', () => finish(true));
+    input.addEventListener('typing-moved', () => (done = true));
   };
   el.querySelector('[data-rename-title]')?.addEventListener('click', (e) => renameTitle(e.currentTarget));
   el.querySelector('[data-rename-title]')?.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), renameTitle(e.currentTarget)));
   const editDescription = () => {
     const box = el.querySelector('[data-desc]');
-    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-rich data-mentions>${esc(item.description || '')}</textarea>
+    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-typing="${descBox}" data-rich data-mentions>${esc(item.description || '')}</textarea>
       <div class="hint">Type @ to mention someone. Ctrl+Enter saves, Esc cancels.</div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel-desc>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>`;
     const form = box.querySelector('form');
-    const area = form.querySelector('textarea');
-    area.focus();
+    const text = () => form.querySelector('textarea').value;   // (the box itself can be swapped: keepTyping.js)
+    form.querySelector('textarea').focus();
+    const done = () => (typed(descBox), again());
     const save = async () => {
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       btn.textContent = 'Saving…';
-      if (await saveField({ b, item, cfg, root: el, after: again }, { description: area.value })) return;
+      if (await saveField({ b, item, cfg, root: el, after: done }, { description: text() })) return;
       btn.disabled = false;   // refused: what was typed stays, with the reason in the notice
       btn.textContent = 'Save';
     };
     form.onsubmit = (e) => (e.preventDefault(), save());
-    area.addEventListener('keydown', (e) => (e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? (e.preventDefault(), save()) : e.key === 'Escape' && area.value === (item.description || '') ? again() : null));
-    form.querySelector('[data-cancel-desc]').onclick = async () => (area.value === (item.description || '') || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) && again();
+    form.addEventListener('keydown', (e) => !e.target.matches('textarea') ? null : (e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? (e.preventDefault(), save()) : e.key === 'Escape' && text() === (item.description || '') ? done() : null));
+    form.querySelector('[data-cancel-desc]').onclick = async () => (text() === (item.description || '') || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) && done();
   };
   /**
    * Change one field right where it shows: the value turns into that field's input (the same one the "new item"
@@ -397,12 +404,15 @@ export async function renderItem(el, { config, params, rerender }) {
     holder.innerHTML = `${fieldInput(key, { b, cfg, item, parents, collaborators: collab }, { required: !!required })}
       <div class="pm-ief-actions"><button type="submit" class="btn btn-sm btn-primary">Save</button><button type="button" class="btn btn-sm btn-ghost" data-ief-cancel>Cancel</button>
         <span class="muted small">Enter saves · Esc cancels</span></div>`;
+    const words = holder.querySelector('textarea, input:is([type="text"], [type="number"], [type="url"], :not([type]))');
+    const name = words && !holder.querySelector('.pm-people') ? fieldBox(key, words.tagName) : '';
+    if (name) words.dataset.typing = name;
     box.hidden = true;
     box.after(holder);
     const input = holder.querySelector('input:not([type=hidden]), select, textarea, summary');
     if (input?.tagName === 'SUMMARY') input.parentElement.open = true;
     else input?.focus();
-    const close = () => (holder.remove(), (box.hidden = false), box.focus());
+    const close = () => (name && typed(name), holder.remove(), (box.hidden = false), box.focus());
     let busy = false;
     const save = async () => {
       if (busy) return;
@@ -411,7 +421,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (patch.custom) patch.custom = { ...(item.custom || {}), ...patch.custom };
       busy = true;
       holder.querySelectorAll('button').forEach((x) => (x.disabled = true));
-      if (await saveField({ b, item, cfg, root: el, after: again }, patch)) return;
+      if (await saveField({ b, item, cfg, root: el, after: () => (name && typed(name), again()) }, patch)) return;
       busy = false;   // refused: what was typed stays, with the reason in the notice
       holder.querySelectorAll('button').forEach((x) => (x.disabled = false));
     };
@@ -564,9 +574,20 @@ export async function renderItem(el, { config, params, rerender }) {
       sending = true;
       const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)));
       sending = false;   // if it wasn't saved, what they wrote is still there to send again
+      const box = el.querySelector('[data-comment] textarea');
+      if (ok && box.value.trim() === body) (box.value = '', typed(box.dataset.typing));   // more typed while it saved: it stays
       if (ok) again();
     }
   });
+
+  // An editor that was open when the page was drawn again (or when the sign-in expired): open here too.
+  if (mayEdit) {
+    if (typingOn(descBox)) editDescription();
+    const title = typingOn(titleBox) && el.querySelector('[data-rename-title]');
+    if (title) renameTitle(title);
+    const field = [...el.querySelectorAll('[data-edit-field]')].find((x) => typingOn(fieldBox(x.dataset.editField, 'TEXTAREA')) || typingOn(fieldBox(x.dataset.editField, 'INPUT')));
+    if (field) editInPlace(field);
+  }
 }
 
 /** A way to find this control again once the page has been drawn again. */
