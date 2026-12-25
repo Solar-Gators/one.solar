@@ -149,6 +149,59 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   expect(problems).toEqual([]);
 });
 
+test('115: after the start too, nobody is taken off the team without being named: finish, step 3, step 1, and when an answer changes meanwhile', async ({ page }) => {
+  const { problems, q, next } = await start(page);
+  const [mia, noah] = ['00000000-0000-0000-0000-0000000005f1', '00000000-0000-0000-0000-0000000005f2'];
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'mia-n@ufl.edu', 'x', '{"full_name":"Mia Moss"}'), ($2, 'noah-n@ufl.edu', 'x', '{"full_name":"Noah North"}')`, [mia, noah]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member'), ($2, 'member') on conflict do nothing`, [mia, noah]);
+  const says = (id, what) => q(`insert into season_answers (season, user_id, answer, by_name, by_user) values ($1, $2, $3, 'x', $2) on conflict (season, user_id) do update set answer = excluded.answer`, [next, id, what]);
+  const gone = async () => (await q(`select user_id u from profile_roles where role = 'alumni' and user_id in ($1, $2) order by 1`, [mia, noah])).map((r) => r.u);
+  await open(page, '/admin/#/admin/new-season/5', '#start-season');
+  let asked = answer(page);
+  await page.click('#start-season');
+  await asked;
+  await expect(page.locator('#season-started')).toBeVisible();
+
+  const steps = [
+    { at: 5, button: '#ns-finish', ready: '#ns-finish' },
+    { at: 3, button: '#ns-save', ready: '[data-lead]' },
+    { at: 1, button: '#ns-save', ready: '.ns-more' },
+  ];
+  for (const { at, button, ready } of steps) {
+    await q('delete from season_answers');
+    await says(mia, 'leaving');
+    await page.goto(`/admin/#/admin/new-season/${at}`);
+    await page.reload();   // the same address doesn't load again by itself
+    await expect(page.locator(ready).first()).toBeVisible();
+    await says(noah, 'leaving');   // while the page is open
+    let dialogs = 0;
+    const count = (d) => { dialogs++; return d.dismiss(); };
+    page.on('dialog', count);
+    await page.click(button);
+    await expect(page.locator('.os-toast', { hasText: 'Nothing was done. Check it again' }).first()).toBeVisible();
+    page.off('dialog', count);
+    expect(dialogs, `step ${at}`).toBe(0);
+    expect(await gone(), `step ${at}`).toEqual([]);
+
+    asked = answer(page, false);   // now both are named, and "no" does nothing
+    await page.click(button);
+    expect(await asked, `step ${at}`).toContain('Mia Moss, Noah North leave the team');
+    await expect(page.locator(button)).toBeEnabled();
+    expect(await gone(), `step ${at}`).toEqual([]);
+  }
+
+  // step 1: an answer filled in on the page itself is named as well
+  await page.click('.ns-more summary');
+  await page.selectOption(`[data-answer="${mia}"]`, 'back');
+  await expect(page.locator('.ns-nums')).toContainText('1 leaving');
+  asked = answer(page);
+  await page.click('#ns-save');
+  expect(await asked).toMatch(/^Noah North leaves the team/);
+  await expect(page.locator('.os-toast', { hasText: 'Saved and done.' }).first()).toBeVisible();
+  expect(await gone()).toEqual([noah]);
+  expect(problems).toEqual([]);
+});
+
 test('the only Treasurer: a warning before Graduated, Deactivate and taking the role away; then their work is handed over', async ({ page }) => {
   const { problems, q } = await start(page);
   const theo = '00000000-0000-0000-0000-0000000005ea';

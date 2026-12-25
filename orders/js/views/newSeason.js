@@ -107,12 +107,28 @@ export async function renderNewSeason(el, ctx) {
   const next = (n) => { releaseGuard(); history.replaceState(null, '', `#/admin/new-season/${n}`); };
   /** 115: whoever filled in an answer for someone else is named, and nobody leaves without being named first. */
   const said = (p) => (p.answer_by === undefined ? '' : p.answer_by ? `${p.answer_by} filled this in` : 'Said so themselves');
-  const goes = leavers.filter((p) => !p.leave_problem);
-  const leaveText = () => (goes.length ? `${goes.map((p) => p.name).join(', ')} ${goes.length === 1 ? 'leaves' : 'leave'} the team and ${goes.length === 1 ? 'loses' : 'lose'} access to its pages.` : '');
-  const okToLeave = () => !goes.length || confirm(`${leaveText()} Do this now?`);
+  const peopleKey = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);
+  /**
+   * Before anything that changes people: look again, as someone may have answered or picked while this page was open.
+   * `question` gets "Ann, Bo leave the team…" ('' when nobody does) and returns what to ask ('' to go on without asking).
+   * true: go on. false: they said no. null: it changed, so nothing is done and the page redraws.
+   */
+  const agreed = async (question = (names) => names && `${names} Do this now?`) => {
+    const now = await api.seasonPlan();
+    if (peopleKey(now) !== peopleKey(plan)) {
+      setFlash('Someone changed who leaves or who gets a role while this page was open. Nothing was done. Check it again, then press the button.', 'warning');
+      return null;
+    }
+    const goes = now.people.filter((p) => leaving(p) && !p.leave_problem);
+    const text = question(goes.length ? `${goes.map((p) => p.name).join(', ')} ${goes.length === 1 ? 'leaves' : 'leave'} the team and ${goes.length === 1 ? 'loses' : 'lose'} access to its pages.` : '');
+    return !text || confirm(text);
+  };
   /** Save a step, tick it, and go to the next one. After the start, people changes happen right away. */
   const saveStep = async (n, value) => {
-    if (started && (n === 1 || n === 3) && !okToLeave()) return false;
+    if (started && (n === 1 || n === 3)) {
+      const ok = await agreed();
+      if (!ok) return ok;
+    }
     await api.saveSeasonStep(season, n, value, true);
     if (started && (n === 1 || n === 3)) {
       const failed = await api.finishSeasonPeople();
@@ -287,7 +303,8 @@ export async function renderNewSeason(el, ctx) {
       <div class="form-actions"><button type="button" class="btn" id="undo-season">Undo, go back to ${esc(from)}</button></div>
       <p class="muted small">Undo puts numbers, budgets, orders, work and roles back. It works until the first new request is submitted, or money is added to ${esc(season)}.</p>`}`;
     act('#ns-finish', async () => {
-      if (!okToLeave()) return false;
+      const ok = await agreed();
+      if (!ok) return ok;
       const failed = await api.finishSeasonPeople();
       setFlash(failed.length ? `Still to do: ${failed.join(' · ')}` : 'Everyone is set for the new season.', failed.length ? 'warning' : 'success');
     });
@@ -321,12 +338,10 @@ export async function renderNewSeason(el, ctx) {
       ${go('start-season', `Start ${season}`)}
       <p class="muted small">It asks if you're sure first, and it can be undone until the first new request is submitted.</p>`;
     act('#start-season', async () => {
-      // 115: someone may have answered or picked while this page was open
-      const key = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);
-      if (key(await api.seasonPlan()) !== key(plan)) return void setFlash('Someone changed who leaves or who gets a role while this page was open. Check the list again, then start.', 'warning');
       const month = new Date().getMonth(); // seasons change in summer: May to August
       const odd = month < 4 || month > 7 ? `It's ${new Date().toLocaleDateString('en-US', { month: 'long' })}, and seasons usually change between May and August. ` : '';
-      if (!confirm(`${odd}Start the ${season} season now? ${leaveText()}${goes.length ? ' ' : ''}New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`)) return false;
+      const ok = await agreed((names) => `${odd}Start the ${season} season now? ${names}${names ? ' ' : ''}New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`);
+      if (!ok) return ok;
       const res = await api.startPlannedSeason(season);
       await reloadConfig();
       setFlash(`Welcome to ${season}! New requests will be numbered ${res.prefix}-001, ${res.prefix}-002, …`);
