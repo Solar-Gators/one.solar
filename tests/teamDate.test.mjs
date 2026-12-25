@@ -1,5 +1,5 @@
 /**
- * "Today" is the date in Florida (111), whatever time zone the database or the computer is on: in the evening, at both
+ * "Today" is the date in Florida (114), whatever time zone the database or the computer is on: in the evening, at both
  * daylight-saving changes, and on New Year's Eve. And nobody goes back to the database's own date by accident.
  *
  *   node tests/teamDate.test.mjs

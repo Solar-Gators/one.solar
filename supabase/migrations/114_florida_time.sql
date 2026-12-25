@@ -1,7 +1,7 @@
-select public.migration_begin(111);
+select public.migration_begin(114);
 
 -- =============================================================================
--- 111: "today" is the date in Florida, not the database's own date
+-- 114: "today" is the date in Florida, not the database's own date
 -- =============================================================================
 --
 -- Supabase databases run on world time (UTC), so from 7 pm in Florida (8 pm in summer) the database's own date is already
@@ -56,4 +56,4 @@ $$;
 alter table public.inventory_movements alter column occurred_on set default public.os_today();
 alter table public.inventory_receipts alter column received_on set default public.os_today();
 
-select public.migration_done(111, '111_florida_time.sql');
+select public.migration_done(114, '114_florida_time.sql');

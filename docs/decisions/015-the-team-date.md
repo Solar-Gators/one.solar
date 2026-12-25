@@ -8,7 +8,7 @@ today was called overdue, and evening orders got the next day's date. Students w
 **What it means**
 - In the database: `os_today()` for today, `os_day(created_at)` for the day something happened. Never `current_date`,
   `now()::date` or `created_at::date`. In the pages: `todayISO()`, never `new Date().toISOString().slice(0, 10)`.
-- `tests/teamDate.test.mjs` fails, and names the function, if a change goes back to the database's own date. Migration 111
+- `tests/teamDate.test.mjs` fails, and names the function, if a change goes back to the database's own date. Migration 114
   edited functions in older files in place, so text copied from those files still has the old way: change it as you copy.
 
 **What else we looked at**
