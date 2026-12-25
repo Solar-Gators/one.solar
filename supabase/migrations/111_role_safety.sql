@@ -13,7 +13,10 @@ select public.migration_begin(111);
 --      Admin → Users, and it's checked again when the season starts. Picks saved before this don't say who made them:
 --      they're shown, and wait until an Admin saves step 3 again.
 --   3. A lead hands over only a subsystem they lead, and stops leading it.
---   4. Undoing a season is refused when it would change roles the person couldn't change themselves; an Admin can.
+--   4. Undoing a season is refused when it would change roles the person couldn't change themselves (an Admin can), and
+--      when it would leave the team with no Admin.
+--   5. Step 1's answers keep who filled them in (season_answers.by_user). What someone answered themselves is changed only
+--      by them or an Admin, and only an Admin answers for another Admin. Step 5 names everyone who leaves.
 --   Nothing stored before this is deleted.
 -- =============================================================================
 
@@ -24,6 +27,15 @@ begin
     update public.person_org o set leads = true
     where o.subsystem_id is not null
       and exists (select 1 from public.profile_roles p where p.user_id = o.user_id and p.role = public.eval_seed_key('subsystem_lead'));
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'season_answers' and column_name = 'by_user') then
+    alter table public.season_answers add column by_user uuid references public.profiles(id) on delete set null;   -- null: from before 111, somebody else's
+    update public.season_answers a set by_user = a.user_id from public.profiles p
+    where p.id = a.user_id and a.by_name <> '' and a.by_name in (p.full_name, p.email);
   end if;
 end $$;
 
@@ -39,7 +51,8 @@ declare
   v_user uuid := coalesce(new.user_id, old.user_id);
   v_lead text := eval_seed_key('subsystem_lead');
 begin
-  if coalesce(new.role, old.role) is distinct from v_lead then return null; end if;
+  if coalesce(new.role, old.role) is distinct from v_lead
+     and (tg_op = 'INSERT' or exists (select 1 from roles where key = old.role)) then return null; end if;   -- (the role itself was deleted: it leaves nothing behind)
   if not exists (select 1 from profile_roles where user_id = v_user and role = v_lead) then
     update person_org set leads = false, leads_by_name = '' where user_id = v_user and leads;
   elsif tg_op = 'DELETE' then   -- taken away and put back by the same save: not newly given
@@ -169,7 +182,7 @@ begin
     end if;
     if not exists (select 1 from jsonb_array_elements(v_new) x where x ->> 'd' = v_div.id::text and (x ->> 's') is not distinct from v_sub.id::text) then
       v_new := v_new || jsonb_build_array(jsonb_build_object('d', v_div.id, 's', v_sub.id, 'main', coalesce((it ->> 'main')::boolean, false),
-        'leads', v_leads, 'by', case when not v_leads then '' when it ? 'leads' and v_gives or not v_sub.id = any(v_led) then coalesce(my_name(), '')
+        'leads', v_leads, 'by', case when not v_leads then '' when it ? 'leads' and v_gives and person_org_may_edit(p_user, v_div.id) or not v_sub.id = any(v_led) then coalesce(my_name(), '')
           else (select leads_by_name from person_org where user_id = p_user and subsystem_id = v_sub.id limit 1) end));
     end if;
   end loop;
@@ -363,9 +376,15 @@ begin
   v := season_plan_107();
   v_season := v ->> 'season';
   if jsonb_typeof(v -> 'started') = 'object' then
-    v := jsonb_set(v, '{started,undo_admin}', to_jsonb(season_undo_roles_problem() <> '' and v -> 'started' ->> 'undo_problem' = season_undo_roles_problem()));
+    v := jsonb_set(v, '{started,undo_wait}', to_jsonb(season_undo_problem_107() = '' and season_undo_roles_problem() <> ''));   -- it can be, by someone else or after something
   end if;
   return v || jsonb_build_object(
+    'people', (select coalesce(jsonb_agg(l.x || jsonb_build_object(
+        'answer_by', case when a.by_user is distinct from a.user_id then coalesce((select nullif(full_name, '') from profiles where id = a.by_user), nullif(a.by_name, ''), 'someone') end,
+        'answer_locked', season_answer_problem(auth.uid(), p.id, v_season),
+        'leave_problem', season_leaver_problem(a)) order by l.o), '[]')
+      from jsonb_array_elements(v -> 'people') with ordinality l(x, o) join profiles p on p.id::text = l.x ->> 'id'
+      left join season_answers a on a.user_id = p.id and a.season = v_season),
     'choices', (v -> 'choices') || jsonb_build_object('leads', (
       select coalesce(jsonb_agg(l.x || jsonb_build_object(
         'to_name', (select coalesce(nullif(full_name, ''), email) from profiles where id::text = l.x ->> 'to'),
@@ -381,7 +400,69 @@ begin
 end;
 $$;
 
+-- ---- Step 1 keeps who said what ---------------------------------------------------------------------------------
+
+/** Why p_by may not fill in, change or take away someone's answer ('' = they may). */
+create or replace function public.season_answer_problem(p_by uuid, p_user uuid, p_season text)
+returns text
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select case when p_by = p_user or is_admin(p_by) then ''
+    when is_admin(p_user) then 'Only an Admin can answer for an Admin.'
+    when exists (select 1 from season_answers where season = p_season and user_id = p_user and by_user = p_user)
+      then format('%s answered this themselves. Ask them to change it, or ask an Admin.', coalesce((select nullif(full_name, '') from profiles where id = p_user), 'They'))
+    else '' end;
+$$;
+
+/** Why someone's "graduating" or "leaving" can't be carried out: an Admin leaves only when they or another Admin said so. */
+create or replace function public.season_leaver_problem(p_answer season_answers)
+returns text
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select case when p_answer.answer in ('graduating', 'leaving') and is_admin(p_answer.user_id) and p_answer.by_user is distinct from p_answer.user_id
+      and not coalesce(is_admin(p_answer.by_user), false)
+    then 'only an Admin can answer for an Admin. They, or an Admin, have to answer again on step 1.' else '' end;
+$$;
+
+/** 107, and 111: not over someone's own answer, nor for an Admin, unless an Admin does it. */
+create or replace function public.answer_season(p_answer text, p_user uuid)
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_user   uuid := coalesce(p_user, auth.uid());
+  v_season text := season_planned();
+  v_why    text;
+begin
+  if auth.uid() is null or not is_member() then raise exception 'Only people on the team can answer.'; end if;
+  if v_user <> auth.uid() then perform require_permission('seasons.manage'); end if;
+  if not is_member(v_user) then raise exception 'They''re not on the team any more.'; end if;
+  if v_season = '' then raise exception 'There''s no season to answer for.'; end if;
+  if v_season = current_season() and v_user = auth.uid() and not has_permission('seasons.manage') then
+    raise exception '% has already started. Tell a Chief Engineer if your plans changed.', v_season;
+  end if;
+  perform 1 from season_answers where season = v_season and user_id = v_user for update;
+  v_why := season_answer_problem(auth.uid(), v_user, v_season);
+  if v_why <> '' then raise exception '%', v_why using errcode = '42501'; end if;
+  if p_answer is null or p_answer = '' then
+    delete from season_answers where season = v_season and user_id = v_user;
+    return;
+  end if;
+  if p_answer not in ('back', 'graduating', 'leaving') then raise exception 'Answer coming back, graduating or leaving.'; end if;
+  insert into season_answers (season, user_id, answer, by_name, by_user) values (v_season, v_user, p_answer, coalesce(my_display_name(), ''), auth.uid())
+  on conflict (season, user_id) do update set answer = excluded.answer, answered_at = now(), by_name = excluded.by_name, by_user = excluded.by_user;
+end;
+$$;
+
 -- ---- Handing over ----------------------------------------------------------------------------------------------
+
+/** Someone gave up a subsystem (now, or with the season): they don't lead it, also when they get another one to lead. */
+create or replace function public.person_stop_leading(p_user uuid, p_sub uuid)
+returns void
+language sql security definer set search_path = public, pg_temp
+as $$
+  update person_org set leads = false, leads_by_name = '' where user_id = p_user and subsystem_id = p_sub and leads;
+$$;
 
 /** 109, and 111: only when they lead another one. */
 create or replace function public.leave_led_subsystem(p_user uuid, p_sub uuid)
@@ -450,7 +531,7 @@ begin
     insert into person_org (user_id, division_id, subsystem_id, main, updated_by_name)
     select p_to, s.division_id, s.id, not exists (select 1 from person_org where user_id = p_to and main), coalesce(my_display_name(), '')
     from org_subsystems s where s.id = v_sub and not exists (select 1 from person_org where user_id = p_to and subsystem_id = v_sub);
-    update person_org set leads = false, leads_by_name = '' where user_id = me and subsystem_id = v_sub;
+    perform person_stop_leading(me, v_sub);
     update person_org set leads = true, leads_by_name = coalesce(my_display_name(), '') where user_id = p_to and subsystem_id = v_sub;
     update pm_projects set lead_id = p_to, version = version + 1, updated_at = now()
     where subsystem_id = v_sub and archived_at is null and lead_id = me;
@@ -540,6 +621,7 @@ declare
   v_held    text[] := (select array_agg(user_id || '|' || role) from profile_roles);
   v_led     text[] := coalesce((select array_agg(user_id || '|' || subsystem_id) from person_org where leads), '{}');   -- for Undo
   -- before anyone's role moves: whoever picked the leads may hand over their own role in the same start
+  v_leavers jsonb := coalesce((select jsonb_object_agg(a.user_id, season_leaver_problem(a)) from season_answers a where a.season = p_season), '{}');
   v_pickers text[] := (select array_agg(season_picker_problem(x) order by o) from jsonb_array_elements(season_leads(p_season)) with ordinality l(x, o));
 begin
   for r in select x, o from jsonb_array_elements(season_leads(p_season)) with ordinality l(x, o) loop
@@ -586,6 +668,7 @@ begin
         perform assert_someone_can_manage_users();
       end if;
       if v_role = v_lead and v_sub is not null then
+        perform person_stop_leading(v_from, v_sub);   -- a later line may give them the role back, for another subsystem only
         with put as (
           insert into person_org (user_id, division_id, subsystem_id, main, updated_by_name)
           select v_to, s.division_id, s.id, not exists (select 1 from person_org where user_id = v_to and main), coalesce(my_display_name(), '')
@@ -614,6 +697,7 @@ begin
     order by p.full_name
   loop
     begin
+      if v_leavers ->> r.user_id::text <> '' then raise exception '%', v_leavers ->> r.user_id::text; end if;
       v_was := roles_of(r.user_id);
       select jsonb_build_object('user', r.user_id, 'was', to_jsonb(v_was),
         'requests', (select coalesce(jsonb_agg(to_jsonb(w)), '[]') from request_watchers w where w.user_id = r.user_id),
@@ -678,15 +762,13 @@ $$;
 
 -- ---- Undo ------------------------------------------------------------------------------------------------------
 
-/** Whose roles undoing the last season would change although the signed-in person couldn't ('' = nobody's). Goes through them as undo_new_season_107 does. */
-create or replace function public.season_undo_roles_problem()
-returns text
+/** Each person's roles once the last season is undone. Goes through them as undo_new_season_107 does: not where they changed since. */
+create or replace function public.season_undo_after()
+returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 declare
-  v_after jsonb := '{}';   -- each person's roles once it's undone
-  v_names text[] := '{}';
-  v_diff  text[];
+  v_after jsonb := '{}';
   r       record;
 begin
   for r in
@@ -696,6 +778,21 @@ begin
     continue when coalesce(v_after -> r.who, to_jsonb(roles_of(r.who::uuid))) <> r.x -> 'now' or not exists (select 1 from profiles where id = r.who::uuid);
     v_after := v_after || jsonb_build_object(r.who, (select coalesce(jsonb_agg(k order by k), '[]') from jsonb_array_elements_text(r.x -> 'was') k where exists (select 1 from roles where key = k)));
   end loop;
+  return v_after;
+end;
+$$;
+
+/** Why the season can't be undone because of people's roles ('' = it can): they're not this person's to change, or no Admin would be left. */
+create or replace function public.season_undo_roles_problem()
+returns text
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_after jsonb := season_undo_after();
+  v_names text[] := '{}';
+  v_diff  text[];
+  r       record;
+begin
   for r in select p.id, coalesce(nullif(p.full_name, ''), p.email) as name, array(select jsonb_array_elements_text(e.value)) as after
            from jsonb_each(v_after) e join profiles p on p.id = e.key::uuid order by 2 loop
     v_diff := array(select k from ((select unnest(roles_of(r.id)) except select unnest(r.after)) union (select unnest(r.after) except select unnest(roles_of(r.id)))) d(k));
@@ -705,7 +802,14 @@ begin
       v_names := v_names || r.name;
     end if;
   end loop;
-  if cardinality(v_names) = 0 then return ''; end if;
+  if cardinality(v_names) = 0 then
+    if exists (select 1 from profile_roles where role = 'admin')
+       and not exists (select 1 from profile_roles where role = 'admin' and not v_after ? user_id::text)
+       and not exists (select 1 from jsonb_each(v_after) e where e.value ? 'admin') then
+      return 'Undo would leave the team with no Admin: whoever was Admin before has had their roles changed since. Make one more person an Admin first (Admin → Users), then undo.';
+    end if;
+    return '';
+  end if;
   return format('Undo would also change roles you can''t change yourself (%s%s). Ask an Admin to undo it.',
                 array_to_string(v_names[1:4], ', '), case when cardinality(v_names) > 4 then format(' and %s more', cardinality(v_names) - 4) else '' end);
 end;
@@ -754,7 +858,8 @@ end;
 $$;
 
 revoke execute on function public.person_lead_settle(), public.role_change_problem_for(uuid, text), public.role_move_problem(uuid, text, uuid, uuid),
-  public.season_picker_problem(jsonb), public.season_undo_roles_problem(), public.season_undo_problem_107() from public, anon, authenticated;
+  public.season_picker_problem(jsonb), public.season_undo_roles_problem(), public.season_undo_problem_107(), public.season_undo_after(),
+  public.season_answer_problem(uuid, uuid, text), public.season_leaver_problem(public.season_answers), public.person_stop_leading(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.season_undo_problem() from public, anon;
 grant execute on function public.season_undo_problem() to authenticated;
 

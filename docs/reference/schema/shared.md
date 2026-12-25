@@ -70,7 +70,7 @@ Read: only through functions
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
 - `my_inbox()` → jsonb · 107:726 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_positions()` → jsonb · 111:492
+- `my_positions()` → jsonb · 111:573
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
 - `my_updates()` → jsonb · 110:77
 - `my_updates_read(ids text[])` → void · 105:164

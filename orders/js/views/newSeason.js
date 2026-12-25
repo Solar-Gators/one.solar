@@ -105,8 +105,14 @@ export async function renderNewSeason(el, ctx) {
     }
   });
   const next = (n) => { releaseGuard(); history.replaceState(null, '', `#/admin/new-season/${n}`); };
+  /** 111: whoever filled in an answer for someone else is named, and nobody leaves without being named first. */
+  const said = (p) => (p.answer_by === undefined ? '' : p.answer_by ? `${p.answer_by} filled this in` : 'Said so themselves');
+  const goes = leavers.filter((p) => !p.leave_problem);
+  const leaveText = () => (goes.length ? `${goes.map((p) => p.name).join(', ')} ${goes.length === 1 ? 'leaves' : 'leave'} the team and ${goes.length === 1 ? 'loses' : 'lose'} access to its pages.` : '');
+  const okToLeave = () => !goes.length || confirm(`${leaveText()} Do this now?`);
   /** Save a step, tick it, and go to the next one. After the start, people changes happen right away. */
   const saveStep = async (n, value) => {
+    if (started && (n === 1 || n === 3) && !okToLeave()) return false;
     await api.saveSeasonStep(season, n, value, true);
     if (started && (n === 1 || n === 3)) {
       const failed = await api.finishSeasonPeople();
@@ -130,12 +136,12 @@ export async function renderNewSeason(el, ctx) {
     const draw = () => {
       box.innerHTML = `<p class="muted">In May everyone gets one question in their Inbox: coming back, graduating, or leaving? You only check the answers.</p>
         <div class="ns-nums">${[...ANSWERS, ['', "Haven't answered"]].map(([k, label]) => `<span><strong>${count(k)}</strong> ${esc(label.toLowerCase())}</span>`).join('')}</div>
-        ${leavers.map((p) => row(esc(p.name), `${esc(ANSWERS.find(([k]) => k === p.answer)[1])}. ${esc([...holds(p), p.items ? many(p.items, 'open item') : 'no open items'].join(', '))}`,
+        ${leavers.map((p) => row(esc(p.name), `${esc(ANSWERS.find(([k]) => k === p.answer)[1])}${p.answer_by ? ` (${esc(said(p))})` : ''}. ${esc([...holds(p), p.items ? many(p.items, 'open item') : 'no open items'].join(', '))}`,
           p.items ? personButton(`data-gets="${p.id}"`, gets[p.id] === 'none' ? '' : gets[p.id], gets[p.id] === 'none' ? 'Leave it without an owner' : `Who takes ${first(p.id)}'s work?`, `Who takes ${p.name}'s work`)
             : '<span class="muted small">Nothing to hand over</span>')).join('') || '<p>Nobody has said they\'re leaving yet.</p>'}
-        <details class="ns-more"><summary>Fill in someone's answer</summary><p class="muted small">For people who told you in person. They can still change it themselves until the season starts.</p>
-          ${[...people].sort((a, b) => !!a.answer - !!b.answer || a.name.localeCompare(b.name)).map((p) => row(esc(p.name), p.answer ? '' : "Hasn't answered",
-            select(`data-answer="${p.id}"`, [['', 'No answer yet'], ...ANSWERS], p.answer || '', `${p.name}'s answer`))).join('')}</details>
+        <details class="ns-more"><summary>Fill in someone's answer</summary><p class="muted small">For people who told you in person. They can still change it themselves until the season starts. ${people.some((p) => p.answer_locked) ? "What someone answered themselves, or an Admin's answer, only they or an Admin can change." : ''}</p>
+          ${[...people].sort((a, b) => !!a.answer - !!b.answer || a.name.localeCompare(b.name)).map((p) => row(esc(p.name), p.answer ? esc(said(p)) : "Hasn't answered",
+            select(`data-answer="${p.id}"${p.answer_locked ? ` disabled title="${esc(p.answer_locked)}"` : ''}`, [['', 'No answer yet'], ...ANSWERS], p.answer || '', `${p.name}'s answer`))).join('')}</details>
         ${go('ns-save', started ? 'Save and do it now' : leavers.length ? `Make the ${leavers.length === 1 ? 'one who\'s leaving' : leavers.length} alumni when the season starts` : 'Done: nobody is leaving')}
         ${leavers.some((p) => p.answer === 'leaving') ? '<p class="muted small">People who are leaving without graduating are deactivated instead. Their history stays.</p>' : ''}`;
       act('#ns-save', () => saveStep(1, Object.fromEntries(Object.entries(gets).filter(([id]) => leaving(who.get(id) || {})))));
@@ -158,7 +164,10 @@ export async function renderNewSeason(el, ctx) {
       errors.innerHTML = '';
       try {
         await api.answerSeason(s.value, s.dataset.answer);
-        who.get(s.dataset.answer).answer = s.value || null;
+        const p = who.get(s.dataset.answer);
+        p.answer = s.value || null;
+        p.answer_by = p.id === auth.user?.id ? null : auth.displayName;
+        p.leave_problem = '';
         const open = $('.ns-more').open;
         leavers.splice(0, leavers.length, ...people.filter(leaving));
         staying.splice(0, staying.length, ...people.filter((p) => !leaving(p)));
@@ -215,7 +224,11 @@ export async function renderNewSeason(el, ctx) {
         ${empty ? `<div class="alert alert-warning">${esc(empty)}</div>` : ''}
         ${blocked.length ? `<p class="muted small">Only an Admin can pick who gets ${esc(blocked.join(', '))}, or whoever has ${blocked.length === 1 ? 'it' : 'them'} now (from their Inbox).</p>` : ''}
         ${go('ns-save', started ? 'Save and do it now' : 'Save the leads')}`;
-      act('#ns-save', () => saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to }))));
+      act('#ns-save', () => {
+        const unsure = positions.filter((x) => x.check && x.to && !x.problem);   // 111: saving makes them yours, so that's asked
+        if (unsure.length && !confirm(`Saving makes these your picks: ${unsure.map((x) => `${who.get(x.to)?.name || x.toName} as ${x.label}`).join(', ')}. ${unsure.length === 1 ? "It isn't" : "They aren't"} confirmed by anyone who may give the role yet. Are they right?`)) return false;
+        return saveStep(3, positions.filter((x) => x.to && x.to !== x.from).map(({ role, sub, from: was, to }) => ({ role, sub, from: was, to })));
+      });
     };
     draw();
     box.addEventListener('click', async (e) => {
@@ -270,10 +283,11 @@ export async function renderNewSeason(el, ctx) {
     box.innerHTML = `<div class="alert alert-success" id="season-started">Started by ${esc(started.by || 'someone')} on ${fmtDate(started.at)}. New requests are numbered from ${esc(config.seasonPrefix || '')}-001.</div>
       ${pending.length ? `<div class="alert alert-warning" id="ns-pending"><strong>${canFinish ? 'Still to do' : 'An Admin needs to finish'}:</strong> ${esc(pending.map((x) => x.text).join(' · '))}
         ${canFinish ? '<p><button type="button" class="btn" id="ns-finish">Finish these now</button></p>' : ''}</div>` : ''}
-      ${started.undo_problem ? `<p class="muted">${started.undo_admin ? '' : "It can't be undone any more: "}${esc(started.undo_problem)}</p>` : `
+      ${started.undo_problem ? `<p class="muted">${started.undo_wait ? '' : "It can't be undone any more: "}${esc(started.undo_problem)}</p>` : `
       <div class="form-actions"><button type="button" class="btn" id="undo-season">Undo, go back to ${esc(from)}</button></div>
       <p class="muted small">Undo puts numbers, budgets, orders, work and roles back. It works until the first new request is submitted, or money is added to ${esc(season)}.</p>`}`;
     act('#ns-finish', async () => {
+      if (!okToLeave()) return false;
       const failed = await api.finishSeasonPeople();
       setFlash(failed.length ? `Still to do: ${failed.join(' · ')}` : 'Everyone is set for the new season.', failed.length ? 'warning' : 'success');
     });
@@ -300,15 +314,19 @@ export async function renderNewSeason(el, ctx) {
       ${row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
       ${row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}
       ${row('People', 'From steps 1 and 3', `${leavers.length} leave, ${roles} get${roles === 1 ? 's' : ''} a new role`)}
+      ${leavers.length ? `<details class="ns-more" open id="ns-leave"><summary>Who leaves</summary>${leavers.map((p) => row(esc(p.name), p.leave_problem ? `Won't happen yet: ${esc(p.leave_problem)}` : esc(said(p)), p.answer === 'graduating' ? 'Graduating: becomes alumni' : 'Leaving: deactivated')).join('')}</details>` : ''}
       ${changes.length ? `<details class="ns-more" open><summary>Who gets a role</summary>${changes.map((l) => row(esc(roleName(plan, l)), l.problem ? `Won't happen yet: ${esc(l.problem)}` : isTheirs(plan.handed || [], l) ? `Handed over by ${esc(who.get(l.from)?.name || 'whoever has it')}` : l.by_name ? `Picked by ${esc(l.by_name)}` : '', esc(l.to_name || who.get(l.to)?.name || 'Someone'))).join('')}</details>` : ''}
       ${row('Orders', 'Your choices in step 2', `${moved} move, ${gone} cancelled or deleted, ${plan.requests.length - moved - gone} stay`)}
       ${warn.length ? `<div class="alert alert-warning"><ul>${warn.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
       ${go('start-season', `Start ${season}`)}
       <p class="muted small">It asks if you're sure first, and it can be undone until the first new request is submitted.</p>`;
     act('#start-season', async () => {
+      // 111: someone may have answered or picked while this page was open
+      const key = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);
+      if (key(await api.seasonPlan()) !== key(plan)) return void setFlash('Someone changed who leaves or who gets a role while this page was open. Check the list again, then start.', 'warning');
       const month = new Date().getMonth(); // seasons change in summer: May to August
       const odd = month < 4 || month > 7 ? `It's ${new Date().toLocaleDateString('en-US', { month: 'long' })}, and seasons usually change between May and August. ` : '';
-      if (!confirm(`${odd}Start the ${season} season now? New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`)) return false;
+      if (!confirm(`${odd}Start the ${season} season now? ${leaveText()}${goes.length ? ' ' : ''}New requests will be numbered from ${prefix}-001, and your choices in steps 1 to 4 are carried out. You can undo it until the first new request is submitted.`)) return false;
       const res = await api.startPlannedSeason(season);
       await reloadConfig();
       setFlash(`Welcome to ${season}! New requests will be numbered ${res.prefix}-001, ${res.prefix}-002, …`);
@@ -432,7 +450,7 @@ function stillToDo({ choices, people, roles, places, subsystems, handed = [] }) 
       const role = roles.find((r) => r.key === l.role);
       return { text: `${who.get(l.to).name} becomes ${l.sub ? roleName({ roles, subsystems }, l) : role?.label || l.role}`, problem: l.problem ?? (isTheirs(handed, l) ? '' : role?.problem || '') };
     }),
-    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}`,
-      problem: manage || roles.find((r) => r.problem && p.roles.includes(r.key))?.problem || '' })),
+    ...people.filter((p) => ['graduating', 'leaving'].includes(p.answer)).map((p) => ({ text: `${p.name} is ${p.answer}${p.answer_by ? ` (${p.answer_by} filled this in)` : ''}`,
+      problem: manage || p.leave_problem || roles.find((r) => r.problem && p.roles.includes(r.key))?.problem || '' })),
   ];
 }

@@ -102,7 +102,12 @@ console.log('Roles only come from someone who may give them (111)');
 const before = {};
 for (const u of [nadia, omar, wes, kim, ce]) before[u] = await leads(u);
 await by(ce, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'admin', sub: '', from: '', to: felix }, { role: LEAD, sub: battery, from: nadia, to: kim }]), true);   // saved before the update: nobody knows by whom
+const eve = await person('Eve Admin', ['member', 'admin']);
+await by(theo, 'answer_season', 'back', null);
+await by(ce, 'answer_season', 'leaving', eve);   // a Chief Engineer for an Admin, before the update
 await db.exec(readFileSync(new URL('111_role_safety.sql', MIGRATIONS_DIR), 'utf8'));
+const oldAnswer = await one('delete from season_answers where user_id = $1 returning *', [eve]);   // as the update left it; back in the test about step 1
+const picture = async () => JSON.stringify(await all(`select user_id, subsystem_id, main, leads from person_org order by 1, 2`)) + JSON.stringify(await all('select user_id, role from profile_roles order by 1, 2'));
 
 await test('the update: everyone leads exactly what they led before, one or several, and members lead nothing', async () => {
   assert.deepEqual([before[nadia], before[omar], before[wes], before[kim]], ['battery', 'aero brakes', '', '']);
@@ -258,7 +263,6 @@ await test('a lead hands over only a subsystem they lead, and stops leading it',
 });
 
 await test('a season change moves who leads, and its Undo puts exactly that back; graduates lead nothing until then', async () => {
-  const picture = async () => JSON.stringify(await all(`select user_id, subsystem_id, main, leads from person_org order by 1, 2`)) + JSON.stringify(await all('select user_id, role from profile_roles order by 1, 2'));
   await trial(async () => {
     const was = await picture();
     await save(ce, [{ role: LEAD, sub: battery, from: nadia, to: omar }, { role: LEAD, sub: aero, from: omar, to: kim }]);
@@ -283,8 +287,8 @@ await test('Undo never moves Admin or another role the person couldn\'t change; 
     for (const who of [ce, theo, admin]) {
       await refused(() => by(who, 'undo_new_season'), /roles you can't change yourself \(Ada Admin, Kim Member\).*Ask an Admin|does not allow/);
     }
-    assert.equal((await by(ce, 'season_plan')).started.undo_admin, true);
-    assert.equal((await by(kim, 'season_plan')).started.undo_admin, false);
+    assert.equal((await by(ce, 'season_plan')).started.undo_wait, true);
+    assert.equal((await by(kim, 'season_plan')).started.undo_wait, false);
     await by(kim, 'undo_new_season');
     assert.deepEqual([(await roles(kim)).includes('admin'), (await roles(admin)).includes('admin')], [false, true]);
   });
@@ -294,10 +298,129 @@ await test('Undo never moves Admin or another role the person couldn\'t change; 
     await by(theo, 'undo_new_season');
     assert.equal((await one('select current_season() s')).s, FIRST);
   });
-  for (const fn of ['role_change_problem_for', 'role_move_problem', 'season_picker_problem', 'season_undo_roles_problem', 'season_undo_problem_107']) {
+  for (const fn of ['role_change_problem_for', 'role_move_problem', 'season_picker_problem', 'season_undo_roles_problem', 'season_undo_problem_107', 'season_undo_after', 'season_answer_problem', 'season_leaver_problem', 'person_stop_leading']) {
     const { a } = await one(`select bool_or(has_function_privilege('authenticated', oid, 'execute')) a from pg_proc where proname = $1`, [fn]);
     assert.equal(a, false, fn);
   }
+});
+
+await test('a lead who gives up one subsystem and gets another in the same start leads only the new one', async () => {
+  const xan = await person('Xan Lead', ['member', LEAD]);
+  await put(xan, brakes); await db.query('update person_org set leads = true where user_id = $1', [xan]);
+  const after = async (start) => {
+    const was = await picture();
+    await start();
+    assert.deepEqual((await by(admin, 'start_planned_season', SECOND)).failed, []);
+    await settle();
+    assert.equal(await leads(nadia), 'brakes');
+    await refused(() => by(nadia, 'hand_over_role_now', LEAD, battery, felix), /only hand over a subsystem you lead/);
+    return was;
+  };
+  const moves = [{ role: LEAD, sub: battery, from: nadia, to: felix }, { role: LEAD, sub: brakes, from: xan, to: nadia }];
+  for (const list of [moves, [...moves].reverse()]) {
+    await trial(async () => {   // picked by an Admin, whichever line comes first
+      const was = await after(() => save(admin, list));
+      assert.deepEqual([await leads(felix), await leads(xan)], ['battery', '']);
+      assert.deepEqual(await by(admin, 'finish_season_people'), []);
+      assert.equal(await leads(nadia), 'brakes');
+      await by(admin, 'undo_new_season');
+      await settle();
+      assert.equal(await picture(), was);
+    });
+  }
+  await trial(async () => {   // two leads swap, each handing over their own
+    await after(async () => {
+      await by(nadia, 'hand_over_role', LEAD, battery, xan);
+      await by(xan, 'hand_over_role', LEAD, brakes, nadia);
+    });
+    assert.equal(await leads(xan), 'battery');
+  });
+  await db.query('delete from auth.users where id = $1', [xan]);
+});
+
+await test('Undo never leaves the team with no Admin: it says what to do, and works once someone else is one', async () => {
+  await trial(async () => {
+    await by(admin, 'set_user_roles', eve, ['member']);
+    await save(admin, [{ role: 'admin', sub: '', from: admin, to: felix }]);
+    await by(admin, 'start_planned_season', SECOND);
+    await db.exec('savepoint started');
+    for (const change of [() => by(felix, 'deactivate_person', admin, 'graduated'), () => by(felix, 'set_user_roles', admin, ['member', 'coordinator'])]) {
+      await change();
+      await refused(() => by(felix, 'undo_new_season'), /^\w*:? ?Undo would leave the team with no Admin.*Make one more person an Admin first/);
+      const { started } = await by(felix, 'season_plan');
+      assert.ok(started.undo_wait && /no Admin/.test(started.undo_problem));
+      await by(felix, 'set_user_roles', kim, ['member', 'admin']);
+      await by(felix, 'undo_new_season');
+      assert.deepEqual((await all(`select user_id u from profile_roles where role = 'admin'`)).map((r) => r.u), [kim]);
+      await db.exec('rollback to savepoint started');
+    }
+    await by(felix, 'undo_new_season');   // nothing changed since: back to Ada
+    assert.deepEqual((await all(`select user_id u from profile_roles where role = 'admin'`)).map((r) => r.u), [admin]);
+  });
+});
+
+await test('"Check who leads what" is only put away by someone who may change it', async () => {
+  const unchecked = async () => (await one(`select count(*)::int c from person_org where user_id = $1 and leads and leads_by_name = ''`, [omar])).c;
+  const same = JSON.stringify([{ subsystem_id: aero, leads: true, main: true }, { subsystem_id: brakes, leads: true }]);
+  await trial(async () => {
+    for (const who of [kim, nadia, omar]) {
+      await by(who, 'set_person_org', omar, same).catch(() => {});
+      assert.equal(await unchecked(), 2);
+    }
+    await by(ce, 'set_person_org', omar, same);
+    assert.equal(await unchecked(), 0);
+  });
+});
+
+await test('step 1: what someone answered themselves is theirs, only an Admin answers for an Admin, and every leaver is named with who said so', async () => {
+  const row = async (who, u) => (await by(who, 'season_plan')).people.find((p) => p.id === u);
+  const answer = async (u) => (await one('select answer a from season_answers where season = $1 and user_id = $2', [SECOND, u]))?.a;
+  await db.query('insert into season_answers select * from jsonb_populate_record(null::season_answers, $1)', [JSON.stringify(oldAnswer)]);
+  assert.match((await row(admin, eve)).leave_problem, /only an Admin can answer for an Admin/);   // from before the update: shown, and waits
+  assert.equal((await row(admin, eve)).answer_by, 'Casey Chief');
+  assert.equal((await row(admin, theo)).answer_by, null);   // his own, from before the update
+  await trial(async () => {
+    const { failed } = await by(admin, 'start_planned_season', SECOND);
+    assert.match(failed.join('\n'), /Eve Admin \(leaving\): only an Admin can answer for an Admin/);
+    assert.ok((await roles(eve)).includes('admin') && (await roles(theo)).includes('treasurer'));
+  });
+  for (const who of [ce, theo]) {
+    for (const a of ['leaving', 'graduating', 'back', '', null]) await assert.rejects(by(who, 'answer_season', a, eve), /Only an Admin can answer for an Admin/);
+  }
+  await by(eve, 'answer_season', 'back', null);
+  await by(kim, 'answer_season', 'back', null);
+  for (const a of ['leaving', 'graduating', 'back', '', null]) {   // not by clearing it first either
+    await assert.rejects(by(ce, 'answer_season', a, theo), /Theo Treasurer answered this themselves/);
+    await assert.rejects(by(theo, 'answer_season', a, kim), /Kim Member answered this themselves/);
+  }
+  assert.deepEqual([await answer(eve), await answer(theo), await answer(kim)], ['back', 'back', 'back']);
+  assert.match((await row(ce, kim)).answer_locked, /answered this themselves/);
+  await trial(async () => {   // for someone who hasn't answered: as before, with a name to it
+    await by(ce, 'answer_season', 'leaving', felix);
+    await by(ce, 'answer_season', 'graduating', felix);
+    const p = await row(admin, felix);
+    assert.deepEqual([p.answer, p.answer_by, p.answer_locked, p.leave_problem], ['graduating', 'Casey Chief', '', '']);
+    await by(admin, 'answer_season', 'leaving', kim);   // an Admin may
+    await by(felix, 'answer_season', 'back', null);      // and people change their own
+    await assert.rejects(as(ce, () => db.query(`update season_answers set by_user = user_id`)), /permission denied/);
+  });
+  await trial(async () => {   // made an Admin after someone else filled it in
+    await by(ce, 'answer_season', 'leaving', felix);
+    await by(admin, 'set_user_roles', felix, ['member', 'admin']);
+    assert.match((await by(admin, 'start_planned_season', SECOND)).failed.join(' '), /Felix Member \(leaving\): only an Admin/);
+  });
+});
+
+await test('deleting the Subsystem Lead role leaves nobody marked as a lead', async () => {
+  await trial(async () => {
+    await by(admin, 'delete_role', LEAD);
+    await settle();
+    assert.equal((await one('select count(*)::int c from person_org where leads')).c, 0);
+    await db.query(`insert into roles (key, label) values ('subsystem_lead', 'Subsystem Lead')`);
+    await by(admin, 'set_user_roles', omar, ['member', 'subsystem_lead']);
+    await settle();
+    assert.equal(await leads(omar), '');   // in two: somebody chooses
+  });
 });
 
 console.log(`\n${passed} role safety tests passed`);

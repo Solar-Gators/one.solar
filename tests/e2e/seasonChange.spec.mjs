@@ -109,11 +109,15 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await q(`update season_plans set choices = jsonb_set(choices, '{leads}', (choices -> 'leads') || jsonb_build_array(jsonb_build_object('role', 'admin', 'sub', '', 'from', '', 'to', $1::text)))`, [theo]);
   await open(page, '/admin/#/admin/new-season/5', '#start-season');
   await expect(page.locator('#ns-step')).toContainText('1 leave, 2 get a new role');
+  await expect(page.locator('#ns-leave .ns-row')).toHaveText(/Theo Tran\s*Ada Admin filled this in\s*Graduating: becomes alumni/);
   await expect(page.locator('.ns-more .ns-row:has(strong:text-is("Admin"))')).toContainText("Won't happen yet: it isn't known who picked this");
   await expect(page.locator('.ns-more .ns-row:has-text("Treasurer")')).toContainText('Picked by Ada Admin');
   await page.click('.ns-steps a[href$="/3"]');
   const odd = page.locator('.ns-row:has-text("Not known who picked this")');
   await expect(odd).toContainText('Theo Tran');
+  const sure = answer(page, false);   // saving would make it Ada's pick, so it asks
+  await page.click('#ns-save');
+  expect(await sure).toContain('Theo Tran as Admin');
   await odd.locator('[data-lead]').click();
   await page.fill('.pm-pick-q', 'Nobody');
   await page.keyboard.press('Enter');
@@ -124,7 +128,7 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await expect(page.locator('#ns-step')).toContainText('1 leave, 1 gets a new role');
   const asked = answer(page);
   await page.click('#start-season');
-  await asked;
+  expect(await asked).toContain('Theo Tran leaves the team');
   await expect(page.locator('#season-started')).toBeVisible();
   await expect(page.locator('#ns-pending')).toHaveCount(0);   // an Admin started it: everyone is set
   const roles = async (id) => (await q('select role from profile_roles where user_id = $1 order by role', [id])).map((r) => r.role);
