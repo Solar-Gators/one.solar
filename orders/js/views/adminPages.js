@@ -13,6 +13,7 @@ import { exportCatalog, exportTemplates } from '../excel.js';
 import { adminHeader, adminTop } from './admin.js';
 import { renderLists } from './adminSetup.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { ask } from '../../../shared/ask.js';
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -305,7 +306,7 @@ export async function renderExportTemplates(el, { config, rerender, reloadConfig
       selected = copy.id;
     } else if (btn.dataset.select) selected = btn.dataset.select;
     else if (btn.hasAttribute('data-delete-template') && t) {
-      if (!confirm(`Delete the template "${t.name}"?`)) return;
+      if (!(await ask({ title: `Delete the template "${t.name}"?`, ok: 'Delete template', danger: true }))) return;
       saved.splice(saved.indexOf(t), 1);
       selected = saved[0]?.id || null;
     } else if (li && btn.dataset.colMove && t) {

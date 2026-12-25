@@ -9,6 +9,7 @@ import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
 import { toast } from '../../../shared/toast.js';
+import { ask } from '../../../shared/ask.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, personChip, askText, moreMenu } from '../ui.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
@@ -375,8 +376,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       form.querySelector('[type="submit"]').disabled = area.value === draft.was[key];
     });
     const done = () => (delete draft.text[key], delete draft.was[key]);
-    form.querySelector('[data-cancel]').onclick = () => {
-      if (area.value !== draft.was[key] && !confirm('Throw away what you typed?')) return;
+    form.querySelector('[data-cancel]').onclick = async () => {
+      if (area.value !== draft.was[key] && !(await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) return;
       done();
       openWriteUp(key).querySelector('[data-write-edit]').focus();
     };
@@ -403,13 +404,17 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     promised.innerHTML = promisesHtml();
     promised.querySelector(focus)?.focus();
   };
-  const openPromise = (p) => {
-    if (draft.promise && draft.promise.what.trim() !== draft.promise.was && !confirm('Throw away what you typed?')) return;
+  const openPromise = async (p) => {
+    if (draft.promise && draft.promise.what.trim() !== draft.promise.was && !(await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) return;
     draft.promise = p && { id: p.id || '', what: p.what || '', was: p.what || '', due_on: p.due_on || '', owner_id: p.owner_id || '' };
     drawPromises(p ? '[name="what"]' : '[data-promise-add]');
   };
   promised?.addEventListener('input', (e) => e.target.name === 'what' && (draft.promise.what = e.target.value));
-  promised?.addEventListener('keydown', (e) => e.key === 'Escape' && e.target.closest('.sp-promise-form') && openPromise(null));
+  promised?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !e.target.closest('.sp-promise-form')) return;
+    e.preventDefault();   // or the same key press closes the question it opens
+    openPromise(null);
+  });
   promised?.addEventListener('change', async (e) => {
     const p = promises.find((x) => x.id === e.target.dataset.promiseDone);
     if (!p) return;
@@ -540,7 +545,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         return rerender();
       }
       if (btn.id === 'renew') {
-        if (!confirm(`Add ${card.name} to the ${nextSeason} board? Contacts, notes, tips and watchers are copied${promises.some((p) => !p.done_at) ? ', what we still owe them moves there' : ''}; it starts at "${stages[0].label}".`)) return;
+        if (!(await ask({ title: `Add ${card.name} to the ${nextSeason} board?`, text: `Contacts, notes, tips and watchers are copied${promises.some((p) => !p.done_at) ? ', what we still owe them moves there' : ''}; it starts at "${stages[0].label}".`, ok: `Add to ${nextSeason}` }))) return;
         const id = await api.renewSponsorCard(card.id, nextSeason);
         setFlash(`Added ${card.name} to ${nextSeason}.`);
         location.hash = `#/sponsors/${id}`;

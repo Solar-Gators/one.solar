@@ -24,6 +24,7 @@ import { arriveDialog, arrivedMessage } from './inventory/arrive.js';
 import { canAddToInventory } from './receiveButtons.js';
 import { confetti } from '../confetti.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { ask } from '../../../shared/ask.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
@@ -894,12 +895,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   };
 
   // ---- The requester: withdraw a submitted request, or delete a draft ----
-  el.querySelector('#withdraw-request')?.addEventListener('click', (e) => {
-    if (!confirm(`Withdraw ${r.request_number}? It goes back to a draft. Only you can edit it, and besides you only the people who approve and place orders can see it.`)) return;
+  el.querySelector('#withdraw-request')?.addEventListener('click', async (e) => {
+    if (!(await ask({ title: `Withdraw ${r.request_number}?`, text: 'It goes back to a draft. Only you can edit it, and besides you only the people who approve and place orders can see it.', ok: 'Withdraw request' }))) return;
     run(e.target.closest('section'), () => api.withdrawRequest(r.id), `${r.request_number} withdrawn. It's a draft again.`);
   });
   el.querySelector('#delete-request')?.addEventListener('click', async (e) => {
-    if (!confirm(`Delete ${r.request_number} for good? This can't be undone.`)) return;
+    if (!(await ask({ title: `Delete ${r.request_number} for good?`, text: "This can't be undone.", ok: 'Delete request', danger: true }))) return;
     e.target.disabled = true;
     try {
       await api.deleteRequest(r.id);
@@ -970,7 +971,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     run(e.target, () => api.markOrdered(r.id, Object.fromEntries(new FormData(e.target))), `${r.request_number} marked as ordered.`);
   });
 
-  el.querySelector('#cancel-form')?.addEventListener('submit', (e) => {
+  el.querySelector('#cancel-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const reason = e.target.reason;
     if (!reason.value.trim()) {
@@ -979,12 +980,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       reason.focus();
       return;
     }
-    if (!confirm(`Cancel ${r.request_number}? It won't be ordered, and ${r.requester || 'the requester'} is told why.`)) return;
+    if (!(await ask({ title: `Cancel ${r.request_number}?`, text: `It won't be ordered, and ${r.requester || 'the requester'} is told why.`, ok: 'Cancel request', cancel: 'Keep it', danger: true }))) return;
     run(e.target, () => api.cancelRequest(r.id, reason.value), `${r.request_number} cancelled. It's off the ${r.status === STATUS.ORDERED ? 'Awaiting delivery' : 'To order'} list.`);
   });
-  el.querySelector('#restore-request')?.addEventListener('click', (e) => {
+  el.querySelector('#restore-request')?.addEventListener('click', async (e) => {
     const where = r.order ? 'Ordered (Awaiting delivery)' : 'Approved (To order)';
-    if (!confirm(`Put ${r.request_number} back? It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`)) return;
+    if (!(await ask({ title: `Put ${r.request_number} back?`, text: `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
     let to = '';
     run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Ordered' ? 'Ordered, awaiting delivery' : 'in To order'}.`);
   });
@@ -1018,7 +1019,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       reason.classList.add('is-invalid');
       return reason.focus();
     }
-    if (!confirm(`Delete ${r.request_number} "${r.title || 'Untitled'}" for good? It disappears for everyone, with its items, history and files.`)) return;
+    if (!(await ask({ title: `Delete ${r.request_number} "${r.title || 'Untitled'}" for good?`, text: 'It disappears for everyone, with its items, history and files.', ok: 'Delete request', danger: true }))) return;
     e.target.querySelector('button').disabled = true;
     try {
       await api.purgeRequest(r.id, reason.value);
@@ -1087,7 +1088,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
   });
 
-  el.querySelector('#receive-form')?.addEventListener('submit', (e) => {
+  el.querySelector('#receive-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const where = e.target.received_notes;
     if (!where.value.trim()) {
@@ -1099,17 +1100,18 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
     // Ticked boxes aren't saved until "Ticked ones arrived" is clicked: don't let Received swallow them.
     const unsaved = ticked().length;
-    if (unsaved && !confirm(`You ticked ${unsaved} item${unsaved === 1 ? '' : 's'} but didn't click "Ticked ones arrived", so they aren't saved.\n\nMarking the whole request Received marks every item arrived. Do that anyway?\n\n(Cancel, then click "Ticked ones arrived" to save just those.)`)) return;
+    if (unsaved && !(await ask({ title: 'Mark every item arrived anyway?', ok: 'Mark all as received',
+      text: `You ticked ${unsaved} item${unsaved === 1 ? '' : 's'} but didn't click "Ticked ones arrived", so they aren't saved.\n\nMarking the whole request Received marks every item arrived.\n\nTo save just the ticked ones, cancel, then click "Ticked ones arrived".` }))) return;
     run(e.target, async () => {
       await api.markReceived(r.id, Object.fromEntries(new FormData(e.target)));
       confetti();
     },
       canUndoReceived(r, config) ? `${r.request_number} marked as received. Didn't mean to? Use "Undo received" on this page.` : `${r.request_number} marked as received.`);
   });
-  el.querySelector('#undo-received')?.addEventListener('click', (e) => {
+  el.querySelector('#undo-received')?.addEventListener('click', async (e) => {
     const auto = r.items.filter((i) => i.arrived_with_request).length;
-    if (!confirm(`Undo received for ${r.request_number}? It goes back to Ordered (Awaiting delivery).${
-      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}`)) return;
+    if (!(await ask({ title: `Undo received for ${r.request_number}?`, ok: 'Undo received', text: `It goes back to Ordered (Awaiting delivery).${
+      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}` }))) return;
     let n = 0;
     run(e.target.closest('section'), async () => (n = await api.undoReceived(r.id)),
       () => `${r.request_number} is back to Ordered.${n ? ` ${n} item${n === 1 ? '' : 's'} back to not arrived; the ones you ticked off are still ticked.` : ''}`);
@@ -1240,7 +1242,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         return;
       }
       const removed = tbody.querySelectorAll('tr.is-removed').length;
-      if (removed && !confirm(`Remove ${removed} item${removed === 1 ? '' : 's'} from ${r.request_number}?`)) return;
+      if (removed && !(await ask({ title: `Remove ${removed} item${removed === 1 ? '' : 's'} from ${r.request_number}?`, ok: `Remove ${removed} item${removed === 1 ? '' : 's'}`, danger: true }))) return;
       const buttons = form.querySelectorAll('button');
       buttons.forEach((b) => (b.disabled = true));
       try {

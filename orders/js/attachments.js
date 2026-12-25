@@ -7,6 +7,7 @@
  */
 import { api } from './api.js';
 import { esc, fmtDate, errorBox } from './ui.js';
+import { ask } from '../../shared/ask.js';
 
 const MAX_SIZE = 10 * 1024 * 1024;
 const ALLOWED = /^(image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
@@ -136,7 +137,7 @@ export async function renderAttachments(box, { kind, ownerId, canEdit, hint = 'A
       }
     } else if (t.dataset.removeAttachment) {
       const a = list.find((x) => x.id === t.dataset.removeAttachment);
-      if (!confirm(`Remove "${a.label || a.file_name || a.url}"?`)) return;
+      if (!(await ask({ title: `Remove "${a.label || a.file_name || a.url}"?`, ok: a.url ? 'Remove link' : 'Remove file', danger: true }))) return;
       try {
         await api.deleteAttachment(a.id);
         await refresh();

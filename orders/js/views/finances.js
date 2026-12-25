@@ -17,6 +17,7 @@ import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
+import { ask } from '../../../shared/ask.js';
 import { requestFields, fieldOptions } from '../formFields.js';
 import { workflowSettings, hasBudgets, NEAR } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
@@ -569,7 +570,7 @@ function drawPurchases(box, s) {
       return;
     }
     if (f === 'dept_status' && t.value === 'cancel') {
-      const reason = await askText({ title: `Cancel ${l.number}?`, label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', multiline: true });
+      const reason = await askText({ title: `Cancel ${l.number}?`, label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', danger: true, multiline: true });
       if (!reason?.trim()) return draw(); // put the dropdown back
       try {
         await api.cancelRequest(l.request.id, reason);
@@ -1398,7 +1399,7 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
     if (t.dataset.hide !== undefined) steps[t.dataset.hide].hidden = t.checked;
     if (t.id === 'steps-shown-to') shownTo = t.value;
   });
-  dialog.addEventListener('click', (e) => {
+  dialog.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     const swap = (i, j) => ([steps[i], steps[j]] = [steps[j], steps[i]]);
@@ -1408,7 +1409,7 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
       const x = steps[Number(b.dataset.remove)];
       const at = used(x.key);
       const to = x.counts === 'spent' ? 'paid' : 'to_submit';
-      if (at.length && !confirm(`${at.length} purchase${at.length === 1 ? ' is' : 's are'} at "${x.label}". Move ${at.length === 1 ? 'it' : 'them'} to "${stepOf(to).label}" and remove the step?`)) return;
+      if (at.length && !(await ask({ title: `Remove the step "${x.label}"?`, text: `${at.length} purchase${at.length === 1 ? ' is' : 's are'} at "${x.label}". ${at.length === 1 ? 'It moves' : 'They move'} to "${stepOf(to).label}".`, ok: 'Remove step', danger: true }))) return;
       if (at.length) moves.push({ lines: at, to });
       steps.splice(Number(b.dataset.remove), 1);
       draw();
@@ -1421,7 +1422,7 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
       draw();
       dialog.querySelectorAll('[data-label]')[Math.max(0, steps.findIndex((x) => x.key === `step_${n}`))]?.focus();
     } else if (b.id === 'steps-reset') {
-      if (!confirm('Go back to the standard names, colors and order? Your own steps stay, at the end.')) return;
+      if (!(await ask({ title: 'Go back to the standard names, colors and order?', text: 'Your own steps stay, at the end.', ok: 'Use the standard steps' }))) return;
       const own = steps.filter((x) => !isStandardStep(x.key));
       steps = [...STANDARD_STEPS.map((x) => ({ ...x })), ...own];
       draw();
@@ -1463,14 +1464,14 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
  * every purchase in it (requests too) moves to the other category. Renaming carries
  * the budget over (added to the other's when combining); deleting drops it.
  */
-function moveCategory(name, mode, { lines, categories, budgets, season, config, reloadConfig, rerender, showError }) {
+async function moveCategory(name, mode, { lines, categories, budgets, season, config, reloadConfig, rerender, showError }) {
   const key = (c) => String(c || '').trim().toLowerCase();
   const all = Number(config.schemaVersion) >= 21; // one step, every season (migration 021)
   const using = lines.filter((l) => key(l.category) === key(name));
   const others = categories.filter((c) => key(c) !== key(name));
   const deleting = mode === 'delete';
   if (deleting && !using.length) {
-    if (!confirm(`Delete the "${name}" category and its budget?`)) return;
+    if (!(await ask({ title: `Delete the "${name}" category and its budget?`, ok: 'Delete category', danger: true }))) return;
     const amounts = Object.fromEntries(Object.entries(budgets.amounts || {}).filter(([k]) => key(k) !== key(name)));
     const order = (budgets.order || []).filter((c) => key(c) !== key(name));
     return api.setBudgets({ ...budgets, amounts, order })

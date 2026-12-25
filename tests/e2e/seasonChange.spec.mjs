@@ -1,6 +1,6 @@
 /** Changing the season (106, 107): the seven-step New season page, Undo, warnings before the last Treasurer goes, and old links that still open. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut } from './helpers.mjs';
+import { watch, open, signUp, signOut, answer } from './helpers.mjs';
 
 const start = async (page) => {
   const problems = await watch(page);
@@ -10,13 +10,6 @@ const start = async (page) => {
   const next = season.split('-').map((y) => Number(y) + 1).join('-');
   return { problems, q, season, next };
 };
-/** Answer the next browser question, and keep what it said. */
-const answer = (page, yes = true) => new Promise((resolve) => page.once('dialog', async (d) => {
-  const text = d.message();
-  await (yes ? d.accept() : d.dismiss());
-  resolve(text);
-}));
-
 test('start the next season, undo it, and an old draft gets a new number while its old link still opens', async ({ page }) => {
   const { problems, q, season, next } = await start(page);
   await open(page, '/orders/#/requests', '.page-header');
@@ -175,13 +168,9 @@ test('115: after the start too, nobody is taken off the team without being named
     await page.reload();   // the same address doesn't load again by itself
     await expect(page.locator(ready).first()).toBeVisible();
     await says(noah, 'leaving');   // while the page is open
-    let dialogs = 0;
-    const count = (d) => { dialogs++; return d.dismiss(); };
-    page.on('dialog', count);
     await page.click(button);
     await expect(page.locator('.os-toast', { hasText: 'Nothing was done. Check it again' }).first()).toBeVisible();
-    page.off('dialog', count);
-    expect(dialogs, `step ${at}`).toBe(0);
+    await expect(page.locator('.ask-dialog'), `step ${at}`).toHaveCount(0);
     expect(await gone(), `step ${at}`).toEqual([]);
 
     asked = answer(page, false);   // now both are named, and "no" does nothing
@@ -197,7 +186,7 @@ test('115: after the start too, nobody is taken off the team without being named
   await expect(page.locator('.ns-nums')).toContainText('1 leaving');
   asked = answer(page);
   await page.click('#ns-save');
-  expect(await asked).toMatch(/^Noah North leaves the team/);
+  expect(await asked).toMatch(/^Do this now\?\s+Noah North leaves the team/);
   await expect(page.locator('.os-toast', { hasText: 'Saved and done.' }).first()).toBeVisible();
   expect(await gone()).toEqual([noah]);
   expect(problems).toEqual([]);
@@ -249,9 +238,8 @@ test('My account: hand over a role now; saying no changes nothing, yes moves it,
   const pick = async (yes) => {
     await page.locator('.ns-row:has-text("Treasurer") [data-give]').click();
     await page.fill('.pm-pick-q', 'Kira');
-    const asked = answer(page, yes);
-    await page.keyboard.press('Enter');
-    return asked;
+    await page.keyboard.press('Enter');   // picks the name; it doesn't also answer the question
+    return answer(page, yes);
   };
   const who = async () => (await q(`select user_id from profile_roles where role = 'treasurer' and user_id = $1`, [kira])).length;
 

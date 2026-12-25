@@ -3,7 +3,7 @@
  * the rule says who left, and an Admin reads what their approval does.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp } from './helpers.mjs';
+import { watch, open, signUp, answer } from './helpers.mjs';
 
 const PASS = ['al', 'fake', 'mode', 'only', '5173'].join('-');
 
@@ -105,11 +105,9 @@ test('new season: someone else said a named approver is leaving; it waits, by na
   await open(page, '/admin/#/admin/new-season/5', '#ns-leave');
   await expect(page.locator('#ns-leave')).toContainText('Won\'t happen yet: Hal Here approves orders under the rule "Big orders"');
   await expect(page.locator('#ns-step')).toContainText('0 leave (1 more waits)');
-  const asks = [];
-  page.on('dialog', (d) => { asks.push(d.message()); d.dismiss(); });
+  const asked = answer(page, false);
   await page.click('#start-season');
-  await expect.poll(() => asks.length).toBe(1);
-  expect(asks[0]).not.toContain('Hal Here');   // nobody is said to leave who won't
+  expect(await asked).not.toContain('Hal Here');   // nobody is said to leave who won't
   await page.click('.ns-steps a[href$="/1"]');
   await expect(page.locator('[data-waits]')).toContainText('Hal Here approves orders');
   await page.click('[data-confirm]');

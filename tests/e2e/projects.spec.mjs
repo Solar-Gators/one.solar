@@ -11,7 +11,7 @@
  * only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut, answer } from './helpers.mjs';
 
 const TEST_PASS = ['pm', 'fake', 'mode', 'only', '4826'].join('-');
 const ADMIN = { name: 'Ada Admin', email: 'pm-admin@ufl.edu', password: TEST_PASS };
@@ -926,8 +926,8 @@ test.describe('projects', () => {
     await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-item');
     await expect(page.locator('[data-alumni-card]')).toHaveCount(0);   // not shared yet: it's in the ⋯ menu
     await page.locator('.pm-more > summary').click();
-    page.once('dialog', (d) => d.accept());
     await page.locator('[data-share-alumni]').click();
+    await answer(page);
     await expect(toast(page)).toContainText('Shared with alumni');
     await expect(page.locator('[data-alumni-card]')).toContainText('a draft (not public yet)');
     await expect(page.locator('[data-alumni-card] a')).toHaveCount(0);   // drafts aren't on the hub for them
@@ -955,8 +955,8 @@ test.describe('projects', () => {
     await tap(page, '[data-alumni-share="1"]');
     await expect(page.locator('[data-alumni-card]')).toContainText('public');
     expect(await one(page, aero)).toEqual({ status: 'open' });
-    page.once('dialog', (d) => d.accept());
     await tap(page, '[data-alumni-share="0"]');
+    expect(await answer(page)).toContain('It comes off the alumni hub');
     await expect(page.locator('[data-alumni-share="1"]')).toBeVisible();
     expect(await one(page, aero)).toEqual({ status: 'archived' });
   });

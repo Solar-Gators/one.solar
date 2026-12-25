@@ -562,7 +562,7 @@ function coverageTab(box, data, ctx) {
     if (e.target.closest('[data-edit-roles]') && (await rolesDialog(b, data.lists, x, roles.filter((r) => r.event_id === x.id)))) return reload();
     if (e.target.closest('[data-cancel-shift]')) {
       if (x.cancelled_at) return (await attempt(() => ev.saveShift(x.id, { cancelled: false }), 'It\'s back on')) && reload();
-      const why = await askText({ title: 'Cancel this shift?', label: 'Why (the people on it are told; optional)', required: false, ok: 'Cancel the shift' });
+      const why = await askText({ title: 'Cancel this shift?', label: 'Why (the people on it are told; optional)', required: false, ok: 'Cancel the shift', danger: true });
       if (why !== null && (await attempt(() => ev.saveShift(x.id, { cancelled: true, cancel_note: why }), 'Cancelled'))) reload();
     }
     if (e.target.closest('[data-delete-shift]')) {

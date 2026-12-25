@@ -9,6 +9,7 @@
 import { auth } from '../../auth.js';
 import { esc, fmtDateTime } from '../../ui.js';
 import { appUrl } from '../../../../shared/onesolar.js';
+import { ask } from '../../../../shared/ask.js';
 import { qrSvg } from '../../inventory/qr.js';
 import { ev } from '../../events/api.js';
 import { whenText, checkinLink } from '../../events/core.js';
@@ -102,7 +103,7 @@ export async function renderCheckinScreen(el, ctx) {
 
   el.querySelector('[data-full]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : live.requestFullscreen?.()).catch?.(() => {}));
   el.querySelector('[data-close]').addEventListener('click', async () => {
-    if (!confirm('Close check-in? Nobody else can scan in, but you can still check people in by hand.')) return;
+    if (!(await ask({ title: 'Close check-in?', text: 'Nobody else can scan in, but you can still check people in by hand.', ok: 'Close check-in' }))) return;
     if (await attempt(() => ev.setCheckin(id, false), 'Check-in closed')) {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       location.hash = eventHref(id);

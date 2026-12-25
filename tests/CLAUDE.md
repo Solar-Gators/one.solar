@@ -29,7 +29,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 ## Writing one
 - Database: copy the top of `watch.test.mjs` (`freshDb`, `as(uid, fn)`, `person(email, name, roles)`). Test what each
   role is **refused**, not only what works.
-- Browser: `e2e/helpers.mjs` has `watch` (fails on any console error or call to the real Supabase), `open`, `signUp` and
-  `signOut`; `window.fakeSql('…')` runs SQL in the page's own database.
+- Browser: `e2e/helpers.mjs` has `watch` (fails on any console error or call to the real Supabase), `open`, `signUp`,
+  `signOut` and `answer` (clicks yes or no on a one.solar question); `window.fakeSql('…')` runs SQL in the page's own database.
 - Say why in the test's name. Wait for something on the page rather than for a number of seconds.
 - `projects.spec.mjs` is one long story: each step needs the ones before it, so it can't be run by picking one test.
