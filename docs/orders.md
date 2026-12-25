@@ -101,6 +101,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 - **Queue → To approve** lists everything waiting, sorted by needed-by date. The number on **Queue** is how many requests are waiting on you.
 - Open a request and choose **Approve**, **Request Changes**, or **Reject**. Changes and rejections need a comment so the requester knows why.
 - When approval rules send some requests to specific people, To approve splits into **Waiting on you** and **Waiting on someone else**.
+- **It changed while you were reading it (111):** if the requester changed the request after you opened it, your decision isn't saved. The page shows the new version with what changed (the total, the items) at the top, and you decide again. Your comment is kept.
 - The review box says who has to approve (e.g. "all of: Griffin ✓, Cara") and, if budgets are set up, how much of the budget is used and what approving would bring it to.
 
 ### Ordering and delivery (Treasurer)
