@@ -60,7 +60,7 @@ const approve = (who, r) => by(who, 'review_request', r.id, 'approve', '');
 const leave = (who) => by(admin, 'deactivate_person', who, 'graduated');
 const back = (who, ...roles) => db.query(`delete from profile_roles where user_id = $1`, [who]).then(async () => { for (const x of roles) await db.query(`insert into profile_roles (user_id, role) values ($1, $2)`, [who, x]); });
 const mine = async (who) => Object.entries(await by(who, 'requests_waiting')).filter(([, s]) => s.mine).map(([id]) => id);
-const inbox = async (who) => (await by(who, 'my_inbox')).filter((x) => x.app === 'orders' && x.kind !== 'item').map((x) => x.title);
+const inbox = async (who) => (await by(who, 'my_inbox')).filter((x) => x.app === 'orders' && !/to order/.test(x.title)).map((x) => x.title);
 const clear = () => db.exec(`update requests set status = 'Rejected' where status = 'Submitted'`);
 
 await test('"all of": a waiting request goes on without the person who left, once someone still here approves', async () => {

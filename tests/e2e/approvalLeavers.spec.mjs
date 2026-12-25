@@ -1,0 +1,56 @@
+/**
+ * Someone who left the team never blocks an approval (111), in the pages: a waiting "all of them" request can be finished,
+ * the rule says who left, and an Admin reads what their approval does.
+ */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp } from './helpers.mjs';
+
+const PASS = ['al', 'fake', 'mode', 'only', '5173'].join('-');
+
+test('a request that waited for someone who left can be finished; the rule page and the Admin\'s note say what is true', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada-leavers@ufl.edu', password: PASS }, ['admin']);
+  await page.waitForFunction(() => typeof window.fakeSql === 'function');
+  await page.evaluate(async () => {
+    const q = window.fakeSql;
+    const [me] = await q(`select id from profiles where email = 'ada-leavers@ufl.edu'`);
+    const ids = {};
+    for (const [k, name, role] of [['gone', 'Gail Gone', 'alumni'], ['here', 'Hal Here', 'ce']]) {
+      ids[k] = crypto.randomUUID();
+      await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, $2, 'fake', $3)`, [ids[k], `${k}-leavers@ufl.edu`, { full_name: name }]);
+      await q(`delete from profile_roles where user_id = $1`, [ids[k]]);
+      await q(`insert into profile_roles (user_id, role) values ($1, $2)`, [ids[k], role]);
+    }
+    const plan = (people) => ({ type: 'people', rule: 'Big orders', people, needAll: true, submitted_at: '2026-01-01T00:00:00Z' });
+    const [{ s }] = await q(`select value ->> 'season' as s from app_settings where key = 'general'`);
+    for (const [num, title, people] of [['SG99-901', 'Half approved', [me.id, ids.gone]], ['SG99-902', 'Waits for Hal', [ids.here, ids.gone]]])
+      await q(`insert into requests (request_number, title, status, season, requester, created_by, approval_plan) values ($1, $2, 'Submitted', $3, 'Hal', $4, $5)`, [num, title, s, ids.here, plan(people)]);
+    await q(`insert into approvals (request_id, approver_id, approver, decision, comment) select id, $1, 'Ada Admin', 'approve', '' from requests where request_number = 'SG99-901'`, [me.id]);
+    await q(`insert into app_settings (key, value) values ('workflow', $1) on conflict (key) do update set value = excluded.value`,
+      [{ rules: [{ name: 'Big orders', when: {}, then: plan([ids.here, ids.gone]) }, { name: 'Battery', when: {}, then: { type: 'people', people: [ids.gone] } }] }]);
+  });
+
+  await page.reload();
+  await open(page, '/orders/#/requests/SG99-902', '#review-form');
+  await expect(page.locator('[data-left]')).toContainText('Gail Gone is no longer on the team');
+  await expect(page.locator('[data-step-in]')).toContainText('it still waits for Hal Here');
+
+  await open(page, '/orders/#/approvals', '#queue');
+  await expect(page.locator('#queue')).toContainText('Half approved');
+  await expect(page.locator('#queue-others')).toContainText('Waits for Hal');
+  await expect(page.locator('#count-queue')).toHaveText('1');
+
+  await open(page, '/orders/#/requests/SG99-901', '#review-form');
+  await expect(page.locator('.action-card').first()).toContainText('approve again to finish it');
+  await page.locator('[data-decision="approve"]').click();
+  await expect(page.locator('.os-toast')).toContainText('SG99-901 approved');
+
+  await open(page, '/orders/#/settings/workflow', '#rules li');
+  const rules = page.locator('#rules li [data-left]');
+  await expect(rules.nth(0)).toContainText('goes on without this person');
+  await expect(rules.nth(1)).toContainText('any Chief Engineer can approve');
+  await page.locator('#rules li').first().locator('[data-act="edit"]').click();
+  await expect(page.locator('.role-chip', { hasText: 'Gail Gone' })).toContainText('no longer on the team');
+  await expect(page.locator('#rules')).toContainText('an Admin\'s approval doesn\'t replace theirs');
+  expect(problems).toEqual([]);
+});

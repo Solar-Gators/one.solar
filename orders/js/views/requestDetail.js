@@ -474,12 +474,12 @@ function approvalNote(r, names) {
   const s = approvalState(r);
   const rule = s.rule ? ` <span class="muted">(rule "${esc(s.rule)}")</span>` : '';
   const gone = s.left.map((id) => esc(names[id] || 'Someone')).join(' and ');
-  const left = gone ? `<p class="muted small" data-left>${gone} ${s.left.length > 1 ? 'are' : 'is'} no longer on the team${s.type === 'people' ? ' and not needed' : ''}.</p>` : '';
+  const left = gone ? `<p class="muted small" data-left>${gone} ${s.left.length > 1 ? 'are' : 'is'} no longer on the team${s.type === 'people' ? ', so this doesn\'t wait for them' : ''}.</p>` : '';
   if (s.type !== 'people') return `<p class="small">Any Chief Engineer can approve${rule}.</p>${left}`;
   const people = s.people
     .map((id) => `<li>${esc(names[id] || 'Someone who left')}${s.approvedBy.includes(id) ? ' <span class="approval-done">✓ approved</span>' : ''}</li>`)
     .join('');
-  return `<p class="small">Needs approval from <strong>${s.needAll ? 'all' : 'any one'}</strong> of${rule}:</p><ul class="approver-list">${people}</ul>${left}${s.finish ? '<p class="small">Everyone still on the team has approved. One of them has to approve again to finish it.</p>' : ''}`;
+  return `<p class="small">Needs approval from${s.left.length && s.people.length === 1 ? '' : ` <strong>${s.needAll ? 'all' : 'any one'}</strong> of`}${rule}:</p><ul class="approver-list">${people}</ul>${left}${s.finish ? '<p class="small">Everyone still on the team has approved. One of them has to approve again to finish it.</p>' : ''}`;
 }
 
 /** Budget for this request's cost center / subsystem (leads only). */
