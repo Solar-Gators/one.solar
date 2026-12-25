@@ -8,7 +8,7 @@
 import { openPicker } from './projects/pick.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
+import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, totalSoFar, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
@@ -331,8 +331,10 @@ export async function renderRequestForm(el, ctx) {
     const shipping = oneShipping ? Number(orderShipping) || 0 : items.reduce((s, i) => s + (Number(i.shipping_cost) || 0), 0);
     return round2(items.reduce((s, i) => s + itemTotal(i), 0) + shipping);
   };
+  const drawTotal = () => (grandTotal.textContent = totalSoFar(requestTotal(), items));
+  form.addEventListener('input', drawTotal); // naming an item can add a missing price
   const updateTotals = () => {
-    grandTotal.textContent = fmtMoney(requestTotal());
+    drawTotal();
     updateBudget();
   };
 
