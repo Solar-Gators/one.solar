@@ -12,7 +12,7 @@ select public.migration_begin(125);
 --   4. The start does what takes away the starter's own right to manage people last, so an Admin can hand over Admin and
 --      still take the leavers off the team in one go. Every check of 115 and 117 is the same.
 --   5. Undo: a subsystem somebody else leads since the start stays theirs, and nobody is made lead of a subsystem they
---      picked themselves since. season_undo_leads() names both before it's pressed.
+--      picked themselves since. Its Space follows. season_undo_leads() names both before it's pressed.
 --   Nothing stored is changed. To undo: put back the functions from 115 (season_plan is there as season_plan_115).
 -- =============================================================================
 
@@ -100,6 +100,16 @@ begin
         v_pick := v_pick || jsonb_build_object('by', me);
       end if;
       v_new := v_new || jsonb_build_array(v_pick);
+    end loop;
+    -- 128: taking such a line out brings the hand-over back, so it takes the same right. Not sent at all: it stays.
+    for r in select l as x, h.to_user, h.sub from jsonb_array_elements(v_old) l
+      join season_handovers h on h.season = p_season and h.role = l ->> 'role' and coalesce(h.sub::text, '') = coalesce(l ->> 'sub', '') and h.from_user::text = l ->> 'from'
+      where coalesce(l ->> 'to', '') in ('', l ->> 'from') and h.from_user <> me loop
+      continue when v_new @> jsonb_build_array(r.x) or role_move_problem(me, r.x ->> 'role', (r.x ->> 'from')::uuid, r.to_user) = '';
+      if exists (select 1 from jsonb_array_elements(p_choices) x where x ->> 'role' = r.x ->> 'role' and coalesce(x ->> 'sub', '') = coalesce(r.x ->> 'sub', '') and x ->> 'from' = r.x ->> 'from') then
+        raise exception '% stays as %. Only they, or an Admin, can change that.', coalesce((select nullif(full_name, '') from profiles where id::text = r.x ->> 'from'), 'Whoever has it'), role_note_label(r.x ->> 'role', r.sub) using errcode = '42501';
+      end if;
+      v_new := v_new || jsonb_build_array(r.x);
     end loop;
   end if;
   perform save_season_step_107(p_season, p_step, case when p_step = 3 and p_choices is not null then v_new else p_choices end, p_done);
@@ -189,7 +199,8 @@ begin
     end loop;
     perform save_season_step(p_season, p_step, v_send, p_done);
     if v_keep <> '[]' then
-      update season_plans set choices = choices || jsonb_build_object('leads', (choices -> 'leads') || v_keep) where season = p_season;
+      update season_plans set choices = choices || jsonb_build_object('leads', (choices -> 'leads')
+        || (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(v_keep) x where not (choices -> 'leads') @> jsonb_build_array(x))) where season = p_season;
     end if;
   end if;
 end;
@@ -381,6 +392,7 @@ begin
     -- whoever leads it now, if neither the season nor the time before it made them lead, and the season's new lead doesn't any more
     select o.user_id, coalesce(nullif(p.full_name, ''), p.email) into v_by, v_name from person_org o join profiles p on p.id = o.user_id
     where o.leads and o.subsystem_id::text = r.sub and not v_data -> 'leaders' ? (o.user_id || '|' || r.sub)
+      and coalesce(v_after -> o.user_id::text, to_jsonb(roles_of(o.user_id))) ? v_lead   -- and Undo doesn't take the lead role from them
       and not exists (select 1 from jsonb_array_elements(coalesce(v_data -> 'led', '[]')) x join person_org n on n.user_id::text = x ->> 'user' and n.subsystem_id::text = r.sub and n.leads
                       where x ->> 'sub' = r.sub and not (x ->> 'was')::boolean)
     order by 2 limit 1;
@@ -432,6 +444,7 @@ declare
   v      person_org;
   v_lead text := eval_seed_key('subsystem_lead');
   v_kept jsonb;
+  v_led  text[];
   r      record;
 begin
   perform require_permission('seasons.manage');
@@ -439,6 +452,7 @@ begin
   select a.data into v_data from season_applied a
   where a.change_id = (select id from season_changes where undone_at is null order by id desc limit 1);
   v_kept := season_undo_leads();   -- 128: before anything moves
+  v_led := coalesce((select array_agg(user_id || '|' || subsystem_id) from person_org where leads), '{}');
   perform set_config('onesolar.season_undo', 'on', true);
   v_out := undo_new_season_107();
   for r in select x from jsonb_array_elements(coalesce(v_data -> 'left', '[]')) with ordinality e(x, o) order by o desc loop
@@ -456,13 +470,19 @@ begin
       and not ((r.x ->> 'was')::boolean and exists (select 1 from jsonb_array_elements(v_kept) k where k ? 'by' and k ->> 'user' = r.x ->> 'user' and k ->> 'sub' = r.x ->> 'sub'))
       and (not (r.x ->> 'was')::boolean or exists (select 1 from profile_roles p where p.user_id = o.user_id and p.role = v_lead));
   end loop;
-  -- 128: a Space this Undo gave back follows whoever leads its subsystem now
-  update pm_projects p set lead_id = (k ->> 'by')::uuid, version = p.version + 1, updated_at = now()
-  from jsonb_array_elements(v_kept) k, jsonb_array_elements(coalesce(v_data -> 'spaces', '[]')) x
-  where k ? 'by' and p.id = (x ->> 'id')::uuid and p.subsystem_id = (k ->> 'sub')::uuid and x ->> 'from' = k ->> 'user' and p.lead_id = (k ->> 'user')::uuid;
   set constraints person_lead_settle immediate;   -- now, while it knows this is an Undo
   set constraints person_lead_settle deferred;
   perform set_config('onesolar.season_undo', '', true);
+  -- 128: a Space doesn't keep someone who led its subsystem before this Undo, or before the season, and doesn't now. It goes to
+  -- whoever leads it now, or nobody. (Somebody named there for another reason stays.)
+  update pm_projects p set version = p.version + 1, updated_at = now(), lead_id = (
+    select o.user_id from person_org o join profiles f on f.id = o.user_id where o.leads and o.subsystem_id = p.subsystem_id
+    order by exists (select 1 from jsonb_array_elements(coalesce(v_data -> 'spaces', '[]')) x where x ->> 'id' = p.id::text and x ->> 'from' = o.user_id::text) desc, f.full_name limit 1)
+  where p.lead_id is not null and p.archived_at is null
+    and not exists (select 1 from person_org o where o.leads and o.user_id = p.lead_id and o.subsystem_id = p.subsystem_id)
+    and (p.lead_id || '|' || p.subsystem_id = any(v_led)
+      or (v_data -> 'leaders' ? (p.lead_id || '|' || p.subsystem_id)
+        and exists (select 1 from jsonb_array_elements(coalesce(v_data -> 'spaces', '[]')) x where x ->> 'id' = p.id::text and x ->> 'from' = p.lead_id::text)));
   return v_out;
 end;
 $$;

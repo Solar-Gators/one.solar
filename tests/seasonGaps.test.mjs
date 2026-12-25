@@ -299,4 +299,45 @@ await test('Undo never makes a returning lead the lead of a subsystem they picke
   });
 });
 
+await test('Undo: whoever loses the lead role by it keeps no subsystem, so the earlier lead gets it back, and the Space with it', async () => {
+  const lead = async (s) => (await one('select lead_id l from pm_projects where id = $1', [await space(s)])).l;
+  await db.query('update pm_projects set lead_id = $1 where id = $2', [nadia, await space(battery)]);
+  await db.query('update pm_projects set lead_id = $1 where id = $2', [omar, await space(brakes)]);
+  await trial(async () => {   // the season makes Kim lead of Brakes, and since the start Felix hands them Battery too
+    await save(ce, [line(LEAD, nadia, felix, battery), line(LEAD, omar, kim, brakes)]);
+    assert.deepEqual(await start(admin), []);
+    await by(felix, 'hand_over_role_now', LEAD, battery, kim);
+    await settle();
+    assert.deepEqual((await plan()).started.undo_leads, []);   // nothing is left as it is
+    await undo(admin);
+    assert.deepEqual([await leads(nadia), await leads(omar), await leads(kim), await leads(felix)], ['battery', 'aero brakes', '', '']);
+    assert.deepEqual([await lead(battery), await lead(brakes)], [nadia, omar]);
+  });
+  await trial(async () => {   // Nadia picked another subsystem since: nobody leads Battery, and its Space names nobody who doesn't
+    await save(ce, [line(LEAD, nadia, felix, battery)]);
+    await start(admin);
+    await by(nadia, 'set_person_org', nadia, JSON.stringify([{ subsystem_id: brakes }]));
+    await undo(admin);
+    assert.deepEqual([await leads(nadia), await leads(felix), await lead(battery)], ['', '', null]);
+  });
+});
+
+await test('only someone who could give the role takes out an Admin\'s "stays with whoever has it"', async () => {
+  await trial(async () => {
+    await by(theo, 'hand_over_role', 'treasurer', null, kim);
+    const back = line('treasurer', theo, theo);
+    await save(admin, [back], [line('treasurer', theo, kim)]);
+    const now = async () => bare((await plan()).choices.leads).map((l) => [l.role, l.to]).sort();
+    await save(ce, [], [back]);                                              // said to have seen it and taken it out
+    assert.deepEqual(await now(), [['treasurer', theo]]);
+    await save(ce, [B], []);                                                 // never saw it: once, not twice
+    assert.deepEqual(await now(), [[LEAD, kim], ['treasurer', theo]]);
+    await by(ce, 'save_season_step', SECOND, 3, '[]', true);                 // a page from before 128 doesn't send that line
+    assert.deepEqual(await now(), [['treasurer', theo]]);
+    await refused(() => save(ce, [line('treasurer', theo, kim)], [back]), /Only they, or an Admin/);
+    await save(admin, [line('treasurer', theo, kim)], [back]);               // an Admin may
+    assert.deepEqual(await now(), [['treasurer', kim]]);
+  });
+});
+
 console.log(`${passed} passed`);
