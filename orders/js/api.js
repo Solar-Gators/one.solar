@@ -164,6 +164,14 @@ export const api = {
     return [...seen.values()].sort((a, z) => z.n - a.n).slice(0, 60).map((v) => v.name);
   },
 
+  /**
+   * 112: what's already on the shelf or in another open request, for each item, and the vendor's usual delivery time (js/requestHints.js).
+   * items: [{ name, part, link, vendor }]. Throws when it can't be asked; the callers then just say nothing.
+   */
+  async requestHints(items, vendor, requestId) {
+    return unwrap(await supabase.rpc('request_hints', { p_items: items, p_vendor: vendor || '', p_request: requestId || null }));
+  },
+
   // ---- Settings -------------------------------------------------------------
 
   /** { general: {...}, form: {...} }. Only `general` is readable before sign-in. */
@@ -529,6 +537,20 @@ export const api = {
   /** Many cards at once from a spreadsheet (migration 026). Returns { added, skipped: [names] }. */
   async importSponsorCards(cards, source) {
     return unwrap(await supabase.rpc('import_sponsor_cards', { p_cards: cards, p_source: source }));
+  },
+  // ---- What we promised sponsors (migration 111) ----
+  /** One sponsor's promises, or everyone's (no id): soonest first, no date last. */
+  async listSponsorPromises(cardId = null) {
+    const q = supabase.from('sponsor_promises').select('*');
+    return unwrap(await (cardId ? q.eq('card_id', cardId) : q).order('due_on').order('created_at'));
+  },
+  /** Add (id null, to cardId) or change one; `fields`: any of what, due_on, owner_id ('' = none), done. */
+  async saveSponsorPromise(id, cardId, fields) {
+    return unwrap(await supabase.rpc('save_sponsor_promise', { p_id: id, p_card: cardId, p_fields: fields }));
+  },
+  /** Take it off the list, or (on = false) put it back as it was. */
+  async removeSponsorPromise(id, on = true) {
+    unwrap(await supabase.rpc('remove_sponsor_promise', { p_id: id, p_on: on }));
   },
   // ---- Sponsor outreach (migration 027) ----
   /** Copy past sponsors' cards onto a season's board for a car. Returns how many were added. */
@@ -954,11 +976,16 @@ export const api = {
   async updateMyNotificationEvents(events) {
     unwrap(await supabase.rpc('update_my_notification_events', { p_events: events }));
   },
-  /** Recent queued / sent messages (needs "Workflow, budgets & notifications"). */
+  /** The newest messages, and every one from the last 30 days that didn't go out, however many came after it (needs site.admin). */
   async listNotifications(limit = 100) {
-    return unwrap(
-      await supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, send_after, sent_at, error, maybe_arrived, payload').order('id', { ascending: false }).range(0, limit - 1)
-    );
+    const rows = () => supabase.from('notification_outbox').select('id, created_at, event, email, channel, status, attempts, send_after, sent_at, error, maybe_arrived, payload');
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const [newest, stuck] = await Promise.all([
+      rows().order('id', { ascending: false }).range(0, limit - 1),
+      rows().in('status', ['failed', 'pending']).gte('created_at', since).order('id', { ascending: false }).range(0, 299),
+    ]);
+    const byId = new Map([...unwrap(newest), ...unwrap(stuck)].map((m) => [m.id, m]));
+    return [...byId.values()].sort((a, b) => b.id - a.id);
   },
   async queueTestNotification(channel) {
     unwrap(await supabase.rpc('queue_test_notification', { p_channel: channel }));
@@ -966,7 +993,11 @@ export const api = {
   async retryNotification(id) {
     unwrap(await supabase.rpc('retry_notification', { p_id: id }));
   },
-  /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (111). */
+  /** …although there's a doubt about it (retry_notification said which: OS428). */
+  async retryNotificationAnyway(id) {
+    unwrap(await supabase.rpc('retry_notification_anyway', { p_id: id }));
+  },
+  /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (115). */
   async retryFailedNotifications() {
     return unwrap(await supabase.rpc('retry_failed_notifications', {}));
   },

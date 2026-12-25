@@ -289,7 +289,8 @@ function statusText(m) {
 /** "3 emails sent, 2 messages handed to Teams". */
 function sentText(r) {
   const some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
-  const teams = r.teams || 0;
+  if (r.teams === undefined) return some(r.sent, 'message sent', 'messages sent').join(''); // the sender from before 115 doesn't say
+  const teams = r.teams;
   return [...some(r.sent - teams, 'email sent', 'emails sent'), ...some(teams, 'message handed to Teams', 'messages handed to Teams')].join(', ');
 }
 
@@ -514,16 +515,25 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       const box = el.querySelector('#send-result');
       try {
         const { left_out: left } = await api.retryFailedNotifications();
-        await sendNow(box, left ? `<p class="muted small">${left} left out: more than a week old, may have arrived already, or the person left the team. Use Retry on one to send it anyway.</p>` : '');
+        await sendNow(box, left ? `<p class="muted small">${left} left out: more than a week old, may have arrived already, no longer true, or the person left the team. Retry on one of them says which.</p>` : '');
       } catch (err) {
         box.innerHTML = errorBox(err);
       }
       btn.disabled = false;
     } else if (btn.dataset.retry) {
-      if (log.find((m) => m.id === Number(btn.dataset.retry))?.maybe_arrived && !confirm('This one may have arrived already, so the person could get it twice. Send it again?')) return;
       btn.disabled = true;
       try {
-        await api.retryNotification(Number(btn.dataset.retry));
+        const id = Number(btn.dataset.retry);
+        try {
+          await api.retryNotification(id);
+        } catch (err) {
+          if (err.code !== 'OS428') throw err;
+          if (!confirm(`${err.message} Send it anyway?`)) {
+            btn.disabled = false;
+            return;
+          }
+          await api.retryNotificationAnyway(id);
+        }
         await sendNow(el.querySelector('#send-result'));
       } catch (err) {
         el.querySelector('#send-result').innerHTML = errorBox(err);

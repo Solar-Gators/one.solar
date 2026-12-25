@@ -235,8 +235,9 @@ How it works: every workflow step (submit, approve, order, …) writes messages 
 
 When a message doesn't go out:
 - **It is tried again** after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed. This needs the schedule in step 3 below. A test message is tried once.
-- **More than a day late, it isn't sent by itself.** It is marked failed, and an Admin decides. Once the problem is fixed, **Retry all failed** sends everything up to a week old; older ones have their own **Retry**. A message more than 2 hours late says so at the top, with the time it was meant to arrive.
+- **More than a day late, it isn't sent by itself.** It is marked failed, and an Admin decides. Once the problem is fixed, **Retry all failed** sends everything up to a week old, except messages that are no longer true ("was cancelled" for a request that was put back), that may have arrived, or whose person left the team. **Retry** on one message sends it whatever its age, and asks first in those three cases. A message more than 2 hours late says so at the top, with the time it was meant to arrive.
 - **Nothing is sent twice by itself.** If the connection breaks while a message is going out, nobody knows whether it arrived. It is marked "may have arrived" and waits for an Admin.
+- **Admins are told:** messages given up on are counted under **Waiting on you**, and the log keeps them in sight for 30 days with the reason.
 - **"Handed to Teams" isn't "arrived".** The flow says yes first and posts afterwards. If people say Teams is quiet, send yourself a test, look in Teams, then look at the flow's run history in Power Automate.
 
 Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifications**. You need the Edge Function plus **at least one** way to send:
@@ -250,6 +251,13 @@ Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifica
 4. **Turn "Verify JWT" off** for this function (its details page). The function checks callers itself (S-7): only someone signed in who is on the team, or the scheduled job with `CRON_SECRET`, can make it send; everything else gets 401. With "Verify JWT" on, the scheduled job can't call it. Deploy the new code **before** turning it off.
 5. To update it later, open the function → **Code**, paste the new file, and deploy again.
    **After migration 015 (Sponsors board), redeploy it once.** Older versions send "Sponsor card updated" messages with blanks like {sponsor} in them.
+   **After migration 115 (messages that fail are tried again later), redeploy it once**, in this order:
+   1. *Before merging*, check that the 5-minute schedule runs: `select status, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'send-notifications') order by start_time desc limit 5;` in the SQL Editor shows five runs, 5 minutes apart. If it doesn't, do step 3.3 below first: the later tries depend on it.
+   2. Merge. Supabase runs the migration.
+   3. Open the function → **Code** and search for `surelyNotSent`. If it's there, the new code is live already. If not, paste the new file and **Deploy**. Leave "Verify JWT" off.
+   4. **Admin → one.solar → Notifications**: send yourself a test email and a test Teams message. The result says "1 message handed to Teams", and the message arrives.
+
+   Until step 3 is done nothing is lost: the older code sends as before, and failed messages already wait before each new try. It just can't tell when a message may have arrived, so a cut-off run can still send one twice, and late messages don't say they're late. Don't deploy the new code before the migration.
    **After migration 052 (alumni hub), redeploy it once.** Older versions send alumni messages without the Reply-To, so a contact's reply would go to the team's sending address instead of the alum.
 
 (With the Supabase CLI instead: `supabase functions deploy send-notifications`.)

@@ -1,4 +1,4 @@
-/** 111: Admin → Notifications says what happened to a message, and "Retry all failed" sends the ones it safely can. */
+/** 115: Admin → Notifications says what happened to a message, and "Retry all failed" sends the ones it safely can. */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';
 
@@ -35,7 +35,7 @@ test('messages that failed: what the log says, and Retry all failed', async ({ p
   await expect(page.locator('#retry-all')).toBeHidden();
 
   // The doubtful one asks first.
-  page.once('dialog', (d) => { expect(d.message()).toContain('may have arrived already'); d.accept(); });
+  page.once('dialog', (d) => { expect(d.message()).toContain('It may have arrived already'); d.accept(); });
   await row('three@').locator('[data-retry]').click();
   await expect(row('three@')).toContainText('handed to Teams');
   expect(problems).toEqual([]);

@@ -1,5 +1,5 @@
 /**
- * Emails and Teams messages when sending fails (migration 111). Runs the real send-notifications code against the real
+ * Emails and Teams messages when sending fails (migration 115). Runs the real send-notifications code against the real
  * database functions, with a mail / Teams service that refuses, drops the line or works.
  *
  *   node tests/messageRetries.test.mjs
@@ -76,7 +76,7 @@ const people = {};
 for (const [name, roles] of Object.entries({ admin: ['admin'], member: ['member'], lead: ['member', 'subsystem_lead'], treasurer: ['member', 'treasurer'], ce: ['member', 'ce'], guest: ['guest'], former: ['alumni'] })) people[name] = await person(name, roles);
 const retryAll = () => as(people.admin, async () => (await q(`select retry_failed_notifications() r`))[0].r);
 
-console.log('Messages when sending fails (111)');
+console.log('Messages when sending fails (115)');
 
 await test('a short outage: one try per message, then all of them arrive 5 minutes later, once', async () => {
   await add(3);
@@ -114,7 +114,8 @@ await test('a dropped connection may have delivered it, so it is never sent agai
   assert.deepEqual((await q(`select status, maybe_arrived from notification_outbox`))[0], { status: 'failed', maybe_arrived: true });
   assert.deepEqual(await retryAll(), { retried: 0, left_out: 1 }); // "Retry all" leaves it alone too
   const [{ id }] = await q(`select id from notification_outbox`);
-  await as(people.admin, () => q(`select retry_notification($1)`, [id])); // a person decided
+  await assert.rejects(as(people.admin, () => q(`select retry_notification($1)`, [id])), (e) => e.code === 'OS428' && /may have arrived already/.test(e.message)); // the page asks
+  await as(people.admin, () => q(`select retry_notification_anyway($1)`, [id])); // a person decided
   assert.equal((await run()).arrived, 1);
 });
 
@@ -164,9 +165,104 @@ await test('a person deactivated while their message was going out doesn\'t get 
 });
 
 await test('only an Admin can retry; nobody signed in can use the sender\'s own functions', async () => {
-  for (const who of ['member', 'lead', 'treasurer', 'ce', 'guest', 'former']) await assert.rejects(as(people[who], () => q(`select retry_failed_notifications()`)), /site\.admin/, who);
+  for (const fn of ['retry_failed_notifications()', 'retry_notification(1)', 'retry_notification_anyway(1)']) {
+    for (const who of ['member', 'lead', 'treasurer', 'ce', 'guest', 'former']) await assert.rejects(as(people[who], () => q(`select ${fn}`)), /site\.admin/, `${who} ${fn}`);
+  }
   await assert.rejects(as(null, () => q(`select retry_failed_notifications()`)), /permission denied/);
   for (const who of ['member', 'admin']) await assert.rejects(as(people[who], () => q(`select finish_notification_unsure(1, '')`)), /permission denied/, who);
+});
+
+const waitingOn = async (who) => (await as(people[who], async () => (await q(`select my_inbox() r`))[0].r)).filter((x) => x.app === 'admin').map((x) => x.title);
+await test('Admins hear about every message that was given up on, with the reason, even one that was never tried', async () => {
+  await add(1, { ago: '26 hours' }); // the schedule didn't run
+  await add(1);
+  flow = dropped;
+  await run();
+  assert.deepEqual(await waitingOn('admin'), ['2 messages that could not be sent']);
+  assert.deepEqual(await waitingOn('member'), []);
+  assert.deepEqual((await q(`select attempts, error from notification_outbox order by id`)), [{ attempts: 0, error: 'Not sent: more than a day had passed.' }, { attempts: 1, error: 'connection closed before message completed' }]);
+  await add(1, { event: 'test' }); // the page shows a test's problem right away
+  flow = down;
+  await run();
+  await retryAll();
+  assert.deepEqual(await waitingOn('admin'), ['1 message that could not be sent']); // the one that may have arrived
+});
+
+/** A request with this status, and a failed message about it. */
+async function about(event, status, payload = {}) {
+  const number = `SG99-${String(++n).padStart(3, '0')}`;
+  const [{ id: request }] = await q(`insert into requests (request_number, title, status, season, requester) values ($1, 'Bolts', $2, '2098-2099', 'Mia') returning id`, [number, status]);
+  const [{ id }] = await q(`insert into notification_outbox (event, request_id, recipient_id, email, channel, payload, status, attempts) values ($1, $2, $3, 'a@ufl.edu', 'teams', $4, 'failed', 5) returning id`, [event, request, people.member, { ...payload, status }]);
+  return { id, request, number };
+}
+const doubt = (id) => as(people.admin, () => q(`select retry_notification($1)`, [id])).then(() => '', (e) => (e.code === 'OS428' ? e.message : Promise.reject(e)));
+
+await test('"Retry all failed" leaves out what is no longer true; Retry on it says so first', async () => {
+  const back = await about('cancelled', 'Approved'); // cancelled, then put back
+  const undone = await about('received', 'Ordered');
+  await about('cancelled', 'Cancelled');
+  await about('approved', 'Received');
+  assert.deepEqual(await retryAll(), { retried: 2, left_out: 2 });
+  flow = up;
+  assert.equal((await run()).arrived, 2);
+  assert.equal(await doubt(back.id), `${back.number} is now "Approved".`);
+  assert.equal(await doubt(undone.id), `${undone.number} is now "Ordered".`);
+  const soon = `insert into ev_events (title, starts_at, invite, cancelled_at) values ('Track day', now() + $1::interval, '{}', $2) returning id`;
+  for (const [starts, cancelled, what, expected] of [['3 days', null, 'You\'re invited: Track day', ''], ['-1 hour', null, 'You\'re invited: Track day', 'The event has already started.'],
+    ['3 days', new Date(), 'You\'re invited: Track day', 'The event was cancelled.'], ['3 days', new Date(), 'Cancelled: Track day', ''], ['3 days', null, 'Cancelled: Track day', 'The event is back on.']]) {
+    const [ev] = await q(soon, [starts, cancelled]);
+    const [m] = await q(`insert into notification_outbox (event, email, channel, status, payload) values ('event_invite', 'a@ufl.edu', 'email', 'failed', $1) returning id`, [{ what, app_path: `events/#/events/e/${ev.id}` }]);
+    assert.equal(await doubt(m.id), expected, what);
+  }
+});
+
+await test('a message that stops being true while it waits for its next try is dropped, not sent', async () => {
+  const m = await about('received', 'Received');
+  await q(`update notification_outbox set status = 'pending', attempts = 1, send_after = now() where id = $1`, [m.id]);
+  await q(`update requests set status = 'Ordered' where id = $1`, [m.request]);
+  flow = up;
+  assert.equal((await run()).arrived, 0);
+  assert.equal((await q(`select status || ': ' || error as r from notification_outbox where id = $1`, [m.id]))[0].r, `cancelled: Not sent again: ${m.number} is now "Ordered".`);
+});
+
+await test('Retry on a message to someone who left asks first', async () => {
+  const [{ id }] = await add(1);
+  await q(`update notification_outbox set status = 'failed', recipient_id = $2 where id = $1`, [id, people.former]);
+  assert.equal(await doubt(id), 'This person left the team.');
+  flow = up;
+  assert.equal((await run()).arrived, 0);
+  await as(people.admin, () => q(`select retry_notification_anyway($1)`, [id]));
+  assert.equal((await run()).arrived, 1);
+});
+
+await test('with the old sender still running: its cut-off batch goes out later instead of all stopping, and failures wait', async () => {
+  await add(30);
+  const old = async (die) => { // what the sender did before 115: 25 at a time, no word when it is cut off
+    for (let round = 0; round < 10; round++) {
+      const rows = await q(`select * from claim_notifications(25)`);
+      if (!rows.length) return;
+      if (die) return;
+      for (const row of rows) await q(`select finish_notification($1, $2, 'refused')`, [row.id, flow({}).ok]);
+    }
+  };
+  flow = up;
+  await old(true);
+  await old(false);
+  assert.equal(await statuses(), 'sending 25, sent 5');
+  await minutesLater(11);
+  await old(false);
+  assert.equal(await statuses(), 'sent 30');
+  await add(1);
+  flow = down;
+  await old(false);
+  assert.deepEqual((await q(`select status, attempts from notification_outbox where status <> 'sent'`)), [{ status: 'pending', attempts: 1 }]); // waits 5 minutes, not 5 tries at once
+  // the new sender takes over: one at a time, and what it leaves is in doubt
+  await minutesLater(5);
+  await q(`select * from claim_notifications(1)`);
+  await minutesLater(11);
+  flow = up;
+  assert.equal((await run()).arrived, 0);
+  assert.equal((await q(`select maybe_arrived from notification_outbox where status = 'failed'`))[0].maybe_arrived, true);
 });
 
 await test('which errors mean it certainly didn\'t go out', () => {

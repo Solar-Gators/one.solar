@@ -76,7 +76,7 @@ Triggers: require_member_write
 id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!
 
 Read: `(( SELECT is_member() AS is_member) AND ((status <> 'Draft'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR ( SELECT has_permission('request.review'::t…`
-Triggers: link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
+Triggers: link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
 
 ### season_answers
 season text pk, user_id uuid pk → profiles, answer text!, answered_at timestamptz!, by_name text!
@@ -103,7 +103,7 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 
-## Functions the website calls (42)
+## Functions the website calls (43)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_season(answer text, user uuid)` → void · 107:304 · needs `seasons.manage`
@@ -127,6 +127,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `mark_received(id uuid, received_date date, notes text)` → void · 033:84 · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
 - `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
 - `rename_category(from text, to text, drop_budget bool)` → int · 097:141 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
+- `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 112:83
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
 - `restore_request(id uuid)` → text · 025:281 · needs `request.order`
 - `review_request(id uuid, decision text, comment text)` → void · 013:526 · needs `workflow.edit` / `request.review` · review_request: same as 010, except going over a blocking budget needs a note instead of being refused.
@@ -148,7 +149,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 096:177 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (37)
+## Helpers, only used inside the database (40)
 
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, OUT o_data jsonb, OUT o_errors text[])` → record · 002:137 · Validates and cleans the answers to custom (non built-in) fields.
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
@@ -164,11 +165,14 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `link_requests_for(user uuid)` → int · 048:136
 - `next_request_number()` → text · 007:225 · Request numbers: same as 006, but skip any number that's already taken (e.g. if the ID prefix was edited to m…
 - `on_request_submitted(request_id uuid)` → void · 010:259 · Called by save_request after a submission (items are saved by then).
-- `orders_link_describe(ids uuid[])` → SETOF os_link_row · 099:181 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
+- `orders_link_describe(ids uuid[])` → SETOF os_link_row · 113:360 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
 - `orders_link_search(q text, limit int)` → SETOF os_link_row · 099:190
 - `plan_approvers(plan jsonb)` → uuid[] · 010:124
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
+- `request_link_key(link text)` → text · 112:46
+- `request_name_key(name text)` → text · 112:34
+- `request_part_key(part text, vendor text)` → text · 112:20
 - `request_snapshot(id uuid)` → jsonb · 013:41 · The request and its items as one value, for comparing versions.
 - `request_subsystem(name text, person uuid)` → uuid · 099:589
 - `request_total(request_id uuid)` → numeric · 010:57
@@ -188,9 +192,10 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
 
-## Trigger functions (4)
+## Trigger functions (5)
 
-- `delay_approval_messages` · 111:24 · Same as 013, plus due_at.
+- `delay_approval_messages` · 115:87 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
+- `os_notice_request` · 113:31
 - `requests_fill_subsystem` · 099:604

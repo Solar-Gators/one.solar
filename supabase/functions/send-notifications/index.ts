@@ -6,7 +6,7 @@
  * Solar Evals steps (031: self-eval submitted, meeting scheduled, eval shared), and when an alum writes to a contact on the
  * alumni hub (052: emailed with Reply-To the alum, so replies go straight to them). The website calls this function right after each action,
  * and Admin → Notifications has a "Send now" button; each run sends everything
- * that's due. A message that fails waits longer before each new try (111: up to 5 tries, never more than a day late).
+ * that's due. A message that fails waits longer before each new try (115: up to 5 tries, never more than a day late).
  *
  * Nothing is sent twice: messages are taken one at a time, and one that may have gone out when the connection broke
  * is left for an Admin to decide about, not tried again.
@@ -38,7 +38,7 @@ type Row = {
   email: string;
   channel: 'email' | 'teams';
   payload: Record<string, unknown>;
-  due_at?: string; // when it was first meant to go out (111)
+  due_at?: string; // when it was first meant to go out (115)
 };
 type Template = { subject: string; body: string };
 export type Message = {

@@ -177,6 +177,19 @@ or closed. Switching the invite to something else turns the link off but keeps w
 Making an event from a poll brings the people who joined the poll along. A shift poll has no link of its own: share
 the schedule's.
 
+### In your own calendar
+
+**Add to calendar** on an event that isn't over, **Add to my calendar** on My schedule (tick what to add) and **Add my
+shifts to my calendar** on a sign-up sheet save a standard calendar file (`.ics`) made in the page. Outlook, Apple and
+Google calendars open it. One event can also be opened in **Google Calendar** filled in; that link gives Google the
+event's title, time, place and address here. Notes are never included.
+
+- It's a copy: **later changes don't follow**. Each event keeps the same id, so adding a newer file updates it in
+  calendars that follow the standard. The Google link makes a second copy each time.
+- Midnight to midnight (or 11:59 PM), Eastern, goes in as whole days. An event with no end goes in for one hour, and
+  says so. My schedule leaves out events you said no to, waitlist places and anything cancelled; a "maybe", or a shift
+  you haven't confirmed, is marked tentative.
+
 ### Emails
 
 One kind, **Shifts and availability polls** (`event_schedule`): a poll or schedule that opens, a reminder a day
@@ -229,6 +242,8 @@ optionally runs them every 15 minutes from the database.
   subsystems / positions / people, who sees what, RSVPs, the check-in code, questions and answers, walk-ins, late,
   hand check-in, undo, excused, the log, syncing invite lists, cancelling, categories, question sets, emails).
 - [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs): standing, wording, CSV and every stat.
+- [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,
+  escaping, long lines) and the Google link.
 - [`tests/e2e/events.spec.mjs`](../tests/e2e/events.spec.mjs): a lead makes an event, a member RSVPs and scans in,
   an old code is refused, the lead's list (answers, hand check-in, Undo, filters, CSV, log) and the stats.
 - [`tests/scheduling.test.mjs`](../tests/scheduling.test.mjs): polls (answers, privacy of names, deadlines, deciding),
@@ -274,7 +289,7 @@ Invite links (076) apply on merge as well; nothing to run by hand.
 ## Known limits
 
 - Events themselves don't repeat: use **Duplicate** (a week later). Shift schedules have repeats.
-- No Teams, Outlook or calendar (.ics) export yet; everything is in one.solar and its emails.
+- A calendar entry is a copy: later changes don't follow it. No subscribed calendar, and no Teams export.
 - Times are Eastern for everyone (with a note for anyone whose browser is elsewhere).
 - A repeat makes at most 200 shifts at a time.
 - Saved views, list columns and stats filters are kept per browser, not shared between leads.

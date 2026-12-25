@@ -15,7 +15,7 @@ id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot j
 Read: `(is_member() AND (((kind = 'sponsor_card'::text) AND has_permission('sponsors.edit'::text)) OR ((kind = ANY (ARRAY['finance_sheet'::text, 'finance_row'::text,…`
 
 ### notification_outbox
-id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!
+id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int
 
 Read: `has_permission('site.admin'::text)`
 Triggers: delay_approval_messages, skip_former_member_notifications
@@ -65,16 +65,19 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (30)
+## Functions the website calls (34)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
-- `my_inbox()` → jsonb · 107:726 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 113:336 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_notice_updates()` → jsonb · 113:105
 - `my_positions()` → jsonb · 108:247
+- `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
-- `my_updates()` → jsonb · 110:77
-- `my_updates_read(ids text[])` → void · 105:164
+- `my_updates()` → jsonb · 113:164
+- `my_updates_read(ids text[])` → void · 113:254
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
+- `os_day(at timestamptz)` → date · 114:20
 - `os_delete_comment(id uuid)` → void · 082:88
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 068:122
@@ -86,25 +89,26 @@ Read: only through functions
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
-- `restore_deleted_record(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
-- `retry_failed_notifications()` → jsonb · 111:109 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
-- `retry_notification(id bigint)` → void · 111:95 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is.
+- `restore_deleted_record(id bigint)` → jsonb · 111:198
+- `retry_failed_notifications()` → jsonb · 115:197 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
+- `retry_notification(id bigint)` → void · 115:168 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
+- `retry_notification_anyway(id bigint)` → void · 115:183 · needs `site.admin` · The Admin was told what the doubt is, and wants it sent.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
 - `sharepoint_sync_record_many(key text, events jsonb)` → int · 089:205 · signed-out too · Up to 500 changes at once. A change out of shape is skipped (the rest are kept); returns how many were record…
 - `sharepoint_sync_sweep(key text, library text, channels jsonb, before timestamptz)` → int · 090:103 · signed-out too · After a weekly re-scan: files in these channels that the scan did not find since p_before are "gone". p_befor…
-- `update_my_notification_events(events jsonb)` → void · 011:14
+- `update_my_notification_events(events jsonb)` → void · 113:273
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (28)
+## Helpers, only used inside the database (32)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 111:40 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
+- `claim_notifications(limit int)` → SETOF notification_outbox · 115:103 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 034:175 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
-- `finish_notification(id bigint, ok bool, error text)` → void · 111:71 · Same as 010, plus the wait before the next try. A failure only counts while the message is out for sending, s…
-- `finish_notification_unsure(id bigint, error text)` → void · 111:86 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
+- `finish_notification(id bigint, ok bool, error text)` → void · 115:142 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
+- `finish_notification_unsure(id bigint, error text)` → void · 115:158 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
 - `fmt_money(p numeric)` → text · 034:28
 - `is_valid_date(value text)` → bool · 002:49 · Helpers
 - `keep_deleted(kind text, id uuid, label text, season text, snapshot jsonb, children jsonb)` → void · 047:45 · Keeping a copy
@@ -113,12 +117,16 @@ Read: only through functions
 - `my_display_name()` → text · 001:253
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
+- `notification_doubt(m notification_outbox)` → text · 115:76 · '' if a failed message can simply be sent again, or what an Admin should know first.
+- `notification_outdated(event text, request uuid, payload jsonb)` → text · 115:37 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
 - `os_put_back(parts jsonb)` → void · 083:84
+- `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 096:263 · needs `Space role: delete`
+- `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
 - `rows_as_json(table text, column text, ids uuid[])` → jsonb · 047:57
 - `schema_fingerprint()` → TABLE(kind text, name text, hash text) · 041:29 · The fingerprint (supabase/checks/fingerprint.sql, kept identical by tests/migrations.test.mjs).
 - `scrub_diagnostic(text text, max int)` → text · 046:41

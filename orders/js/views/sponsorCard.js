@@ -3,6 +3,7 @@
  * details sit beside them as plain text. Click one to change it: it saves by itself and offers Undo, as on a Workbench
  * item. Boxes with nothing in them wait behind "Show N empty fields". People without sponsors.edit see the same page and
  * can add notes, take the lead and log contact, as before (027). The board and the rest of the app are in sponsors.js.
+ * "What we promised" (111): one line per promise, ticked off when it's done; every open one is on the board's Promises tab.
  */
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
@@ -16,14 +17,14 @@ import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
 import { relatedPanel } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { openPicker, pickPerson, pickDate } from './projects/pick.js';
-import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople } from './sponsors.js';
+import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, promiseDue, setPromiseDone, canTick } from './sponsors.js';
 
 const WRITE_UPS = {
-  description: { title: 'About this sponsor', placeholder: 'Who they are, what they gave or offered, what they asked for in return (logo on the car, social posts, a report…), deadlines and paperwork.' },
+  description: { title: 'About this sponsor', placeholder: 'Who they are, what they gave or offered, deadlines and paperwork.' },
   playbook: { title: 'Tips for next time', hint: 'For future teams: how we found them, who to ask, when to ask, what worked and what didn\'t.', placeholder: 'e.g. Ask in August, before their budget closes. Jane in Community Relations decides. They liked the team photo with their logo.' },
 };
 const shown = { empty: false, details: false };   // folded parts opened, kept while moving between sponsors
-let kept = null;   // what's typed but not saved, carried over this page's own redraws: { id, text: { comment, description, playbook }, was: {…} }
+let kept = null;   // what's typed but not saved, carried over this page's own redraws: { id, text: { comment, description, playbook }, was: {…}, promise: null | the promise being written }
 
 /** "Jan 8", or "Jan 8, 2028" when it isn't this year. */
 const shortDate = (d) => fmtDate(d).replace(`, ${today().slice(0, 4)}`, '');
@@ -41,7 +42,9 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   const { stages, kinds } = sponsorSettings(config);
   // 086: the Finances funding source this card's money is part of (only for people who can see Finances)
   const fundsOn = Boolean(card.season) && (auth.can('finances.view') || auth.can('finances.edit'));
-  const [{ all: people, viewers }, cards, funds] = await Promise.all([boardPeople(), api.listSponsorCards(), fundsOn ? api.listFunds(card.season) : []]);
+  let promisesFailed = null;   // said in the box, never "none yet"
+  const [{ all: people, viewers }, cards, funds, promises] = await Promise.all([boardPeople(), api.listSponsorCards(), fundsOn ? api.listFunds(card.season) : [],
+    hasPromises(config) ? api.listSponsorPromises(card.id).catch((err) => ((promisesFailed = err), [])) : []]);
   const nameOf = (id) => people.find((p) => p.id === id)?.full_name || 'Someone';
   const stageLabel = (k) => stages.find((s) => s.key === k)?.label || k;
   // Renewing makes sense once this season's ask is over (received, thanked, or not this year).
@@ -72,9 +75,9 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   })();
 
   // ---- What's typed but not saved yet ----
-  const draft = kept?.id === card.id ? kept : { id: card.id, text: {}, was: {} };
+  const draft = kept?.id === card.id ? kept : { id: card.id, text: {}, was: {}, promise: null };
   kept = null;
-  const typing = () => Object.entries(draft.text).some(([k, v]) => (k === 'comment' ? v.trim() : v !== draft.was[k]));
+  const typing = () => (draft.promise && draft.promise.what.trim() !== draft.promise.was) || Object.entries(draft.text).some(([k, v]) => (k === 'comment' ? v.trim() : v !== draft.was[k]));
   /** Draw the page again, with anything still being typed left in its box. */
   const rerender = () => {
     kept = draft;
@@ -91,7 +94,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     { key: 'amount', label: 'Amount', html: card.amount === null ? '' : fmtMoney(card.amount), attrs: 'inputmode="decimal" placeholder="e.g. 2500"', read: (v) => v.replace(/[$,\s]/g, '') },
     { key: 'season', label: 'Season', html: esc(card.season), attrs: 'maxlength="9" placeholder="e.g. 2026-2027"' },
     { key: 'owner_id', label: 'Lead', html: card.owner_id ? personChip(nameOf(card.owner_id)) : '',
-      pick: (at) => pickPerson(at, { me, people: people.filter((p) => p.id === card.owner_id || viewers.some((v) => v.id === p.id)), personById: new Map(people.map((p) => [p.id, p])) }, card.owner_id, { label: 'Lead', blank: 'Nobody yet' }) },
+      pick: (at) => pickSponsorPerson(at, card.owner_id, 'Lead', 'Nobody yet') },
     { key: 'follow_up', label: 'Follow up', html: card.follow_up ? `<span class="${overdue ? 'late-text' : ''}">${fmtDate(card.follow_up)}</span>` : '', pick: (at) => pickDate(at, card.follow_up, { label: 'Follow up' }) },
     { key: 'kind', label: 'Type', html: esc(card.kind), pick: pick(same([...kinds, card.kind]), 'None') },
     fundsOn && (funds.length || card.fund_id) && { key: 'fund_id', label: 'Counts toward', hint: 'On Finances, if this money is part of a bigger source, like a donation drive', html: esc(funds.find((f) => f.id === card.fund_id)?.name || ''),
@@ -111,6 +114,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     { key: 'website', label: 'Website', attrs: 'type="url" placeholder="https://"', html: esc(card.website), link: /^https?:\/\//.test(card.website || '') && link(card.website, card.website.replace(/^https?:\/\/(www\.)?|\/$/g, ''), ' target="_blank" rel="noopener"') },
   ];
   const FIELDS = [...DETAILS, ...CONTACT];
+  /** Someone who can see Sponsors (they'd need to open it), or whoever has it now. */
+  const pickSponsorPerson = (at, current, label, blank) => pickPerson(at, { me, people: people.filter((p) => p.id === current || viewers.some((v) => v.id === p.id)), personById: new Map(people.map((p) => [p.id, p])) }, current, { label, blank });
   const value = (f) => {
     if (!editable) return f.link || f.html;
     const name = `Change ${f === CONTACT[0] ? 'contact name' : f.label.toLowerCase()}`;
@@ -129,6 +134,36 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       ${card.owner_id ? '' : '<button type="button" class="btn btn-primary" id="claim" title="Become the lead, so nobody else emails them too">I\'ll reach out</button>'}
       ${editable ? `<button type="button" class="btn" data-next-date>${card.follow_up ? 'Change date' : 'Set a follow-up date'}</button>` : ''}
     </section>` : '';
+
+  // ---- What we promised (111) ----
+  /** One promise being added (id '') or changed: what, by when, who. */
+  const promiseForm = (d) => `<form class="sp-promise-form" novalidate>
+      <input name="what" value="${esc(d.what)}" maxlength="200" aria-label="What we promised" autocomplete="off" placeholder="e.g. Logo on the car, two posts, a shop visit">
+      <span class="sp-edit-actions">
+        <button type="button" class="btn btn-sm" data-promise-due>${d.due_on ? `By ${shortDate(d.due_on)}` : 'By when?'}</button>
+        <button type="button" class="btn btn-sm" data-promise-who>${d.owner_id ? esc(nameOf(d.owner_id)) : 'Who?'}</button>
+      </span>
+      <span class="sp-edit-actions"><button type="submit" class="btn btn-sm btn-primary">${d.id ? 'Save' : 'Add'}</button><button type="button" class="btn btn-sm btn-ghost" data-promise-cancel>Cancel</button>
+        ${d.id ? '<button type="button" class="btn btn-sm btn-ghost danger-link" data-promise-remove>Remove</button>' : ''}</span>
+    </form>`;
+  const promiseRow = (p) => {
+    if (draft.promise?.id === p.id) return `<li>${promiseForm(draft.promise)}</li>`;
+    const about = p.done_at ? [`Done${p.done_by_name ? ` by ${esc(p.done_by_name)}` : ''} on ${shortDate(p.done_at)}`]
+      : [promiseDue(p, shortDate), p.owner_id && esc(nameOf(p.owner_id))].filter(Boolean);
+    return `<li class="${p.done_at ? 'is-done' : ''}">
+      <input type="checkbox" data-promise-done="${esc(p.id)}" ${p.done_at ? 'checked' : ''} ${canTick(p) ? '' : 'disabled'} aria-label="Done: ${esc(p.what)}">
+      <div><span class="sp-promise-what">${esc(p.what)}</span>${about.length ? `<div class="muted small">${about.join(' · ')}</div>` : ''}</div>
+      ${editable ? `<button type="button" class="link-btn small" data-promise-edit="${esc(p.id)}" aria-label="Edit ${esc(p.what)}">Edit</button>` : ''}</li>`;
+  };
+  const promisesHtml = () => {
+    const list = [...promises.filter((p) => !p.done_at), ...promises.filter((p) => p.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at))];
+    const adding = draft.promise && !draft.promise.id;
+    return `<h2>What we promised</h2>
+      ${promisesFailed ? errorBox(promisesFailed) : `
+      ${list.length ? `<ul class="sp-promises">${list.map(promiseRow).join('')}</ul>` : adding ? '' : '<p class="muted small">Nothing written down yet.</p>'}
+      ${!editable ? ''
+        : adding ? promiseForm(draft.promise) : '<button type="button" class="btn btn-sm" data-promise-add>Add a promise</button>'}`}`;
+  };
 
   const writeUp = (key) => {
     const w = WRITE_UPS[key];
@@ -178,6 +213,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     <div class="detail-layout sp-page">
       <div class="sp-main">
         ${next}
+        ${hasPromises(config) ? `<section class="card" id="sp-promised">${promisesHtml()}</section>` : ''}
         <section class="card">
           <h2>Notes and history</h2>
           <form id="comment-form" class="comment-form" novalidate>
@@ -361,6 +397,65 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   };
   Object.keys(WRITE_UPS).forEach(bindWriteUp);
 
+  // Adding or changing a promise redraws only its box; saving redraws the page, like every other save here.
+  const promised = el.querySelector('#sp-promised');
+  const drawPromises = (focus) => {
+    promised.innerHTML = promisesHtml();
+    promised.querySelector(focus)?.focus();
+  };
+  const openPromise = (p) => {
+    if (draft.promise && draft.promise.what.trim() !== draft.promise.was && !confirm('Throw away what you typed?')) return;
+    draft.promise = p && { id: p.id || '', what: p.what || '', was: p.what || '', due_on: p.due_on || '', owner_id: p.owner_id || '' };
+    drawPromises(p ? '[name="what"]' : '[data-promise-add]');
+  };
+  promised?.addEventListener('input', (e) => e.target.name === 'what' && (draft.promise.what = e.target.value));
+  promised?.addEventListener('keydown', (e) => e.key === 'Escape' && e.target.closest('.sp-promise-form') && openPromise(null));
+  promised?.addEventListener('change', async (e) => {
+    const p = promises.find((x) => x.id === e.target.dataset.promiseDone);
+    if (!p) return;
+    e.target.disabled = true;
+    try {
+      await setPromiseDone(p, e.target.checked, rerender);
+    } catch (err) {
+      e.target.disabled = false;
+      e.target.checked = !e.target.checked;
+      fail(err);
+    }
+  });
+  promised?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = draft.promise;
+    const btn = e.target.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      await api.saveSponsorPromise(d.id || null, card.id, { what: d.what, due_on: d.due_on, owner_id: d.owner_id });
+      draft.promise = null;
+      await rerender();
+      document.querySelector('[data-promise-add]')?.focus({ preventScroll: true });
+    } catch (err) {
+      btn.disabled = false;
+      fail(err);
+    }
+  });
+  const promiseClick = async (btn) => {
+    const d = draft.promise;
+    if (btn.hasAttribute('data-promise-add')) openPromise({});
+    else if (btn.dataset.promiseEdit) openPromise(promises.find((p) => p.id === btn.dataset.promiseEdit));
+    else if (btn.hasAttribute('data-promise-cancel')) openPromise(null);
+    else if (btn.hasAttribute('data-promise-due') || btn.hasAttribute('data-promise-who')) {
+      const due = btn.hasAttribute('data-promise-due');
+      const v = due ? await pickDate(btn, d.due_on, { label: 'By when' }) : await pickSponsorPerson(btn, d.owner_id, 'Who', 'Nobody yet');
+      if (v === undefined) return;
+      d[due ? 'due_on' : 'owner_id'] = v;
+      drawPromises(due ? '[data-promise-due]' : '[data-promise-who]');
+    } else if (btn.hasAttribute('data-promise-remove')) {
+      await api.removeSponsorPromise(d.id);
+      draft.promise = null;
+      await rerender();
+      toast('Promise removed.', 'ok', { undo: () => api.removeSponsorPromise(d.id, false).then(rerender, (err) => toast(err.message, 'bad')) });
+    }
+  };
+
   const comment = el.querySelector('#comment');
   comment.addEventListener('input', () => (draft.text.comment = comment.value));
   el.querySelector('#comment-form').addEventListener('submit', async (e) => {
@@ -402,6 +497,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     if (!btn) return;
     try {
       if (btn.dataset.f) return await change(FIELDS.find((f) => f.key === btn.dataset.f), btn);
+      if (btn.closest('#sp-promised')) return await promiseClick(btn);
       if (btn.hasAttribute('data-next-date')) return await change(FIELDS.find((f) => f.key === 'follow_up'), btn);
       if (btn.hasAttribute('data-write-edit')) {
         const key = btn.closest('[data-write]').dataset.write;
@@ -444,7 +540,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         return rerender();
       }
       if (btn.id === 'renew') {
-        if (!confirm(`Add ${card.name} to the ${nextSeason} board? Contacts, notes, tips and watchers are copied; it starts at "${stages[0].label}".`)) return;
+        if (!confirm(`Add ${card.name} to the ${nextSeason} board? Contacts, notes, tips and watchers are copied${promises.some((p) => !p.done_at) ? ', what we still owe them moves there' : ''}; it starts at "${stages[0].label}".`)) return;
         const id = await api.renewSponsorCard(card.id, nextSeason);
         setFlash(`Added ${card.name} to ${nextSeason}.`);
         location.hash = `#/sponsors/${id}`;

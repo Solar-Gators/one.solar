@@ -1068,11 +1068,12 @@ await test('the sender claims each message once, retries failures, then gives up
     assert.equal(new Set([...first, ...second].map((r) => r.id)).size, first.length + second.length); // no overlap
     const id = first[0].id;
     await db.query(`select finish_notification($1, true, '')`, [first[1].id]);
+    await db.query(`update notification_outbox set event = 'items_changed' where id = $1`, [id]); // news that stays true: outdated news isn't tried again (115)
     for (let i = 0; i < 5; i++) {
       await db.query(`select finish_notification($1, false, 'Mailbox unavailable')`, [id]);
       if (i === 4) break;
       const wait = (await db.query(`select status, round(extract(epoch from send_after - now()) / 60)::int m from notification_outbox where id = $1`, [id])).rows[0];
-      assert.deepEqual(wait, { status: 'pending', m: [5, 30, 120, 720][i] }); // longer before each new try (111)
+      assert.deepEqual(wait, { status: 'pending', m: [5, 30, 120, 720][i] }); // longer before each new try (115)
       assert.equal((await db.query(`select * from claim_notifications(100)`)).rows.filter((r) => r.id === id).length, 0); // not yet
       await db.query(`update notification_outbox set send_after = now() where id = $1`, [id]);
       await db.query(`select * from claim_notifications(100)`); // time's up → picked up again
@@ -1421,7 +1422,7 @@ await test('Sponsors (027): ask past sponsors again, claim and log contact, trac
   await as(ce, () => rpc('log_sponsor_contact', [ask.id, null, 'Emailed Cindy about honeycomb']));
   const after = (await db.query(`select owner_id, contacted_on::text d from sponsor_cards where id = $1`, [ask.id])).rows[0];
   assert.equal(after.owner_id, ce);
-  assert.equal(after.d, (await db.query(`select current_date::text d`)).rows[0].d); // the database's today, not UTC's
+  assert.equal(after.d, (await db.query(`select os_today()::text d`)).rows[0].d);
   const kinds = (await db.query(`select kind, body from sponsor_activity where card_id = $1 order by id`, [ask.id])).rows;
   assert.deepEqual(kinds.slice(1).map((k) => k.kind), ['claimed', 'contacted']);
   assert.equal(kinds[2].body, 'Contacted them: Emailed Cindy about honeycomb');
