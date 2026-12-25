@@ -20,16 +20,17 @@ export async function renderHome(el, { config, rerender }) {
   const [mine, recent, submitted, toOrder, onTheWay, followUps] = await Promise.all([
     load(api.listMyUnfinished(me), [], 'your drafts and changes to make'),
     load(api.listMyRecent(me, 5), null, 'your latest requests'),
-    reviews || orders ? api.listRequests(STATUS.SUBMITTED) : [],
+    api.listRequests(STATUS.SUBMITTED), // for everyone: an approval rule can name anyone
     reviews || orders ? api.countByStatus(STATUS.APPROVED) : 0,
     api.listRequests([STATUS.ORDERED]),
     load(sponsorFollowUps(config), [], 'sponsor follow-ups'),
   ]);
 
   // What approving each would leave in its budget (the same sum the approval page shows).
-  const approve = reviews ? submitted.filter(waitingOnMe) : [];
+  const approve = submitted.filter(waitingOnMe);
+  const lead = reviews || orders; // only they see budgets and the Queue
   const waiting = submitted.length - approve.length;
-  const budgets = approve.length && workflowSettings(config).budgets.field
+  const budgets = lead && approve.length && workflowSettings(config).budgets.field
     ? await load(Promise.all([api.listRequests(null, { season: config.season }), api.listPurchases()])
       .then(([rows, purchases]) => budgetSummary(config, rows, purchases || [])), null, 'the budgets') : [];
   const after = (r) => {
@@ -42,11 +43,11 @@ export async function renderHome(el, { config, rerender }) {
   const SHOW = 5;
   const approvals = approve.length ? `<section class="home-block home-approve"><h2>Needs your approval <span class="muted">${approve.length}</span></h2>
     <div class="table-wrap"><table class="table home-table">
-      <thead><tr><th>Request</th><th>Subsystem</th><th class="num">Total</th><th>Budget after</th><th><span class="sr-only">Review</span></th></tr></thead>
-      <tbody>${approve.slice(0, SHOW).map((r) => `<tr><td class="home-title"><a href="#/requests/${esc(r.request_number)}" title="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a></td>
-        <td class="home-vendor">${esc(r.subsystem || '—')}</td><td class="num">${fmtMoney(r.total)}</td><td>${after(r)}</td>
+      <thead><tr><th>Request</th><th>Subsystem</th><th class="num">Total</th>${lead ? '<th>Budget after</th>' : ''}<th><span class="sr-only">Review</span></th></tr></thead>
+      <tbody>${(lead ? approve.slice(0, SHOW) : approve).map((r) => `<tr><td class="home-title"><a href="#/requests/${esc(r.request_number)}" title="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a></td>
+        <td class="home-vendor">${esc(r.subsystem || '—')}</td><td class="num">${fmtMoney(r.total)}</td>${lead ? `<td>${after(r)}</td>` : ''}
         <td class="home-act"><a class="btn btn-sm" href="#/requests/${esc(r.request_number)}" aria-label="Review ${esc(r.request_number)}">Review</a></td></tr>`).join('')}</tbody></table></div>
-    ${approve.length > SHOW ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
+    ${lead && approve.length > SHOW ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
 
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

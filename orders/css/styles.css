@@ -471,6 +471,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .workflow-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .workflow-rules > li { border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 10px 12px; background: #fff; }
 .workflow-rules > li.is-off { opacity: 0.6; }
+.workflow-rules .alert { margin: 8px 0 0; }
 .workflow-rule-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .workflow-rule-head .rule-text { flex: 1 1 260px; display: grid; gap: 2px; }
 .workflow-rule-head .column-actions { display: flex; align-items: center; gap: 6px; }
@@ -1847,6 +1848,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .fin-tabs .fin-more > summary:hover { color: var(--text); }
 .fin-tabs .fin-more > summary[aria-current="page"] { color: var(--navy); border-bottom-color: var(--orange); }
 .fin-tabs .head-more-pop a { border: 0; }
+.head-more-pop p { width: 230px; text-align: left; margin: 2px 10px 6px; white-space: normal; }
 .fin-bar { position: relative; display: flex; flex: 1; width: 100%; min-width: 60px; height: 9px; border-radius: 5px; background: var(--border-soft); }
 .fin-bar i { display: block; height: 100%; background: var(--green); }
 .fin-bar i.is-next { background: var(--fin-money-next); }

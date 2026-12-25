@@ -160,13 +160,14 @@ async function renderPeople(el, { rerender, config }, part) {
   const showChanges = part === 'users' && Number(config?.schemaVersion) >= 42 && auth.can('users.manage');
   const v52 = Number(config?.schemaVersion) >= 52;
   const load = softReads();
-  const [people, removed, problems, changes, alums, org] = await Promise.all([
+  const [people, removed, problems, changes, alums, org, needed] = await Promise.all([
     api.listProfiles(),
     part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
     showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
     part === 'users' && v52 ? load(api.listAlumStatuses(), {}, 'who is an alum') : {},
     part === 'users' && Number(config?.schemaVersion) >= 56 ? load(loadOrg(), null, 'divisions and subsystems') : null,   // 056: divisions & subsystems
+    showChanges && !auth.hasRole('admin') && Number(config?.schemaVersion) >= 117 ? api.approverLeavingProblems().catch(() => ({})) : {},   // 117
   ]);
   const me = auth.user.id;
   // 035: only Admins give or take the Admin role (or change an Admin), and only "Edit roles &
@@ -206,9 +207,9 @@ async function renderPeople(el, { rerender, config }, part) {
     }
     if (isGuest(p)) return iAmAdmin ? `<button type="button" class="btn btn-sm btn-ghost danger-link" data-remove="${esc(p.id)}">Delete…</button>` : '';
     // Deactivating takes their roles away, so the same rule as unticking them applies (042).
-    const why = (p.roles || []).map((r) => problems[r]).find(Boolean);
+    const why = (p.roles || []).map((r) => problems[r]).find(Boolean) || needed[p.id]; // 117: an approval rule names them
     const graduate = (attrs) => (v52 ? `<button type="button" class="btn btn-sm" ${attrs}>Graduated…</button> ` : '');
-    if (why) return `${graduate(`disabled title="${esc(why)}"`)}<button type="button" class="btn btn-sm btn-ghost" disabled title="${esc(why)}">Deactivate…</button>`;
+    if (why) return `${graduate(`disabled title="${esc(why)}"`)}<button type="button" class="btn btn-sm btn-ghost" disabled title="${esc(why)}">Deactivate…</button>${needed[p.id] ? `<p class="muted small" data-needed>${esc(needed[p.id])}</p>` : ''}`;
     return `${graduate(`data-graduate="${esc(p.id)}" title="They graduated: they leave the team and become an alum"`)}<button type="button" class="btn btn-sm btn-ghost danger-link" data-deactivate="${esc(p.id)}" title="For someone who left the team">Deactivate…</button>`;
   };
   const holds = (p, key) => (p.roles || []).includes(key);

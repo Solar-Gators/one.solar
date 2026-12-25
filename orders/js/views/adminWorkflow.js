@@ -31,6 +31,8 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
   const isReviewer = (p) => (p.roles || []).some((r) => reviewerRoles.has(r));
   // Chief Engineers first, then everyone else.
   const everyone = [...people].sort((a, b) => isReviewer(b) - isReviewer(a) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
+  // 117: someone who left the team never holds a request up: the database leaves them out.
+  const onTeam = (id) => (people.find((p) => p.id === id)?.roles || []).some((r) => !['guest', 'alumni'].includes(r));
   const nameOf = (id) => {
     const p = people.find((x) => x.id === id);
     return p ? p.full_name || p.email : 'Someone who left';
@@ -58,9 +60,20 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
     const t = r.then?.type || 'any';
     if (t === 'auto') return 'approve automatically';
     if (t === 'any') return 'any Chief Engineer approves';
-    const names = (r.then.people || []).map(nameOf);
-    if (!names.length) return 'specific people (none picked yet → any Chief Engineer)';
+    const names = (r.then.people || []).filter(onTeam).map(nameOf);
+    if (!names.length) return r.then.people?.length ? 'any Chief Engineer or Admin approves' : 'specific people (none picked yet → any Chief Engineer)';
     return r.then.needAll && names.length > 1 ? `all of ${names.join(', ')} approve` : `${names.join(' or ')} approves`;
+  };
+
+  /** Named by the rule, but no longer on the team: say so, and what happens now. */
+  const leftNote = (r) => {
+    const picked = r.then?.type === 'people' ? r.then.people || [] : [];
+    const gone = picked.filter((id) => !onTeam(id)).map(nameOf);
+    if (!gone.length) return '';
+    const none = gone.length === picked.length;
+    return `<div class="alert alert-warning small" data-left>${esc(gone.join(' and '))} ${gone.length > 1 ? 'are' : 'is'} no longer on the team. ${none
+      ? 'Nobody this rule names is left, so any Chief Engineer or Admin can approve. Pick someone new, or delete the rule.'
+      : `This rule goes on without ${gone.length > 1 ? 'them' : 'this person'}. Edit it to pick someone new.`}</div>`;
   };
 
   const ruleEditor = (r, i) => {
@@ -94,11 +107,14 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
       ${
         type === 'people'
           ? `<div class="rule"><strong>Who</strong><span class="role-chips">${everyone
-              .map((p) => `<label class="role-chip ${picked.includes(p.id) ? 'on' : ''}"><input type="checkbox" data-w="person" value="${p.id}" ${picked.includes(p.id) ? 'checked' : ''}>${esc(p.full_name || p.email)}${isReviewer(p) ? ' <span class="muted small" title="Their role can approve requests">can approve</span>' : ''}</label>`)
+              .filter((p) => onTeam(p.id) || picked.includes(p.id))
+              .map((p) => `<label class="role-chip ${picked.includes(p.id) ? 'on' : ''}"><input type="checkbox" data-w="person" value="${p.id}" ${picked.includes(p.id) ? 'checked' : ''}>${esc(p.full_name || p.email)}${!onTeam(p.id) ? ' <span class="chip-tone tone-red">no longer on the team</span>' : isReviewer(p) ? ' <span class="muted small" title="Their role can approve requests">can approve</span>' : ''}</label>`)
               .join('')}</span></div>
             <div class="rule"><strong>Needs</strong>
               <label class="role-chip ${r.then.needAll ? '' : 'on'}"><input type="radio" name="need-${i}" data-w="needAll" value="" ${r.then.needAll ? '' : 'checked'}>Any one of them</label>
-              <label class="role-chip ${r.then.needAll ? 'on' : ''}"><input type="radio" name="need-${i}" data-w="needAll" value="1" ${r.then.needAll ? 'checked' : ''}>All of them (each must approve)</label></div>`
+              <label class="role-chip ${r.then.needAll ? 'on' : ''}"><input type="radio" name="need-${i}" data-w="needAll" value="1" ${r.then.needAll ? 'checked' : ''}>All of them (each must approve)</label>
+              ${r.then.needAll ? '<span class="hint">An Admin can request changes or reject, but an Admin\'s approval doesn\'t replace theirs.</span>' : ''}</div>
+            <p class="hint">Only an Admin can take the people named here off the team.</p>`
           : ''
       }
     </div>`;
@@ -121,6 +137,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
                   <button type="button" class="icon-btn" data-act="delete" aria-label="Delete rule">✕</button>
                 </span>
               </div>
+              ${leftNote(r)}
               ${open === i ? ruleEditor(r, i) : ''}
             </li>`
           )

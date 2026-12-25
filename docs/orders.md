@@ -104,7 +104,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 **Files & links:** a request's page has a small **📎 Attach a quote, receipt or spec sheet** line (the requester and leads can add; everyone can open them). The same panel is on sponsor cards (logos, agreements, the packet you sent) and on Finances rows (the 📎 next to each row number, for receipts and invoices). Files are private to people who can see that page, up to 10 MB each (PDF, images, Office files, text, zip); for anything bigger or shared, paste a link (Google Drive, OneDrive, Canva). Don't upload W-9s, tax IDs or bank details. Renewing a sponsor card keeps its files.
 
 ### Approving (Chief Engineer)
-- **Queue → To approve** lists everything waiting, sorted by needed-by date. The number on **Queue** is how many requests are waiting on you.
+- **Queue → To approve** lists everything waiting, sorted by needed-by date. The number on **Queue**, the Inbox and Today count only the requests you can decide.
 - Open a request and choose **Approve**, **Request Changes**, or **Reject**. Changes and rejections need a comment so the requester knows why.
 - When approval rules send some requests to specific people, To approve splits into **Waiting on you** and **Waiting on someone else**.
 - The review box says who has to approve (e.g. "all of: Griffin ✓, Cara") and, if budgets are set up, how much of the budget is used and what approving would bring it to.
@@ -247,7 +247,9 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
 - **Approval rules:**
   - Rules are checked from the top when a request is submitted; the first that matches decides who approves. A rule can look at any answer on the form (e.g. Cost center is Battery) and/or the total (e.g. $1,000 or more).
   - Each rule lets **any Chief Engineer** approve, sends it to **specific people** (any one of them, or **all** of them, e.g. two CEs for big orders), or **approves automatically** (e.g. under $25).
-  - No matching rule → any Chief Engineer, as before. Admins can always step in.
+  - No matching rule → any Chief Engineer, as before. Admins can step in. When a rule needs **all** of several people, an Admin can request changes or reject, but an Admin's approval doesn't replace theirs.
+  - Someone who left the team never holds a request up, also one that was already waiting (117): the rule goes on without them, and if nobody it names is left, any Chief Engineer or Admin can approve (the request says who). The rule shows a warning. A person still has to approve: if everyone else already had, one of them approves again to finish it.
+  - Only an Admin can take someone off the team (Deactivate, Graduated, a new season) while an approval rule names them or a waiting request needs them (117). Anyone else sees why the button is off. In New season, "graduating" or "leaving" for them counts only from themselves or an Admin. Step 5 names who won't leave yet and which rule it is; on step 1 an Admin can press **Confirm**. If a Chief Engineer starts the season, those people wait for an Admin.
   - **Budgets** are set by the Treasurer in the Budgets card on **Finances**.
 - **Lists, layout & Excel** (three sections):
   - **Request lists:** choose the columns of the Requests list and both parts of the Queue. Any request field works, including custom ones like Cost center, plus values like Total, Vendor, and Approved date. Also set each list's default sort, and which filters appear above the Requests list.

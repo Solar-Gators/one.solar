@@ -114,6 +114,14 @@ async function attachSteps(rows) {
   return rows;
 }
 
+/** 117: who can decide each request that waits for approval, as r.standing (see approvalState in workflow.js). */
+async function attachStanding(rows) {
+  if (!rows.some((r) => r.status === 'Submitted')) return rows;
+  const now = unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {};
+  for (const r of rows) if (now[r.id]) r.standing = now[r.id];
+  return rows;
+}
+
 function hydrate(row) {
   const items = [...(row.request_items || [])]
     .sort((a, b) => a.position - b.position)
@@ -218,7 +226,8 @@ export const api = {
       if (notSeason) return [];
       res = await run();
     }
-    return attachSteps(remember('request', unwrap(res)).map(hydrate));
+    const rows = remember('request', unwrap(res)).map(hydrate);
+    return status === 'Submitted' ? attachStanding(rows) : attachSteps(rows);
   },
 
   /** Seasons that have requests, newest first. */
@@ -305,6 +314,13 @@ export const api = {
     return count || 0;
   },
 
+  /** 117: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
+  async countToApprove() {
+    const now = unwrapOr(null, await supabase.rpc('requests_waiting', {}));
+    if (!now) return null; // before 117
+    return Object.values(now).filter((s) => s.mine).length;
+  },
+
   /** Look up by request number, e.g. "SG-001". */
   async getRequest(requestNumber) {
     let row = unwrap(await selectRequests((select) => supabase.from('requests').select(select).eq('request_number', requestNumber).maybeSingle()));
@@ -317,6 +333,7 @@ export const api = {
     const ev = await supabase.from('request_events').select('*').eq('request_id', r.id).order('id');
     r.events = ev.error ? [] : ev.data;
     await attachSteps([r]);
+    await attachStanding([r]);
     return r;
   },
 
@@ -887,6 +904,10 @@ export const api = {
   async roleChangeProblems(keys) {
     const answers = await Promise.all(keys.map(async (key) => [key, unwrap(await supabase.rpc('role_change_problem', { p_role: key })) || '']));
     return Object.fromEntries(answers);
+  },
+  /** 117: who only an Admin can take off the team, because an approval depends on them: { user id: why } ({} before 117). */
+  async approverLeavingProblems() {
+    return unwrapOr({}, await supabase.rpc('approver_leaving_problems', {})) || {};
   },
   /** 042: the record of role changes, newest first (people managers only; [] before 042). */
   async listRoleChanges(limit = 200) {

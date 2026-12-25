@@ -103,10 +103,11 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 
-## Functions the website calls (43)
+## Functions the website calls (45)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
-- `answer_season(answer text, user uuid)` → void · 115:428 · needs `seasons.manage`
+- `answer_season(answer text, user uuid)` → void · 117:425 · needs `seasons.manage`
+- `approver_leaving_problems()` → jsonb · 117:129 · needs `users.manage`
 - `attachment_access(kind text, owner uuid, edit bool)` → bool · 099:39 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · Files: only for people on the team (this also covers the storage bucket's policies).
 - `attachment_counts(kind text)` → jsonb · 018:367
 - `attachment_kind(a attachments)` → text · 080:29 · signed-out too
@@ -129,8 +130,9 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `rename_category(from text, to text, drop_budget bool)` → int · 097:141 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
 - `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 112:83
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
+- `requests_waiting()` → jsonb · 117:65
 - `restore_request(id uuid)` → text · 025:281 · needs `request.order`
-- `review_request(id uuid, decision text, comment text)` → void · 013:526 · needs `workflow.edit` / `request.review` · review_request: same as 010, except going over a blocking budget needs a note instead of being refused.
+- `review_request(id uuid, decision text, comment text)` → void · 117:150 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
 - `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 106:220 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 045:131
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 115:307 · needs `seasons.manage`
@@ -149,8 +151,11 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 096:177 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (45)
+## Helpers, only used inside the database (48)
 
+- `approval_fallback()` → uuid[] · 117:27
+- `approval_standing(request uuid, plan jsonb)` → jsonb · 117:41
+- `approver_needed()` → TABLE(user_id uuid, why text) · 117:87
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, OUT o_data jsonb, OUT o_errors text[])` → record · 002:137 · Validates and cleans the answers to custom (non built-in) fields.
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
 - `compute_approval_plan(request_id uuid)` → jsonb · 010:90
@@ -167,7 +172,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `on_request_submitted(request_id uuid)` → void · 010:259 · Called by save_request after a submission (items are saved by then).
 - `orders_link_describe(ids uuid[])` → SETOF os_link_row · 113:360 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
 - `orders_link_search(q text, limit int)` → SETOF os_link_row · 099:190
-- `plan_approvers(plan jsonb)` → uuid[] · 010:124
+- `plan_approvers(plan jsonb)` → uuid[] · 117:140
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
 - `request_link_key(link text)` → text · 112:46
@@ -184,7 +189,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `season_due()` → bool · 107:64
 - `season_hand_over(season text, role text, sub uuid, to uuid)` → void · 115:552
 - `season_leads(season text)` → jsonb · 108:35
-- `season_leaver_problem(answer season_answers)` → text · 115:418
+- `season_leaver_problem(answer season_answers)` → text · 117:410
 - `season_note(change bigint, key text, rows jsonb)` → void · 107:74
 - `season_picker_problem(pick jsonb)` → text · 115:289
 - `season_plan_107()` → jsonb · 107:234 · needs `seasons.manage` / `users.manage`
@@ -197,8 +202,9 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
 
-## Trigger functions (5)
+## Trigger functions (6)
 
+- `approver_stays` · 117:112
 - `delay_approval_messages` · 013:193
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
