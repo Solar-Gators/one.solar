@@ -14,11 +14,13 @@
  * "Ask again" (past sponsors onto this season's board), the outreach tracker's
  * priority / category / date contacted, claiming a card ("I'll reach out"), and
  * renaming or merging tags.
+ * 111: what we promised each sponsor. The Promises tab lists every open one; a card on the board says when one is late.
  */
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO } from '../ui.js';
+import { toast } from '../../../shared/toast.js';
 import { readItemFile } from '../itemImport.js';
 import { readSponsorRows, toSponsorCard, guessCar } from '../sponsorImport.js';
 import { groupSponsors, sponsorKey, tagLookalikes } from '../sponsorGroups.js';
@@ -66,6 +68,18 @@ const hasCars = (config) => Number(config.schemaVersion) >= 26;
 /** Cars named on any card, most recently added first. */
 export const carsOf = (cards) => [...new Set([...cards].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map((c) => c.car).filter(Boolean))];
 const hasOutreach = (config) => Number(config.schemaVersion) >= 27;
+export const hasPromises = (config) => Number(config.schemaVersion) >= 111;
+const isLate = (p) => !p.done_at && Boolean(p.due_on) && p.due_on < today();
+/** "Was due Mar 4" in red, "Due Jan 2", or '' when it has no date. */
+export const promiseDue = (p, day = fmtDate) => (!p.due_on ? '' : isLate(p) ? `<span class="late-text">Was due ${day(p.due_on)}</span>` : `Due ${day(p.due_on)}`);
+/** People who edit Sponsors tick any promise; the person named ticks their own. The database decides (save_sponsor_promise). */
+export const canTick = (p) => canEdit() || p.owner_id === auth.user.id;
+/** Tick a promise off (or back on), draw the page again and offer Undo. */
+export async function setPromiseDone(p, done, redraw) {
+  await api.saveSponsorPromise(p.id, null, { done });
+  await redraw();
+  toast(done ? 'Promise kept.' : 'Not done yet.', 'ok', { undo: () => api.saveSponsorPromise(p.id, null, { done: !done }).then(redraw, (err) => toast(err.message, 'bad')) });
+}
 const daysSince = (date) => Math.round((Date.parse(today()) - Date.parse(date)) / 864e5);
 /** The sponsors shown, as an Excel sheet (like Orders' and Finances' downloads). */
 async function downloadSponsors(list, { stageLabel, nameOf, cars, season }) {
@@ -144,7 +158,9 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   }
   const { stages, kinds } = sponsorSettings(config);
   if (view.stage && !stages.some((s) => s.key === view.stage)) view.stage = '';
-  const [{ all: people }, fileCounts] = await Promise.all([boardPeople(), api.attachmentCounts('sponsor').catch((err) => (console.error(err), {}))]);
+  let promisesFailed = null;
+  const [{ all: people }, fileCounts, promises] = await Promise.all([boardPeople(), api.attachmentCounts('sponsor').catch((err) => (console.error(err), {})),
+    hasPromises(config) ? api.listSponsorPromises().catch((err) => ((promisesFailed = err), [])) : []]);
   const nameOf = (id) => people.find((p) => p.id === id)?.full_name || '';
   const seasons = [...new Set([config.season, ...cards.map((c) => c.season)].filter(Boolean))].sort().reverse();
   if (!view.season || (view.season !== 'all' && !seasons.includes(view.season))) view.season = config.season || seasons[0] || 'all';
@@ -154,7 +170,8 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   if (view.car && !cars.includes(view.car)) view.car = '';
   const outreach = hasOutreach(config);
   if (!outreach && ['sponsors', 'again'].includes(view.mode)) view.mode = 'list';
-  const grouped = view.mode === 'sponsors' || view.mode === 'again';
+  if (!hasPromises(config) && view.mode === 'promises') view.mode = 'board';
+  const grouped = ['sponsors', 'again', 'promises'].includes(view.mode);   // every season at once
   const groups = outreach ? groupSponsors(cards) : new Map();
   const groupOf = (c) => groups.get(sponsorKey(c)) || [c];
   const canView = canEdit() || auth.can('sponsors.view');
@@ -185,7 +202,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   // The list toolbar (listBar.js): Car and Whose sit in the Filter menu; the season and the board's order stay in view.
   const filters = [
     ...(view.mode === 'list' ? [{ key: 'stage', label: 'Stage', all: 'Every stage', options: stages.map((s) => [s.key, s.label]) }] : []),
-    ...(cars.length && view.mode !== 'again' ? [{ key: 'car', label: 'Car', all: 'Every car', options: cars.map((c) => [c, c]) }] : []),
+    ...(cars.length && !['again', 'promises'].includes(view.mode) ? [{ key: 'car', label: 'Car', all: 'Every car', options: cars.map((c) => [c, c]) }] : []),
     ...(grouped ? [] : [{ key: 'who', label: 'Whose', all: "Everyone's", options: [['mine', "I'm leading"], ['watching', "I'm watching"], ...(outreach ? [['free', "Nobody's on it yet"]] : [])] }]),
   ];
   el.innerHTML = `
@@ -209,8 +226,9 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
         <button type="button" role="tab" data-mode="list" aria-selected="${view.mode === 'list'}">All sponsors</button>
         ${outreach ? `<button type="button" role="tab" data-mode="sponsors" aria-selected="${view.mode === 'sponsors'}">By sponsor</button>
         <button type="button" role="tab" data-mode="again" aria-selected="${view.mode === 'again'}">Ask again</button>` : ''}
+        ${hasPromises(config) ? `<button type="button" role="tab" data-mode="promises" aria-selected="${view.mode === 'promises'}">Promises</button>` : ''}
     </div>
-    ${listBar({ q: view.q, placeholder: 'Search names, contacts, tags, notes…', searchAttr: 'id="sp-q" data-list-q', filters, values: view, extra: `
+    ${listBar({ q: view.q, placeholder: view.mode === 'promises' ? 'Search promises, sponsors, people…' : 'Search names, contacts, tags, notes…', searchAttr: 'id="sp-q" data-list-q', filters, values: view, extra: `
       ${grouped ? '' : `<select id="sp-season" class="list-bar-select" aria-label="Season">
         ${view.mode === 'list' ? `<option value="all" ${view.season === 'all' ? 'selected' : ''}>Every season</option>` : ''}
         ${seasons.map((s) => `<option value="${esc(s)}" ${s === view.season ? 'selected' : ''}>${esc(s)}</option>`).join('')}
@@ -234,6 +252,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       : '';
   };
   const cardHtml = (c) => {
+    const late = promises.filter((p) => p.card_id === c.id && isLate(p)).length;
     const due = c.follow_up && c.follow_up <= today() && isOpen(stages, c);
     const ago = c.contacted_on ? daysSince(c.contacted_on) : null;
     // Emailed two weeks ago and still waiting at Contacted: time to nudge them.
@@ -249,6 +268,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       <div class="kcard-foot">
         ${c.owner_id ? `<span class="avatar" title="Lead: ${esc(nameOf(c.owner_id))}">${esc(initials(nameOf(c.owner_id)))}</span>` : ''}
         ${c.follow_up ? `<span class="${due ? 'late-tag' : 'muted small'}" title="Follow up">↻ ${fmtDate(c.follow_up)}</span>` : ''}
+        ${late ? `<span class="late-tag" title="Something we promised them is late">${late} promise${late === 1 ? '' : 's'} late</span>` : ''}
         ${ago !== null ? `<span class="${quiet ? 'late-tag' : 'muted small'}" title="Last contacted ${esc(fmtDate(c.contacted_on))}">✉ ${ago <= 0 ? 'today' : `${ago}d ago`}</span>` : ''}
         ${outreach && canView && !c.owner_id && isOpen(stages, c) ? `<button type="button" class="btn btn-sm kcard-claim" data-claim="${esc(c.id)}" title="Become the lead, so nobody else emails them too">I'll reach out</button>` : ''}
         ${c.watchers.length ? `<span class="muted small" title="${c.watchers.length} watching">👁 ${c.watchers.length}</span>` : ''}
@@ -340,6 +360,28 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       : '<div class="empty">No sponsors match.</div>';
   };
 
+  // ---- Promises: everything we still owe a sponsor, every season, soonest first (111) ----
+  const drawPromises = () => {
+    if (promisesFailed) return (body.innerHTML = errorBox(promisesFailed));
+    const open = promises.filter((p) => !p.done_at).map((p) => ({ p, c: cards.find((c) => c.id === p.card_id) })).filter((x) => x.c);
+    const rows = open.filter(({ p, c }) => {
+      const text = `${p.what} ${c.name} ${whenOf(c)} ${nameOf(p.owner_id)}`.toLowerCase();
+      return words().every((w) => text.includes(w));
+    });
+    const late = rows.filter(({ p }) => isLate(p)).length;
+    body.innerHTML = rows.length
+      ? `<p class="muted small">${rows.length} promise${rows.length === 1 ? '' : 's'} still to keep${late ? ` · ${late} late` : ''}</p>
+        <div class="table-wrap"><table class="table stack-mobile sponsor-list">
+          <thead><tr><th>What we promised</th><th>Sponsor</th><th>By</th><th>Who</th></tr></thead>
+          <tbody>${rows.map(({ p, c }) => `<tr>
+              <td class="cell-primary" data-label="">${canTick(p) ? `<label class="sp-promise-tick"><input type="checkbox" data-promise-done="${esc(p.id)}" aria-label="Done: ${esc(p.what)}, ${esc(c.name)}"> ${esc(p.what)}</label>` : esc(p.what)}</td>
+              <td data-label="Sponsor"><a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a> <span class="muted small">${esc(whenOf(c))}</span></td>
+              <td data-label="By">${p.due_on ? (isLate(p) ? `<span class="late-tag">${fmtDate(p.due_on)}</span>` : fmtDate(p.due_on)) : '—'}</td>
+              <td data-label="Who">${esc(nameOf(p.owner_id) || '—')}</td>
+            </tr>`).join('')}</tbody></table></div>`
+      : `<div class="empty">${open.length ? 'No promises match.' : 'Nothing owed. Add promises on a sponsor\'s page.'}</div>`;
+  };
+
   // ---- Ask again: past sponsors who aren't on this season's board yet ----
   const picked = new Set();
   const askCar = () => el.querySelector('#ask-car')?.value.trim() ?? (carsOf(cards.filter((c) => c.season === config.season))[0] || cars[0] || '');
@@ -350,7 +392,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     const lost = (c) => stages.find((s) => s.key === c.stage)?.kind === 'lost';
     body.innerHTML = `<section class="card ask-bar">
         <p>Sponsors from earlier cars and seasons who aren't on the <strong>${esc(config.season)}</strong> board yet, biggest givers first.
-          Tick the ones to ask again: each gets a card in <strong>${esc(stages[0].label)}</strong> with their latest contacts, notes and tips (no lead or amount yet).</p>
+          Tick the ones to ask again: each gets a card in <strong>${esc(stages[0].label)}</strong> with their latest contacts, notes and tips${hasPromises(config) ? ', and anything we still owe them' : ''} (no lead or amount yet).</p>
         ${canEdit() ? `<div class="ask-go">
           <label for="ask-car">For the car</label>
           <input id="ask-car" maxlength="40" list="ask-cars" value="${esc(car)}" placeholder="e.g. Blaze">
@@ -406,7 +448,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           view.mode === 'board' && cars.length ? ' Sponsors of earlier cars without a season are under <strong>All sponsors</strong> → Every season.' : ''}</div>`;
   };
 
-  const draw = () => ({ board: drawBoard, sponsors: drawSponsors, again: drawAgain }[view.mode] || drawList)();
+  const draw = () => ({ board: drawBoard, sponsors: drawSponsors, again: drawAgain, promises: drawPromises }[view.mode] || drawList)();
 
   const create = async (stage, name) => {
     try {
@@ -464,7 +506,18 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   // The same drag and drop as Projects boards (kanbanDnd.js).
   bindKanbanDnd(el, { onDrop: move });
 
-  el.addEventListener('change', (e) => {
+  el.addEventListener('change', async (e) => {
+    const promise = promises.find((p) => p.id === e.target.dataset.promiseDone);
+    if (promise) {
+      e.target.disabled = true;
+      try {
+        return await setPromiseDone(promise, true, rerender);
+      } catch (err) {
+        errors.innerHTML = errorBox(err);
+        e.target.disabled = e.target.checked = false;
+        return;
+      }
+    }
     if (e.target.dataset.move) return move(e.target.dataset.move, e.target.value);
     if (e.target.id === 'sp-season') {
       view.season = e.target.value;
@@ -580,6 +633,12 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   });
 
   draw();
+  // on a phone the tabs scroll sideways: keep the open one in view (once the page is on screen and has a width)
+  requestAnimationFrame(() => {
+    const tabs = el.querySelector('.page-tabs');
+    const tab = tabs?.querySelector('[aria-selected="true"]');
+    if (tab) tabs.scrollLeft += Math.max(0, tab.getBoundingClientRect().right - tabs.getBoundingClientRect().right);
+  });
 }
 
 // ---- Tags: rename or merge across every card (027) ---------------------------------------

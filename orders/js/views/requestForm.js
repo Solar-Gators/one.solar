@@ -12,6 +12,7 @@ import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTo
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
+import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
 import { workflowSettings, budgetSummary, budgetFor, hasBudgets } from '../workflow.js';
 
 // Example placeholders for built-in item columns (custom fields use their help text).
@@ -164,6 +165,7 @@ export async function renderRequestForm(el, ctx) {
         <label for="f-vendor">${esc(vendorField.label)}${vendorField.required ? ' <span class="req">*</span>' : ''}</label>
         <input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off" list="f-vendors">
         <datalist id="f-vendors"></datalist>
+        <div class="hint" id="vendor-hint" aria-live="polite" hidden></div>
         <div class="hint">Every item in this request comes from this ${esc(vendorField.label.toLowerCase())}. Buying from another one? Submit a separate request for it.</div>
         <div class="hint">Not sure of the vendor or a price? Open the part's product page: the vendor is whose site it is, and the price is there. If you can't find one, put your best guess and say so in Notes. Whoever orders it checks.</div>
         ${existingVendors.length > 1 ? `<div class="alert alert-warning small">This request has items from ${existingVendors.map(esc).join(', ')}. Keep one ${esc(vendorField.label.toLowerCase())} here and move the other items into a new request.</div>` : ''}
@@ -383,6 +385,53 @@ export async function renderRequestForm(el, ctx) {
     neededBy.addEventListener('input', check);
   }
 
+  // ---- 112: "12 on the shelf in Cabinet A", "SG27-041 has this too" and how long the vendor takes ----
+  // Asked for every item at once, just after a box is left. Only ever extra: if it can't be asked, nothing is said.
+  const HINT_FIELDS = ['item_name', 'part_number', 'product_link', 'vendor'];
+  const vendorInput = form.querySelector('#f-vendor');
+  const vendorTime = form.querySelector('#vendor-hint');
+  const vendorName = () => (vendorInput?.value || '').trim();
+  const asHint = (item) => hintItem(item, oneVendor ? vendorName() : item.vendor);
+  let hints = new Map(); // what an item says → its line, so a changed item loses its line at once
+  let usual = null;      // { vendor, days, orders }
+  let asked = '';
+  let hintTimer = 0;
+  const hintFor = (item) => hintLine(hints.get(hintKey(asHint(item))));
+  const drawHints = () => {
+    tbody.querySelectorAll('tr[data-index]').forEach((tr) => {
+      const box = tr.querySelector('[data-hint]');
+      const html = hintFor(items[Number(tr.dataset.index)]);
+      if (box.dataset.now !== html) box.innerHTML = box.dataset.now = html;
+    });
+    if (!vendorTime) return;
+    const said = usual && usual.vendor === vendorName() ? vendorHint(usual, neededBy?.value) : null;
+    vendorTime.hidden = !said;
+    vendorTime.classList.toggle('hint-warn', !!said?.late);
+    if (vendorTime.textContent !== (said?.text || '')) vendorTime.textContent = said?.text || '';
+  };
+  function checkHints() {
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(async () => {
+      if (!form.isConnected) return;
+      const list = items.map(asHint);
+      const vendor = vendorName();
+      const now = JSON.stringify([list, vendor]);
+      if (now === asked) return;
+      asked = now;
+      const got = await askHints(config, list, vendor, existing?.id);
+      if (now !== asked) return; // something newer was asked
+      if (!got) return void (asked = ''); // asked again at the next change
+      hints = new Map(got.lines.map((l) => [hintKey(list[l.n]), l]));
+      usual = got.vendor && { ...got.vendor, vendor };
+      drawHints();
+    }, 300);
+  }
+  form.addEventListener('change', (e) => {
+    if (e.target === neededBy) drawHints();
+    else if (e.target === vendorInput || HINT_FIELDS.includes(e.target.dataset?.ifield || e.target.dataset?.shared)) checkHints();
+  });
+  vendorInput?.addEventListener('input', drawHints);
+
   // ---- Long lists: one line per item until it's opened ----
   let compact = items.length > COMPACT_AT;
   let open = new Set(); // items shown in full while compact
@@ -404,7 +453,7 @@ export async function renderRequestForm(el, ctx) {
         <span class="item-summary-name">${esc(item.item_name || '(no name)')}</span>
         <span class="muted small">${bits.join(' · ')}</span>
         ${need.length ? `<span class="item-needs small">Needs ${esc(need.map((f) => f.label.toLowerCase()).join(', '))}</span>` : ''}
-      </button></td>
+      </button><div class="item-hint" data-hint>${hintFor(item)}</div></td>
       <td class="num w-total" data-role="row-total">${fmtMoney(itemTotal(item))}</td>
       <td class="w-remove"><button type="button" class="icon-btn" data-action="remove-item" title="Remove item" aria-label="Remove item ${idx + 1}" ${items.length === 1 ? 'disabled' : ''}>&times;</button></td>
     </tr>`;
@@ -434,6 +483,7 @@ export async function renderRequestForm(el, ctx) {
       .join('');
     updateTotals();
     applyConditions();
+    checkHints();
     fitBoxes(tbody.querySelectorAll('textarea.grow'));
     drawCompactBar();
   };
@@ -450,6 +500,7 @@ export async function renderRequestForm(el, ctx) {
               )}</td>`
             )
             .join('')}
+          <td class="item-hint" data-hint aria-live="polite">${hintFor(item)}</td>
           <td class="num w-total" data-label="Item total" data-role="row-total">${fmtMoney(itemTotal(item))}</td>
           <td class="w-remove">
             <button type="button" class="icon-btn" data-action="remove-item" title="Remove item" aria-label="Remove item ${idx + 1}"
@@ -469,6 +520,7 @@ export async function renderRequestForm(el, ctx) {
     const row = e.target.closest('tr');
     const item = items[Number(row.dataset.index)];
     setValue(item, iFields.find((f) => f.key === key), e.target.value);
+    if (HINT_FIELDS.includes(key)) drawHints();
     if (key === 'quantity' || key === 'unit_price') row.querySelector('[data-role="row-total"]').textContent = fmtMoney(itemTotal(item));
     if (key === 'quantity' || key === 'unit_price' || key === 'shipping_cost') updateTotals();
   };

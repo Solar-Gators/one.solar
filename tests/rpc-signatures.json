@@ -884,7 +884,17 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_notice_updates": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_positions": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_site_inbox": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -1354,6 +1364,11 @@
   "returns": "void",
   "anon": false
  },
+ "remove_sponsor_promise": {
+  "args": "p_id uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
  "rename_category": {
   "args": "p_from text, p_to text, p_drop_budget boolean",
   "returns": "integer",
@@ -1372,6 +1387,11 @@
  "renew_sponsor_card": {
   "args": "p_id uuid, p_season text",
   "returns": "uuid",
+  "anon": false
+ },
+ "request_hints": {
+  "args": "p_items jsonb, p_vendor text, p_request uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "request_steps": {
@@ -1462,6 +1482,11 @@
  "save_sponsor_card_checked": {
   "args": "p_id uuid, p_fields jsonb, p_expected_updated_at timestamp with time zone",
   "returns": "jsonb",
+  "anon": false
+ },
+ "save_sponsor_promise": {
+  "args": "p_id uuid, p_card uuid, p_fields jsonb",
+  "returns": "uuid",
   "anon": false
  },
  "save_sponsor_settings": {
@@ -1713,6 +1738,11 @@
   "args": "p_key text, p_library text, p_channels jsonb, p_before timestamp with time zone",
   "returns": "integer",
   "anon": true
+ },
+ "sponsor_promises_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
  },
  "start_new_season": {
   "args": "p_season text",
