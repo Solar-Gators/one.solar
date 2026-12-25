@@ -46,17 +46,17 @@ export async function weatherNow() {
 
 const hex = (c) => [16, 8, 0].map((s) => (c >> s) & 255);
 const blend = (a, b, t) => a.map((x, i) => Math.round(mix(x, b[i], t)));
-const DAY = [0x5fa8e6, 0xe3f1fb, 0xb9c3c8, 0x8c989f].map(hex), DUSK = [0x37477d, 0xf2a96b, 0x6f6a72, 0x46444e].map(hex);
-const NIGHT = [0x070f20, 0x24375a, 0x232d3b, 0x0f1722].map(hex), GREY = [0x8495a3, 0xc9d1d5, 0x79858d, 0x4f5b64].map(hex);
+const DAY = [0x3f86d6, 0xcfe4f5].map(hex), DUSK = [0x37477d, 0xf2a96b].map(hex);   // the top of the sky, and the horizon
+const NIGHT = [0x070f20, 0x24375a].map(hex), GREY = [0x7f8e9b, 0xb9c3c9].map(hex);
 
 /** What a sky does to the car. sky: a key of SKIES. Null: the plain light. */
 export function lookOf(sky, date = new Date(), weather = null) {
   if (sky === 'plain') return null;
   const [sun, w] = sky === 'sunny' ? [{ up: 55, round: 215 }, null] : sky === 'rain' ? [{ up: 32, round: 215 }, { cloud: 1, rain: true }] : sky === 'night' ? [{ up: -40, round: 0 }, null] : [sunAt(date), weather];
   const cloud = w?.cloud || 0, rain = !!w?.rain, day = ease(-7, 10, sun.up), warm = ease(-9, 0, sun.up) * (1 - ease(3, 16, sun.up)) * (1 - cloud);
-  const colors = NIGHT.map((n, i) => blend(blend(blend(n, DAY[i], day), GREY[i], day * ease(0.3, 1, cloud) * 0.9), DUSK[i], warm * 0.85));
+  const [top, low] = NIGHT.map((n, i) => blend(blend(blend(n, DAY[i], day), GREY[i], day * ease(0.3, 1, cloud) * 0.9), DUSK[i], warm * 0.85));
   return {
-    colors: colors.map((c) => `rgb(${c.join(',')})`), sun, rain,   // top of the sky, horizon, far ground, near ground
+    top, low, sun, rain, cloud, day,
     light: ease(-3, 15, sun.up) * (1 - cloud), around: mix(0.42, 1, day) * (1 - 0.25 * cloud), warm,
     lamps: sun.up < 4 || rain, dark: 1 - day * (rain ? 0.65 : 1),
     glow: clamp(Math.sin(Math.max(0, sun.up) * RAD) / Math.sin(55 * RAD)) * (1 - 0.85 * cloud),   // what the panels get

@@ -3,6 +3,7 @@
  * around it is vault.js; what counts as one assembly is ../../vault/areas.js. It draws only when something moves.
  */
 import { findAreas, labelOf } from '../../vault/areas.js';
+import { makeWorld } from './world.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.180.0';
 let lib = null;
@@ -31,7 +32,7 @@ export async function openModel(blob, { onPick, onHover }) {
   scene.add(root, sun);
   const box = new T.Box3().setFromObject(gltf.scene), size = box.getSize(new T.Vector3()).length() || 1;
   gltf.scene.position.sub(box.getCenter(new T.Vector3()));
-  const camera = new T.PerspectiveCamera(35, 1, size / 200, size * 20);
+  const camera = new T.PerspectiveCamera(42, 1, size / 200, size * 20);
   const controls = new OrbitControls(camera, el);
   controls.enableDamping = true;
   controls.maxDistance = size * 4;
@@ -163,73 +164,10 @@ export async function openModel(blob, { onPick, onHover }) {
     draw();
   }
 
-  // The sky: painted behind the car, with its light, the car's lamps, the panels' glow and rain. A subsystem alone has the plain light.
-  // The file says which shapes react by their material's name: "Lamp ..." and "Solar cells ...".
-  let sky = null, skyNow = null, wet = null, falling = 0;
-  const floor = -box.getSize(new T.Vector3()).y / 2, effects = new T.Group(), lampBits = [], groundBits = [];
-  const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), r = x.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.35, '#ffffff70'); r.addColorStop(1, '#fff0'); x.fillStyle = r; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
-  const pool = (color, w, d, x, z, more) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({ map: soft, color, transparent: true, depthWrite: false, ...more })); m.rotation.x = -Math.PI / 2; m.position.set(x, floor - 0.002, z); m.renderOrder = -1; effects.add(m); return m; };
-  const span = box.getSize(new T.Vector3()), shade = pool(0x000000, span.x * 1.25, span.z * 1.7, 0, 0, {});
-  const named = (re) => [...new Set(shapes.map((s) => s.material))].filter((m) => re.test(m.name));
-  const lampMats = named(/^Lamp /), cellMats = named(/^Solar cells/), own0 = new Map([...lampMats, ...cellMats].map((m) => [m, [m.emissive.clone(), m.emissiveIntensity]]));
-  for (const s of shapes.filter((x) => lampMats.includes(x.material))) {   // a glow on each lamp, and its light on the ground
-    const p = s.geometry.attributes.position, v = new T.Vector3();
-    for (const side of [-1, 1]) {
-      const b = new T.Box3();
-      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(s.matrixWorld); if (v.z * side >= 0) b.expandByPoint(v); }
-      if (b.isEmpty()) continue;
-      const mid = b.getCenter(new T.Vector3()), out = Math.sign(mid.x) || 1, long = b.getSize(new T.Vector3()).z, front = /white/i.test(s.material.name);
-      if (/amber/i.test(s.material.name)) continue;
-      const halo = new T.Sprite(new T.SpriteMaterial({ map: soft, color: s.material.color, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-      halo.scale.set(Math.max(0.3, long * 1.7), front ? 0.34 : 0.22, 1);
-      halo.position.copy(s.worldToLocal(mid.clone().setX(mid.x + out * 0.05)));   // it moves with the lamp
-      const k = s.getWorldScale(new T.Vector3());
-      halo.scale.divide(k);
-      s.add(halo); lampBits.push(halo);
-      if (Math.abs(mid.x) > span.x * 0.35) groundBits.push(pool(s.material.color, front ? 3 : 1.3, front ? 1.5 : 1, mid.x + out * (front ? 1.35 : 0.5), mid.z, { blending: T.AdditiveBlending, opacity: front ? 0.55 : 0.3 }));
-    }
-  }
-  scene.add(effects);
-  function rainfall() {   // two boxes of drops, one above the other, that fall and start again
-    const n = 900, w = size * 1.5, h = size * 0.9, a = [];
-    for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * w, y = floor + Math.random() * h, z = (Math.random() - 0.5) * w; for (const up of [0, h]) a.push(x, y + up, z, x + 0.012, y + up + 0.13, z); }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(a, 3));
-    const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xdcecf7, transparent: true, opacity: 0.42, depthWrite: false }));
-    m.userData.h = h;
-    m.frustumCulled = false;
-    return m;
-  }
-  function light() {
-    const l = (skyNow = alone ? null : sky);
-    scene.environmentIntensity = l ? l.around : 1;
-    sun.intensity = l ? Math.max(1.9 * l.light, l.sun.up < 0 ? 0.3 * l.dark : 0) : 1.4;
-    sun.color.set(!l || l.light > 0.02 ? 0xffffff : 0x9db8ff);
-    if (l?.light > 0.02) sun.color.lerp(new T.Color(0xff9a4d), l.warm);
-    if (l && l.sun.up > -3) { const u = Math.max(l.sun.up, 4) * Math.PI / 180, r = l.sun.round * Math.PI / 180; sun.position.set(Math.sin(r) * Math.cos(u), Math.sin(u), Math.cos(r) * Math.cos(u)).multiplyScalar(10); } else sun.position.set(4, 8, 5);
-    for (const [m, [c, k]] of own0) { m.emissive.copy(c); m.emissiveIntensity = k; }
-    if (l) for (const m of cellMats) { m.emissive.set(0x2a7dff); m.emissiveIntensity = 0.38 * l.glow; }
-    if (l?.lamps) for (const m of lampMats) if (!/amber/i.test(m.name)) { m.emissive.copy(m.color); m.emissiveIntensity = 2.2; }
-    for (const b of lampBits) { b.visible = !!l?.lamps; b.material.opacity = l ? 0.35 + 0.6 * l.dark : 0; }
-    effects.visible = !!l;
-    shade.material.opacity = l ? 0.3 + 0.3 * l.light : 0;
-    for (const b of groundBits) { b.visible = !!l?.lamps; b.scale.setScalar(0.6 + 0.4 * (l?.dark || 0)); b.material.opacity = 0.5 * (l?.dark || 0); }
-    if (l?.rain && !wet) { wet = rainfall(); effects.add(wet); }
-    if (wet) wet.visible = !!l?.rain;
-    paper = '';
-    draw();
-  }
-  let paper = '';
-  /** The painted sky; the horizon follows the camera a little, so some sky always shows. */
-  function backdrop() {
-    let to = 'none';
-    if (skyNow) {
-      const up = Math.asin(Math.min(1, Math.max(-1, (camera.position.y - controls.target.y) / (camera.position.distanceTo(controls.target) || 1))));
-      const h = Math.round(Math.min(78, Math.max(14, 50 - up * 52))), [a, b, c, d] = skyNow.colors;
-      to = `linear-gradient(${a}, ${b} ${h}%, ${c} ${h + 1}%, ${d})`;
-    }
-    if (to !== paper) { paper = to; el.style.background = to; }
-  }
+  let sky = null;
+  const world = makeWorld({ T, renderer, scene, camera, sun, draw, still, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
+  /** A subsystem alone has the plain light and nothing around it. */
+  const light = () => world.set(alone ? null : sky);
 
   function frame() {
     asked = false;
@@ -246,9 +184,7 @@ export async function openModel(blob, { onPick, onHover }) {
       if (glide.t === 1) glide = null;
     }
     const moving = controls.update() || glide;
-    backdrop();
-    const pour = wet?.visible && !still();
-    if (pour) { falling = (falling + dt * 5.5) % wet.userData.h; wet.position.y = -falling; }
+    const pour = world.step(dt, busy);
     renderer.render(scene, camera);
     if (busy || moving || pour) draw();
   }
@@ -268,7 +204,7 @@ export async function openModel(blob, { onPick, onHover }) {
     if (alone) for (const s of shapesOf(alone)) b.union(restBox.get(s));
     const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * 0.08) : size;
     const far = (wide2 / 2) / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 1 / camera.aspect : 1) * (alone ? 1.08 : 0.92);
-    return [new T.Vector3(1, 0.62, 1.15).normalize().multiplyScalar(far).add(mid), mid];
+    return [new T.Vector3(1, alone ? 0.62 : 0.35, 1.15).normalize().multiplyScalar(far).add(mid), mid];
   }
   function home(slowly = false) {
     const to = placed();
@@ -336,9 +272,7 @@ export async function openModel(blob, { onPick, onHover }) {
     sizer.disconnect(); controls.dispose(); pm.dispose();
     shapes.forEach((s) => s.geometry.dispose());
     [...tinted.values(), ...plain.values()].forEach((m) => m.dispose());
-    effects.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-    lampBits.forEach((b) => b.material.dispose());
-    soft.dispose();
+    world.dispose();
     renderer.dispose(); renderer.forceContextLoss();
   }
   return {
