@@ -3178,7 +3178,8 @@ async function runRuleCheck(){
 }
 /** Show an eval type in Setup, asking first about unsaved changes. False: the address changed again meanwhile (`stale`), so leave the page to that. */
 async function openSetup(id, stale = () => false){
-  if (id === setupView.id && setupView.draft) return true;
+  // Already open, also at the address it was opened from: #/setup (no type in it) opened the first one.
+  if (setupView.draft && (id === setupView.id || (setupView.id && location.hash === setupView.at))) return true;
   if (setupView.dirty) {
     const yes = await ask({title:"Throw away your unsaved changes to this eval type?", ok:"Throw them away", cancel:"Keep editing", danger:true});
     if (stale()) return false;
@@ -3187,7 +3188,7 @@ async function openSetup(id, stale = () => false){
   if (!id || (id !== "groups" && id !== "new" && !typeById(id))) id = types[0]?.id || "new";   // #/setup opens the first type
   const t = id !== "groups" && id !== "new" ? typeById(id) : null;
   const base = id === "new" ? (typeById(lsGet("sg-evals-setup-copy")) || typeById("member")) : typeById(id);
-  setupView = {id, dirty:false, draft:id === "groups" ? null : id === "new"
+  setupView = {id, at:location.hash, dirty:false, draft:id === "groups" ? null : id === "new"
     ? {name:"", description:"", active:true, settings:fillSettings(clone(base?.settings || DEFAULT_SETTINGS))}
     : {name:t.name, description:t.description, active:t.active, settings:fillSettings(clone(t.settings))}};
   return true;

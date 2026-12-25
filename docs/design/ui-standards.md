@@ -47,7 +47,8 @@ app's stylesheet: dark mode only follows the variables.
 - **"Are you sure?":** `await ask({ title, text, ok, danger })` in [`shared/ask.js`](../../shared/ask.js), never the browser's own
   `confirm()`, `alert()` or `prompt()` (`tests/askPopups.test.mjs` refuses them).
   - The title is the question; the button says what happens ("Delete comment", "Withdraw request"), never "OK".
-  - Deleting, throwing away or ending something: `danger: true` (red button, and the cursor starts on Cancel).
+  - Deleting, throwing away or ending something: `danger: true` (red button, and the cursor starts on Cancel). With a box for
+    an optional reason, Enter in the box does nothing; the button or Ctrl+Enter goes ahead.
   - Keep it for what can't be undone or surprises someone else. For the rest, do it and offer Undo.
   - A wrong value isn't a pop-up: say it next to the box. After the `await`, `event.currentTarget` is gone.
   - Only "close or reload this tab with unsaved changes?" stays the browser's: browsers allow nothing else there.

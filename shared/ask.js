@@ -6,7 +6,8 @@
  *   const name = await askText({ title: 'New sponsor', label: 'Sponsor or donor name', ok: 'Add sponsor' });   // null: cancelled
  *
  * The title is the question and `ok` says what the button does (never "OK"). `danger` (deleting, throwing away, ending
- * something): a red button, and the cursor starts on Cancel. Esc or a click outside cancels; so does going to another page
+ * something): a red button, and the cursor starts on Cancel. With a box for an optional reason it starts in the box, where
+ * Enter does nothing: only the red button, or Ctrl+Enter, goes ahead. Esc or a click outside cancels; so does going to another page
  * (Back). It opens on top of any other dialog, and the cursor goes back where it was.
  *
  * Always `await` it: ask() without await is a promise, which counts as "yes". And after the await, event.currentTarget is
@@ -27,9 +28,9 @@ let count = 0;
 /**
  * Show the dialog; resolves with what `answer()` gives once the form is sent, or `none` when cancelled.
  * mayClickAway(): false when a click outside would lose something. until: an AbortSignal that takes the question away
- * (without one, a change of page does).
+ * (without one, a change of page does). enterWaits: Enter in the text box doesn't send the form; Ctrl+Enter does.
  */
-function pose({ title, text, body = '', ok, cancel, danger, role, answer, none, focus, mayClickAway = () => true, until = null }) {
+function pose({ title, text, body = '', ok, cancel, danger, role, answer, none, focus, mayClickAway = () => true, enterWaits = false, until = null }) {
   return new Promise((resolve) => {
     const id = `ask-${++count}`;
     const dialog = document.createElement('dialog');
@@ -54,6 +55,12 @@ function pose({ title, text, body = '', ok, cancel, danger, role, answer, none, 
     let pressed = false;
     dialog.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); else pressed = true; }, true);
     dialog.addEventListener('keypress', (e) => { if (!pressed && e.key === 'Enter') e.preventDefault(); }, true);
+    if (enterWaits) dialog.querySelector('#ask-text').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.repeat || e.isComposing) return;
+      const go = e.ctrlKey || e.metaKey;
+      if (go || e.target.tagName === 'INPUT') e.preventDefault();   // in a box of several lines, Enter is a new line
+      if (go) dialog.querySelector('form').requestSubmit();
+    });
     // A click outside: pressed and let go there (not the end of selecting text, nor the second half of a double click).
     const outside = (e) => {
       const r = dialog.getBoundingClientRect();
@@ -97,7 +104,7 @@ export function ask({ title, text = '', ok, cancel = 'Cancel', danger = false, u
 export function askText({ title, text = '', label, warn = '', hint = '', placeholder = '', ok = 'Save', multiline = false, required = true, value = '', danger = false, check = null, readonly = false } = {}) {
   const more = `id="ask-text" placeholder="${esc(placeholder)}"${hint ? ' aria-describedby="ask-hint"' : ''}${readonly ? ' readonly' : ''}`;
   const field = multiline ? `<textarea ${more} rows="3">${esc(value)}</textarea>` : `<input ${more} type="text" value="${esc(value)}" autocomplete="off">`;
-  return pose({ title, text, ok, cancel: readonly ? '' : 'Cancel', danger, none: null,
+  return pose({ title, text, ok, cancel: readonly ? '' : 'Cancel', danger, none: null, enterWaits: danger && !required,
     body: `${warn ? `<div class="alert alert-warning" role="alert">${esc(warn)}</div>` : ''}
       <div class="field"><label for="ask-text">${esc(label)}</label>${field}<div class="ask-error" role="alert"></div>${hint ? `<div class="hint" id="ask-hint">${esc(hint)}</div>` : ''}</div>`,
     mayClickAway: (d) => d.querySelector('#ask-text').value === String(value ?? ''),
