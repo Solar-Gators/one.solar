@@ -20,20 +20,30 @@ const requestSelect = () => (withCostChanges ? `${BASE_SELECT}, cost_changes(*)`
  * can grow past that are fetched a page at a time. `build()` returns a fresh, ordered query each time; the
  * order must be stable (end with a unique column) so pages don't overlap or skip rows.
  *
- * The cap isn't known here, so the first page's size is taken as the cap: after that, a shorter page is
- * the last one. (A short first page costs one more, empty, request to be sure.)
+ * The first page also says how many rows there are, so a list that fits in it takes one request. The cap isn't
+ * known here: when there is more, the first page's size is taken as the cap, and after that a shorter page is the
+ * last one. (Not the total: a row added in between moves the others along, and the last one would be missed.)
  */
 export const PAGE_SIZE = 1000;
 export async function allPages(build, pageSize = PAGE_SIZE) {
-  const rows = [];
-  let cap = 0;
-  for (;;) {
-    const res = await build().range(rows.length, rows.length + pageSize - 1);
+  const first = await build().setHeader('Prefer', 'count=exact').range(0, pageSize - 1);
+  if (first.error) return first;
+  const rows = first.data || [];
+  const cap = rows.length;
+  if (!cap || (Number.isInteger(first.count) && first.count <= cap)) return { data: rows, error: null };
+  const ids = new Set(rows.map((r) => r.id));
+  for (let from = cap; ; ) {
+    const res = await build().range(from, from + pageSize - 1);
     if (res.error) return res;
     const page = res.data || [];
-    rows.push(...page);
-    if (page.length === 0 || (cap && page.length < cap)) return { data: rows, error: null };
-    cap ||= page.length;
+    // a row added in between can bring back one we have
+    for (const r of page) {
+      if (r.id !== undefined && ids.has(r.id)) continue;
+      ids.add(r.id);
+      rows.push(r);
+    }
+    if (page.length < cap) return { data: rows, error: null };
+    from += page.length;
   }
 }
 
