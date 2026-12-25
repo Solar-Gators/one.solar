@@ -13,10 +13,10 @@ import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { STATUS, DECISION_LABELS, esc, fmtMoney, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
-import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, NEAR } from '../workflow.js';
+import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, overSentence, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
@@ -27,6 +27,7 @@ import { appUrl } from '../../../shared/onesolar.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
+import { askHints, hintItem, hintLine } from '../requestHints.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
 let layout = null; // set on each render from the `layout` settings
@@ -55,6 +56,9 @@ function itemsAsTable(r, config) {
   if (perRequest && r.shipping) rows.push(['Shipping (whole order)', ...fields.slice(1).map(() => ''), r.shipping.toFixed(2)]);
   return [header, ...rows].map((row) => row.join('\t')).join('\n');
 }
+
+/** The request's total; a draft says when prices are still missing. */
+const totalText = (r) => (r.status === STATUS.DRAFT ? totalSoFar(r.total, r.items) : fmtMoney(r.total));
 
 /** Item columns on this page; whole-order shipping is a line under the items, not a column. */
 function itemFieldsShown(config, r = null) {
@@ -118,6 +122,7 @@ function itemsTable(r, config) {
     )
     .join('');
   const extra = showArrived ? 1 : 0; // the Arrived column
+  const wide = totalText(r) !== fmtMoney(r.total); // "… so far, 3 prices missing" is too long for the Total column
   return `${tick ? arriveBar(r) : ''}<div class="table-wrap flat"><table class="table detail-items stack-mobile" data-fit>
     <thead><tr><th>${tick ? '<input type="checkbox" data-tick-all aria-label="Tick every item">' : '#'}</th><th>${esc(nameField?.label || 'Item')}</th>${cols
       .map((f) => `<th class="${isNum(f) ? 'num' : ''}">${esc(f.label)}</th>`)
@@ -129,7 +134,7 @@ function itemsTable(r, config) {
       ${r.shipping ? `<tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Items</td><td class="num">${fmtMoney(r.subtotal)}</td></tr>
       <tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Shipping${shippingPerRequest(config) ? ' <span class="muted small">(whole order)</span>' : ''}</td>
         <td class="num"><span class="copy-wrap">${fmtMoney(r.shipping)}${showCopy() ? copyButton(r.shipping.toFixed(2), 'shipping') : ''}</span></td></tr>` : ''}
-      <tr><td colspan="${cols.length + 2 + extra}" class="num"><strong>Request total</strong></td><td class="num"><strong>${fmtMoney(r.total)}</strong></td></tr>
+      <tr><td colspan="${wide ? 2 : cols.length + 2 + extra}" class="num"><strong>Request total</strong></td><td class="num"${wide ? ` colspan="${cols.length + 1 + extra}"` : ''}><strong>${totalText(r)}</strong></td></tr>
     </tfoot>
   </table></div>`;
 }
@@ -333,7 +338,7 @@ function propsList(r, config) {
     o.order_date && row('Ordered', fmtDate(o.order_date)),
     o.received_date && row('Received', fmtDate(o.received_date)),
     o.received_notes && row('Where', esc(o.received_notes)),
-    row('Total', `<span class="copy-wrap mono">${fmtMoney(r.total)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
+    row('Total', `<span class="copy-wrap mono">${totalText(r)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
     r.season && row('Season', esc(r.season)),
   ].filter(Boolean).join('')}</dl>`;
 }
@@ -480,13 +485,19 @@ function approvalNote(r, names) {
   return `<p class="small">Needs approval from <strong>${s.needAll ? 'all' : 'any one'}</strong> of${rule}:</p><ul class="approver-list">${people}</ul>`;
 }
 
-/** Budget for this request's cost center / subsystem (leads only). */
+/** Would approving it go over its budget? (Submitted; an approved one counts already.) */
+const goesOver = (r, budget) => !!budget && (budget.name ? true : budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0) > budget.amount);
+
+/** Budget for this request's cost center / subsystem (leads only). 125: without "See finances", only by how much it goes over. */
 function budgetNote(r, config, budget) {
   if (!budget) return '';
   if (budget.unknown) return '<div class="budget-note is-near" data-missed>Couldn\'t check the budget. Reload the page before you decide.</div>';
-  const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
-  const over = after > budget.amount;
+  const over = goesOver(r, budget);
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
+  if (budget.name) {
+    return `<div class="budget-note is-over">${overSentence(budget, r.status !== STATUS.SUBMITTED)}${blocks ? ' To approve it anyway, add a note below saying why.' : ''}</div>`;
+  }
+  const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
   const near = !over && budget.amount > 0 && after >= budget.amount * NEAR;
   return `<div class="budget-note ${over ? 'is-over' : near ? 'is-near' : ''}">
     <strong>${esc(budget.value)} budget:</strong> ${fmtMoney(budget.used)} of ${fmtMoney(budget.amount)} used · ${budget.remaining >= 0 ? `${fmtMoney(budget.remaining)} left` : `already ${fmtMoney(-budget.remaining)} over`}
@@ -573,7 +584,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
       <form id="review-form" novalidate>
         <p class="muted small">Signing as <strong>${esc(auth.displayName)}</strong></p>
         <div class="field">
-          <label for="r-comment">Comment <span class="muted">(required to request changes or reject${workflowSettings(config).budgets.block && budget && budget.used + r.total > budget.amount ? '; also to approve this one, since it goes over budget' : ''})</span></label>
+          <label for="r-comment">Comment <span class="muted">(required to request changes or reject${workflowSettings(config).budgets.block && goesOver(r, budget) ? '; also to approve this one, since it goes over budget' : ''})</span></label>
           <textarea id="r-comment" name="comment" rows="3"></textarea>
         </div>
         <div id="action-errors"></div>
@@ -771,11 +782,11 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   const [people, summary, purchase] = await Promise.all([
     isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
     isLead() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
-      ? api.budgetUse().catch((err) => (console.error(err), null))
+      ? (seesBudgets() ? api.budgetUse() : api.budgetOver([r.id])).catch((err) => (console.error(err), null))
       : [],
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
   ]);
-  const budget = summary ? budgetFor(config, r, summary) : { unknown: true };   // unknown: it couldn't be worked out, and the page says so
+  const budget = !summary ? { unknown: true } : seesBudgets() ? budgetFor(config, r, summary) : summary[0] || null;   // unknown: it couldn't be worked out, and the page says so
   const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
   const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;
@@ -788,7 +799,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       <header class="os-record-head">
         <div class="os-record-meta">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
         <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
-        <div class="os-record-id muted small"><span class="copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span> · <span class="mono">${fmtMoney(r.total)}</span>${r.season ? ` · ${esc(r.season)} season` : ''}</div>
+        <div class="os-record-id muted small"><span class="copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span> · <span class="mono">${totalText(r)}</span>${r.season ? ` · ${esc(r.season)} season` : ''}</div>
       </header>
       <div class="os-record-main">
         ${layout.itemsFirst ? '' : detailsCard}
@@ -827,6 +838,15 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   inventoryPanel(el.querySelector('#inventory-panel'), r, config);
   // Related (approved record layout): Workbench items it's for, Inventory parts it restocks, earlier orders of the same parts
   requestRelated(r).catch(() => []).then((rows) => relatedPanel(el.querySelector('#projects-panel'), { kind: 'order', refId: r.id, rows }));
+
+  // 112: whoever approves or orders it sees the same line under an item as the requester did ("12 on the shelf in Cabinet A")
+  if (isLead() && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)) {
+    askHints(config, r.items.map((i) => hintItem(i, i.vendor)), '', r.id).then((got) => {
+      for (const l of got?.lines || []) {
+        el.querySelector(`#items-body tr[data-item="${r.items[l.n].id}"] .cell-primary`)?.insertAdjacentHTML('beforeend', `<div class="item-hint">${hintLine(l)}</div>`);
+      }
+    });
+  }
 
   const errors = el.querySelector('#action-errors');
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").

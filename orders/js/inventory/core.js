@@ -2,6 +2,7 @@
  * Inventory: small pure helpers shared by the pages (and tested in Node: tests/inventoryModules.test.mjs).
  * Nothing here talks to the database; the rules that matter are enforced there (migration 050).
  */
+import { todayISO } from '../projects/schedule.js';
 
 /** A new operation id. The database recognises a repeat of the same id, so a double click or retry happens once. */
 export function newOpId() {
@@ -133,7 +134,7 @@ export function firstExpiringFirst(lots) {
 }
 
 /** Why a lot can't be used today ('' if it can). Mirrors the database's inv_lot_problem. */
-export function lotProblem(lot, today = new Date().toISOString().slice(0, 10)) {
+export function lotProblem(lot, today = todayISO()) {
   if (!lot) return '';
   if (lot.condition && lot.condition !== 'good') return `marked ${lot.condition}`;
   if (lot.expires_on && lot.expires_on < today) return `expired ${lot.expires_on}`;

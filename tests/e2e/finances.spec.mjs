@@ -241,7 +241,7 @@ test('Overview, Cash flow and Funding: numbers open what is behind them, payment
   expect(problems).toEqual([]);
 });
 
-test('A member\'s request form counts the Treasurer\'s own purchases, without showing them (111)', async ({ page }) => {
+test('A member is told only by how much a request goes over; the Treasurer sees the amounts (125)', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Mia Member', email: 'mia-budget@ufl.edu', password }, ['member']);
   const q = (sql, params) => page.evaluate(([s, p]) => window.fakeSql(s, p), [sql, params]);
@@ -254,8 +254,40 @@ test('A member\'s request form counts the Treasurer\'s own purchases, without sh
   await q(`insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) select id, 1, 'Room', 'Hotel', 1, 100 from requests where request_number = 'SG27-951'`);
   await page.reload();   // the page read the budgets at sign-in
   await open(page, '/orders/#/requests/SG27-951/edit', '#budget-heads');
-  await expect(page.locator('#budget-heads')).toContainText('$450.00 of $500.00 used');
-  await expect(page.locator('#budget-heads')).toContainText('$50.00 over');
-  await expect(page.locator('body')).not.toContainText('Van deposit');
+  const note = page.locator('#budget-heads');
+  await expect(note).toHaveText('This would put Battery $50.00 over budget. You can still submit it; the approver sees the same warning.');
+  await expect(page.locator('body')).not.toContainText(/Van deposit|\$450|\$500/);
+  await page.locator('[data-ifield="unit_price"]').first().fill('20');   // fits: nothing about the budget
+  await expect(note).toBeHidden();
+  await page.locator('[data-ifield="unit_price"]').first().fill('90');
+  await expect(note).toContainText('$40.00 over budget');
+  // asked directly, the database refuses too
+  await q(`update schema_migrations set applied_at = now() - interval '2 hours' where name like '%true_budget.sql'`);
+  const direct = await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const rows = async (t) => (await supabase.from(t).select('*')).data;
+    return JSON.stringify([await rows('app_settings'), await rows('settings_history'), await rows('season_budgets'), await rows('budget_moves'), (await supabase.rpc('budget_use')).error?.message]);
+  });
+  expect(direct).toContain('Only people who can see Finances see the budgets.');
+  expect(direct).not.toMatch(/"500"|"450/);
+
+  // an approver without Finances: the same sentence on Home and on the request
+  await q(`insert into roles (key, label, sort) values ('approver', 'Approver', 80)`);
+  await q(`insert into role_permissions (role, permission) values ('approver', 'request.review')`);
+  await q(`insert into profile_roles (user_id, role) select id, 'approver' from profiles where email = 'mia-budget@ufl.edu'`);
+  await q(`insert into requests (request_number, title, status, season, requester, subsystem) values ('SG27-952', 'Cells', 'Submitted', $1, 'Someone Else', 'Battery')`, [season]);
+  await q(`insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) select id, 1, 'Cell', 'Shop', 1, 190 from requests where request_number = 'SG27-952'`);
+  await page.reload();
+  await open(page, '/orders/#/requests/SG27-952', '.budget-note');
+  await expect(page.locator('.budget-note')).toHaveText('This would put Battery $140.00 over budget.');
+  await expect(page.locator('body')).not.toContainText(/\$450|\$500/);
+  await open(page, '/orders/#/home', 'text=$140.00 over');
+  await expect(page.locator('body')).not.toContainText(/\$450|\$500|Budget after/);
+
+  // the same person once they see Finances
+  await q(`insert into profile_roles (user_id, role) select id, 'treasurer' from profiles where email = 'mia-budget@ufl.edu'`);
+  await page.reload();
+  await open(page, '/orders/#/requests/SG27-952', '.budget-note');
+  await expect(page.locator('.budget-note')).toContainText('$500.00');
   expect(problems).toEqual([]);
 });

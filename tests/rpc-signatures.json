@@ -54,6 +54,16 @@
   "returns": "uuid",
   "anon": true
  },
+ "budget_over": {
+  "args": "p_requests uuid[]",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "budget_over_if": {
+  "args": "p_line text, p_total numeric, p_except uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "budget_rename_parents": {
   "args": "p_from text, p_to text, p_deleting boolean",
   "returns": "void",
@@ -889,7 +899,17 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_notice_updates": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_positions": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_site_inbox": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -907,6 +927,11 @@
  "my_updates_read": {
   "args": "p_ids text[]",
   "returns": "void",
+  "anon": false
+ },
+ "old_pages_still_open": {
+  "args": "",
+  "returns": "boolean",
   "anon": false
  },
  "org_add_subsystems": {
@@ -947,6 +972,11 @@
  "os_add_comment": {
   "args": "p_kind text, p_id uuid, p_body text",
   "returns": "uuid",
+  "anon": false
+ },
+ "os_day": {
+  "args": "p_at timestamp with time zone",
+  "returns": "date",
   "anon": false
  },
  "os_delete_comment": {
@@ -1354,6 +1384,11 @@
   "returns": "void",
   "anon": false
  },
+ "remove_sponsor_promise": {
+  "args": "p_id uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
  "rename_category": {
   "args": "p_from text, p_to text, p_drop_budget boolean",
   "returns": "integer",
@@ -1372,6 +1407,11 @@
  "renew_sponsor_card": {
   "args": "p_id uuid, p_season text",
   "returns": "uuid",
+  "anon": false
+ },
+ "request_hints": {
+  "args": "p_items jsonb, p_vendor text, p_request uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "request_steps": {
@@ -1464,6 +1504,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "save_sponsor_promise": {
+  "args": "p_id uuid, p_card uuid, p_fields jsonb",
+  "returns": "uuid",
+  "anon": false
+ },
  "save_sponsor_settings": {
   "args": "p_value jsonb",
   "returns": "void",
@@ -1502,6 +1547,11 @@
  "season_welcome": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "sees_finances": {
+  "args": "",
+  "returns": "boolean",
   "anon": false
  },
  "set_budgets": {
@@ -1713,6 +1763,11 @@
   "args": "p_key text, p_library text, p_channels jsonb, p_before timestamp with time zone",
   "returns": "integer",
   "anon": true
+ },
+ "sponsor_promises_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
  },
  "start_new_season": {
   "args": "p_season text",

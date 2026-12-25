@@ -8,11 +8,12 @@
 import { openPicker } from './projects/pick.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
+import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, totalSoFar, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
-import { workflowSettings, budgetFor, hasBudgets } from '../workflow.js';
+import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
+import { workflowSettings, budgetFor, budgetLine, hasBudgets, seesBudgets, overSentence } from '../workflow.js';
 
 // Example placeholders for built-in item columns (custom fields use their help text).
 const ITEM_PLACEHOLDERS = {
@@ -164,6 +165,7 @@ export async function renderRequestForm(el, ctx) {
         <label for="f-vendor">${esc(vendorField.label)}${vendorField.required ? ' <span class="req">*</span>' : ''}</label>
         <input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off" list="f-vendors">
         <datalist id="f-vendors"></datalist>
+        <div class="hint" id="vendor-hint" aria-live="polite" hidden></div>
         <div class="hint">Every item in this request comes from this ${esc(vendorField.label.toLowerCase())}. Buying from another one? Submit a separate request for it.</div>
         <div class="hint">Not sure of the vendor or a price? Open the part's product page: the vendor is whose site it is, and the price is there. If you can't find one, put your best guess and say so in Notes. Whoever orders it checks.</div>
         ${existingVendors.length > 1 ? `<div class="alert alert-warning small">This request has items from ${existingVendors.map(esc).join(', ')}. Keep one ${esc(vendorField.label.toLowerCase())} here and move the other items into a new request.</div>` : ''}
@@ -331,36 +333,63 @@ export async function renderRequestForm(el, ctx) {
     const shipping = oneShipping ? Number(orderShipping) || 0 : items.reduce((s, i) => s + (Number(i.shipping_cost) || 0), 0);
     return round2(items.reduce((s, i) => s + itemTotal(i), 0) + shipping);
   };
+  const drawTotal = () => (grandTotal.textContent = totalSoFar(requestTotal(), items));
+  form.addEventListener('input', drawTotal); // naming an item can add a missing price
   const updateTotals = () => {
-    grandTotal.textContent = fmtMoney(requestTotal());
+    drawTotal();
     updateBudget();
   };
 
   // ---- Heads-up when this request would go over its budget (Finances → Budget) ----
   const budgetBox = el.querySelector('#budget-heads');
   let budgets = null; // loaded the first time it matters
+  let overAsked = null; // the line and total last asked about
+  let overTimer = 0;
   const loadBudgets = () =>
     (budgets ||= api.budgetUse(existing?.id).catch((err) => (console.error(err), (budgets = null))));   // tried again at the next change
   function updateBudget() {
     if (!hasBudgets(config)) return;
+    const unknown = () => {
+      budgetBox.hidden = !requestTotal();
+      budgetBox.className = 'budget-note is-near';
+      budgetBox.textContent = "Couldn't check the budget. You can still submit; the approver sees where it stands.";
+    };
+    const block = workflowSettings(config).budgets.block;
+    const andNow = `You can still submit it; ${block ? 'the approver has to give a reason to approve it.' : 'the approver sees the same warning.'}`;
+    if (!seesBudgets()) {
+      // 125: the database says only by how much it goes over. Asked a moment after the last change.
+      const [line, total] = [budgetLine(config, currentRequest()), requestTotal()];
+      if (`${line}|${total}` === overAsked) return;
+      overAsked = `${line}|${total}`;
+      clearTimeout(overTimer);
+      if (!line || !(total > 0)) return void (budgetBox.hidden = true);
+      const asked = overAsked;
+      overTimer = setTimeout(async () => {
+        try {
+          const o = await api.budgetOverIf(line, total, existing?.id);
+          if (asked !== overAsked) return;   // changed meanwhile
+          budgetBox.hidden = !o;
+          budgetBox.className = 'budget-note is-over';
+          if (o) budgetBox.innerHTML = `${overSentence(o)} ${andNow}`;
+        } catch (err) {
+          console.error(err);
+          if (asked === overAsked) (overAsked = null), unknown();   // tried again at the next change
+        }
+      }, 400);
+      return;
+    }
     loadBudgets().then((summary) => {
-      if (!summary) {
-        budgetBox.hidden = !requestTotal();
-        budgetBox.className = 'budget-note is-near';
-        budgetBox.textContent = "Couldn't check the budget. You can still submit; the approver sees where it stands.";
-        return;
-      }
+      if (!summary) return unknown();
       const b = budgetFor(config, currentRequest(), summary);
       const total = requestTotal();
       const after = b ? b.used + b.pending + total : 0;
       const over = b && total > 0 && after > b.amount;
       budgetBox.hidden = !over;
       if (!over) return;
-      const block = workflowSettings(config).budgets.block;
       budgetBox.className = 'budget-note is-over';
       budgetBox.innerHTML = `<strong>${esc(b.value)} budget:</strong> ${fmtMoney(b.used)} of ${fmtMoney(b.amount)} used${b.pending ? `, ${fmtMoney(b.pending)} more waiting for approval` : ''}.
         This request would make it ${fmtMoney(after)}, <strong>${fmtMoney(after - b.amount)} over</strong>.
-        You can still submit it; ${block ? 'the approver has to give a reason to approve it.' : 'the approver sees the same warning.'}`;
+        ${andNow}`;
     });
   }
   form.addEventListener('change', (e) => e.target.matches?.('[data-rfield]') && updateBudget());
@@ -380,6 +409,53 @@ export async function renderRequestForm(el, ctx) {
     neededBy.addEventListener('change', check);
     neededBy.addEventListener('input', check);
   }
+
+  // ---- 112: "12 on the shelf in Cabinet A", "SG27-041 has this too" and how long the vendor takes ----
+  // Asked for every item at once, just after a box is left. Only ever extra: if it can't be asked, nothing is said.
+  const HINT_FIELDS = ['item_name', 'part_number', 'product_link', 'vendor'];
+  const vendorInput = form.querySelector('#f-vendor');
+  const vendorTime = form.querySelector('#vendor-hint');
+  const vendorName = () => (vendorInput?.value || '').trim();
+  const asHint = (item) => hintItem(item, oneVendor ? vendorName() : item.vendor);
+  let hints = new Map(); // what an item says → its line, so a changed item loses its line at once
+  let usual = null;      // { vendor, days, orders }
+  let asked = '';
+  let hintTimer = 0;
+  const hintFor = (item) => hintLine(hints.get(hintKey(asHint(item))));
+  const drawHints = () => {
+    tbody.querySelectorAll('tr[data-index]').forEach((tr) => {
+      const box = tr.querySelector('[data-hint]');
+      const html = hintFor(items[Number(tr.dataset.index)]);
+      if (box.dataset.now !== html) box.innerHTML = box.dataset.now = html;
+    });
+    if (!vendorTime) return;
+    const said = usual && usual.vendor === vendorName() ? vendorHint(usual, neededBy?.value) : null;
+    vendorTime.hidden = !said;
+    vendorTime.classList.toggle('hint-warn', !!said?.late);
+    if (vendorTime.textContent !== (said?.text || '')) vendorTime.textContent = said?.text || '';
+  };
+  function checkHints() {
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(async () => {
+      if (!form.isConnected) return;
+      const list = items.map(asHint);
+      const vendor = vendorName();
+      const now = JSON.stringify([list, vendor]);
+      if (now === asked) return;
+      asked = now;
+      const got = await askHints(config, list, vendor, existing?.id);
+      if (now !== asked) return; // something newer was asked
+      if (!got) return void (asked = ''); // asked again at the next change
+      hints = new Map(got.lines.map((l) => [hintKey(list[l.n]), l]));
+      usual = got.vendor && { ...got.vendor, vendor };
+      drawHints();
+    }, 300);
+  }
+  form.addEventListener('change', (e) => {
+    if (e.target === neededBy) drawHints();
+    else if (e.target === vendorInput || HINT_FIELDS.includes(e.target.dataset?.ifield || e.target.dataset?.shared)) checkHints();
+  });
+  vendorInput?.addEventListener('input', drawHints);
 
   // ---- Long lists: one line per item until it's opened ----
   let compact = items.length > COMPACT_AT;
@@ -402,7 +478,7 @@ export async function renderRequestForm(el, ctx) {
         <span class="item-summary-name">${esc(item.item_name || '(no name)')}</span>
         <span class="muted small">${bits.join(' · ')}</span>
         ${need.length ? `<span class="item-needs small">Needs ${esc(need.map((f) => f.label.toLowerCase()).join(', '))}</span>` : ''}
-      </button></td>
+      </button><div class="item-hint" data-hint>${hintFor(item)}</div></td>
       <td class="num w-total" data-role="row-total">${fmtMoney(itemTotal(item))}</td>
       <td class="w-remove"><button type="button" class="icon-btn" data-action="remove-item" title="Remove item" aria-label="Remove item ${idx + 1}" ${items.length === 1 ? 'disabled' : ''}>&times;</button></td>
     </tr>`;
@@ -432,6 +508,7 @@ export async function renderRequestForm(el, ctx) {
       .join('');
     updateTotals();
     applyConditions();
+    checkHints();
     fitBoxes(tbody.querySelectorAll('textarea.grow'));
     drawCompactBar();
   };
@@ -448,6 +525,7 @@ export async function renderRequestForm(el, ctx) {
               )}</td>`
             )
             .join('')}
+          <td class="item-hint" data-hint aria-live="polite">${hintFor(item)}</td>
           <td class="num w-total" data-label="Item total" data-role="row-total">${fmtMoney(itemTotal(item))}</td>
           <td class="w-remove">
             <button type="button" class="icon-btn" data-action="remove-item" title="Remove item" aria-label="Remove item ${idx + 1}"
@@ -467,6 +545,7 @@ export async function renderRequestForm(el, ctx) {
     const row = e.target.closest('tr');
     const item = items[Number(row.dataset.index)];
     setValue(item, iFields.find((f) => f.key === key), e.target.value);
+    if (HINT_FIELDS.includes(key)) drawHints();
     if (key === 'quantity' || key === 'unit_price') row.querySelector('[data-role="row-total"]').textContent = fmtMoney(itemTotal(item));
     if (key === 'quantity' || key === 'unit_price' || key === 'shipping_cost') updateTotals();
   };

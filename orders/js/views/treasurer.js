@@ -7,13 +7,31 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, fmtDate, neededSoon, neededWords, NEEDED_SOON_DAYS, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
 import { stepOf } from '../ledger.js';
-import { hasBudgets } from '../workflow.js';
+import { hasBudgets, seesBudgets } from '../workflow.js';
 import { listColumns, listSort } from '../listColumns.js';
+import { requestFields } from '../formFields.js';
 import { rememberedSort } from './listSortState.js';
 import { bindPeek } from '../peek.js';
 import { withReceive, bindReceive } from './receiveButtons.js';
+
+// Only what's late or needed within a week. Kept while the page redraws (marking one received), like each list's sort.
+let soonOnly = false;
+
+/** "Nov 30": the year only shows when the day is over half a year away, so the extra column fits on a laptop. */
+const shortDate = (iso) => {
+  const full = fmtDate(iso);
+  const near = Math.abs(Date.now() - new Date(iso)) < 183 * 86400000;
+  return `<span class="nowrap" title="${esc(full)}">${near ? full.replace(/, \d{4}$/, '') : full}</span>`;
+};
+/** Here the needed-by date says how close it is, also once ordered: it can still arrive too late. */
+const DATE_CELLS = {
+  requested: (r) => shortDate(r.created_at),
+  approvedOn: (r) => (r.latest_approval ? shortDate(r.latest_approval.created_at) : '—'),
+  needed_by: (r) => (r.needed_by ? `${shortDate(r.needed_by)} ${neededWords(r)}` : '—'),
+};
+const withDates = (columns) => columns.map((c) => (DATE_CELLS[c.key] ? { ...c, cell: DATE_CELLS[c.key] } : c));
 
 export async function renderTreasurer(el, { config, rerender }) {
   const all = await api.listRequests([STATUS.APPROVED, STATUS.ORDERED]);
@@ -21,11 +39,14 @@ export async function renderTreasurer(el, { config, rerender }) {
   const inTransit = all.filter((r) => r.status === STATUS.ORDERED);
   const sum = (rows) => fmtMoney(rows.reduce((s, r) => s + r.total, 0));
   const late = inTransit.filter((r) => r.order?.order_date && Date.now() - new Date(`${String(r.order.order_date).slice(0, 10)}T12:00:00`) > LATE_DELIVERY_DAYS * 86400000);
+  const asksDate = requestFields(config).some((f) => f.key === 'needed_by' && !f.hidden);
+  const soon = asksDate ? all.filter(neededSoon) : [];
+  soonOnly = soonOnly && soon.length > 0;
   const ledgerOn = (auth.can('finances.view') || auth.can('finances.edit')) && Number(config.schemaVersion) >= 18;
   const load = softReads();
   const [purchases, budgets, deleted] = await Promise.all([
     ledgerOn ? load(api.listPurchases(), null, 'the purchases in Finances') : null,
-    hasBudgets(config) ? load(api.budgetUse(), [], 'the budgets') : [],
+    hasBudgets(config) && seesBudgets() ? load(api.budgetUse(), [], 'the budgets') : [],
     auth.can('request.order') && Number(config.schemaVersion) >= 25 ? load(api.listDeletedRequests(), null, 'deleted requests') : null,
   ]);
   const noLedger = load.missed.includes('the purchases in Finances');   // then steps and notes would be wrong
@@ -42,7 +63,7 @@ export async function renderTreasurer(el, { config, rerender }) {
       <div>
         <h1>To order &amp; deliveries</h1>
         ${introText('treasurer', '') ? `<p class="page-intro">${introText('treasurer', '')}</p>` : ''}
-        <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)}) · ${inTransit.length} awaiting delivery (${sum(inTransit)})${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}</span></p>
+        <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)}) · ${inTransit.length} awaiting delivery (${sum(inTransit)})${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
@@ -59,11 +80,11 @@ export async function renderTreasurer(el, { config, rerender }) {
       ? `<p class="hint">Nearly used up: ${budgets.filter((b) => b.near).map((b) => `<strong>${esc(b.value)}</strong> ${Math.round((b.used / b.amount) * 100)}%, ${fmtMoney(b.remaining)} left`).join(' · ')}</p>`
       : ''}
 
-    <h2 class="section-title">To order</h2>
+    <h2 class="section-title">To order <span class="muted small" data-shown="treasurerToOrder"></span></h2>
     ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}
     <div id="to-order"></div>
 
-    <h2 class="section-title">Awaiting delivery</h2>
+    <h2 class="section-title">Awaiting delivery <span class="muted small" data-shown="treasurerOrdered"></span></h2>
     <div id="in-transit"></div>
     ${deleted?.length ? deletedCard(deleted) : ''}`;
 
@@ -73,6 +94,7 @@ export async function renderTreasurer(el, { config, rerender }) {
   ];
   // The Treasurer's working columns show even if the list's saved columns predate them.
   const always = { treasurerToOrder: ['step', 'treasurerNote'], treasurerOrdered: ['arrived', 'treasurerNote'] };
+  const draws = [];
   for (const [name, box, rows, empty] of lists) {
     const columns = listColumns(name, config);
     if (editable) {
@@ -80,12 +102,30 @@ export async function renderTreasurer(el, { config, rerender }) {
       for (const key of always[name]) if (!columns.some((c) => c.key === key) && all.get(key)) columns.push(all.get(key));
     }
     const sort = rememberedSort(name, listSort(name, config), columns);
-    const draw = () => (box.innerHTML = requestTable(rows, withReceive(columns, rows, config), empty, sort));
+    const shownColumns = withReceive(withDates(columns), rows, config);
+    const draw = () => {
+      const shown = soonOnly ? rows.filter(neededSoon) : rows;
+      el.querySelector(`[data-shown="${name}"]`).textContent = soonOnly ? `${shown.length} of ${rows.length}` : '';
+      box.innerHTML = requestTable(shown, shownColumns, rows.length && !shown.length ? `Nothing here is late or needed within ${NEEDED_SOON_DAYS} days.` : empty, sort);
+    };
+    draws.push(draw);
     bindReceive(box, rerender);
     bindSorting(box, sort, columns, draw);
     bindPeek(box, { ctx: { config, rerender, live: true } });   // a click opens the request beside the list
     draw();
   }
+  const soonBtn = el.querySelector('#soon-only');
+  const near = (rows) => rows.filter(neededSoon).length;
+  const label = () => {
+    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed within ${NEEDED_SOON_DAYS} days: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
+    soonBtn.setAttribute('aria-pressed', String(soonOnly));
+  };
+  if (soonBtn) label();
+  soonBtn?.addEventListener('click', () => {
+    soonOnly = !soonOnly;
+    label();
+    draws.forEach((d) => d());
+  });
   bindRowLinks(el);
   bindBatch(el, toOrder, rerender);
   if (editable) bindLedgerEdits(el, all);

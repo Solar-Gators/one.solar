@@ -4,7 +4,7 @@
  * same rules (migration 010); this module only explains them.
  */
 import { auth } from './auth.js';
-import { STATUS } from './ui.js';
+import { STATUS, esc, fmtMoney } from './ui.js';
 
 export const RULE_TYPES = [
   { key: 'any', label: 'Any Chief Engineer', hint: 'Anyone with "Approve requests".' },
@@ -114,7 +114,20 @@ const answer = (r, key) => String(r?.[key] ?? r?.data?.[key] ?? '').trim();
 /** How much of a budget can be used before it's worth a warning. */
 export const NEAR = 0.8;
 
-/** 111: the database's totals per budget (api.budgetUse), with what's left and whether it's over or nearly used up. */
+/**
+ * 125: budget amounts are for people who can see Finances. Everyone else is told only by how much a request goes over
+ * (api.budgetOver, api.budgetOverIf); the database doesn't send them more.
+ */
+export const seesBudgets = () => auth.can('finances.view') || auth.can('finances.edit');
+/** "This would put Suspension $140.00 over budget.", as HTML. `already`: it counts by now (approved). */
+export const overSentence = ({ name, over }, already = false) => `This ${already ? 'puts' : 'would put'} ${esc(name)} <strong>${fmtMoney(over)} over budget</strong>.`;
+/** The budget line this request counts toward ('' when it isn't this season's). */
+export const budgetLine = (config, request) => {
+  const { field } = workflowSettings(config).budgets;
+  return !field || (request.season && config.season && request.season !== config.season) ? '' : answer(request, field).trim();
+};
+
+/** The database's totals per budget (api.budgetUse), with what's left and whether it's over or nearly used up. */
 export const budgetRows = (rows) => (rows || []).map((r) => {
   const [amount, used, pending] = [Number(r.amount), Number(r.used), Number(r.pending)];
   return { value: r.value, amount, used, pending, remaining: amount - used, over: used > amount, near: used <= amount && used >= amount * NEAR };
@@ -122,7 +135,8 @@ export const budgetRows = (rows) => (rows || []).map((r) => {
 
 /** Are any budgets set (so it's worth asking how much is used)? */
 export const hasBudgets = (config) => {
-  const { field, amounts } = workflowSettings(config).budgets;
+  const { field, amounts, hidden } = workflowSettings(config).budgets;
+  if (hidden) return !!field && Object.keys(amounts || {}).length > 0;   // 125: which ones have a budget isn't said
   return !!field && Object.values(amounts || {}).some((a) => a !== '' && Number.isFinite(Number(a)));
 };
 

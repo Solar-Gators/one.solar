@@ -165,6 +165,14 @@ export const api = {
     return [...seen.values()].sort((a, z) => z.n - a.n).slice(0, 60).map((v) => v.name);
   },
 
+  /**
+   * 112: what's already on the shelf or in another open request, for each item, and the vendor's usual delivery time (js/requestHints.js).
+   * items: [{ name, part, link, vendor }]. Throws when it can't be asked; the callers then just say nothing.
+   */
+  async requestHints(items, vendor, requestId) {
+    return unwrap(await supabase.rpc('request_hints', { p_items: items, p_vendor: vendor || '', p_request: requestId || null }));
+  },
+
   // ---- Settings -------------------------------------------------------------
 
   /** { general: {...}, form: {...} }. Only `general` is readable before sign-in. */
@@ -173,7 +181,13 @@ export const api = {
     if (res.error) res = await supabase.from('app_settings').select('key, value');
     const rows = unwrap(res);
     for (const r of rows) if (r.updated_at) seen.set(`settings:${r.key}`, r.updated_at);
-    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    // 125: without "See finances", the approval rules and budget lines come without the budget amounts
+    if (!settings.workflow && settings.workflow_open) {
+      settings.workflow = settings.workflow_open;
+      seen.set('settings:workflow', seen.get('settings:workflow_open'));
+    }
+    return settings;
   },
 
   /** Refused (OS409) if someone else saved these settings after this page loaded them (045). */
@@ -361,13 +375,21 @@ export const api = {
     unwrap(await supabase.rpc('move_budget', { p_from: from, p_to: to, p_amount: amount, p_note: note }));
   },
   /**
-   * 111: this season's budgets and how much of each is used, added up by the database (the same sum as its approval check),
-   * so everyone sees one number: [{ value, amount, used, pending, remaining, over, near }]. `used` counts approved, ordered
-   * and received requests plus the Treasurer's own purchases; `pending` is what's waiting for approval.
-   * except: a request to leave out (the one being edited).
+   * 125: this season's budgets and how much of each is used, added up by the database (the same sum as its approval check):
+   * [{ value, amount, used, pending, remaining, over, near }]. `used` counts approved, ordered and received requests plus
+   * the Treasurer's own purchases; `pending` is what's waiting for approval. except: a request to leave out (the one
+   * being edited). Only for people who see Finances (seesBudgets in workflow.js); everyone else asks one of the two below.
    */
   async budgetUse(except = null) {
     return budgetRows(unwrap(await supabase.rpc('budget_use', { p_except: except })));
+  },
+  /** 125: which of these requests put a budget over, and by how much: [{ id, name, over }]. */
+  async budgetOver(ids) {
+    return ids.length ? unwrap(await supabase.rpc('budget_over', { p_requests: ids.slice(0, 500) })) : [];
+  },
+  /** 125: by how much `total` on this budget line would go over: { name, over }, or null when it fits. */
+  async budgetOverIf(line, total, except = null) {
+    return unwrap(await supabase.rpc('budget_over_if', { p_line: line, p_total: total, p_except: except }));
   },
   /** 058: the latest money moves, newest first. */
   async budgetMoves(limit = 50) {
@@ -539,6 +561,20 @@ export const api = {
   /** Many cards at once from a spreadsheet (migration 026). Returns { added, skipped: [names] }. */
   async importSponsorCards(cards, source) {
     return unwrap(await supabase.rpc('import_sponsor_cards', { p_cards: cards, p_source: source }));
+  },
+  // ---- What we promised sponsors (migration 111) ----
+  /** One sponsor's promises, or everyone's (no id): soonest first, no date last. */
+  async listSponsorPromises(cardId = null) {
+    const q = supabase.from('sponsor_promises').select('*');
+    return unwrap(await (cardId ? q.eq('card_id', cardId) : q).order('due_on').order('created_at'));
+  },
+  /** Add (id null, to cardId) or change one; `fields`: any of what, due_on, owner_id ('' = none), done. */
+  async saveSponsorPromise(id, cardId, fields) {
+    return unwrap(await supabase.rpc('save_sponsor_promise', { p_id: id, p_card: cardId, p_fields: fields }));
+  },
+  /** Take it off the list, or (on = false) put it back as it was. */
+  async removeSponsorPromise(id, on = true) {
+    unwrap(await supabase.rpc('remove_sponsor_promise', { p_id: id, p_on: on }));
   },
   // ---- Sponsor outreach (migration 027) ----
   /** Copy past sponsors' cards onto a season's board for a car. Returns how many were added. */

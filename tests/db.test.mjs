@@ -999,7 +999,7 @@ await test('budgets can block the approval that would go over', async () => {
   const first = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
   await review(ce, first, 'approve');
   const second = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
-  await rejects(review(ce, second, 'approve'), /over its budget: \$60\.00 used \+ \$60\.00 = \$120\.00 of \$100\.00/);
+  await rejects(review(ce, second, 'approve'), /would put Aero \$20\.00 over budget\./);
   assert.equal(await statusOf(second), 'Submitted');
   await review(ce, second, 'reject', 'Over budget'); // rejecting is always allowed
   // Without "block" it's only shown on the website.
@@ -1214,7 +1214,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
   assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [], rev: 1 });   // 095: rev goes up with each change
   assert.ok(Array.isArray(wf.rules)); // the rules are left alone
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], unit_price: 400 }]));
-  await rejects(review(ce, number, 'approve'), /over its budget.*add a note saying why/);
+  await rejects(review(ce, number, 'approve'), /would put Aero \$470\.00 over budget\..*add a note saying why/);
   await review(ce, number, 'approve', 'Competition is next week');
   assert.equal(await statusOf(number), 'Approved');
   const { rows } = await db.query(`select comment from approvals a join requests r on r.id = a.request_id where r.request_number = $1`, [number]);
@@ -1416,7 +1416,7 @@ await test('Sponsors (027): ask past sponsors again, claim and log contact, trac
   await as(ce, () => rpc('log_sponsor_contact', [ask.id, null, 'Emailed Cindy about honeycomb']));
   const after = (await db.query(`select owner_id, contacted_on::text d from sponsor_cards where id = $1`, [ask.id])).rows[0];
   assert.equal(after.owner_id, ce);
-  assert.equal(after.d, (await db.query(`select current_date::text d`)).rows[0].d); // the database's today, not UTC's
+  assert.equal(after.d, (await db.query(`select os_today()::text d`)).rows[0].d);
   const kinds = (await db.query(`select kind, body from sponsor_activity where card_id = $1 order by id`, [ask.id])).rows;
   assert.deepEqual(kinds.slice(1).map((k) => k.kind), ['claimed', 'contacted']);
   assert.equal(kinds[2].body, 'Contacted them: Emailed Cindy about honeycomb');
@@ -1546,8 +1546,7 @@ await test('Ledger: purchases on their own count toward a budget when approving'
   await as(treasurer, () => rpc('set_budgets', [{ field: 'subsystem', amounts: { Aero: String(used + 100) }, block: true }]));
   await as(treasurer, () => rpc('save_purchase', [null, { description: 'Primer', amount: '80', category: 'aero ', dept_status: 'ordered' }]));
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], quantity: 1, unit_price: 30 }]));
-  const err = await rejects(review(ce, number, 'approve'), /over its budget/);
-  assert.ok(err.message.includes(`$${(used + 80).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} used + $30.00`), err.message);
+  await rejects(review(ce, number, 'approve'), /would put Aero \$10\.00 over budget\./);
   const cancelled = (await db.query(`select id from finance_purchases where description = 'Primer'`)).rows[0].id;
   await as(treasurer, () => rpc('save_purchase', [cancelled, { dept_status: 'cancelled' }]));
   await review(ce, number, 'approve'); // cancelled purchases don't count
@@ -1564,8 +1563,7 @@ await test('Ledger: the Treasurer can move a request to another budget category 
   const line = (await as(treasurer, () => rpc('save_purchase', [null, { request_id: firstId, category: ' suspension ' }]))).rows[0].result;
   assert.equal((await db.query(`select category from finance_purchases where id = $1`, [line])).rows[0].category, 'suspension');
   const second = numberOf(await submit({ ...vendorRequest, subsystem: 'Suspension' }, [{ ...oneItem[0], quantity: 1, unit_price: 20 }]));
-  const err = await rejects(review(ce, second, 'approve'), /over its budget/); // the moved one counts there now
-  assert.ok(err.message.includes(`$${(used + 30).toFixed(2)} used + $20.00`), err.message);
+  await rejects(review(ce, second, 'approve'), /would put Suspension \$10\.00 over budget\./); // the moved one counts there now
   await as(treasurer, () => rpc('save_purchase', [line, { category: '' }])); // back to what the request says
   await review(ce, second, 'approve');
   assert.equal(await statusOf(second), 'Approved');
@@ -1623,7 +1621,7 @@ await test('Budget categories inside categories; approving checks every budget a
   const used = Number((await db.query(`select coalesce(sum(request_total(id)), 0) n from requests where subsystem = 'Aero' and season = $1 and status in ('Approved', 'Ordered', 'Received')`, [thisSeason])).rows[0].n);
   await as(treasurer, () => rpc('set_budgets', [{ ...base, block: true, amounts: { Mechanical: String(used + 50) }, parents: { Aero: 'Mechanical' } }]));
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], quantity: 1, unit_price: 80 }]));
-  await rejects(review(ce, number, 'approve'), /Mechanical \(which Aero is under\) over its budget/);
+  await rejects(review(ce, number, 'approve'), /would put Mechanical \(which Aero is under\) \$30\.00 over budget\./);
   await review(ce, number, 'approve', 'Wings first');
   assert.equal(await statusOf(number), 'Approved');
   // Moving money: both budgets change, and the move is kept.
