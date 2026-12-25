@@ -76,7 +76,7 @@ Triggers: require_member_write
 id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!
 
 Read: `(( SELECT is_member() AS is_member) AND ((status <> 'Draft'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR ( SELECT has_permission('request.review'::t…`
-Triggers: link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
+Triggers: link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
 
 ### season_answers
 season text pk, user_id uuid pk → profiles, answer text!, answered_at timestamptz!, by_name text!
@@ -165,7 +165,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `link_requests_for(user uuid)` → int · 048:136
 - `next_request_number()` → text · 007:225 · Request numbers: same as 006, but skip any number that's already taken (e.g. if the ID prefix was edited to m…
 - `on_request_submitted(request_id uuid)` → void · 010:259 · Called by save_request after a submission (items are saved by then).
-- `orders_link_describe(ids uuid[])` → SETOF os_link_row · 099:181 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
+- `orders_link_describe(ids uuid[])` → SETOF os_link_row · 113:360 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
 - `orders_link_search(q text, limit int)` → SETOF os_link_row · 099:190
 - `plan_approvers(plan jsonb)` → uuid[] · 010:124
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
@@ -192,9 +192,10 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
 
-## Trigger functions (4)
+## Trigger functions (5)
 
 - `delay_approval_messages` · 013:193
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
+- `os_notice_request` · 113:31
 - `requests_fill_subsystem` · 099:604
