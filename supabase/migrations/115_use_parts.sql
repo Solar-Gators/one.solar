@@ -1,12 +1,14 @@
-select public.migration_begin(111);
+select public.migration_begin(115);
 
 -- =============================================================================
--- 111: parts taken out of Inventory for a Workbench item stop counting as reserved
+-- 115: parts taken out of Inventory for a Workbench item stop counting as reserved
 -- =============================================================================
 --
---   1. inventory_ops.work_item_id: which Workbench item stock was taken out for (empty for everything before this).
+--   1. inventory_work_uses: which Workbench item stock was taken out for. Its own table, so that the stock history everyone
+--      with Inventory reads doesn't carry the id of an item in a private Space.
 --   2. inventory_consume() (050) takes an optional work_item_id. The permission is the same as before ("Use parts");
---      the person must also be able to see the item, and be able to edit it if the part isn't linked to it yet.
+--      the person must also be able to see the item, and be able to edit it if the part isn't linked to it yet. The page also
+--      sends what it showed as still needed; if that has changed since, nothing is taken and the person is told the new number.
 --   3. inventory_reserved() (061) counts what an item still needs: its "needs", less what was used for it.
 --   4. pm_parts_used(): what was used for one item, for its page.
 --   What was used is always worked out from the stock history, so Undo and "put back" need nothing of their own.
@@ -15,8 +17,17 @@ select public.migration_begin(111);
 
 -- No foreign key on purpose: stock history outlives a deleted item, and an item put back from Recently deleted
 -- (083) comes back with the same id, so what was used for it does too.
-alter table public.inventory_ops add column if not exists work_item_id uuid;
-create index if not exists inventory_ops_work_item on public.inventory_ops (work_item_id) where work_item_id is not null;
+create table if not exists public.inventory_work_uses (
+  op_id        uuid primary key references public.inventory_ops(id) on delete cascade,
+  work_item_id uuid not null
+);
+create index if not exists inventory_work_uses_item on public.inventory_work_uses (work_item_id);
+alter table public.inventory_work_uses enable row level security;
+drop policy if exists "inventory and item read" on public.inventory_work_uses;
+create policy "inventory and item read" on public.inventory_work_uses for select to authenticated using (
+  (select public.inv_can_view()) and exists (select 1 from public.pm_items i where i.id = work_item_id and i.project_id = any((select public.pm_visible())::uuid[])));
+revoke all on public.inventory_work_uses from anon, authenticated;
+grant select on public.inventory_work_uses to authenticated;
 
 /** How many of a part were used for an item: taken out, less what came back, leaving out what was undone. */
 create or replace function public.pmx_part_used(p_item uuid, p_part uuid)
@@ -24,8 +35,8 @@ returns numeric
 language sql stable security definer set search_path = public, pg_temp
 as $$
   select greatest(0, coalesce(-sum(m.qty), 0))
-  from inventory_ops o join inventory_movements m on m.op_id = o.id or m.returns_op = o.id
-  where o.work_item_id = p_item and o.reversed_by is null and m.item_id = p_part;
+  from inventory_work_uses w join inventory_ops o on o.id = w.op_id join inventory_movements m on m.op_id = o.id or m.returns_op = o.id
+  where w.work_item_id = p_item and o.reversed_by is null and m.item_id = p_part;
 $$;
 
 /** What was used for an item, by Inventory part: { part id: how many }. For people who can see both. */
@@ -35,7 +46,7 @@ language sql stable security definer set search_path = public, pg_temp
 as $$
   select coalesce(jsonb_object_agg(x.item_id, x.used), '{}'::jsonb)
   from (select o.item_id, pmx_part_used(p_item, o.item_id) used
-        from inventory_ops o where o.work_item_id = p_item and o.item_id is not null group by o.item_id) x
+        from inventory_work_uses w join inventory_ops o on o.id = w.op_id where w.work_item_id = p_item and o.item_id is not null group by o.item_id) x
   where x.used > 0 and inv_can_view()
     and exists (select 1 from pm_items i where i.id = p_item and i.project_id = any(pm_visible()));
 $$;
@@ -71,8 +82,9 @@ $$;
 
 /**
  * 050's: take stock out for a subsystem / division / General shop: p { item_id, location_id, lot_id, qty, unit, use_for,
- * division_id, subsystem_id, project, note }, and 111's work_item_id: the Workbench item it's for. With one, use_for can be
- * left out (the item's own subsystem is used), and the part is linked to the item if it wasn't.
+ * division_id, subsystem_id, project, note }, and 115's work_item_id: the Workbench item it's for. With one, use_for can be
+ * left out (the item's own subsystem is used), and the part is linked to the item if it wasn't. "still" is what the page
+ * showed as still needed (null: it didn't say): when that's no longer right, OS409, with the number now as the detail.
  */
 create or replace function public.inventory_consume(p_op uuid, p jsonb)
 returns jsonb
@@ -93,6 +105,8 @@ declare
   v_ref    pm_refs;
   v_sub    uuid;
   v_div    uuid;
+  v_still  numeric;
+  v_used   numeric;
 begin
   perform inv_require(array['inventory.use', 'inventory.manage']);
   v_replay := inv_op_begin(p_op, 'consume', nullif(p ->> 'item_id', '')::uuid, p ->> 'note');
@@ -117,7 +131,18 @@ begin
     end if;
     if w.archived_at is not null then raise exception '% is archived. Restore it first, or leave the work item empty.', w.key; end if;
     select * into s from pm_projects where id = w.project_id;
-    select * into v_ref from pm_refs where item_id = w.id and kind = 'inventory' and ref_id = v_item.id;
+    if s.archived_at is not null then raise exception '% is in an archived Space. Restore the Space first, or leave the work item empty.', w.key; end if;
+    select * into v_ref from pm_refs where item_id = w.id and kind = 'inventory' and ref_id = v_item.id for update;
+    -- the part is locked by now, so of two people with the same item open the second one gets here after the first is done
+    v_used := pmx_part_used(w.id, v_item.id);
+    v_still := case when v_ref.qty is not null then greatest(0, v_ref.qty - v_used) end;   -- greatest() alone would make "didn't say" a 0
+    if p ? 'still' and nullif(p ->> 'still', '')::numeric is distinct from v_still then
+      raise exception '%', case
+        when v_still is null then format('%s doesn''t say how many it needs any more. Check the amount, then take it out.', w.key)
+        when v_still = 0 then format('%s doesn''t need more of these now: %s of %s are used. Nothing was taken out. Still need some? Type how many.', w.key, inv_fmt(v_used), inv_fmt(v_ref.qty))
+        else format('%s needs %s %s now, not what this page showed. Nothing was taken out. Check the amount, then take it out.', w.key, inv_fmt(v_still), v_item.unit) end
+        using errcode = 'OS409', detail = coalesce(inv_fmt(v_still), '');
+    end if;
     if v_ref.id is null then
       if not pmx_may_edit(w) then
         raise exception '% doesn''t list this part, and your role in its Space can''t add it. Ask its owner to link the part, or leave the work item empty.', w.key using errcode = '42501';
@@ -144,7 +169,7 @@ begin
                    v_attr || jsonb_build_object('project', v_proj, 'qty_entered', inv_num(p, 'qty'),
                                                 'unit_entered', coalesce(nullif(p ->> 'unit', ''), v_item.unit), 'unit_cost', v_item.unit_cost));
   if v_work is not null then
-    update inventory_ops set work_item_id = v_work where id = p_op;
+    insert into inventory_work_uses (op_id, work_item_id) values (p_op, v_work);
     perform pmx_log(w.project_id, w.id, 'link', 'Used ' || inv_fmt(v_qty) || ' of ' || pmx_ref_name('inventory', v_ref.label),
                     jsonb_build_object('kind', 'inventory', 'ref', v_item.id));
   end if;
@@ -160,17 +185,17 @@ as $$
 begin
   perform pmx_log(i.project_id, i.id, 'link', 'Undid using ' || pmx_ref_name('inventory', t.sku || ' · ' || t.name),
                   jsonb_build_object('kind', 'inventory', 'ref', t.id))
-  from pm_items i, inventory_items t where i.id = new.work_item_id and t.id = new.item_id;
+  from inventory_work_uses u, pm_items i, inventory_items t where u.op_id = new.id and i.id = u.work_item_id and t.id = new.item_id;
   return null;
 end;
 $$;
 drop trigger if exists pmx_part_use_undone on public.inventory_ops;
 create trigger pmx_part_use_undone after update of reversed_by on public.inventory_ops
-  for each row when (new.work_item_id is not null and old.reversed_by is null and new.reversed_by is not null)
+  for each row when (old.reversed_by is null and new.reversed_by is not null)
   execute function public.pmx_part_use_undone();
 
 revoke execute on function public.pmx_part_used(uuid, uuid), public.pmx_part_use_undone() from public, anon, authenticated;
 revoke execute on function public.pm_parts_used(uuid), public.inventory_reserved(uuid[]), public.inventory_consume(uuid, jsonb) from public, anon;
 grant execute on function public.pm_parts_used(uuid), public.inventory_reserved(uuid[]), public.inventory_consume(uuid, jsonb) to authenticated;
 
-select public.migration_done(111, '111_use_parts.sql');
+select public.migration_done(115, '115_use_parts.sql');

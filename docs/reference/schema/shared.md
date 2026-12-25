@@ -15,7 +15,7 @@ id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot j
 Read: `(is_member() AND (((kind = 'sponsor_card'::text) AND has_permission('sponsors.edit'::text)) OR ((kind = ANY (ARRAY['finance_sheet'::text, 'finance_row'::text,…`
 
 ### notification_outbox
-id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!
+id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz
 
 Read: `has_permission('site.admin'::text)`
 Triggers: delay_approval_messages, skip_former_member_notifications
@@ -65,16 +65,19 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (29)
+## Functions the website calls (32)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
-- `my_inbox()` → jsonb · 107:726 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 113:336 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_notice_updates()` → jsonb · 113:105
 - `my_positions()` → jsonb · 108:247
+- `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
-- `my_updates()` → jsonb · 110:77
-- `my_updates_read(ids text[])` → void · 105:164
+- `my_updates()` → jsonb · 113:164
+- `my_updates_read(ids text[])` → void · 113:254
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
+- `os_day(at timestamptz)` → date · 114:20
 - `os_delete_comment(id uuid)` → void · 082:88
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 068:122
@@ -86,7 +89,7 @@ Read: only through functions
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
-- `restore_deleted_record(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
+- `restore_deleted_record(id bigint)` → jsonb · 111:198
 - `retry_notification(id bigint)` → void · 077:38 · needs `site.admin` · Admin → Notifications: send a failed message again.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
@@ -94,15 +97,15 @@ Read: only through functions
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
 - `sharepoint_sync_record_many(key text, events jsonb)` → int · 089:205 · signed-out too · Up to 500 changes at once. A change out of shape is skipped (the rest are kept); returns how many were record…
 - `sharepoint_sync_sweep(key text, library text, channels jsonb, before timestamptz)` → int · 090:103 · signed-out too · After a weekly re-scan: files in these channels that the scan did not find since p_before are "gone". p_befor…
-- `update_my_notification_events(events jsonb)` → void · 011:14
+- `update_my_notification_events(events jsonb)` → void · 113:273
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (27)
+## Helpers, only used inside the database (29)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 013:212 · Same as 010, plus: only messages whose time has come, and "needs your approval" messages for requests that ar…
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 034:175 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
-- `finish_notification(id bigint, ok bool, error text)` → void · 010:365
+- `finish_notification(id bigint, ok bool, error text)` → void · 113:302
 - `fmt_money(p numeric)` → text · 034:28
 - `is_valid_date(value text)` → bool · 002:49 · Helpers
 - `keep_deleted(kind text, id uuid, label text, season text, snapshot jsonb, children jsonb)` → void · 047:45 · Keeping a copy
@@ -115,8 +118,10 @@ Read: only through functions
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
 - `os_put_back(parts jsonb)` → void · 083:84
+- `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 096:263 · needs `Space role: delete`
+- `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
 - `rows_as_json(table text, column text, ids uuid[])` → jsonb · 047:57
 - `schema_fingerprint()` → TABLE(kind text, name text, hash text) · 041:29 · The fingerprint (supabase/checks/fingerprint.sql, kept identical by tests/migrations.test.mjs).
 - `scrub_diagnostic(text text, max int)` → text · 046:41

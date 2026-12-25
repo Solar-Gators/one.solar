@@ -203,8 +203,8 @@ const splitBucket = (v) => {
 };
 
 /**
- * "For which work item?" (111), optional: type its key or title; items that still need this part come first, before
- * anything is typed. onPick(item or null) runs with { id, key, title, still }.
+ * "For which work item?" (115), optional: type its key or title; items that still need this part come first, before
+ * anything is typed. onPick(item or null) runs with { id, key, title, still (left out when not known) }.
  */
 const workField = `<div class="field" data-work>
     <label for="a-work">For which work item? <span class="muted">(optional)</span></label>
@@ -234,7 +234,7 @@ function bindWorkField(form, item, onPick) {
     const found = await searchLinks('item', text).catch((err) => err);
     if (mine !== seq) return;
     if (found instanceof Error) return draw([], found.message);
-    draw((found || []).map((r) => needing.find((n) => n.id === r.id) || { id: r.id, key: r.code, title: r.title, still: null, text: linkOption(r) }), 'No Workbench item matches.');
+    draw((found || []).map((r) => needing.find((n) => n.id === r.id) || { id: r.id, key: r.code, title: r.title, text: linkOption(r) }), 'No Workbench item matches.');
   };
   const pick = (r) => {
     clearTimeout(timer);
@@ -305,11 +305,26 @@ export async function stockDialog(kind, b, ctx) {
   const fromOf = (f) => splitBucket(f.from?.value);
   const amount = (f) => ({ qty: f.qty.value, unit: f.unit.value });
   let readAttr = null;
+  let work = null;   // the work item picked in "For which work item?"
   /** What a work item still needs, as far as the chosen place has it; what the person typed themselves stays. */
   const suggest = (f, still) => {
     if (f.qty.value !== (f.dataset.suggested || '')) return;
     const there = Number(f.from?.selectedOptions?.[0]?.dataset.qty || 0);
     f.qty.value = f.dataset.suggested = still > 0 && there > 0 ? String(Math.min(still, there)) : '';
+  };
+
+  /** Take it out for a work item, saying what the page showed as still needed: if that changed since, the box gets the new number. */
+  const useFor = async (f, op, work, p) => {
+    try {
+      return await inv.consume(op, { ...p, work_item_id: work.id, ...(work.still === undefined ? {} : { still: work.still }) });
+    } catch (err) {
+      if (err.conflict) {
+        work.still = err.details.length ? Number(err.details[0]) : null;
+        err.details = [];   // the message says it in words
+        suggest(f, work.still);
+      }
+      throw err;
+    }
   };
 
   const specs = {
@@ -323,7 +338,7 @@ export async function stockDialog(kind, b, ctx) {
         suggest(f, ctx.workItem.still);
         f.from.addEventListener('change', () => suggest(f, ctx.workItem.still));
       },
-      run: async (f, op) => inv.consume(op, { item_id: item.id, ...fromOf(f), ...amount(f), work_item_id: ctx.workItem.id, note: f.note.value.trim() }),
+      run: async (f, op) => useFor(f, op, ctx.workItem, { item_id: item.id, ...fromOf(f), ...amount(f), note: f.note.value.trim() }),
     } : {
       title: `Use ${esc(item.name)}`,
       submit: 'Take it out',
@@ -333,19 +348,19 @@ export async function stockDialog(kind, b, ctx) {
         <div class="field"><label for="a-project">Project, car or purpose <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
       open: (f) => {
         readAttr = bindAttribution(f, b, ctx.prefs || {});
-        let still = null;
-        f.from?.addEventListener('change', () => suggest(f, still));
+        f.from?.addEventListener('change', () => suggest(f, work?.still));
         bindWorkField(f, item, (w) => {   // the work item says which subsystem it's for
-          still = w?.still ?? null;
+          work = w;
           f.querySelector('[data-for]').hidden = f.querySelector('[data-att-division]').disabled = !!w;
-          suggest(f, still);
+          suggest(f, work?.still);
         });
       },
       run: async (f, op) => {
-        const work = f.elements.work_item_id?.value || null;
-        const att = work ? { work_item_id: work } : readAttr();
-        if (!work && !att.use_for) throw new Error('Pick the CE division it\'s for (or General shop).');
-        return inv.consume(op, { item_id: item.id, ...fromOf(f), ...amount(f), ...att, project: f.project.value.trim(), note: f.note.value.trim() });
+        const p = { item_id: item.id, ...fromOf(f), ...amount(f), project: f.project.value.trim(), note: f.note.value.trim() };
+        if (work) return useFor(f, op, work, p);
+        const att = readAttr();
+        if (!att.use_for) throw new Error('Pick the CE division it\'s for (or General shop).');
+        return inv.consume(op, { ...p, ...att });
       },
     },
     return: {
@@ -432,7 +447,7 @@ export async function stockDialog(kind, b, ctx) {
   return result;
 }
 
-/** Use a part from the Workbench item it's linked to (111). work: { id, key, title, still }. Resolves with the result, or null. */
+/** Use a part from the Workbench item it's linked to (115). work: { id, key, title, still }. Resolves with the result, or null. */
 export async function usePartFor(partId, work) {
   const [b, item, stock, lots] = await Promise.all([loadBase({ fresh: true }), inv.item(partId), inv.stock({ itemId: partId }), inv.lots(partId)]);
   if (!item) throw new Error('That part isn\'t in Inventory any more.');

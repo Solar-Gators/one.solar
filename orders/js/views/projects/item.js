@@ -57,7 +57,7 @@ export async function renderItem(el, { config, params, rerender }) {
     linkTypes().catch(() => []),
     pm.inventoryByIds(invIds).catch(() => []),
     load(pm.inventoryReserved(invIds), {}, 'what other items reserved, so parts may look more available than they are'),   // 061
-    invIds.length ? load(pm.partsUsed(item.id), {}, 'which parts were used for this, so more may look needed than is') : {},   // 111
+    invIds.length ? load(pm.partsUsed(item.id), {}, 'which parts were used for this, so more may look needed than is') : {},   // 115
     load(linkedProjectItems('item', item.id), [], 'items that link here'),   // 069: items that marked this one as related
   ]);
   const fromLive = relatedFrom.length ? (await describeLinks(relatedFrom.map((o) => ({ kind: 'item', ref_id: o.id })))).get('item') || new Map() : new Map();
@@ -66,7 +66,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const otherDocs = x.links.filter((l) => !isSpDoc(x.resources.find((q) => q.id === l.resource_id)));
   const kindLabel = (kind) => esc(linkKinds.find((k) => k.key === kind)?.label || kind);
   const mayUseParts = !item.archived_at && (auth.can('inventory.use') || auth.can('inventory.manage'));
-  /** What this item still needs of a part: what it said it needs, less what was used for it (111); null when it didn't say. */
+  /** What this item still needs of a part: what it said it needs, less what was used for it (115); null when it didn't say. */
   const partNeeds = (r) => {
     const need = r.qty === null || r.qty === undefined ? null : Number(r.qty);
     const used = Number(partsUsed[r.ref_id]) || 0;
@@ -87,6 +87,8 @@ export async function renderItem(el, { config, params, rerender }) {
       + (mayUseParts && Number(o.available) > 0 && (item.category !== 'done' || still) ? ` <button type="button" class="btn btn-sm${still ? '' : ' btn-ghost'}" data-use-part="${esc(r.id)}" aria-label="Use ${esc(o.name)}">Use</button>` : '')
       + (mayEdit ? ` <button type="button" class="btn btn-sm btn-ghost" data-ref-qty="${esc(r.id)}" data-qty="${esc(need ?? '')}">${need === null ? 'How many?' : 'Change'}</button>` : '');
   };
+  // 113: a linked order that was rejected or cancelled, while the item still needs the part; its owner is told in the Inbox too
+  const lost = item.category === 'done' || item.archived_at ? [] : x.refs.filter((r) => r.kind === 'order').map((r) => live.get('order')?.get(r.ref_id)).filter((d) => ['Rejected', 'Cancelled'].includes(d?.status));
   const waitingOn = x.depsIn.filter((d) => otherById.get(d.from_item)?.category !== 'done');
 
   const read = (key) => {
@@ -227,6 +229,8 @@ export async function renderItem(el, { config, params, rerender }) {
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
     ${!pending && lastDecision && item.category !== 'done' && lastDecision.decided_at > (x.events.find((e) => e.kind === 'status')?.created_at || '') ? `<div class="alert alert-error"><strong>Not approved</strong> by ${esc(personName(b, lastDecision.decided_by))}: ${esc(lastDecision.note)}</div>` : ''}
     ${item.blocked ? `<div class="alert alert-error"><strong>⛔ Blocked.</strong> ${esc(item.blocked_reason || 'No reason given.')}${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-block="0">Not blocked any more</button>' : ''}</div>` : ''}
+    ${lost.map((d) => `<div class="alert alert-error"><strong>This part isn't coming:</strong> <a href="${esc(appUrl(d.path))}">${esc(d.code)}</a>${d.title ? ` (${esc(d.title)})` : ''} was ${esc(d.status.toLowerCase())}. ${esc(d.detail || '')}
+        ${mayEdit ? '<div class="small">Order it again and link the new order, then remove the old one under Links &amp; files.</div>' : ''}</div>`).join('')}
     ${waitingOn.length && item.category !== 'done' ? `<div class="alert alert-info">⏳ Waiting on ${waitingOn.map((d) => (otherById.get(d.from_item) ? `<a href="${itemHref(otherById.get(d.from_item).key)}">${esc(otherById.get(d.from_item).key)}</a>` : 'an item')).join(', ')} to finish.</div>` : ''}
     ${item.category === 'done' ? `<div class="alert ${item.accepted_at ? 'alert-success' : 'alert-info'} pm-accept">${item.accepted_at
       ? `<strong>Finished and accepted.</strong> Reviewed by ${esc(personName(b, item.accepted_by))} on ${esc(fmtDate(item.accepted_at))}.${may('approve') ? ' <button type="button" class="btn btn-sm btn-ghost" data-accept="0">Withdraw</button>' : ''}`
@@ -258,7 +262,7 @@ export async function renderItem(el, { config, params, rerender }) {
           ${x.refs.length || relatedFrom.length || x.hiddenRefs.length ? `<ul class="pm-mini">${x.refs.map((r) => {
             const d = live.get(r.kind)?.get(r.ref_id);   // null when it's gone or this person can't see it
             const now = r.kind === 'inventory' ? partLine(r, stock.find((q) => q.id === r.ref_id))   // 061: stock and reservations
-              : liveChip(d);
+              : liveChip(lost.includes(d) ? { ...d, detail: '' } : d);   // why is said at the top
             const name = d?.path ? `<a href="${esc(appUrl(d.path))}">${esc(r.label)}</a>` : esc(r.label);
             return `<li><span class="chip">${kindLabel(r.kind)}</span> ${name} ${now} ${r.note ? `<span class="muted small">${esc(r.note)}</span>` : ''}
               ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-unref="${esc(r.id)}" aria-label="Remove this link">✕</button>` : ''}</li>`;

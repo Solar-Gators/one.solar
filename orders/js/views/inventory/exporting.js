@@ -7,8 +7,8 @@ import { inv } from '../../inventory/api.js';
 import { stockState, suggestedOrder, useForLabel, lotLabel, KIND_LABELS } from '../../inventory/core.js';
 import { rollup } from '../../inventory/reports.js';
 import { locCode } from './kit.js';
+import { todayISO } from '../../ui.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** sheets: [{ name, columns: [{ header, width, type: 'number' | 'money' | 'date' | 'text' }], rows: [[…]] }] */
 export async function downloadWorkbook(filename, sheets) {
@@ -142,4 +142,4 @@ export const countSheet = (b, count, lines, lotById = new Map()) => ({
   }),
 });
 
-export const fileDate = today;
+export const fileDate = todayISO;

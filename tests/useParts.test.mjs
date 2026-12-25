@@ -1,5 +1,5 @@
 /**
- * Parts used for a Workbench item (migration 111): taking stock out for an item lowers what it still needs, Undo and
+ * Parts used for a Workbench item (migration 115): taking stock out for an item lowers what it still needs, Undo and
  * "put back" restore it, and the permissions stay those of taking stock. Run as real users against PGlite.
  *
  *   node tests/useParts.test.mjs
@@ -84,7 +84,7 @@ const used = async (id = strip, uid = member) => Number((await by(uid, 'pm_parts
 const inStock = async (id = strip) => Number((await one(`select sum(qty) q from inventory_stock where item_id = $1`, [id])).q);
 const history = async () => (await db.query(`select summary from pm_events where item_id = $1 order by id`, [task.id])).rows.map((r) => r.summary);
 
-console.log('Parts used for work items (111)');
+console.log('Parts used for work items (115)');
 
 let first;
 await test('using some lowers what is reserved; using the rest ends the reservation', async () => {
@@ -174,6 +174,40 @@ await test('a private Space: nobody outside can use for its items, and the stock
   const row = (await reserved(strip, member)).items.find((i) => i.project === 'A private project');
   assert.deepEqual([row.item, row.key, Number(row.qty)], [null, null, 4]);
   assert.deepEqual(await by(member, 'pm_parts_used', secret.id), {});
+  const uses = (uid) => as(uid, async () => (await db.query(`select work_item_id from inventory_work_uses where op_id = $1`, [out.op])).rows.length);
+  assert.deepEqual([await uses(member), await uses(guest), await uses(admin)], [0, 0, 1], 'nor does anything else say which item it was');
+  const op = await as(member, async () => (await db.query(`select * from inventory_ops where id = $1`, [out.op])).rows[0]);
+  assert.ok(op && !JSON.stringify(op).includes(secret.id));
+});
+
+await test('two people with the same item open: the second is told the new number, and nothing is taken', async () => {
+  const job = await make(member, 'Shared job');
+  const r = await by(member, 'pm_add_ref', job.id, 'inventory', strip, '');
+  await by(member, 'pm_set_ref_qty', r.id, 5);
+  const take = (uid, qty, still, op) => use(uid, qty, { work_item_id: job.id, location_id: cabB, still }, op);
+  const first = randomUUID();
+  await take(member, 3, 5, first);
+  assert.equal((await take(member, 3, 5, first)).replay, true, 'the same tap again is still an answer, not a refusal');
+  const before = await inStock();
+  let err = await rejects(take(admin, 5, 5), /needs 2 .* now.*Nothing was taken out/, 'OS409');
+  assert.equal(err.detail, '2');
+  assert.equal(await inStock(), before);
+  await take(admin, 2, 2);
+  err = await rejects(take(member, 2, 2), /doesn't need more of these now: 5 of 5 are used/, 'OS409');
+  assert.equal(err.detail, '0');
+  await take(member, 1, 0);   // more than planned, knowingly
+  await by(member, 'pm_set_ref_qty', r.id, null);
+  err = await rejects(take(member, 1, 0), /doesn't say how many/, 'OS409');
+  await take(member, 1, null);
+  assert.equal(Number((await by(member, 'pm_parts_used', job.id))[strip]), 7);
+});
+
+await test('an item in an archived Space is refused', async () => {
+  const gone = await by(admin, 'pm_save_project', null, { key: 'upg', name: 'Gone' });
+  const gType = (await one(`select id from pm_types where project_id = $1 and level = 1 order by sort limit 1`, [gone.id])).id;
+  const left = await make(admin, 'Left over', gone.id, gType);
+  await by(admin, 'pm_save_project', gone.id, { archived: true });
+  await rejects(use(admin, 1, { work_item_id: left.id }), /archived Space/);
 });
 
 await test('an archived item is refused; stock taken without a work item works as before', async () => {

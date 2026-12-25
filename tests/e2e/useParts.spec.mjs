@@ -1,5 +1,5 @@
 /**
- * Parts used for a Workbench item (111), clicked through: "Use" on the item (what's still needed is filled in, a double
+ * Parts used for a Workbench item (115), clicked through: "Use" on the item (what's still needed is filled in, a double
  * tap takes it once, Undo), and "For which work item?" when taking stock out in Inventory.
  *
  * The accounts exist only in this browser's fake database.
@@ -57,6 +57,27 @@ test('use a part from its work item, undo it, and use it for the item from Inven
   await expect(line).toContainText('needs 10 ea');
   await expect(line).not.toContainText('Used');
   expect(await stock(page)).toEqual([['CAB-A', 6], ['CAB-B', 24]]);
+
+  // someone else uses 7 while this page is open: nothing is taken, and the box gets the number it is now
+  await line.locator('[data-use-part]').click();
+  await dialog(page).locator('#a-from').selectOption({ label: 'CAB-B — 24 ea' });
+  await expect(dialog(page).locator('#a-qty')).toHaveValue('10');
+  const other = await page.evaluate(async ({ key, part }) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const [{ item, loc }] = await window.fakeSql(`select (select id from pm_items where key = $1) item, (select id from inventory_locations where code = 'CAB-B') loc`, [key]);
+    const { data, error } = await supabase.rpc('inventory_consume', { p_op: crypto.randomUUID(), p: { item_id: part, location_id: loc, qty: 7, work_item_id: item } });
+    if (error) throw new Error(error.message);
+    return data.op;
+  }, made);
+  await dialog(page).locator('[data-submit]').click();
+  await expect(dialog(page).locator('.inv-dialog-error')).toContainText(`${made.key} needs 3 ea now`);
+  await expect(dialog(page).locator('#a-qty')).toHaveValue('3');
+  expect(await stock(page)).toEqual([['CAB-A', 6], ['CAB-B', 17]]);
+  await dialog(page).locator('[data-cancel]').click();
+  await page.evaluate(async (op) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    await supabase.rpc('inventory_reverse', { p_op: crypto.randomUUID(), p_target: op, p_reason: 'test' });
+  }, other);
 
   // from Inventory: the item that needs it is offered before anything is typed, and answers "What's it for?"
   await page.goto(`/inventory/#/inventory/items/${made.part}`);

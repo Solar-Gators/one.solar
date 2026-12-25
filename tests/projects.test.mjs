@@ -746,7 +746,7 @@ await test('a rule can create a follow-up item and move items along the workflow
 });
 
 await test('timed rules and reminders run once per item per date, however often they\'re asked to', async () => {
-  const soon = await create(member, bat.id, review.id, 'Due tomorrow', { owner_id: member, due_date: (await one('select (current_date + 1)::text d')).d }); // the database's own idea of tomorrow
+  const soon = await create(member, bat.id, review.id, 'Due tomorrow', { owner_id: member, due_date: (await one('select (os_today() + 1)::text d')).d });
   const late = await create(pmgr, bat.id, review.id, 'Late one', { owner_id: member, due_date: '2020-01-01' });
   const rule = await by(pmgr, 'pm_save_automation', bat.id, null, { name: 'Overdue → flag', trigger: 'overdue', conditions: { f: 'title', op: 'contains', v: 'Late one' }, actions: [{ type: 'add_label', label: 'late' }, { type: 'set_field', field: 'priority', value: 'urgent' }] });
   const weekly = await by(pmgr, 'pm_save_automation', bat.id, null, { name: 'Daily standup notes', trigger: 'schedule', trigger_config: { every: 'day' }, actions: [{ type: 'create_item', type_id: review.id, title: 'Standup notes', owner: 'lead' }] });
@@ -890,8 +890,8 @@ await test('061: team dates, parts reserved from Inventory, and orders not place
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [member]);
   const req = (await db.query(`insert into requests (request_number, created_by, requester, title, status)
     values ('SG27-901', $1, 'Mia Member', 'Cells', 'Approved') returning id`, [member])).rows[0].id;
-  const soon = (await one(`select (current_date + 3)::text d`)).d;
-  const later = (await one(`select (current_date + 30)::text d`)).d;
+  const soon = (await one(`select (os_today() + 3)::text d`)).d;
+  const later = (await one(`select (os_today() + 30)::text d`)).d;
   const job = await create(admin, t1.project_id, t1.type_id, 'Build the pack', { start_date: soon, owner_id: member });
   const far = await create(admin, t1.project_id, t1.type_id, 'Later job', { start_date: later });
   await by(admin, 'pm_add_ref', job.id, 'order', req, '');

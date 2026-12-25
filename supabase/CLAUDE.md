@@ -11,7 +11,7 @@ current version is). Don't piece it together from `migrations/`: that's the hist
 4. Register it: `REQUIRED_SCHEMA_VERSION` and `MIGRATIONS` in `orders/js/main.js`, `MIGRATIONS` in
    `tools/fake-supabase.js`, `SCHEMA_VERSION` in `shared/version.js`.
 5. `npm run schema`. Added or changed a function the site calls? Also `node tests/rpc.test.mjs --update`, and read that diff.
-6. Add `tests/<feature>.test.mjs`, then run `node tests/run-all.mjs migration rpc schemaDocs tableProtection <feature>`.
+6. Add `tests/<feature>.test.mjs`, then run `node tests/run-all.mjs migration rpc schemaDocs tableProtection teamDate <feature>`.
 
 It runs on the live database the moment the pull request merges, before the new pages are live. So the pages people have
 open now must keep working: add first, remove in a later migration.
@@ -28,6 +28,8 @@ open now must keep working: add first, remove in a later migration.
   `revoke … from public, anon, authenticated`.
 - **Copy the current version before replacing one.** Starting from an older copy silently undoes later fixes. The
   reference gives its file and line.
+- **Today is `os_today()`**, and the day something happened is `os_day(created_at)`: never `current_date` or `::date` on a
+  moment (in the evening the database is already on tomorrow). `tests/teamDate.test.mjs` checks it.
 - **A new argument means a new function name.** Supabase finds functions by name and argument names; two versions of one
   name make every call fail (PGRST203).
 - Error codes the pages understand: `OS409` someone else changed it first, `OS410` already imported, `OS412` already
