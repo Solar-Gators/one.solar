@@ -7,7 +7,7 @@
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { relDay } from '../../projects/core.js';
-import { todayISO } from '../../projects/schedule.js';
+import { toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn } from './kit.js';
 import { askText, moreMenu, softReads } from '../../ui.js';
 import { bindInline } from './inline.js';
@@ -39,7 +39,7 @@ export async function renderMyWork(el, { config, rerender }) {
   const itemById = new Map(approvalItems.map((i) => [i.id, i]));
 
   const today = todayISO();
-  const soon = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const soon = toISO(toDay(today) + 7);
   const recent = new Date(Date.now() - 14 * 864e5).toISOString();
   const open = mine.filter((i) => i.category !== 'done');
   const done = mine.filter((i) => i.category === 'done' && (i.completed_at || '') >= recent).sort((a, c) => (a.completed_at < c.completed_at ? 1 : -1));

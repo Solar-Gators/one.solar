@@ -10,6 +10,7 @@
  * A blank field is null; anything worked out from a null is null (so a half-filled item shows nothing, not 0).
  * Calculated values are shown on the item and in lists; they aren't stored, so they can't be filtered on.
  */
+import { todayISO } from './schedule.js';
 
 const FUNCTIONS = {
   min: (...a) => (a.some((x) => x === null) ? null : Math.min(...a)),
@@ -21,7 +22,7 @@ const FUNCTIONS = {
   if: (c, a, b = null) => (c ? a : b),
   coalesce: (...a) => a.find((x) => x !== null && x !== '') ?? null,
   len: (x) => (x === null ? null : String(x).length),
-  today: () => new Date().toISOString().slice(0, 10),
+  today: todayISO,
   days_between: (a, b) => {
     const [x, y] = [Date.parse(`${String(a).slice(0, 10)}T00:00:00Z`), Date.parse(`${String(b).slice(0, 10)}T00:00:00Z`)];
     return a === null || b === null || Number.isNaN(x) || Number.isNaN(y) ? null : Math.round((y - x) / 86400000);

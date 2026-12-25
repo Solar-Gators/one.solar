@@ -1416,7 +1416,7 @@ await test('Sponsors (027): ask past sponsors again, claim and log contact, trac
   await as(ce, () => rpc('log_sponsor_contact', [ask.id, null, 'Emailed Cindy about honeycomb']));
   const after = (await db.query(`select owner_id, contacted_on::text d from sponsor_cards where id = $1`, [ask.id])).rows[0];
   assert.equal(after.owner_id, ce);
-  assert.equal(after.d, (await db.query(`select current_date::text d`)).rows[0].d); // the database's today, not UTC's
+  assert.equal(after.d, (await db.query(`select os_today()::text d`)).rows[0].d);
   const kinds = (await db.query(`select kind, body from sponsor_activity where card_id = $1 order by id`, [ask.id])).rows;
   assert.deepEqual(kinds.slice(1).map((k) => k.kind), ['claimed', 'contacted']);
   assert.equal(kinds[2].body, 'Contacted them: Emailed Cindy about honeycomb');
