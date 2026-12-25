@@ -105,6 +105,21 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   await page.click('#ns-save');
   await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
 
+  // 111: a line nobody would expect, saved before the site kept who picked it, still shows on steps 3 and 5
+  await q(`update season_plans set choices = jsonb_set(choices, '{leads}', (choices -> 'leads') || jsonb_build_array(jsonb_build_object('role', 'admin', 'sub', '', 'from', '', 'to', $1::text)))`, [theo]);
+  await open(page, '/admin/#/admin/new-season/5', '#start-season');
+  await expect(page.locator('#ns-step')).toContainText('1 leave, 2 get a new role');
+  await expect(page.locator('.ns-more .ns-row:has(strong:text-is("Admin"))')).toContainText("Won't happen yet: it isn't known who picked this");
+  await expect(page.locator('.ns-more .ns-row:has-text("Treasurer")')).toContainText('Picked by Ada Admin');
+  await page.click('.ns-steps a[href$="/3"]');
+  const odd = page.locator('.ns-row:has-text("Not known who picked this")');
+  await expect(odd).toContainText('Theo Tran');
+  await odd.locator('[data-lead]').click();
+  await page.fill('.pm-pick-q', 'Nobody');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#ns-step')).toContainText('Taken out when you save');
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
   await page.click('.ns-steps a[href$="/5"]');
   await expect(page.locator('#ns-step')).toContainText('1 leave, 1 gets a new role');
   const asked = answer(page);
@@ -190,5 +205,38 @@ test('My account: hand over a role now; saying no changes nothing, yes moves it 
   await expect(page.locator('#roles-card')).toContainText('Admin');   // the other role stays
   expect(await who()).toBe(1);
   expect((await q(`select title, body from os_notices where user_id = $1 and kind = 'role'`, [kira]))[0]).toMatchObject({ title: "You're now Treasurer" });
+  expect(problems).toEqual([]);
+});
+
+test('111: Divisions & people says who leads what; it is checked once, chosen for someone in several, and shown on People', async ({ page }) => {
+  const { problems, q } = await start(page);
+  const [nia, omar] = ['00000000-0000-0000-0000-0000000005f1', '00000000-0000-0000-0000-0000000005f2'];
+  await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'nia-l@ufl.edu', 'x', '{"full_name":"Nia Lead"}'), ($2, 'omar-l@ufl.edu', 'x', '{"full_name":"Omar Two"}')`, [nia, omar]);
+  await q(`delete from profile_roles where user_id in ($1, $2)`, [nia, omar]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'member'), ($2, 'member'), ($2, eval_seed_key('subsystem_lead'))`, [nia, omar]);
+  const [{ id: d }] = await q(`insert into org_divisions (name) values ('Lead Division') returning id`);
+  await q(`insert into org_subsystems (division_id, name) values ($1, 'Wings'), ($1, 'Doors')`, [d]);
+  await q(`insert into person_org (user_id, division_id, subsystem_id, main, leads) select p, s.division_id, s.id, s.name = 'Doors', p = $2 from org_subsystems s, unnest(array[$1, $2]::uuid[]) p where s.division_id = $3`, [nia, omar, d]);
+
+  await open(page, '/admin/#/admin/users', '.people-table');
+  await page.click(`[data-edit-roles="${nia}"]`);
+  await page.fill('.pm-pick-q', 'Subsystem Lead');
+  await page.locator('.pm-pick-opt', { hasText: 'Subsystem Lead' }).click();
+  await page.click('[data-pick-save]');
+  await expect(page.locator('body')).toContainText('Leads no subsystem yet: choose it in Divisions & people.');
+
+  await open(page, '/admin/#/admin/people', '[data-org-rows] tr');
+  const check = page.locator('[data-org-check]');
+  await expect(check).toContainText('Omar Two leads Doors, Wings');
+  await expect(check).toContainText('Nia Lead is Subsystem Lead, but of no subsystem yet');
+  await page.click(`[data-org-right="${omar}"]`);
+  await expect(check).not.toContainText('Omar Two');
+  await page.getByRole('button', { name: 'Lead of Lead Division · Wings' }).and(page.locator(`[data-org-editor="${nia}"] button`)).click();
+  await expect(page.locator(`[data-org-editor="${nia}"] [aria-pressed="true"]`)).toHaveCount(1);
+  await expect(check).toBeEmpty();
+  expect(await q(`select s.name, o.leads_by_name by from person_org o join org_subsystems s on s.id = o.subsystem_id where o.leads and o.user_id = $1`, [nia])).toEqual([{ name: 'Wings', by: 'Ada Admin' }]);
+  await open(page, `/people/#/people/${nia}`, '.os-phead');
+  await expect(page.locator('.os-phead')).toContainText('Lead Division · Wings (lead)');
+  await expect(page.locator('.os-phead')).not.toContainText('Doors (lead)');
   expect(problems).toEqual([]);
 });

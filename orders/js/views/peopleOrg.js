@@ -20,7 +20,7 @@ export async function loadOrg() {
   const [divs, subs, rows] = await Promise.all([
     supabase.from('org_divisions').select('id, name, sort, archived_at').order('sort').order('name').then(ok),
     supabase.from('org_subsystems').select('id, division_id, name, sort, archived_at').order('sort').order('name').then(ok),
-    supabase.from('person_org').select('user_id, division_id, subsystem_id, main').then(ok),
+    supabase.from('person_org').select('*').then(ok),
   ]);
   const org = { divs, subs, byUser: new Map(), divById: new Map(divs.map((d) => [d.id, d])), subById: new Map(subs.map((s) => [s.id, s])) };
   for (const r of rows) org.byUser.set(r.user_id, [...(org.byUser.get(r.user_id) || []), r]);
@@ -44,6 +44,9 @@ export function placeLabel(org, r) {
   return r.subsystem_id ? `${d} · ${org.subById.get(r.subsystem_id)?.name || 'a removed subsystem'}` : `${d} (whole division)`;
 }
 
+/** The key of the Subsystem Lead role (eval_seed_key in the database). */
+export const leadRole = () => (auth.roles.find((r) => r.key === 'subsystem_lead') || auth.roles.find((r) => (r.label || '').trim().toLowerCase() === 'subsystem lead'))?.key;
+
 /** One line for lists: "Electrical · BMS, Mechanical · Suspension", main first. */
 export const orgText = (org, uid) => (org?.byUser.get(uid) || []).map((r) => placeLabel(org, r)).join(', ');
 
@@ -61,7 +64,10 @@ export function orgEditorHTML(org, uid, { compact = false } = {}) {
   const mine = org.byUser.get(uid) || [];
   const chips = mine.map((r, i) => {
     const can = mayEdit(scope, r.division_id);
+    const name = esc(placeLabel(org, r));
+    const sets = can && r.subsystem_id && 'leads' in r && org.leadRole?.has(uid) && (uid !== auth.user?.id || auth.hasRole('admin'));   // 111: never for yourself
     return `<span class="org-chip${r.main ? ' is-main' : ''}" title="${r.main ? 'Main subsystem' : ''}">${r.main ? '<span aria-hidden="true">★</span> ' : ''}${esc(placeLabel(org, r))}
+      ${sets ? `<button type="button" class="org-x org-lead" data-org-lead="${i}" aria-pressed="${!!r.leads}" title="${r.leads ? 'Leads it. Press to stop' : 'Is in it, but doesn\'t lead it. Press to make them its lead'}" aria-label="Lead of ${name}">Lead</button>` : r.leads ? '<span class="org-lead" aria-label="Leads it">Lead</span>' : ''}
       ${can && !r.main && mine.length > 1 ? `<button type="button" class="org-x" data-org-main="${i}" title="Make this their main one" aria-label="Make ${esc(placeLabel(org, r))} the main one">☆</button>` : ''}
       ${can ? `<button type="button" class="org-x" data-org-remove="${i}" title="Remove" aria-label="Remove ${esc(placeLabel(org, r))}">×</button>` : ''}</span>`;
   }).join('');
@@ -77,6 +83,13 @@ export function orgEditorHTML(org, uid, { compact = false } = {}) {
   return `<div class="org-editor" data-org-editor="${esc(uid)}">${chips}${empty}${add}<span class="org-err" data-org-err></span></div>`;
 }
 
+/** Save someone's places, and read back what they are now. */
+async function saveOrg(org, uid, list) {
+  ok(await supabase.rpc('set_person_org', { p_user: uid, p_items: list.map((r) => (r.subsystem_id ? { subsystem_id: r.subsystem_id, main: !!r.main, ...(r.says ? { leads: !!r.leads } : {}) } : { division_id: r.division_id, main: !!r.main })) }));
+  const fresh = ok(await supabase.from('person_org').select('*').eq('user_id', uid));
+  if (fresh.length) org.byUser.set(uid, sortPlaces(org, fresh)); else org.byUser.delete(uid);
+}
+
 /** Wire every editor in `root`. `onChange(uid)` runs after a save (e.g. to update a count). */
 export function bindOrgEditors(root, org, onChange = () => {}) {
   const save = async (box, list) => {
@@ -84,9 +97,7 @@ export function bindOrgEditors(root, org, onChange = () => {}) {
     const err = box.querySelector('[data-org-err]');
     box.querySelectorAll('button, select').forEach((b) => (b.disabled = true));
     try {
-      ok(await supabase.rpc('set_person_org', { p_user: uid, p_items: list.map((r) => (r.subsystem_id ? { subsystem_id: r.subsystem_id, main: !!r.main } : { division_id: r.division_id, main: !!r.main })) }));
-      const fresh = ok(await supabase.from('person_org').select('user_id, division_id, subsystem_id, main').eq('user_id', uid));
-      if (fresh.length) org.byUser.set(uid, sortPlaces(org, fresh)); else org.byUser.delete(uid);
+      await saveOrg(org, uid, list);
       box.outerHTML = orgEditorHTML(org, uid, { compact: box.closest('[data-org-compact]') != null });
       onChange(uid);
     } catch (e) {
@@ -95,11 +106,12 @@ export function bindOrgEditors(root, org, onChange = () => {}) {
     }
   };
   root.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-org-remove], [data-org-main]');
+    const btn = e.target.closest('[data-org-remove], [data-org-main], [data-org-lead]');
     const box = btn?.closest('[data-org-editor]');
     if (!box) return;
     const list = (org.byUser.get(box.dataset.orgEditor) || []).map((r) => ({ ...r }));
-    if (btn.dataset.orgRemove != null) list.splice(Number(btn.dataset.orgRemove), 1);
+    if (btn.dataset.orgLead != null) list.forEach((r, i) => { r.says = true; if (i === Number(btn.dataset.orgLead)) r.leads = !r.leads; });   // says: who leads what is being set, not only kept
+    else if (btn.dataset.orgRemove != null) list.splice(Number(btn.dataset.orgRemove), 1);
     else list.forEach((r, i) => (r.main = i === Number(btn.dataset.orgMain)));
     save(box, list);
   });
@@ -143,11 +155,13 @@ export async function renderPeopleOrg(el, { config }, { adminHeader, listProfile
   }
   const [people, org] = await Promise.all([listProfiles(), loadOrg()]);
   const team = people.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
+  org.leadRole = new Set(team.filter((p) => p.roles.includes(leadRole())).map((p) => p.id));
   const scope = auth.can('users.manage') ? null : editableFor(org, '');
   const view = { division: '', q: '' };
   el.innerHTML = `${adminHeader('people', intro)}
     ${scope && !scope.size ? '<p class="alert alert-info">Put yourself in your division first (My account): then you can move people within it.</p>' : ''}
     ${!org.divs.some((d) => !d.archived_at) ? '<p class="alert alert-warning">There are no divisions yet. Add them in Admin → CE divisions & subsystems.</p>' : ''}
+    <div data-org-check></div>
     <div class="toolbar org-toolbar">
       <label>Division <select data-org-filter><option value="">Everyone</option><option value="none">Not in any yet</option>${org.divs.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></label>
       <label>Search <input type="search" data-org-q placeholder="Name or email"></label>
@@ -158,7 +172,32 @@ export async function renderPeopleOrg(el, { config }, { adminHeader, listProfile
       <thead><tr><th>Name</th><th>Positions</th><th>Divisions & subsystems</th></tr></thead>
       <tbody data-org-rows></tbody></table></div>`;
   const roleLabel = (k) => auth.roles.find((r) => r.key === k)?.label || k;
+  /** 111: leads to look at: several subsystems nobody confirmed (before 111 a lead led every one they were in), or none at all. */
+  const drawCheck = () => {
+    const box = el.querySelector('[data-org-check]');
+    if (Number(config?.schemaVersion) < 111 || scope) return void (box.innerHTML = '');
+    const led = (p) => (org.byUser.get(p.id) || []).filter((r) => r.leads);
+    const several = team.filter((p) => led(p).length > 1 && led(p).some((r) => !r.leads_by_name) && (p.id !== auth.user?.id || auth.hasRole('admin')));
+    const none = team.filter((p) => org.leadRole.has(p.id) && !led(p).length);
+    box.innerHTML = `${several.length ? `<div class="alert alert-warning"><strong>Check who leads what.</strong> A lead manages that subsystem's Space and reads its self-evaluations. Until now that was every subsystem they were in.
+      <ul>${several.map((p) => `<li>${esc(p.full_name || p.email)} leads ${esc(led(p).map((r) => org.subById.get(r.subsystem_id)?.name || 'a removed subsystem').join(', '))} <button type="button" class="btn btn-sm" data-org-right="${esc(p.id)}">That's right</button></li>`).join('')}</ul>
+      Not right? Press <em>Lead</em> next to a subsystem below to change it.</div>` : ''}
+      ${none.length ? `<div class="alert alert-info">${esc(none.map((p) => p.full_name || p.email).join(', '))} ${none.length === 1 ? 'is' : 'are'} Subsystem Lead, but of no subsystem yet. Press <em>Lead</em> next to the subsystem below, or add it first.</div>` : ''}`;
+  };
+  el.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-org-right]');
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      await saveOrg(org, btn.dataset.orgRight, org.byUser.get(btn.dataset.orgRight).map((r) => ({ ...r, says: true })));
+      drawCheck();
+    } catch (err) {
+      btn.disabled = false;
+      btn.insertAdjacentHTML('afterend', `<span class="org-err">${errorBox(err)}</span>`);
+    }
+  });
   const draw = () => {
+    drawCheck();
     const q = view.q.toLowerCase();
     const shown = team.filter((p) => {
       const mine = org.byUser.get(p.id) || [];
@@ -191,6 +230,7 @@ export async function renderPeopleOrg(el, { config }, { adminHeader, listProfile
     }
   });
   bindOrgEditors(el, org, () => {
+    drawCheck();
     const none = team.filter((p) => !(org.byUser.get(p.id) || []).length).length;
     el.querySelector('[data-org-count]').textContent = el.querySelector('[data-org-count]').textContent.replace(/\d+ not in any/, `${none} not in any`);
   });
