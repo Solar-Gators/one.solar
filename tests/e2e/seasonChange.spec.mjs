@@ -192,6 +192,54 @@ test('115: after the start too, nobody is taken off the team without being named
   expect(problems).toEqual([]);
 });
 
+test('128: another pick made meanwhile stays, a clash is refused, a hand-over is put back, and who is leaving too is named', async ({ page }) => {
+  const { problems, q, next } = await start(page);
+  const [theo, mia, noah] = ['1', '2', '3'].map((x) => `00000000-0000-0000-0000-0000000006a${x}`);
+  for (const [id, name] of [[theo, 'Theo Tran'], [mia, 'Mia Moss'], [noah, 'Noah North']]) {
+    await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, $2, 'x', $3)`, [id, `${name.split(' ')[0]}-g@ufl.edu`, JSON.stringify({ full_name: name })]);
+    await q(`insert into profile_roles (user_id, role) values ($1, 'member') on conflict do nothing`, [id]);
+  }
+  await q(`insert into profile_roles (user_id, role) values ($1, 'treasurer')`, [theo]);
+  await q('insert into season_handovers (season, role, from_user, to_user) values ($1, $2, $3, $4)', [next, 'treasurer', theo, mia]);
+  const line = (label) => page.locator('.ns-row', { hasText: label });
+  const pick = async (label, name) => {
+    await line(label).locator('[data-lead]').click();
+    await page.fill('.pm-pick-q', name);
+    await page.keyboard.press('Enter');
+    await expect(line(label)).toContainText(name);
+  };
+  const leads = async () => (await q('select season_leads($1) l', [next]))[0].l.map((l) => [l.role, l.to]).sort();
+  const fresh = async (n) => { await page.goto('about:blank'); await open(page, `/admin/#/admin/new-season/${n}`, '.ns-body h3'); };
+
+  await fresh(3);
+  await pick('Treasurer', 'Theo Tran');   // back to whoever has it
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
+  await fresh(3);
+  await expect(line('Treasurer').locator('[data-lead]')).toHaveText('Theo Tran');
+  expect(await leads()).toEqual([['treasurer', theo]]);
+
+  await pick('Chief Engineer', 'Mia Moss');
+  await q(`update season_plans set choices = jsonb_set(choices, '{leads}', $1::jsonb)`, [JSON.stringify([{ role: 'treasurer', sub: '', from: theo, to: noah, by: theo }])]);   // someone else, meanwhile
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
+  expect(await leads()).toEqual([['ce', mia], ['treasurer', noah]]);
+
+  await fresh(3);
+  await pick('Chief Engineer', 'Noah North');
+  await q(`update season_plans set choices = jsonb_set(choices, '{leads}', $1::jsonb)`, [JSON.stringify([{ role: 'ce', sub: '', from: '', to: theo, by: theo }])]);
+  await page.click('#ns-save');
+  await expect(page.locator('#ns-errors')).toContainText("Someone else changed who gets Chief Engineer while this page was open: now it's Theo Tran. Nothing was saved.");
+  expect(await leads()).toContainEqual(['ce', theo]);
+
+  await q(`insert into season_answers (season, user_id, answer, by_name, by_user) values ($1, $2, 'leaving', 'x', $2)`, [next, theo]);
+  await fresh(3);
+  await expect(line('Chief Engineer')).toContainText('Theo Tran is leaving too. Pick someone else.');
+  await fresh(5);
+  await expect(page.locator('.alert-warning')).toContainText('Theo Tran is leaving too, so nobody will be Chief Engineer');
+  expect(problems).toEqual([]);
+});
+
 test('the only Treasurer: a warning before Graduated, Deactivate and taking the role away; then their work is handed over', async ({ page }) => {
   const { problems, q } = await start(page);
   const theo = '00000000-0000-0000-0000-0000000005ea';

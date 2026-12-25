@@ -269,9 +269,12 @@ export const api = {
   async seasonPlan() {
     return unwrap(await supabase.rpc('season_plan', {}));
   },
-  /** Keep one step's choices; done ticks it (true), unticks it (false) or leaves it (null). */
-  async saveSeasonStep(season, step, choices, done = null) {
-    unwrap(await supabase.rpc('save_season_step', { p_season: season, p_step: step, p_choices: choices, p_done: done }));
+  /**
+   * Keep one step's choices; done ticks it (true), unticks it (false) or leaves it (null). seen: what the page had read for
+   * it, so only what changed here is saved (128). Refused (OS409) if someone else changed the same line.
+   */
+  async saveSeasonStep(season, step, choices, done = null, seen = null) {
+    unwrap(await supabase.rpc('save_season_step_seen', { p_season: season, p_step: step, p_choices: choices, p_done: done, p_seen: seen }));
   },
   /** Start the season and carry the plan out: { prefix, failed: [what someone else has to finish] }. */
   async startPlannedSeason(season) {

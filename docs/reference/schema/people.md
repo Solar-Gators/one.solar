@@ -158,7 +158,7 @@ Read: `( SELECT is_member() AS is_member)`
 - `role_permission_list(role text)` → text[] · 042:20
 - `roles_of(user uuid)` → text[] · 042:85
 - `season_apply_people(change bigint, season text)` → text[] · 116:247
-- `season_apply_people_109(change bigint, season text)` → text[] · 115:602
+- `season_apply_people_109(change bigint, season text)` → text[] · 125:201
 - `season_apply_people_115(change bigint, season text)` → text[] · 115:734
 - `season_undo_roles_problem()` → text · 115:786 · needs `users.manage`
 - `set_person_org_115(user uuid, items jsonb)` → void · 115:130 · needs `people.subsystems` · 056's, with the check on leads
@@ -181,7 +181,7 @@ Read: `( SELECT is_member() AS is_member)`
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110
 - `org_subsystem_renamed` · 099:573
-- `person_lead_settle` · 115:46
+- `person_lead_settle` · 125:20
 - `record_settings_version` · 008:228
 - `require_member_write` · 044:80 · Writes by someone not on the team: say which of the two they are.
 - `skip_former_member_notifications` · 044:96 · No more emails or Teams messages to former members (whatever queues them).
