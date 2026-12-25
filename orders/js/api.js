@@ -165,7 +165,7 @@ export const api = {
   },
 
   /**
-   * 111: what's already on the shelf or in another open request, for each item, and the vendor's usual delivery time (js/requestHints.js).
+   * 112: what's already on the shelf or in another open request, for each item, and the vendor's usual delivery time (js/requestHints.js).
    * items: [{ name, part, link, vendor }]. Throws when it can't be asked; the callers then just say nothing.
    */
   async requestHints(items, vendor, requestId) {

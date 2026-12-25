@@ -1,7 +1,7 @@
-select public.migration_begin(111);
+select public.migration_begin(112);
 
 -- =============================================================================
--- 111: "We already have this", and how long a vendor takes, while filling in a request
+-- 112: "We already have this", and how long a vendor takes, while filling in a request
 -- =============================================================================
 --
 --   1. request_part_key / request_name_key / request_link_key: how a part number, a name and a link are compared.
@@ -199,4 +199,4 @@ revoke execute on function public.request_link_key(text) from public, anon, auth
 revoke execute on function public.request_hints(jsonb, text, uuid) from public, anon;
 grant execute on function public.request_hints(jsonb, text, uuid) to authenticated;
 
-select public.migration_done(111, '111_request_hints.sql');
+select public.migration_done(112, '112_request_hints.sql');

@@ -385,7 +385,7 @@ export async function renderRequestForm(el, ctx) {
     neededBy.addEventListener('input', check);
   }
 
-  // ---- 111: "12 on the shelf in Cabinet A", "SG27-041 has this too" and how long the vendor takes ----
+  // ---- 112: "12 on the shelf in Cabinet A", "SG27-041 has this too" and how long the vendor takes ----
   // Asked for every item at once, just after a box is left. Only ever extra: if it can't be asked, nothing is said.
   const HINT_FIELDS = ['item_name', 'part_number', 'product_link', 'vendor'];
   const vendorInput = form.querySelector('#f-vendor');

@@ -1,6 +1,6 @@
 /**
  * "We already have this": the quiet line under an item on the request form, and under the same item for whoever approves
- * or orders it. Also how long a vendor usually takes. The database decides what matches (request_hints, migration 111):
+ * or orders it. Also how long a vendor usually takes. The database decides what matches (request_hints, migration 112):
  * exactly the same part number, link or name, never a guess. Here it's only asked and put into words.
  */
 import { api } from './api.js';
@@ -12,9 +12,9 @@ import { appUrl } from '../../shared/onesolar.js';
 export const hintItem = (i, vendor) => ({ name: i.item_name || '', part: i.part_number || '', link: i.product_link || '', vendor: vendor || '' });
 export const hintKey = (h) => JSON.stringify([h.name, h.part, h.link, h.vendor]);
 
-/** { lines, vendor }, or null when it can't be asked (a database from before 111, no connection): then nothing is said. */
+/** { lines, vendor }, or null when it can't be asked (a database from before 112, no connection): then nothing is said. */
 export async function askHints(config, items, vendor, requestId) {
-  if (Number(config.schemaVersion) < 111) return null;
+  if (Number(config.schemaVersion) < 112) return null;
   if (!vendor && !items.some((i) => i.name || i.part || i.link)) return { lines: [], vendor: null };
   try {
     return await api.requestHints(items, vendor, requestId);

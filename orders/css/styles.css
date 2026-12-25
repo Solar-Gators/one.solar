@@ -1265,7 +1265,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .item-summary-name { font-weight: 600; color: var(--navy); overflow-wrap: anywhere; }
 .items-table tbody tr.item-open { border-color: var(--orange) !important; }
 .items-table td.w-remove .item-done { margin-top: 6px; }
-/* 111: "12 on the shelf in Cabinet A", under an item */
+/* 112: "12 on the shelf in Cabinet A", under an item */
 .item-hint { color: var(--muted); font-size: 12.5px; font-weight: 400; overflow-wrap: anywhere; }
 .items-table.is-stacked td.item-hint { grid-column: 1 / -1; }
 .items-table.is-stacked td.item-hint:empty { position: absolute; } /* takes no room, but is still announced when it fills */

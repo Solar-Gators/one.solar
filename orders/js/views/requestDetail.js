@@ -831,7 +831,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // Related (approved record layout): Workbench items it's for, Inventory parts it restocks, earlier orders of the same parts
   requestRelated(r).catch(() => []).then((rows) => relatedPanel(el.querySelector('#projects-panel'), { kind: 'order', refId: r.id, rows }));
 
-  // 111: whoever approves or orders it sees the same line under an item as the requester did ("12 on the shelf in Cabinet A")
+  // 112: whoever approves or orders it sees the same line under an item as the requester did ("12 on the shelf in Cabinet A")
   if (isLead() && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)) {
     askHints(config, r.items.map((i) => hintItem(i, i.vendor)), '', r.id).then((got) => {
       for (const l of got?.lines || []) {

@@ -1,5 +1,5 @@
 /**
- * "We already have this" while filling in a request (migration 111, js/requestHints.js): what counts as the same item,
+ * "We already have this" while filling in a request (migration 112, js/requestHints.js): what counts as the same item,
  * what is never said (drafts, the shelf to people without Inventory, things already here), and the vendor's usual time.
  *
  *   node tests/requestHints.test.mjs
@@ -199,9 +199,9 @@ await test('the words: shelf, requests and vendor', async () => {
   assert.equal(words.vendorHint({ days: 6, orders: 9 }, '').text, 'Usually here about 6 days after ordering (last 9 orders).');
   assert.deepEqual(['2027-02-07', '2027-02-06', '2027-01-20'].map((d) => words.vendorHint({ days: 6, orders: 9 }, d).late), [false, true, false], 'the day itself is fine; a past date has its own note');
 });
-await test('a database from before 111, or one that doesn\'t answer: nothing is said', async () => {
+await test('a database from before 112, or one that doesn\'t answer: nothing is said', async () => {
   assert.equal(await words.askHints({ schemaVersion: 110 }, [{ name: 'x' }], '', null), null);
-  assert.equal(await words.askHints({ schemaVersion: 111 }, [{ name: 'x' }], '', null), null);
+  assert.equal(await words.askHints({ schemaVersion: 112 }, [{ name: 'x' }], '', null), null);
 });
 
 console.log(`\n${passed} passed`);
