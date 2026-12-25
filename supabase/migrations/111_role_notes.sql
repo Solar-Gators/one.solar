@@ -41,7 +41,18 @@ alter table public.os_notices add column if not exists role text, add column if 
 
 -- ---- Helpers --------------------------------------------------------------------------------------------------
 
-/** Who has which role now; a subsystem lead once for each subsystem (the same rule as my_positions, 108). */
+/** The roles the signed-in person has. my_positions() (108) decides, so what they may hand over and whose notes they read never differ. */
+create or replace function public.role_note_positions()
+returns table (role text, sub uuid)
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select x ->> 'role', nullif(x ->> 'sub', '')::uuid from jsonb_array_elements(coalesce(my_positions() -> 'positions', '[]')) x;
+$$;
+
+/**
+ * Who has which role now, for everyone: only for names and messages, and to see who lost a role. Never decides who may read or write.
+ * The same rule as my_positions(): change them together.
+ */
 create or replace function public.role_holders()
 returns table (user_id uuid, role text, sub uuid)
 language sql stable security definer set search_path = public, pg_temp
@@ -51,7 +62,8 @@ as $$
   union all
   select p.user_id, p.role, o.subsystem_id from profile_roles p join person_org o on o.user_id = p.user_id
     join org_subsystems s on s.id = o.subsystem_id and s.archived_at is null
-  where p.role = eval_seed_key('subsystem_lead');
+  where p.role = eval_seed_key('subsystem_lead')
+    and coalesce((to_jsonb(o) ->> 'leads')::boolean, true);   -- person_org.leads (role safety): only the ones they lead, once that column is there
 $$;
 
 /** May the signed-in person read every role's notes? */
@@ -108,7 +120,7 @@ returns int
 language sql stable security definer set search_path = public, pg_temp
 as $$
   select count(*)::int from role_notes n where n.role = p_role and n.sub is not distinct from p_sub and n.written_at is not null and n.author_id is distinct from auth.uid()
-    and exists (select 1 from role_holders() h where h.user_id = auth.uid() and h.role = p_role and h.sub is not distinct from p_sub);
+    and exists (select 1 from role_note_positions() h where h.role = p_role and h.sub is not distinct from p_sub);
 $$;
 
 /**
@@ -128,7 +140,7 @@ begin
         'until', case when not x.holds then (select n.handed_at + interval '30 days' from role_notes n where n.id = role_note_open(x.role, x.sub)) end,
         'others', role_notes_left(x.role, x.sub)) order by x.holds desc, role_note_label(x.role, x.sub)), '[]')
       from (select y.role, y.sub, bool_or(y.holds) as holds from (
-          select h.role, h.sub, true as holds from role_holders() h where h.user_id = me
+          select h.role, h.sub, true as holds from role_note_positions() h
           union all
           select n.role, n.sub, false from role_notes n where n.author_id = me and (n.written_at is not null or n.id = role_note_open(n.role, n.sub))) y
         group by y.role, y.sub) x),
@@ -145,7 +157,7 @@ language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 declare
   me      uuid := auth.uid();
-  v_holds boolean := exists (select 1 from role_holders() h where h.user_id = me and h.role = p_role and h.sub is not distinct from p_sub);
+  v_holds boolean := exists (select 1 from role_note_positions() h where h.role = p_role and h.sub is not distinct from p_sub);
   v_open  bigint := role_note_open(p_role, p_sub);
   v_all   boolean := v_holds or role_notes_reader();
   v_mine  role_notes;
@@ -177,7 +189,7 @@ language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
   me      uuid := auth.uid();
-  v_holds boolean := exists (select 1 from role_holders() h where h.user_id = me and h.role = p_role and h.sub is not distinct from p_sub);
+  v_holds boolean := exists (select 1 from role_note_positions() h where h.role = p_role and h.sub is not distinct from p_sub);
   v_id    bigint;
   v_was   timestamptz;
   v_words boolean := concat(p_note ->> 'unfinished', p_note ->> 'yearly', p_note ->> 'contacts', p_note ->> 'differently') ~ '\S';
@@ -230,36 +242,23 @@ begin
 end;
 $$;
 
-/** 110's, and 111: the same for everyone who gets or loses a role at the season start. */
+/** 110's, and 111: the messages know which role they're about, and whoever lost a role may finish their notes. */
+alter function public.season_apply_people(bigint, text) rename to season_apply_people_110;
 create or replace function public.season_apply_people(p_change bigint, p_season text)
 returns text[]
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
-  v_failed text[];
   v_leads  jsonb := season_leads(p_season);
-  v_roles  text[] := coalesce((select array_agg(user_id || '|' || role) from profile_roles), '{}');
   v_had    text[] := (select array_agg(user_id || '|' || role || '|' || coalesce(sub::text, '')) from role_holders());
   v_from   text := (select from_season from season_changes where id = p_change);
+  v_failed text[] := season_apply_people_110(p_change, p_season);
   r        record;
-  v_places text[] := coalesce((select array_agg(user_id || '|' || subsystem_id) from person_org where subsystem_id is not null), '{}');
 begin
-  v_failed := season_apply_people_109(p_change, p_season);
-  insert into os_notices (user_id, kind, ref_id, change_id, actor_name, title, body, role, sub)
-  select x.to_user, 'role', gen_random_uuid(), p_change, x.who, os_role_title(x.role, x.sub),
-         x.who || case when x.handed then ' handed this over to you for ' else ' gave you this for ' end || p_season || '. Open "Your first week" to see what to do.', x.role, x.sub
-  from (
-    select distinct on (l.to_user, l.role, l.sub) l.to_user, l.role, l.sub, h.id is not null as handed,
-           coalesce(case when h.id is not null then (select nullif(full_name, '') from profiles where id = l.from_user) else nullif(my_display_name(), '') end, 'Your team') as who
-    from (select nullif(e ->> 'to', '')::uuid as to_user, nullif(e ->> 'from', '')::uuid as from_user, e ->> 'role' as role, nullif(e ->> 'sub', '')::uuid as sub
-          from jsonb_array_elements(v_leads) e) l
-    left join season_handovers h on h.season = p_season and h.role = l.role and h.sub is not distinct from l.sub and h.from_user = l.from_user and h.to_user = l.to_user
-    where l.to_user is distinct from auth.uid()
-      and exists (select 1 from profile_roles p where p.user_id = l.to_user and p.role = l.role)
-      and (not l.to_user || '|' || l.role = any(v_roles)
-        or (l.sub is not null and not l.to_user || '|' || l.sub = any(v_places) and exists (select 1 from person_org o where o.user_id = l.to_user and o.subsystem_id = l.sub)))
-    order by l.to_user, l.role, l.sub, h.id nulls last) x;
-  -- 111: whoever had a role and doesn't now (handed over, replaced, graduated) may finish their notes: this season's if they began them, or last season's
+  update os_notices n set role = l.role, sub = l.sub
+  from (select e ->> 'role' as role, nullif(e ->> 'sub', '')::uuid as sub, e ->> 'to' as to_user from jsonb_array_elements(v_leads) e) l
+  where n.change_id = p_change and n.kind = 'role' and n.role is null and n.user_id::text = l.to_user and n.title = os_role_title(l.role, l.sub);
+  -- handed over, replaced or graduated: this season's note if they began one, otherwise last season's
   for r in select split_part(x, '|', 1)::uuid as who, split_part(x, '|', 2) as role, nullif(split_part(x, '|', 3), '')::uuid as sub from unnest(v_had) x
            except select user_id, role, sub from role_holders() loop
     perform role_note_handed(r.who, r.role, r.sub, case when exists (select 1 from role_notes n where n.season = p_season and n.role = r.role
@@ -386,8 +385,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.role_holders(), public.role_notes_reader(), public.role_note_label(text, uuid), public.role_note_handed(uuid, text, uuid, text), public.role_note_open(text, uuid),
-  public.role_notes_tell(uuid, text[]), public.season_apply_people(bigint, text), public.set_user_roles_044(uuid, text[]), public.set_person_org_098(uuid, jsonb) from public, anon, authenticated;
+revoke execute on function public.role_holders(), public.role_note_positions(), public.role_notes_reader(), public.role_note_label(text, uuid), public.role_note_handed(uuid, text, uuid, text), public.role_note_open(text, uuid),
+  public.role_notes_tell(uuid, text[]), public.season_apply_people(bigint, text), public.season_apply_people_110(bigint, text), public.set_user_roles_044(uuid, text[]), public.set_person_org_098(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.role_notes_left(text, uuid), public.my_role_notes(), public.role_notes_of(text, uuid), public.save_role_note(text, uuid, jsonb, timestamptz),
   public.hand_over_role_now(text, uuid, uuid), public.set_user_roles(uuid, text[]), public.set_person_org(uuid, jsonb), public.my_updates() from public, anon;
 grant execute on function public.role_notes_left(text, uuid), public.my_role_notes(), public.role_notes_of(text, uuid), public.save_role_note(text, uuid, jsonb, timestamptz),

@@ -246,6 +246,7 @@ test('notes for a role: written any time, kept until saved, and found by the nex
   await expect(page.locator('#role-note')).toBeHidden();   // reading comes first; writing is one click away
   await page.click('.ns-more summary');
   await expect(page.locator('#role-note')).toBeVisible();
+  await q(`delete from role_permissions where role = 'treasurer' and permission = 'users.manage'`);   // with it they'd read every role's
   await page.goto('about:blank');
   await open(page, '/account/#/account?notes=admin', '.alert, .error-box, [role="alert"]');   // not their role
   await expect(page.locator('main')).toContainText('Only whoever has this role now');

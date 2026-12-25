@@ -72,7 +72,7 @@ Read: only through functions
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_positions()` → jsonb · 108:247
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
-- `my_updates()` → jsonb · 111:300
+- `my_updates()` → jsonb · 111:299
 - `my_updates_read(ids text[])` → void · 105:164
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_delete_comment(id uuid)` → void · 082:88
