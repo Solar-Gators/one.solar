@@ -27,6 +27,7 @@ import { appUrl } from '../../../shared/onesolar.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
+import { askHints, hintItem, hintLine } from '../requestHints.js';
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
 let layout = null; // set on each render from the `layout` settings
@@ -829,6 +830,15 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   inventoryPanel(el.querySelector('#inventory-panel'), r, config);
   // Related (approved record layout): Workbench items it's for, Inventory parts it restocks, earlier orders of the same parts
   requestRelated(r).catch(() => []).then((rows) => relatedPanel(el.querySelector('#projects-panel'), { kind: 'order', refId: r.id, rows }));
+
+  // 111: whoever approves or orders it sees the same line under an item as the requester did ("12 on the shelf in Cabinet A")
+  if (isLead() && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)) {
+    askHints(config, r.items.map((i) => hintItem(i, i.vendor)), '', r.id).then((got) => {
+      for (const l of got?.lines || []) {
+        el.querySelector(`#items-body tr[data-item="${r.items[l.n].id}"] .cell-primary`)?.insertAdjacentHTML('beforeend', `<div class="item-hint">${hintLine(l)}</div>`);
+      }
+    });
+  }
 
   const errors = el.querySelector('#action-errors');
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").
