@@ -114,6 +114,14 @@ async function attachSteps(rows) {
   return rows;
 }
 
+/** 111: who can decide each request that waits for approval, as r.standing (see approvalState in workflow.js). */
+async function attachStanding(rows) {
+  if (!rows.some((r) => r.status === 'Submitted')) return rows;
+  const now = unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {};
+  for (const r of rows) if (now[r.id]) r.standing = now[r.id];
+  return rows;
+}
+
 function hydrate(row) {
   const items = [...(row.request_items || [])]
     .sort((a, b) => a.position - b.position)
@@ -210,7 +218,8 @@ export const api = {
       if (notSeason) return [];
       res = await run();
     }
-    return attachSteps(remember('request', unwrap(res)).map(hydrate));
+    const rows = remember('request', unwrap(res)).map(hydrate);
+    return status === 'Submitted' ? attachStanding(rows) : attachSteps(rows);
   },
 
   /** Seasons that have requests, newest first. */
@@ -285,6 +294,11 @@ export const api = {
     return count || 0;
   },
 
+  /** 111: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
+  async countToApprove() {
+    return Object.values(unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {}).filter((s) => s.mine).length;
+  },
+
   /** Look up by request number, e.g. "SG-001". */
   async getRequest(requestNumber) {
     let row = unwrap(await selectRequests((select) => supabase.from('requests').select(select).eq('request_number', requestNumber).maybeSingle()));
@@ -297,6 +311,7 @@ export const api = {
     const ev = await supabase.from('request_events').select('*').eq('request_id', r.id).order('id');
     r.events = ev.error ? [] : ev.data;
     await attachSteps([r]);
+    await attachStanding([r]);
     return r;
   },
 

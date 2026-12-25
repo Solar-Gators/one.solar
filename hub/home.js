@@ -177,7 +177,7 @@ function statsHTML() {
   return [
     today?.season ? cell('Season', String(today.season).replace('-', '–'), 'the current season', '') : '',
     cell('Next up', next ? whenDated(next.starts_at) : 'Nothing', next ? `${next.title}${next.kind === 'shift' ? ` · your shift${next.role ? `: ${next.role}` : ''}` : ''}` : 'in the next two weeks', next ? next.href : 'events/'),
-    c.open_requests != null ? cell('Open requests', c.open_requests, [c.to_approve ? `${c.to_approve} to approve` : '', c.to_order ? `${c.to_order} to order` : ''].filter(Boolean).join(' · ') || 'nothing to approve', 'orders/#/requests') : '',
+    c.open_requests != null ? cell('Open requests', c.open_requests, [c.to_approve ? `${c.to_approve} awaiting approval` : '', c.to_order ? `${c.to_order} to order` : ''].filter(Boolean).join(' · ') || 'nothing awaiting approval', 'orders/#/requests') : '',
     c.my_work != null ? cell('Your work', c.my_work, c.my_overdue ? `${c.my_overdue} overdue` : 'nothing overdue', 'projects/#/projects') : '',
   ].join('');
 }

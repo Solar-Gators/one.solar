@@ -1374,6 +1374,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "requests_waiting": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "restore_deleted_record": {
   "args": "p_id bigint",
   "returns": "jsonb",

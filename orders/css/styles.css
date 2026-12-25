@@ -471,6 +471,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .workflow-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .workflow-rules > li { border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 10px 12px; background: #fff; }
 .workflow-rules > li.is-off { opacity: 0.6; }
+.workflow-rules .alert { margin: 8px 0 0; }
 .workflow-rule-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .workflow-rule-head .rule-text { flex: 1 1 260px; display: grid; gap: 2px; }
 .workflow-rule-head .column-actions { display: flex; align-items: center; gap: 6px; }
