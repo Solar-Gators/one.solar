@@ -879,6 +879,11 @@
   "returns": "void",
   "anon": false
  },
+ "my_first_week": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_inbox": {
   "args": "",
   "returns": "jsonb",
@@ -890,6 +895,11 @@
   "anon": false
  },
  "my_notice_updates": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_notice_updates_113": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -1782,6 +1792,11 @@
  "start_planned_season": {
   "args": "p_season text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "subsystem_leads": {
+  "args": "p_sub uuid",
+  "returns": "uuid[]",
   "anon": false
  },
  "undo_new_season": {

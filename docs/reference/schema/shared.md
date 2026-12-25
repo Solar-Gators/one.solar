@@ -65,12 +65,14 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (32)
+## Functions the website calls (34)
 
 - `log_client_error(p jsonb)` → void · 046:53 · signed-out too
+- `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 113:336 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 117:214 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
-- `my_notice_updates()` → jsonb · 113:105
+- `my_notice_updates()` → jsonb · 118:116
+- `my_notice_updates_113()` → jsonb · 113:105
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.

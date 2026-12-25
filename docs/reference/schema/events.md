@@ -168,10 +168,11 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_withdraw_swap(swap uuid)` → void · 075:1728
 - `search_events_extra(q text, limit int)` → jsonb · 075:2002 · Search: events (not each shift), schedules and polls.
 
-## Helpers, only used inside the database (38)
+## Helpers, only used inside the database (39)
 
 - `ev_invite_people(invite jsonb)` → SETOF uuid · 076:30
 - `ev_run_scheduled(force bool)` → int · 075:1863
+- `ev_sync_or_later()` → void · 118:69
 - `events_link_describe(ids uuid[])` → SETOF os_link_row · 075:1967 · Workbench links: a shift is an event (its link says which schedule); a schedule can be linked too.
 - `events_link_search(q text, limit int)` → SETOF os_link_row · 069:201
 - `evx_answers(questions jsonb, answers jsonb)` → jsonb · 064:330

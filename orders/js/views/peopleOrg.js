@@ -147,7 +147,7 @@ export async function accountOrgSection(el, config) {
 }
 
 /** Admin → Divisions & people. */
-export async function renderPeopleOrg(el, { config }, { adminHeader, listProfiles }) {
+export async function renderPeopleOrg(el, { config, params }, { adminHeader, listProfiles }) {
   const intro = 'Who is in which CE division and subsystem. People set their own in My account; people managers change anyone, and whoever can “Change people\'s subsystems (own divisions)” (Chief Engineers by default) changes the divisions they\'re in.';
   if (Number(config?.schemaVersion) < 56) {
     el.innerHTML = `${adminHeader('people')}<p class="alert alert-warning">This needs the database update 056_people_subsystems.sql.</p>`;
@@ -157,13 +157,13 @@ export async function renderPeopleOrg(el, { config }, { adminHeader, listProfile
   const team = people.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
   org.leadRole = new Set(team.filter((p) => p.roles.includes(leadRole())).map((p) => p.id));
   const scope = auth.can('users.manage') ? null : editableFor(org, '');
-  const view = { division: '', q: '' };
+  const view = { division: params?.query?.get('show') === 'none' ? 'none' : '', q: '' };
   el.innerHTML = `${adminHeader('people', intro)}
     ${scope && !scope.size ? '<p class="alert alert-info">Put yourself in your division first (My account): then you can move people within it.</p>' : ''}
     ${!org.divs.some((d) => !d.archived_at) ? '<p class="alert alert-warning">There are no divisions yet. Add them in Admin → CE divisions & subsystems.</p>' : ''}
     <div data-org-check></div>
     <div class="toolbar org-toolbar">
-      <label>Division <select data-org-filter><option value="">Everyone</option><option value="none">Not in any yet</option>${org.divs.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></label>
+      <label>Division <select data-org-filter><option value="">Everyone</option><option value="none" ${view.division === 'none' ? 'selected' : ''}>Not in any yet</option>${org.divs.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></label>
       <label>Search <input type="search" data-org-q placeholder="Name or email"></label>
       <span class="muted small" data-org-count></span>
       ${auth.can('users.manage') && Number(config?.schemaVersion) >= 57 ? '<button type="button" class="btn btn-sm btn-ghost" data-org-fill title="Everyone with no division or subsystem yet gets the one their latest Solar Evals eval names. Nobody who has one is changed.">Fill in from Solar Evals</button>' : ''}
