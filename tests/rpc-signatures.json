@@ -1179,6 +1179,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_parts_used": {
+  "args": "p_item uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_post_space_update": {
   "args": "p_project uuid, p_health text, p_body text",
   "returns": "void",

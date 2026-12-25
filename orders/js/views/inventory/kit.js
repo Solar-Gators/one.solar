@@ -6,9 +6,11 @@
 import { auth } from '../../auth.js';
 import { esc, errorBox } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
+import { searchLinks, linkOption } from '../../related.js';
 import { newOpId, fmtQty, stockState, unitsFor, locationTree, useForLabel, lotLabel, lotProblem, firstExpiringFirst, HAZARDS } from '../../inventory/core.js';
 
 export const INV_PERMS = ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'];
+const WORK_PERMS = ['projects.view', 'projects.create', 'projects.manage'];
 export const can = {
   use: () => auth.can('inventory.use') || auth.can('inventory.manage'),
   receive: () => auth.can('inventory.receive') || auth.can('inventory.manage'),
@@ -201,8 +203,70 @@ const splitBucket = (v) => {
 };
 
 /**
+ * "For which work item?" (122), optional: type its key or title; items that still need this part come first, before
+ * anything is typed. onPick(item or null) runs with { id, key, title, still (left out when not known) }.
+ */
+const workField = `<div class="field" data-work>
+    <label for="a-work">For which work item? <span class="muted">(optional)</span></label>
+    <input id="a-work" type="search" placeholder="Workbench item, by key or title" autocomplete="off">
+    <div class="os-rel-results" data-work-list aria-label="Matching work items"></div>
+    <p data-work-picked hidden><strong></strong> <button type="button" class="link-btn" data-work-clear>Change</button></p>
+    <input type="hidden" name="work_item_id"></div>`;
+function bindWorkField(form, item, onPick) {
+  const box = form.querySelector('[data-work]');
+  if (!box) return;
+  const q = box.querySelector('#a-work');
+  const list = box.querySelector('[data-work-list]');
+  const picked = box.querySelector('[data-work-picked]');
+  let needing = [];
+  let shown = [];
+  let seq = 0;
+  let timer = null;
+  const draw = (rows, none = '') => {
+    shown = rows;
+    list.innerHTML = rows.map((r, i) => `<button type="button" class="os-rel-pick" data-work-pick="${i}">${esc(r.text)}</button>`).join('')
+      || (none ? `<p class="muted small">${esc(none)}</p>` : '');
+  };
+  const search = async () => {
+    const mine = ++seq;
+    const text = q.value.trim();
+    if (!text) return draw(needing);
+    const found = await searchLinks('item', text).catch((err) => err);
+    if (mine !== seq) return;
+    if (found instanceof Error) return draw([], found.message);
+    draw((found || []).map((r) => needing.find((n) => n.id === r.id) || { id: r.id, key: r.code, title: r.title, text: linkOption(r) }), 'No Workbench item matches.');
+  };
+  const pick = (r) => {
+    clearTimeout(timer);
+    seq += 1;   // a search still on its way doesn't reopen the list
+    form.elements.work_item_id.value = r?.id || '';
+    q.hidden = list.hidden = !!r;
+    picked.hidden = !r;
+    picked.querySelector('strong').textContent = r ? `${r.key} · ${r.title}` : '';
+    if (!r) (q.value = '', draw(needing), q.focus());
+    onPick(r);
+  };
+  q.addEventListener('input', () => (clearTimeout(timer), (timer = setTimeout(search, 200))));
+  q.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();   // Enter here picks an item; it doesn't take the stock out
+    if (shown.length === 1) pick(shown[0]);
+  });
+  list.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-work-pick]');
+    if (t) pick(shown[t.dataset.workPick]);
+  });
+  box.querySelector('[data-work-clear]').onclick = () => pick(null);
+  inv.reserved([item.id]).then((r) => {
+    needing = (r[item.id]?.items || []).filter((x) => x.item)
+      .map((x) => ({ id: x.item, key: x.key, title: x.title, still: Number(x.qty), text: `${x.key} · ${x.title} (needs ${qty(x.qty, item)}${Number(x.used) ? ' more' : ''})` }));
+    if (!q.value.trim() && !form.elements.work_item_id.value) draw(needing);
+  }).catch((err) => console.error(err));   // typing still finds them
+}
+
+/**
  * The quick actions. kind: use | return | receive | move | setaside | release | correct. ctx: { item, stock, lots,
- * locationId, lotId, prefs, returnsOp }. Resolves with the database's result (totals) or null.
+ * locationId, lotId, prefs, returnsOp, workItem: { id, key, title, still } when it's used from a Workbench item }. Resolves with the database's result (totals) or null.
  */
 export async function stockDialog(kind, b, ctx) {
   const { item, stock = [], lots = [] } = ctx;
@@ -241,19 +305,62 @@ export async function stockDialog(kind, b, ctx) {
   const fromOf = (f) => splitBucket(f.from?.value);
   const amount = (f) => ({ qty: f.qty.value, unit: f.unit.value });
   let readAttr = null;
+  let work = null;   // the work item picked in "For which work item?"
+  /** What a work item still needs, as far as the chosen place has it; what the person typed themselves stays. */
+  const suggest = (f, still) => {
+    if (f.qty.value !== (f.dataset.suggested || '')) return;
+    const there = Number(f.from?.selectedOptions?.[0]?.dataset.qty || 0);
+    f.qty.value = f.dataset.suggested = still > 0 && there > 0 ? String(Math.min(still, there)) : '';
+  };
+
+  /** Take it out for a work item, saying what the page showed as still needed: if that changed since, the box gets the new number. */
+  const useFor = async (f, op, work, p) => {
+    try {
+      return await inv.consume(op, { ...p, work_item_id: work.id, ...(work.still === undefined ? {} : { still: work.still }) });
+    } catch (err) {
+      if (err.conflict) {
+        work.still = err.details.length ? Number(err.details[0]) : null;
+        err.details = [];   // the message says it in words
+        suggest(f, work.still);
+      }
+      throw err;
+    }
+  };
 
   const specs = {
-    use: {
+    use: ctx.workItem ? {
+      title: `Use ${esc(item.name)}`,
+      submit: 'Take it out',
+      body: () => `<p>For <strong>${esc(ctx.workItem.key)}</strong> · ${esc(ctx.workItem.title)}</p>
+        ${pickFrom('available', 'From')}${amountField(b, item, { label: 'How many are you using?' })}${note}`,
+      open: (f) => {
+        if (!f.from) return void (f.querySelector('[data-submit]').disabled = true);   // none in stock: the notice says so
+        suggest(f, ctx.workItem.still);
+        f.from.addEventListener('change', () => suggest(f, ctx.workItem.still));
+      },
+      run: async (f, op) => useFor(f, op, ctx.workItem, { item_id: item.id, ...fromOf(f), ...amount(f), note: f.note.value.trim() }),
+    } : {
       title: `Use ${esc(item.name)}`,
       submit: 'Take it out',
       body: () => `${pickFrom('available', 'From')}${amountField(b, item, { label: 'How many are you taking?' })}
-        <p class="sub-label">What's it for?</p>${attributionFields(b, ctx.prefs || {})}
+        ${WORK_PERMS.some((p) => auth.can(p)) ? workField : ''}
+        <div data-for><p class="sub-label">What's it for?</p>${attributionFields(b, ctx.prefs || {})}</div>
         <div class="field"><label for="a-project">Project, car or purpose <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
-      open: (f) => (readAttr = bindAttribution(f, b, ctx.prefs || {})),
+      open: (f) => {
+        readAttr = bindAttribution(f, b, ctx.prefs || {});
+        f.from?.addEventListener('change', () => suggest(f, work?.still));
+        bindWorkField(f, item, (w) => {   // the work item says which subsystem it's for
+          work = w;
+          f.querySelector('[data-for]').hidden = f.querySelector('[data-att-division]').disabled = !!w;
+          suggest(f, work?.still);
+        });
+      },
       run: async (f, op) => {
+        const p = { item_id: item.id, ...fromOf(f), ...amount(f), project: f.project.value.trim(), note: f.note.value.trim() };
+        if (work) return useFor(f, op, work, p);
         const att = readAttr();
         if (!att.use_for) throw new Error('Pick the CE division it\'s for (or General shop).');
-        return inv.consume(op, { item_id: item.id, ...fromOf(f), ...amount(f), ...att, project: f.project.value.trim(), note: f.note.value.trim() });
+        return inv.consume(op, { ...p, ...att });
       },
     },
     return: {
@@ -338,6 +445,13 @@ export async function stockDialog(kind, b, ctx) {
   const result = await formDialog({ title: spec.title, body: spec.body(), submit: spec.submit, danger: spec.danger, onOpen: spec.open, onSubmit: spec.run });
   if (result) invalidate();
   return result;
+}
+
+/** Use a part from the Workbench item it's linked to (122). work: { id, key, title, still }. Resolves with the result, or null. */
+export async function usePartFor(partId, work) {
+  const [b, item, stock, lots] = await Promise.all([loadBase({ fresh: true }), inv.item(partId), inv.stock({ itemId: partId }), inv.lots(partId)]);
+  if (!item) throw new Error('That part isn\'t in Inventory any more.');
+  return stockDialog('use', b, { item, stock, lots, workItem: work });
 }
 
 /** Which quick actions this person has, for an item: [[kind, label]]. */
