@@ -475,7 +475,7 @@ function approvalNote(r, names) {
   const rule = s.rule ? ` <span class="muted">(rule "${esc(s.rule)}")</span>` : '';
   const gone = s.left.map((id) => esc(names[id] || 'Someone')).join(' and ');
   const left = gone ? `<p class="muted small" data-left>${gone} ${s.left.length > 1 ? 'are' : 'is'} no longer on the team${s.type === 'people' ? ', so this doesn\'t wait for them' : ''}.</p>` : '';
-  if (s.type !== 'people') return `<p class="small">Any Chief Engineer can approve${rule}.</p>${left}`;
+  if (s.type !== 'people') return `<p class="small">Any Chief Engineer can approve${rule}${s.notBy.length ? ', except whoever asked for it' : ''}.</p>${left}`;
   const people = s.people
     .map((id) => `<li>${esc(names[id] || 'Someone who left')}${s.approvedBy.includes(id) ? ' <span class="approval-done">✓ approved</span>' : ''}</li>`)
     .join('');
@@ -568,7 +568,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
     }
     if (!canReview(r)) {
       return `<section class="card action-card"><h2>Awaiting approval</h2>${who}
-        ${isLead() ? '<p class="muted small">View only — you are not one of the approvers for this request.</p>' : ''}${withdraw}</section>`;
+        ${state.notBy.includes(auth.user.id) ? '<p class="small" data-not-you>You asked for this one yourself, so another Chief Engineer or an Admin has to approve it.</p>' : isLead() ? '<p class="muted small">View only — you are not one of the approvers for this request.</p>' : ''}${withdraw}</section>`;
     }
     return `<section class="card action-card">
       <h2>Review</h2>

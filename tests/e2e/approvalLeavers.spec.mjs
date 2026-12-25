@@ -48,9 +48,26 @@ test('a request that waited for someone who left can be finished; the rule page 
   await open(page, '/orders/#/settings/workflow', '#rules li');
   const rules = page.locator('#rules li [data-left]');
   await expect(rules.nth(0)).toContainText('goes on without this person');
-  await expect(rules.nth(1)).toContainText('any Chief Engineer can approve');
+  await expect(rules.nth(1)).toContainText('any Chief Engineer can approve, except whoever asked');
   await page.locator('#rules li').first().locator('[data-act="edit"]').click();
   await expect(page.locator('.role-chip', { hasText: 'Gail Gone' })).toContainText('no longer on the team');
   await expect(page.locator('#rules')).toContainText('an Admin\'s approval doesn\'t replace theirs');
-  expect(problems).toEqual([]);
+
+  // my own request, and nobody the rule names is left: the page says who can
+  await page.evaluate(async () => {
+    const [{ id }] = await window.fakeSql(`select id from profiles where email = 'ada-leavers@ufl.edu'`);
+    const [{ id: gone }] = await window.fakeSql(`select id from profiles where full_name = 'Gail Gone'`);
+    await window.fakeSql(`insert into requests (request_number, title, status, season, requester, created_by, approval_plan) select 'SG99-903', 'My own', 'Submitted', value ->> 'season', 'Ada', $1, $2 from app_settings where key = 'general'`,
+      [id, { type: 'people', rule: 'Battery', people: [gone], submitted_at: '2026-01-01T00:00:00Z' }]);
+  });
+  await open(page, '/orders/#/requests/SG99-903', '[data-not-you]');
+  await expect(page.locator('.action-card').first()).toContainText('another Chief Engineer or an Admin has to approve it');
+  await expect(page.locator('#review-form')).toHaveCount(0);
+
+  // new pages, database not updated yet: the Queue still counts what waits (2 submitted), rather than saying 0
+  await page.evaluate(() => window.fakeSql('drop function public.requests_waiting() cascade'));
+  await page.reload();
+  await open(page, '/orders/#/approvals', '#queue');
+  await expect(page.locator('[data-tab-count="approvals"]')).toHaveText('2');
+  expect(problems.filter((p) => !/requests_waiting/.test(p))).toEqual([]);
 });

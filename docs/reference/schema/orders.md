@@ -128,9 +128,9 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
 - `rename_category(from text, to text, drop_budget bool)` → int · 097:141 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
-- `requests_waiting()` → jsonb · 111:46 · needs `request.review`
+- `requests_waiting()` → jsonb · 111:67 · needs `request.review`
 - `restore_request(id uuid)` → text · 025:281 · needs `request.order`
-- `review_request(id uuid, decision text, comment text)` → void · 111:108 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
+- `review_request(id uuid, decision text, comment text)` → void · 111:141 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
 - `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 106:220 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 045:131
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 108:210 · needs `seasons.manage`
@@ -151,10 +151,10 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 
 ## Helpers, only used inside the database (38)
 
-- `approval_standing(request uuid, plan jsonb)` → jsonb · 111:25
+- `approval_standing(request uuid, plan jsonb)` → jsonb · 111:32
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, OUT o_data jsonb, OUT o_errors text[])` → record · 002:137 · Validates and cleans the answers to custom (non built-in) fields.
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
-- `compute_approval_plan(request_id uuid)` → jsonb · 111:64
+- `compute_approval_plan(request_id uuid)` → jsonb · 111:90
 - `current_season()` → text · 006:15
 - `describe_request_changes(old jsonb, new jsonb, form jsonb)` → text[] · 013:57 · What changed between two snapshots, in words: "Needed by: 2026-10-30 → 2026-11-05", "Item 2 Unit price: 5 → 7…
 - `field_visible(field jsonb, request jsonb, item jsonb)` → bool · 009:29 · Is a field shown, given its showIf condition? Item fields look at their own item first, then the request.
@@ -168,7 +168,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `on_request_submitted(request_id uuid)` → void · 010:259 · Called by save_request after a submission (items are saved by then).
 - `orders_link_describe(ids uuid[])` → SETOF os_link_row · 099:181 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
 - `orders_link_search(q text, limit int)` → SETOF os_link_row · 099:190
-- `plan_approvers(plan jsonb)` → uuid[] · 111:98
+- `plan_approvers(plan jsonb)` → uuid[] · 111:131
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
 - `request_snapshot(id uuid)` → jsonb · 013:41 · The request and its items as one value, for comparing versions.

@@ -166,7 +166,8 @@ async function refreshNavCounts() {
   try {
     // Queue: what's waiting on you: approvals for reviewers, ordering for the Treasurer.
     const queue = [
-      auth.can('request.review') || auth.can('request.order') ? await api.countToApprove() : 0,
+      auth.can('request.review') || auth.can('request.order')
+        ? (await api.countToApprove()) ?? (auth.can('request.review') ? await api.countByStatus(STATUS.SUBMITTED) : 0) : 0,
       auth.can('request.order') ? await api.countByStatus(STATUS.APPROVED) : 0,
     ];
     set('count-queue', queue[0] + queue[1]);

@@ -296,7 +296,9 @@ export const api = {
 
   /** 111: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
   async countToApprove() {
-    return Object.values(unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {}).filter((s) => s.mine).length;
+    const now = unwrapOr(null, await supabase.rpc('requests_waiting', {}));
+    if (!now) return null; // before 111
+    return Object.values(now).filter((s) => s.mine).length;
   },
 
   /** Look up by request number, e.g. "SG-001". */

@@ -61,7 +61,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
     if (t === 'auto') return 'approve automatically';
     if (t === 'any') return 'any Chief Engineer approves';
     const names = (r.then.people || []).filter(onTeam).map(nameOf);
-    if (!names.length) return r.then.people?.length ? 'any Chief Engineer approves' : 'specific people (none picked yet → any Chief Engineer)';
+    if (!names.length) return r.then.people?.length ? 'nobody named here is left' : 'specific people (none picked yet → any Chief Engineer)';
     return r.then.needAll && names.length > 1 ? `all of ${names.join(', ')} approve` : `${names.join(' or ')} approves`;
   };
 
@@ -72,7 +72,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
     if (!gone.length) return '';
     const none = gone.length === picked.length;
     return `<div class="alert alert-warning small" data-left>${esc(gone.join(' and '))} ${gone.length > 1 ? 'are' : 'is'} no longer on the team. ${none
-      ? 'Nobody this rule names is left, so any Chief Engineer can approve. Pick someone new, or delete the rule.'
+      ? 'Nobody this rule names is left. If a later rule that names people fits, that one decides; if not, any Chief Engineer can approve, except whoever asked. Pick someone new, or delete the rule.'
       : `This rule goes on without ${gone.length > 1 ? 'them' : 'this person'}. Edit it to pick someone new.`}</div>`;
   };
 
