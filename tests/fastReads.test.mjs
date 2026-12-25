@@ -30,8 +30,23 @@ const SHORT = new Set(`app_settings archive_imports deleted_requests eval_assign
   pm_key_dates removed_people schema_baseline schema_migrations season_answers season_budgets season_changes season_handovers season_plans
   sgaa_alumni sgaa_contacts sgaa_events sgaa_messages sgaa_needs sgaa_rsvps sgaa_update_images sgaa_updates sharepoint_channels`.split(/\s+/));
 
-/** The checks in a rule that don't use the row but would be asked for every row. auth.uid() is only a lookup, so it may stay. */
-const perRow = (rule) => [...rule.matchAll(/(SELECT\s+)?\b([a-z_][\w.]*\((?:'[^']*'::\w+(?:,\s*)?)*\))/g)].filter((m) => !m[1] && m[2] !== 'auth.uid()').map((m) => m[2]);
+/** The rule without its "(select …)" parts that read no table: those are asked once. */
+function withoutOnce(rule) {
+  let out = rule;
+  for (let at = out.indexOf('( SELECT '); at >= 0; at = out.indexOf('( SELECT ', at)) {
+    let end = at;
+    for (let depth = 0; end < out.length; end++) {
+      if (out[end] === '(') depth++;
+      else if (out[end] === ')' && --depth === 0) break;
+    }
+    if (/\bFROM\b/.test(out.slice(at, end))) at++;
+    else out = `${out.slice(0, at)}once${out.slice(end + 1)}`;
+  }
+  return out;
+}
+
+/** The checks in a rule that don't use the row but would be asked for every row. auth.uid() and the time are only lookups, so they may stay. */
+const perRow = (rule) => [...withoutOnce(rule).matchAll(/\b[a-z_][\w.]*\((?:'[^']*'::\w+(?:,\s*)?)*\)/g)].map((m) => m[0]).filter((c) => !['auth.uid()', 'now()', 'os_today()'].includes(c));
 const slowRules = async () => (await q(`select tablename as t, policyname as p, concat_ws(' ', qual, with_check) as rule from pg_policies where schemaname = 'public' order by 1, 2`))
   .map((r) => ({ ...r, calls: perRow(r.rule) })).filter((r) => r.calls.length);
 
@@ -54,6 +69,10 @@ await test('a new rule written the slow way is caught; the fast way and a check 
   assert.deepEqual(await found(), [`has_permission('site.admin'::text)`]);
   await db.exec(`alter policy "r" on public.zz_new using (owner = auth.uid() or (select public.has_permission('site.admin')) or public.ev_sees(id))`);
   assert.deepEqual(await found(), []);
+  await db.exec(`alter table public.zz_new add column at timestamptz; alter policy "r" on public.zz_new using (at > now() and (select public.has_permission('site.admin') or public.is_member()))`);
+  assert.deepEqual(await found(), []);
+  await db.exec(`alter policy "r" on public.zz_new using (exists (select 1 from public.profiles p where p.id = owner and public.is_member()))`);
+  assert.deepEqual(await found(), ['is_member()']);
 });
 
 await test('each kind of person reads the same as with the check on every row', async () => {
