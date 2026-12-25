@@ -5,7 +5,7 @@
  * Fake backend only; the accounts and evals exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut, answer } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut } from './helpers.mjs';
 
 const ADMIN = { name: 'Ada Setup', email: 'ada-setup@ufl.edu', password: 'fake-only-orgpreview-pass-1' };
 const MEMBER = { name: 'Max Member', email: 'max-member@ufl.edu', password: 'fake-only-orgpreview-pass-2' };
@@ -63,8 +63,7 @@ test.describe('eval divisions and the member preview', () => {
     await page.locator('textarea[data-qa]').first().fill('Built the pack harness.');
     await shot(page, 'evals-preview-form');
     await page.locator('[data-act="selfSubmit"]').click();
-    expect(await answer(page)).toContain('Submit your self-eval to');
-    if (await page.locator('.os-toast').first().isVisible().catch(() => false)) await expect(page.locator('.os-toast').first()).toContainText(/Preview|Pick/);
+    await expect(page.locator('.os-toast')).toContainText('Pick your');   // no evaluator here, so it stops before asking
     expect((await sql(page, `select count(*)::int n from evals`))[0].n).toBe(before);   // nothing was saved
 
     await page.locator('.banner.preview [data-act="pvExit"]').click();
