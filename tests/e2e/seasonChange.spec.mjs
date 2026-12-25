@@ -192,6 +192,95 @@ test('115: after the start too, nobody is taken off the team without being named
   expect(problems).toEqual([]);
 });
 
+test('128: another pick made meanwhile stays, a clash is refused, a hand-over is put back, and who is leaving too is named', async ({ page }) => {
+  const { problems, q, next } = await start(page);
+  const [theo, mia, noah] = ['1', '2', '3'].map((x) => `00000000-0000-0000-0000-0000000006a${x}`);
+  for (const [id, name] of [[theo, 'Theo Tran'], [mia, 'Mia Moss'], [noah, 'Noah North']]) {
+    await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, $2, 'x', $3)`, [id, `${name.split(' ')[0]}-g@ufl.edu`, JSON.stringify({ full_name: name })]);
+    await q(`insert into profile_roles (user_id, role) values ($1, 'member') on conflict do nothing`, [id]);
+  }
+  await q(`insert into profile_roles (user_id, role) values ($1, 'treasurer')`, [theo]);
+  await q('insert into season_handovers (season, role, from_user, to_user) values ($1, $2, $3, $4)', [next, 'treasurer', theo, mia]);
+  const line = (label) => page.locator('.ns-row', { hasText: label });
+  const pick = async (label, name) => {
+    await line(label).locator('[data-lead]').click();
+    await page.fill('.pm-pick-q', name);
+    await page.keyboard.press('Enter');
+    await expect(line(label)).toContainText(name);
+  };
+  const leads = async () => (await q('select season_leads($1) l', [next]))[0].l.map((l) => [l.role, l.to]).sort();
+  const fresh = async (n) => { await page.goto('about:blank'); await open(page, `/admin/#/admin/new-season/${n}`, '.ns-body h3'); };
+
+  await fresh(3);
+  await pick('Treasurer', 'Theo Tran');   // back to whoever has it
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
+  await fresh(3);
+  await expect(line('Treasurer').locator('[data-lead]')).toHaveText('Theo Tran');
+  expect(await leads()).toEqual([['treasurer', theo]]);
+
+  await pick('Chief Engineer', 'Mia Moss');
+  await q(`update season_plans set choices = jsonb_set(choices, '{leads}', $1::jsonb)`, [JSON.stringify([{ role: 'treasurer', sub: '', from: theo, to: noah, by: theo }])]);   // someone else, meanwhile
+  await page.click('#ns-save');
+  await expect(page.locator('.ns-steps [aria-current]')).toContainText('Work not finished');
+  expect(await leads()).toEqual([['ce', mia], ['treasurer', noah]]);
+
+  await fresh(3);
+  await pick('Chief Engineer', 'Noah North');
+  await q(`update season_plans set choices = jsonb_set(choices, '{leads}', $1::jsonb)`, [JSON.stringify([{ role: 'ce', sub: '', from: '', to: theo, by: theo }])]);
+  await page.click('#ns-save');
+  await expect(page.locator('#ns-errors')).toContainText("Someone else changed who gets Chief Engineer while this page was open: now it's Theo Tran. Nothing was saved.");
+  expect(await leads()).toContainEqual(['ce', theo]);
+
+  await q(`insert into season_answers (season, user_id, answer, by_name, by_user) values ($1, $2, 'leaving', 'x', $2)`, [next, theo]);
+  await fresh(3);
+  await expect(line('Chief Engineer')).toContainText('Theo Tran is leaving too. Pick someone else.');
+  await fresh(5);
+  await expect(page.locator('.alert-warning')).toContainText('Theo Tran is leaving too, so nobody will be Chief Engineer');
+  expect(problems).toEqual([]);
+});
+
+test('128: Undo says who leads again and what nobody will lead, before and after', async ({ page }) => {
+  const { problems, q, season, next } = await start(page);
+  const [mia, noah, zoe] = ['1', '2', '3'].map((x) => `00000000-0000-0000-0000-0000000006b${x}`);
+  for (const [id, name] of [[mia, 'Mia Moss'], [noah, 'Noah North'], [zoe, 'Zoe Zane']]) {
+    await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, $2, 'x', $3)`, [id, `${name.split(' ')[0]}-u@ufl.edu`, JSON.stringify({ full_name: name })]);
+    await q(`insert into profile_roles (user_id, role) values ($1, 'member') on conflict do nothing`, [id]);
+  }
+  await q(`insert into roles (key, label) values ('subsystem_lead', 'Subsystem Lead') on conflict do nothing`);
+  const [{ id: div }] = await q(`insert into org_divisions (name) values ('Undo division') returning id`);
+  const [{ id: wing }] = await q(`insert into org_subsystems (division_id, name) values ($1, 'Undo wing') returning id`, [div]);
+  const [{ id: tail }] = await q(`insert into org_subsystems (division_id, name) values ($1, 'Undo tail') returning id`, [div]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'subsystem_lead')`, [mia]);
+  await q('insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, true)', [mia, div, wing]);
+  const [{ id: ada }] = await q(`select id from profiles where email = 'ada-season@ufl.edu'`);
+  await q('insert into season_plans (season, choices) values ($1, $2)', [next, JSON.stringify({ leads: [{ role: 'subsystem_lead', sub: tail, from: '', to: noah, by: ada }] })]);
+  await open(page, '/admin/#/admin/new-season/5', '#start-season');
+  let asked = answer(page);
+  await page.click('#start-season');
+  await asked;
+  await expect(page.locator('#season-started')).toBeVisible();
+  // since the start, Mia gave the wing to Noah (what My account does)
+  await q('update person_org set leads = false where user_id = $1', [mia]);
+  await q(`delete from profile_roles where user_id = $1 and role = 'subsystem_lead'`, [mia]);
+  await q('insert into person_org (user_id, division_id, subsystem_id, leads) values ($1, $2, $3, true)', [noah, div, wing]);
+
+  await page.goto('about:blank');
+  await open(page, '/admin/#/admin/new-season/5', '#undo-season');
+  const again = 'Mia Moss gets the lead role back and leads Undo wing again: Noah North stops being a lead with this Undo.';
+  const none = 'After this, nobody leads Undo tail. Choose someone in Admin → Divisions & people.';
+  await expect(page.locator('[data-undo-stays]')).toHaveText([again, none]);
+  asked = answer(page);
+  await page.click('#undo-season');
+  const question = await asked;
+  expect(question).toContain(again);
+  expect(question).toContain(none);
+  await expect(page.locator('#ns-no-lead')).toContainText('The last season change was undone, and nobody leads Undo tail.');
+  expect((await q(`select value ->> 'season' s from app_settings where key = 'general'`))[0].s).toBe(season);
+  expect((await q('select user_id u from person_org where leads and subsystem_id = $1', [wing])).map((r) => r.u)).toEqual([mia]);
+  expect(problems).toEqual([]);
+});
+
 test('the only Treasurer: a warning before Graduated, Deactivate and taking the role away; then their work is handed over', async ({ page }) => {
   const { problems, q } = await start(page);
   const theo = '00000000-0000-0000-0000-0000000005ea';

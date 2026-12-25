@@ -103,7 +103,7 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 
-## Functions the website calls (46)
+## Functions the website calls (47)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_season(answer text, user uuid)` → void · 117:425 · needs `seasons.manage`
@@ -136,9 +136,10 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 119:64
 - `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 106:220 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 045:131
-- `save_season_step(season text, step int, choices jsonb, done bool)` → void · 115:307 · needs `seasons.manage`
+- `save_season_step(season text, step int, choices jsonb, done bool)` → void · 128:49 · needs `seasons.manage`
+- `save_season_step_seen(season text, step int, choices jsonb, done bool, seen jsonb)` → void · 128:130 · needs `seasons.manage`
 - `season_inbox()` → jsonb · 107:659 · needs `seasons.manage` / `request.order`
-- `season_plan()` → jsonb · 115:367 · needs `seasons.manage`
+- `season_plan()` → jsonb · 128:473
 - `season_questions()` → jsonb · 107:630
 - `season_undo_problem()` → text · 115:820
 - `season_welcome()` → jsonb · 115:106
@@ -147,12 +148,12 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `set_request_watch(request uuid, user uuid, on bool)` → void · 099:113 · needs `request.review` / `request.order`
 - `start_new_season(season text)` → text · 106:39 · needs `seasons.manage` · Start a new season, e.g. '2027-2028'. Returns the new ID prefix (e.g. 'SG27').
 - `start_planned_season(season text)` → jsonb · 107:354
-- `undo_new_season()` → text · 115:828 · needs `seasons.manage`
+- `undo_new_season()` → text · 128:501 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 033:121 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 096:177 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (49)
+## Helpers, only used inside the database (51)
 
 - `approval_fallback()` → uuid[] · 117:27
 - `approval_standing(request uuid, plan jsonb)` → jsonb · 117:41
@@ -195,9 +196,11 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `season_note(change bigint, key text, rows jsonb)` → void · 107:74
 - `season_picker_problem(pick jsonb)` → text · 115:289
 - `season_plan_107()` → jsonb · 107:234 · needs `seasons.manage` / `users.manage`
+- `season_plan_115()` → jsonb · 115:367 · needs `seasons.manage`
 - `season_planned()` → text · 107:53
 - `season_put_back_request(id bigint)` → void · 107:449
 - `season_undo_after()` → jsonb · 115:766
+- `season_undo_leads()` → jsonb · 128:374
 - `season_undo_problem_107()` → text · 107:424 · needs `seasons.manage`
 - `step_label(key text)` → text · 049:29
 - `undo_new_season_107()` → text · 107:463 · needs `seasons.manage`
