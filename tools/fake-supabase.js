@@ -147,6 +147,11 @@ class Query {
     this.count = opts.count;
     return this;
   }
+  /** Only 'Prefer: count=exact' (allPages): how many rows there are, with the rows. */
+  setHeader(name, value) {
+    if (name === 'Prefer') this.count = value.match(/count=(\w+)/)?.[1];
+    return this;
+  }
   eq(col, value) {
     this.params.push(value);
     this.filters.push(`t.${col} = $${this.params.length}`);
@@ -227,7 +232,7 @@ class Query {
     this.mode = 'single';
     return this;
   }
-  sql(capped = true) {
+  sql(capped = true, everyRow = false) {
     const parts = this.columns.split(',').map((s) => s.trim()).filter(Boolean).map((c) => {
       // Embeds: "table(*)" or "table(col, col)".
       const m = c.match(/^(\w+)\(([^)]*)\)$/);
@@ -242,7 +247,7 @@ class Query {
     const where = this.filters.length ? ` where ${this.filters.join(' and ')}` : '';
     const order = this.orders.length ? ` order by ${this.orders.join(', ')}` : '';
     // Like Supabase (API settings → "Max rows", 1000 by default): one request returns at most this many rows.
-    return `select ${parts.join(', ')} from ${this.table} t${where}${order}${this.limitSql || (capped ? ` limit ${maxRows()}` : '')}`;
+    return `select ${parts.join(', ')} from ${this.table} t${where}${order}${everyRow ? '' : this.limitSql || (capped ? ` limit ${maxRows()}` : '')}`;
   }
   async run() {
     if (failing(this.table)) return { ...DROPPED };
@@ -254,7 +259,10 @@ class Query {
         }
         const { rows } = await db.query(this.sql(), this.params);
         const data = JSON.parse(JSON.stringify(rows, (k, v) => (typeof v === 'bigint' ? Number(v) : v)));
-        if (this.mode === 'many') return { data, error: null };
+        if (this.mode === 'many') {
+          const count = this.count ? (await db.query(`select count(*)::int as n from (${this.sql(false, true)}) q`, this.params)).rows[0].n : null;
+          return { data, count, error: null };
+        }
         if (data.length > 1 || (this.mode === 'single' && !data.length)) return { data: null, error: { message: 'Expected one row' } };
         return { data: data[0] || null, error: null };
       });
