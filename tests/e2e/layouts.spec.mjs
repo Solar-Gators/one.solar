@@ -139,7 +139,7 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
     const rows = async (q) => { const r = await window.fakeSql(q); return r.rows || r; };
     const [t] = await rows(`select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'BATT' and t.level = 1 limit 1`);
     const me = (await rows(`select id from profiles where email = 'alex@ufl.edu'`))[0].id;
-    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     for (const [title, due] of [['Busbar design review with a rather long name that would wrap', day(-6)], ['Build module 2', day(10)], ['Contactor box wiring', day(3)], ['Clean the workbench', null]]) {
       await rpc('pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: t.project_id, type_id: t.id, title, owner_id: me, due_date: due } });
     }

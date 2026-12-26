@@ -404,7 +404,7 @@ test.describe('projects', () => {
   test('dependencies show on the timeline; a late item gives a warning and the critical path; a what-if changes nothing', async () => {
     await signIn(page, MANAGER);
     await open(page, '/projects/#/projects/p/BAT/list', '[data-new-item]');
-    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const make = async (title, start, due) => {
       await tap(page, '[data-new-item]');
       await dialog(page).locator('#pm-new-type').selectOption({ label: '■ Design Review' });
@@ -619,7 +619,7 @@ test.describe('projects', () => {
   });
 
   test('change things where they show, with Undo; add with a title; change several at once; Ctrl+K and the shortcuts', async () => {
-    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const item = (title) => one(page, `select id, key, owner_id, due_date::text due, priority, archived_at from pm_items where title = $1`, [title]);
     await open(page, '/projects/#/projects/p/BAT/list', '.pm-table');
     const row = (title) => page.locator('.pm-table tr', { hasText: title });
@@ -962,7 +962,7 @@ test.describe('projects', () => {
   });
 
   test('planning in the Gantt: add an item and things under it, nest and un-nest them, and they show in List', async () => {
-    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     await signIn(page, ADMIN);
     await open(page, '/projects/#/projects/p/AERO/timeline', '.pm-g-toolbar');
     await page.locator('.pm-g-toolbar [data-add-root]').click();
