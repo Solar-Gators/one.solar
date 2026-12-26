@@ -212,7 +212,7 @@ export async function openModel(blob, { onPick, onHover }) {
   function placed() {
     const b = new T.Box3();
     if (alone) for (const s of shapesOf(alone)) b.union(restBox.get(s));
-    const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * 0.08) : size;
+    const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * (faint.size ? 0.6 : 0.08)) : size;
     const far = (wide2 / 2) / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 1 / camera.aspect : 1) * (alone ? 1.08 : 0.92);
     return [new T.Vector3(1, alone ? 0.62 : 0.35, 1.15).normalize().multiplyScalar(far).add(mid), mid];
   }
