@@ -173,7 +173,7 @@ export async function renderVault(el, ctx) {
     return `<div class="vault-alone"><nav aria-label="On the car"><button type="button" class="link-btn" data-act="car" data-key="whole">Whole car</button>${up ? step(up.name, `data-area="${esc(up.key)}" data-key="up-area"`) : ''}${step(area.name, inner && `data-area="${esc(area.key)}" data-key="in-area"`)}${inner ? step(inner.part) : ''}</nav>
       ${kids.length ? `<div class="vault-kids">${kids.map((k) => `<span class="vault-node"><button type="button" class="btn btn-sm" data-area="${esc(k.key)}" data-key="k-${esc(k.key)}">${esc(k.name)}</button></span>`).join('')}</div>` : ''}
       ${held.length ? `<div class="vault-kids" role="group" aria-label="Inside it">${held.map((x) => `<button type="button" class="btn btn-sm" data-part="${esc(x.part)}" data-of="${esc(x.area.key)}" data-key="p-${esc(x.part)}">${esc(x.part)}</button>`).join('')}</div>` : ''}
-      ${row || inner || area.whole || (linkOf(area) && !(area.of && may)) ? '' : may ? '<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">Choose its folder</button>' : '<small class="muted">No folder yet</small>'}</div>`;
+      ${inner || area.whole || ((row || linkOf(area)) && !(area.of && may)) ? '' : may ? `<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">${row ? 'Change folder' : 'Choose its folder'}</button>` : '<small class="muted">No folder yet</small>'}</div>`;
   }
   /** The model's assemblies as a list: the same as clicking them, for the keyboard and for finding one. */
   function areaSide() {
