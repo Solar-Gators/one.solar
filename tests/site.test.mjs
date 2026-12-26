@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { buildSite } from '../tools/build-site.mjs';
-import { PAGES, cspMeta, gatorwireCspMeta } from '../tools/csp.mjs';
+import { PAGES, withCsp, gatorwireCspMeta } from '../tools/csp.mjs';
 
 let passed = 0;
 function test(name, fn) {
@@ -42,7 +42,7 @@ test('only the site is published (no tests, migrations, tools, docs or package f
   const bad = files.filter((f) => /^(tests|supabase|tools|docs|node_modules|\.github|evals\/dev)\//.test(f) ||
     /^(package(-lock)?\.json|README\.md|\.gitignore|\.nvmrc|playwright\.config\.mjs)$/.test(f));
   assert.deepEqual(bad, []);
-  for (const must of ['index.html', 'robots.txt', 'sitemap.xml', 'googleb518a5924a89d524.html', 'manifest.webmanifest', 'sw.js', 'account/index.html', 'help/index.html', 'inbox/index.html', 'people/index.html', 'sign-in/index.html', 'orders/index.html', 'finances/index.html', 'sponsors/index.html', 'admin/index.html', 'inventory/index.html', 'projects/index.html', 'events/index.html',
+  for (const must of ['index.html', 'robots.txt', 'sitemap.xml', 'googleb518a5924a89d524.html', 'manifest.webmanifest', 'sw.js', 'account/index.html', 'help/index.html', 'inbox/index.html', 'people/index.html', 'sign-in/index.html', 'orders/index.html', 'finances/index.html', 'sponsors/index.html', 'admin/index.html', 'inventory/index.html', 'projects/index.html', 'events/index.html', 'vault/index.html',
     'evals/index.html', 'sgaa/index.html', 'gatorwire/index.html', 'scope-map/index.html', 'shared/config.js', 'hub/home.js']) {
     assert.ok(published.has(must), `${must} is missing from the site`);
   }
@@ -117,11 +117,12 @@ test('every library from a CDN names an exact version', () => {
 });
 
 test('every app page carries the Content-Security-Policy, up to date (tools/csp.mjs)', () => {
-  const missing = PAGES.filter((page) => !readFileSync(join(out, page), 'utf8').includes(cspMeta()));
+  const missing = PAGES.filter((page) => { const html = readFileSync(join(out, page), 'utf8'); return !html.includes('http-equiv="Content-Security-Policy"') || withCsp(html) !== html; });
   assert.deepEqual(missing, [], 'run: node tools/csp.mjs');
   for (const page of PAGES) {
     const html = readFileSync(join(out, page), 'utf8');
-    assert.ok(html.indexOf(cspMeta()) < html.indexOf('<script'), `${page}: the policy must come before any script`);
+    assert.ok(html.indexOf('http-equiv="Content-Security-Policy"') < html.indexOf('<script'), `${page}: the policy must come before any script`);
+    assert.equal(html.includes('api.weather.gov'), page === 'vault/index.html', `${page}: only PLM Vault may read the weather`);
   }
 });
 

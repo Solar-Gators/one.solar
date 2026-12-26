@@ -86,6 +86,15 @@ export const APPS = [
     ],
   },
   {
+    id: 'vault',
+    section: 'apps',
+    name: 'PLM Vault',
+    blurb: "Each subsystem's projects: CAD, boards, parts lists and drawings, in folders its leads set up.",
+    href: 'vault/',
+    icon: '🗄️',
+    access: ['site.admin'],   // for now: Admins try it out first (vaultx_in in 129)
+  },
+  {
     id: 'events',
     section: 'apps',
     name: 'Events',

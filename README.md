@@ -14,6 +14,7 @@ Every other question: [docs/README.md](docs/README.md).
 | Admin (people, permissions, settings) | `/admin/` | [`admin/`](admin) | [docs/orders.md](docs/orders.md#admin) |
 | Inventory | `/inventory/` | [`inventory/`](inventory) | [docs/inventory.md](docs/inventory.md) |
 | Workbench, formerly Projects | `/projects/` | [`projects/`](projects) | [docs/projects.md](docs/projects.md) |
+| PLM Vault | `/vault/` | [`vault/`](vault) | [docs/vault.md](docs/vault.md) |
 | Events (attendance) | `/events/` | [`events/`](events) | [docs/events.md](docs/events.md) |
 | Alumni hub (SGAA) | `/sgaa/` | [`sgaa/`](sgaa) | [docs/sgaa.md](docs/sgaa.md) |
 | Solar Evals | `/evals/` | [`evals/`](evals) | [docs/solar-evals.md](docs/solar-evals.md) |

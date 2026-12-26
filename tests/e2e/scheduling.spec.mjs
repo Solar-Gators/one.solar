@@ -24,7 +24,7 @@ async function signIn(page, who) {
   await expect(page.locator('#auth-form')).toHaveCount(0);
 }
 /** An ISO date this many days from today (the browser's). */
-const isoIn = (page, days) => page.evaluate((n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), days);
+const isoIn = (page, days) => page.evaluate((n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), days);
 
 test.describe('scheduling', () => {
   test.describe.configure({ mode: 'serial' });

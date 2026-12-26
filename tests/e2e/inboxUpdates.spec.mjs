@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';
 
 const ADMIN = { name: 'Alex Rivera', email: 'alex.rivera@ufl.edu', password: 'correct horse battery' };
-const day = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
 test('lists with counts, linked orders and files, Space updates, one Inbox, choices in My account', async ({ page }) => {
   test.setTimeout(300_000);

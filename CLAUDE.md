@@ -14,6 +14,7 @@ assistants (Cursor, Copilot, Codex…) can be pointed at both. For people: READM
 | Orders, Finances, Sponsors, Admin, People, Inbox | `orders/js/` (`views/`, `api.js`) | [docs/orders.md](docs/orders.md) |
 | Workbench ("Projects" in code and addresses) | `orders/js/views/projects/`, `orders/js/projects/` | [its CLAUDE.md](orders/js/views/projects/CLAUDE.md) |
 | Inventory | `orders/js/views/inventory/`, `orders/js/inventory/` | [its CLAUDE.md](orders/js/views/inventory/CLAUDE.md) |
+| PLM Vault | `orders/js/views/vault/`, `orders/js/vault/` | [its CLAUDE.md](orders/js/views/vault/CLAUDE.md) |
 | Events | `orders/js/views/events/`, `orders/js/events/` | [its CLAUDE.md](orders/js/views/events/CLAUDE.md) |
 | Solar Evals | `evals/` | [its CLAUDE.md](evals/CLAUDE.md) |
 | Alumni hub (SGAA) | `sgaa/` | [docs/sgaa.md](docs/sgaa.md) |

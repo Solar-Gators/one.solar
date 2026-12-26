@@ -240,7 +240,7 @@ await test('"assign it to whoever starts it": an unowned item moved to In progre
 
 await test('"heads-up before it\'s due" and "recurring work" run with the timed work', async () => {
   const heads = await saveStarter('due_heads_up');
-  const weekly = await saveStarter('recurring', { trigger_config: { every: 'week', weekday: new Date().getDay(), day: 1 } });
+  const weekly = await saveStarter('recurring', { trigger_config: { every: 'week', weekday: new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format()}T12:00:00Z`).getUTCDay(), day: 1 } });   // the day in Florida, as the database counts it
   const it = await rItem('Order the tires', { due_date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10) });
   await db.query(`insert into pm_people (item_id, user_id, kind, project_id) values ($1, $2, 'watch', $3) on conflict do nothing`, [it.id, admin, rp.id]);
   await runTimed();

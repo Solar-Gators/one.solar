@@ -9,6 +9,7 @@
  *   inventory/ #/inventory/… (050)
  *   projects/  #/projects/… (051)
  *   events/    #/events/… (064)
+ *   vault/     #/vault, #/vault/s/<subsystem>, #/vault/f/<folder> (129): PLM Vault
  *   account/   #/account: My account & notifications, for all of one.solar
  *   help/      #/help: Help and "Your first week", for all of one.solar
  *   inbox/     #/inbox: what's waiting on you in every app (the bell); #/deleted: recently deleted, from every app
@@ -28,6 +29,7 @@ export const APPS = {
   inventory: { name: 'Inventory', home: '/inventory' },
   projects: { name: 'Workbench', home: '/projects' },
   events: { name: 'Events', home: '/events' },
+  vault: { name: 'PLM Vault', home: '/vault' },
   account: { name: 'My account', home: '/account' },
   help: { name: 'Help', home: '/help' },
   inbox: { name: 'Inbox', home: '/inbox' },
@@ -48,6 +50,7 @@ export function appOf(path) {
   if (/^\/inventory(\/|$)/.test(path)) return 'inventory';
   if (/^\/projects(\/|$)/.test(path)) return 'projects';
   if (/^\/events(\/|$)/.test(path)) return 'events';
+  if (/^\/vault(\/|$)/.test(path)) return 'vault';
   if (path === '/account') return 'account';
   if (path === '/help') return 'help';
   if (/^\/inbox(\/|$)/.test(path) || path === '/deleted') return 'inbox';

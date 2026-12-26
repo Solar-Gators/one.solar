@@ -12,7 +12,7 @@
  *               cdn.jsdelivr.net    supabase-js and ExcelJS, at exact versions.
  *   style-src   'unsafe-inline'     style="" attributes and inline <style> blocks are everywhere.
  *   img-src     https:              logos and attachment previews can be links to other sites.
- *   connect-src the Supabase project (database, sign-in, storage, Edge Functions), https and wss.
+ *   connect-src the Supabase project (database, sign-in, storage, Edge Functions), https and wss. PLM Vault: also api.weather.gov.
  *   frame-src   only UF's SharePoint: Workbench shows SharePoint's own preview of a file (embedview / embed.aspx).
  * GatorWire has its own, stricter policy (gatorwireCsp below), written by npm run gatorwire.
  */
@@ -21,14 +21,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('../', import.meta.url);
-export const PAGES = ['index.html', 'account/index.html', 'help/index.html', 'inbox/index.html', 'people/index.html', 'sign-in/index.html', 'orders/index.html', 'finances/index.html', 'sponsors/index.html', 'admin/index.html', 'inventory/index.html', 'projects/index.html', 'events/index.html', 'evals/index.html', 'scope-map/index.html'];
+export const PAGES = ['index.html', 'account/index.html', 'help/index.html', 'inbox/index.html', 'people/index.html', 'sign-in/index.html', 'orders/index.html', 'finances/index.html', 'sponsors/index.html', 'admin/index.html', 'inventory/index.html', 'projects/index.html', 'events/index.html', 'vault/index.html', 'evals/index.html', 'scope-map/index.html'];
 
 export function supabaseUrl() {
   const src = readFileSync(new URL('shared/config.js', ROOT), 'utf8');
   return src.match(/SUPABASE_URL\s*=\s*'([^']+)'/)[1];
 }
 
-export function cspFor(url = supabaseUrl()) {
+export function cspFor(url = supabaseUrl(), more = '') {
   const host = new URL(url).host;
   return [
     "default-src 'self'",
@@ -36,7 +36,7 @@ export function cspFor(url = supabaseUrl()) {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    `connect-src 'self' https://${host} wss://${host}`,
+    `connect-src 'self' https://${host} wss://${host}${more}`,
     "worker-src 'self' blob:",
     "frame-src https://uflorida.sharepoint.com",   // SharePoint's own embedded previews (Workbench Files), laptops only
     "object-src 'none'",
@@ -45,14 +45,16 @@ export function cspFor(url = supabaseUrl()) {
   ].join('; ');
 }
 
-export const cspMeta = (url) => `<meta http-equiv="Content-Security-Policy" content="${cspFor(url)}">`;
+export const cspMeta = (url, more) => `<meta http-equiv="Content-Security-Policy" content="${cspFor(url, more)}">`;
+/** PLM Vault alone may read the weather for the sky around the 3D car (National Weather Service, public). */
+const moreFor = (html) => (/<title>PLM Vault/.test(html) ? ' https://api.weather.gov' : '');
 const TAG = /[ \t]*<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n/;
 
 /** The page with the tag in place: replaced if there, otherwise right after <meta charset>. */
 export function withCsp(html, url) {
   // Keeps the line's own ending (a Windows checkout has CRLF), so --check only flags a real change.
-  if (TAG.test(html)) return html.replace(TAG, (m) => `${m.match(/^[ \t]*/)[0]}${cspMeta(url)}${m.endsWith('\r\n') ? '\r\n' : '\n'}`);
-  return html.replace(/([ \t]*)(<meta charset="utf-8">)(\r?\n)/i, (_, indent, charset, nl) => `${indent}${charset}${nl}${indent}${cspMeta(url)}${nl}`);
+  if (TAG.test(html)) return html.replace(TAG, (m) => `${m.match(/^[ \t]*/)[0]}${cspMeta(url, moreFor(html))}${m.endsWith('\r\n') ? '\r\n' : '\n'}`);
+  return html.replace(/([ \t]*)(<meta charset="utf-8">)(\r?\n)/i, (_, indent, charset, nl) => `${indent}${charset}${nl}${indent}${cspMeta(url, moreFor(html))}${nl}`);
 }
 
 /**
