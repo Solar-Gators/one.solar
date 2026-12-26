@@ -17,6 +17,18 @@ see and nothing more. **For now only Admins can** (see [Opening it to everyone](
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
 Lowering the level or disconnecting works from the AI's next call.
 
+### Fewer, shorter look-ups (migration 132)
+
+An AI reads every earlier answer again with each new question, so many small look-ups use up someone's plan. What keeps it low:
+
+- **`spending`** adds the money up in the database: by category, subsystem, vendor, month, person or order. Purchases added in Finances count only for people who see Finances.
+- **`subsystem_overview`** gives a subsystem or division in one answer, from the same lookup as the PLM Vault (`subsystem_around`, 131). Apps left out for AIs are left out of it.
+- **Filters and totals** on `list_items`, `list_orders` and `people_find`; `ids` opens up to ten items or orders at once.
+- **Search by separate words**, also in what an order contains: "M5 bolts" finds "Bolt, M5x20".
+- **Tables:** lists of three or more go out as `columns` and `rows` (`compact` in `ai-mcp.js`), and Amazon links without their tracking.
+
+When adding a tool, ask first whether a filter on one that's there would do: every tool's description is read in every chat.
+
 ## How it holds
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to
   (`client_id`). With that mark the database allows two functions, `ai_tools` and `ai_run`, and refuses every other

@@ -32,6 +32,7 @@ const summaryHtml = (s) => `${s.change ? `<dl class="ai-change"><div><dt>Now</dt
 
 /** What a tool did, and what it tried to do when it was turned down. Which record it was isn't written down. */
 const DID = {
+  spending: ['Added up spending', 'add up spending'], subsystem_overview: ['Looked at a subsystem', 'look at a subsystem'],
   whoami: ['Checked who you are', 'check who you are'], search: ['Searched one.solar', 'search one.solar'], my_work: ['Looked at your work', 'look at your work'],
   list_items: ['Listed Workbench items', 'list Workbench items'], get_item: ['Opened a Workbench item', 'open a Workbench item'],
   vault_list: ['Looked in the Vault', 'look in the Vault'], vault_find: ['Searched the Vault', 'search the Vault'], list_events: ['Listed events', 'list events'],

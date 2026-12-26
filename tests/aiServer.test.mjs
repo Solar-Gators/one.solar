@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
-import { GATE_SAYS, MAX_BODY, RpcError, aiGate, handleMcp, refusal, supabaseRpc } from '../supabase/functions/_shared/ai-mcp.js';
+import { compact, GATE_SAYS, MAX_BODY, RpcError, aiGate, handleMcp, refusal, supabaseRpc } from '../supabase/functions/_shared/ai-mcp.js';
 import { start } from '../tools/ai-practice.mjs';
 
 let passed = 0;
@@ -236,10 +236,13 @@ const http = async (path, token, body, more = {}) => {
 };
 const mcp = async (token, method, params) => (await http('/mcp', token, msg(method, params), { 'mcp-protocol-version': '2025-11-25' })).body;
 const listed = async (token) => (await mcp(token, 'tools/list')).result.tools.map((t) => t.name);
+/** Tables (compact) back to lists of records. */
+const full = (x) => (Array.isArray(x) ? x.map(full) : !x || typeof x !== 'object' ? x : Array.isArray(x.columns) && Array.isArray(x.rows) && Object.keys(x).length === 2
+  ? x.rows.map((r) => Object.fromEntries(x.columns.map((c, i) => [c, full(r[i])]))) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, full(v)])));
 /** One tool call: what it answered, or { refused: 'the sentence' }. */
 const tool = async (token, name, args = {}) => {
   const { result } = await mcp(token, 'tools/call', { name, arguments: args });
-  return result.isError ? { refused: result.content[0].text } : JSON.parse(result.content[0].text);
+  return result.isError ? { refused: result.content[0].text } : full(JSON.parse(result.content[0].text));
 };
 const website = (person, fn, args = {}) => http(`/site/${fn}`, `practice-${person}-read`, args);
 const sql = async (text, params) => (await site.db.query(text, params)).rows;
@@ -254,6 +257,11 @@ await test('each level lists its own tools, and every tool has a proper descript
     assert.ok(t.description.length > 10 && t.inputSchema.type === 'object', t.name);
   }
 });
+await test('long lists come as a table, and nothing in them is lost', async () => {
+  const list = [{ a: 1, b: null, c: 'x' }, { a: 2, b: null, c: '' }, { a: 3, d: [{ e: 1 }, { e: 2 }, { e: 3 }] }];
+  assert.deepEqual(compact({ list, short: list.slice(0, 2) }), { list: { columns: ['a', 'c', 'd'], rows: [[1, 'x', null], [2, '', null], [3, null, { columns: ['e'], rows: [[1], [2], [3]] }]] }, short: list.slice(0, 2) });
+  assert.deepEqual([compact([]), compact(null), compact('x'), compact([1, 2, 3])], [[], null, 'x', [1, 2, 3]]);
+});
 await test('an AI looks things up as its person, and text in records comes marked as information', async () => {
   const me = await tool('practice-member-read', 'whoami');
   assert.equal(me.data.name, 'Mel Member');
@@ -267,7 +275,7 @@ await test('an AI looks things up as its person, and text in records comes marke
   assert.ok((await tool('practice-member-read', 'list_events')).data.events.length >= 2);
 });
 await test('every other look-up tool answers too', async () => {
-  for (const [name, args] of [['search', { q: 'nickel' }], ['my_work', {}], ['vault_list', {}], ['list_orders', {}], ['get_order', { id: 'PR-101' }], ['budget_summary', {}], ['people_find', { q: 'mel' }], ['team_files_find', { q: 'pack' }]]) {
+  for (const [name, args] of [['spending', {}], ['subsystem_overview', { name: 'Practice Battery' }], ['search', { q: 'nickel' }], ['my_work', {}], ['vault_list', {}], ['list_orders', {}], ['get_order', { id: 'PR-101' }], ['budget_summary', {}], ['people_find', { q: 'mel' }], ['team_files_find', { q: 'pack' }]]) {
     const r = await tool('practice-treasurer-read', name, args);
     assert.ok(r.data, `${name}: ${r.refused}`);
   }

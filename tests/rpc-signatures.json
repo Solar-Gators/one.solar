@@ -69,6 +69,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "ai_has": {
+  "args": "p text, p_words text[]",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_home": {
   "args": "",
   "returns": "jsonb",
@@ -82,6 +87,11 @@
  "ai_item": {
   "args": "p_id text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_link": {
+  "args": "p text",
+  "returns": "text",
   "anon": false
  },
  "ai_log_recent": {
@@ -104,9 +114,39 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_order_in": {
+  "args": "o requests, p_org jsonb",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_order_line": {
+  "args": "o requests",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_order_sub": {
+  "args": "o requests",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_org": {
+  "args": "p text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_page": {
+  "args": "p_key text, p_rows jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_person": {
   "args": "p_who text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_plain_key": {
+  "args": "p text",
+  "returns": "text",
   "anon": false
  },
  "ai_read": {
@@ -144,9 +184,19 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_spending": {
+  "args": "a jsonb, p_org jsonb, p_season text, p_finances boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_tools": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_words": {
+  "args": "p text",
+  "returns": "text[]",
   "anon": false
  },
  "answer_season": {
@@ -1986,6 +2036,11 @@
  },
  "start_planned_season": {
   "args": "p_season text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "subsystem_around": {
+  "args": "p_subs uuid[], p_rows integer",
   "returns": "jsonb",
   "anon": false
  },

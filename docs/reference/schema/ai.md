@@ -19,7 +19,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (25)
+## Functions the website calls (35)
 
 - `ai_act(tool text, a jsonb)` → jsonb · 130:540
 - `ai_ask(tool text, a jsonb)` → jsonb · 130:663 · needs `users.manage`
@@ -28,29 +28,39 @@ Read: only through functions
 - `ai_client()` → text · 130:60 · signed-out too
 - `ai_connect(client text, name text, level text)` → void · 130:828
 - `ai_disconnect(client text)` → void · 130:855
-- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 130:293
+- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 132:139 · 130, except which comments are left out
 - `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:517
+- `ai_has(p text, words text[])` → bool · 132:14
 - `ai_home()` → jsonb · 130:810 · needs `site.admin`
 - `ai_inbox()` → jsonb · 130:926
 - `ai_item(id text)` → uuid · 130:330
+- `ai_link(p text)` → text · 132:59
 - `ai_log_recent()` → jsonb · 130:908 · needs `site.admin`
 - `ai_need(tool text)` → jsonb · 130:246
 - `ai_no_approval_passed()` → void · 130:528
 - `ai_order(id text)` → uuid · 130:341
+- `ai_order_in(o requests, org jsonb)` → bool · 132:52
+- `ai_order_line(o requests)` → text · 132:42
+- `ai_order_sub(o requests)` → uuid · 132:49
+- `ai_org(p text)` → jsonb · 132:24
+- `ai_page(key text, rows jsonb)` → jsonb · 132:64
 - `ai_person(who text)` → uuid · 130:317
-- `ai_read(tool text, a jsonb)` → jsonb · 130:374
+- `ai_plain_key(p text)` → text · 132:19
+- `ai_read(tool text, a jsonb)` → jsonb · 132:162
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
 - `ai_rows(key text, rows jsonb)` → jsonb · 130:366
 - `ai_run(tool text, args jsonb)` → jsonb · 130:767
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_space(space text)` → uuid · 130:352
+- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 132:72
 - `ai_tools()` → jsonb · 130:755
+- `ai_words(p text)` → text[] · 132:7
 
 ## Helpers, only used inside the database (15)
 
 - `ai_args_problem(p jsonb, args jsonb)` → text · 130:172
-- `ai_catalog()` → jsonb · 130:130
+- `ai_catalog()` → jsonb · 132:109 · 130, with the new tools and what they take
 - `ai_do(action text, a jsonb, basis jsonb)` → void · 130:640
 - `ai_gate_ready()` → bool · 130:96
 - `ai_live(user uuid, client text)` → jsonb · 130:229

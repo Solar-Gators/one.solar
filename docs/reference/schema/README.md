@@ -5,8 +5,8 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [People's own AI](ai.md) | 3 | 41 |
-| [PLM Vault](vault.md) | 4 | 25 |
+| [People's own AI](ai.md) | 3 | 51 |
+| [PLM Vault](vault.md) | 4 | 26 |
 | [Workbench](workbench.md) | 37 | 138 |
 | [Events](events.md) | 21 | 95 |
 | [Solar Evals](evals.md) | 14 | 79 |

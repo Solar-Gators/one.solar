@@ -24,8 +24,9 @@ user_id uuid pk → profiles, prefs jsonb!, updated_at timestamptz!
 
 Read: `((user_id = ( SELECT auth.uid() AS uid)) AND ( SELECT vaultx_in() AS vaultx_in))`
 
-## Functions the website calls (15)
+## Functions the website calls (16)
 
+- `subsystem_around(subs uuid[], rows int)` → jsonb · 131:8
 - `vault_add_file(parent uuid, name text, file jsonb)` → uuid · 129:266
 - `vault_add_folders(parent uuid, names text[])` → uuid[] · 129:192
 - `vault_add_project(sub uuid, program uuid, name text, folders text[], phases jsonb, copy uuid)` → uuid · 129:227
