@@ -37,6 +37,7 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   await page.goto('/vault/#/vault');
   await expect(page.locator('body')).toContainText('PLM Vault is only open to Admins for now.');
   await sql(page, `create or replace function public.vaultx_in() returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select is_member() $$`);
+  await page.reload();   // the same address again wouldn't
 
   // empty, and only their own subsystem can be set up
   await open(page, '/vault/#/vault', '.vault');
