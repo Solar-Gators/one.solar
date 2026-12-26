@@ -3,8 +3,17 @@
  * the database. The database decides everything: these pages only show it.
  */
 import { supabase } from '../../supabase.js';
+import { auth } from '../../auth.js';
 import { SUPABASE_URL } from '../../../../shared/config.js';
 import { esc } from '../../ui.js';
+
+/**
+ * For now only Admins may use this. The database decides (ai_who_may in migration 130); this line hides the pages from
+ * everyone else. To open it to the whole team, change both: docs/ai-access.md → "Opening it to everyone".
+ */
+export const ADMINS_ONLY = true;
+export const mayUseAi = () => !ADMINS_ONLY || auth.can('site.admin');
+export const ADMINS_ONLY_TEXT = 'Connecting an AI is only open to Admins for now, while it\'s being tried out.';
 
 /** What people paste into Claude or ChatGPT. */
 export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
@@ -47,6 +56,28 @@ async function rpc(name, args) {
   if (!error) return data;
   throw Object.assign(new Error(error.message || 'Something went wrong.'), { code: error.code || '' });
 }
+
+/**
+ * Supabase's side: its sign-in for other apps ("OAuth server"). An error with `stale` means the request ran out, was used, or
+ * belongs to someone else; code feature_disabled means it's turned off in Supabase.
+ */
+async function oauth(call) {
+  const { data, error } = await call(supabase.auth.oauth);
+  if (!error) return data;
+  const stale = error.code === 'oauth_authorization_not_found' || (error.code === 'validation_failed' && !/origin/.test(error.message));
+  throw Object.assign(new Error(error.message || 'Something went wrong.'), { code: error.code || '', stale });
+}
+const revoke = (client) => oauth((o) => o.revokeGrant({ clientId: client })).catch((err) => { if (err.code !== 'oauth_consent_not_found') throw err; });
+export const appSignIn = {
+  details: (id) => oauth((o) => o.getAuthorizationDetails(id)),
+  approve: async (id) => (await oauth((o) => o.approveAuthorization(id, { skipBrowserRedirect: true }))).redirect_url,
+  deny: async (id) => (await oauth((o) => o.denyAuthorization(id, { skipBrowserRedirect: true }))).redirect_url,
+  revoke,
+  /** Supabase forgets every app this person allowed that isn't in `connected`. */
+  async forgetOthers(connected) {
+    for (const grant of (await oauth((o) => o.listGrants())) || []) if (!connected.includes(grant.client.id)) await revoke(grant.client.id);
+  },
+};
 
 export const ai = {
   home: () => rpc('ai_home'),

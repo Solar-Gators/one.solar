@@ -23,6 +23,7 @@ export const SITE_PATHS = [
   'sw.js',
   'hub/',
   'account/',
+  'connect-ai/',
   'help/',
   'inbox/',
   'people/',

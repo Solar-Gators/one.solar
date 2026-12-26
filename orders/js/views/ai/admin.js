@@ -6,14 +6,16 @@ import { esc, errorBox, fmtDateTime, about } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { adminHeader } from '../admin.js';
-import { ai, level, levelChoices } from './core.js';
+import { ai, ADMINS_ONLY, level, levelChoices } from './core.js';
 
 /** The apps an AI's tools belong to (ai_tools in migration 130). */
 export const AI_APPS = [['projects', 'Workbench'], ['vault', 'PLM Vault'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
   ['sponsors', 'Sponsors'], ['inventory', 'Inventory'], ['people', 'People'], ['files', 'Team files'], ['evals', 'Solar Evals']];
 
+const who = ADMINS_ONLY ? 'Admins' : 'people';
+
 export async function renderAdminAi(el) {
-  const head = adminHeader('ai', 'Members can connect their own Claude or ChatGPT. It signs in as them and never gets more than they have.');
+  const head = adminHeader('ai', `${ADMINS_ONLY ? 'For now only Admins' : 'Members'} can connect their own Claude or ChatGPT. It signs in as them and never gets more than they have.`);
   let home;
   let log;
   try {
@@ -28,7 +30,7 @@ export async function renderAdminAi(el) {
   el.innerHTML = `${head}
     <section class="card"><h2>Connecting an AI</h2>
       <div class="ai-switch"><input type="checkbox" id="ai-on" ${team.on ? 'checked' : ''} ${home.ready || team.on ? '' : 'disabled'} aria-describedby="ai-on-about">
-        <div><label for="ai-on"><strong>Let people connect their own AI</strong></label><p class="muted small" id="ai-on-about">Each person connects their own. Turning this off stops every connected AI at once.</p></div></div>
+        <div><label for="ai-on"><strong>Let ${who} connect their own AI</strong></label><p class="muted small" id="ai-on-about">${ADMINS_ONLY ? 'Nobody else can yet, whatever is chosen here. ' : ''}Each person connects their own. Turning this off stops every connected AI at once.</p></div></div>
       ${home.ready ? '' : '<p class="alert alert-warning">This can\'t be turned on yet. The database still needs its check on every AI request. The steps are in docs/ai-access.md, for whoever looks after the site.</p>'}
       ${about('<p>What an AI looks up is sent to the company that makes it, as that person. The limit and the left-out apps apply to everyone, Admins too, and at once.</p>')}</section>
     <section class="card"><h2 id="ai-limit-h">The most any AI may do</h2>
@@ -66,8 +68,8 @@ export async function renderAdminAi(el) {
   };
   el.querySelector('#ai-on').onchange = async (e) => {
     const on = e.target.checked;
-    if (on && !(await ask({ title: 'Let people connect their own AI?', text: `Everyone on the team can then connect one, up to "${level(team.ceiling).label}". What it looks up is sent to the company that makes it.`, ok: 'Turn it on' }))) return show();
-    save({ on }, on ? 'People can connect an AI now.' : 'Off. Every connected AI is cut off.');
+    if (on && !(await ask({ title: `Let ${who} connect their own AI?`, text: `${ADMINS_ONLY ? 'Every Admin' : 'Everyone on the team'} can then connect one, up to "${level(team.ceiling).label}". What it looks up is sent to the company that makes it.`, ok: 'Turn it on' }))) return show();
+    save({ on }, on ? `${ADMINS_ONLY ? 'Admins' : 'People'} can connect an AI now.` : 'Off. Every connected AI is cut off.');
   };
   el.querySelectorAll('[name="ceiling"]').forEach((r) => (r.onchange = () => save({ ceiling: r.value }, `The most an AI may do: ${level(r.value).label.toLowerCase()}.`)));
   el.querySelectorAll('[data-app]').forEach((b) => (b.onchange = () => {

@@ -66,9 +66,13 @@ const json = (status, body, headers = {}) => new Response(body === null ? null :
 const failure = (id, code, message, data) => ({ jsonrpc: '2.0', ...(id === undefined ? {} : { id }), error: { code, message, ...(data ? { data } : {}) } });
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-/** RFC 9728: tells an AI app which sign-in server to use. No scopes: Supabase's scopes don't limit data, our levels do. */
+/**
+ * RFC 9728: tells an AI app which sign-in server to use, and to ask for "email" only. Supabase's scopes don't limit data (our
+ * levels do), but an app left to choose asks for "openid" too, which fails while the project signs with its old JWT secret.
+ */
+export const SCOPE = 'email';
 export const resourceMetadata = ({ resource, issuer }) => json(200, {
-  resource, authorization_servers: [issuer], bearer_methods_supported: ['header'], resource_name: 'one.solar',
+  resource, authorization_servers: [issuer], scopes_supported: [SCOPE], bearer_methods_supported: ['header'], resource_name: 'one.solar',
 });
 
 /** Hints for the AI app (when to ask its person first). They protect nothing: the database does. */
@@ -156,7 +160,7 @@ export async function handleMcp(request, { rpcFor, metadataUrl = '', allowedOrig
   if (request.method !== 'POST') return json(405, failure(undefined, -32600, 'Only POST works here.'), { Allow: 'POST' });
 
   const signIn = (error) => json(401, failure(undefined, -32600, error ? 'This sign-in has expired or isn\'t valid. Connect to one.solar again.' : 'Sign in to one.solar first.'), {
-    'WWW-Authenticate': ['Bearer', [error && 'error="invalid_token"', metadataUrl && `resource_metadata="${metadataUrl}"`].filter(Boolean).join(', ')].filter(Boolean).join(' '),
+    'WWW-Authenticate': ['Bearer', [error && 'error="invalid_token"', metadataUrl && `resource_metadata="${metadataUrl}"`, metadataUrl && `scope="${SCOPE}"`].filter(Boolean).join(', ')].filter(Boolean).join(' '),
   });
   const token = headers.get('authorization')?.match(/^Bearer +([\w.~+/=-]+)$/i)?.[1];
   if (!token) return signIn(headers.has('authorization'));

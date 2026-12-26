@@ -99,6 +99,8 @@ export async function seed(db) {
     if (r.status !== 200) throw new Error(`Practice data: ${fn}: ${r.body.message}`);
     return r.body;
   };
+  // On the live site only Admins may use this for now. Here everyone made up may, so every kind of person can be tried.
+  await db.exec('create or replace function public.ai_who_may(p_user uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select p_user is not null and is_member(p_user) $$; revoke execute on function public.ai_who_may(uuid) from public, anon, authenticated');
   const people = {};
   for (const [key, [name, roles]] of Object.entries(PEOPLE)) {
     people[key] = `00000000-0000-4000-8000-${String(Object.keys(people).length + 1).padStart(12, '0')}`;

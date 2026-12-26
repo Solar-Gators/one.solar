@@ -374,6 +374,82 @@ const authApi = {
   },
 };
 
+/**
+ * Signing in to other apps ("OAuth server"), as in Supabase Auth (internal/api/oauthserver/authorize.go): a request works
+ * once, for ten minutes, for the first person who opens it, and an app that person allowed before is let straight through.
+ *   window.fakeOAuth.ask({ client, name, redirect })   an app asks to connect: the request's id
+ *   localStorage "sg-fake-oauth-off" = "1"             turned off in Supabase
+ *   localStorage "sg-fake-fail" = "oauth_approve"      that call fails
+ */
+const oauthState = () => { try { return JSON.parse(localStorage.getItem('sg-fake-oauth')) || { asks: {}, grants: {} }; } catch { return { asks: {}, grants: {} }; } };
+const oauthRefuse = (status, code, message) => ({ data: null, error: { status, code, message } });
+/** Runs `work(state, my user id)`, and keeps what it changed. */
+async function oauthCall(name, work) {
+  if (!session) return oauthRefuse(400, 'session_not_found', 'Auth session missing!');
+  if (localStorage.getItem('sg-fake-oauth-off') === '1') return oauthRefuse(404, 'feature_disabled', 'OAuth server is disabled');
+  if (failing(name)) return oauthRefuse(500, 'unexpected_failure', 'Supabase didn\'t answer.');
+  const state = oauthState();
+  const answer = work(state, session.user.id);
+  localStorage.setItem('sg-fake-oauth', JSON.stringify(state));
+  return answer.error ? answer : { data: answer, error: null };
+}
+const oauthBack = (ask, more) => {
+  const url = new URL(ask.redirect);
+  for (const [k, v] of Object.entries(more)) url.searchParams.set(k, v);
+  return { redirect_url: url.href };
+};
+const oauthPending = (state, id) => {
+  const ask = state.asks[id];
+  if (!ask || ask.until < Date.now()) return oauthRefuse(404, 'oauth_authorization_not_found', 'authorization not found');
+  return ask.status === 'pending' ? ask : oauthRefuse(400, 'validation_failed', 'authorization request cannot be processed');
+};
+const oauthDecide = (name, id, yes) => oauthCall(name, (state, me) => {
+  const ask = oauthPending(state, id);
+  if (ask.error) return ask;
+  if (ask.user !== me) return oauthRefuse(404, 'oauth_authorization_not_found', 'authorization not found');
+  ask.status = yes ? 'approved' : 'denied';
+  if (yes) state.grants[me] = [...(state.grants[me] || []).filter((g) => g.id !== ask.client.id), ask.client];
+  return oauthBack(ask, yes ? { code: `fake-${id}` } : { error: 'access_denied' });
+});
+authApi.oauth = {
+  getAuthorizationDetails: (id) => oauthCall('oauth_details', (state, me) => {
+    const ask = oauthPending(state, id);
+    if (ask.error) return ask;
+    if (!ask.user) {
+      ask.user = me;
+      if ((state.grants[me] || []).some((g) => g.id === ask.client.id)) { ask.status = 'approved'; return oauthBack(ask, { code: `fake-${id}` }); }
+    }
+    if (ask.user !== me) return oauthRefuse(404, 'oauth_authorization_not_found', 'authorization not found');
+    return { authorization_id: id, redirect_uri: ask.redirect, client: ask.client, user: { id: me, email: session.user.email }, scope: 'email' };
+  }),
+  approveAuthorization: (id) => oauthDecide('oauth_approve', id, true),
+  denyAuthorization: (id) => oauthDecide('oauth_deny', id, false),
+  listGrants: () => oauthCall('oauth_grants', (state, me) => (state.grants[me] || []).map((client) => ({ client, scopes: ['email'], granted_at: new Date().toISOString() }))),
+  revokeGrant: ({ clientId }) => oauthCall('oauth_revoke', (state, me) => {
+    if (!(state.grants[me] || []).some((g) => g.id === clientId)) return oauthRefuse(404, 'oauth_consent_not_found', 'No active grant found for this client');
+    state.grants[me] = state.grants[me].filter((g) => g.id !== clientId);
+    return {};
+  }),
+};
+window.fakeOAuth = {
+  ask({ client, name, redirect = `${location.origin}/account/#/account/ai` }) {
+    const state = oauthState();
+    const id = `fake${Math.random().toString(36).slice(2).padEnd(12, '0')}`;
+    state.asks[id] = { client: { id: client, name, uri: '', logo_uri: '' }, redirect, status: 'pending', until: Date.now() + 600000 };
+    localStorage.setItem('sg-fake-oauth', JSON.stringify(state));
+    return id;
+  },
+};
+/** Practice: a link with ?client=…&name=… stands for an app asking (there is no real one to start from). Before the page reads it. */
+function practiceLink() {
+  const [path, search] = location.hash.split('?');
+  const query = new URLSearchParams(search);
+  if (path !== '#/account/ai/connect' || !query.get('client')) return;
+  history.replaceState(null, '', `${path}?authorization_id=${window.fakeOAuth.ask({ client: query.get('client'), name: query.get('name') || '' })}`);
+}
+practiceLink();
+window.addEventListener('hashchange', practiceLink);
+
 // Files: kept in memory for this tab (gone after a reload), enough to try attachments. The Vault's 3D models stay.
 const fakeFiles = new Map();
 const kept = (mode, act) => new Promise((ok, bad) => {

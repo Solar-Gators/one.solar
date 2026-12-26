@@ -8,6 +8,7 @@ import { pm } from '../projects/api.js';
 import { openPicker } from './projects/pick.js';
 import { renderRoleNotes, notesHref } from './roleNotes.js';
 import { ask } from '../../../shared/ask.js';
+import { mayUseAi } from './ai/core.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
@@ -193,7 +194,7 @@ export async function renderAccount(el, { config, params, rerender }) {
           <div id="hours-errors"></div>
           <button type="submit" class="btn">Save hours</button></form>
       </section>` : ''}
-      ${Number(config.schemaVersion) >= 130 ? `<section class="card">
+      ${Number(config.schemaVersion) >= 130 && mayUseAi() ? `<section class="card">
         <h2>Your AI</h2>
         <p class="muted">Connect Claude or ChatGPT, so you can ask it about your work on one.solar. It never sees or does more than you can.</p>
         <a class="btn" href="#/account/ai">Open Your AI</a>

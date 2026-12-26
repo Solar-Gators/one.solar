@@ -122,6 +122,7 @@ orders/                  Orders; its js/ and css/ also run Finances, Sponsors an
     views/               One file per page (login, account, admin, requests, …)
 finances/, sponsors/, admin/, inventory/, projects/, events/   index.html only: the same code as Orders, as its own app
 account/, help/, sign-in/   index.html only: My account, Help and the one sign-in page, for every app (same code)
+connect-ai/              Where Supabase sends someone whose AI wants to connect; opens the page in My account (docs/ai-access.md)
 manifest.webmanifest, sw.js   Installing one.solar as an app (covers every app, opens the home screen)
 evals/index.html         Solar Evals (one page: evaluations, forms, questionnaires, setup)
 gatorwire/index.html     GatorWire (a built file: upload new builds here)
@@ -183,7 +184,7 @@ a page's code: the database decides, and the page only hides what someone can't 
 New features sometimes need a database change. These live in `supabase/migrations/` as numbered files. When one is added, leads see a yellow **"Database update needed"** banner naming the file until it's applied.
 
 ### Automatic (once set up below)
-Supabase's GitHub integration (Supabase → **Settings → Integrations → GitHub**, repository `Solar-Gators/one.solar`, **Deploy to production** on, branch `main`) runs every new file in `supabase/migrations/` when it reaches `main`, and redeploys the functions listed in `supabase/config.toml` (with **Verify JWT** off for send-notifications). It keeps its own list of what ran, in `supabase_migrations.schema_migrations`; our ledger (`schema_migrations`, below) still records and guards every file too.
+Supabase's GitHub integration (Supabase → **Settings → Integrations → GitHub**, repository `Solar-Gators/one.solar`, **Deploy to production** on, branch `main`) runs every new file in `supabase/migrations/` when it reaches `main`, and redeploys the functions listed in `supabase/config.toml` (with **Verify JWT** off for both, `send-notifications` and `ai`). It keeps its own list of what ran, in `supabase_migrations.schema_migrations`; our ledger (`schema_migrations`, below) still records and guards every file too.
 - **Put database changes through a pull request**, so the tests (which build the whole database from the migrations) pass *before* it reaches `main`. The database changes as soon as the pull request merges; the website follows about 15 minutes later, when its tests have passed again. So the pages that are live now must keep working with the new database.
 - **Back up first** (see [RECOVERY.md](RECOVERY.md)) before merging anything that changes or removes data.
 - After merging: Supabase → **Settings → Integrations → GitHub** (or the commit's checks on GitHub) shows the run; the "Database update needed" banner goes away; `select * from schema_migrations order by version desc limit 3;` shows the new file.

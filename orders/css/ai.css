@@ -47,6 +47,8 @@
 .ai-lists span { color: var(--muted); }
 .ai-lists ul { margin: 2px 0 0; padding-left: 16px; }
 .ai-consent { max-width: 720px; margin: 24px auto; }
+.ai-back-to { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); overflow-wrap: anywhere; }
+.ai-back-to strong { display: inline-block; }   /* an address is never broken in the middle of a line that could hold it */
 .ai-consent h1 { font-size: var(--fs-xl); margin: 0 0 10px; overflow-wrap: anywhere; }
 
 /* Admin: which apps an AI may use */

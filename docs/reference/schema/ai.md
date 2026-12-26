@@ -21,43 +21,45 @@ Read: only through functions
 
 ## Functions the website calls (22)
 
-- `ai_act(tool text, a jsonb)` → jsonb · 130:499
-- `ai_ask(tool text, a jsonb)` → jsonb · 130:601 · needs `users.manage`
-- `ai_begin(tool text, args jsonb)` → jsonb · 130:248
+- `ai_act(tool text, a jsonb)` → jsonb · 130:509
+- `ai_ask(tool text, a jsonb)` → jsonb · 130:611 · needs `users.manage`
+- `ai_begin(tool text, args jsonb)` → jsonb · 130:258
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
-- `ai_connect(client text, name text, level text)` → void · 130:754
-- `ai_disconnect(client text)` → void · 130:781
-- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 130:276
-- `ai_home()` → jsonb · 130:738 · needs `site.admin`
-- `ai_item(id text)` → uuid · 130:313
-- `ai_log_recent()` → jsonb · 130:834 · needs `site.admin`
-- `ai_need(tool text)` → jsonb · 130:229
-- `ai_order(id text)` → uuid · 130:324
-- `ai_person(who text)` → uuid · 130:300
-- `ai_read(tool text, a jsonb)` → jsonb · 130:357
-- `ai_request_decide(id uuid, yes bool)` → jsonb · 130:809
-- `ai_rows(key text, rows jsonb)` → jsonb · 130:349
-- `ai_run(tool text, args jsonb)` → jsonb · 130:705
-- `ai_save_team(p jsonb)` → void · 130:791 · needs `site.admin`
-- `ai_set_level(client text, level text)` → void · 130:769
-- `ai_space(space text)` → uuid · 130:335
-- `ai_tools()` → jsonb · 130:693
+- `ai_connect(client text, name text, level text)` → void · 130:776
+- `ai_disconnect(client text)` → void · 130:803
+- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 130:286
+- `ai_home()` → jsonb · 130:758 · needs `site.admin`
+- `ai_item(id text)` → uuid · 130:323
+- `ai_log_recent()` → jsonb · 130:856 · needs `site.admin`
+- `ai_need(tool text)` → jsonb · 130:239
+- `ai_order(id text)` → uuid · 130:334
+- `ai_person(who text)` → uuid · 130:310
+- `ai_read(tool text, a jsonb)` → jsonb · 130:367
+- `ai_request_decide(id uuid, yes bool)` → jsonb · 130:831
+- `ai_rows(key text, rows jsonb)` → jsonb · 130:359
+- `ai_run(tool text, args jsonb)` → jsonb · 130:715
+- `ai_save_team(p jsonb)` → void · 130:813 · needs `site.admin`
+- `ai_set_level(client text, level text)` → void · 130:791
+- `ai_space(space text)` → uuid · 130:345
+- `ai_tools()` → jsonb · 130:703
 
-## Helpers, only used inside the database (11)
+## Helpers, only used inside the database (13)
 
 - `ai_args_problem(p jsonb, args jsonb)` → text · 130:165
 - `ai_catalog()` → jsonb · 130:123
-- `ai_do(action text, a jsonb, basis jsonb)` → void · 130:581
+- `ai_do(action text, a jsonb, basis jsonb)` → void · 130:591
 - `ai_gate_ready()` → bool · 130:92
-- `ai_live(user uuid, client text)` → jsonb · 130:213
-- `ai_plain(p text)` → text · 130:572
+- `ai_live(user uuid, client text)` → jsonb · 130:222
+- `ai_plain(p text)` → text · 130:582
 - `ai_rank(level text)` → int · 130:118
-- `ai_role_names(roles text[])` → text · 130:576
+- `ai_role_names(roles text[])` → text · 130:586
 - `ai_schema(p jsonb)` → jsonb · 130:151
-- `ai_team()` → jsonb · 130:203
-- `ai_website()` → void · 130:728
+- `ai_team()` → jsonb · 130:212
+- `ai_website()` → void · 130:738
+- `ai_website_open()` → void · 130:749
+- `ai_who_may(user uuid)` → bool · 130:208
 
 ## Trigger functions (1)
 
-- `ai_person_left` · 130:852
+- `ai_person_left` · 130:874

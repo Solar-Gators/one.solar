@@ -11,3 +11,9 @@ project_id = "one-solar"
 # CRON_SECRET), and the scheduled job has no sign-in, so Supabase's own JWT check must stay off.
 [functions.send-notifications]
 verify_jwt = false
+
+# Where people's own AIs connect (docs/ai-access.md). An AI app's first call has no sign-in yet and has to be told where to
+# get one, so Supabase's own check must stay off. The function answers 401 without a sign-in, has no key of its own, and
+# the database checks every call (Admins only for now, and off until an Admin turns it on).
+[functions.ai]
+verify_jwt = false

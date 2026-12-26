@@ -90,7 +90,7 @@ await test('newer apps: headers that say something else than the body are refuse
 await test('no sign-in, or an old one: 401 that says where to sign in', async () => {
   const none = await handleMcp(new Request('https://x.test/ai', { method: 'POST', body: '{}' }), fake());
   assert.equal(none.status, 401);
-  assert.equal(none.headers.get('www-authenticate'), 'Bearer resource_metadata="https://x.test/ai/oauth-protected-resource"');
+  assert.equal(none.headers.get('www-authenticate'), 'Bearer resource_metadata="https://x.test/ai/oauth-protected-resource", scope="email"');
   for (const m of [msg('initialize', { protocolVersion: '2025-11-25' }), msg('tools/list'), msg('tools/call', { name: 'whoami' })]) {
     const old = await ask(m, { headers: { authorization: 'Bearer old' } });
     assert.equal(old.status, 401);
@@ -158,6 +158,9 @@ await test('the Supabase function says where to sign in, uses no service key, an
   assert.equal(where, 'https://p.supabase.co/functions/v1/ai/oauth-protected-resource');
   const info = await (await serve(new Request('http://edge/ai/oauth-protected-resource'))).json();
   assert.equal(info.resource, 'https://p.supabase.co/functions/v1/ai');
+  assert.deepEqual(info.scopes_supported, ['email'], 'never openid: it fails with the old JWT secret');
+  assert.equal(none.headers.get('access-control-allow-origin'), null, 'not open to web pages');
+  assert.equal(none.status, 401);
   assert.deepEqual(info.authorization_servers, ['https://p.supabase.co/auth/v1']);
 });
 

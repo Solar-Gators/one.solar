@@ -6,7 +6,8 @@
 import { esc, errorBox, fmtDateTime, bindCopyButtons, howItWorks } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
-import { ai, AI_ADDRESS, LEVELS, level, within, aiName } from './core.js';
+import { settingName } from '../adminSetup.js';
+import { ai, appSignIn, mayUseAi, ADMINS_ONLY_TEXT, AI_ADDRESS, LEVELS, level, within, aiName } from './core.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Roles and settings reach other people, so approving one is asked twice. */
@@ -15,20 +16,26 @@ const stateOf = (r) => (r.state === 'waiting' && Date.now() - new Date(r.created
 const OUTCOME = { done: ['Approved', 'tone-green'], refused: ['Refused', 'tone-gray'], expired: ['Expired', 'tone-amber'] };
 /** What the database wrote about a request, from the real records: what it is, then "From:" and "To:" (now, and after), then the rest. */
 function readSummary(summary) {
-  const [title = 'Request', ...lines] = String(summary || '').split('\n').filter((l) => l.trim());
+  const [first = 'Request', ...lines] = String(summary || '').split('\n').filter((l) => l.trim());
+  const title = first.replace(/^(Change the setting )([a-z]+\.\w+)$/, (_, words, key) => `${words}“${settingName(key)}”`);
   const part = (word) => lines.find((l) => l.startsWith(`${word}: `))?.slice(word.length + 2);
   const [from, to] = [part('From'), part('To')];
   const change = from !== undefined && to !== undefined;
   return { title, from, to, change, rest: change ? lines.filter((l) => !/^(From|To): /.test(l)) : lines };
 }
+/** Which AI asked (an older request may not say). */
+const asker = (r) => (r.ai ? `Asked by <bdi>${esc(aiName(r.ai))}</bdi>` : 'Asked');
 const summaryHtml = (s) => `${s.change ? `<dl class="ai-change"><div><dt>Now</dt><dd>${esc(s.from || 'Nothing')}</dd></div><div><dt>If you approve</dt><dd>${esc(s.to || 'Nothing')}</dd></div></dl>` : ''}${s.rest.map((l) => `<p>${esc(l)}</p>`).join('')}`;
 
 export async function renderYourAi(el) {
   const head = `<div class="page-header"><div><h1>Your AI</h1><p class="subtitle"><a href="#/account">Back to My account</a></p></div></div>`;
+  const closed = () => { el.innerHTML = `${head}<div class="account-page"><section class="card"><p>${ADMINS_ONLY_TEXT}</p></section></div>`; };
+  if (!mayUseAi()) return closed();
   let home;
   const load = async () => { home = await ai.home(); };
   const redraw = async (focus) => {
     await load();
+    if (home.open === false) return closed();
     draw();
     el.querySelector(focus)?.focus();
   };
@@ -37,7 +44,7 @@ export async function renderYourAi(el) {
     const s = readSummary(r.summary);
     return `<article class="ai-request" data-request="${esc(r.id)}" aria-labelledby="ai-r-${i}">
       <h3 id="ai-r-${i}">${esc(s.title)}</h3>
-      <p class="muted small">Asked ${esc(fmtDateTime(r.created_at))}. Waits until ${esc(fmtDateTime(new Date(new Date(r.created_at).getTime() + DAY).toISOString()))}.</p>
+      <p class="muted small">${asker(r)}, ${esc(fmtDateTime(r.created_at))}. Waits until ${esc(fmtDateTime(new Date(new Date(r.created_at).getTime() + DAY).toISOString()))}.</p>
       <div class="ai-summary">${summaryHtml(s)}</div>
       <div data-errors></div>
       <div class="ai-buttons"><button type="button" class="btn btn-primary" data-yes aria-describedby="ai-r-${i}">Approve</button>
@@ -86,7 +93,7 @@ export async function renderYourAi(el) {
           <div id="ai-errors"></div></section>` : ''}
         ${past.length ? `<section class="card"><h2 id="ai-past" tabindex="-1">Earlier requests</h2>
           ${past.map((r) => { const [word, tone] = OUTCOME[r.state] || [r.state, 'tone-gray']; const s = readSummary(r.summary); return `<div class="ai-past"><div><strong>${esc(s.title)}</strong>${s.change ? `<p class="small">${esc(s.from || 'Nothing')} → ${esc(s.to || 'Nothing')}</p>` : ''}${r.state === 'expired' ? '<p class="muted small">It wasn\'t approved within a day, or the AI was disconnected. Nothing changed.</p>' : ''}
-            <div class="muted small">Asked ${esc(fmtDateTime(r.created_at))}</div></div><span class="chip-tone ${tone}">${esc(word)}</span></div>`; }).join('')}</section>` : ''}
+            <div class="muted small">${asker(r)}, ${esc(fmtDateTime(r.created_at))}</div></div><span class="chip-tone ${tone}">${esc(word)}</span></div>`; }).join('')}</section>` : ''}
       </div>`;
     bind(waiting);
   }
@@ -133,9 +140,10 @@ export async function renderYourAi(el) {
       row.querySelector('[data-disconnect]').onclick = async () => {
         if (!(await ask({ title: `Disconnect ${name}?`, text: 'It\'s cut off at once. Anything it asked for that still waits for your OK is dropped. To use it again, connect it again.', ok: 'Disconnect', danger: true }))) return;
         try {
-          await ai.disconnect(c.client_id);
+          await ai.disconnect(c.client_id);   // this is what cuts it off; Supabase forgetting its sign-in is tidying up
+          const tidy = await appSignIn.revoke(c.client_id).then(() => true, () => false);
           await redraw('#ai-connected');
-          toast(`${name} is disconnected.`);
+          toast(tidy ? `${name} is disconnected.` : `${name} is disconnected and can't reach anything. Supabase still lists its sign-in; that goes the next time you connect an AI.`);
         } catch (err) { fail(err); }
       };
     });
@@ -148,6 +156,7 @@ export async function renderYourAi(el) {
     el.querySelector('#ai-again').onclick = () => renderYourAi(el);
     return;
   }
+  if (home.open === false) return closed();   // the role went since this page was opened
   bindCopyButtons(el);
   draw();
 }

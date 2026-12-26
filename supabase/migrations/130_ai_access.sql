@@ -1,12 +1,12 @@
 -- People's own AI (Claude, ChatGPT…): it signs in as one person, at the level they chose, and never reaches more than they do.
--- Off until an Admin turns it on. A sign-in made for an AI carries a client_id, a website sign-in doesn't, and THE DATABASE
+-- Off until an Admin turns it on, and for now only Admins may use it (ai_who_may: the one place to change). A sign-in made for an AI carries a client_id, a website sign-in doesn't, and THE DATABASE
 -- tells them apart: an AI's sign-in reaches ai_tools and ai_run, nothing else (ai_check_request).
 --   level read:  look things up          (ai_read: runs as the person, so the usual read rules decide)
 --   level act:   also everyday changes   (ai_act: the same checked functions the pages use)
 --   level admin: also ASK for roles, settings and approvals (ai_ask). They wait until the same person approves on the website.
 -- What the AI's server and the pages get:
 --   ai_run   → {data, note, cut?}, or {error, code} (an answer, not an exception, so the refusal stays in the log)
---              code: off | not_connected | not_member | level | app_off | limit | unknown_tool | bad_args | failed
+--              code: off | not_open | not_connected | not_member | level | app_off | limit | unknown_tool | bad_args | failed
 --   ai_tools → [{name, title, description, level, inputSchema}], or an error saying why not
 --   ai_log_recent → {mine: [{at, ai, tool, level, ok}], team: [{name, connections, calls_today, calls_week, refused_week, last_used}] or null}
 --   apps that can be left out: projects, vault, events, orders, finances, sponsors, inventory, people, files, evals
@@ -200,6 +200,15 @@ $$;
 
 -- ---- What a connection may do right now ---------------------------------------------------------------------------
 
+/**
+ * Who may use an AI at all. For now: people on the team who are Admins (site.admin). Everything asks this one function, at
+ * every call, so an Admin who loses the role loses the AI at once. To open it to everyone on the team: a new migration
+ * replaces the body with `select p_user is not null and is_member(p_user)`, and ADMINS_ONLY in orders/js/views/ai/core.js.
+ */
+create or replace function public.ai_who_may(p_user uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp
+as $$ select p_user is not null and is_member(p_user) and user_has_permission(p_user, 'site.admin') $$;
+
 create or replace function public.ai_team()
 returns jsonb language sql stable security definer set search_path = public, pg_temp
 as $$
@@ -216,6 +225,7 @@ as $$
 declare v_team jsonb := ai_team(); c ai_connections;
 begin
   if p_user is null or not is_member(p_user) then return jsonb_build_object('code', 'not_member', 'error', 'This account isn''t on the team (any more), so its AI can''t use one.solar.'); end if;
+  if not ai_who_may(p_user) then return jsonb_build_object('code', 'not_open', 'error', 'Connecting an AI is only open to Admins for now.'); end if;
   if v_team -> 'on' <> 'true'::jsonb or not ai_gate_ready() then return jsonb_build_object('code', 'off', 'error', 'The team has AI access turned off. An Admin can turn it on.'); end if;
   select * into c from ai_connections where user_id = p_user and client_id = p_client;
   if c.user_id is null or c.revoked_at is not null then
@@ -735,17 +745,29 @@ begin
 end;
 $$;
 
+/** …and only for people who may use an AI. (Disconnecting isn't checked: someone who no longer may can still cut theirs off.) */
+create or replace function public.ai_website_open()
+returns void language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+begin
+  perform ai_website();
+  if not ai_who_may(auth.uid()) then raise exception 'Connecting an AI is only open to Admins for now.' using errcode = '42501'; end if;
+end;
+$$;
+
 create or replace function public.ai_home()
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 begin
   perform ai_website();
-  return ai_team() || jsonb_build_object('admin', has_permission('site.admin'), 'ready', ai_gate_ready(),
+  if not ai_who_may(auth.uid()) then return '{"on": false, "open": false}'; end if;
+  return ai_team() || jsonb_build_object('open', true, 'admin', has_permission('site.admin'), 'ready', ai_gate_ready(),
     'connections', (select coalesce(jsonb_agg(jsonb_build_object('client_id', c.client_id, 'name', c.name, 'level', c.level, 'connected_at', c.connected_at,
         'last_used', (select max(at) from ai_log l where l.user_id = c.user_id and l.client_id = c.client_id),
         'calls_today', (select count(*) from ai_log l where l.user_id = c.user_id and l.client_id = c.client_id and l.at > now() - interval '2 days' and os_day(l.at) = os_today())) order by c.connected_at desc), '[]')
       from ai_connections c where c.user_id = auth.uid() and c.revoked_at is null),
     'requests', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'action', r.action, 'summary', r.summary, 'created_at', r.created_at,
+        'ai', coalesce((select c.name from ai_connections c where c.user_id = r.user_id and c.client_id = r.client_id), ''),
         'state', case when r.state = 'waiting' and r.created_at <= now() - interval '1 day' then 'expired' else r.state end) order by r.created_at desc), '[]')
       from (select * from ai_requests where user_id = auth.uid() and created_at > now() - interval '30 days' order by created_at desc limit 40) r));
 end;
@@ -756,7 +778,7 @@ returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare t jsonb := ai_team(); v_client text := btrim(coalesce(p_client, ''));
 begin
-  perform ai_website();
+  perform ai_website_open();
   if t -> 'on' <> 'true'::jsonb or not ai_gate_ready() then raise exception 'Connecting an AI is turned off for the team.'; end if;
   if length(v_client) not between 1 and 200 then raise exception 'That AI can''t be connected: its link is missing something.'; end if;
   if ai_rank(p_level) = 0 then raise exception 'Choose what it may do.'; end if;
@@ -770,7 +792,7 @@ create or replace function public.ai_set_level(p_client text, p_level text)
 returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  perform ai_website();
+  perform ai_website_open();
   if ai_rank(p_level) = 0 then raise exception 'Choose what it may do.'; end if;
   if ai_rank(p_level) > ai_rank(ai_team() ->> 'ceiling') then raise exception 'The team doesn''t allow that level right now.'; end if;
   update ai_connections set level = p_level where user_id = auth.uid() and client_id = p_client and revoked_at is null;
@@ -793,7 +815,7 @@ returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare v_bad text;
 begin
-  perform ai_website();
+  perform ai_website_open();
   perform require_permission('site.admin');
   if jsonb_typeof(p -> 'on') is distinct from 'boolean' or ai_rank(p ->> 'ceiling') = 0 or jsonb_typeof(p -> 'apps_off') is distinct from 'array' then raise exception 'Those AI settings aren''t complete.'; end if;
   select x into v_bad from jsonb_array_elements_text(p -> 'apps_off') x where x not in ('projects', 'vault', 'events', 'orders', 'finances', 'sponsors', 'inventory', 'people', 'files', 'evals') limit 1;
@@ -811,7 +833,7 @@ returns jsonb language plpgsql security definer set search_path = public, pg_tem
 as $$
 declare r ai_requests; v jsonb;
 begin
-  perform ai_website();
+  perform ai_website_open();
   select * into r from ai_requests where id = p_id and user_id = auth.uid() for update;
   if r.id is null then raise exception 'That request isn''t yours, or it''s gone.'; end if;
   if r.state <> 'waiting' then raise exception 'That request was already dealt with.'; end if;
@@ -835,7 +857,7 @@ create or replace function public.ai_log_recent()
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 begin
-  perform ai_website();
+  perform ai_website_open();
   return jsonb_build_object(
     'mine', (select coalesce(jsonb_agg(jsonb_build_object('at', l.at, 'ai', coalesce(c.name, ''), 'tool', l.tool, 'level', l.level, 'ok', l.ok) order by l.id desc), '[]')
       from (select * from ai_log where user_id = auth.uid() order by at desc limit 50) l left join ai_connections c on c.user_id = l.user_id and c.client_id = l.client_id),
@@ -861,8 +883,8 @@ $$;
 drop trigger if exists ai_person_left on public.profile_roles;
 create trigger ai_person_left after insert on public.profile_roles for each row when (new.role in ('alumni', 'guest')) execute function public.ai_person_left();
 
-revoke execute on function public.ai_rank(text), public.ai_catalog(), public.ai_schema(jsonb), public.ai_args_problem(jsonb, jsonb), public.ai_gate_ready(), public.ai_team(), public.ai_live(uuid, text),
-  public.ai_plain(text), public.ai_role_names(text[]), public.ai_do(text, jsonb, jsonb), public.ai_website(), public.ai_person_left() from public, anon, authenticated;
+revoke execute on function public.ai_rank(text), public.ai_catalog(), public.ai_schema(jsonb), public.ai_args_problem(jsonb, jsonb), public.ai_gate_ready(), public.ai_team(), public.ai_who_may(uuid), public.ai_live(uuid, text),
+  public.ai_plain(text), public.ai_role_names(text[]), public.ai_do(text, jsonb, jsonb), public.ai_website(), public.ai_website_open(), public.ai_person_left() from public, anon, authenticated;
 revoke execute on function public.ai_need(text), public.ai_begin(text, jsonb), public.ai_end(bigint, boolean, jsonb), public.ai_person(text), public.ai_item(text), public.ai_order(text), public.ai_space(text),
   public.ai_rows(text, jsonb), public.ai_read(text, jsonb), public.ai_act(text, jsonb), public.ai_ask(text, jsonb), public.ai_tools(), public.ai_run(text, jsonb), public.ai_home(), public.ai_connect(text, text, text),
   public.ai_set_level(text, text), public.ai_disconnect(text), public.ai_save_team(jsonb), public.ai_request_decide(uuid, boolean), public.ai_log_recent() from public, anon;

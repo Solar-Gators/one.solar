@@ -1,12 +1,12 @@
 # Connecting your own AI
 
-**Not turned on.** This is a try-out that runs on one computer. Nothing here is on the live site until the steps under
-[Turning it on for real](#turning-it-on-for-real) are done.
+**Off, and for Admins only.** Merging this puts the pages, the database part and the server in place, but nobody can connect until the
+steps under [Turning it on](#turning-it-on) are done. Until then the server answers every call with 401.
 
 ## What people can do
 You connect an AI app you already use (Claude, or any app that supports MCP, the common way for AI apps to use other
 tools) to one.solar. You sign in on the website, choose how much it may do, and it then works **as you**: it sees what you
-see and nothing more. A guest or former member can't connect one.
+see and nothing more. **For now only Admins can** (see [Opening it to everyone](#opening-it-to-everyone)).
 
 | Level | Your AI can |
 | --- | --- |
@@ -21,7 +21,9 @@ Lowering the level or disconnecting works from the AI's next call.
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to
   (`client_id`). With that mark the database allows two functions, `ai_tools` and `ai_run`, and refuses every other
   function, table and file. The website's own sign-in has no mark and works as before.
-- `ai_run` checks every call again: are you still on the team, is it switched on, is this app still connected, does the
+- `ai_who_may` says who may use this at all: for now, Admins. Every function here asks it, so an Admin who loses the role loses
+  their AI at the next call. (Made Admin again, the same connection works again.)
+- `ai_run` checks every call again: may you use this, are you still on the team, is it switched on, is this app still connected, does the
   level cover it, is the app left out, too many calls? Then it runs with your own rights.
 - An AI can't approve its own request: approving needs the website's sign-in, and the summary you read there is written by
   the database from the real records.
@@ -31,51 +33,120 @@ Lowering the level or disconnecting works from the AI's next call.
   but no AI is certain to resist. What limits the damage is the level, and approving by hand.
 - What your AI reads goes to the company that runs it.
 
+- **Connecting:** the AI app sends you to Supabase, which sends you to `/connect-ai/` → My account → "Connect …?". That page
+  shows the app's name and the address you go back to, both as Supabase gave them. Allow first writes our own connection with the level you chose, and
+  only then approves the app in Supabase; if that fails, ours is taken back.
+- Supabase lets an app you allowed before straight through without asking. So the page first makes Supabase forget every app
+  that isn't connected here. Disconnecting makes it forget that one. Don't use this Supabase project's OAuth server for anything else.
+
 ## Trying it on this computer
-`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230`. Open that address for the practice sign-ins and the
+`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there everyone may connect one, not only Admins). Open that address for the practice sign-ins and the
 command that connects an AI. It stops with Ctrl+C and forgets everything.
-Tests: `node tests/run-all.mjs aiAccess aiServer`.
+Tests: `node tests/run-all.mjs aiAccess aiServer` and `npx playwright test tests/e2e/ai.spec.mjs`.
 
-## Turning it on for real
-A maintainer does these, on a separate Supabase test project first. Do step 6 before anyone connects.
+## Turning it on
+The person who owns the Supabase project does these, in this order. Nothing here signs anyone out.
 
-1. Merge the migration. It adds the gate and leaves connecting off. If Supabase refuses the gate, connecting can't be turned on at all.
-2. Supabase → **Settings → JWT Keys**: move to an asymmetric signing key (ES256). The AI server asks Supabase to check each
-   sign-in, so it works with either kind, but Supabase recommends this for sign-ins given to other apps, and some of those
-   ask for `openid`, which fails without it. Rotate, wait until old sign-ins have run out, and only then revoke the old key.
-3. **Authentication → OAuth Server**: turn it on, and set the authorization path to the website's "connect an AI" page. The path is
-   added to the Site URL (**Authentication → URL Configuration**).
-4. Same page, **dynamic client registration**: on lets any AI app introduce itself, which most need. Then the connect page
-   must always ask the person and show where they will be sent back to. Off means adding each app by hand under **OAuth Apps**.
-5. Add this to `supabase/config.toml`; the next merge deploys the server. Supabase's own check must be off, because an AI
-   app's first call has no sign-in yet and has to be told where to get one:
-   ```toml
-   [functions.ai]
-   verify_jwt = false
+1. **Merge.** Then in Supabase → **Edge Functions**, check that `ai` is in the list with "Verify JWT" off. (If `ai` failed to deploy, the rest of the site is fine.)
+2. **Check the signing key.** Supabase → **Settings → JWT Keys**. If the current key says ECC (P-256) or RSA, go on to step 3.
+   If it says Legacy HS256, you can also go on: see [About the signing key](#about-the-signing-key).
+3. **Check the Site URL.** **Authentication → URL Configuration**: it must be `https://one.ufsolargators.org` with no folder after it (a last slash is fine).
+4. **Authentication → OAuth Server:**
+   1. Turn on **Enable the Supabase OAuth Server**.
+   2. **Authorization Path**: `/connect-ai/` (with both slashes).
+   3. Turn on **Allow Dynamic OAuth Apps** and confirm. Claude introduces itself this way. It means any app may *ask*; none
+      gets in unless an Admin presses Allow.
+   4. **Save**.
+5. **one.solar → Admin → AI access:** keep "Read only", and turn on **Let Admins connect their own AI**. If the switch is greyed out, the
+   database's check isn't in place: stop, and look at the migration's warnings.
+6. **Connect one AI** (next section), then do [Checking the gate](#checking-the-gate) before using it for real.
+
+## Connecting Claude
+The address is on **My account → Your AI**: `https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`
+
+- **claude.ai or the desktop app** (Free, Pro, Max): [Connectors](https://claude.ai/customize/connectors) → **Add** → **Add custom connector** → paste the
+  address → **Continue** → keep what it detected (sign-in: OAuth, client: automatic registration) → **Add** → **Connect**. On a Team or Enterprise plan an Owner
+  of that plan adds it first. ([Claude's steps](https://claude.com/docs/connectors/custom/add-unlisted))
+- **Claude Code:** `claude mcp add --transport http onesolar https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`, then
+  type `/mcp` in Claude Code and choose **onesolar** to sign in. If it says the redirect address is wrong, remove it (`claude mcp remove onesolar`) and add it again with
+  `--callback-port 8080` before the name. ([Claude Code's steps](https://code.claude.com/docs/en/mcp))
+
+one.solar opens. Check the address you go back to: `claude.ai`, or `localhost` for Claude Code. Choose a level, press **Allow**.
+Then ask it "Who am I on one.solar?".
+
+## Checking the gate
+With a real AI sign-in, everything except the two AI functions must be refused. This needs someone who can run commands. Never paste the
+token into a chat, an issue or this repo.
+
+1. Connect [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector) (`npx @modelcontextprotocol/inspector`) to the address
+   as in the section above, and copy the access token from its sign-in steps. It lasts an hour.
+2. In Git Bash:
+   ```bash
+   read -rs T    # paste the token, press Enter
+   U=https://xvacijpdfqccsigcoctg.supabase.co
+   K=sb_publishable_XI0bjN64ejNPSkG2ZCk3ZQ_rkskphBu    # the public key, from shared/config.js
+   try() { curl -s -o /dev/null -w "%{http_code}  $*\n" -H "apikey: $K" -H "Authorization: Bearer $T" -H "Content-Type: application/json" "$@"; }
+   try $U/rest/v1/rpc/ai_tools -d '{}'             # 200
+   try $U/rest/v1/profiles                         # 403
+   try $U/rest/v1/rpc/ai_home -d '{}'              # 403
+   try $U/graphql/v1 -d '{"query":"{__typename}"}'  # 403
+   curl -s -H "apikey: $K" -H "Authorization: Bearer $T" -H "Content-Type: application/json" $U/storage/v1/object/list/vault-models -d '{"prefix":""}'   # [] or an error
+   try -X PUT $U/auth/v1/user -d '{"data":{"x":1}}' # 401 or 403
    ```
-   The address to give an AI is `https://<project>.supabase.co/functions/v1/ai`.
-6. Check the gate with a real AI sign-in: reading `/rest/v1/profiles`, calling another function, `/graphql/v1`, downloading a file and
-   listening to live changes must all be refused, and the website must still work.
-7. In one.solar's Admin page: turn it on, keep the highest level at `read`, and try it with a few people.
+3. Press **Disconnect** in one.solar and ask the AI something: it must be refused at once.
 
-**To stop everything:** turn it off in Admin (at once), or turn off the OAuth Server in Supabase.
+If anything else answers with data or a change, switch it off (next section) and say so before going on.
+
+## Switching it off
+From quickest to most thorough; each works by itself:
+1. **one.solar → Admin → AI access:** turn the switch off. Every AI is refused from its next call.
+2. **Supabase → Authentication → OAuth Server:** turn it off. No app can sign in or renew. A sign-in already handed out lasts up to an hour, so do step 1 too.
+3. **Remove the server:** take `[functions.ai]` out of `supabase/config.toml` (and the folder, which a test compares with it), merge, and delete `ai` under **Edge Functions**.
+
+One person's AI: **My account → Your AI → Disconnect**.
+
+## Opening it to everyone
+1. A new migration that replaces one function:
+   ```sql
+   create or replace function public.ai_who_may(p_user uuid)
+   returns boolean language sql stable security definer set search_path = public, pg_temp
+   as $$ select p_user is not null and is_member(p_user) $$;
+   ```
+2. `ADMINS_ONLY = false` in `orders/js/views/ai/core.js`.
+
+Merge both together, and change the sentence "only open to Admins for now" in the migration's error messages if someone can still meet it.
+
+## About the signing key
+Supabase signs every sign-in with a key. New projects have an "asymmetric" one; older ones have the "legacy JWT secret".
+- **Is the change required?** Not for this, as far as the documentation says. Supabase recommends it for sign-ins given to other apps, and it *is* required when an app
+  asks for `openid`. Our server tells apps to ask for `email` only. If an AI still fails right after Allow, this is the first thing to change.
+- **Does it sign people out?** No. Sign-ins from before keep working until they run out, and renew by themselves.
+- **Can it break the site?** Changing (rotating) the key shouldn't: the website uses the new publishable key, and `send-notifications` asks
+  Supabase to check sign-ins. **Revoking** the old secret can: every old-style `anon` and `service_role` key stops working,
+  and `send-notifications` uses one of those names. Anything outside this repo that uses the `service_role` key (SharePoint sync) would stop too. So don't revoke it for this.
+- **How:** **Settings → JWT Keys** → **Migrate JWT secret** → wait 5 minutes → **Rotate keys**. Leave the old one under "Previously used".
+  Then sign in to one.solar in a private window, and check that an email still goes out. ([Supabase's page](https://supabase.com/docs/guides/auth/signing-keys))
 
 ## Not proven yet
-None of this has run against a real Supabase project. Before step 7, find out:
-- **Supabase's own account address (`/auth/v1/user`) is outside our database gate.** In Supabase's
-  [current code](https://github.com/supabase/auth/blob/master/internal/api/api.go) an AI's sign-in may read the account there but not
-  change the email or password, or approve another app. Test that on the project: if a change goes through, don't turn this on.
-- That real AI sign-ins carry `client_id` on every token, also after they renew.
+None of this has run against a real Supabase project. Step 6 is there to find out:
+- That real AI sign-ins carry `client_id` on every token, also after they renew ([documented](https://supabase.com/docs/guides/auth/oauth-server/token-security)).
 - That Supabase runs our check before every API call, and keeps doing so after an update of the project.
-- That `send-notifications` should refuse an AI's sign-in. Today it accepts any team member's, so an AI could start a sending run
-  (only messages that are already waiting).
+- **Supabase's own account address (`/auth/v1/user`) is outside our gate.** In Supabase's
+  [current code](https://github.com/supabase/auth/blob/master/internal/api/api.go) an AI's sign-in may read the account there (name, email) but not
+  change it or approve another app. If a change goes through, switch it off.
+- That Claude and others get through the real sign-in and connect page. Supabase calls its OAuth server a beta. It compares the address to go back to
+  exactly, and Claude Code uses a different port each time, which is what `--callback-port` is for.
 - A sign-in isn't tied to the AI server's address, which the MCP rules ask for. A connected app could call the database directly
   with it, and meets the same gate there.
-- That Claude, ChatGPT and others get through the real sign-in and connect page.
 
-Sources: [MCP over HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) ·
+`send-notifications` refuses an AI's sign-in, and `supabase/restore/post_restore.sql` puts the gate back after a restore.
+
+Sources: [OAuth server](https://supabase.com/docs/guides/auth/oauth-server/getting-started) ·
+[its steps](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows) ·
+[MCP with it](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) ·
+[what deploys at a merge](https://supabase.com/docs/guides/deployment/branching/github-integration) ·
+[shared code in functions](https://supabase.com/docs/guides/functions/development-environment) ·
+[what Claude needs](https://claude.com/docs/connectors/building/authentication) ·
+[MCP over HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) ·
 [MCP sign-in](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) ·
-[Supabase OAuth server](https://supabase.com/docs/guides/auth/oauth-server/getting-started) ·
-[its tokens](https://supabase.com/docs/guides/auth/oauth-server/token-security) ·
-[MCP in an Edge Function](https://supabase.com/docs/guides/ai-tools/byo-mcp) ·
 [PostgREST's check before each call](https://docs.postgrest.org/en/stable/references/transactions.html)

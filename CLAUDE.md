@@ -5,7 +5,7 @@ assistants (Cursor, Copilot, Codex…) can be pointed at both. For people: READM
 
 ## What this is
 - A static site (plain ES modules, no build step) on GitHub Pages: https://one.ufsolargators.org/
-- One Supabase project (Postgres, Auth, Storage, one Edge Function). Reads go through row-level security; every write is
+- One Supabase project (Postgres, Auth, Storage, two Edge Functions). Reads go through row-level security; every write is
   a database function that checks permissions itself. The pages only hide what a person can't use.
 
 ## Where things are
