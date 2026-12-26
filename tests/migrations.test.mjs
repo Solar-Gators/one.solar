@@ -240,11 +240,13 @@ await test('every migration file is named the way the Supabase CLI reads it (NNN
   }
 });
 
-await test('supabase/config.toml deploys every function, keeps send-notifications\' JWT check off, and never touches Auth', () => {
+await test('supabase/config.toml deploys every function but the AI try-out, keeps send-notifications\' JWT check off, and never touches Auth', () => {
   const toml = read('supabase/config.toml');
   const declared = [...toml.matchAll(/^\[functions\.([a-z0-9-]+)\]/gm)].map((m) => m[1]);
   const folders = readdirSync(new URL('../supabase/functions/', import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.deepEqual(declared.sort(), folders.sort(), 'each folder in supabase/functions has a [functions.<name>] section');
+  // _shared holds code, not a function. `ai` is a try-out: listing it would put it live at the next merge.
+  const notDeployed = ['_shared', 'ai'];
+  assert.deepEqual(declared.sort(), folders.filter((f) => !notDeployed.includes(f)).sort(), 'each folder in supabase/functions has a [functions.<name>] section');
   const section = toml.split(/^\[functions\.send-notifications\]/m)[1].split(/^\[/m)[0];
   assert.match(section, /^verify_jwt\s*=\s*false\s*$/m, 'send-notifications: verify_jwt = false (the scheduled job has no sign-in)');
   // Without [remotes] the integration leaves these alone, but none belong here anyway: they're set in the dashboard.

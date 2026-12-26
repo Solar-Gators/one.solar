@@ -19,6 +19,9 @@ import { renderHomeScreen, renderOtherApps } from './views/adminApps.js';
 import { renderWorkflow, renderNotifications } from './views/adminWorkflow.js';
 import { renderDiagnostics } from './views/diagnostics.js';
 import { renderAdminSharepoint } from './views/adminSharepoint.js';
+import { renderYourAi } from './views/ai/yourAi.js';
+import { renderAiConnect } from './views/ai/connect.js';
+import { renderAdminAi } from './views/ai/admin.js';
 import { renderHelp } from './views/help.js';
 import { renderOsInbox } from './views/osInbox.js';
 import { renderOsDeleted } from './views/osDeleted.js';
@@ -263,6 +266,7 @@ const ROUTES = [
   { pattern: /^\/admin\/notifications$/, nav: 'admin', view: renderNotifications, perm: tabPerms('notifications') },
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
   { pattern: /^\/admin\/sharepoint$/, nav: 'admin', view: renderAdminSharepoint, perm: tabPerms('sharepoint') },
+  { pattern: /^\/admin\/ai$/, nav: 'admin', view: renderAdminAi, perm: tabPerms('ai') },   // 130
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },
   { pattern: /^\/inbox(?:\/(updates))?$/, nav: 'inbox', view: renderOsInbox },
   { pattern: /^\/inbox\/season$/, nav: 'inbox', view: renderOsSeason },   // 107: are you coming back?
@@ -273,6 +277,9 @@ const ROUTES = [
   // "Admin" opens the first tab this person can use.
   { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, group, hidden]) => !hidden && group !== 'Orders' && perms.some((p) => auth.can(p))) || ['users'])[0]}` },
   { pattern: /^\/account$/, nav: 'account', view: renderAccount },
+  // Your AI (130): connect your own Claude or ChatGPT, and approve what it asks for.
+  { pattern: /^\/account\/ai$/, nav: 'account', view: renderYourAi },
+  { pattern: /^\/account\/ai\/connect$/, nav: 'account', view: renderAiConnect },
   // Signed in already (or just now, with nowhere to go back to): the one.solar home screen.
   { pattern: /^\/sign-in$/, view: async () => location.replace(appUrl('')) },
   { pattern: /^\/reset-password$/, view: renderResetPassword },

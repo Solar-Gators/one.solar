@@ -9,6 +9,8 @@
 --   * the private "attachments" bucket and who may read, upload and delete files in it (017, read rule
 --     from 025). Without them, attachments can't be opened or added.
 --   * the public "sgaa" bucket (SGAA photos) and who may upload and delete in it (052).
+--   * the rules that keep a person's connected AI away from files, and the check that runs before each request
+--     (130). Without them, AI access stays off.
 -- The FILES in the buckets aren't in a dump either: copy them separately (docs/RECOVERY.md, step 5).
 --
 -- Safe to run more than once. It changes nothing in the public schema.
@@ -95,6 +97,29 @@ begin
   $p$;
 end
 $storage$;
+
+-- ---- People's AIs reach only their own tools ------------------------------------------
+do $ai$
+declare t text;
+begin
+  if to_regprocedure('public.ai_check_request()') is null then return; end if;   -- a dump from before 130
+  foreach t in array array['storage.objects', 'storage.buckets', 'realtime.messages'] loop
+    if to_regclass(t) is null then continue; end if;
+    begin
+      execute format('drop policy if exists "ai: not for an AI" on %s', t);
+      execute format('create policy "ai: not for an AI" on %s as restrictive for all to authenticated using ((select public.ai_client()) is null) with check ((select public.ai_client()) is null)', t);
+    exception when insufficient_privilege then
+      if t = 'storage.objects' then raise; end if;
+      raise warning 'No rule could be added to %.', t;
+    end;
+  end loop;
+  if exists (select 1 from pg_roles where rolname = 'authenticator')
+     and not exists (select 1 from pg_roles, unnest(rolconfig) c where rolname = 'authenticator' and c like 'pgrst.db_pre_request=%') then
+    execute $q$alter role authenticator set pgrst.db_pre_request = 'public.ai_check_request'$q$;
+    notify pgrst, 'reload config';
+  end if;
+end
+$ai$;
 
 -- ---- Check ---------------------------------------------------------------------------
 select

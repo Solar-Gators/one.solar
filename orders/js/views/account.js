@@ -193,6 +193,11 @@ export async function renderAccount(el, { config, params, rerender }) {
           <div id="hours-errors"></div>
           <button type="submit" class="btn">Save hours</button></form>
       </section>` : ''}
+      ${Number(config.schemaVersion) >= 130 ? `<section class="card">
+        <h2>Your AI</h2>
+        <p class="muted">Connect Claude or ChatGPT, so you can ask it about your work on one.solar. It never sees or does more than you can.</p>
+        <a class="btn" href="#/account/ai">Open Your AI</a>
+      </section>` : ''}
       <section class="card">
         <h2>Change password</h2>
         ${passwordForm('Update password')}

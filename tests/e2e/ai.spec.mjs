@@ -1,0 +1,232 @@
+/**
+ * Your AI (130), clicked through on the fake backend: an Admin turns it on, connects an AI, changes its level, approves and
+ * refuses what it asks for, and disconnects it; a member never sees the Admin page. The AI's own calls are made in the
+ * database with an AI's sign-in, through the same function its server uses (ai_run). No console errors.
+ *
+ *   AI_SHOTS=<folder> also saves a picture of every page and state, on a laptop and a phone.
+ */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp, answer, sql } from './helpers.mjs';
+
+const TEST_PASS = ['ai', 'fake', 'mode', 'only', '4471'].join('-');
+const ADMIN = { name: 'Ada Admin', email: 'ai-admin@ufl.edu', password: TEST_PASS };
+const MEM = { name: 'Milo Member', email: 'ai-mem@ufl.edu', password: TEST_PASS };
+const CLIENT = 'practice-client-1';
+const CONNECT = `/account/#/account/ai/connect?client=${CLIENT}&name=Practice%20Claude`;
+
+const LAPTOP = { width: 1366, height: 820 };
+const PHONE = { width: 375, height: 800 };
+async function shot(page, name, { dark = false } = {}) {
+  // Nothing may stick out sideways on a phone, whether or not pictures are taken.
+  await page.setViewportSize(PHONE);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name}: wider than a phone`).toBeLessThanOrEqual(375);
+  if (process.env.AI_SHOTS) {
+    const was = await page.evaluate(() => document.documentElement.dataset.theme || '');
+    const theme = (t) => page.evaluate((x) => { if (x) document.documentElement.dataset.theme = x; else delete document.documentElement.dataset.theme; }, t);
+    const dialog = await page.locator('.ask-dialog').count();
+    for (const [size, viewport] of [['phone', PHONE], ['laptop', LAPTOP]]) {
+      await page.setViewportSize(viewport);
+      for (const mode of dark ? ['', 'dark'] : ['']) {
+        await theme(mode || was);
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: `${process.env.AI_SHOTS}/${name}-${size}${mode ? '-dark' : ''}.png`, fullPage: !dialog });
+      }
+      await theme(was);
+    }
+  }
+  await page.setViewportSize(LAPTOP);
+}
+/** To another page of the same app, without loading everything again. */
+const go = async (page, hash, landmark) => { await page.evaluate((h) => (location.hash = h), hash); await expect(page.locator(landmark).first()).toBeVisible(); };
+/** The same page again, read fresh. */
+const again = async (page, landmark) => { const hash = await page.evaluate(() => location.hash); await go(page, '#/account', '#profile-form'); await go(page, hash, landmark); };
+const turnOn = (page, ceiling = 'admin') => sql(page, `insert into app_settings (key, value) values ('ai', jsonb_build_object('on', true, 'ceiling', $1::text, 'apps_off', '[]'::jsonb)) on conflict (key) do update set value = excluded.value`, [ceiling]);
+const member = async (page) => {
+  await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data, email_confirmed_at) values ('00000000-0000-4000-8000-0000000000e1', $1, 'fake', jsonb_build_object('full_name', $2::text), now())`, [MEM.email, MEM.name]);
+  await sql(page, `delete from profile_roles where user_id = '00000000-0000-4000-8000-0000000000e1'`);
+  await sql(page, `insert into profile_roles (user_id, role) values ('00000000-0000-4000-8000-0000000000e1', 'member')`);
+};
+/** What the AI does: one tool, signed in as this person's AI. Answers what the tool answered. */
+async function aiCalls(page, who, tool, args) {
+  await sql(page, 'create table if not exists test_ai_said (said jsonb)');
+  await sql(page, 'delete from test_ai_said');
+  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  await sql(page, `do $t$ declare v uuid := (select id from profiles where email = ${q(who.email)}); begin
+    perform set_config('request.jwt.claim.sub', v::text, true);
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v, 'role', 'authenticated', 'client_id', ${q(CLIENT)})::text, true);
+    insert into test_ai_said select ai_run(${q(tool)}, ${q(JSON.stringify(args))}::jsonb); end $t$`);
+  const rows = await sql(page, 'select said from test_ai_said');
+  return (rows.rows || rows)[0].said;
+}
+const first = async (page, query, params) => { const r = await sql(page, query, params); return (r.rows || r)[0]; };
+
+test('off at first, and a member never sees the Admin page', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, MEM, ['member']);
+
+  // A member: from My account to Your AI, not turned on yet, and no Admin page.
+  await open(page, '/account/#/account', '#profile-form');
+  await shot(page, '00-my-account');
+  await page.getByRole('link', { name: 'Open Your AI' }).click();
+  await expect(page.getByRole('heading', { name: 'Not turned on yet' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /under AI access/ })).toHaveCount(0);
+  await shot(page, '01-not-on');
+  await go(page, CONNECT.slice('/account/'.length), '.ai-consent');
+  await expect(page.locator('.ai-consent')).toContainText('nothing was connected');
+  await shot(page, '02-connect-off');
+  await open(page, '/admin/#/admin/ai', '.no-access');
+  await expect(page.locator('#ai-on')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('an Admin turns it on, sets the limit and leaves an app out', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await open(page, '/admin/#/admin/ai', '#ai-on');
+  await expect(page.locator('#ai-on')).not.toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await shot(page, '03-admin-start');
+  await page.locator('#ai-on').click();
+  await expect(page.locator('.ask-dialog')).toBeVisible();
+  await shot(page, '04-admin-turn-on');
+  await answer(page);
+  await expect(page.locator('.os-toast')).toContainText('People can connect an AI now');
+
+  // The limit is Read only: the other levels can't be picked, and Read only is chosen.
+  await open(page, CONNECT, '.ai-consent form');
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Everyday changes', exact: true })).toBeDisabled();
+  await shot(page, '05-connect-limited');
+
+  await open(page, '/admin/#/admin/ai', '#ai-on');
+  await page.getByRole('radio', { name: /admin requests/ }).check();
+  await expect(page.locator('.os-toast')).toContainText('admin requests');
+  await page.getByRole('checkbox', { name: 'Solar Evals' }).uncheck();
+  await expect(page.locator('.os-toast')).toContainText('Solar Evals is left out');
+  await page.reload();
+  await expect(page.getByRole('radio', { name: /admin requests/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Solar Evals' })).not.toBeChecked();
+
+  expect(problems).toEqual([]);
+});
+
+test('connect, change the level, approve and refuse, disconnect', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await member(page);
+  await turnOn(page);
+  await open(page, '/account/#/account/ai', '#ai-address');
+  await expect(page.locator('#ai-address')).toHaveValue(/\/functions\/v1\/ai$/);
+  await expect(page.locator('.ai-page')).toContainText('No AI connected yet');
+  await shot(page, '06-none-connected');
+  await go(page, CONNECT.slice('/account/'.length), '.ai-consent form');
+  await expect(page.locator('.ai-consent')).toContainText('Practice Claude');
+  await expect(page.locator('.ai-consent')).toContainText(ADMIN.email);
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await shot(page, '07-connect', { dark: true });
+  await page.getByRole('button', { name: "Don't allow" }).click();
+  await expect(page.getByRole('heading', { name: 'Not connected' })).toBeVisible();
+  await shot(page, '08-not-allowed');
+  expect((await first(page, 'select count(*)::int n from ai_connections')).n).toBe(0);
+  await again(page, '.ai-consent form');
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Connected' })).toBeFocused();
+  await shot(page, '09-connected');
+  expect((await first(page, 'select level from ai_connections')).level).toBe('read');
+
+  // Read only can't ask for a role; the level is changed here, with the keyboard focus kept.
+  expect((await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] })).code).toBe('level');
+  await page.getByRole('link', { name: 'Go to Your AI' }).click();
+  await page.getByLabel('What Practice Claude may do').selectOption('admin');
+  await expect(page.locator('.os-toast')).toContainText('Saved for Practice Claude');
+  await expect(page.getByLabel('What Practice Claude may do')).toBeFocused();
+  expect((await first(page, 'select level from ai_connections')).level).toBe('admin');
+
+  // It asks for two things. Refusing changes nothing; approving a role is asked twice and then happens.
+  const asked = await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] });
+  expect(asked.error, JSON.stringify(asked)).toBeUndefined();
+  const setting = await aiCalls(page, ADMIN, 'request_setting_change', { key: 'general.teamName', value: 'Sun Gators' });
+  expect(setting.error, JSON.stringify(setting)).toBeUndefined();
+  await again(page, '[data-request]');
+  const card = (text) => page.locator('[data-request]', { hasText: text });
+  await expect(page.locator('[data-request]')).toHaveCount(2);
+  await expect(card('Milo Member')).toContainText('Treasurer');
+  await shot(page, '10-waiting', { dark: true });
+  await card('general.teamName').getByRole('button', { name: 'Refuse' }).click();
+  await expect(page.locator('.os-toast')).toContainText('Nothing changed');
+  await expect(card('general.teamName')).toHaveCount(0);
+  expect((await first(page, `select value ->> 'teamName' t from app_settings where key = 'general'`)).t).not.toBe('Sun Gators');
+
+  const roles = async () => (await first(page, `select string_agg(role, ',' order by role) r from profile_roles where user_id = (select id from profiles where email = $1)`, [MEM.email])).r;
+  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  await expect(page.locator('.ask-dialog')).toBeVisible();
+  await shot(page, '11-approve-twice');
+  await answer(page, false);
+  expect(await roles()).toBe('member');
+  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  expect(await answer(page)).toContain('Treasurer');
+  await expect(page.locator('.os-toast')).toContainText('Approved and done');
+  expect(await roles()).toBe('treasurer');
+
+  // One nobody looked at for a day has expired, and one that can't be done any more says why.
+  await aiCalls(page, ADMIN, 'request_setting_change', { key: 'general.teamName', value: 'Moon Gators' });
+  await sql(page, `update ai_requests set created_at = now() - interval '25 hours' where state = 'waiting'`);
+  await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['member'] });
+  await again(page, '[data-request]');
+  await expect(page.locator('.ai-past', { hasText: 'Moon Gators' })).toContainText('Expired');
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = $1 on conflict do nothing`, [MEM.email]);
+  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  await answer(page);
+  await expect(card('Milo Member').getByRole('alert')).toContainText('nothing was done');
+  await shot(page, '12-changed-since');
+
+  await page.getByRole('button', { name: 'Disconnect Practice Claude' }).click();
+  await shot(page, '13-disconnect');
+  await answer(page);
+  await expect(page.locator('[data-client]')).toHaveCount(0);
+  await expect(page.locator('#ai-connected')).toBeFocused();
+  expect((await aiCalls(page, ADMIN, 'whoami', {})).code).toBe('not_connected');
+  expect(problems).toEqual([]);
+});
+
+test('a lower limit, a page that doesn\'t load, and links that aren\'t right', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await turnOn(page, 'read');
+  await sql(page, `insert into ai_connections (user_id, client_id, name, level) select id, $2, 'Practice Claude', 'act' from profiles where email = $1`, [ADMIN.email, CLIENT]);
+  for (const tool of ['whoami', 'my_work', 'create_item']) await aiCalls(page, ADMIN, tool, {});
+
+  // A lower limit counts at once and says so.
+  await open(page, '/account/#/account/ai', '[data-client]');
+  await expect(page.locator('[data-client]')).toContainText("because of the team's limit");
+  await shot(page, '14-team-limit');
+  await open(page, '/admin/#/admin/ai', '.ai-table');
+  await expect(page.locator('.ai-table')).toContainText(ADMIN.name);
+  await shot(page, '15-admin-in-use', { dark: true });
+
+  // A page that can't load says so, and tries again.
+  await open(page, '/account/#/account/ai', '#ai-address');
+  await page.evaluate(() => localStorage.setItem('sg-fake-fail', 'ai_home'));
+  await page.reload();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('.ai-page')).toHaveCount(0);
+  await shot(page, '16-load-failed');
+  await page.evaluate(() => localStorage.removeItem('sg-fake-fail'));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('#ai-address')).toBeVisible();
+
+  // A link with no AI in it, and a name that tries to look like something else.
+  await go(page, '#/account/ai/connect', '.ai-consent');
+  await expect(page.locator('.ai-consent')).toContainText("doesn't say which AI");
+  await shot(page, '17-broken-link');
+  const odd = encodeURIComponent(`<img src=x onerror=alert(1)>\u202E ${'very long name '.repeat(8)}`);
+  await go(page, `#/account/ai/connect?client=x&name=${odd}`, '.ai-consent form');
+  await expect(page.locator('.ai-consent img')).toHaveCount(0);
+  expect((await page.locator('.ai-consent h1 bdi').innerText()).length).toBeLessThanOrEqual(60);
+  await shot(page, '18-odd-name');
+  expect(problems).toEqual([]);
+});

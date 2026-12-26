@@ -177,7 +177,11 @@ test('the team logo sits under the email and the Teams card (when the website ad
     const id = url.match(/user_id=eq\.([^&]+)/)[1];
     return new Response(JSON.stringify(members.includes(id) ? [{ role: 'member' }] : []));
   };
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const site = `h.${part({ sub: USER, name: 'Zoë ÿÿÿ' })}.s`, ai = `h.${part({ sub: USER, client_id: 'practice-ai', name: 'Zoë ÿÿÿ' })}.s`;
   const checks = [
+    ['a team member\'s real-looking website token', { authorization: `Bearer ${site}` }, { [site]: USER }, [USER], 'member'],
+    ['the AI a team member connected', { authorization: `Bearer ${ai}` }, { [ai]: USER }, [USER], ''],
     ['a team member\'s sign-in', { authorization: 'Bearer aaa.bbb.ccc' }, { 'aaa.bbb.ccc': USER }, [USER], 'member'],
     ['a Guest or former member (no team role)', { authorization: 'Bearer aaa.bbb.ccc' }, { 'aaa.bbb.ccc': USER }, [], ''],
     ['an expired or made-up token', { authorization: 'Bearer xxx.yyy.zzz' }, {}, [USER], ''],

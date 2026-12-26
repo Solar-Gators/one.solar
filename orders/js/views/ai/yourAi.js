@@ -1,0 +1,153 @@
+/**
+ * account/#/account/ai (130): "Your AI". The address to paste into Claude or ChatGPT, what they asked for that waits for
+ * this person's OK, and the AIs they connected, each with its level. Opened from My account.
+ * Everything redraws in place, and the cursor goes to the part that changed.
+ */
+import { esc, errorBox, fmtDateTime, bindCopyButtons, howItWorks } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
+import { toast } from '../../../../shared/toast.js';
+import { ai, AI_ADDRESS, LEVELS, level, within, aiName } from './core.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Roles and settings reach other people, so approving one is asked twice. */
+const ASK_TWICE = /role|setting|permission/;
+const stateOf = (r) => (r.state === 'waiting' && Date.now() - new Date(r.created_at) >= DAY ? 'expired' : r.state);
+const OUTCOME = { done: ['Approved', 'tone-green'], refused: ['Refused', 'tone-gray'], expired: ['Expired', 'tone-amber'] };
+/** What the database wrote about a request, from the real records: what it is, then "From:" and "To:" (now, and after), then the rest. */
+function readSummary(summary) {
+  const [title = 'Request', ...lines] = String(summary || '').split('\n').filter((l) => l.trim());
+  const part = (word) => lines.find((l) => l.startsWith(`${word}: `))?.slice(word.length + 2);
+  const [from, to] = [part('From'), part('To')];
+  const change = from !== undefined && to !== undefined;
+  return { title, from, to, change, rest: change ? lines.filter((l) => !/^(From|To): /.test(l)) : lines };
+}
+const summaryHtml = (s) => `${s.change ? `<dl class="ai-change"><div><dt>Now</dt><dd>${esc(s.from || 'Nothing')}</dd></div><div><dt>If you approve</dt><dd>${esc(s.to || 'Nothing')}</dd></div></dl>` : ''}${s.rest.map((l) => `<p>${esc(l)}</p>`).join('')}`;
+
+export async function renderYourAi(el) {
+  const head = `<div class="page-header"><div><h1>Your AI</h1><p class="subtitle"><a href="#/account">Back to My account</a></p></div></div>`;
+  let home;
+  const load = async () => { home = await ai.home(); };
+  const redraw = async (focus) => {
+    await load();
+    draw();
+    el.querySelector(focus)?.focus();
+  };
+
+  function requestCard(r, i) {
+    const s = readSummary(r.summary);
+    return `<article class="ai-request" data-request="${esc(r.id)}" aria-labelledby="ai-r-${i}">
+      <h3 id="ai-r-${i}">${esc(s.title)}</h3>
+      <p class="muted small">Asked ${esc(fmtDateTime(r.created_at))}. Waits until ${esc(fmtDateTime(new Date(new Date(r.created_at).getTime() + DAY).toISOString()))}.</p>
+      <div class="ai-summary">${summaryHtml(s)}</div>
+      <div data-errors></div>
+      <div class="ai-buttons"><button type="button" class="btn btn-primary" data-yes aria-describedby="ai-r-${i}">Approve</button>
+        <button type="button" class="btn" data-no aria-describedby="ai-r-${i}">Refuse</button></div></article>`;
+  }
+
+  function connectionRow(c, i) {
+    const over = !within(c.level, home.ceiling);
+    const today = Number(c.calls_today) || 0;
+    return `<div class="ai-row" data-client="${esc(c.client_id)}">
+      <div><strong><bdi>${esc(aiName(c.name))}</bdi></strong>
+        <div class="muted small">Connected ${esc(fmtDateTime(c.connected_at))} · ${c.last_used ? `Last used ${esc(fmtDateTime(c.last_used))}` : 'Not used yet'}${today ? ` · Used ${today} time${today === 1 ? '' : 's'} today` : ''}</div>
+        ${over ? `<div class="hint hint-warn">Works as "${esc(level(home.ceiling).label)}" for now, because of the team's limit.</div>` : ''}</div>
+      <div class="ai-row-do"><label class="sr-only" for="ai-l-${i}">What ${esc(aiName(c.name))} may do</label>
+        <select id="ai-l-${i}" data-level>${LEVELS.map((l) => `<option value="${l.key}" ${l.key === c.level ? 'selected' : ''} ${within(l.key, home.ceiling) || l.key === c.level ? '' : 'disabled'}>${esc(l.label)}</option>`).join('')}</select>
+        <button type="button" class="btn" data-disconnect aria-label="Disconnect ${esc(aiName(c.name))}">Disconnect</button></div></div>`;
+  }
+
+  function draw() {
+    const { ceiling } = home;
+    const on = home.on && home.ready;
+    const connections = home.connections || [];
+    const requests = (home.requests || []).map((r) => ({ ...r, state: stateOf(r) }));
+    const waiting = requests.filter((r) => r.state === 'waiting');
+    const past = requests.filter((r) => r.state !== 'waiting').slice(0, 8);
+    el.innerHTML = `${head}
+      <div class="account-page ai-page">
+        <p class="ai-lead">Connect Claude or ChatGPT and ask it about your work on one.solar. It signs in as you, so it never sees or does more than you can.</p>
+        ${waiting.length ? `<section class="card ai-waiting"><h2 id="ai-waiting" tabindex="-1">Waiting for your OK</h2>
+          <p class="muted">Your AI asked for ${waiting.length === 1 ? 'this' : 'these'}. Nothing happens until you approve.</p>
+          ${waiting.map(requestCard).join('')}</section>` : ''}
+        ${on ? `<section class="card"><h2>Connect an AI</h2>
+          <div class="field"><label for="ai-address">Paste this address into your AI</label>
+            <div class="ai-address"><input id="ai-address" type="text" readonly value="${esc(AI_ADDRESS)}">
+              <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div></div>
+          <ol class="ai-steps"><li>In Claude or ChatGPT, open Settings and find Connectors (ChatGPT may call them Apps).</li>
+            <li>Add your own connector and paste the address.</li><li>one.solar opens and asks what it may do. You choose.</li></ol>
+          ${within('admin', ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} An Admin can change the limit.</p>`}
+          ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
+            <p>Changes it makes show your name. one.solar counts how often it's used but doesn't keep what you asked, except the requests that need your OK.</p>
+            <p>Disconnect it here at any time and it's cut off at once.</p>`)}</section>`
+    : `<section class="card"><h2>Not turned on yet</h2><p>The team hasn't turned on connecting an AI. ${home.admin ? 'You can turn it on in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'If you\'d use it, tell an Admin. There\'s nothing else you need to do.'}</p>
+          ${connections.length ? '<p class="muted">The AIs below stay on your list but can\'t reach anything while this is off.</p>' : ''}</section>`}
+        ${on || connections.length ? `<section class="card"><h2 id="ai-connected" tabindex="-1">Connected</h2>
+          ${connections.length ? connections.map(connectionRow).join('') : '<div class="empty"><p>No AI connected yet. Copy the address above to add one.</p></div>'}
+          <div id="ai-errors"></div></section>` : ''}
+        ${past.length ? `<section class="card"><h2 id="ai-past" tabindex="-1">Earlier requests</h2>
+          ${past.map((r) => { const [word, tone] = OUTCOME[r.state] || [r.state, 'tone-gray']; const s = readSummary(r.summary); return `<div class="ai-past"><div><strong>${esc(s.title)}</strong>${s.change ? `<p class="small">${esc(s.from || 'Nothing')} → ${esc(s.to || 'Nothing')}</p>` : ''}${r.state === 'expired' ? '<p class="muted small">It wasn\'t approved within a day, or the AI was disconnected. Nothing changed.</p>' : ''}
+            <div class="muted small">Asked ${esc(fmtDateTime(r.created_at))}</div></div><span class="chip-tone ${tone}">${esc(word)}</span></div>`; }).join('')}</section>` : ''}
+      </div>`;
+    bind(waiting);
+  }
+
+  function bind(waiting) {
+    el.querySelector('#ai-address')?.addEventListener('focus', (e) => e.target.select());
+    el.querySelectorAll('[data-request]').forEach((card) => {
+      const r = waiting.find((x) => x.id === card.dataset.request);
+      const buttons = card.querySelectorAll('button');
+      const decide = async (yes) => {
+        if (yes && ASK_TWICE.test(r.action) && !(await ask({ title: `${readSummary(r.summary).title}?`, text: `${(({ change, from, to, rest }) => [...(change ? [`From: ${from}`, `To: ${to}`] : []), ...rest])(readSummary(r.summary)).join('\n\n')}\n\nIt happens right away.`, ok: 'Approve the change' }))) return;
+        buttons.forEach((b) => (b.disabled = true));
+        try {
+          await ai.decide(r.id, yes);
+          toast(yes ? 'Approved and done.' : 'Refused. Nothing changed.');
+          await redraw(waiting.length > 1 ? '#ai-waiting' : '#ai-past');
+        } catch (err) {
+          card.querySelector('[data-errors]').innerHTML = errorBox(err);
+          buttons.forEach((b) => (b.disabled = false));
+        }
+      };
+      card.querySelector('[data-yes]').onclick = () => decide(true);
+      card.querySelector('[data-no]').onclick = () => decide(false);
+    });
+    el.querySelectorAll('[data-client]').forEach((row) => {
+      const c = home.connections.find((x) => x.client_id === row.dataset.client);
+      const name = aiName(c.name);
+      const select = row.querySelector('[data-level]');
+      const fail = (err) => { el.querySelector('#ai-errors').innerHTML = errorBox(err); };
+      const change = async (to, undo) => {
+        const from = c.level;
+        select.disabled = true;
+        try {
+          await ai.setLevel(c.client_id, to);
+          await redraw(`#${select.id}`);
+          toast(`Saved for ${name}.`, 'ok', undo && within(from, home.ceiling) ? { undo: () => change(from, false) } : {});
+        } catch (err) {
+          select.disabled = false;
+          select.value = from;
+          fail(err);
+        }
+      };
+      select.onchange = () => change(select.value, true);
+      row.querySelector('[data-disconnect]').onclick = async () => {
+        if (!(await ask({ title: `Disconnect ${name}?`, text: 'It\'s cut off at once. Anything it asked for that still waits for your OK is dropped. To use it again, connect it again.', ok: 'Disconnect', danger: true }))) return;
+        try {
+          await ai.disconnect(c.client_id);
+          await redraw('#ai-connected');
+          toast(`${name} is disconnected.`);
+        } catch (err) { fail(err); }
+      };
+    });
+  }
+
+  try {
+    await load();
+  } catch (err) {
+    el.innerHTML = `${head}<div class="account-page">${errorBox(err)}<button type="button" class="btn" id="ai-again">Try again</button></div>`;
+    el.querySelector('#ai-again').onclick = () => renderYourAi(el);
+    return;
+  }
+  bindCopyButtons(el);
+  draw();
+}

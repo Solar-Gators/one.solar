@@ -1,0 +1,67 @@
+/* Your AI and AI access (130): loaded by account/index.html and admin/index.html, after styles.css. */
+.ai-lead { margin: 0 0 14px; max-width: 62ch; }
+.ai-page h2:focus, .ai-consent h1:focus { outline: none; }
+.ai-page bdi, .ai-consent bdi, .ai-table bdi { overflow-wrap: anywhere; }
+.ai-address { display: flex; gap: 8px; }
+.ai-address input { flex: 1; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-sm); text-overflow: ellipsis; }
+.ai-steps { margin: 0 0 12px; padding-left: 20px; }
+.ai-steps li { margin: 3px 0; }
+.ai-limit { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); }
+
+/* One connected AI */
+.ai-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border-soft); }
+.ai-row-do { display: flex; gap: 8px; align-items: center; }
+.ai-row-do select { width: 300px; }
+
+/* What waits for an OK */
+.ai-request { padding: 14px 0; border-top: 1px solid var(--border-soft); }
+.ai-request:last-child { padding-bottom: 0; }
+.ai-request h3 { margin: 0; font-size: var(--fs-md); }
+.ai-request > p { margin: 2px 0 10px; }
+.ai-summary { margin-bottom: 12px; overflow-wrap: anywhere; }
+.ai-summary p, .ai-past p { margin: 0 0 6px; }
+.ai-change { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 6px 0; border: 1px solid var(--border); border-radius: var(--r); }
+.ai-change > div { padding: 8px 12px; }
+.ai-change > div + div { border-left: 1px solid var(--border); background: var(--st-info-bg); color: var(--st-info-fg); }
+.ai-change dt { font-size: var(--fs-xs); opacity: .85; }
+.ai-change dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ai-buttons { display: flex; gap: 8px; }
+.ai-past { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+
+/* Choosing a level: connecting, and the team's limit */
+.ai-choices { border: 0; margin: 14px 0; padding: 0; }
+.ai-choices legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.ai-choice { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r); }
+.ai-choice + .ai-choice { margin-top: 8px; }
+.ai-choice:hover:not(.is-off) { border-color: var(--muted); }
+.ai-choice:has(input:checked) { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
+.ai-choice input { position: relative; z-index: 1; margin: 3px 0 0; width: 16px; height: 16px; }
+.ai-choice label { font-weight: 600; margin: 0; }
+.ai-choice:not(.is-off) label::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
+.ai-choice-about { grid-column: 2; font-size: var(--fs-sm); }
+.ai-choice-about p { margin: 0; color: var(--muted); }
+.ai-choice.is-off { background: var(--surface-2); }
+.ai-choice.is-off label { color: var(--muted); }
+.ai-choice .ai-over { margin-top: 6px; font-weight: 600; }
+.ai-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; }
+.ai-lists span { color: var(--muted); }
+.ai-lists ul { margin: 2px 0 0; padding-left: 16px; }
+.ai-consent { max-width: 720px; margin: 24px auto; }
+.ai-consent h1 { font-size: var(--fs-xl); margin: 0 0 10px; overflow-wrap: anywhere; }
+
+/* Admin: which apps an AI may use */
+.ai-switch { display: flex; gap: 10px; align-items: flex-start; }
+.ai-switch input { margin-top: 3px; }
+.ai-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; }
+.ai-apps label { display: flex; gap: 8px; align-items: center; min-height: 38px; font-weight: 400; }
+
+@media (max-width: 640px) {
+  .ai-row, .ai-lists { grid-template-columns: minmax(0, 1fr); }
+  .ai-row-do { flex-wrap: wrap; }
+  .ai-row-do :is(select, .btn) { width: 100%; min-height: 44px; }
+  .ai-buttons .btn, .ai-address > * { min-height: 44px; }
+  .ai-buttons .btn { flex: 1; }
+  .ai-address { flex-direction: column; }
+  .ai-address input { flex: none; }
+  .ai-consent { margin: 0; }
+}
