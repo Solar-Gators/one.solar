@@ -1,7 +1,13 @@
 -- PLM Vault: each subsystem's projects, folders and file links, set up by its leads. Files stay where they are
 -- (SolidWorks PDM, Altium 365, Teams): only a name, a link or a PDM path, a number, a revision and a state are kept here.
--- It starts empty. Everyone on the team reads; a subsystem's leads, its division's Chief Engineers and Admins change it.
+-- It starts empty. Built so everyone on the team reads, and a subsystem's leads, its division's Chief Engineers and Admins
+-- change it. FOR NOW ONLY ADMINS GET IN (vaultx_in, the one place that decides): they try it out first.
 select public.migration_begin(129);
+
+/** Who gets into the Vault at all. Opening it to the team is one new migration that makes this just is_member(). */
+create or replace function public.vaultx_in()
+returns boolean language sql stable security definer set search_path = public, pg_temp
+as $$ select coalesce(is_member() and has_permission('site.admin'), false) $$;
 
 create table if not exists public.vault_nodes (
   id              uuid primary key default gen_random_uuid(),
@@ -67,13 +73,13 @@ alter table public.vault_parts enable row level security;
 alter table public.vault_nodes enable row level security;
 alter table public.vault_prefs enable row level security;
 drop policy if exists "team reads" on public.vault_nodes;
-create policy "team reads" on public.vault_nodes for select to authenticated using ((select is_member()));
+create policy "team reads" on public.vault_nodes for select to authenticated using ((select vaultx_in()));
 drop policy if exists "own view" on public.vault_prefs;
-create policy "own view" on public.vault_prefs for select to authenticated using (user_id = (select auth.uid()));
+create policy "own view" on public.vault_prefs for select to authenticated using (user_id = (select auth.uid()) and (select vaultx_in()));
 drop policy if exists "team reads" on public.vault_models;
-create policy "team reads" on public.vault_models for select to authenticated using ((select is_member()));
+create policy "team reads" on public.vault_models for select to authenticated using ((select vaultx_in()));
 drop policy if exists "team reads" on public.vault_parts;
-create policy "team reads" on public.vault_parts for select to authenticated using ((select is_member()));
+create policy "team reads" on public.vault_parts for select to authenticated using ((select vaultx_in()));
 revoke all on public.vault_nodes, public.vault_prefs, public.vault_models, public.vault_parts from public, anon, authenticated;
 grant select on public.vault_nodes, public.vault_prefs, public.vault_models, public.vault_parts to authenticated;
 
@@ -81,7 +87,7 @@ grant select on public.vault_nodes, public.vault_prefs, public.vault_models, pub
 create or replace function public.vaultx_can_edit(p_sub uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp
 as $$
-  select is_member() and (has_permission('site.admin') or exists (
+  select vaultx_in() and (has_permission('site.admin') or exists (
     select 1 from org_subsystems s join person_org po on po.user_id = auth.uid()
     join profile_roles r on r.user_id = po.user_id
     where s.id = p_sub and (
@@ -105,7 +111,7 @@ returns boolean language sql stable security definer set search_path = public, p
 as $$
   with recursive up as (
     select id, parent_id, archived_at from vault_nodes where id = p_id
-    union all select n.id, n.parent_id, n.archived_at from vault_nodes n join up on n.id = up.parent_id)
+    union select n.id, n.parent_id, n.archived_at from vault_nodes n join up on n.id = up.parent_id)
   select coalesce(bool_and(archived_at is null), false) from up;
 $$;
 
@@ -153,7 +159,7 @@ create or replace function public.vault_home()
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 begin
-  if not is_member() then raise exception 'Only for people on the team.'; end if;
+  if not vaultx_in() then raise exception 'PLM Vault is only open to Admins for now.'; end if;
   return jsonb_build_object(
     'cars', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'current', is_current) order by is_current desc, sort, name)
                       from pm_programs p where archived_at is null or exists (select 1 from vault_nodes v where v.program_id = p.id and v.archived_at is null)), '[]'),
@@ -224,6 +230,9 @@ as $$
 declare v_id uuid; v_name text := vaultx_name(p_name); c vault_nodes; v_phases jsonb := vaultx_phases(p_phases);
 begin
   perform vaultx_need(p_sub);
+  if exists (select 1 from org_subsystems s join org_divisions d on d.id = s.division_id where s.id = p_sub and (s.archived_at is not null or d.archived_at is not null)) then
+    raise exception 'That subsystem was archived. Put it back in Admin first.';
+  end if;
   if p_program is not null and not exists (select 1 from pm_programs where id = p_program) then raise exception 'That car isn''t there any more.'; end if;
   if p_copy is not null then
     select * into c from vault_nodes where id = p_copy and kind = 'project' and archived_at is null;
@@ -299,19 +308,21 @@ $$;
 create or replace function public.vault_move(p_id uuid, p_to uuid)
 returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
-declare n vault_nodes := vaultx_get(p_id); t vault_nodes := vaultx_get(p_to);
+declare n vault_nodes; t vault_nodes;
 begin
+  perform pg_advisory_xact_lock(hashtext('vault_move'));   -- one move at a time, so two can't put folders inside each other
+  n := vaultx_get(p_id); t := vaultx_get(p_to);
   if n.kind = 'project' then raise exception 'A project stays in its subsystem.'; end if;
   if t.kind = 'file' then raise exception 'Pick a folder.'; end if;
   if not vaultx_live(p_to) then raise exception 'That folder was removed.'; end if;
   if exists (with recursive up as (select id, parent_id from vault_nodes where id = p_to
-                                   union all select v.id, v.parent_id from vault_nodes v join up on v.id = up.parent_id)
+                                   union select v.id, v.parent_id from vault_nodes v join up on v.id = up.parent_id)
              select 1 from up where id = p_id) then raise exception 'A folder can''t go inside itself.'; end if;
   if n.parent_id = p_to then return; end if;
   perform vaultx_free(p_to, t.subsystem_id, null, n.name, n.id);
   update vault_nodes set parent_id = p_to, sort = (select coalesce(max(sort), 0) + 1 from vault_nodes where parent_id = p_to), version = version + 1, updated_at = now(), updated_by_name = vaultx_who() where id = p_id;
   if n.subsystem_id <> t.subsystem_id then
-    with recursive down as (select id from vault_nodes where id = p_id union all select v.id from vault_nodes v join down on v.parent_id = down.id)
+    with recursive down as (select id from vault_nodes where id = p_id union select v.id from vault_nodes v join down on v.parent_id = down.id)
     update vault_nodes set subsystem_id = t.subsystem_id where id in (select id from down);
     update vault_parts p set subsystem_id = n2.subsystem_id from vault_nodes n2 where n2.id = p.node_id and p.subsystem_id <> n2.subsystem_id;
   end if;
@@ -361,7 +372,7 @@ create or replace function public.vault_set_model(p_program uuid, p_path text, p
 returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  if not coalesce(is_member() and has_permission('site.admin'), false) then raise exception 'Only an Admin can change the 3D model.'; end if;
+  if not coalesce(vaultx_in() and has_permission('site.admin'), false) then raise exception 'Only an Admin can change the 3D model.'; end if;
   if p_path !~ '^[0-9a-f-]{36}\.glb$' then raise exception 'That isn''t a model file.'; end if;
   insert into vault_models (program_id, path, name, size, created_by, created_by_name) values (p_program, p_path, left(coalesce(p_name, ''), 160), greatest(coalesce(p_size, 0), 0), auth.uid(), vaultx_who());
 end;
@@ -373,7 +384,7 @@ returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare was vault_parts; n vault_nodes; v_sub uuid := p_sub; v_part text := btrim(coalesce(p_part, ''));
 begin
-  if not is_member() then raise exception 'Only for people on the team.'; end if;
+  if not vaultx_in() then raise exception 'PLM Vault is only open to Admins for now.'; end if;
   if v_part = '' or length(v_part) > 300 then raise exception 'Pick a part of the model.'; end if;
   select * into was from vault_parts where program_id is not distinct from p_program and part = v_part for update;
   if was.id is not null then perform vaultx_need(was.subsystem_id); end if;
@@ -400,7 +411,7 @@ returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare was vault_parts;
 begin
-  if not is_member() then raise exception 'Only for people on the team.'; end if;
+  if not vaultx_in() then raise exception 'PLM Vault is only open to Admins for now.'; end if;
   select * into was from vault_parts where program_id is not distinct from p_program and part = btrim(coalesce(p_part, '')) for update;
   if was.id is null then raise exception 'Choose what it opens first.'; end if;
   perform vaultx_need(was.subsystem_id);
@@ -416,8 +427,8 @@ begin
     values ('vault-models', 'vault-models', false, 20971520, array['model/gltf-binary']) on conflict (id) do nothing;
   execute 'drop policy if exists "vault models: read" on storage.objects';
   execute 'drop policy if exists "vault models: add" on storage.objects';
-  execute $p$ create policy "vault models: read" on storage.objects for select to authenticated using (bucket_id = 'vault-models' and (select public.is_member())) $p$;
-  execute $p$ create policy "vault models: add" on storage.objects for insert to authenticated with check (bucket_id = 'vault-models' and (select public.is_member()) and (select public.has_permission('site.admin')) and name ~ '^[0-9a-f-]{36}\.glb$') $p$;
+  execute $p$ create policy "vault models: read" on storage.objects for select to authenticated using (bucket_id = 'vault-models' and (select public.vaultx_in())) $p$;
+  execute $p$ create policy "vault models: add" on storage.objects for insert to authenticated with check (bucket_id = 'vault-models' and (select public.vaultx_in()) and (select public.has_permission('site.admin')) and name ~ '^[0-9a-f-]{36}\.glb$') $p$;
 end
 $storage$;
 
@@ -425,12 +436,14 @@ create or replace function public.vault_save_view(p_prefs jsonb)
 returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  if not is_member() then raise exception 'Only for people on the team.'; end if;
+  if not vaultx_in() then raise exception 'PLM Vault is only open to Admins for now.'; end if;
   if jsonb_typeof(p_prefs) is distinct from 'object' or length(p_prefs::text) > 20000 then raise exception 'That view couldn''t be saved.'; end if;
   insert into vault_prefs (user_id, prefs) values (auth.uid(), p_prefs) on conflict (user_id) do update set prefs = excluded.prefs, updated_at = now();
 end;
 $$;
 
+revoke execute on function public.vaultx_in() from public, anon;
+grant execute on function public.vaultx_in() to authenticated;   -- the read rules ask it
 revoke execute on function public.vaultx_can_edit(uuid), public.vaultx_need(uuid), public.vaultx_live(uuid), public.vaultx_get(uuid), public.vaultx_name(text),
   public.vaultx_free(uuid, uuid, uuid, text, uuid), public.vaultx_who(), public.vaultx_phases(jsonb), public.vaultx_copy_folders(uuid, uuid, uuid), public.vaultx_file(jsonb) from public, anon, authenticated;
 revoke execute on function public.vault_home(), public.vault_add_folders(uuid, text[]), public.vault_add_project(uuid, uuid, text, text[], jsonb, uuid), public.vault_add_file(uuid, text, jsonb),

@@ -7,6 +7,10 @@
  */
 import { supabase, siteUrl } from './supabase.js';
 import { emailLink } from './emailLink.js';
+import { draftsFor, forgetDrafts } from '../../shared/drafts.js';
+
+/** The apps the home screen last showed this person: the next one on this computer starts without them. */
+const forgetApps = () => { try { localStorage.removeItem('onesolar:apps'); } catch {} };
 
 const state = {
   session: null,
@@ -39,9 +43,13 @@ async function loadProfile() {
     state.removed = true;
     state.session = null;
     state.permissions = new Set();
+    forgetDrafts();
+    forgetApps();
     await supabase.auth.signOut().catch(() => {});
     return;
   }
+
+  draftsFor(uid);   // what someone else was writing on this computer goes
 
   // A person can have several roles (migration 008); before that, one `role` column.
   profile.roles = rolesError ? [profile.role].filter(Boolean) : mine.map((r) => r.role);
@@ -211,6 +219,8 @@ export const auth = {
   },
 
   async signOut() {
+    forgetDrafts();
+    forgetApps();
     await supabase.auth.signOut();
   },
 };

@@ -1,6 +1,6 @@
 /**
  * The light around the 3D car: the sun over Gainesville worked out from the clock, and the weather read from the airport's
- * station (National Weather Service: public, no key; nothing about the person is sent). No page and no 3D library.
+ * station (National Weather Service: public, no key; no name, account or cookie is sent; like any site it sees the browser's IP address). No page and no 3D library.
  * Tested by tests/vaultCore.test.mjs.
  */
 export const SKIES = { now: 'Gainesville now', sunny: 'Sunny', rain: 'Rain', night: 'Night', plain: 'Plain' };

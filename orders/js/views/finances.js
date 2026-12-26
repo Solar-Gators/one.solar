@@ -13,6 +13,7 @@
  * The math is in js/ledger.js. Viewing needs finances.view; changing, finances.edit.
  */
 import { api } from '../api.js';
+import { cursorOf } from '../keepTyping.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
@@ -103,13 +104,12 @@ function rememberFocus() {
   const { f, budget } = t?.dataset || {};
   const css = CSS.escape;
   const same = t?.id ? `#${css(t.id)}` : f ? `[data-line="${css(t.closest('[data-line]')?.dataset.line || '')}"] [data-f="${css(f)}"]` : budget !== undefined ? `[data-budget="${css(budget)}"]` : '';
-  const [from, to] = [t?.selectionStart, t?.selectionEnd];
+  const cursor = cursorOf(t);
   refocus = () => {
     refocus = () => {};
     const now = same && document.querySelector(`#fin-tab ${same}`);
     if (!now || now === document.activeElement) return;
-    now.focus();
-    if (Number.isInteger(from)) now.setSelectionRange?.(from, to);
+    cursor(now);
   };
 }
 

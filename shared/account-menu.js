@@ -13,6 +13,7 @@
  * links, Appearance: Auto / Light / Dark, Sign out). Signed out: a light/dark switch and Sign in.
  * Looks come from shared/onesolar.css (.account-menu, .account-pop, .theme-pick).
  */
+import { forgetDrafts } from './drafts.js';
 import { appUrl, signInUrl, getTheme, setTheme, applyTheme, getBrand } from './onesolar.js';
 import { canReport, openReportDialog } from './error-reporter.js';
 
@@ -103,6 +104,7 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, lin
     }
     if (e.target.closest('[data-sign-out]')) {
       open(false);
+      forgetDrafts();
       await onSignOut?.();
     }
   });

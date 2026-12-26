@@ -26,7 +26,7 @@ export function registerAppCommands() {
     any(['inventory.receive', 'inventory.manage']) && cmd('inv-new', 'Add an inventory item', 'inventory/#/inventory/items/new', 'inventory new part create'),
     any(['inventory.receive', 'inventory.manage']) && cmd('inv-receive', 'Receive parts', 'inventory/#/inventory/receive', 'inventory delivery check in'),
     any(INV_PERMS) && cmd('inv-scan', 'Scan a label', 'inventory/#/inventory/scan', 'inventory qr barcode camera', '→'),
-    cmd('vault', 'PLM Vault', 'vault/#/vault', 'plm cad files parts list bom altium solidworks pdm folders', '→'),
+    any(['site.admin']) && cmd('vault', 'PLM Vault', 'vault/#/vault', 'plm cad files parts list bom altium solidworks pdm folders', '→'),
     any(PM_PERMS) && cmd('pm-mine', 'My work', 'projects/#/projects', 'projects tasks assigned', '→'),
     any(PM_PERMS) && cmd('pm-all', 'All projects', 'projects/#/projects/all', 'projects', '→'),
     cmd('ev-mine', 'My schedule', 'events/#/events', 'events meetings rsvp shifts schedule', '→'),

@@ -52,6 +52,7 @@ test('search needs every word, and looks at the number too', () => {
 test('file types and what the button says', () => {
   assert.equal(fileType(n('', 'file', 'f', 'A.SLDASM')).label, 'SolidWorks assembly');
   assert.equal(fileType(n('', 'file', 'f', 'Board', { link: 'https://team.365.altium.com/designs/1' })).label, 'Altium');
+  assert.equal(fileType(n('', 'file', 'f', 'Old', { link: 'https://x.org/caf%E9.pdf' })).label, 'PDF');
   assert.equal(fileType(n('', 'file', 'f', 'BOM', { link: 'https://x.sharepoint.com/a/50%25%zz/BOM.xlsx?web=1' })).label, 'Excel');
   assert.equal(openLabel('https://x.sharepoint.com/a'), 'Open in Teams');
   assert.equal(openLabel('https://notsharepoint.com/a'), 'Open link');
@@ -59,6 +60,9 @@ test('file types and what the button says', () => {
 test('a name comes from a link only when it ends in a file name', () => {
   assert.equal(nameFromLink('https://x.sharepoint.com/a/Pack%20BOM.xlsx?web=1'), 'Pack BOM.xlsx');
   assert.equal(nameFromLink('https://x.sharepoint.com/Doc.aspx?id=1'), '');
+  assert.equal(nameFromLink('https://x.sharepoint.com/_layouts/15/Doc.aspx?sourcedoc=%7B1%7D&file=Pack%20BOM.xlsx&action=default'), 'Pack BOM.xlsx');
+  assert.equal(fileType(n('', 'file', 'f', 'Parts', { link: 'https://x.sharepoint.com/:x:/s/Team/Eabc?e=1' })).label, 'Excel');
+  assert.equal(fileType(n('', 'file', 'f', 'Parts', { link: 'https://x.sharepoint.com/_layouts/15/Doc.aspx?file=Pack%20BOM.xlsx' })).label, 'Excel');
   assert.equal(nameFromLink('not a link'), '');
 });
 test('typed lists drop empty lines and repeats', () => assert.deepEqual(linesOf(' A  b \n\na B\nC'), ['A b', 'C']));

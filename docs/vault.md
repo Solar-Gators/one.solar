@@ -8,6 +8,10 @@ state (Working, In review, Released), all typed by a person. It starts empty.
 
 ## Who can do what
 
+**For now only Admins can open it, or see it on the home screen.** Everyone else is refused by the database. To open it to the
+team: a new migration that makes `vaultx_in()` just `is_member()`, and `access: 'signedIn'` for the Vault in `hub/apps.js`.
+The table below is how it works after that.
+
 | Who | Can |
 | --- | --- |
 | Everyone accepted on the team | See every folder, search, open links, copy PDM paths, set their own view |
@@ -44,7 +48,7 @@ subsystem by itself and opens its folder beside it; click one of its projects th
 which is how it works on a phone; **My view** turns opening by pointing off. ⋯ beside a name says more about it. **Hide it** takes an assembly out of the way.
 
 **Sky** (top right) sets the light: *Gainesville now* follows the real sun, and the cloud and rain the National Weather Service
-reports at Gainesville's airport (read by the browser, nothing about the person is sent); or pick Sunny, Rain, Night or Plain. The
+reports at Gainesville's airport (read by the browser: no name, account or cookie is sent, but like any site it sees the IP address); or pick Sunny, Rain, Night or Plain. The
 car stands on a race track, drawn by formula (`orders/js/views/vault/world.js`), so there are no pictures to load. The
 panels glow with the sun, and the lamps come on in the dark and the rain, and the track's floodlights in the dark. The file says which shapes do that by the name of their
 material: `Lamp white`, `Lamp red`, `Lamp amber` and `Solar cells …`. A subsystem shown alone always has the plain light.

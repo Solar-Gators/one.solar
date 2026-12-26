@@ -6,6 +6,7 @@ import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
+import { keepDraft, readDraft, dropDraft } from '../../../../shared/drafts.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, invalidate, toast, attempt } from './kit.js';
 import { inviteMode, linkHint, bindInviteMode } from './pickers.js';
@@ -78,6 +79,11 @@ export async function renderEventForm(el, ctx) {
   if (poll) Object.assign(e, { title: poll.title, notes: poll.notes || '',
     invite: poll.invite ? { ...poll.invite, joined: undefined, people: [...new Set([...(poll.invite.people || []), ...carried])] } : { all: true }, cohosts: poll.cohosts || [],
     starts_at: ctx.params.query.get('start') || '', ends_at: ctx.params.query.get('end') || '' });
+  // Filled in before, when the sign-in expired or the page was reloaded (kept in this tab only: shared/drafts.js)
+  const draftKey = `event:${location.hash}`;
+  const draft = readDraft(draftKey);
+  if (draft) Object.assign(e, draft.value);
+  const theirs = draft && draft.was !== (source?.updated_at || null);
   const inv = e.invite || {};
   const mode = inviteMode(inv);
   const cats = b.categories.filter((c) => !c.archived_at || c.id === e.category_id);
@@ -87,6 +93,8 @@ export async function renderEventForm(el, ctx) {
     copyOf ? 'Same set-up, a week later. Change anything before saving.' : poll ? `From the poll "${esc(poll.title)}": the time you picked and the same people. Saving it closes the poll and tells them.` : '')}
     <form class="card ev-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
+      ${draft ? `<div class="alert alert-info" role="status" data-draft>What you filled in before is back, not saved yet.${theirs ? ' Someone changed this event since, and saving yours replaces that.' : ''}
+        <button type="button" class="link-btn" data-draft-drop>Throw it away</button></div>` : ''}
       <div data-lessons></div>
       <fieldset><legend>What and when</legend>
       <div class="form-grid">
@@ -113,7 +121,7 @@ export async function renderEventForm(el, ctx) {
           <div class="field"><span class="label">Positions</span><div class="pm-checks">${b.positions.map((r) => check('role', r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
           <div class="field"><span class="label">People</span>${peoplePicker(b, 'person', inv.people || [])}</div>
         </div>
-        <label class="pm-check"><input type="checkbox" name="notify"> Email the people invited${editing ? ' (only those newly invited by this change)' : ''}</label>
+        <label class="pm-check"><input type="checkbox" name="notify" ${draft?.value.notify ? 'checked' : ''}> Email the people invited${editing ? ' (only those newly invited by this change)' : ''}</label>
         <p class="hint">Invitations always show in their Events. The email needs notifications on (Admin → Notifications → Event invitations).</p>
       </fieldset>
 
@@ -147,11 +155,20 @@ export async function renderEventForm(el, ctx) {
   if (!editing || phase(source) === 'upcoming') lessonsInForm(form.querySelector('[data-lessons]'), form, { except: editing, config: ctx.config });
   bindPeoplePicker(form, b);
   bindPersonSelects(form, b);
-  let dirty = false;
-  guardLeaving(el, () => dirty);
-  bindQuestions(form, () => (dirty = true));
-  form.addEventListener('input', () => (dirty = true));
-  form.addEventListener('change', () => (dirty = true));
+  let dirty = !!draft;
+  const changed = () => {
+    dirty = true;
+    keepDraft(draftKey, typed(), source?.updated_at || null);
+  };
+  guardLeaving(el, () => dirty, { kept: true });
+  bindQuestions(form, changed);
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
+  form.querySelector('[data-draft-drop]')?.addEventListener('click', () => {
+    dropDraft(draftKey);
+    releaseGuard();
+    ctx.rerender();
+  });
   bindInviteMode(form, 'mode');
   form.querySelector('#ev-tpl')?.addEventListener('change', (x) => {
     const t = templates.find((y) => y.id === x.target.value);
@@ -159,6 +176,7 @@ export async function renderEventForm(el, ctx) {
     const list = form.querySelector('[data-questions]');
     list.insertAdjacentHTML('beforeend', t.questions.map((q) => questionRow({ ...q, id: newQuestionId() })).join(''));
     x.target.value = '';
+    changed();
     toast(`Added ${t.questions.length} question${t.questions.length === 1 ? '' : 's'} from "${t.name}"`);
   });
   form.querySelector('[data-save-set]')?.addEventListener('click', async () => {
@@ -169,29 +187,36 @@ export async function renderEventForm(el, ctx) {
   });
 
   const picked = (name) => [...form.querySelectorAll(`[name=${name}]:checked`)].map((i) => i.value);
+  /** The form as it's saved. */
+  function typed() {
+    const f = form.elements;
+    return {
+      title: f.title.value.trim(), category_id: f.category.value, location: f.location.value.trim(), notes: f.notes.value,
+      starts_at: fromLocalInput(f.starts.value), ends_at: fromLocalInput(f.ends.value),
+      invite: f.mode.value === 'all' ? { all: true } : f.mode.value === 'link' ? { link: true, ...(carried.length ? { people: carried } : {}) } : { divisions: picked('division'), subsystems: picked('subsystem'), roles: picked('role'), people: picked('person') },
+      host_id: f.host.value, cohosts: picked('cohost'),
+      ask_rsvp: f.ask_rsvp.checked, allow_walkins: f.walkins.checked, late_after_min: f.late.value === '' ? '' : String(Math.round(Number(f.late.value))),
+      questions: readQuestions(form), notify: f.notify.checked,
+    };
+  }
   form.addEventListener('submit', async (x) => {
     x.preventDefault();
     const btn = form.querySelector('[data-submit]');
     const err = form.querySelector('.pm-dialog-error');
     if (!form.checkValidity()) return form.reportValidity();
     const f = form.elements;
-    const invite = f.mode.value === 'all' ? { all: true } : f.mode.value === 'link' ? { link: true, ...(carried.length ? { people: carried } : {}) } : { divisions: picked('division'), subsystems: picked('subsystem'), roles: picked('role'), people: picked('person') };
     if (f.ends.value && f.ends.value < f.starts.value) {
       err.innerHTML = errorBox(new Error('The end is before the start.'));
       return;
     }
-    const p = {
-      title: f.title.value.trim(), category_id: f.category.value, location: f.location.value.trim(), notes: f.notes.value,
-      starts_at: fromLocalInput(f.starts.value), ends_at: fromLocalInput(f.ends.value), invite, host_id: f.host.value, cohosts: picked('cohost'),
-      ask_rsvp: f.ask_rsvp.checked, allow_walkins: f.walkins.checked, late_after_min: f.late.value === '' ? '' : String(Math.round(Number(f.late.value))),
-      questions: readQuestions(form), notify: f.notify.checked,
-    };
+    const p = typed();
     btn.disabled = true;
     err.innerHTML = '';
     try {
       const saved = await ev.save(editing || null, p);
       invalidate();
       releaseGuard();
+      dropDraft(draftKey);
       const pollOpen = poll && await ev.decidePoll(poll.id, saved.id).then(() => false, (e3) => (console.error(e3), true));
       setFlash((editing ? 'Saved.' : `Created "${saved.title}".`) + (pollOpen ? ' Its poll couldn\'t be closed: close it from the poll\'s page.' : ''));
       location.hash = eventHref(saved.id);

@@ -40,7 +40,9 @@ export function fileType(n) {
   for (const text of [n.name, n.path]) for (const [re, label, icon] of KINDS) if (re.test(text || '')) return { label, icon };
   const host = hostOf(n.link);
   if (/(^|\.)altium\.com$/.test(host)) return { label: 'Altium', icon: 'pcb' };
-  const plain = decodeURIComponent((n.link || '').split(/[?#]/)[0].replace(/%(?![0-9a-f]{2})/gi, '%25'));
+  const office = /\.sharepoint\.com$/.test(host) && { x: 'BOM.xlsx', w: '.docx', p: '.pptx', b: '.pdf' }[(n.link.match(/\/:([a-z]):\//) || [])[1]];   // Teams' shared links say the kind, not the name
+  let plain = office || nameFromLink(n.link) || (n.link || '').split(/[?#]/)[0];
+  try { plain = decodeURIComponent(plain); } catch {}   // an address can hold a % that isn't one of ours to read
   for (const [re, label, icon] of KINDS) if (re.test(plain)) return { label, icon };
   return { label: n.link ? 'Link' : 'File', icon: 'doc' };
 }
@@ -52,7 +54,7 @@ export function openLabel(link) {
 /** A name for a pasted link, when its address ends in a file name. */
 export function nameFromLink(link) {
   try {
-    const last = decodeURIComponent(new URL(link).pathname.split('/').filter(Boolean).pop() || '');
+    const url = new URL(link), last = url.searchParams.get('file') || decodeURIComponent(url.pathname.split('/').filter(Boolean).pop() || '');
     return /\.[a-z0-9]{2,6}$/i.test(last) && !/\.aspx$/i.test(last) ? last : '';
   } catch { return ''; }
 }
