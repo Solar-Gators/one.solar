@@ -17,6 +17,8 @@ const rpc = async (name, args) => unwrap(await supabase.rpc(name, args));
 export const vaultApi = {
   home: () => rpc('vault_home'),
   nodes: async () => unwrap(await allPages(() => supabase.from('vault_nodes').select('*').is('archived_at', null).order('sort').order('id'))),
+  /** What the other apps have about these subsystems (131). */
+  around: (subs) => rpc('subsystem_around', { p_subs: subs }),
   removed: async () => unwrap(await supabase.from('vault_nodes').select('*').not('archived_at', 'is', null).order('archived_at', { ascending: false }).limit(100)),
   addProject: ({ sub, car, name, folders, phases, copy }) =>
     rpc('vault_add_project', { p_sub: sub, p_program: car || null, p_name: name, p_folders: folders, p_phases: phases, p_copy: copy || null }),

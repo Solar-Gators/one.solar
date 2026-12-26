@@ -11,6 +11,7 @@ import { friendlyMessage } from '../../messages.js';
 import { vaultApi } from '../../vault/api.js';
 import { labelOf } from '../../vault/areas.js';
 import { divisionsOf, COLUMNS, readView, buildTree, sorted, grouped, search, fileType, openLabel } from '../../vault/core.js';
+import { aroundHtml } from '../../vault/around.js';
 import { SKIES, lookOf, weatherNow } from '../../vault/sky.js';
 import { newProject, newFolders, fileForm, phasesForm, moveForm, linkForm, removedList } from './dialogs.js';
 
@@ -40,6 +41,7 @@ let inner = null;    // one part of what's alone: { key, part, at: the folder it
 let land = '';       // what gets the keyboard after the page is drawn again: a data-key, or 'first' for the first row
 let skyWeather = null, skyTimer = 0;
 let car3d = null;   // { path, view } : the model that's open; kept between folders
+const around = new Map();   // subsystem ids → { at, got }: what the other apps have (131)
 /** Saved with the person's account a moment after their last change. */
 const saveView = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => vaultApi.saveView(view).catch(() => toast('Your view couldn\'t be saved this time.', 'bad')), 600); };
 
@@ -99,6 +101,19 @@ export async function renderVault(el, ctx) {
     }
     return '';
   }
+
+  // ---- what the other apps have, under a subsystem's or a division's folders ----
+  const aroundSubs = Number(ctx.config.schemaVersion) >= 131 && !folder ? (sub ? [sub] : division ? division.subs : []).map((s) => s.id) : [];
+  const aroundKey = aroundSubs.join();
+  async function readAround() {
+    if (!aroundKey || !view.around || Date.now() - (around.get(aroundKey)?.at || 0) < 60000) return;
+    around.set(aroundKey, { ...around.get(aroundKey), at: Date.now() });
+    const got = await vaultApi.around(aroundSubs).catch(() => ({ error: true }));
+    around.set(aroundKey, { at: got.error ? 0 : Date.now(), got });
+    if (el.isConnected && el.querySelector('.vault-around')) draw();
+  }
+  const aroundPart = () => (!view.around || q || lost ? '' : aroundKey ? aroundHtml(around.get(aroundKey)?.got, { name: (sub || division).name, subs: aroundSubs, open: view.lines })
+    : folder && sub ? `<p class="vault-around-up"><a href="${href(sub)}" data-key="around-up">Work, orders and people of ${esc(sub.name)}</a></p>` : '');
 
   // ---- drawing ----
   const menuFor = (n) => {
@@ -275,7 +290,7 @@ export async function renderVault(el, ctx) {
     ${choice('as', 'Show as', [['details', 'Details'], ['list', 'List'], ['icons', 'Icons']])}${choice('size', 'Size', [[1, 'Small'], [2, 'Medium'], [3, 'Large'], [4, 'Extra large']])}
     ${choice('sort', 'Sort by', [['order', 'The leads\' order'], ['name', 'Name'], ...Object.entries(COLUMNS)])}${choice('dir', 'Order', [[1, 'First to last'], [-1, 'Last to first']])}${choice('group', 'Group files by', [['', 'Nothing'], ['state', 'State'], ['type', 'Type']])}
     <fieldset><legend>Columns</legend>${Object.entries(COLUMNS).map(([k, t]) => `<label><input type="checkbox" data-column="${k}" data-key="c-${k}"${view.cols.includes(k) ? ' checked' : ''}> ${t}</label>`).join('')}</fieldset>
-    <label><input type="checkbox" data-flag="side" data-key="f-side"${view.side ? ' checked' : ''}> Folder list on the left</label><label><input type="checkbox" data-flag="info" data-key="f-info"${view.info ? ' checked' : ''}> File details on the right</label><label><input type="checkbox" data-flag="peek" data-key="f-peek"${view.peek ? ' checked' : ''}> Open parts of the car when I point at them</label>
+    <label><input type="checkbox" data-flag="side" data-key="f-side"${view.side ? ' checked' : ''}> Folder list on the left</label><label><input type="checkbox" data-flag="around" data-key="f-around"${view.around ? ' checked' : ''}> Work, orders and more under a subsystem</label><label><input type="checkbox" data-flag="info" data-key="f-info"${view.info ? ' checked' : ''}> File details on the right</label><label><input type="checkbox" data-flag="peek" data-key="f-peek"${view.peek ? ' checked' : ''}> Open parts of the car when I point at them</label>
     <button type="button" class="btn btn-sm" data-act="reset" data-key="reset">Back to normal</button></div>`;
   const addMenu = () => (!edit ? '' : !folder ? '<button type="button" class="btn btn-primary" data-act="project" data-key="bar-project">New project</button>'
     : `<details class="head-more"><summary class="btn btn-primary" data-key="add">Add</summary><div class="head-more-pop"><button type="button" data-act="file">File</button><button type="button" data-act="folders">Folders</button></div></details>`);
@@ -294,7 +309,7 @@ export async function renderVault(el, ctx) {
         <button type="button" class="btn" data-act="view" data-key="view" aria-expanded="${panel}" aria-controls="vault-view">My view</button>${addMenu()}
         ${data.subs.some((s) => s.edit) ? moreMenu([folder && `<button type="button" data-act="rename" data-id="${folder.id}">Rename ${esc(folder.name)}</button>`, project && edit && `<button type="button" data-act="phases" data-id="${project.id}">Phases of ${esc(project.name)}</button>`, '<button type="button" data-act="removed">Recently removed</button>', data.admin && `<button type="button" data-act="newModel">${model ? 'Replace' : 'Add'} the 3D model</button>`].filter((x) => x && (edit || /removed|newModel/.test(x))), 'More') : ''}
         ${panel ? viewPanel() : ''}</div>
-      <div class="vault-body">${showSide ? `${sheet && phone() ? '<button type="button" class="vault-shade" data-act="side" aria-label="Close the folder list"></button>' : ''}${mode === 'model' && !beside() ? areaSide() : side()}<div class="vault-split" data-split aria-hidden="true"></div>` : ''}${beside() ? `<section class="vault-main">${phases() + middle()}</section><section class="vault-beside" aria-label="On the car">${stage()}</section>` : `<section class="vault-main${mode === 'model' ? ' is-model' : ''}">${mode === 'model' ? stage() : phases() + middle()}</section>`}${details()}</div></div>`;
+      <div class="vault-body">${showSide ? `${sheet && phone() ? '<button type="button" class="vault-shade" data-act="side" aria-label="Close the folder list"></button>' : ''}${mode === 'model' && !beside() ? areaSide() : side()}<div class="vault-split" data-split aria-hidden="true"></div>` : ''}${beside() ? `<section class="vault-main">${phases() + middle() + aroundPart()}</section><section class="vault-beside" aria-label="On the car">${stage()}</section>` : `<section class="vault-main${mode === 'model' ? ' is-model' : ''}">${mode === 'model' ? stage() : phases() + middle() + aroundPart()}</section>`}${details()}</div></div>`;
     if (mode === 'model' && car3d?.view) { el.querySelector('.vault-stage')?.append(car3d.view.el); car3d.view.watch(); el.querySelectorAll('[data-weather]').forEach((x) => { x.textContent = skyWeather?.text || ''; }); }
     fit();
     const path = el.querySelector('.vault-path');
@@ -315,6 +330,7 @@ export async function renderVault(el, ctx) {
     side: () => { if (phone()) sheet = !sheet; else { view.side = !view.side; saveView(); } draw('side'); },
     car: () => { last3d = ''; inner = null; if (trail.length) location.hash = '#/vault'; else { area = null; car3d.view.isolate(''); draw(); } },
     model: () => { mode = 'model'; q = ''; view.mode = 'model'; saveView(); trouble = ''; draw(); openCar(); },
+    aroundAgain: () => { around.delete(aroundKey); draw(); readAround(); },
     files: () => { mode = 'files'; view.mode = 'files'; saveView(); area = null; draw(); },
     home: () => { car3d.view.home(); },
     hideArea: () => { car3d.view.hide(area.key); hidden++; area = null; car3d.view.select(); draw('show-all'); },
@@ -384,6 +400,7 @@ export async function renderVault(el, ctx) {
     if (b.dataset.motion) { car3d.view.move(b.dataset.motion, !car3d.view.isOpen(b.dataset.motion)); el.querySelectorAll('[data-motion]').forEach((x) => x.setAttribute('aria-pressed', car3d.view.isOpen(x.dataset.motion))); return; }
     if (b.dataset.part) return into(car3d.view.areas.find((a) => a.key === b.dataset.of), b.dataset.part);
     if (b.dataset.area) return pick(car3d.view.areas.find((a) => a.key === b.dataset.area), !('about' in b.dataset), true);
+    if (b.dataset.around) { const x = b.dataset.around; view.lines = view.lines.includes(x) ? view.lines.filter((l) => l !== x) : [...view.lines, x]; saveView(); return draw(); }
     if (b.dataset.pick) { picked = b.dataset.pick; return draw(); }
     if (b.dataset.twist) { const x = b.dataset.twist; open.has(x) ? open.delete(x) : open.add(x); return draw(); }
     if (b.dataset.sort) { const c = b.dataset.sort; view.dir = view.sort === c ? -view.dir : 1; view.sort = c; saveView(); return draw(); }
@@ -417,7 +434,7 @@ export async function renderVault(el, ctx) {
     if ('car' in d) { view.car = t.value || 'none'; }
     else if (d.view) view[d.view] = ['size', 'dir'].includes(d.view) ? Number(t.value) : t.value;
     else if (d.column) view.cols = Object.keys(COLUMNS).filter((c) => (c === d.column ? t.checked : view.cols.includes(c)));
-    else if (d.flag) { view[d.flag] = t.checked; if (d.flag === 'peek' && car3d?.view) car3d.view.peeks = t.checked; }
+    else if (d.flag) { view[d.flag] = t.checked; if (d.flag === 'peek' && car3d?.view) car3d.view.peeks = t.checked; if (d.flag === 'around') readAround(); }
     else return;
     saveView();
     'car' in d ? ctx.rerender() : draw();
@@ -444,6 +461,7 @@ export async function renderVault(el, ctx) {
   draw(to);
   if (to && !el.contains(document.activeElement)) requestAnimationFrame(() => (el.querySelector(`[data-key="${CSS.escape(to)}"]`) || el.querySelector('.vault-main :is(.vault-name, .btn)'))?.focus({ preventScroll: true }));
   if (mode === 'model') openCar();
+  readAround();
   // the router puts the page on screen after this returns; only then does it have a height
   requestAnimationFrame(() => { fit(); addEventListener('resize', resized); });
 }

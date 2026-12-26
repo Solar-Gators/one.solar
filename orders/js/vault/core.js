@@ -9,7 +9,7 @@ export const COLUMNS = { number: 'Number', rev: 'Rev', state: 'State', type: 'Ty
 /** How the page looks until a person changes it. Only theirs: it's saved with their account. */
 export const VIEW = Object.freeze({
   as: 'details', size: 2, sort: 'order', dir: 1, group: '', cols: ['number', 'rev', 'state', 'type', 'changed'],
-  widths: {}, side: true, sideWidth: 240, info: true, pins: [], car: '', mode: 'model', peek: true, sky: 'now',
+  widths: {}, side: true, sideWidth: 240, info: true, pins: [], car: '', mode: 'model', peek: true, sky: 'now', around: true, lines: ['work'],
 });
 /** A saved view, with anything missing or out of range put right. */
 export function readView(saved) {
@@ -22,6 +22,8 @@ export function readView(saved) {
   v.cols = Object.keys(COLUMNS).filter((c) => (Array.isArray(v.cols) ? v.cols : VIEW.cols).includes(c));
   v.peek = v.peek !== false;
   if (!SKIES[v.sky]) v.sky = 'now';
+  v.around = v.around !== false;
+  v.lines = Array.isArray(v.lines) ? v.lines.map(String).slice(0, 10) : [...VIEW.lines];
   if (v.mode !== 'files') v.mode = 'model';
   v.pins = Array.isArray(v.pins) ? v.pins.map(String) : [];
   v.widths = v.widths && typeof v.widths === 'object' ? { ...v.widths } : {};

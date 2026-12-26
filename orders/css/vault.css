@@ -110,6 +110,44 @@
 .vault-empty h2 { margin: 8px 0 4px; font-size: var(--fs-lg); }
 .vault-empty p { margin: 0 0 16px; color: var(--muted); }
 
+/* What the rest of one.solar has, under a subsystem's folders */
+.vault-around { container-type: inline-size; margin-top: 18px; border-top: 1px solid var(--border); padding-bottom: 28px; }
+.vault-around h2 { margin: 0; padding: 12px 14px 6px; font-size: var(--fs-base); font-weight: var(--fw-semibold); color: var(--st-info-fg); }
+.vault-around ul { list-style: none; margin: 0; padding: 0; }
+.vault-around > p { margin: 0; padding: 4px 14px; }
+.vault-around-line { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 5px 14px 5px 8px; border: 0; border-bottom: 1px solid var(--border-soft); background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; }
+button.vault-around-line { cursor: pointer; }
+:is(a, button).vault-around-line:hover, .vault-around-rows a:hover { background: var(--surface-2); }
+.vault-around :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.vault-around .vault-around-line .vault-icon { width: 18px; height: 18px; color: var(--st-info-fg); }
+.vault-around .vault-twist { width: 18px; padding: 0; text-align: center; }
+.vault-around-name { flex: 0 0 210px; }
+.vault-around-name b { margin-left: 4px; font-weight: var(--fw-regular); color: var(--muted); }
+.vault-around-says { min-width: 0; color: var(--muted); }
+.vault-around-line.is-none, .vault-around-line.is-none .vault-icon { color: var(--muted); }
+.vault-around .is-late { color: var(--st-danger-fg); font-weight: var(--fw-semibold); }
+.vault-around-rows { padding: 2px 0 8px; border-bottom: 1px solid var(--border-soft); background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+.vault-around-rows > a { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: center; min-height: 34px; padding: 4px 14px 4px 62px; color: var(--text); text-decoration: none; }
+.vault-around-rows > a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-around-rows small { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; color: var(--muted); font-size: var(--fs-sm); }
+.vault-around-rows small span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-around-rows > .vault-around-all { display: inline-flex; min-height: 34px; color: var(--link, var(--blue)); }
+.vault-around-rows > .vault-around-all:hover { text-decoration: underline; }
+.vault-around-rows > p { margin: 0; padding: 6px 14px 4px 62px; font-size: var(--fs-sm); }
+.vault-around-up { margin: 14px; }
+.vault-main:has(.vault-around) .vault-empty { margin-top: 12px; }
+.vault-main:has(.vault-around) .vault-empty > .vault-icon { display: none; }
+@container (max-width: 640px) {
+  .vault-around-line { flex-wrap: wrap; gap: 0 9px; }
+  .vault-around-name { flex: 1; }
+  .vault-around-says { flex-basis: 100%; padding-left: 54px; font-size: var(--fs-sm); }
+  .vault-around-says:empty { display: none; }
+  .vault-around-rows > a { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 7px; }
+  .vault-around-rows > a > span { white-space: normal; overflow-wrap: anywhere; }
+  .vault-around-rows small { display: flex; flex-wrap: wrap; gap: 0 10px; }
+  .vault-around-line, .vault-around-rows > a { min-height: 44px; }
+}
+
 .vault-info { width: 300px; flex: none; overflow: auto; padding: 14px 16px; border-left: 1px solid var(--border); }
 /* beside the model the details lie over it, so the files keep their room */
 .vault-body:has(.vault-beside) > .vault-info { position: absolute; inset: 0 0 0 auto; z-index: 6; background: var(--surface); box-shadow: var(--shadow-hover); }
