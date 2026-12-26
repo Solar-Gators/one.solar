@@ -68,17 +68,26 @@ The person who owns the Supabase project does these, in this order. Nothing here
 6. **Connect one AI** (next section) on **Read only**, and ask it "Who am I on one.solar?". The server checks by itself that an AI reaches nothing but its
    tools, and refuses to work if it isn't so: if you get your name, that check passed. Stay on Read only for the first days.
 
-## Connecting Claude
-The address is on **My account → Your AI**: `https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`
+## Connecting your AI
+**My account → Your AI** has the address, `https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`, and the steps for each app
+(`orders/js/views/ai/guides.js`). They follow each company's help page, read 2026-12-26. Only ChatGPT has been connected for real so far (2026-12-26, Read only).
 
-- **claude.ai or the desktop app** (Free, Pro, Max): [Connectors](https://claude.ai/customize/connectors) → **Add** → **Add custom connector** → paste the
-  address → **Continue** → keep what it detected (sign-in: OAuth, client: automatic registration) → **Add** → **Connect**. On a Team or Enterprise plan an Owner
-  of that plan adds it first. ([Claude's steps](https://claude.com/docs/connectors/custom/add-unlisted))
+| App | Where the steps come from | Limits it states |
+| --- | --- | --- |
+| ChatGPT | [OpenAI's help](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt) | In a browser. It names Business, Enterprise and Edu |
+| Claude | [Claude's docs](https://claude.com/docs/connectors/custom/add-unlisted) | One custom connector on the free plan; on Team and Enterprise an Owner adds it |
+| Gemini | [Google's help](https://support.google.com/gemini/answer/17209137) | Added in a browser; 18 or over, in the US, History on |
+| Grok | [Grok's docs](https://docs.grok.com/grok/connectors) | Business and Enterprise: an admin adds it |
+| Perplexity | [Perplexity's help](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | In an organization, an admin has to allow it |
+
+Mistral's [docs](https://docs.mistral.ai/le-chat/knowledge-integrations/connectors/mcp-connectors) describe adding one too, by an administrator. We found no way to add one
+to Microsoft's personal Copilot app.
+
 - **Claude Code:** `claude mcp add --transport http onesolar https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`, then
   type `/mcp` in Claude Code and choose **onesolar** to sign in. If it says the redirect address is wrong, remove it (`claude mcp remove onesolar`) and add it again with
   `--callback-port 8080` before the name. ([Claude Code's steps](https://code.claude.com/docs/en/mcp))
 
-one.solar opens. Check the address you go back to: `claude.ai`, or `localhost` for Claude Code. Choose a level, press **Allow**.
+one.solar opens. Check the address you go back to: `chatgpt.com` for ChatGPT, `claude.ai` for Claude, `localhost` for Claude Code. Choose a level, press **Allow**.
 Then ask it "Who am I on one.solar?".
 
 ## Checking the gate

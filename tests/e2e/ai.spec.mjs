@@ -144,6 +144,21 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await open(page, '/account/#/account/ai', '#ai-address');
   await expect(page.locator('#ai-address')).toHaveValue(/\/functions\/v1\/ai$/);
   await expect(page.locator('.ai-page')).toContainText('No AI connected yet');
+  // The steps follow the app they pick, and that app is remembered.
+  for (const [name, words] of [['ChatGPT', 'Add custom MCP server'], ['Claude', 'Add custom connector'], ['Gemini', 'Add a custom app'], ['Grok', 'New Connector'], ['Perplexity', 'Add MCP connector'], ['Another AI', 'client ID']]) {
+    await page.getByRole('radio', { name, exact: true }).check();
+    await expect(page.locator('[data-guide]')).toContainText(words);
+    await expect(page.locator('[data-guide] a.btn')).toHaveCount(name === 'Another AI' ? 0 : 1);
+    await shot(page, `06-guide-${name.replace(' ', '-')}`);
+  }
+  await page.getByRole('radio', { name: 'Gemini', exact: true }).check();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Gemini', exact: true })).toBeChecked();
+  await expect(page.locator('[data-guide]')).toContainText('Add a custom app');
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await shot(page, '06-guide-phone');
+  await page.setViewportSize(LAPTOP);
   await shot(page, '06-none-connected');
   await appPage(page);
   await open(page, await asks(page), FORM);

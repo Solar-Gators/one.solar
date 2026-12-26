@@ -196,7 +196,7 @@ export async function renderAccount(el, { config, params, rerender }) {
       </section>` : ''}
       ${Number(config.schemaVersion) >= 130 && mayUseAi() ? `<section class="card">
         <h2>Your AI</h2>
-        <p class="muted">Connect Claude, so you can ask it about your work on one.solar. It never sees or does more than you can.</p>
+        <p class="muted">Connect the AI you already use, like ChatGPT, Claude or Gemini, so you can ask it about your work on one.solar. It never sees or does more than you can.</p>
         <a class="btn" href="#/account/ai">Open Your AI</a>
       </section>` : ''}
       <section class="card">
