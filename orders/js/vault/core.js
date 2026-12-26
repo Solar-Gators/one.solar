@@ -109,3 +109,14 @@ export function search(tree, q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   return words.length ? [...tree.byId.values()].filter((n) => { const t = `${n.name} ${n.number} ${n.path}`.toLowerCase(); return words.every((w) => t.includes(w)); }) : [];
 }
+
+/** The division folders, from Admin's list: [{ id, slug, name, division: true, subs }]. A subsystem without one stands by itself in `rest`. */
+export function divisionsOf(subs) {
+  const all = new Map(), slugOf = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '') || 'division';
+  for (const s of subs) {
+    if (!s.division) continue;
+    if (!all.has(s.division)) { const slug = slugOf(s.division), n = [...all.values()].filter((d) => d.slug.replace(/~\d+$/, '') === slug).length; all.set(s.division, { id: `d:${s.division}`, slug: n ? `${slug}~${n + 1}` : slug, name: s.division, division: true, subs: [] }); }
+    all.get(s.division).subs.push(s);
+  }
+  return { list: [...all.values()], rest: subs.filter((s) => !s.division) };
+}

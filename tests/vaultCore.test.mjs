@@ -4,7 +4,7 @@
  *   node tests/vaultCore.test.mjs
  */
 import assert from 'node:assert/strict';
-import { buildTree, sorted, grouped, search, fileType, openLabel, nameFromLink, linesOf, readView, VIEW } from '../orders/js/vault/core.js';
+import { divisionsOf, buildTree, sorted, grouped, search, fileType, openLabel, nameFromLink, linesOf, readView, VIEW } from '../orders/js/vault/core.js';
 import { sunAt, weatherOf, lookOf } from '../orders/js/vault/sky.js';
 import { findAreas } from '../orders/js/vault/areas.js';
 
@@ -30,6 +30,12 @@ test('the tree knows the way to a file, how many files a folder has, and each ca
 test('a file whose folder was removed isn\'t shown or found', () => {
   assert.equal(tree.byId.has('lost'), false);
   assert.deepEqual(search(tree, 'nowhere'), []);
+});
+test('each division is a folder of its subsystems, with an address of its own', () => {
+  const s = (name, division) => ({ id: name, name, division });
+  const { list, rest } = divisionsOf([s('Aerobody', 'Aero / Structures'), s('Structures', 'Aero / Structures'), s('X', 'Aero-Structures'), s('Loose', null)]);
+  assert.deepEqual(list.map((d) => [d.slug, d.subs.length]), [['aero-structures', 2], ['aero-structures~2', 1]]);
+  assert.deepEqual(rest.map((x) => x.name), ['Loose']);
 });
 test('sorting puts folders first and counts numbers properly', () => {
   assert.deepEqual(sorted(tree.kids('p'), { sort: 'order', dir: 1 }).folders.map((x) => x.id), ['f2', 'f1']);

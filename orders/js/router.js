@@ -215,7 +215,7 @@ const ROUTES = [
   { pattern: /^\/projects\/inbox$/, view: async () => location.replace(`${appUrl('inbox/')}${location.search}#/inbox/updates`) },   // 101: one Inbox
   { pattern: /^\/projects\/kinds$/, nav: 'pm-kinds', view: renderKinds, perm: PM_PERMS },
   // PLM Vault (129). Everyone on the team looks; leads and above change their subsystem's part.
-  { pattern: /^\/vault(?:\/([sf])\/([0-9a-f-]{36}))?$/, nav: 'vault', view: renderVault },
+  { pattern: /^\/vault(?:\/(?:([sf])\/([0-9a-f-]{36})|(d)\/([a-z0-9~-]{1,80})))?$/, nav: 'vault', view: renderVault },
   // Events (064). Every member: their invitations, RSVPs, check-in. Leads: create, run check-in, stats.
   { pattern: /^\/events$/, nav: 'ev-mine', view: renderEventsHome },
   { pattern: /^\/events\/all$/, nav: 'ev-all', view: renderEventList },

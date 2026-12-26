@@ -36,6 +36,8 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   // empty, and only their own subsystem can be set up
   await open(page, '/vault/#/vault', '.vault');
   await shot(page, '1-start');
+  await page.locator('.vault-main').getByRole('link', { name: 'PV Mechanical' }).click();
+  await expect(page).toHaveURL(/#\/vault\/d\/pv-mechanical$/);
   await page.locator('.vault-main').getByRole('link', { name: 'PV Cockpit' }).click();
   await expect(page.locator('.vault-main')).toContainText('No projects in PV Cockpit yet');
   await expect(page.getByRole('button', { name: 'New project' })).toHaveCount(0);

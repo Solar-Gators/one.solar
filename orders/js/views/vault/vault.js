@@ -1,5 +1,5 @@
 /**
- * PLM Vault: #/vault (the car's subsystems), #/vault/s/<subsystem>, #/vault/f/<project or folder>. Works like a folder window:
+ * PLM Vault: #/vault (the divisions), #/vault/d/<division>, #/vault/s/<subsystem>, #/vault/f/<project or folder>. Works like a folder window:
  * the folder list on the left, what's in the open folder in the middle, a file's details on the right. Leads and above set it
  * up; it starts empty. How it looks (columns, sizes, sorting, pins) is each person's own. The 3D model (model.js) is a second way
  * in: the Vault opens on it when the car has one, and its assemblies open the folders the leads chose.
@@ -9,7 +9,7 @@ import { ask, askText } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { vaultApi } from '../../vault/api.js';
 import { labelOf } from '../../vault/areas.js';
-import { COLUMNS, readView, buildTree, sorted, grouped, search, fileType, openLabel } from '../../vault/core.js';
+import { divisionsOf, COLUMNS, readView, buildTree, sorted, grouped, search, fileType, openLabel } from '../../vault/core.js';
 import { SKIES, lookOf, weatherNow } from '../../vault/sky.js';
 import { newProject, newFolders, fileForm, phasesForm, moveForm, linkForm, removedList } from './dialogs.js';
 
@@ -34,6 +34,7 @@ async function load(fresh) {
   return data;
 }
 let last3d = '';     // the last assembly clicked: several can open the same folder
+let opened = false;  // the divisions start open in the folder list
 let inner = null;    // one part of what's alone: { key, part, at: the folder it was opened with }
 let skyWeather = null, skyTimer = 0;
 let car3d = null;   // { path, view } : the model that's open; kept between folders
@@ -45,7 +46,7 @@ export async function renderVault(el, ctx) {
     el.innerHTML = '<section class="card no-access"><h1>PLM Vault isn\'t set up yet</h1><p>The database needs the update <code>supabase/migrations/129_plm_vault.sql</code>.</p></section>';
     return;
   }
-  const [kind, id] = ctx.params.parts;
+  const [kind, id] = ctx.params.parts.filter(Boolean);
   await load();
   if (kind === 'f' && !data.tree.byId.has(id)) await load(true);   // a link to something someone just added
   let q = '', picked = null, panel = false, sheet = false;
@@ -54,7 +55,10 @@ export async function renderVault(el, ctx) {
   const folder = node?.kind === 'file' ? tree.byId.get(node.parent_id) : node;
   if (node?.kind === 'file') picked = node.id;
   const sub = kind === 's' ? data.subById.get(id) : folder ? data.subById.get(folder.subsystem_id) : null;
-  const lost = !!kind && !sub;
+  const divisions = divisionsOf(data.subs), top = [...divisions.list, ...divisions.rest];
+  const division = kind === 'd' ? divisions.list.find((d) => d.slug === id) : sub && divisions.list.find((d) => d.subs.includes(sub));
+  if (!opened) { opened = true; divisions.list.forEach((d) => open.add(d.id)); }
+  const lost = !!kind && !sub && !division;
   const project = folder && (folder.kind === 'project' ? folder : tree.trail(folder.id)[0]);
   // The car: the project's, the one last looked at, or the current one. Projects made without one have their own place.
   const loose = data.rows.some((n) => n.kind === 'project' && !n.program_id);
@@ -62,14 +66,16 @@ export async function renderVault(el, ctx) {
   const car = cars.find((c) => c.id === (project ? project.program_id || '' : view.car)) || cars[0];
   const model = data.models.find((m) => m.car === car.id) || null;
   let mode = model && !q && view.mode === 'model' ? 'model' : 'files', area = null, hidden = 0, trouble = '';
-  const linkOf = (a) => { const l = a && (linkRow(a) || (a.of && data.parts.find((p) => p.car === car.id && p.part === a.of))); return l && (l.node ? tree.byId.get(l.node) : data.subById.get(l.sub)) || null; };
+  const linkOf = (a) => { const l = a && (linkRow(a) || (a.of && data.parts.find((p) => p.car === car.id && p.part === a.of))); return (l ? (l.node ? tree.byId.get(l.node) : data.subById.get(l.sub)) : a && namesake(a)) || null; };
+  /** Nobody chose a folder: the subsystem called the same. */
+  const namesake = (a) => data.subs.find((s) => a.path.length > 1 && s.name.trim().toLowerCase() === a.path[1].trim().toLowerCase());
   const splits = () => new Set(data.parts.filter((p) => p.car === car.id && p.split).map((p) => p.part));
   const linkRow = (a) => data.parts.find((p) => p.car === car.id && p.part === a.key);
   const mayEdit = (s) => !!data.subById.get(s)?.edit;
   const edit = !!sub?.edit;
-  const href = (n) => (n.kind ? `#/vault/f/${n.id}` : `#/vault/s/${n.id}`);
-  const kidsOf = (x) => (x.kind ? sorted(tree.kids(x.id), { sort: 'order', dir: 1 }).folders : sorted(tree.projects(x.id, car.id), { sort: 'order', dir: 1 }).folders);
-  const trail = folder ? [sub, ...tree.trail(folder.id), folder] : sub ? [sub] : [];
+  const href = (n) => (n.division === true ? `#/vault/d/${n.slug}` : n.kind ? `#/vault/f/${n.id}` : `#/vault/s/${n.id}`);
+  const kidsOf = (x) => (x.division === true ? x.subs : x.kind ? sorted(tree.kids(x.id), { sort: 'order', dir: 1 }).folders : sorted(tree.projects(x.id, car.id), { sort: 'order', dir: 1 }).folders);
+  const trail = [division, sub, ...(folder ? [...tree.trail(folder.id), folder] : [])].filter(Boolean);
   trail.forEach((n) => open.add(n.id));
   const placeOf = (n) => [data.subById.get(n.subsystem_id)?.name, ...tree.trail(n.id).map((x) => x.name)].filter(Boolean).join(' › ');
 
@@ -81,6 +87,10 @@ export async function renderVault(el, ctx) {
     for (const n of [...trail].reverse()) {
       const at = data.parts.filter((p) => p.car === car.id && (p.node || p.sub) === n.id && (n.kind ? p.node : !p.node)).map((p) => p.part);
       // A project without a folder of its own stays in its subsystem's.
+      if (!at.length && n === sub) {   // by its name
+        const a = car3d.view.areas.find((x) => !x.of && !linkRow(x) && namesake(x) === n);
+        if (a) return subKey(last3d) === a.key ? last3d : a.key;
+      }
       if (at.length) return at.includes(last3d) || (at.includes(subKey(last3d)) && !data.parts.some((p) => p.car === car.id && p.part === last3d && (p.node || p.sub))) ? last3d : at.sort((a, b) => a.length - b.length)[0];
     }
     return '';
@@ -120,7 +130,7 @@ export async function renderVault(el, ctx) {
     }
     if (lost) return empty('This was moved or removed', 'The link is old, or a lead took it out.', '<a class="btn" href="#/vault">Go to the Vault</a>');
     if (!sub) return data.subs.length
-      ? `<div class="vault-tiles is-list">${data.subs.map((s) => { const c = tree.projects(s.id, car.id).length; return `<div class="vault-tile"><a class="vault-name" href="${href(s)}" data-key="n-${s.id}">${icon('folder')}<span>${esc(s.name)}</span></a><small>${c || 'No'} project${c === 1 ? '' : 's'}</small></div>`; }).join('')}</div>`
+      ? `<div class="vault-tiles is-list">${(division ? division.subs : top).map((s) => { const c = kidsOf(s).length; return `<div class="vault-tile"><a class="vault-name" href="${href(s)}" data-key="n-${esc(s.id)}">${icon('folder')}<span>${esc(s.name)}</span></a><small>${c || 'No'} ${s.division === true ? 'subsystem' : 'project'}${c === 1 ? '' : 's'}</small></div>`; }).join('')}</div>`
       : empty('No subsystems yet', 'An Admin adds them in Admin → Divisions & people.');
     if (!folder) {
       const list = sorted(tree.projects(sub.id, car.id), view).folders;
@@ -131,12 +141,12 @@ export async function renderVault(el, ctx) {
       edit ? '<button type="button" class="btn btn-primary" data-act="file" data-key="new-file">Add a file</button> <button type="button" class="btn" data-act="folders" data-key="new-folder">Add folders</button>' : '');
   }
   const branch = (x, depth) => {
-    const kids = kidsOf(x), on = open.has(x.id), here = (folder || sub)?.id === x.id;
-    return `<li><div class="vault-node${here ? ' is-here' : ''}" style="--depth:${depth}">${kids.length ? `<button type="button" class="vault-twist" data-twist="${x.id}" data-key="t-${x.id}" aria-expanded="${on}" aria-label="${on ? 'Close' : 'Open'} ${esc(x.name)}">${on ? '▾' : '▸'}</button>` : '<span class="vault-twist"></span>'}<a href="${href(x)}" data-key="l-${x.id}"${here ? ' aria-current="page"' : ''} title="${esc(x.name)}">${icon('folder')}<span>${esc(x.name)}</span></a></div>${on && kids.length ? `<ul>${kids.map((k) => branch(k, depth + 1)).join('')}</ul>` : ''}</li>`;
+    const kids = kidsOf(x), on = open.has(x.id), here = (folder || sub || division)?.id === x.id;
+    return `<li><div class="vault-node${here ? ' is-here' : ''}" style="--depth:${depth}">${kids.length ? `<button type="button" class="vault-twist" data-twist="${esc(x.id)}" data-key="t-${esc(x.id)}" aria-expanded="${on}" aria-label="${on ? 'Close' : 'Open'} ${esc(x.name)}">${on ? '▾' : '▸'}</button>` : '<span class="vault-twist"></span>'}<a href="${href(x)}" data-key="l-${esc(x.id)}"${here ? ' aria-current="page"' : ''} title="${esc(x.name)}">${icon('folder')}<span>${esc(x.name)}</span></a></div>${on && kids.length ? `<ul>${kids.map((k) => branch(k, depth + 1)).join('')}</ul>` : ''}</li>`;
   };
   function side() {
     const pins = view.pins.map((p) => tree.byId.get(p)).filter(Boolean);
-    return `<nav class="vault-side" aria-label="Folders">${pins.length ? `<h2>Pinned</h2><ul>${pins.map((p) => `<li><div class="vault-node" style="--depth:0"><span class="vault-twist"></span><a href="${href(p)}" data-key="p-${p.id}">${icon('folder')}<span>${esc(p.name)}</span></a></div></li>`).join('')}</ul>` : ''}<h2>${esc(car.name)}</h2><ul>${data.subs.map((s) => branch(s, 0)).join('')}</ul></nav>`;
+    return `<nav class="vault-side" aria-label="Folders">${pins.length ? `<h2>Pinned</h2><ul>${pins.map((p) => `<li><div class="vault-node" style="--depth:0"><span class="vault-twist"></span><a href="${href(p)}" data-key="p-${p.id}">${icon('folder')}<span>${esc(p.name)}</span></a></div></li>`).join('')}</ul>` : ''}<h2>${esc(car.name)}</h2><ul>${top.map((s) => branch(s, 0)).join('')}</ul></nav>`;
   }
   function areaDetails() {
     if (!area || !about || beside()) return '';
@@ -160,7 +170,7 @@ export async function renderVault(el, ctx) {
     return `<div class="vault-alone"><nav aria-label="On the car"><button type="button" class="link-btn" data-act="car" data-key="whole">Whole car</button>${up ? step(up.name, `data-area="${esc(up.key)}" data-key="up-area"`) : ''}${step(area.name, inner && `data-area="${esc(area.key)}" data-key="in-area"`)}${inner ? step(inner.part) : ''}</nav>
       ${kids.length ? `<div class="vault-kids">${kids.map((k) => `<span class="vault-node"><button type="button" class="btn btn-sm" data-area="${esc(k.key)}" data-key="k-${esc(k.key)}">${esc(k.name)}</button></span>`).join('')}</div>` : ''}
       ${held.length ? `<div class="vault-kids" role="group" aria-label="Inside it">${held.map((x) => `<button type="button" class="btn btn-sm" data-part="${esc(x.part)}" data-of="${esc(x.area.key)}" data-key="p-${esc(x.part)}">${esc(x.part)}</button>`).join('')}</div>` : ''}
-      ${row || inner ? '' : may ? '<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">Choose its folder</button>' : '<small class="muted">No folder yet</small>'}</div>`;
+      ${row || inner || linkOf(area) ? '' : may ? '<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">Choose its folder</button>' : '<small class="muted">No folder yet</small>'}</div>`;
   }
   /** The model's assemblies as a list: the same as clicking them, for the keyboard and for finding one. */
   function areaSide() {
