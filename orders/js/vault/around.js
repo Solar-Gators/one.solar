@@ -28,9 +28,9 @@ const LINES = {
     row: (r) => [`${appUrl('projects/')}#/projects/item/${id(r.key)}`, r.title, [r.blocked ? '!Blocked' : r.state, r.who || 'Nobody yet', r.due && (r.late ? `!Was due ${day(r.due)}` : `Due ${day(r.due)}`)]],
     all: (s) => `${appUrl('projects/')}#/projects${s.space ? `/p/${id(s.space)}/list` : '/all'}` },
   orders: { name: 'Orders', none: 'none this season', app: 'Orders',
-    says: (s) => list(s.coming && `${s.coming} on the way`, s.approved && `${s.approved} approved, not bought yet`, s.waiting && `${s.waiting} waiting for approval`, !(s.coming + s.approved + s.waiting) && 'All here'),
-    row: (r) => [`${appUrl('orders/')}#/requests/${r.id}`, r.title || r.number, [r.status === 'Ordered' ? (r.arrived ? `${r.arrived} of ${r.lines} arrived` : 'On the way') : r.status === 'Received' ? 'Here' : r.status === 'Submitted' ? 'Not approved yet' : r.status, r.who, r.due && r.status !== 'Received' && `Needed ${day(r.due)}`]],
-    all: (s, subs) => `${appUrl('orders/')}#/requests${subs.length === 1 ? `?subsystem_id=${id(subs[0])}` : ''}` },
+    says: (s) => list(s.coming && `${s.coming} on the way`, s.approved && `${s.approved} approved, not bought yet`, s.waiting && `${s.waiting} waiting for approval`, s.count && !(s.coming + s.approved + s.waiting) && 'All here', s.wide && `${s.wide} for all of ${s.division}`),
+    row: (r) => [`${appUrl('orders/')}#/requests/${r.id}`, r.title || r.number, [r.status === 'Ordered' ? (r.arrived ? `${r.arrived} of ${r.lines} arrived` : 'On the way') : r.status === 'Received' ? 'Here' : r.status === 'Submitted' ? 'Not approved yet' : r.status, r.who, r.due && r.status !== 'Received' && `Needed ${day(r.due)}`, r.wide && `For all of ${r.wide}`]],
+    all: (s, subs) => `${appUrl('orders/')}#/requests${subs.length === 1 && s.named === s.count && !s.wide ? `?subsystem_id=${id(subs[0])}` : ''}` },
   parts: { name: 'Parts used from stock', none: 'none yet', app: 'Inventory', says: () => [],
     row: (r) => [`${appUrl('inventory/')}#/inventory/items/${r.id}`, r.name, [`${num(r.used)} used`, Number(r.left) > 0 ? `${num(r.left)} left` : '!None left', r.place]],
     all: () => `${appUrl('inventory/')}#/inventory/items` },
@@ -52,15 +52,15 @@ export function aroundHtml(state, { name, subs, open }) {
   if (!state) return wrap('<p class="muted" role="status">Looking…</p>');
   if (state.error) return wrap('<p class="muted" role="alert">This part didn\'t load. <button type="button" class="link-btn" data-act="aroundAgain" data-key="around-again">Try again</button></p>');
   return wrap(`<ul>${Object.entries(LINES).filter(([k]) => state[k] && !(k === 'budget' && !state[k].count)).map(([k, l]) => {
-    const s = state[k], on = open.includes(k), says = s.count ? l.says(s) : [l.none];
+    const s = state[k], on = open.includes(k), some = s.count || s.wide, says = some ? l.says(s) : [l.none];
     const text = `${icon(k)}<span class="vault-around-name">${l.name}${s.count && k !== 'budget' ? ` <b>${num(s.count)}</b>` : ''}</span><span class="vault-around-says">${says.map(fact).join(' · ')}</span>`;
     if (l.link) return `<li><a class="vault-around-line" href="${esc(l.link(s))}" data-key="ar-${k}"><span class="vault-twist" aria-hidden="true"></span>${text}</a></li>`;
-    if (!s.count) return `<li><div class="vault-around-line is-none"><span class="vault-twist"></span>${text}</div></li>`;
+    if (!some) return `<li><div class="vault-around-line is-none"><span class="vault-twist"></span>${text}</div></li>`;
     const more = l.all?.(s, subs), rest = s.count > s.rows.length;
     return `<li><button type="button" class="vault-around-line" data-around="${k}" data-key="ar-${k}" aria-expanded="${on}"><span class="vault-twist" aria-hidden="true">${on ? '▾' : '▸'}</span>${text}</button>
       ${on ? `<div class="vault-around-rows">${s.rows.map((r) => {
         const [to, title, facts, away] = l.row(r, subs.length > 1);
         return `<a href="${esc(to)}"${away ? ' target="_blank" rel="noopener noreferrer"' : ''}><span>${esc(title)}${away ? ' <span aria-hidden="true">↗</span>' : ''}</span><small>${facts.filter(Boolean).map(fact).join('')}</small></a>`;
-      }).join('')}${more ? `<a class="vault-around-all" href="${esc(more)}">${rest && k !== 'people' ? `See all ${num(s.count)} in ${l.app}` : `Open ${l.app}`}</a>` : rest ? `<p class="muted">The ${s.rows.length} changed last, of ${num(s.count)}. Search finds the rest.</p>` : ''}</div>` : ''}</li>`;
+      }).join('')}${more ? `<a class="vault-around-all" href="${esc(more)}">${rest && k !== 'people' && !s.wide && (k !== 'orders' || s.named === s.count) ? `See all ${num(s.count)} in ${l.app}` : `Open ${l.app}`}</a>` : rest ? `<p class="muted">The ${s.rows.length} changed last, of ${num(s.count)}. Search finds the rest.</p>` : ''}</div>` : ''}</li>`;
   }).join('')}</ul>`);
 }

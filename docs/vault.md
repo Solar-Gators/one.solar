@@ -43,7 +43,7 @@ Teams files and people, and for people who can see Finances, its budget. Each li
 and click one of those to open it in its own app. A division shows its subsystems together. Which lines are open is remembered, and **My view** hides the whole part.
 
 Nothing is copied or typed again: it's read when you look ([`131_subsystem_around.sql`](../supabase/migrations/131_subsystem_around.sql)), as
-you, so you only see what those apps already show you. It follows the subsystem on each request, the subsystem's own Space, Admin → Divisions & people,
+you, so you only see what those apps already show you. It follows the subsystem on each request (or its budget line; an order that only names the division is listed after those, as "For all of Powertrain"), the subsystem's own Space, Admin → Divisions & people,
 and the Teams channel matched to it in Admin. Orders and work name a subsystem, not a Vault project, so a project's page links up to its subsystem.
 
 ## The 3D model

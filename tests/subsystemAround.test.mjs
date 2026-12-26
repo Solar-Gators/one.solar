@@ -27,7 +27,7 @@ async function person(name, role) {
   return id;
 }
 const admin = await person('Ada Admin', 'admin'), lead = await person('Lia Lead', 'subsystem_lead'), mem = await person('Mel Member', 'member'), guest = await person('Gus Guest', 'guest');
-const div = (await one(`insert into org_divisions (name) values ('SA Mech') returning id`)).id;
+const div = (await one(`insert into org_divisions (name) values ('SA / Mech') returning id`)).id;
 const sub = async (name) => (await one(`insert into org_subsystems (division_id, name) values ($1, $2) returning id`, [div, name])).id;
 const pack = await sub('SA Pack'), seat = await sub('SA Seat');
 for (const [u, l] of [[lead, true], [mem, false]]) await db.query(`insert into person_org (user_id, division_id, subsystem_id, leads) values ($1, $2, $3, $4)`, [u, div, pack, l]);
@@ -47,6 +47,17 @@ await test('orders: what is still coming first, no drafts, no other subsystem', 
   assert.deepEqual([orders.count, orders.coming, orders.waiting], [3, 1, 1]);
   assert.equal((await around(mem, [pack, seat])).orders.count, 4, 'a division is its subsystems together');
   assert.equal((await around(mem, [pack], 1)).orders.rows.length, 1);
+});
+await test('orders that only name the division: the budget line decides, else they are the whole division\'s', async () => {
+  const line = (title, budget, s = 'SA-Mech') => db.query(`insert into requests (title, status, subsystem, requester, created_by, season, data) values ($1, 'Ordered', $2, 'Mel Member', $3, $4, $5)`, [title, s, mem, season, { budget_line: budget }]);
+  await line('Cells', 'SA Pack'); await line('Shop rags', 'SA-Mech'); await line('Elsewhere', 'Other', 'Other division');
+  const { orders } = await around(mem, [pack], 20);
+  assert.deepEqual([orders.count, orders.named, orders.wide, orders.division], [4, 3, 1, 'SA / Mech']);
+  assert.deepEqual([orders.rows.at(-1).title, orders.rows.at(-1).wide], ['Shop rags', 'SA / Mech'], 'the division\'s come last and say so');
+  assert.ok(orders.rows.some((o) => o.title === 'Cells' && !o.wide));
+  assert.equal((await around(mem, [seat], 20)).orders.count, 1, 'another subsystem\'s budget line is not its own');
+  const all = (await around(mem, [pack, seat], 20)).orders;
+  assert.deepEqual([all.count, all.wide], [6, 0], 'the division\'s own page counts them all');
 });
 await test('work: late first, done left out', async () => {
   const p = await one(`select p.id, p.key from pm_projects p where p.subsystem_id = $1`, [pack]);
