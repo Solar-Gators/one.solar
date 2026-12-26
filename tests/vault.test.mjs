@@ -83,6 +83,12 @@ await test('for now only Admins get in: nobody else reads or changes anything', 
 // The rest is how it works once it's open to the team: that change is only this one function.
 await db.exec(`create or replace function public.vaultx_in() returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select is_member() $$`);
 
+await test('no new projects in an archived subsystem', async () => {
+  await db.query(`update org_subsystems set archived_at = now() where id = $1`, [motor]);
+  await assert.rejects(project(admin, motor, 'Late'), /archived/);
+  await db.query(`update org_subsystems set archived_at = null where id = $1`, [motor]);
+});
+
 let p;
 await test('it starts empty, and the page says which subsystems a person can change', async () => {
   assert.equal((await one(`select count(*)::int n from vault_nodes`)).n, 0);

@@ -52,6 +52,7 @@ test('search needs every word, and looks at the number too', () => {
 test('file types and what the button says', () => {
   assert.equal(fileType(n('', 'file', 'f', 'A.SLDASM')).label, 'SolidWorks assembly');
   assert.equal(fileType(n('', 'file', 'f', 'Board', { link: 'https://team.365.altium.com/designs/1' })).label, 'Altium');
+  assert.equal(fileType(n('', 'file', 'f', 'Old', { link: 'https://x.org/caf%E9.pdf' })).label, 'PDF');
   assert.equal(fileType(n('', 'file', 'f', 'BOM', { link: 'https://x.sharepoint.com/a/50%25%zz/BOM.xlsx?web=1' })).label, 'Excel');
   assert.equal(openLabel('https://x.sharepoint.com/a'), 'Open in Teams');
   assert.equal(openLabel('https://notsharepoint.com/a'), 'Open link');

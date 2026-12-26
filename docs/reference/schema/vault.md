@@ -26,27 +26,27 @@ Read: `((user_id = ( SELECT auth.uid() AS uid)) AND ( SELECT vaultx_in() AS vaul
 
 ## Functions the website calls (15)
 
-- `vault_add_file(parent uuid, name text, file jsonb)` → uuid · 129:263
+- `vault_add_file(parent uuid, name text, file jsonb)` → uuid · 129:266
 - `vault_add_folders(parent uuid, names text[])` → uuid[] · 129:192
 - `vault_add_project(sub uuid, program uuid, name text, folders text[], phases jsonb, copy uuid)` → uuid · 129:227
-- `vault_change(id uuid, version int, name text, file jsonb)` → void · 129:279
+- `vault_change(id uuid, version int, name text, file jsonb)` → void · 129:282
 - `vault_home()` → jsonb · 129:158 · needs `site.admin`
-- `vault_link_part(program uuid, part text, node uuid, sub uuid)` → void · 129:377
-- `vault_move(id uuid, to uuid)` → void · 129:305
-- `vault_put_back(id uuid)` → void · 129:353
-- `vault_remove(id uuid)` → void · 129:344
-- `vault_save_view(prefs jsonb)` → void · 129:430
-- `vault_set_model(program uuid, path text, name text, size int)` → void · 129:366 · needs `site.admin`
-- `vault_set_phases(project uuid, version int, phases jsonb, now text)` → void · 129:292
-- `vault_shift(id uuid, up bool)` → void · 129:328
-- `vault_split_part(program uuid, part text, split bool)` → void · 129:404
+- `vault_link_part(program uuid, part text, node uuid, sub uuid)` → void · 129:382
+- `vault_move(id uuid, to uuid)` → void · 129:308
+- `vault_put_back(id uuid)` → void · 129:358
+- `vault_remove(id uuid)` → void · 129:349
+- `vault_save_view(prefs jsonb)` → void · 129:435
+- `vault_set_model(program uuid, path text, name text, size int)` → void · 129:371 · needs `site.admin`
+- `vault_set_phases(project uuid, version int, phases jsonb, now text)` → void · 129:295
+- `vault_shift(id uuid, up bool)` → void · 129:333
+- `vault_split_part(program uuid, part text, split bool)` → void · 129:409
 - `vaultx_in()` → bool · 129:8 · needs `site.admin`
 
 ## Helpers, only used inside the database (10)
 
 - `vaultx_can_edit(sub uuid)` → bool · 129:87 · needs `site.admin`
 - `vaultx_copy_folders(from uuid, to uuid, sub uuid)` → void · 129:213
-- `vaultx_file(file jsonb)` → jsonb · 129:250
+- `vaultx_file(file jsonb)` → jsonb · 129:253
 - `vaultx_free(parent uuid, sub uuid, program uuid, name text, not uuid)` → void · 129:142
 - `vaultx_get(id uuid)` → vault_nodes · 129:119
 - `vaultx_live(id uuid)` → bool · 129:109

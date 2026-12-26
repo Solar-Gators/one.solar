@@ -40,7 +40,8 @@ export function fileType(n) {
   for (const text of [n.name, n.path]) for (const [re, label, icon] of KINDS) if (re.test(text || '')) return { label, icon };
   const host = hostOf(n.link);
   if (/(^|\.)altium\.com$/.test(host)) return { label: 'Altium', icon: 'pcb' };
-  const plain = decodeURIComponent((n.link || '').split(/[?#]/)[0].replace(/%(?![0-9a-f]{2})/gi, '%25'));
+  let plain = (n.link || '').split(/[?#]/)[0];
+  try { plain = decodeURIComponent(plain); } catch {}   // an address can hold a % that isn't one of ours to read
   for (const [re, label, icon] of KINDS) if (re.test(plain)) return { label, icon };
   return { label: n.link ? 'Link' : 'File', icon: 'doc' };
 }
