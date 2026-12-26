@@ -7,6 +7,7 @@
 import { esc, fmtDate, moreMenu, takeFlash } from '../../ui.js';
 import { ask, askText } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
+import { friendlyMessage } from '../../messages.js';
 import { vaultApi } from '../../vault/api.js';
 import { labelOf } from '../../vault/areas.js';
 import { divisionsOf, COLUMNS, readView, buildTree, sorted, grouped, search, fileType, openLabel } from '../../vault/core.js';
@@ -204,7 +205,7 @@ export async function renderVault(el, ctx) {
         const key = inner?.key || keyHere();
         area = division && !sub ? car3d.view.division(division.name, headsOf(division)) : car3d.view.isolate(key, key && subKey(key), inner?.part);
       }
-    } catch (err) { trouble = /WebGL/i.test(err.message) ? 'This browser can\'t show 3D. The files are all here.' : err.message; car3d = null; }
+    } catch (err) { trouble = /WebGL/i.test(err.message) ? 'This browser can\'t show 3D. The files are all here.' : friendlyMessage(err); car3d = null; }
     draw();
   }
   /** The light around the car, kept up with the clock and the weather while it's on screen. */
@@ -306,8 +307,8 @@ export async function renderVault(el, ctx) {
 
   // ---- doing ----
   let acted = '';
-  const again = async (words, undo) => { await load(true); if (words) toast(words, 'ok', undo ? { undo } : {}); land = acted; ctx.rerender(); };
-  const tryIt = async (fn) => { try { await fn(); } catch (err) { toast(err.message, 'bad'); if (err.conflict) again(); } };
+  const again = async (words, undo) => { try { await load(true); } catch { return toast('That was saved, but the page couldn\'t load it again. Reload the page.', 'bad'); } if (words) toast(words, 'ok', undo ? { undo } : {}); land = acted; ctx.rerender(); };
+  const tryIt = async (fn) => { try { await fn(); } catch (err) { toast(friendlyMessage(err), 'bad'); if (err.conflict) again(); } };
   const copy = (text, words) => navigator.clipboard.writeText(text).then(() => toast(words), () => askText({ title: 'Copy this', label: 'Text', value: text, readonly: true, ok: 'Done' }));
   const does = {
     view: () => { panel = !panel; draw(); },

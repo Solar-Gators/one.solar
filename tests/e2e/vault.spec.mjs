@@ -94,7 +94,9 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   await expect(page.locator('[data-key="model"]')).toBeDisabled();   // no 3D model added yet
 
   // a member looks, with the keyboard, and keeps their own view
+  await page.evaluate(() => localStorage.setItem('onesolar:apps', JSON.stringify({ apps: [{ id: 'vault', name: 'PLM Vault', href: 'vault/' }] })));
   await signIn(page, MEM);
+  expect(await page.evaluate(() => localStorage.getItem('onesolar:apps')), 'the next person starts without the last one\'s apps').toBeNull();
   await open(page, link.replace(/^https?:\/\/[^/]+/, ''), '.vault [data-row]');
   await expect(page.getByText('Add', { exact: true })).toHaveCount(0);
   await page.locator('[data-pick]').focus();
