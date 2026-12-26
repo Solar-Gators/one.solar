@@ -290,7 +290,7 @@ export async function renderVault(el, ctx) {
         <a class="btn btn-ghost vault-square${trail.length ? '' : ' is-off'}" href="${up}" data-key="up" aria-label="Up one folder"${trail.length ? '' : ' aria-disabled="true"'}>↑</a>
         <nav class="vault-path" aria-label="Where you are">${cars.length > 1 && !trail.length ? `<select data-car data-key="car" aria-label="Car">${cars.map((c) => `<option value="${c.id}"${c.id === car.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : `<a href="#/vault">${esc(car.name)}</a>`}${trail.map((n, i) => `<span aria-hidden="true">›</span><a href="${href(n)}"${i === trail.length - 1 ? ' aria-current="page"' : ''}>${esc(n.name)}</a>`).join('')}</nav>
         <input type="search" data-find data-key="find" value="${esc(q)}" placeholder="Find a file or folder" aria-label="Find a file or folder">
-        <span class="vault-modes" role="group" aria-label="View"><button type="button" class="btn${mode === 'model' ? ' is-on' : ''}" data-act="model" data-key="model" aria-pressed="${mode === 'model'}"${model ? '' : ' disabled title="No 3D model yet"'}>Model</button><button type="button" class="btn${mode === 'files' ? ' is-on' : ''}" data-act="files" data-key="files" aria-pressed="${mode === 'files'}">Files</button></span>
+        <span class="vault-modes" role="group" aria-label="View"><button type="button" class="btn${mode === 'model' ? ' is-on' : ''}" data-act="${model || !data.admin ? 'model' : 'firstModel'}" data-key="model" aria-pressed="${mode === 'model'}"${model ? '' : data.admin ? ` title="Add a 3D model${car.id ? ` of ${esc(car.name)}` : ''}"` : ' disabled title="No 3D model yet"'}>Model</button><button type="button" class="btn${mode === 'files' ? ' is-on' : ''}" data-act="files" data-key="files" aria-pressed="${mode === 'files'}">Files</button></span>
         <button type="button" class="btn" data-act="view" data-key="view" aria-expanded="${panel}" aria-controls="vault-view">My view</button>${addMenu()}
         ${data.subs.some((s) => s.edit) ? moreMenu([folder && `<button type="button" data-act="rename" data-id="${folder.id}">Rename ${esc(folder.name)}</button>`, project && edit && `<button type="button" data-act="phases" data-id="${project.id}">Phases of ${esc(project.name)}</button>`, '<button type="button" data-act="removed">Recently removed</button>', data.admin && `<button type="button" data-act="newModel">${model ? 'Replace' : 'Add'} the 3D model</button>`].filter((x) => x && (edit || /removed|newModel/.test(x))), 'More') : ''}
         ${panel ? viewPanel() : ''}</div>
@@ -329,6 +329,7 @@ export async function renderVault(el, ctx) {
       toast(got.to ? `${area.name} opens that folder now` : 'Link taken away');
       draw();
     },
+    firstModel: async () => { if (await ask({ title: car.id ? `${car.name} has no 3D model yet` : 'There is no 3D model yet', text: 'Choose its .glb file, up to 20 MB. Everyone who can open the Vault then sees it.', ok: 'Choose the file' })) does.newModel(); },
     newModel: () => {
       const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.glb' });
       input.onchange = () => tryIt(async () => {

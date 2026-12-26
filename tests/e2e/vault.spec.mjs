@@ -54,7 +54,7 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   // a project, with folders picked from the suggestions and one typed
   await page.locator('.vault-main').getByRole('button', { name: 'New project' }).click();
   await page.fill('#v-name', 'Pack V2');
-  for (const idea of ['Mechanical CAD (MCAD)', 'Mechanical parts list (MBOM)', 'PDR', 'CDR']) await page.locator(`[data-idea="${idea}"]`).click();
+  for (const idea of ['MCAD (mechanical CAD)', 'MBOM (mechanical parts list)', 'PDR', 'CDR']) await page.locator(`[data-idea="${idea}"]`).click();
   await page.locator('#v-folders').press('End');
   await page.locator('#v-folders').evaluate((t) => { t.value += '\nWelding notes'; t.dispatchEvent(new Event('input', { bubbles: true })); });
   await shot(page, '3-new-project');
@@ -64,7 +64,7 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   await shot(page, '4-project');
 
   // a file: the name comes from the path; a bad link is explained in the form
-  await page.locator('.vault-main').getByRole('link', { name: 'Mechanical CAD (MCAD)' }).click();
+  await page.locator('.vault-main').getByRole('link', { name: 'MCAD (mechanical CAD)' }).click();
   await expect(page.locator('.vault-main')).toContainText('Nothing here yet');
   await page.locator('.vault-main').getByRole('button', { name: 'Add a file' }).click();
   await page.fill('#v-link', 'http://example.com/x');
@@ -115,7 +115,7 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   // search says where things are and leads back to the folder
   await page.locator('[data-find]').pressSequentially('lid');
   await expect(page.locator('[data-find]')).toBeFocused();
-  await expect(page.locator('[data-row] small')).toContainText('PV Battery › Pack V2 › Mechanical CAD (MCAD)');
+  await expect(page.locator('[data-row] small')).toContainText('PV Battery › Pack V2 › MCAD (mechanical CAD)');
   await page.locator('[data-pick]').click();
   await expect(page.locator('.vault-info').getByRole('link', { name: 'Show in folder' })).toBeVisible();
   await open(page, '/vault/#/vault/f/00000000-0000-4000-8000-00000000dead', '.vault-empty');
