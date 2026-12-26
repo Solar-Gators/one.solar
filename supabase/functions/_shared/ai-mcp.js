@@ -59,6 +59,46 @@ export const supabaseRpc = ({ url, key, token, fetchFn = fetch }) => async (name
   return body;
 };
 
+/** What the database's check before each request (ai_check_request, migration 130) says to an AI that goes around its tools. */
+export const GATE_SAYS = 'An AI can only use its own tools here.';
+
+/**
+ * The server checks that gate itself before it serves a tool: with the caller's own sign-in it tries to read a table and to list
+ * files. The table must be refused in the gate's own words, and no file may be listed; anything else, also no clear answer, and
+ * nothing is served. (An empty list alone can't prove the rule on files is there: ai_gate_ready looks for that rule itself.)
+ * A pass is remembered for a minute, a failure never. Nothing is logged.
+ *   → async (token) => void; throws RpcError
+ */
+export function aiGate({ url, key, fetchFn = fetch, keep = 60_000, now = Date.now }) {
+  let passedAt = null;
+  return async (token) => {
+    const at = now();
+    if (passedAt !== null && at >= passedAt && at - passedAt < keep) return;
+    const headers = { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const read = async (path, options) => {
+      try {
+        const res = await fetchFn(url + path, { ...options, headers, signal: AbortSignal.timeout(8000) });
+        return { status: res.status, body: await res.json().catch(() => undefined) };
+      } catch {
+        return { status: 0 };
+      }
+    };
+    const [table, files] = await Promise.all([
+      read('/rest/v1/profiles?select=id&limit=1', { method: 'GET' }),
+      read('/storage/v1/object/list/attachments', { method: 'POST', body: JSON.stringify({ prefix: '', limit: 1 }) }),
+    ]);
+    if (table.status === 401) throw refusal(401, table.body);
+    const listed = files.status === 200 && Array.isArray(files.body) ? files.body.length : null;
+    if ((table.status >= 200 && table.status < 300) || listed > 0) {
+      throw new RpcError('one.solar checked itself and found that this sign-in reaches more than an AI\'s own tools, so nothing was done. Tell an Admin: AI access should be turned off until this is fixed.');
+    }
+    if (table.status !== 403 || table.body?.code !== 'PT403' || table.body?.message !== GATE_SAYS || listed !== 0) {
+      throw new RpcError('one.solar couldn\'t make sure that AIs only reach their own tools, so nothing was done. Try again in a minute. If it stays like this, tell an Admin.');
+    }
+    passedAt = at;
+  };
+}
+
 const json = (status, body, headers = {}) => new Response(body === null ? null : JSON.stringify(body), {
   status,
   headers: { ...(body === null ? {} : { 'Content-Type': 'application/json' }), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
@@ -150,10 +190,11 @@ function era(message, headers) {
 /**
  * Answers one HTTP request to the MCP address.
  *   rpcFor(token)    → rpc(name, args) acting as that token's person; throws RpcError
+ *   gate(token)      checks that this sign-in reaches nothing but its tools (aiGate); throws RpcError. The practice site has none
  *   metadataUrl      where resourceMetadata() is served, named in every 401
  *   allowedOrigins   web pages that may call this directly (none: AI apps call from their own servers or programs)
  */
-export async function handleMcp(request, { rpcFor, metadataUrl = '', allowedOrigins = [] }) {
+export async function handleMcp(request, { rpcFor, gate = async () => {}, metadataUrl = '', allowedOrigins = [] }) {
   const { headers } = request;
   const origin = headers.get('origin');
   if (origin !== null && !allowedOrigins.includes(origin)) return json(403, failure(undefined, -32600, 'Web pages can\'t use this address directly.'));
@@ -204,6 +245,7 @@ export async function handleMcp(request, { rpcFor, metadataUrl = '', allowedOrig
       return ok({ supportedVersions: [...MODERN, ...LEGACY], capabilities: { tools: {} }, instructions: INSTRUCTIONS, ...fresh });
     }
     if (method === 'tools/list') {
+      await gate(token);
       const tools = await rpc('ai_tools', {});
       return ok({ tools: (Array.isArray(tools) ? tools : []).map(describe), ...fresh });
     }
@@ -212,6 +254,7 @@ export async function handleMcp(request, { rpcFor, metadataUrl = '', allowedOrig
       if (typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(name)) return json(200, failure(id, -32602, 'Unknown tool'));
       if (!isObject(args)) return json(200, failure(id, -32602, 'arguments must be an object'));
       try {
+        await gate(token);
         const answer = await rpc('ai_run', { p_tool: name, p_args: args });
         // A refusal the database wanted to write down comes back as an answer: raising it would undo the note.
         if (typeof answer?.error === 'string') return ok({ content: [{ type: 'text', text: answer.error }], isError: true });

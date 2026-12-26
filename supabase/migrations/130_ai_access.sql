@@ -98,7 +98,9 @@ returns boolean language sql stable security definer set search_path = public, p
 as $$
   select not exists (select 1 from pg_roles where rolname = 'authenticator')
       or (coalesce(current_setting('ai.gate_ran', true), '') = '1'
-        and exists (select 1 from pg_roles where rolname = 'authenticator' and 'pgrst.db_pre_request=public.ai_check_request' = any(rolconfig)));
+        and exists (select 1 from pg_roles where rolname = 'authenticator' and 'pgrst.db_pre_request=public.ai_check_request' = any(rolconfig))
+        and (to_regclass('storage.objects') is null or exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid   -- files refuse an AI
+          where c.oid = to_regclass('storage.objects') and c.relrowsecurity and p.polname = 'ai: not for an AI' and not p.polpermissive)));
 $$;
 
 -- Files and live updates don't go through that check, so they refuse an AI's sign-in themselves.
@@ -629,6 +631,11 @@ create or replace function public.ai_roles_allow(p_roles text[])
 returns jsonb language sql stable security definer set search_path = public, pg_temp
 as $$ select coalesce(jsonb_agg(p order by p), '[]') from (select distinct permission as p from role_permissions where role = any(p_roles) or role = 'member') x $$;
 
+/** A setting's value as people say it: On or Off, text without quotes. */
+create or replace function public.ai_shown(p jsonb)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select case p when 'true' then 'On' when 'false' then 'Off' else coalesce(nullif(ai_plain(p #>> '{}'), ''), 'Nothing') end $$;
+
 /** The change itself, with the rights the signed-in person has at this moment. Refuses if the record isn't as it was when asked. */
 create or replace function public.ai_do(p_action text, a jsonb, p_basis jsonb)
 returns void language plpgsql security definer set search_path = public, pg_temp
@@ -710,7 +717,7 @@ begin
     if jsonb_typeof(v_new) = 'string' and ai_plain(v_new #>> '{}') <> v_new #>> '{}' then raise exception 'Use plain text on one line.'; end if;
     if v_new = v_basis then raise exception 'It is already set to that.'; end if;
     v_args := jsonb_build_object('group', v_key, 'field', v_field, 'value', v_new);
-    v_summary := format(E'Change the setting %s\nFrom: %s\nTo: %s', ai_plain(a ->> 'key'), ai_plain(v_basis::text), v_new::text);
+    v_summary := format(E'Change the setting %s\nFrom: %s\nTo: %s', ai_plain(a ->> 'key'), ai_shown(v_basis), ai_shown(v_new));
 
   elsif p_tool = 'request_order_decision' then
     v_action := 'order_decision';
@@ -915,6 +922,40 @@ begin
 end;
 $$;
 
+/** For the Inbox and Today: one line for what this person's AIs asked for and still waits. Empty for an AI's own sign-in. */
+create or replace function public.ai_inbox()
+returns jsonb language sql stable security definer set search_path = public, pg_temp
+as $$
+  select case when count(*) = 0 or ai_client() is not null or not ai_who_may(auth.uid()) then '[]' else jsonb_build_array(jsonb_build_object('app', 'ai', 'kind', 'ai_request',
+      'title', case when count(*) = 1 then 'Your AI asks for your OK' else 'Your AI asks for your OK on ' || count(*) || ' changes' end,
+      'note', case when count(*) > 1 then 'Nothing happens until you approve. Each one runs out after a day.'
+        when min(action) = 'setting_change' then 'Change a setting' else split_part(min(summary), E'\n', 1) end,
+      'href', 'account/#/account/ai', 'count', case when count(*) > 1 then count(*) end, 'due', os_day(min(created_at)), 'urgent', true)) end
+  from ai_requests where user_id = auth.uid() and state = 'waiting' and created_at > now() - interval '1 day';
+$$;
+
+/** 113, and 130: with ai_inbox(). */
+create or replace function public.my_inbox()
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare
+  n   int := 0;
+  out jsonb := my_inbox_075();
+begin
+  if auth.uid() is null then return out; end if;
+  -- 111: promises to sponsors sort in with the rest, most urgent first (130: and what your AI asked for)
+  select coalesce(jsonb_agg(x order by (x ->> 'urgent')::boolean desc, x ->> 'due' nulls last), '[]') into out
+  from jsonb_array_elements(out || sponsor_promises_inbox() || ai_inbox()) x;
+  out := season_inbox() || out || my_site_inbox();   -- 113
+  if not has_permission('people.accept') then return out; end if;
+  select count(*) into n from waiting_people() w where w.email_confirmed;
+  if n = 0 then return out; end if;
+  return jsonb_build_array(jsonb_build_object('app', 'people', 'kind', 'join',
+    'title', case when n = 1 then '1 person wants' else n || ' people want' end || ' to join the team',
+    'note', 'Today › Waiting to join the team', 'href', 'index.html#waiting', 'count', n, 'due', null, 'urgent', false)) || out;
+end;
+$$;
+
 /** Someone left the team (or is back to being a guest): their AIs are disconnected, and stay so if they come back. */
 create or replace function public.ai_person_left()
 returns trigger language plpgsql security definer set search_path = public, pg_temp
@@ -929,14 +970,14 @@ drop trigger if exists ai_person_left on public.profile_roles;
 create trigger ai_person_left after insert on public.profile_roles for each row when (new.role in ('alumni', 'guest')) execute function public.ai_person_left();
 
 revoke execute on function public.ai_rank(text), public.ai_catalog(), public.ai_schema(jsonb), public.ai_args_problem(jsonb, jsonb), public.ai_gate_ready(), public.ai_team(), public.ai_who_may(uuid), public.ai_live(uuid, text),
-  public.ai_plain(text), public.ai_role_names(text[]), public.ai_roles_allow(text[]), public.ai_do(text, jsonb, jsonb), public.ai_website(), public.ai_website_open(), public.ai_person_left() from public, anon, authenticated;
+  public.ai_plain(text), public.ai_shown(jsonb), public.ai_role_names(text[]), public.ai_roles_allow(text[]), public.ai_do(text, jsonb, jsonb), public.ai_website(), public.ai_website_open(), public.ai_person_left() from public, anon, authenticated;
 revoke execute on function public.ai_need(text), public.ai_begin(text, jsonb), public.ai_end(bigint, boolean, jsonb), public.ai_person(text), public.ai_item(text), public.ai_order(text), public.ai_space(text),
   public.ai_rows(text, jsonb), public.ai_read(text, jsonb), public.ai_gated_move(uuid, uuid, uuid), public.ai_no_approval_passed(), public.ai_act(text, jsonb), public.ai_ask(text, jsonb), public.ai_tools(), public.ai_run(text, jsonb), public.ai_home(), public.ai_connect(text, text, text),
-  public.ai_set_level(text, text), public.ai_disconnect(text), public.ai_save_team(jsonb), public.ai_request_decide(uuid, boolean), public.ai_log_recent() from public, anon;
+  public.ai_set_level(text, text), public.ai_disconnect(text), public.ai_save_team(jsonb), public.ai_request_decide(uuid, boolean), public.ai_log_recent(), public.ai_inbox(), public.my_inbox() from public, anon;
 -- ai_run, ai_read and ai_act run as the person, so the steps they use have to be open to people too. Each checks for itself.
 grant execute on function public.ai_need(text), public.ai_begin(text, jsonb), public.ai_end(bigint, boolean, jsonb), public.ai_person(text), public.ai_item(text), public.ai_order(text), public.ai_space(text),
   public.ai_rows(text, jsonb), public.ai_read(text, jsonb), public.ai_gated_move(uuid, uuid, uuid), public.ai_no_approval_passed(), public.ai_act(text, jsonb), public.ai_ask(text, jsonb), public.ai_tools(), public.ai_run(text, jsonb), public.ai_home(), public.ai_connect(text, text, text),
-  public.ai_set_level(text, text), public.ai_disconnect(text), public.ai_save_team(jsonb), public.ai_request_decide(uuid, boolean), public.ai_log_recent() to authenticated;
+  public.ai_set_level(text, text), public.ai_disconnect(text), public.ai_save_team(jsonb), public.ai_request_decide(uuid, boolean), public.ai_log_recent(), public.ai_inbox(), public.my_inbox() to authenticated;
 -- The check before each request runs for everyone, signed out too.
 revoke execute on function public.ai_client(), public.ai_check_request() from public;
 grant execute on function public.ai_client(), public.ai_check_request() to anon, authenticated;

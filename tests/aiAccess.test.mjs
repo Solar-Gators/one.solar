@@ -442,11 +442,40 @@ await test('the check before each request lets an AI through to its two function
   await at(null, '/app_settings');
 });
 
+await test('what waits for a person\'s OK is in their Inbox and on Today, until it is answered or runs out', async () => {
+  const lines = async (u) => (await by(u, 'my_inbox')).filter((r) => r.app === 'ai');
+  await db.query('delete from ai_requests');
+  assert.deepEqual(await lines(admin), []);
+  const a = await ask(admin, 'request_role_change', { person: 'a-mem@ufl.edu', roles: ['treasurer'] });
+  const [row] = await lines(admin);
+  assert.deepEqual([row.kind, row.title, row.note, row.href, row.count, row.urgent], ['ai_request', 'Your AI asks for your OK', a.summary.split('\n')[0], 'account/#/account/ai', null, true]);
+  assert.match(row.due, /^\d{4}-\d\d-\d\d$/);
+  assert.deepEqual(await lines(mem), [], 'nobody else\'s');
+  const all1 = await by(admin, 'my_inbox');
+  assert.deepEqual(all1.filter((r) => r.app !== 'people').map((r) => r.urgent), all1.filter((r) => r.app !== 'people').map((r) => r.urgent).sort((x, y) => y - x), 'urgent ones still come first');
+
+  const b = await ask(admin, 'request_setting_change', { key: 'general.teamName', value: 'Two Gators' });
+  const [two, ...more] = await lines(admin);
+  assert.deepEqual([two.title, two.count, more], ['Your AI asks for your OK on 2 changes', 2, []]);
+  assert.equal((await by(admin, 'ai_home')).requests.filter((r) => r.state === 'waiting').length, two.count);
+  await by(admin, 'ai_request_decide', a.id, false);
+  assert.deepEqual((await lines(admin)).map((r) => [r.note, r.count]), [['Change a setting', null]]);
+  await db.query(`update ai_requests set created_at = now() - interval '25 hours' where id = $1`, [b.id]);
+  assert.deepEqual(await lines(admin), [], 'run out');
+  await ask(admin, 'request_setting_change', { key: 'general.teamName', value: 'Three Gators' });
+  assert.equal((await lines(admin)).length, 1);
+  assert.deepEqual(await as(admin, () => call('ai_inbox'), CLAUDE), [], 'not for an AI');
+  await team({ on: false });
+  assert.equal((await lines(admin)).length, 1, 'it can still be refused while AI access is off');
+  await team();
+  await db.query('delete from ai_requests');
+});
+
 await test('one setting: shown before and after; only simple ones; not if it changed since', async () => {
   const name = async () => (await one(`select value ->> 'teamName' v from app_settings where key = 'general'`)).v;
   const before = await name();
   const r = await ask(admin, 'request_setting_change', { key: 'general.teamName', value: 'New Gators' });
-  assert.equal(r.summary, `Change the setting general.teamName\nFrom: "${before}"\nTo: "New Gators"`);
+  assert.equal(r.summary, `Change the setting general.teamName\nFrom: ${before}\nTo: New Gators`);
   assert.equal(await name(), before);
   await db.query(`update app_settings set value = value || '{"teamName": "Meanwhile"}' where key = 'general'`);
   await assert.rejects(by(admin, 'ai_request_decide', r.id, true), /changed after your AI asked/);
@@ -455,6 +484,12 @@ await test('one setting: shown before and after; only simple ones; not if it cha
   const r2 = await ask(admin, 'request_setting_change', { key: 'general.teamName', value: before });
   await by(admin, 'ai_request_decide', r2.id, true);
   assert.equal(await name(), before);
+  // On and off in words, and an empty text says so.
+  const yes = (await one(`select key, f.k, f.v from app_settings, jsonb_each(value) f(k, v) where key = 'form' and jsonb_typeof(f.v) = 'boolean' order by f.k limit 1`));
+  const r3 = await ask(admin, 'request_setting_change', { key: `form.${yes.k}`, value: !yes.v });
+  assert.match(r3.summary, yes.v ? /\nFrom: On\nTo: Off$/ : /\nFrom: Off\nTo: On$/);
+  await by(admin, 'ai_request_decide', r3.id, false);
+  assert.deepEqual([await call('ai_shown', '""'), await call('ai_shown', '12'), await call('ai_shown', '"a \\"b\\""')], ['Nothing', '12', 'a "b"']);
   await refused('failed', /can't change that/, admin, 'request_setting_change', { key: 'ai.on', value: true });
   await refused('failed', /isn't changed in the settings/, admin, 'request_setting_change', { key: 'general.season', value: '2099' });
   await refused('failed', /no setting/, admin, 'request_setting_change', { key: 'general.madeUp', value: 'x' });
@@ -622,7 +657,9 @@ await test('on Supabase, nothing can be turned on until the check before each re
   await ran('1');
   await db.exec(`create schema storage; create table storage.objects (id int); alter table storage.objects enable row level security; insert into storage.objects values (1);
     create policy "anyone" on storage.objects for all to authenticated using (true) with check (true); grant usage on schema storage to authenticated; grant all on storage.objects to authenticated;`);
+  assert.equal(await call('ai_gate_ready'), false, 'files don\'t refuse an AI yet');
   await db.exec(block('others'));
+  assert.equal(await call('ai_gate_ready'), true);
   assert.equal((await sees(mem, 'select * from storage.objects')).length, 1);
   assert.equal((await as(mem, () => all('select * from storage.objects'), CLAUDE)).length, 0);
   await assert.rejects(as(mem, () => db.query('insert into storage.objects values (2)'), CLAUDE), /row-level security/);

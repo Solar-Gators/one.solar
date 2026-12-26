@@ -15,7 +15,7 @@ export const AI_APPS = [['projects', 'Workbench'], ['vault', 'PLM Vault'], ['eve
 const who = ADMINS_ONLY ? 'Admins' : 'people';
 
 export async function renderAdminAi(el) {
-  const head = adminHeader('ai', `${ADMINS_ONLY ? 'For now only Admins' : 'Members'} can connect their own Claude or ChatGPT. It signs in as them and never gets more than they have.`);
+  const head = adminHeader('ai', `${ADMINS_ONLY ? 'For now only Admins' : 'Members'} can connect their own AI, like Claude. It signs in as them and never gets more than they have.`);
   let home;
   let log;
   try {
@@ -30,7 +30,8 @@ export async function renderAdminAi(el) {
   el.innerHTML = `${head}
     <section class="card"><h2>Connecting an AI</h2>
       <div class="ai-switch"><input type="checkbox" id="ai-on" ${team.on ? 'checked' : ''} ${home.ready || team.on ? '' : 'disabled'} aria-describedby="ai-on-about">
-        <div><label for="ai-on"><strong>Let ${who} connect their own AI</strong></label><p class="muted small" id="ai-on-about">${ADMINS_ONLY ? 'Nobody else can yet, whatever is chosen here. ' : ''}Each person connects their own. Turning this off stops every connected AI at once.</p></div></div>
+        <div><label for="ai-on"><strong>Let ${who} connect their own AI</strong></label><p class="muted small" id="ai-on-about">${ADMINS_ONLY ? 'Nobody else can yet, whatever is chosen here. ' : ''}Each person connects their own. Turning this off stops every connected AI at once.</p>
+        <p id="ai-yours" ${team.on ? '' : 'hidden'}><a href="../account/#/account/ai">Connect yours on Your AI</a></p></div></div>
       ${home.ready ? '' : '<p class="alert alert-warning">This can\'t be turned on yet. The database still needs its check on every AI request. The steps are in docs/ai-access.md, for whoever looks after the site.</p>'}
       ${about('<p>What an AI looks up is sent to the company that makes it, as that person. The limit and the left-out apps apply to everyone, Admins too, and at once.</p>')}</section>
     <section class="card"><h2 id="ai-limit-h">The most any AI may do</h2>
@@ -47,6 +48,7 @@ export async function renderAdminAi(el) {
   const controls = () => [...el.querySelectorAll('#ai-on, [name="ceiling"], [data-app]')];
   const show = () => {
     el.querySelector('#ai-on').checked = team.on;
+    el.querySelector('#ai-yours').hidden = !team.on;
     el.querySelectorAll('[name="ceiling"]').forEach((r) => (r.checked = r.value === team.ceiling));
     el.querySelectorAll('[data-app]').forEach((b) => (b.checked = !team.apps_off.includes(b.dataset.app)));
   };

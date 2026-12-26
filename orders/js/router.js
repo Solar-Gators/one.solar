@@ -279,7 +279,7 @@ const ROUTES = [
   // "Admin" opens the first tab this person can use.
   { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, group, hidden]) => !hidden && group !== 'Orders' && perms.some((p) => auth.can(p))) || ['users'])[0]}` },
   { pattern: /^\/account$/, nav: 'account', view: renderAccount },
-  // Your AI (130): connect your own Claude or ChatGPT, and approve what it asks for.
+  // Your AI (130): connect your own AI (Claude), and approve what it asks for.
   { pattern: /^\/account\/ai$/, nav: 'account', view: renderYourAi },
   { pattern: /^\/account\/ai\/connect$/, nav: 'account', view: renderAiConnect },
   // Signed in already (or just now, with nowhere to go back to): the one.solar home screen.

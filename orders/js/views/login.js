@@ -27,6 +27,11 @@ const returning = () => {
   try { return !!sessionStorage.getItem('sg-next'); } catch { return false; }
 };
 
+/** Signing in because an AI wants to connect: that page comes back afterwards, not the home screen. */
+const connecting = () => {
+  try { return /#\/account\/ai\/connect\b/.test(`${sessionStorage.getItem('sg-next') || ''} ${location.hash}`); } catch { return false; }
+};
+
 /**
  * The signed-out landing (approved mockup): a navy panel about the team on the left, the sign-in card on the right.
  * Wraps the .auth-wrap each screen draws; phones get the card first, with a short band above it.
@@ -115,7 +120,7 @@ export async function renderLogin(el, { config }) {
       <div class="auth-card card">
         <div class="auth-brand">one.solar · ${esc(config.teamName)}</div>
         <h1>${titles[mode]}</h1>
-        ${mode === 'signin' ? `<p class="muted small auth-sub">One account for every Solar Gators app${returning() ? '. You\'ll go back to the one.solar home screen after signing in' : ''}.</p>` : ''}
+        ${mode === 'signin' ? `<p class="muted small auth-sub">One account for every Solar Gators app${connecting() ? '. You\'ll go back to where you were' : returning() ? '. You\'ll go back to the one.solar home screen after signing in' : ''}.</p>` : ''}
         ${urlError ? `<div class="alert alert-error">${esc(urlError)}</div>` : ''}
         ${auth.removed && mode === 'signin' ? '<div class="alert alert-warning">Your one.solar account was removed, so you were signed out. If that\'s a mistake, ask a Chief Engineer or an Admin.</div>' : ''}
         ${notice ? `<div class="alert alert-success">${esc(notice)}</div>` : ''}

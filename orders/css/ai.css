@@ -11,7 +11,7 @@
 /* One connected AI */
 .ai-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border-soft); }
 .ai-row-do { display: flex; gap: 8px; align-items: center; }
-.ai-row-do select { width: 300px; }
+.ai-row-do select { width: 250px; }
 
 /* What waits for an OK */
 .ai-request { padding: 14px 0; border-top: 1px solid var(--border-soft); }
@@ -27,6 +27,12 @@
 .ai-change dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .ai-buttons { display: flex; gap: 8px; }
 .ai-past { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+
+/* What it did */
+.ai-log { list-style: none; margin: 0 0 10px; padding: 0; }
+.ai-log li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+.ai-log li:focus { outline: none; }
+.ai-off { margin: 8px 0 0; }
 
 /* Choosing a level: connecting, and the team's limit */
 .ai-choices { border: 0; margin: 14px 0; padding: 0; }

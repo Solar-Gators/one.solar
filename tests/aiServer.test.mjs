@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
-import { MAX_BODY, RpcError, handleMcp, refusal, supabaseRpc } from '../supabase/functions/_shared/ai-mcp.js';
+import { GATE_SAYS, MAX_BODY, RpcError, aiGate, handleMcp, refusal, supabaseRpc } from '../supabase/functions/_shared/ai-mcp.js';
 import { start } from '../tools/ai-practice.mjs';
 
 let passed = 0;
@@ -146,13 +146,72 @@ await test('calls to Supabase carry the public key and the caller\'s token, and 
   await assert.rejects(broken(async () => new Response('<html>', { status: 502 })), /couldn't do that/);
   await assert.rejects(broken(async () => new Response('{"code":"PGRST301","message":"bad"}', { status: 401 })), (e) => e.signIn);
 });
+/** Supabase as the server's own check sees it: a table (REST) and a list of files. */
+const CLOSED = { table: [403, { code: 'PT403', message: GATE_SAYS }], files: [200, []] };
+const supa = (over = {}) => {
+  const seen = [];
+  const fetchFn = async (url, o) => {
+    seen.push([url, o]);
+    if (/\/rpc\//.test(url)) return new Response('{"done":1}');
+    const x = { ...CLOSED, ...over }[/\/storage\//.test(url) ? 'files' : 'table'];
+    if (x === 'down') throw new Error('ECONNRESET 10.0.0.1');
+    return new Response(typeof x[1] === 'string' ? x[1] : JSON.stringify(x[1]), { status: x[0] });
+  };
+  return { seen, over, fetchFn };
+};
+await test('the server checks the gate itself: only the gate\'s own refusal, with no file listed, counts', async () => {
+  const migration = readFileSync(new URL('../supabase/migrations/130_ai_access.sql', import.meta.url), 'utf8');
+  assert.ok(migration.includes(`errcode = 'PT403', message = '${GATE_SAYS}'`), 'the words are the database\'s');
+  const said = async (over) => { try { await aiGate({ url: 'https://p.test', key: 'public', fetchFn: supa(over).fetchFn })('tok-secret'); return 'pass'; } catch (e) { assert.ok(e instanceof RpcError); assert.doesNotMatch(e.message, /ECONN|tok-secret/); return e.signIn ? 'sign in' : e.message; } };
+  assert.equal(await said({}), 'pass');
+  for (const open of [{ table: [200, [{ id: 1 }]] }, { table: [200, []] }, { table: [206, []] }, { files: [200, [{ name: 'x' }]] }, { table: 'down', files: [200, [{ name: 'x' }]] }]) assert.match(await said(open), /reaches more than/, JSON.stringify(open));
+  for (const unclear of [{ table: 'down' }, { files: 'down' }, { table: [403, { code: '42501', message: 'permission denied for table profiles' }] }, { table: [403, { code: 'PT403', message: 'Something else' }] },
+    { table: [403, '<html>'] }, { table: [500, {}] }, { table: [404, {}] }, { table: [400, { code: 'PT403', message: GATE_SAYS }] }, { files: [400, { error: 'x' }] }, { files: [500, 'oops'] }, { files: [200, {}] }]) {
+    assert.match(await said(unclear), /couldn't make sure/, JSON.stringify(unclear));
+  }
+  assert.equal(await said({ table: [401, { code: 'PGRST303', message: 'JWT expired' }] }), 'sign in');
+});
+await test('that check uses the caller\'s own sign-in, both reads at once; a pass counts for a minute, a failure never', async () => {
+  const s = supa();
+  let at = 1000;
+  const gate = aiGate({ url: 'https://p.test', key: 'public', fetchFn: s.fetchFn, now: () => at });
+  await gate('one');
+  assert.deepEqual(s.seen.map(([u, o]) => [u, o.method, o.headers.Authorization, o.headers.apikey]), [
+    ['https://p.test/rest/v1/profiles?select=id&limit=1', 'GET', 'Bearer one', 'public'], ['https://p.test/storage/v1/object/list/attachments', 'POST', 'Bearer one', 'public']]);
+  at += 59_000; await gate('two');
+  assert.equal(s.seen.length, 2);
+  at += 2_000; s.over.table = 'down';
+  await assert.rejects(gate('two'));
+  await assert.rejects(gate('two'));
+  assert.equal(s.seen.length, 6, 'asked again each time');
+  delete s.over.table; await gate('two');
+  assert.equal(s.seen.length, 8);
+});
+await test('without a pass no tool is listed or run, and the AI says why', async () => {
+  const options = { ...fake(), gate: async () => { throw new RpcError('Not safe.'); } };
+  assert.equal((await ask(msg('tools/list'), { options })).body.error.message, 'Not safe.');
+  assert.deepEqual((await ask(msg('tools/call', { name: 'whoami' }), { options })).body.result, { content: [{ type: 'text', text: 'Not safe.' }], isError: true });
+  assert.deepEqual(calls, []);
+  const old = { ...fake(), gate: async () => { throw refusal(401, {}); } };
+  for (const m of [msg('tools/list'), msg('tools/call', { name: 'whoami' })]) assert.equal((await ask(m, { options: old })).status, 401);
+});
 await test('the Supabase function says where to sign in, uses no service key, and logs nothing', async () => {
   const code = readFileSync(new URL('../supabase/functions/ai/index.ts', import.meta.url), 'utf8') + readFileSync(new URL('../supabase/functions/_shared/ai-mcp.js', import.meta.url), 'utf8');
   assert.doesNotMatch(code, /SERVICE_ROLE|SECRET_KEY|console\./);
   let serve;
   const env = { SUPABASE_URL: 'https://p.supabase.co', SUPABASE_ANON_KEY: 'public' };
   globalThis.Deno = { env: { get: (k) => env[k] }, serve: (fn) => { serve = fn; } };
+  const real = globalThis.fetch;
+  const s = supa({ table: [200, [{ id: 1 }]] });
+  globalThis.fetch = s.fetchFn;
   await import('../supabase/functions/ai/index.ts');
+  // It makes that check for real: open, then closed.
+  const whoami = async () => (await (await serve(new Request('http://edge/ai', { method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, body: JSON.stringify(msg('tools/call', { name: 'whoami' })) }))).json()).result;
+  assert.match((await whoami()).content[0].text, /reaches more than/);
+  assert.ok(!s.seen.some(([u]) => /\/rpc\//.test(u)), 'nothing was run');
+  delete s.over.table;
+  assert.equal((await whoami()).isError, false);
+  globalThis.fetch = real;
   const none = await serve(new Request('http://edge/ai', { method: 'POST', body: '{}' }));
   const where = none.headers.get('www-authenticate').match(/resource_metadata="([^"]+)"/)[1];
   assert.equal(where, 'https://p.supabase.co/functions/v1/ai/oauth-protected-resource');

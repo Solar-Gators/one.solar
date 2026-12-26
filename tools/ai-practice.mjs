@@ -16,7 +16,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { freshDb } from '../tests/support/supabase-stub.mjs';
-import { MAX_BODY, handleMcp, readLimited, refusal } from '../supabase/functions/_shared/ai-mcp.js';
+import { MAX_BODY, aiGate, handleMcp, readLimited, refusal } from '../supabase/functions/_shared/ai-mcp.js';
 
 const PORT = 5230;
 const LEVELS = { read: 'look things up', act: 'also make everyday changes', admin: 'also ask for roles, settings and order decisions' };
@@ -205,6 +205,14 @@ export async function start({ port = PORT } = {}) {
   const db = await freshDb();
   const world = await seed(db);
   const { rpc, table } = api(db);
+  // The server's own check, against the real database gate. There are no files here, so that half always answers "none".
+  const gate = aiGate({
+    url: '', key: '',
+    fetchFn: async (path, { headers }) => {
+      const r = path.startsWith('/storage/') ? { status: 200, body: [] } : await table(whoIs(headers.Authorization.slice(7), world.people), 'profiles');
+      return new Response(JSON.stringify(r.body), { status: r.status });
+    },
+  });
   const server = createServer(async (req, res) => {
     const send = async (r) => {
       res.writeHead(r.status, Object.fromEntries(r.headers));
@@ -222,6 +230,7 @@ export async function start({ port = PORT } = {}) {
       if (pathname === '/' && req.method === 'GET') return await send(new Response(help(address), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
       if (pathname === '/mcp') {
         return await send(await handleMcp(request, {
+          gate: async (token) => { if (whoIs(token, world.people)) await gate(token); },
           rpcFor: (token) => async (name, args) => {
             const who = whoIs(token, world.people);
             const r = who ? await rpc(who, name, args) : { status: 401, body: null };

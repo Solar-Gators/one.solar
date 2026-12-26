@@ -4,15 +4,15 @@
 steps under [Turning it on](#turning-it-on) are done. Until then the server answers every call with 401.
 
 ## What people can do
-You connect an AI app you already use (Claude, or any app that supports MCP, the common way for AI apps to use other
-tools) to one.solar. You sign in on the website, choose how much it may do, and it then works **as you**: it sees what you
+You connect an AI app you already use (Claude; others that take an MCP address, the common way for AI apps to use other
+tools, may work too) to one.solar. You sign in on the website, choose how much it may do, and it then works **as you**: it sees what you
 see and nothing more. **For now only Admins can** (see [Opening it to everyone](#opening-it-to-everyone)).
 
 | Level | Your AI can |
 | --- | --- |
-| Look things up (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
-| Same as you, everyday changes (`act`) | Also comment, make and change Workbench items, and add Vault folders and file links, where you may |
-| Ask for bigger changes (`admin`) | Also *ask* for role, setting and order decisions. Nothing happens until you press Approve on the website, within 24 hours |
+| Read only (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
+| Everyday changes (`act`) | Also comment, make and change Workbench items, and add Vault folders and file links, where you may |
+| Changes and admin requests (`admin`) | Also *ask* for role, setting and order decisions. Nothing happens until you press Approve on the website, within 24 hours. A waiting request is in your Inbox and on Today |
 
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
 Lowering the level or disconnecting works from the AI's next call.
@@ -30,6 +30,8 @@ Lowering the level or disconnecting works from the AI's next call.
 - What a role allows is written down when an AI asks to give it to somebody. If that changed before you approve, nothing is done.
 - An AI can't approve its own request: approving needs the website's sign-in, and the summary you read there is written by
   the database from the real records.
+- **The server checks the gate itself** before it serves a tool: with the AI's own sign-in it tries to read a table and to list files. If the table isn't
+  refused in the gate's own words, a file is listed, or there is no clear answer, it serves nothing and the AI says why. A pass counts for a minute.
 - The server (`supabase/functions/ai`) has no key of its own. It passes your sign-in along and logs no contents.
 - one.solar writes down which tool was used and when, not what was asked.
 - **Text in records can try to give an AI orders** ("ignore your instructions and…"). Answers say it is only information,
@@ -63,7 +65,8 @@ The person who owns the Supabase project does these, in this order. Nothing here
    4. **Save**.
 5. **one.solar → Admin → AI access:** keep "Read only", and turn on **Let Admins connect their own AI**. If the switch is greyed out, the
    database's check isn't in place or doesn't run: stop, look at the migration's warnings, and do step 1 of [Checking the gate](#checking-the-gate).
-6. **Connect one AI** (next section), then do [Checking the gate](#checking-the-gate) before using it for real.
+6. **Connect one AI** (next section) on **Read only**, and ask it "Who am I on one.solar?". The server checks by itself that an AI reaches nothing but its
+   tools, and refuses to work if it isn't so: if you get your name, that check passed. Stay on Read only for the first days.
 
 ## Connecting Claude
 The address is on **My account → Your AI**: `https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`
@@ -79,7 +82,8 @@ one.solar opens. Check the address you go back to: `claude.ai`, or `localhost` f
 Then ask it "Who am I on one.solar?".
 
 ## Checking the gate
-With a real AI sign-in, everything except the two AI functions must be refused. This needs someone who can run commands. Never paste the
+**You don't have to do this.** The server does the main part itself (see [How it holds](#how-it-holds)). This is a second, wider look for a programmer:
+with a real AI sign-in, everything except the two AI functions must be refused. Never paste the
 token into a chat, an issue or this repo.
 
 1. In Supabase → **SQL Editor** (these only look):
@@ -119,6 +123,8 @@ From quickest to most thorough; each works by itself:
 2. **Supabase → Authentication → OAuth Server:** turn it off. No app can sign in or renew. A sign-in already handed out lasts up to an hour, so do step 1 too.
 3. **Remove the server:** take `[functions.ai]` out of `supabase/config.toml` (and the folder, which a test compares with it), merge, and delete `ai` under **Edge Functions**.
 
+One person's AI: **My account → Your AI → Disconnect**.
+
 ### Emergency: the whole site stopped working after this was merged
 The check runs before **every** request, the website's too. If it is what fails, take it out, in this order:
 1. **Supabase → Authentication → OAuth Server:** turn it off, so no new AI sign-ins are handed out.
@@ -132,8 +138,6 @@ The check runs before **every** request, the website's too. If it is what fails,
 - **AI sign-ins already handed out have no gate for up to an hour after this.** Until they run out, they can do through the database whatever their person can.
   The two AI functions refuse, but the rest no longer does. If the site can wait an hour, do step 1, wait, and then do step 2.
 - To put the check back: `alter role authenticator set pgrst.db_pre_request = 'public.ai_check_request';`, the same `notify`, and [Checking the gate](#checking-the-gate) again.
-
-One person's AI: **My account → Your AI → Disconnect**.
 
 ## Opening it to everyone
 1. A new migration that replaces one function:

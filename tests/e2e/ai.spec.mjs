@@ -106,6 +106,7 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
   await open(page, '/admin/#/admin/ai', '#ai-on');
   await expect(page.locator('#ai-on')).not.toBeChecked();
   await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await expect(page.locator('#ai-yours')).toBeHidden();
   await shot(page, '03-admin-start');
   await page.locator('#ai-on').click();
   await expect(page.locator('.ask-dialog')).toBeVisible();
@@ -127,6 +128,9 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
   await page.reload();
   await expect(page.getByRole('radio', { name: /admin requests/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Solar Evals' })).not.toBeChecked();
+  await shot(page, '05b-admin-on');
+  await page.getByRole('link', { name: 'Connect yours on Your AI' }).click();
+  await expect(page.locator('#ai-address')).toBeVisible();
 
   expect(problems).toEqual([]);
 });
@@ -147,6 +151,7 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await expect(page.locator('.ai-back-to')).toContainText('ai-app.example');
   await expect(page.locator('.ai-consent')).toContainText(ADMIN.email);
   await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await expect(page.locator('.ai-consent h1')).toBeFocused();
   await shot(page, '07-connect', { dark: true });
   await page.getByRole('button', { name: "Don't allow" }).click();
   await page.waitForURL(`${APP_BACK}?error=access_denied`);
@@ -180,11 +185,42 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await expect(card('Milo Member')).toContainText('Treasurer');
   await expect(card('Milo Member')).toContainText('Asked by Practice Claude');
   await expect(card('Change the setting “team name (Team settings)”')).toHaveCount(1);
+  const did = page.locator('.ai-log li');
+  await expect(did.first()).toContainText('Asked you to change a setting');
+  await expect(page.locator('.ai-log')).toContainText('Tried to ask for a role change');
+  for (const tool of ['whoami', 'my_work', 'list_orders', 'search']) await aiCalls(page, ADMIN, tool, tool === 'search' ? { q: 'pack' } : {});
+  await again(page, '[data-request]');
+  await expect(did).toHaveCount(5);
+  if (await page.locator('.os-toast button').count()) await page.locator('.os-toast button').last().click();
   await shot(page, '10-waiting', { dark: true });
+  await page.getByRole('button', { name: 'Show more' }).click();
+  expect(await did.count()).toBeGreaterThan(5);
+  await expect(did.nth(5)).toBeFocused();
+  // The same two wait in the Inbox and on Today, as one line.
+  await open(page, '/inbox/', '.os-inbox-row');
+  const line = page.locator('.os-inbox-row', { hasText: 'Your AI asks for your OK on 2 changes' });
+  await expect(line).toHaveCount(1);
+  await line.click();
+  await expect(page.locator('.os-inbox-preview')).toContainText('Nothing happens until you approve');
+  await shot(page, '10b-inbox');
+  await open(page, '/', '#inbox .inbox-row');
+  await expect(page.locator('#inbox .inbox-row', { hasText: 'Your AI asks for your OK on 2 changes' })).toContainText('Decide');
+  await expect(page.locator('#inbox .inbox-n')).toHaveText(String(await page.locator('#inbox .inbox-row').count()));
+  await shot(page, '10c-today');
+  await page.locator('#inbox .inbox-row', { hasText: 'Your AI' }).click();
+  await expect(page.locator('[data-request]')).toHaveCount(2);
+  // Turned off: it can be refused, not approved.
+  await sql(page, `update app_settings set value = value || '{"on": false}' where key = 'ai'`);
+  await again(page, '[data-request]');
+  await expect(card('Milo Member').getByRole('button', { name: 'Approve' })).toBeDisabled();
+  await expect(card('Milo Member')).toContainText('Turned off');
+  await shot(page, '10d-off');
   await card('team name').getByRole('button', { name: 'Refuse' }).click();
   await expect(page.locator('.os-toast')).toContainText('Nothing changed');
   await expect(card('team name')).toHaveCount(0);
   expect((await first(page, `select value ->> 'teamName' t from app_settings where key = 'general'`)).t).not.toBe('Sun Gators');
+  await turnOn(page);
+  await again(page, '[data-request]');
 
   const roles = async () => (await first(page, `select string_agg(role, ',' order by role) r from profile_roles where user_id = (select id from profiles where email = $1)`, [MEM.email])).r;
   await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
@@ -196,6 +232,7 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   expect(await answer(page)).toContain('Treasurer');
   await expect(page.locator('.os-toast')).toContainText('Approved and done');
   expect(await roles()).toBe('treasurer');
+  await expect(page.locator('[data-os-inbox-count]:visible')).toHaveCount(0);   // nothing waits any more
 
   // One nobody looked at for a day has expired, and one that can't be done any more says why.
   await aiCalls(page, ADMIN, 'request_setting_change', { key: 'general.teamName', value: 'Moon Gators' });
@@ -210,6 +247,7 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await shot(page, '12-changed-since');
 
   await page.getByRole('button', { name: 'Disconnect Practice Claude' }).click();
+  await expect(page.locator('.ask-dialog')).toContainText('You connected it');
   await shot(page, '13-disconnect');
   await answer(page);
   await expect(page.locator('[data-client]')).toHaveCount(0);
@@ -278,6 +316,7 @@ test('the sign-in: signed out first, a failure on either side, a used link, and 
   await page.evaluate(() => localStorage.removeItem('sg-orders-fake-session'));
   await page.goto(link);
   await expect(page.locator('#auth-form')).toBeVisible();
+  await expect(page.locator('.auth-sub')).toContainText("You'll go back to where you were.");
   await signIn(ADMIN);
   await expect(page.locator(FORM)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`authorization_id=${link.split('=')[1]}$`));

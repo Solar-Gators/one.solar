@@ -18,7 +18,7 @@ export const ADMINS_ONLY_TEXT = 'Connecting an AI is only open to Admins for now
 /** Inside another site's page, someone could be tricked into pressing Allow or Approve: these pages don't open there. */
 export const framed = () => window.top !== window.self;
 
-/** What people paste into Claude or ChatGPT. */
+/** What people paste into Claude, or another app that takes an MCP address. */
 export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
 
 export const LEVELS = [
@@ -28,7 +28,7 @@ export const LEVELS = [
   { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work.',
     can: ['Everything in Read only', 'Comment, and add or update Workbench items', 'Add files and folders to the Vault'],
     cannot: ["Change anything you couldn't change yourself", 'Touch roles, settings or approvals'] },
-  { key: 'admin', label: 'Everyday changes and admin requests', short: 'Also asks for changes to roles, settings and orders. Each one waits until its person approves it on one.solar.',
+  { key: 'admin', label: 'Changes and admin requests', short: 'Also asks for changes to roles, settings and orders. Each one waits until its person approves it on one.solar.',
     can: ['Everything in Everyday changes', 'Ask to change roles or settings, or to approve an order'],
     cannot: ['Do any of those by itself: each one waits until you approve it on this site', "Ask for anything you couldn't do yourself"] },
 ];

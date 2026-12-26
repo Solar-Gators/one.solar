@@ -19,50 +19,52 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (24)
+## Functions the website calls (25)
 
-- `ai_act(tool text, a jsonb)` → jsonb · 130:538
-- `ai_ask(tool text, a jsonb)` → jsonb · 130:656 · needs `users.manage`
-- `ai_begin(tool text, args jsonb)` → jsonb · 130:263
+- `ai_act(tool text, a jsonb)` → jsonb · 130:540
+- `ai_ask(tool text, a jsonb)` → jsonb · 130:663 · needs `users.manage`
+- `ai_begin(tool text, args jsonb)` → jsonb · 130:265
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
-- `ai_connect(client text, name text, level text)` → void · 130:821
-- `ai_disconnect(client text)` → void · 130:848
-- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 130:291
-- `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:515
-- `ai_home()` → jsonb · 130:803 · needs `site.admin`
-- `ai_item(id text)` → uuid · 130:328
-- `ai_log_recent()` → jsonb · 130:901 · needs `site.admin`
-- `ai_need(tool text)` → jsonb · 130:244
-- `ai_no_approval_passed()` → void · 130:526
-- `ai_order(id text)` → uuid · 130:339
-- `ai_person(who text)` → uuid · 130:315
-- `ai_read(tool text, a jsonb)` → jsonb · 130:372
-- `ai_request_decide(id uuid, yes bool)` → jsonb · 130:876
-- `ai_rows(key text, rows jsonb)` → jsonb · 130:364
-- `ai_run(tool text, args jsonb)` → jsonb · 130:760
-- `ai_save_team(p jsonb)` → void · 130:858 · needs `site.admin`
-- `ai_set_level(client text, level text)` → void · 130:836
-- `ai_space(space text)` → uuid · 130:350
-- `ai_tools()` → jsonb · 130:748
+- `ai_connect(client text, name text, level text)` → void · 130:828
+- `ai_disconnect(client text)` → void · 130:855
+- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 130:293
+- `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:517
+- `ai_home()` → jsonb · 130:810 · needs `site.admin`
+- `ai_inbox()` → jsonb · 130:926
+- `ai_item(id text)` → uuid · 130:330
+- `ai_log_recent()` → jsonb · 130:908 · needs `site.admin`
+- `ai_need(tool text)` → jsonb · 130:246
+- `ai_no_approval_passed()` → void · 130:528
+- `ai_order(id text)` → uuid · 130:341
+- `ai_person(who text)` → uuid · 130:317
+- `ai_read(tool text, a jsonb)` → jsonb · 130:374
+- `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
+- `ai_rows(key text, rows jsonb)` → jsonb · 130:366
+- `ai_run(tool text, args jsonb)` → jsonb · 130:767
+- `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
+- `ai_set_level(client text, level text)` → void · 130:843
+- `ai_space(space text)` → uuid · 130:352
+- `ai_tools()` → jsonb · 130:755
 
-## Helpers, only used inside the database (14)
+## Helpers, only used inside the database (15)
 
-- `ai_args_problem(p jsonb, args jsonb)` → text · 130:170
-- `ai_catalog()` → jsonb · 130:128
-- `ai_do(action text, a jsonb, basis jsonb)` → void · 130:633
+- `ai_args_problem(p jsonb, args jsonb)` → text · 130:172
+- `ai_catalog()` → jsonb · 130:130
+- `ai_do(action text, a jsonb, basis jsonb)` → void · 130:640
 - `ai_gate_ready()` → bool · 130:96
-- `ai_live(user uuid, client text)` → jsonb · 130:227
-- `ai_plain(p text)` → text · 130:619
-- `ai_rank(level text)` → int · 130:123
-- `ai_role_names(roles text[])` → text · 130:623
-- `ai_roles_allow(roles text[])` → jsonb · 130:628
-- `ai_schema(p jsonb)` → jsonb · 130:156
-- `ai_team()` → jsonb · 130:217
-- `ai_website()` → void · 130:783
-- `ai_website_open()` → void · 130:794
-- `ai_who_may(user uuid)` → bool · 130:213
+- `ai_live(user uuid, client text)` → jsonb · 130:229
+- `ai_plain(p text)` → text · 130:621
+- `ai_rank(level text)` → int · 130:125
+- `ai_role_names(roles text[])` → text · 130:625
+- `ai_roles_allow(roles text[])` → jsonb · 130:630
+- `ai_schema(p jsonb)` → jsonb · 130:158
+- `ai_shown(p jsonb)` → text · 130:635
+- `ai_team()` → jsonb · 130:219
+- `ai_website()` → void · 130:790
+- `ai_website_open()` → void · 130:801
+- `ai_who_may(user uuid)` → bool · 130:215
 
 ## Trigger functions (1)
 
-- `ai_person_left` · 130:919
+- `ai_person_left` · 130:960

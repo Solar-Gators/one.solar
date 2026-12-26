@@ -74,6 +74,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_item": {
   "args": "p_id text",
   "returns": "uuid",
