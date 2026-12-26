@@ -9,7 +9,7 @@ const EXPIRED = /jwt expired|invalid jwt|refresh token|session (has )?expired|no
 
 export const OFFLINE_TEXT = "You're offline, or one.solar can't reach the database right now. Nothing was saved. Check your connection and try again.";
 export const PERMISSION_TEXT = "Your role doesn't allow that. If you need to do it, ask an Admin or your Chief Engineer for a role that can.";
-export const EXPIRED_TEXT = 'Your sign-in expired. Reload the page and sign in again; nothing you saved before this was lost.';
+export const EXPIRED_TEXT = 'Your sign-in expired, so this wasn\'t saved. Sign in again in another tab, then come back here and save it again.';
 
 /**
  * The message to show for an error. Messages the database wrote for people (our RPCs' "Only an Admin can…",

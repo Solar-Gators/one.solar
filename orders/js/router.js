@@ -74,6 +74,8 @@ import { renderJoin } from './views/events/linkbox.js';
 import { errorBox, esc } from './ui.js';
 import { api } from './api.js';
 import { needsText, rolesWith } from './messages.js';
+import { carryTyping, restoreTyping } from './keepTyping.js';
+import { dropDraftsOf, draftOwner, pageShownTo } from '../../shared/drafts.js';
 import { unsaved, askLeave, releaseGuard } from './leaveGuard.js';
 import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
 import { appUrl, signInUrl } from '../../shared/onesolar.js';
@@ -331,6 +333,7 @@ export function startRouter(ctx, { onRender } = {}) {
     }
   };
   const renderPage = async (token, quiet) => {
+    const who = draftOwner();
     // No address (the app was just opened): the app's own first page (Orders' Home, the Sponsors board…).
     // "#/inventory/items?q=bolt": the page, then its filters (kept in the address, so a link or Back keeps them).
     const [path, search = ''] = (location.hash.replace(/^#/, '') || homePath()).split('?');
@@ -386,7 +389,12 @@ export function startRouter(ctx, { onRender } = {}) {
       el.innerHTML = errorBox(err);
     }
     if (token !== renderToken) return;
-    document.getElementById('app').replaceChildren(el);
+    const app = document.getElementById('app');
+    const typeOn = carryTyping(app, el, who);   // someone was typing while this was drawn: it moves over
+    app.replaceChildren(el);
+    pageShownTo(who);
+    typeOn();
+    restoreTyping(el);
     onRender?.();
   };
 
@@ -414,6 +422,7 @@ export function startRouter(ctx, { onRender } = {}) {
         return;
       }
       releaseGuard();
+      dropDraftsOf(mine.from);
     }
     render();
     window.scrollTo(0, 0);

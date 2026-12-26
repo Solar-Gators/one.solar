@@ -47,6 +47,10 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 it and its attendance but marks it cancelled for everyone; **Bring it back** undoes that. **Delete** removes it and
 everything about it.
 
+If your sign-in expires or the page reloads while you're filling in the form, sign in again in the same tab: what you
+filled in is back, with **Throw it away** at the top. It stays in that browser tab only (12 hours at most) and goes when
+you save, leave without saving or sign out, or when someone else signs in.
+
 ### What to do differently next time
 
 Once an event is over, its page asks its host, co-hosts and Admins **What should we do differently next time?** One box;
