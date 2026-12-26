@@ -163,8 +163,8 @@ async function loadToday() {
   }
 }
 
-const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', vault: 'PLM Vault', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin' };
-const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose' };
+const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', vault: 'PLM Vault', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI' };
+const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', ai_request: 'Decide' };
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
 const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');

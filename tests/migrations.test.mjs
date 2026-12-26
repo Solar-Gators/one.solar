@@ -179,6 +179,23 @@ await test('it brings back the sign-up trigger, and running it twice is fine', a
   await db.close();
 });
 
+await test('the check for people\'s AIs comes back too; another check that is set is left alone, with a warning', async () => {
+  const warnings = [];
+  const db = await freshDb();
+  const run = () => db.exec(POST_RESTORE, { onNotice: (n) => { if (n.severity === 'WARNING') warnings.push(n.message); } });
+  const setting = async () => (await db.query(`select rolconfig from pg_roles where rolname = 'authenticator'`)).rows[0].rolconfig;
+  await db.exec('create role authenticator');
+  await run();
+  await run();
+  assert.deepEqual(await setting(), ['pgrst.db_pre_request=public.ai_check_request']);
+  assert.ok(!warnings.some((w) => /Another check/.test(w)), warnings.join());
+  await db.exec(`alter role authenticator set pgrst.db_pre_request = 'public.other'`);
+  await run();
+  assert.deepEqual(await setting(), ['pgrst.db_pre_request=public.other']);
+  assert.equal(warnings.filter((w) => /Another check before each request is set/.test(w)).length, 1);
+  await db.close();
+});
+
 await test('its attachment rules are the latest ones in the migrations', () => {
   /** "read" → the last `create policy "attachments: read" … $p$` text, across files in order. */
   const latest = {};
@@ -240,13 +257,16 @@ await test('every migration file is named the way the Supabase CLI reads it (NNN
   }
 });
 
-await test('supabase/config.toml deploys every function, keeps send-notifications\' JWT check off, and never touches Auth', () => {
+await test('supabase/config.toml deploys every function, keeps the JWT check off where the function does its own, and never touches Auth', () => {
   const toml = read('supabase/config.toml');
   const declared = [...toml.matchAll(/^\[functions\.([a-z0-9-]+)\]/gm)].map((m) => m[1]);
   const folders = readdirSync(new URL('../supabase/functions/', import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.deepEqual(declared.sort(), folders.sort(), 'each folder in supabase/functions has a [functions.<name>] section');
-  const section = toml.split(/^\[functions\.send-notifications\]/m)[1].split(/^\[/m)[0];
-  assert.match(section, /^verify_jwt\s*=\s*false\s*$/m, 'send-notifications: verify_jwt = false (the scheduled job has no sign-in)');
+  // _shared holds code, not a function.
+  assert.deepEqual(declared.sort(), folders.filter((f) => f !== '_shared').sort(), 'each folder in supabase/functions has a [functions.<name>] section');
+  for (const [name, why] of [['send-notifications', 'the scheduled job has no sign-in'], ['ai', 'an AI app\'s first call has none yet and must get the 401']]) {
+    const section = toml.split(new RegExp(`^\\[functions\\.${name}\\]`, 'm'))[1].split(/^\[/m)[0];
+    assert.match(section, /^verify_jwt\s*=\s*false\s*$/m, `${name}: verify_jwt = false (${why})`);
+  }
   // Without [remotes] the integration leaves these alone, but none belong here anyway: they're set in the dashboard.
   for (const s of ['auth', 'api', 'db', 'remotes', 'storage', 'experimental']) {
     assert.doesNotMatch(toml, new RegExp(`^\\[${s}[\\].]`, 'm'), `no [${s}] section`);

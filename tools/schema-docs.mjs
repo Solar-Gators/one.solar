@@ -15,6 +15,7 @@ export const OUT = new URL('../docs/reference/schema/', import.meta.url);
 
 /** Which app a table or function belongs to: the first line that matches. A new table must match one (the test checks). */
 const APPS = [
+  ['ai', 'People\'s own AI', /^ai_/],
   ['vault', 'PLM Vault', /^vaultx?_/],
   ['workbench', 'Workbench', /^pmx?_|^projects_link_/],
   ['events', 'Events', /^(ev|evx)_|^search_events|^(events|schedules)_link_/],

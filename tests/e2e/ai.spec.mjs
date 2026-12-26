@@ -1,0 +1,417 @@
+/**
+ * Your AI (130), clicked through on the fake backend: an Admin turns it on, connects an AI through the sign-in for other apps
+ * (the fake one behaves like Supabase's OAuth server), changes its level, approves and refuses what it asks for, and
+ * disconnects it; everything that can go wrong on the way; and a member never gets any of it. The AI's own calls are made in the
+ * database with an AI's sign-in, through the same function its server uses (ai_run). No console errors.
+ *
+ *   AI_SHOTS=<folder> also saves a picture of every page and state, on a laptop and a phone.
+ */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp, answer, sql } from './helpers.mjs';
+
+const TEST_PASS = ['ai', 'fake', 'mode', 'only', '4471'].join('-');
+const ADMIN = { name: 'Ada Admin', email: 'ai-admin@ufl.edu', password: TEST_PASS };
+const MEM = { name: 'Milo Member', email: 'ai-mem@ufl.edu', password: TEST_PASS };
+const CLIENT = 'practice-client-1';
+/** Where the app that asks sends people back to. Nothing real: the test answers for it (appPage). */
+const APP_BACK = 'https://ai-app.example/callback';
+const FORM = '.ai-consent form';
+/** What Supabase does when an app asks to connect: a request, and the address it sends the person to. */
+const asks = async (page, { client = CLIENT, name = 'Practice Claude', redirect = APP_BACK } = {}) => {
+  await page.waitForFunction(() => window.fakeOAuth);
+  return `/connect-ai/?authorization_id=${await page.evaluate((x) => window.fakeOAuth.ask(x), { client, name, redirect })}`;
+};
+const appPage = (page) => page.route('https://ai-app.example/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>The AI app</h1>' }));
+const grants = (page) => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('sg-fake-oauth') || '{"grants":{}}').grants).flat().map((g) => g.id));
+const setFlag = (page, key, value) => page.evaluate(([k, v]) => (v ? localStorage.setItem(k, v) : localStorage.removeItem(k)), [key, value]);
+const connections = async (page) => (await first(page, `select coalesce(string_agg(client_id || ':' || level, ',' order by client_id), '') c from ai_connections where revoked_at is null`)).c;
+
+const LAPTOP = { width: 1366, height: 820 };
+const PHONE = { width: 375, height: 800 };
+async function shot(page, name, { dark = false } = {}) {
+  // Nothing may stick out sideways on a phone, whether or not pictures are taken.
+  await page.setViewportSize(PHONE);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name}: wider than a phone`).toBeLessThanOrEqual(375);
+  if (process.env.AI_SHOTS) {
+    const was = await page.evaluate(() => document.documentElement.dataset.theme || '');
+    const theme = (t) => page.evaluate((x) => { if (x) document.documentElement.dataset.theme = x; else delete document.documentElement.dataset.theme; }, t);
+    const dialog = await page.locator('.ask-dialog').count();
+    for (const [size, viewport] of [['phone', PHONE], ['laptop', LAPTOP]]) {
+      await page.setViewportSize(viewport);
+      for (const mode of dark ? ['', 'dark'] : ['']) {
+        await theme(mode || was);
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: `${process.env.AI_SHOTS}/${name}-${size}${mode ? '-dark' : ''}.png`, fullPage: !dialog });
+      }
+      await theme(was);
+    }
+  }
+  await page.setViewportSize(LAPTOP);
+}
+/** To another page of the same app, without loading everything again. */
+const go = async (page, hash, landmark) => { await page.evaluate((h) => (location.hash = h), hash); await expect(page.locator(landmark).first()).toBeVisible(); };
+/** The same page again, read fresh. */
+const again = async (page, landmark) => { const hash = await page.evaluate(() => location.hash); await go(page, '#/account', '#profile-form'); await go(page, hash, landmark); };
+const turnOn = (page, ceiling = 'admin') => sql(page, `insert into app_settings (key, value) values ('ai', jsonb_build_object('on', true, 'ceiling', $1::text, 'apps_off', '[]'::jsonb)) on conflict (key) do update set value = excluded.value`, [ceiling]);
+const member = async (page) => {
+  await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data, email_confirmed_at) values ('00000000-0000-4000-8000-0000000000e1', $1, 'fake', jsonb_build_object('full_name', $2::text), now())`, [MEM.email, MEM.name]);
+  await sql(page, `delete from profile_roles where user_id = '00000000-0000-4000-8000-0000000000e1'`);
+  await sql(page, `insert into profile_roles (user_id, role) values ('00000000-0000-4000-8000-0000000000e1', 'member')`);
+};
+/** What the AI does: one tool, signed in as this person's AI. Answers what the tool answered. */
+async function aiCalls(page, who, tool, args) {
+  await sql(page, 'create table if not exists test_ai_said (said jsonb)');
+  await sql(page, 'delete from test_ai_said');
+  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  await sql(page, `do $t$ declare v uuid := (select id from profiles where email = ${q(who.email)}); begin
+    perform set_config('request.jwt.claim.sub', v::text, true);
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v, 'role', 'authenticated', 'client_id', ${q(CLIENT)})::text, true);
+    insert into test_ai_said select ai_run(${q(tool)}, ${q(JSON.stringify(args))}::jsonb); end $t$`);
+  const rows = await sql(page, 'select said from test_ai_said');
+  return (rows.rows || rows)[0].said;
+}
+const first = async (page, query, params) => { const r = await sql(page, query, params); return (r.rows || r)[0]; };
+
+test('a member gets one plain sentence, on every page, also while it is on for Admins', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, MEM, ['member']);
+
+  await open(page, '/account/#/account', '#profile-form');
+  await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Your AI' })).toHaveCount(0);
+  await turnOn(page);
+  await go(page, '#/account/ai', '.account-page .card');
+  await expect(page.locator('.account-page')).toHaveText(/^Connecting an AI is only open to Admins for now, while it's being tried out\.$/);
+  await shot(page, '01-member');
+  await open(page, await asks(page), '.ai-consent');
+  await expect(page.locator('.ai-consent')).toContainText('only open to Admins for now');
+  await expect(page.locator(FORM)).toHaveCount(0);
+  await shot(page, '02-connect-member');
+  await open(page, '/admin/#/admin/ai', '.no-access');
+  await expect(page.locator('#ai-on')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('an Admin turns it on, sets the limit and leaves an app out', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await open(page, '/account/#/account', '#profile-form');
+  await shot(page, '00-my-account');
+  await page.getByRole('link', { name: 'Open Your AI' }).click();
+  await expect(page.getByRole('heading', { name: 'Not turned on yet' })).toBeVisible();
+  await open(page, await asks(page), '.ai-consent');
+  await expect(page.locator('.ai-consent')).toContainText('nothing was connected');
+  await open(page, '/admin/#/admin/ai', '#ai-on');
+  await expect(page.locator('#ai-on')).not.toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await expect(page.locator('#ai-yours')).toBeHidden();
+  await shot(page, '03-admin-start');
+  await page.locator('#ai-on').click();
+  await expect(page.locator('.ask-dialog')).toBeVisible();
+  await shot(page, '04-admin-turn-on');
+  await answer(page);
+  await expect(page.locator('.os-toast')).toContainText('Admins can connect an AI now');
+
+  // The limit is Read only: the other levels can't be picked, and Read only is chosen.
+  await open(page, await asks(page), FORM);
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Everyday changes', exact: true })).toBeDisabled();
+  await shot(page, '05-connect-limited');
+
+  await open(page, '/admin/#/admin/ai', '#ai-on');
+  await page.getByRole('radio', { name: /admin requests/ }).check();
+  await expect(page.locator('.os-toast')).toContainText('admin requests');
+  await page.getByRole('checkbox', { name: 'Solar Evals' }).uncheck();
+  await expect(page.locator('.os-toast')).toContainText('Solar Evals is left out');
+  await page.reload();
+  await expect(page.getByRole('radio', { name: /admin requests/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Solar Evals' })).not.toBeChecked();
+  await shot(page, '05b-admin-on');
+  await page.getByRole('link', { name: 'Connect yours on Your AI' }).click();
+  await expect(page.locator('#ai-address')).toBeVisible();
+
+  expect(problems).toEqual([]);
+});
+
+test('connect, change the level, approve and refuse, disconnect', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await member(page);
+  await turnOn(page);
+  await open(page, '/account/#/account/ai', '#ai-address');
+  await expect(page.locator('#ai-address')).toHaveValue(/\/functions\/v1\/ai$/);
+  await expect(page.locator('.ai-page')).toContainText('No AI connected yet');
+  await shot(page, '06-none-connected');
+  await appPage(page);
+  await open(page, await asks(page), FORM);
+  await expect(page.locator('.ai-consent')).toContainText('Practice Claude');
+  await expect(page.locator('.ai-back-to')).toContainText('ai-app.example');
+  await expect(page.locator('.ai-consent')).toContainText(ADMIN.email);
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await expect(page.locator('.ai-consent h1')).toBeFocused();
+  await shot(page, '07-connect', { dark: true });
+  await page.getByRole('button', { name: "Don't allow" }).click();
+  await page.waitForURL(`${APP_BACK}?error=access_denied`);
+  await open(page, '/account/#/account/ai', '#ai-address');
+  expect(await connections(page)).toBe('');
+  expect(await grants(page)).toEqual([]);
+
+  // Allow: back to the app with its code, connected at the level chosen.
+  await open(page, await asks(page), FORM);
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await page.waitForURL(/ai-app\.example\/callback\?code=fake-/);
+  await open(page, '/account/#/account/ai', '[data-client]');
+  expect(await connections(page)).toBe(`${CLIENT}:read`);
+  expect(await grants(page)).toEqual([CLIENT]);
+
+  // Read only can't ask for a role; the level is changed here, with the keyboard focus kept.
+  expect((await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] })).code).toBe('level');
+  await page.getByLabel('What Practice Claude may do').selectOption('admin');
+  await expect(page.locator('.os-toast')).toContainText('Saved for Practice Claude');
+  await expect(page.getByLabel('What Practice Claude may do')).toBeFocused();
+  expect((await first(page, 'select level from ai_connections')).level).toBe('admin');
+
+  // It asks for two things. Refusing changes nothing; approving a role is asked twice and then happens.
+  const asked = await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] });
+  expect(asked.error, JSON.stringify(asked)).toBeUndefined();
+  const setting = await aiCalls(page, ADMIN, 'request_setting_change', { key: 'general.teamName', value: 'Sun Gators' });
+  expect(setting.error, JSON.stringify(setting)).toBeUndefined();
+  await again(page, '[data-request]');
+  const card = (text) => page.locator('[data-request]', { hasText: text });
+  await expect(page.locator('[data-request]')).toHaveCount(2);
+  await expect(card('Milo Member')).toContainText('Treasurer');
+  await expect(card('Milo Member')).toContainText('Asked by Practice Claude');
+  await expect(card('Change the setting “team name (Team settings)”')).toHaveCount(1);
+  const did = page.locator('.ai-log li');
+  await expect(did.first()).toContainText('Asked you to change a setting');
+  await expect(page.locator('.ai-log')).toContainText('Tried to ask for a role change');
+  for (const tool of ['whoami', 'my_work', 'list_orders', 'search']) await aiCalls(page, ADMIN, tool, tool === 'search' ? { q: 'pack' } : {});
+  await again(page, '[data-request]');
+  await expect(did).toHaveCount(5);
+  if (await page.locator('.os-toast button').count()) await page.locator('.os-toast button').last().click();
+  await shot(page, '10-waiting', { dark: true });
+  await page.getByRole('button', { name: 'Show more' }).click();
+  expect(await did.count()).toBeGreaterThan(5);
+  await expect(did.nth(5)).toBeFocused();
+  // The same two wait in the Inbox and on Today, as one line.
+  await open(page, '/inbox/', '.os-inbox-row');
+  const line = page.locator('.os-inbox-row', { hasText: 'Your AI asks for your OK on 2 changes' });
+  await expect(line).toHaveCount(1);
+  await line.click();
+  await expect(page.locator('.os-inbox-preview')).toContainText('Nothing happens until you approve');
+  await shot(page, '10b-inbox');
+  await open(page, '/', '#inbox .inbox-row');
+  await expect(page.locator('#inbox .inbox-row', { hasText: 'Your AI asks for your OK on 2 changes' })).toContainText('Decide');
+  await expect(page.locator('#inbox .inbox-n')).toHaveText(String(await page.locator('#inbox .inbox-row').count()));
+  await shot(page, '10c-today');
+  await page.locator('#inbox .inbox-row', { hasText: 'Your AI' }).click();
+  await expect(page.locator('[data-request]')).toHaveCount(2);
+  // Turned off: it can be refused, not approved.
+  await sql(page, `update app_settings set value = value || '{"on": false}' where key = 'ai'`);
+  await again(page, '[data-request]');
+  await expect(card('Milo Member').getByRole('button', { name: 'Approve' })).toBeDisabled();
+  await expect(card('Milo Member')).toContainText('Turned off');
+  await shot(page, '10d-off');
+  await card('team name').getByRole('button', { name: 'Refuse' }).click();
+  await expect(page.locator('.os-toast')).toContainText('Nothing changed');
+  await expect(card('team name')).toHaveCount(0);
+  expect((await first(page, `select value ->> 'teamName' t from app_settings where key = 'general'`)).t).not.toBe('Sun Gators');
+  await turnOn(page);
+  await again(page, '[data-request]');
+
+  const roles = async () => (await first(page, `select string_agg(role, ',' order by role) r from profile_roles where user_id = (select id from profiles where email = $1)`, [MEM.email])).r;
+  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  await expect(page.locator('.ask-dialog')).toBeVisible();
+  await shot(page, '11-approve-twice');
+  await answer(page, false);
+  expect(await roles()).toBe('member');
+  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  expect(await answer(page)).toContain('Treasurer');
+  await expect(page.locator('.os-toast')).toContainText('Approved and done');
+  expect(await roles()).toBe('treasurer');
+  await expect(page.locator('[data-os-inbox-count]:visible')).toHaveCount(0);   // nothing waits any more
+
+  // One nobody looked at for a day has expired, and one that can't be done any more says why.
+  await aiCalls(page, ADMIN, 'request_setting_change', { key: 'general.teamName', value: 'Moon Gators' });
+  await sql(page, `update ai_requests set created_at = now() - interval '25 hours' where state = 'waiting'`);
+  await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['member'] });
+  await again(page, '[data-request]');
+  await expect(page.locator('.ai-past', { hasText: 'Moon Gators' })).toContainText('Expired');
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = $1 on conflict do nothing`, [MEM.email]);
+  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  await answer(page);
+  await expect(card('Milo Member').getByRole('alert')).toContainText('nothing was done');
+  await shot(page, '12-changed-since');
+
+  await page.getByRole('button', { name: 'Disconnect Practice Claude' }).click();
+  await expect(page.locator('.ask-dialog')).toContainText('You connected it');
+  await shot(page, '13-disconnect');
+  await answer(page);
+  await expect(page.locator('[data-client]')).toHaveCount(0);
+  await expect(page.locator('#ai-connected')).toBeFocused();
+  expect((await aiCalls(page, ADMIN, 'whoami', {})).code).toBe('not_connected');
+  expect(await grants(page), 'Supabase forgot it too').toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('a lower limit, a page that doesn\'t load, and links that aren\'t right', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await turnOn(page, 'read');
+  await sql(page, `insert into ai_connections (user_id, client_id, name, level) select id, $2, 'Practice Claude', 'act' from profiles where email = $1`, [ADMIN.email, CLIENT]);
+  for (const tool of ['whoami', 'my_work', 'create_item']) await aiCalls(page, ADMIN, tool, {});
+
+  // A lower limit counts at once and says so.
+  await open(page, '/account/#/account/ai', '[data-client]');
+  await expect(page.locator('[data-client]')).toContainText("because of the team's limit");
+  await shot(page, '14-team-limit');
+  await open(page, '/admin/#/admin/ai', '.ai-table');
+  await expect(page.locator('.ai-table')).toContainText(ADMIN.name);
+  await shot(page, '15-admin-in-use', { dark: true });
+
+  // A page that can't load says so, and tries again.
+  await open(page, '/account/#/account/ai', '#ai-address');
+  await page.evaluate(() => localStorage.setItem('sg-fake-fail', 'ai_home'));
+  await page.reload();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('.ai-page')).toHaveCount(0);
+  await shot(page, '16-load-failed');
+  await page.evaluate(() => localStorage.removeItem('sg-fake-fail'));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('#ai-address')).toBeVisible();
+
+  // A link with no AI in it, and a name that tries to look like something else.
+  await go(page, '#/account/ai/connect', '.ai-consent');
+  await expect(page.locator('.ai-consent')).toContainText("doesn't say which AI");
+  await shot(page, '17-broken-link');
+  await open(page, '/connect-ai/?authorization_id=../../user', '.ai-consent');
+  await expect(page.locator('.ai-consent')).toContainText("doesn't say which AI");
+  await open(page, await asks(page, { client: 'x', name: `<img src=x onerror=alert(1)>\u202E ${'very long name '.repeat(8)}`, redirect: 'http://localhost:3118/callback' }), FORM);
+  await expect(page.locator('.ai-back-to')).toContainText('a program on this computer (localhost:3118)');
+  await expect(page.locator('.ai-consent img')).toHaveCount(0);
+  expect((await page.locator('.ai-consent h1 bdi').innerText()).length).toBeLessThanOrEqual(60);
+  await shot(page, '18-odd-name');
+  expect(problems).toEqual([]);
+});
+
+test('the sign-in: signed out first, a failure on either side, a used link, and an app Supabase already knows', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await turnOn(page);
+  await appPage(page);
+  const allow = () => page.getByRole('button', { name: 'Allow', exact: true }).click();
+  const signIn = async (who) => {
+    await page.fill('#l-email', who.email);
+    await page.fill('#l-pass', who.password);
+    await page.locator('#auth-form [type="submit"]').click();
+  };
+
+  // Signed out: sign in, and come back to the same question.
+  const link = await asks(page);
+  await page.evaluate(() => localStorage.removeItem('sg-orders-fake-session'));
+  await page.goto(link);
+  await expect(page.locator('#auth-form')).toBeVisible();
+  await expect(page.locator('.auth-sub')).toContainText("You'll go back to where you were.");
+  await signIn(ADMIN);
+  await expect(page.locator(FORM)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`authorization_id=${link.split('=')[1]}$`));
+
+  // Our own record comes first. If Supabase then fails, it is taken back, and trying again works.
+  await setFlag(page, 'sg-fake-fail', 'oauth_approve');
+  await allow();
+  await expect(page.locator(`${FORM} [role="alert"]`)).toContainText("didn't answer");
+  expect(await connections(page)).toBe('');
+  await shot(page, '19-approve-failed');
+  // The other way round: our record is refused, so Supabase is never asked.
+  await setFlag(page, 'sg-fake-fail', 'ai_connect');
+  await allow();
+  await expect(page.locator(`${FORM} [role="alert"]`)).toBeVisible();
+  expect(await grants(page)).toEqual([]);
+  await setFlag(page, 'sg-fake-fail', '');
+  await page.getByRole('radio', { name: 'Everyday changes', exact: true }).check();
+  await allow();
+  await page.waitForURL(/ai-app\.example\/callback\?code=/);
+
+  // The same link again: used up.
+  await open(page, link, '.ai-consent');
+  await expect(page.getByRole('heading', { name: 'This link has run out' })).toBeVisible();
+  await shot(page, '20-run-out');
+
+  // Supabase knows it and it's connected here: straight on, at the level it has.
+  await open(page, await asks(page), '.ai-consent');
+  await expect(page.getByRole('heading', { name: 'Already connected' })).toBeVisible();
+  await shot(page, '21-already');
+  expect(await connections(page)).toBe(`${CLIENT}:act`);
+  await page.getByRole('link', { name: 'Go back to ai-app.example' }).click();
+  await page.waitForURL(/ai-app\.example\/callback\?code=/);
+
+  // Supabase knows it but it isn't connected here any more: it has to ask again.
+  await open(page, '/account/#/account/ai', '[data-client]');
+  await sql(page, 'update ai_connections set revoked_at = now()');
+  await open(page, await asks(page), FORM);
+  expect(await grants(page)).toEqual([]);
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  // Connected with a level, asked again, and it fails: it keeps the level it had.
+  await sql(page, `update ai_connections set revoked_at = null, level = 'act'`);
+  await open(page, await asks(page), FORM);
+  await expect(page.locator('.ai-consent')).toContainText('connected already, as "Everyday changes"');
+  await setFlag(page, 'sg-fake-fail', 'oauth_approve');
+  await allow();
+  await expect(page.locator(`${FORM} [role="alert"]`)).toBeVisible();
+  expect(await connections(page)).toBe(`${CLIENT}:act`);
+
+  expect(problems).toEqual([]);
+});
+
+test('the sign-in: turned off in Supabase, run out half-way, another account, and inside another page', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await turnOn(page);
+  const allow = () => page.getByRole('button', { name: 'Allow', exact: true }).click();
+
+  // Supabase can't say what it knows: no going on. Turned off there: says so.
+  await setFlag(page, 'sg-fake-fail', 'oauth_grants');
+  await open(page, await asks(page), '#ai-again');
+  await setFlag(page, 'sg-fake-fail', '');
+  await page.locator('#ai-again').click();
+  await expect(page.locator(FORM)).toBeVisible();
+  await setFlag(page, 'sg-fake-oauth-off', '1');
+  await open(page, await asks(page), '.ai-consent');
+  await expect(page.locator('.ai-consent')).toContainText('turned off in Supabase');
+  await shot(page, '22-not-set-up');
+  await setFlag(page, 'sg-fake-oauth-off', '');
+
+  // Run out while the page was open: nothing stays connected.
+  await sql(page, 'delete from ai_connections');
+  await open(page, await asks(page), FORM);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('sg-fake-oauth')); Object.values(s.asks).forEach((a) => (a.until = 0)); localStorage.setItem('sg-fake-oauth', JSON.stringify(s)); });
+  await allow();
+  await expect(page.getByRole('heading', { name: 'This link has run out' })).toBeVisible();
+  expect(await connections(page)).toBe('');
+
+  // Opened by one Admin, then by another in the same browser: only for the first.
+  const mine = await asks(page);
+  await open(page, mine, FORM);
+  await member(page);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'admin' from profiles where email = $1`, [MEM.email]);
+  await page.evaluate(() => localStorage.setItem('sg-orders-fake-session', JSON.stringify({ user: { id: '00000000-0000-4000-8000-0000000000e1', email: 'ai-mem@ufl.edu' } })));
+  await open(page, mine, '.ai-consent');
+  await expect(page.getByRole('heading', { name: 'This link has run out' })).toBeVisible();
+
+  // Inside another page: no question at all.
+  const framed = await asks(page);
+  await page.route('**/framing-test', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe name="framed" width="900" height="600" src="${framed}"></iframe>` }));
+  await page.goto('/framing-test');
+  await expect(page.frameLocator('iframe[name="framed"]').locator('.ai-consent')).toContainText("doesn't work inside another page");
+  // Nor Your AI, where Approve is.
+  await page.route('**/framing-test-2', (route) => route.fulfill({ contentType: 'text/html', body: '<iframe name="framed" width="900" height="600" src="/account/#/account/ai"></iframe>' }));
+  await page.goto('/framing-test-2');
+  await expect(page.frameLocator('iframe[name="framed"]').locator('.account-page')).toContainText("doesn't work inside another page");
+  expect(problems).toEqual([]);
+});

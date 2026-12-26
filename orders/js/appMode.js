@@ -10,7 +10,7 @@
  *   projects/  #/projects/… (051)
  *   events/    #/events/… (064)
  *   vault/     #/vault, #/vault/s/<subsystem>, #/vault/f/<folder> (129): PLM Vault
- *   account/   #/account: My account & notifications, for all of one.solar
+ *   account/   #/account: My account & notifications, for all of one.solar; #/account/ai: Your AI (130)
  *   help/      #/help: Help and "Your first week", for all of one.solar
  *   inbox/     #/inbox: what's waiting on you in every app (the bell); #/deleted: recently deleted, from every app
  *   people/    #/people, #/people/<id>: everyone on the team, and a page per person
@@ -51,7 +51,7 @@ export function appOf(path) {
   if (/^\/projects(\/|$)/.test(path)) return 'projects';
   if (/^\/events(\/|$)/.test(path)) return 'events';
   if (/^\/vault(\/|$)/.test(path)) return 'vault';
-  if (path === '/account') return 'account';
+  if (/^\/account(\/|$)/.test(path)) return 'account';
   if (path === '/help') return 'help';
   if (/^\/inbox(\/|$)/.test(path) || path === '/deleted') return 'inbox';
   if (/^\/people(\/|$)/.test(path)) return 'people';

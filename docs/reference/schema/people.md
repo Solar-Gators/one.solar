@@ -41,7 +41,7 @@ Read: `( SELECT is_member() AS is_member)`
 user_id uuid pk → profiles, role text pk → roles
 
 Read: `((user_id = auth.uid()) OR ( SELECT is_member() AS is_member))`
-Triggers: approver_stays, guest_role_alone, link_on_team_role, log_unlogged_role_change, person_lead_settle, sgaa_alum_rejoined
+Triggers: ai_person_left, approver_stays, guest_role_alone, link_on_team_role, log_unlogged_role_change, person_lead_settle, sgaa_alum_rejoined
 
 ### profiles
 id uuid pk → users, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!

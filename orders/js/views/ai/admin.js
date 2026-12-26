@@ -1,0 +1,93 @@
+/**
+ * Admin → one.solar → AI access (130): whether people may connect their own AI, how far any of them may go, which apps are
+ * left out, and who has connected one (how much, never what they asked). Needs site.admin; ai_save_team checks it.
+ */
+import { esc, errorBox, fmtDateTime, about } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
+import { toast } from '../../../../shared/toast.js';
+import { adminHeader } from '../admin.js';
+import { ai, ADMINS_ONLY, level, levelChoices } from './core.js';
+
+/** The apps an AI's tools belong to (ai_tools in migration 130). */
+export const AI_APPS = [['projects', 'Workbench'], ['vault', 'PLM Vault'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
+  ['sponsors', 'Sponsors'], ['inventory', 'Inventory'], ['people', 'People'], ['files', 'Team files'], ['evals', 'Solar Evals']];
+
+const who = ADMINS_ONLY ? 'Admins' : 'people';
+
+export async function renderAdminAi(el) {
+  const head = adminHeader('ai', `${ADMINS_ONLY ? 'For now only Admins' : 'Members'} can connect their own AI, like Claude. It signs in as them and never gets more than they have.`);
+  let home;
+  let log;
+  try {
+    [home, log] = await Promise.all([ai.home(), ai.log()]);
+  } catch (err) {
+    el.innerHTML = `${head}${errorBox(err)}<button type="button" class="btn" id="ai-again">Try again</button>`;
+    el.querySelector('#ai-again').onclick = () => renderAdminAi(el);
+    return;
+  }
+  const team = { on: !!home.on, ceiling: home.ceiling, apps_off: home.apps_off || [] };
+
+  el.innerHTML = `${head}
+    <section class="card"><h2>Connecting an AI</h2>
+      <div class="ai-switch"><input type="checkbox" id="ai-on" ${team.on ? 'checked' : ''} ${home.ready || team.on ? '' : 'disabled'} aria-describedby="ai-on-about">
+        <div><label for="ai-on"><strong>Let ${who} connect their own AI</strong></label><p class="muted small" id="ai-on-about">${ADMINS_ONLY ? 'Nobody else can yet, whatever is chosen here. ' : ''}Each person connects their own. Turning this off stops every connected AI at once.</p>
+        <p id="ai-yours" ${team.on ? '' : 'hidden'}><a href="../account/#/account/ai">Connect yours on Your AI</a></p></div></div>
+      ${home.ready ? '' : '<p class="alert alert-warning">This can\'t be turned on yet. The database still needs its check on every AI request. The steps are in docs/ai-access.md, for whoever looks after the site.</p>'}
+      ${about('<p>What an AI looks up is sent to the company that makes it, as that person. The limit and the left-out apps apply to everyone, Admins too, and at once.</p>')}</section>
+    <section class="card"><h2 id="ai-limit-h">The most any AI may do</h2>
+      <p class="muted">People choose a level when they connect, up to this one.</p>
+      <div class="ai-choices" role="radiogroup" aria-labelledby="ai-limit-h">${levelChoices('ceiling', team.ceiling)}</div></section>
+    <section class="card"><h2 id="ai-apps-h">Apps an AI may use</h2>
+      <p class="muted">Untick an app to leave it out for everyone's AI.</p>
+      <div class="ai-apps" role="group" aria-labelledby="ai-apps-h">${AI_APPS.map(([key, label]) => `<label><input type="checkbox" data-app="${key}" ${team.apps_off.includes(key) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}</div></section>
+    <div id="ai-errors"></div>
+    <section class="card"><h2>Who has connected one</h2>
+      ${peopleTable(log?.team)}</section>`;
+
+  // Each choice saves at once. A save that fails puts the page back to what's true.
+  const controls = () => [...el.querySelectorAll('#ai-on, [name="ceiling"], [data-app]')];
+  const show = () => {
+    el.querySelector('#ai-on').checked = team.on;
+    el.querySelector('#ai-yours').hidden = !team.on;
+    el.querySelectorAll('[name="ceiling"]').forEach((r) => (r.checked = r.value === team.ceiling));
+    el.querySelectorAll('[data-app]').forEach((b) => (b.checked = !team.apps_off.includes(b.dataset.app)));
+  };
+  const save = async (change, words, undo = true) => {
+    const before = { ...team };
+    const at = document.activeElement;
+    controls().forEach((c) => (c.disabled = true));
+    el.querySelector('#ai-errors').innerHTML = '';
+    try {
+      await ai.saveTeam({ ...team, ...change });
+      Object.assign(team, change);
+      toast(words, 'ok', undo ? { undo: () => save(before, 'Put back.', false) } : {});
+    } catch (err) {
+      el.querySelector('#ai-errors').innerHTML = errorBox(err);
+    }
+    show();
+    controls().forEach((c) => (c.disabled = c.id === 'ai-on' && !home.ready && !team.on));
+    at?.focus?.();
+  };
+  el.querySelector('#ai-on').onchange = async (e) => {
+    const on = e.target.checked;
+    if (on && !(await ask({ title: `Let ${who} connect their own AI?`, text: `${ADMINS_ONLY ? 'Every Admin' : 'Everyone on the team'} can then connect one, up to "${level(team.ceiling).label}". What it looks up is sent to the company that makes it.`, ok: 'Turn it on' }))) return show();
+    save({ on }, on ? `${ADMINS_ONLY ? 'Admins' : 'People'} can connect an AI now.` : 'Off. Every connected AI is cut off.');
+  };
+  el.querySelectorAll('[name="ceiling"]').forEach((r) => (r.onchange = () => save({ ceiling: r.value }, `The most an AI may do: ${level(r.value).label.toLowerCase()}.`)));
+  el.querySelectorAll('[data-app]').forEach((b) => (b.onchange = () => {
+    const off = team.apps_off.filter((k) => k !== b.dataset.app);
+    const label = AI_APPS.find(([k]) => k === b.dataset.app)[1];
+    save({ apps_off: b.checked ? off : [...off, b.dataset.app] }, b.checked ? `AIs can use ${label}.` : `${label} is left out.`);
+  }));
+}
+
+function peopleTable(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return '<div class="empty"><p>Nobody has connected an AI yet.</p></div>';
+  return `<p class="muted small">How often each person's AI looked something up or made a change. What they asked isn't shown here. "Turned down" is what it tried in the last 7 days but wasn't allowed to do, or got wrong.</p>
+    <div class="table-wrap flat"><table class="table stack-mobile ai-table">
+      <thead><tr><th>Person</th><th class="num">AIs connected</th><th class="num">Used today</th><th class="num">Last 7 days</th><th class="num">Turned down</th><th>Last used</th></tr></thead>
+      <tbody>${list.map((r) => `<tr><td class="cell-primary" data-label="">${esc(r.name)}</td><td class="num" data-label="AIs connected">${Number(r.connections) || 0}</td>
+        <td class="num" data-label="Used today">${Number(r.calls_today) || 0}</td><td class="num" data-label="Last 7 days">${Number(r.calls_week) || 0}</td>
+        <td class="num" data-label="Turned down">${Number(r.refused_week) || 0}</td><td data-label="Last used">${r.last_used ? esc(fmtDateTime(r.last_used)) : 'Not yet'}</td></tr>`).join('')}</tbody></table></div>`;
+}

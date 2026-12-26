@@ -475,6 +475,9 @@ const PART = {
 /** Any other setting name, in words: approvalDelayMinutes → approval delay minutes. */
 const words = (k) => k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
+/** A setting like general.teamName, in the words this page uses: team name (Team settings). */
+export const settingName = (key) => { const [group, field] = key.split('.'); return `${PART[field] || words(field)}${WHAT[group] ? ` (${WHAT[group]})` : ''}`; };
+
 /** A one-line description of what changed between two versions. */
 function describe(entry, previous, roleLabel) {
   if (!previous) return entry.note || 'Starting point';

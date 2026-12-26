@@ -22,7 +22,7 @@ export const siteUrl = () => `${location.origin}${location.pathname}`;
 
 const DB_NAME = 'idb://sg-orders-fake';
 // Keep in sync with the files in supabase/migrations/.
-const MIGRATIONS = ['001_initial.sql', '002_form_fields.sql', '003_archive_and_import.sql', '004_cost_adjustments.sql', '005_editable_permissions.sql', '006_seasons.sql', '007_one_vendor_per_request.sql', '008_roles_admin_history.sql', '009_form_rules_layout_exports.sql', '010_workflow_budgets_notifications.sql', '011_notification_choices.sql', '012_link_imported_requests.sql', '013_history_drafts_ticket.sql', '014_finances.sql', '015_sponsors.sql', '016_request_watchers.sql', '017_attachments.sql', '018_treasurer_ledger.sql', '019_fix_wording_pickup.sql', '020_ledger_category.sql', '021_budget_categories.sql', '022_paid_status.sql', '023_rename_category_fix.sql', '024_cancel_approved.sql', '025_treasurer_tools.sql', '026_sponsor_history.sql', '027_sponsor_outreach.sql', '028_solar_evals.sql', '029_onesolar.sql', '030_onesolar_wording.sql', '031_eval_self_reviews.sql', '032_eval_questions.sql', '033_undo_received.sql', '034_edit_approved_items.sql', '035_people_admin_only.sql', '036_eval_types.sql', '037_eval_form_names.sql', '038_eval_communication.sql', '039_eval_more_forms.sql', '040_guests.sql', '041_migration_ledger.sql', '042_role_guard.sql', '043_accept_guard.sql', '044_deactivate.sql', '045_conflicts.sql', '046_diagnostics.sql', '047_soft_delete.sql', '048_imports_links.sql', '049_steps_in_orders.sql', '050_inventory.sql', '051_projects.sql', '052_sgaa.sql', '053_eval_assignments.sql', '054_eval_chart.sql', '055_eval_see_every.sql', '056_people_subsystems.sql', '057_people_org_from_evals.sql', '058_budget_tree.sql', '059_eval_change_evaluator.sql', '060_project_spend.sql', '061_project_planning.sql', '062_season_start.sql', '063_kinds_and_car_cycles.sql', '064_events.sql', '065_eval_guardrails.sql', '066_search.sql', '067_inbox.sql', '068_link_registry.sql', '069_projects_stage2.sql', '070_workflow_owners.sql', '071_template_field_types.sql', '072_spaces.sql', '073_delete.sql', '074_car_on_items.sql', '075_scheduling.sql', '076_invite_links.sql', '077_site_admin.sql', '078_today.sql', '079_budget_line.sql', '080_files_everywhere.sql', '081_watch.sql', '082_comments.sql', '083_recently_deleted.sql', '084_eval_ce_and_lead_access.sql', '085_fund_dates.sql', '086_sponsor_counts_toward.sql', '087_sharepoint_index.sql', '088_sharepoint_names.sql', '089_sharepoint_channels.sql', '090_sharepoint_sweep.sql', '091_leads_archive.sql', '092_archived_list.sql', '093_workbench_mentions.sql', '094_internal_functions.sql', '095_budget_fixes.sql', '096_bug_fixes.sql', '097_season_budgets.sql', '098_leads_manage_spaces.sql', '099_link_fixes.sql', '100_plain_notices.sql', '101_inbox_and_space_updates.sql', '102_people_waiting.sql', '103_practice_year_fixes.sql', '104_fund_payments.sql', '105_inbox_shared_and_cancelled.sql', '106_season_safety.sql', '107_new_season_page.sql', '108_hand_over_roles.sql', '109_hand_over_any_time.sql', '110_role_notices.sql', '111_sponsor_promises.sql', '112_request_hints.sql', '113_nothing_silent.sql', '114_florida_time.sql', '115_role_safety.sql', '116_role_notes.sql', '117_approvals_leavers.sql', '118_first_week.sql', '119_approve_what_you_see.sql', '120_undo_delivery.sql', '121_event_lessons.sql', '122_use_parts.sql', '123_fast_reads.sql', '124_message_retries.sql', '125_true_budget.sql', '126_approve_treasurer_edits.sql', '127_checklist_steps.sql', '128_season_gaps.sql', '129_plm_vault.sql'];
+const MIGRATIONS = ['001_initial.sql', '002_form_fields.sql', '003_archive_and_import.sql', '004_cost_adjustments.sql', '005_editable_permissions.sql', '006_seasons.sql', '007_one_vendor_per_request.sql', '008_roles_admin_history.sql', '009_form_rules_layout_exports.sql', '010_workflow_budgets_notifications.sql', '011_notification_choices.sql', '012_link_imported_requests.sql', '013_history_drafts_ticket.sql', '014_finances.sql', '015_sponsors.sql', '016_request_watchers.sql', '017_attachments.sql', '018_treasurer_ledger.sql', '019_fix_wording_pickup.sql', '020_ledger_category.sql', '021_budget_categories.sql', '022_paid_status.sql', '023_rename_category_fix.sql', '024_cancel_approved.sql', '025_treasurer_tools.sql', '026_sponsor_history.sql', '027_sponsor_outreach.sql', '028_solar_evals.sql', '029_onesolar.sql', '030_onesolar_wording.sql', '031_eval_self_reviews.sql', '032_eval_questions.sql', '033_undo_received.sql', '034_edit_approved_items.sql', '035_people_admin_only.sql', '036_eval_types.sql', '037_eval_form_names.sql', '038_eval_communication.sql', '039_eval_more_forms.sql', '040_guests.sql', '041_migration_ledger.sql', '042_role_guard.sql', '043_accept_guard.sql', '044_deactivate.sql', '045_conflicts.sql', '046_diagnostics.sql', '047_soft_delete.sql', '048_imports_links.sql', '049_steps_in_orders.sql', '050_inventory.sql', '051_projects.sql', '052_sgaa.sql', '053_eval_assignments.sql', '054_eval_chart.sql', '055_eval_see_every.sql', '056_people_subsystems.sql', '057_people_org_from_evals.sql', '058_budget_tree.sql', '059_eval_change_evaluator.sql', '060_project_spend.sql', '061_project_planning.sql', '062_season_start.sql', '063_kinds_and_car_cycles.sql', '064_events.sql', '065_eval_guardrails.sql', '066_search.sql', '067_inbox.sql', '068_link_registry.sql', '069_projects_stage2.sql', '070_workflow_owners.sql', '071_template_field_types.sql', '072_spaces.sql', '073_delete.sql', '074_car_on_items.sql', '075_scheduling.sql', '076_invite_links.sql', '077_site_admin.sql', '078_today.sql', '079_budget_line.sql', '080_files_everywhere.sql', '081_watch.sql', '082_comments.sql', '083_recently_deleted.sql', '084_eval_ce_and_lead_access.sql', '085_fund_dates.sql', '086_sponsor_counts_toward.sql', '087_sharepoint_index.sql', '088_sharepoint_names.sql', '089_sharepoint_channels.sql', '090_sharepoint_sweep.sql', '091_leads_archive.sql', '092_archived_list.sql', '093_workbench_mentions.sql', '094_internal_functions.sql', '095_budget_fixes.sql', '096_bug_fixes.sql', '097_season_budgets.sql', '098_leads_manage_spaces.sql', '099_link_fixes.sql', '100_plain_notices.sql', '101_inbox_and_space_updates.sql', '102_people_waiting.sql', '103_practice_year_fixes.sql', '104_fund_payments.sql', '105_inbox_shared_and_cancelled.sql', '106_season_safety.sql', '107_new_season_page.sql', '108_hand_over_roles.sql', '109_hand_over_any_time.sql', '110_role_notices.sql', '111_sponsor_promises.sql', '112_request_hints.sql', '113_nothing_silent.sql', '114_florida_time.sql', '115_role_safety.sql', '116_role_notes.sql', '117_approvals_leavers.sql', '118_first_week.sql', '119_approve_what_you_see.sql', '120_undo_delivery.sql', '121_event_lessons.sql', '122_use_parts.sql', '123_fast_reads.sql', '124_message_retries.sql', '125_true_budget.sql', '126_approve_treasurer_edits.sql', '127_checklist_steps.sql', '128_season_gaps.sql', '129_plm_vault.sql', '130_ai_access.sql'];
 const SESSION_KEY = 'sg-orders-fake-session';
 
 const STUB = `
@@ -373,6 +373,82 @@ const authApi = {
     return { error: null };
   },
 };
+
+/**
+ * Signing in to other apps ("OAuth server"), as in Supabase Auth (internal/api/oauthserver/authorize.go): a request works
+ * once, for ten minutes, for the first person who opens it, and an app that person allowed before is let straight through.
+ *   window.fakeOAuth.ask({ client, name, redirect })   an app asks to connect: the request's id
+ *   localStorage "sg-fake-oauth-off" = "1"             turned off in Supabase
+ *   localStorage "sg-fake-fail" = "oauth_approve"      that call fails
+ */
+const oauthState = () => { try { return JSON.parse(localStorage.getItem('sg-fake-oauth')) || { asks: {}, grants: {} }; } catch { return { asks: {}, grants: {} }; } };
+const oauthRefuse = (status, code, message) => ({ data: null, error: { status, code, message } });
+/** Runs `work(state, my user id)`, and keeps what it changed. */
+async function oauthCall(name, work) {
+  if (!session) return oauthRefuse(400, 'session_not_found', 'Auth session missing!');
+  if (localStorage.getItem('sg-fake-oauth-off') === '1') return oauthRefuse(404, 'feature_disabled', 'OAuth server is disabled');
+  if (failing(name)) return oauthRefuse(500, 'unexpected_failure', 'Supabase didn\'t answer.');
+  const state = oauthState();
+  const answer = work(state, session.user.id);
+  localStorage.setItem('sg-fake-oauth', JSON.stringify(state));
+  return answer.error ? answer : { data: answer, error: null };
+}
+const oauthBack = (ask, more) => {
+  const url = new URL(ask.redirect);
+  for (const [k, v] of Object.entries(more)) url.searchParams.set(k, v);
+  return { redirect_url: url.href };
+};
+const oauthPending = (state, id) => {
+  const ask = state.asks[id];
+  if (!ask || ask.until < Date.now()) return oauthRefuse(404, 'oauth_authorization_not_found', 'authorization not found');
+  return ask.status === 'pending' ? ask : oauthRefuse(400, 'validation_failed', 'authorization request cannot be processed');
+};
+const oauthDecide = (name, id, yes) => oauthCall(name, (state, me) => {
+  const ask = oauthPending(state, id);
+  if (ask.error) return ask;
+  if (ask.user !== me) return oauthRefuse(404, 'oauth_authorization_not_found', 'authorization not found');
+  ask.status = yes ? 'approved' : 'denied';
+  if (yes) state.grants[me] = [...(state.grants[me] || []).filter((g) => g.id !== ask.client.id), ask.client];
+  return oauthBack(ask, yes ? { code: `fake-${id}` } : { error: 'access_denied' });
+});
+authApi.oauth = {
+  getAuthorizationDetails: (id) => oauthCall('oauth_details', (state, me) => {
+    const ask = oauthPending(state, id);
+    if (ask.error) return ask;
+    if (!ask.user) {
+      ask.user = me;
+      if ((state.grants[me] || []).some((g) => g.id === ask.client.id)) { ask.status = 'approved'; return oauthBack(ask, { code: `fake-${id}` }); }
+    }
+    if (ask.user !== me) return oauthRefuse(404, 'oauth_authorization_not_found', 'authorization not found');
+    return { authorization_id: id, redirect_uri: ask.redirect, client: ask.client, user: { id: me, email: session.user.email }, scope: 'email' };
+  }),
+  approveAuthorization: (id) => oauthDecide('oauth_approve', id, true),
+  denyAuthorization: (id) => oauthDecide('oauth_deny', id, false),
+  listGrants: () => oauthCall('oauth_grants', (state, me) => (state.grants[me] || []).map((client) => ({ client, scopes: ['email'], granted_at: new Date().toISOString() }))),
+  revokeGrant: ({ clientId }) => oauthCall('oauth_revoke', (state, me) => {
+    if (!(state.grants[me] || []).some((g) => g.id === clientId)) return oauthRefuse(404, 'oauth_consent_not_found', 'No active grant found for this client');
+    state.grants[me] = state.grants[me].filter((g) => g.id !== clientId);
+    return {};
+  }),
+};
+window.fakeOAuth = {
+  ask({ client, name, redirect = `${location.origin}/account/#/account/ai` }) {
+    const state = oauthState();
+    const id = `fake${Math.random().toString(36).slice(2).padEnd(12, '0')}`;
+    state.asks[id] = { client: { id: client, name, uri: '', logo_uri: '' }, redirect, status: 'pending', until: Date.now() + 600000 };
+    localStorage.setItem('sg-fake-oauth', JSON.stringify(state));
+    return id;
+  },
+};
+/** Practice: a link with ?client=…&name=… stands for an app asking (there is no real one to start from). Before the page reads it. */
+function practiceLink() {
+  const [path, search] = location.hash.split('?');
+  const query = new URLSearchParams(search);
+  if (path !== '#/account/ai/connect' || !query.get('client')) return;
+  history.replaceState(null, '', `${path}?authorization_id=${window.fakeOAuth.ask({ client: query.get('client'), name: query.get('name') || '' })}`);
+}
+practiceLink();
+window.addEventListener('hashchange', practiceLink);
 
 // Files: kept in memory for this tab (gone after a reload), enough to try attachments. The Vault's 3D models stay.
 const fakeFiles = new Map();

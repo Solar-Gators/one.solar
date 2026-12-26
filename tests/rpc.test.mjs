@@ -121,6 +121,10 @@ const CALLABLE_ANYWAY = {
   sharepoint_sync_record: 'the SharePoint sync job; needs its key',
   sharepoint_sync_record_many: 'the SharePoint sync job; needs its key',
   sharepoint_sync_sweep: 'the SharePoint sync job; needs its key',
+  ai_check_request: 'runs before every API request (PostgREST pre-request, 130); refuses an AI\'s sign-in outside its two functions',
+  ai_client: 'read by the storage rule that refuses an AI\'s sign-in (130)',
+  ai_tools: 'the AI server (supabase/functions/ai); only answers a connected AI',
+  ai_run: 'the AI server (supabase/functions/ai); only answers a connected AI',
 };
 
 await test('(d) signed-in accounts can only call what the website, or row-level security, uses', async () => {
@@ -135,7 +139,7 @@ await test('(d) signed-in accounts can only call what the website, or row-level 
     select proname, prosrc from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f' and not prosecdef`)).rows.map((r) => [r.proname, r.prosrc]));
   const names = callable.map((f) => f.name);
   const needed = new Set(names.filter((n) => inPages.has(n)));
-  const queue = [...asPerson, ...[...needed].map((n) => plain[n] || '')];
+  const queue = [...asPerson, ...[...needed, ...Object.keys(CALLABLE_ANYWAY)].map((n) => plain[n] || '')];
   while (queue.length) {
     const used = new Set([...queue.pop().matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)].map((m) => m[1]));
     for (const n of names) if (used.has(n) && !needed.has(n)) { needed.add(n); queue.push(plain[n] || ''); }

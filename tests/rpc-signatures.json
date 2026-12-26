@@ -24,6 +24,131 @@
   "returns": "void",
   "anon": false
  },
+ "ai_act": {
+  "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_ask": {
+  "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_begin": {
+  "args": "p_tool text, p_args jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_check_request": {
+  "args": "",
+  "returns": "void",
+  "anon": true
+ },
+ "ai_client": {
+  "args": "",
+  "returns": "text",
+  "anon": true
+ },
+ "ai_connect": {
+  "args": "p_client text, p_name text, p_level text",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_disconnect": {
+  "args": "p_client text",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_end": {
+  "args": "p_log bigint, p_ok boolean, p_data jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_gated_move": {
+  "args": "p_item uuid, p_from uuid, p_to uuid",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_home": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_item": {
+  "args": "p_id text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_log_recent": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_need": {
+  "args": "p_tool text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_no_approval_passed": {
+  "args": "",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_order": {
+  "args": "p_id text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_person": {
+  "args": "p_who text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_read": {
+  "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_request_decide": {
+  "args": "p_id uuid, p_yes boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_rows": {
+  "args": "p_key text, p_rows jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_run": {
+  "args": "p_tool text, p_args jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_save_team": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_set_level": {
+  "args": "p_client text, p_level text",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_space": {
+  "args": "p_space text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_tools": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "answer_season": {
   "args": "p_answer text, p_user uuid",
   "returns": "void",

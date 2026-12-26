@@ -339,6 +339,7 @@ export async function caller(
   const key = env('SUPABASE_SERVICE_ROLE_KEY')!;
   const who = await fetchFn(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${token}` } });
   if (!who.ok) return '';
+  if (fromAi(token)) return ''; // a person's connected AI signs in as them, but may not start a sending run
   const user = await who.json().catch(() => null);
   if (!user?.id || !/^[0-9a-f-]{36}$/i.test(user.id)) return '';
   const roles = await fetchFn(
@@ -424,3 +425,13 @@ if (typeof Deno !== 'undefined') Deno.serve((req: Request) => handle(req).catch(
     status: 500,
     headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' },
   })));
+
+/** Supabase puts client_id in the token of an app the person connected; the website's own sign-in has none. Auth has already checked the token. */
+function fromAi(token: string): boolean {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return !!JSON.parse(atob(part + '='.repeat((4 - (part.length % 4)) % 4))).client_id;
+  } catch {
+    return false;
+  }
+}
