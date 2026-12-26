@@ -60,6 +60,29 @@ const project = (uid, s, name, folders = [], copy = null, phases = []) => by(uid
 const node = (id) => one(`select * from vault_nodes where id = $1`, [id]);
 const names = async (parent) => (await db.query(`select name from vault_nodes where parent_id = $1 and archived_at is null order by sort`, [parent])).rows.map((r) => r.name);
 
+// For now only Admins get in, whatever else a person may do.
+const everyone = { lead, 'another lead': other, 'a Chief Engineer': ce, 'a member': mem, 'a guest': guest };
+await test('for now only Admins get in: nobody else reads or changes anything', async () => {
+  const own = await project(admin, pack, 'Only for Admins', ['MCAD']);
+  await by(admin, 'vault_set_model', null, `${crypto.randomUUID()}.glb`, 'Car', 10);
+  await by(admin, 'vault_save_view', '{}');
+  await db.query(`insert into vault_prefs (user_id) values ($1)`, [mem]);
+  const tables = ['vault_nodes', 'vault_models', 'vault_parts', 'vault_prefs'];
+  for (const [who, uid] of Object.entries(everyone)) {
+    await refused(by(uid, 'vault_home'), /only open to Admins/);
+    await refused(by(uid, 'vault_save_view', '{}'), /only open to Admins/);
+    await refused(project(uid, pack, 'Mine'));
+    await refused(by(uid, 'vault_add_folders', own, ['Mine']));
+    await refused(by(uid, 'vault_link_part', null, 'x', own, null), /only open to Admins|Only/);
+    for (const t of tables) assert.equal((await as(uid, () => db.query(`select 1 from ${t}`))).rows.length, 0, `${who} reads ${t}`);
+  }
+  assert.ok((await by(admin, 'vault_home')).admin);
+  assert.ok((await as(admin, () => db.query('select 1 from vault_nodes'))).rows.length > 0);
+  for (const t of tables) await db.exec(`delete from ${t}`);
+});
+// The rest is how it works once it's open to the team: that change is only this one function.
+await db.exec(`create or replace function public.vaultx_in() returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select is_member() $$`);
+
 let p;
 await test('it starts empty, and the page says which subsystems a person can change', async () => {
   assert.equal((await one(`select count(*)::int n from vault_nodes`)).n, 0);
@@ -82,10 +105,10 @@ await test('leads and above make projects; members, other leads and other divisi
   await project(admin, motor, 'Motor 1');
 });
 await test('guests and signed-out people see nothing and can do nothing', async () => {
-  await assert.rejects(by(guest, 'vault_home'), /on the team/);
+  await assert.rejects(by(guest, 'vault_home'), /only open to Admins/);
   assert.equal((await as(guest, () => db.query(`select * from vault_nodes`))).rows.length, 0);
   await assert.rejects(by(null, 'vault_home'), /permission denied/);
-  await assert.rejects(by(guest, 'vault_save_view', '{}'), /on the team/);
+  await assert.rejects(by(guest, 'vault_save_view', '{}'), /only open to Admins/);
 });
 await test('nobody writes to the tables directly, and helpers can\'t be called', async () => {
   await assert.rejects(as(admin, () => db.query(`update vault_nodes set name = 'x'`)), /permission denied/);

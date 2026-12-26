@@ -8,6 +8,10 @@ state (Working, In review, Released), all typed by a person. It starts empty.
 
 ## Who can do what
 
+**For now only Admins can open it, or see it on the home screen.** Everyone else is refused by the database. To open it to the
+team: a new migration that makes `vaultx_in()` just `is_member()`, and `access: 'signedIn'` for the Vault in `hub/apps.js`.
+The table below is how it works after that.
+
 | Who | Can |
 | --- | --- |
 | Everyone accepted on the team | See every folder, search, open links, copy PDM paths, set their own view |

@@ -92,7 +92,7 @@ export const APPS = [
     blurb: "Each subsystem's projects: CAD, boards, parts lists and drawings, in folders its leads set up.",
     href: 'vault/',
     icon: '🗄️',
-    access: 'signedIn',
+    access: ['site.admin'],   // for now: Admins try it out first (vaultx_in in 129)
   },
   {
     id: 'events',

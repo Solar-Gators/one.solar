@@ -33,6 +33,11 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   await sql(page, `insert into org_subsystems (id, division_id, name, sort) values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d1', 'PV Battery', 1), ('00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000d1', 'PV Cockpit', 2)`);
   await sql(page, `insert into person_org (user_id, division_id, subsystem_id, leads) select id, '00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000a1', true from profiles where email = $1`, [LEAD.email]);
 
+  // for now only Admins get in (vaultx_in, 129); the rest is how it works once it's open to the team
+  await page.goto('/vault/#/vault');
+  await expect(page.locator('body')).toContainText('PLM Vault is only open to Admins for now.');
+  await sql(page, `create or replace function public.vaultx_in() returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select is_member() $$`);
+
   // empty, and only their own subsystem can be set up
   await open(page, '/vault/#/vault', '.vault');
   await shot(page, '1-start');
