@@ -20,7 +20,8 @@ Subsystems come from Admin → Divisions & people; cars come from Workbench.
 ## Setting up a subsystem
 
 The Vault starts with an empty folder for each division, and in it one for each of its subsystems. They follow Admin → Divisions &
-people, so a new subsystem has its folder at once. On the car, a subsystem opens the folder with its name until a lead chooses another.
+people, so a new subsystem has its folder at once. A division's folder shows all of the
+division on the car. On the car, a subsystem opens the folder with its name until a lead chooses another.
 
 1. Open the subsystem and press **New project**. Pick suggested folders and phases, type your own, start with none, or copy
    another project's folders and phases (its files aren't copied).

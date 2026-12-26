@@ -82,6 +82,8 @@ export async function renderVault(el, ctx) {
   // In a folder the model stays beside the files, showing only what the folder belongs to.
   const beside = () => mode === 'model' && trail.length > 0;
   const subKey = (key) => key.split(' / ').slice(0, 2).join(' / ');
+  /** What the 3D file calls this division: the same, or whatever its subsystems are under there. */
+  const headsOf = (d) => [...new Set(car3d.view.areas.filter((a) => a.path.length > 1 && (a.path[0] === d.name || d.subs.includes(namesake(a)))).map((a) => a.path[0]))];
   /** The assembly that opens this folder, or the nearest folder around it. */
   function keyHere() {
     for (const n of [...trail].reverse()) {
@@ -165,12 +167,12 @@ export async function renderVault(el, ctx) {
   /** Under a subsystem that's shown alone: its name, the way back, and its folder if it has none. */
   function caption() {
     const up = area.of && car3d.view.areas.find((a) => a.key === area.of), row = linkRow(area), may = row ? mayEdit(row.sub) : data.subs.some((s) => s.edit);
-    const kids = inner ? [] : car3d.view.areas.filter((a) => a.of === area.key && (a.housing || a.parts.length < area.parts.length)), held = inner || !area.housing ? [] : car3d.view.inside(area.key);
+    const kids = inner ? [] : car3d.view.areas.filter((a) => (area.whole ? !a.of && area.parts.includes(a.parts[0]) : a.of === area.key) && (area.whole || a.housing || a.parts.length < area.parts.length)), held = inner || !area.housing ? [] : car3d.view.inside(area.key);
     const step = (name, attrs) => `<span aria-hidden="true">›</span>${attrs ? `<button type="button" class="link-btn" ${attrs}>${esc(name)}</button>` : `<strong>${esc(name)}</strong>`}`;
     return `<div class="vault-alone"><nav aria-label="On the car"><button type="button" class="link-btn" data-act="car" data-key="whole">Whole car</button>${up ? step(up.name, `data-area="${esc(up.key)}" data-key="up-area"`) : ''}${step(area.name, inner && `data-area="${esc(area.key)}" data-key="in-area"`)}${inner ? step(inner.part) : ''}</nav>
       ${kids.length ? `<div class="vault-kids">${kids.map((k) => `<span class="vault-node"><button type="button" class="btn btn-sm" data-area="${esc(k.key)}" data-key="k-${esc(k.key)}">${esc(k.name)}</button></span>`).join('')}</div>` : ''}
       ${held.length ? `<div class="vault-kids" role="group" aria-label="Inside it">${held.map((x) => `<button type="button" class="btn btn-sm" data-part="${esc(x.part)}" data-of="${esc(x.area.key)}" data-key="p-${esc(x.part)}">${esc(x.part)}</button>`).join('')}</div>` : ''}
-      ${row || inner || linkOf(area) ? '' : may ? '<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">Choose its folder</button>' : '<small class="muted">No folder yet</small>'}</div>`;
+      ${row || inner || area.whole || linkOf(area) ? '' : may ? '<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">Choose its folder</button>' : '<small class="muted">No folder yet</small>'}</div>`;
   }
   /** The model's assemblies as a list: the same as clicking them, for the keyboard and for finding one. */
   function areaSide() {
@@ -178,7 +180,7 @@ export async function renderVault(el, ctx) {
     if (!v) return '<nav class="vault-side" aria-label="Assemblies"></nav>';
     let last = null;
     return `<nav class="vault-side" aria-label="Subsystems on the car"><ul>${v.areas.map((a) => {
-      const head = a.path.length < 2 ? 'Other' : a.path[0], h = head === last ? '' : `</ul><h2>${esc(head)}</h2><ul>`;
+      const head = a.path.length < 2 ? 'Other' : a.path[0], d = head === last ? null : divisions.list.find((x) => headsOf(x).includes(head)), h = head === last ? '' : `</ul><h2>${d ? `<a href="${href(d)}" data-key="h-${esc(d.slug)}">${esc(d.name)}</a>` : esc(head)}</h2><ul>`;
       last = head;
       return `${h}<li><div class="vault-node${area === a ? ' is-here' : ''}" style="--depth:${a.of ? 1 : 0}"><span class="vault-twist" aria-hidden="true">${linkOf(a) ? '•' : ''}</span><button type="button" class="vault-name" data-area="${esc(a.key)}" data-key="a-${esc(a.key)}"${area === a ? ' aria-current="true"' : ''}><span>${esc(a.name)}</span></button><button type="button" class="vault-twist" data-area="${esc(a.key)}" data-about data-key="i-${esc(a.key)}" aria-label="About ${esc(a.name)}">⋯</button></div></li>`;
     }).join('')}</ul></nav>`;
@@ -199,7 +201,7 @@ export async function renderVault(el, ctx) {
         car3d.view.group(splits());
         if (inner && inner.at !== (trail.at(-1)?.id || '')) inner = null;
         const key = inner?.key || keyHere();
-        area = car3d.view.isolate(key, key && subKey(key), inner?.part);
+        area = division && !sub ? car3d.view.division(division.name, headsOf(division)) : car3d.view.isolate(key, key && subKey(key), inner?.part);
       }
     } catch (err) { trouble = /WebGL/i.test(err.message) ? 'This browser can\'t show 3D. The files are all here.' : err.message; car3d = null; }
     draw();
@@ -228,14 +230,14 @@ export async function renderVault(el, ctx) {
     about = !go;
     if (!go && !beside()) { area = a; car3d.view.select(a.key, see); return draw(); }
     const to = linkOf(a), same = to && to.id === trail.at(-1)?.id;
-    if (to && !same && (linkRow(a) || !beside())) return void (location.hash = href(to));
+    if (to && !same && (linkRow(a) || area?.whole || !beside())) return void (location.hash = href(to));
     area = car3d.view.isolate(a.key, subKey(a.key));
     draw();
   }
   /** A click on the model. With something alone it only ever goes further in: to a project of it, then to one part. */
   function tap(a, part) {
     if (!a || inner) return;
-    if (!area || about || a.of === area.key) return pick(a);
+    if (!area || about || area.whole || a.of === area.key) return pick(a);
     if (part && (a !== area || area.parts.length > 1)) into(a, part);
   }
   function into(a, part) {

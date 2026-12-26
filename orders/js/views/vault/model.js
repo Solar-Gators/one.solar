@@ -56,18 +56,37 @@ export async function openModel(blob, { onPick, onHover }) {
   const caseOf = new Map(parts.filter((p) => p.userData.housing && labelOf(p.parent) === p.userData.area?.[2]).map((p) => [p, p.parent]));
   const under = (n, up) => { for (let x = n; x; x = x.parent) if (x === up) return true; return false; };
   let solo = null;   // one part of what's alone, by itself
-  let cases = new Set(), faint = new Set();   // faint: the rest of the car, around parts that are spread over it
+  let cases = new Set(), faint = new Set(), thin = new Set();   // thin: what covers the others of its division. faint: the rest of the car, around parts that are spread over it
   let chosen = null, listed = null, alone = null, asked2 = new Set(), over = null, through = false, touched = false, gone = false, asked = false, wide = 1;
   const hiddenOnes = new Set();
   gltf.scene.updateMatrixWorld(true);   // the boxes are measured where the centred car stands
   const restBox = new Map(shapes.map((s) => [s, new T.Box3().setFromObject(s)]));
   const plain = new Map(shapes.map((s) => [s, s.material]));
   const tinted = new Map();
-  const tint = (m, k, color) => { const key = `${m.uuid}${k}`; if (!tinted.has(key)) { const c = m.clone(); c.emissive?.set(color); c.emissiveIntensity = k === 'on' ? 0.55 : 0.22; if (k === 'clear') c.color?.set(0xa9b7c4); if (['ghost', 'case', 'clear'].includes(k)) Object.assign(c, { transparent: true, opacity: k === 'ghost' ? 0.07 : 0.2, depthWrite: false, emissiveIntensity: 0 }); tinted.set(key, c); } return tinted.get(key); };
+  /** on: picked. over: under the mouse. ghost: the rest of the car. case, clear: a box as glass. top…: the same, but not hazed over by the glass. */
+  const tint = (m, k) => {
+    const key = `${m.uuid}${k}`;
+    if (tinted.has(key)) return tinted.get(key);
+    const c = m.clone();
+    if (/on$/i.test(k)) { c.emissive?.set(k === 'on' ? 0xf26b1d : 0xe04a00); c.emissiveIntensity = k === 'on' ? 0.55 : 0.4; if (k === 'topOn') c.color?.lerp(new T.Color(0xe04a00), 0.85); }
+    if (/over$/i.test(k)) { c.emissive?.set(0x78a9ff); c.emissiveIntensity = k === 'over' ? 0.22 : 0.35; if (k === 'topOver') c.color?.lerp(new T.Color(0x2f6fe0), 0.7); }
+    if (k === 'thin') Object.assign(c, { transparent: true, opacity: 0.22, depthWrite: false });
+    if (k.startsWith('top')) Object.assign(c, { transparent: true, depthWrite: true });
+    if (k === 'ghost' || k === 'clear') { c.color?.set(k === 'ghost' ? 0x9aa7b5 : 0x5f7fa3); if ('map' in c) c.map = null; }
+    if (['ghost', 'case', 'clear'].includes(k)) { c.emissiveIntensity = 0; Object.assign(c, { transparent: true, opacity: { ghost: 0.05, case: 0.2, clear: 0.14 }[k], depthWrite: false }); }
+    tinted.set(key, c);
+    return c;
+  };
   function paint() {
-    const main = listed === alone ? chosen : listed || chosen, glass = (listed !== alone && listed) || (through && chosen);
-    const on = new Set(shapesOf(main || (faint.size && alone))), near = new Set(shapesOf(over));
-    for (const s of shapes) s.material = cases.has(s) && !(main && on.has(s)) ? tint(plain.get(s), faint.size ? 'clear' : 'case', 0) : near.has(s) && !(main && on.has(s)) ? tint(plain.get(s), 'over', 0x78a9ff) : on.has(s) ? tint(plain.get(s), 'on', 0xf26b1d) : glass || faint.has(s) ? tint(plain.get(s), 'ghost', 0) : plain.get(s);
+    const main = listed === alone ? chosen : listed || chosen, glass = (listed !== alone && listed) || (through && chosen), hazy = glass || faint.size > 0;
+    const on = new Set(shapesOf(main || (cases.size && faint.size && alone))), near = new Set(shapesOf(over)), its = new Set(faint.size ? shapesAlone() : []);
+    for (const s of shapes) {
+      const k = cases.has(s) && !(main && on.has(s)) ? (faint.size ? 'clear' : 'case')
+        : near.has(s) && !thin.has(s) && !(main && on.has(s)) ? (hazy ? 'topOver' : 'over') : on.has(s) ? (hazy ? 'topOn' : 'on')
+          : glass || faint.has(s) ? 'ghost' : thin.has(s) ? 'thin' : its.has(s) ? 'top' : '';
+      s.material = k ? tint(plain.get(s), k) : plain.get(s);
+      s.renderOrder = k.startsWith('top') ? 5 : 0;
+    }
     draw();
   }
 
@@ -83,6 +102,7 @@ export async function openModel(blob, { onPick, onHover }) {
     const on = x.whole ? null : [...known.values()].find((y) => y !== x && !y.whole && [...x.nodes].every((n) => [...y.nodes].some((u) => n !== u && under(n, u))));
     x.skin = !!on?.turns && !x.turns && wideOf(x.nodes) > wideOf(on.nodes) / 2;
   }
+  const skins = [...known.values()].filter((x) => x.skin).flatMap((x) => [...x.nodes]);
   /** The motions that move a shape, the outer one first. */
   const waysOf = new Map(shapes.map((s) => {
     const ways = [];
@@ -134,13 +154,24 @@ export async function openModel(blob, { onPick, onHover }) {
     const mine = new Set(shapesAlone()), its = new Set(solo ? [solo] : area?.parts);
     cases = new Set();
     if (area) for (const [p, up] of caseOf) {
-      const box2 = its.has(p);   // a box is shown with what's in it, and what's in it with the box
+      const box2 = its.has(p);
+      if (box2 && area.whole) continue;   // its division has the box itself
+      // a box is shown with what's in it, and what's in it with the box
       if (!box2 && ![...its].some((q) => under(q, up))) continue;
       for (const s of shapes) if (partOf.get(s) === p) cases.add(s); else if (box2 && under(s, up)) mine.add(s);
     }
     const cased = area?.of && list.find((a) => a.key === area.of)?.parts.some((q) => [...caseOf.values()].some((up) => under(q, up)));
     const spread = () => { const b = new T.Box3(); mine.forEach((s) => b.union(restBox.get(s))); return b.getSize(new T.Vector3()).length() > size * 0.35; };
-    faint = new Set(!solo && !area?.housing && (area?.of ? cased && spread() : cases.size) ? shapes.filter((s) => !mine.has(s) && !cases.has(s)) : []);
+    faint = new Set(!solo && !area?.housing && (area?.of ? cased && spread() : cases.size || area?.whole) ? shapes.filter((s) => !mine.has(s) && !cases.has(s)) : []);
+    thin = new Set();
+    if (area?.whole) {
+      const vol = (b) => b.getSize(new T.Vector3()).toArray().reduce((x, y) => x * y, 1), all = vol(box);
+      for (const a of list) {
+        const its2 = a.of || !its.has(a.parts[0]) ? [] : shapesOf(a), b = new T.Box3();
+        its2.forEach((s) => b.union(restBox.get(s)));
+        if (its2.length && (vol(b) > all * 0.6 || its2.some((s) => skins.some((n) => under(s, n))))) its2.forEach((s) => thin.add(s));
+      }
+    }
     own = new Set([...known.values()].filter((x) => !x.whole && [...x.nodes].every((n) => shapes.every((s) => !under(s, n) || mine.has(s)))).map((x) => x.name));
     for (const s of shapes) s.visible = (!area || mine.has(s) || cases.has(s) || faint.has(s)) && !hiddenOnes.has(s);
     light();
@@ -216,7 +247,7 @@ export async function openModel(blob, { onPick, onHover }) {
   function placed() {
     const b = new T.Box3();
     if (alone) for (const s of shapesAlone()) b.union(restBox.get(s));
-    const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * (faint.size ? 0.6 : 0.08)) : size;
+    const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * (faint.size ? 0.42 : 0.08)) : size;
     const far = (wide2 / 2) / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 1 / camera.aspect : 1) * (alone ? 1.08 : 0.92);
     return [new T.Vector3(1, alone ? 0.62 : 0.35, 1.15).normalize().multiplyScalar(far).add(mid), mid];
   }
@@ -230,7 +261,7 @@ export async function openModel(blob, { onPick, onHover }) {
   }
 
   const ray = new T.Raycaster(), at = new T.Vector2();
-  const cast = () => ray.intersectObjects(shapes.filter((s) => s.visible && !cases.has(s) && !faint.has(s) && of(partOf.get(s))), false)[0] || null;
+  const cast = () => ray.intersectObjects(shapes.filter((s) => s.visible && !cases.has(s) && !faint.has(s) && !thin.has(s) && of(partOf.get(s))), false)[0] || null;
   /** The shape there if only these were open, of the ones open now. */
   const castIn = (names) => {
     const was = [...known.values()].filter((x) => stack.includes(x.name)).map((x) => [x.action, x.action.time, names.includes(x.name) ? x.action.getClip().duration : 0]);
@@ -290,6 +321,14 @@ export async function openModel(blob, { onPick, onHover }) {
     world.dispose();
     renderer.dispose(); renderer.forceContextLoss();
   }
+  function present(area, part = '') {
+    const one = (area && part && parts.find((p) => labelOf(p) === part)) || null, moved = one !== solo;
+    solo = one;
+    if (moved || area?.key !== alone?.key) { stack = []; waiting = ''; anchor = null; clearTimeout(rest); open.clear(); settle(); only(area); touched = false; home(true); } else only(area);
+    chosen = over = listed = null;
+    paint();
+    return area;
+  }
   return {
     el, get areas() { return list; },
     /** split: the keys of the subsystems picked by project. */
@@ -304,13 +343,13 @@ export async function openModel(blob, { onPick, onHover }) {
     isolate(key, root2 = '', part = '') {
       const sub = root2 || key;
       ({ list, of } = findAreas(parts, top, new Set([...asked2, ...(sub ? [sub] : [])])));
-      const area = list.find((a) => a.key === key) || null;
-      const one = (area && part && parts.find((p) => labelOf(p) === part)) || null, moved = one !== solo;
-      solo = one;
-      if (moved || area?.key !== alone?.key) { stack = []; waiting = ''; anchor = null; clearTimeout(rest); open.clear(); settle(); only(area); touched = false; home(true); } else only(area);
-      chosen = over = listed = null;
-      paint();
-      return area;
+      return present(list.find((a) => a.key === key) || null, part);
+    },
+    /** A whole division: these subsystems, each still picked on its own. */
+    division(name, heads) {
+      ({ list, of } = findAreas(parts, top, asked2));
+      const mine = list.filter((a) => heads.includes(a.path[0]) && a.path.length > 1);
+      return present({ key: `d:${name}`, name, path: [name], parts: [...new Set(mine.flatMap((a) => a.parts))], of: '', whole: true });
     },
     /** What's in a box: [{ part, area }]. */
     inside(key) { const a = list.find((x) => x.key === key), ups = [...caseOf].filter(([p]) => a?.parts.includes(p)).map(([, up]) => up); return parts.filter((p) => of(p) && !a?.parts.includes(p) && ups.some((up) => under(p, up))).map((p) => ({ part: labelOf(p), area: of(p) })); },
