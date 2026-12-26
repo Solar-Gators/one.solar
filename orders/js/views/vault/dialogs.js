@@ -6,7 +6,7 @@ import { vaultApi } from '../../vault/api.js';
 import { STATES, linesOf, nameFromLink } from '../../vault/core.js';
 
 // Only suggestions: nothing is added unless the lead picks it.
-const FOLDERS = ['Overview', 'Mechanical CAD (MCAD)', 'Electrical CAD (ECAD)', 'Mechanical parts list (MBOM)', 'Electrical parts list (EBOM)', 'Analysis and tests', 'Manufacturing', 'Reviews'];
+const FOLDERS = ['Overview', 'MCAD (mechanical CAD)', 'ECAD (electrical CAD)', 'MBOM (mechanical parts list)', 'EBOM (electrical parts list)', 'Analysis and tests', 'Manufacturing', 'Reviews'];
 const PHASES = ['Concept', 'PDR', 'CDR', 'Build', 'Test readiness', 'FDR'];
 
 const form = () => [...document.querySelectorAll('dialog.sheet-dialog[open] form')].pop();
