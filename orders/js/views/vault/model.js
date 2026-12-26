@@ -11,7 +11,7 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
   .then(([T, a, b, c]) => ({ T, GLTFLoader: a.GLTFLoader, OrbitControls: b.OrbitControls, RoomEnvironment: c.RoomEnvironment }))
   .catch((err) => { lib = null; throw err; }));
 
-/** onPick(area or null, with a mouse), onHover({ area, part, cover } or null, event). Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }. */
+/** onPick(area or null, its part's name), onHover({ area, part, cover } or null, event). Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }. */
 export async function openModel(blob, { onPick, onHover }) {
   const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes] = await Promise.all([library(), blob.arrayBuffer()]);
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
@@ -55,6 +55,7 @@ export async function openModel(blob, { onPick, onHover }) {
   // A housing is the assembly its parts are in, with other subsystems' parts inside. Alone, or seen from those, it's glass around them.
   const caseOf = new Map(parts.filter((p) => p.userData.housing && labelOf(p.parent) === p.userData.area?.[2]).map((p) => [p, p.parent]));
   const under = (n, up) => { for (let x = n; x; x = x.parent) if (x === up) return true; return false; };
+  let solo = null;   // one part of what's alone, by itself
   let cases = new Set(), faint = new Set();   // faint: the rest of the car, around parts that are spread over it
   let chosen = null, listed = null, alone = null, asked2 = new Set(), over = null, through = false, touched = false, gone = false, asked = false, wide = 1;
   const hiddenOnes = new Set();
@@ -127,16 +128,19 @@ export async function openModel(blob, { onPick, onHover }) {
     settle();
   }
   let own = new Set();      // with one subsystem alone: the motions that move only its parts
+  const shapesAlone = () => (solo ? shapes.filter((s) => partOf.get(s) === solo) : shapesOf(alone));
   function only(area) {
     alone = area;
-    const mine = new Set(shapesOf(area)), its = new Set(area?.parts);
+    const mine = new Set(shapesAlone()), its = new Set(solo ? [solo] : area?.parts);
     cases = new Set();
     if (area) for (const [p, up] of caseOf) {
       const box2 = its.has(p);   // a box is shown with what's in it, and what's in it with the box
       if (!box2 && ![...its].some((q) => under(q, up))) continue;
       for (const s of shapes) if (partOf.get(s) === p) cases.add(s); else if (box2 && under(s, up)) mine.add(s);
     }
-    faint = new Set(cases.size && !area.housing ? shapes.filter((s) => !mine.has(s) && !cases.has(s)) : []);
+    const cased = area?.of && list.find((a) => a.key === area.of)?.parts.some((q) => [...caseOf.values()].some((up) => under(q, up)));
+    const spread = () => { const b = new T.Box3(); mine.forEach((s) => b.union(restBox.get(s))); return b.getSize(new T.Vector3()).length() > size * 0.35; };
+    faint = new Set(!solo && !area?.housing && (area?.of ? cased && spread() : cases.size) ? shapes.filter((s) => !mine.has(s) && !cases.has(s)) : []);
     own = new Set([...known.values()].filter((x) => !x.whole && [...x.nodes].every((n) => shapes.every((s) => !under(s, n) || mine.has(s)))).map((x) => x.name));
     for (const s of shapes) s.visible = (!area || mine.has(s) || cases.has(s) || faint.has(s)) && !hiddenOnes.has(s);
     light();
@@ -211,7 +215,7 @@ export async function openModel(blob, { onPick, onHover }) {
   /** The whole car, or all of the subsystem that's alone. */
   function placed() {
     const b = new T.Box3();
-    if (alone) for (const s of shapesOf(alone)) b.union(restBox.get(s));
+    if (alone) for (const s of shapesAlone()) b.union(restBox.get(s));
     const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * (faint.size ? 0.6 : 0.08)) : size;
     const far = (wide2 / 2) / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 1 / camera.aspect : 1) * (alone ? 1.08 : 0.92);
     return [new T.Vector3(1, alone ? 0.62 : 0.35, 1.15).normalize().multiplyScalar(far).add(mid), mid];
@@ -260,13 +264,14 @@ export async function openModel(blob, { onPick, onHover }) {
     const area = cover || gone2 || (s ? of(partOf.get(s)) : null);
     return { area, part: s && !cover && !gone2 ? labelOf(partOf.get(s)) : '', cover: !!cover, opens, spot: found?.point };
   };
-  let down = null, checked = 0, peeks = true;
+  let overPart = '', down = null, checked = 0, peeks = true;
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
-  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) onPick(e.pointerType === 'mouse' ? over : hit(e).area); down = null; });
+  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const h = e.pointerType === 'mouse' ? { area: over, part: overPart } : hit(e); onPick(h.area, h.part); } down = null; });
   el.addEventListener('pointermove', (e) => {
     if (e.buttons || e.pointerType === 'touch' || performance.now() - checked < 60) return;
     checked = performance.now();
     const at2 = hit(e);
+    overPart = at2.part;
     if (peeks && !still()) point(at2.opens, e, at2.spot);
     if (at2.area !== over) { over = at2.area; el.style.cursor = over ? 'pointer' : ''; paint(); }
     onHover(at2, e);
@@ -295,16 +300,20 @@ export async function openModel(blob, { onPick, onHover }) {
     /** A look from vault/sky.js, or null for the plain light. */
     set sky(look) { sky = look; light(); },
     home: () => home(true), dispose, get gone() { return gone; },
-    /** Show one subsystem or project by itself, its projects ready to pick. Without a key: the whole car. */
-    isolate(key, root2 = '') {
+    /** Show one subsystem or project by itself, its projects ready to pick. Without a key: the whole car. part: only that one of it. */
+    isolate(key, root2 = '', part = '') {
       const sub = root2 || key;
       ({ list, of } = findAreas(parts, top, new Set([...asked2, ...(sub ? [sub] : [])])));
       const area = list.find((a) => a.key === key) || null;
-      if (area?.key !== alone?.key) { stack = []; waiting = ''; anchor = null; clearTimeout(rest); open.clear(); settle(); only(area); touched = false; home(true); } else only(area);
+      const one = (area && part && parts.find((p) => labelOf(p) === part)) || null, moved = one !== solo;
+      solo = one;
+      if (moved || area?.key !== alone?.key) { stack = []; waiting = ''; anchor = null; clearTimeout(rest); open.clear(); settle(); only(area); touched = false; home(true); } else only(area);
       chosen = over = listed = null;
       paint();
       return area;
     },
+    /** What's in a box: [{ part, area }]. */
+    inside(key) { const a = list.find((x) => x.key === key), ups = [...caseOf].filter(([p]) => a?.parts.includes(p)).map(([, up]) => up); return parts.filter((p) => of(p) && !a?.parts.includes(p) && ups.some((up) => under(p, up))).map((p) => ({ part: labelOf(p), area: of(p) })); },
     /** see: the rest turns to glass, for a part that's inside. */
     select(key, see = false) { through = see; chosen = list.find((a) => a.key === key) || null; paint(); },
     /** Show one from the list, through the rest, while its name is pointed at. */

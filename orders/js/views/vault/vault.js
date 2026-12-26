@@ -34,6 +34,7 @@ async function load(fresh) {
   return data;
 }
 let last3d = '';     // the last assembly clicked: several can open the same folder
+let inner = null;    // one part of what's alone: { key, part, at: the folder it was opened with }
 let skyWeather = null, skyTimer = 0;
 let car3d = null;   // { path, view } : the model that's open; kept between folders
 /** Saved with the person's account a moment after their last change. */
@@ -154,10 +155,12 @@ export async function renderVault(el, ctx) {
   /** Under a subsystem that's shown alone: its name, the way back, and its folder if it has none. */
   function caption() {
     const up = area.of && car3d.view.areas.find((a) => a.key === area.of), row = linkRow(area), may = row ? mayEdit(row.sub) : data.subs.some((s) => s.edit);
-    const kids = car3d.view.areas.filter((a) => a.of === area.key && a.parts.length < area.parts.length);
-    return `<div class="vault-alone"><nav aria-label="On the car"><button type="button" class="link-btn" data-act="car" data-key="whole">Whole car</button>${up ? `<span aria-hidden="true">›</span><button type="button" class="link-btn" data-area="${esc(up.key)}" data-key="up-area">${esc(up.name)}</button>` : ''}<span aria-hidden="true">›</span><strong>${esc(area.name)}</strong></nav>
+    const kids = inner ? [] : car3d.view.areas.filter((a) => a.of === area.key && (a.housing || a.parts.length < area.parts.length)), held = inner || !area.housing ? [] : car3d.view.inside(area.key);
+    const step = (name, attrs) => `<span aria-hidden="true">›</span>${attrs ? `<button type="button" class="link-btn" ${attrs}>${esc(name)}</button>` : `<strong>${esc(name)}</strong>`}`;
+    return `<div class="vault-alone"><nav aria-label="On the car"><button type="button" class="link-btn" data-act="car" data-key="whole">Whole car</button>${up ? step(up.name, `data-area="${esc(up.key)}" data-key="up-area"`) : ''}${step(area.name, inner && `data-area="${esc(area.key)}" data-key="in-area"`)}${inner ? step(inner.part) : ''}</nav>
       ${kids.length ? `<div class="vault-kids">${kids.map((k) => `<span class="vault-node"><button type="button" class="btn btn-sm" data-area="${esc(k.key)}" data-key="k-${esc(k.key)}">${esc(k.name)}</button></span>`).join('')}</div>` : ''}
-      ${row ? '' : may ? '<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">Choose its folder</button>' : '<small class="muted">No folder yet</small>'}</div>`;
+      ${held.length ? `<div class="vault-kids" role="group" aria-label="Inside it">${held.map((x) => `<button type="button" class="btn btn-sm" data-part="${esc(x.part)}" data-of="${esc(x.area.key)}" data-key="p-${esc(x.part)}">${esc(x.part)}</button>`).join('')}</div>` : ''}
+      ${row || inner ? '' : may ? '<button type="button" class="btn btn-sm" data-act="linkArea" data-key="link-area">Choose its folder</button>' : '<small class="muted">No folder yet</small>'}</div>`;
   }
   /** The model's assemblies as a list: the same as clicking them, for the keyboard and for finding one. */
   function areaSide() {
@@ -176,16 +179,17 @@ export async function renderVault(el, ctx) {
         car3d?.view?.dispose();
         const mine = (car3d = { path: model.path, view: null });
         const { openModel } = await import('./model.js');
-        const view3 = await openModel(await vaultApi.modelFile(model.path), { onPick: (a, twice) => mine.pick(a, twice), onHover: (a, e) => mine.hover(a, e) });
+        const view3 = await openModel(await vaultApi.modelFile(model.path), { onPick: (a, part) => mine.tap(a, part), onHover: (a, e) => mine.hover(a, e) });
         mine.view = view3;
       }
-      Object.assign(car3d, { pick, hover });
+      Object.assign(car3d, { tap, hover });
       if (car3d.view) {
         car3d.view.peeks = view.peek;
         light();
         car3d.view.group(splits());
-        const key = keyHere();
-        area = car3d.view.isolate(key, key && subKey(key));
+        if (inner && inner.at !== (trail.at(-1)?.id || '')) inner = null;
+        const key = inner?.key || keyHere();
+        area = car3d.view.isolate(key, key && subKey(key), inner?.part);
       }
     } catch (err) { trouble = /WebGL/i.test(err.message) ? 'This browser can\'t show 3D. The files are all here.' : err.message; car3d = null; }
     draw();
@@ -209,12 +213,26 @@ export async function renderVault(el, ctx) {
   let about = false;
   function pick(a, go = true, see = false) {
     if (!a) return;
+    inner = null;
     last3d = a.key;
     about = !go;
     if (!go && !beside()) { area = a; car3d.view.select(a.key, see); return draw(); }
     const to = linkOf(a), same = to && to.id === trail.at(-1)?.id;
     if (to && !same && (linkRow(a) || !beside())) return void (location.hash = href(to));
     area = car3d.view.isolate(a.key, subKey(a.key));
+    draw();
+  }
+  /** A click on the model. With something alone it only ever goes further in: to a project of it, then to one part. */
+  function tap(a, part) {
+    if (!a || inner) return;
+    if (!area || about || a.of === area.key) return pick(a);
+    if (part && (a !== area || area.parts.length > 1)) into(a, part);
+  }
+  function into(a, part) {
+    const to = a !== area && linkOf(a), here = trail.at(-1)?.id || '';
+    inner = { key: area.key, part, at: to ? to.id : here };
+    if (to && to.id !== here) return void (location.hash = href(to));
+    area = car3d.view.isolate(area.key, subKey(area.key), part);
     draw();
   }
   function hover(at, e) {
@@ -278,7 +296,7 @@ export async function renderVault(el, ctx) {
   const does = {
     view: () => { panel = !panel; draw(); },
     side: () => { if (phone()) sheet = !sheet; else { view.side = !view.side; saveView(); } draw('side'); },
-    car: () => { last3d = ''; if (trail.length) location.hash = '#/vault'; else { area = null; car3d.view.isolate(''); draw(); } },
+    car: () => { last3d = ''; inner = null; if (trail.length) location.hash = '#/vault'; else { area = null; car3d.view.isolate(''); draw(); } },
     model: () => { mode = 'model'; q = ''; view.mode = 'model'; saveView(); trouble = ''; draw(); openCar(); },
     files: () => { mode = 'files'; view.mode = 'files'; saveView(); area = null; draw(); },
     home: () => { car3d.view.home(); },
@@ -344,6 +362,7 @@ export async function renderVault(el, ctx) {
     if (b.dataset.act) return void tryIt(async () => does[b.dataset.act](tree.byId.get(b.dataset.id)));
     if (b.dataset.sky) { view.sky = b.dataset.sky; saveView(); draw('sky'); return light(); }
     if (b.dataset.motion) { car3d.view.move(b.dataset.motion, !car3d.view.isOpen(b.dataset.motion)); el.querySelectorAll('[data-motion]').forEach((x) => x.setAttribute('aria-pressed', car3d.view.isOpen(x.dataset.motion))); return; }
+    if (b.dataset.part) return into(car3d.view.areas.find((a) => a.key === b.dataset.of), b.dataset.part);
     if (b.dataset.area) return pick(car3d.view.areas.find((a) => a.key === b.dataset.area), !('about' in b.dataset), true);
     if (b.dataset.pick) { picked = b.dataset.pick; return draw(); }
     if (b.dataset.twist) { const x = b.dataset.twist; open.has(x) ? open.delete(x) : open.add(x); return draw(); }
