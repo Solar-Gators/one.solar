@@ -195,15 +195,15 @@ await test('a person connects their own AI, never above the ceiling; guests and 
 await test('level 1 reads only, level 2 can not ask for admin things, and ai_tools lists exactly what works', async () => {
   await team();
   const read = await tools(mem);
-  assert.ok(read.includes('search') && read.length === 14);
+  assert.ok(read.includes('search') && read.length === 16);
   assert.ok(!read.some((t) => /^(comment|create|update|vault_add|request)/.test(t)));
   await refused('level', null, mem, 'create_item', { title: 'x', space: 'opn' });
   await refused('level', null, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await by(mem, 'ai_set_level', CLAUDE, 'act');
-  assert.equal((await tools(mem)).length, 19);
+  assert.equal((await tools(mem)).length, 21);
   await refused('level', null, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
   await by(mem, 'ai_set_level', CLAUDE, 'admin');
-  assert.equal((await tools(mem)).length, 22);
+  assert.equal((await tools(mem)).length, 24);
   // The steps behind ai_run ask again, so going around it gains nothing.
   await by(mem, 'ai_set_level', CLAUDE, 'read');
   await assert.rejects(as(mem, () => call('ai_act', 'create_item', { title: 'x', space: 'opn' }), CLAUDE), /isn't allowed/);
@@ -281,11 +281,78 @@ await test('one record by its number: hidden Spaces and other people\'s drafts "
   assert.equal((await good(admin, 'get_item', { id: secret.key })).title, 'Zeta private plan');
 });
 
+await clearLog();
+await test('132: spending is added up, and purchases from Finances only count for people who see Finances', async () => {
+  const add = async (num, status, sub, data, lines) => { const r = await one(`insert into requests (request_number, title, status, season, requester, created_by, subsystem, data) values ($1, $1, $2, $3, 'Oli Other', $4, $5, $6) returning id`, [num, status, season, other, sub, data]); for (const [i, [name, vendor, qty, price]] of lines.entries()) await db.query(`insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) values ($1, $2, $3, $4, $5, $6)`, [r.id, i, name, vendor, qty, price]); };
+  await add('SP-1', 'Ordered', 'Z Pack', { budget_line: 'Z Mechanical' }, [['Bolt, M5x20', 'Boltco', 10, 1.5], ['Tray', 'Amazon', 1, 100]]);
+  await add('SP-2', 'Submitted', 'Z-Mechanical', { budget_line: 'Z Mechanical' }, [['Rags', 'Amazon', 1, 7]]);
+  await add('SP-3', 'Cancelled', 'Z Pack', {}, [['Not bought', 'Amazon', 1, 999]]);
+  await add('SP-4', 'Received', 'Z-Mechanical', { budget_line: 'Z Pack' }, [['Cells', 'Amazon', 2, 20]]);
+  await db.query(`insert into finance_purchases (season, description, amount, category, dept_status) values ($1, 'Pit pass', 50, 'Extraneous', 'paid')`, [season]);
+  const rows = (r) => Object.fromEntries(r.rows.map((x) => [x.name, [Number(x.spent), Number(x.waiting)]]));
+  const m = await good(mem, 'spending'), t = await good(treas, 'spending');
+  assert.deepEqual([rows(m)['Z Mechanical'], rows(m)['Z Pack'], rows(m).Extraneous], [[115, 7], [40, 0], undefined]);
+  assert.deepEqual([rows(t).Extraneous, Number(t.spent) - Number(m.spent)], [[50, 0], 50]);
+  assert.deepEqual(rows(await good(mem, 'spending', { by: 'vendor' })).Amazon, [140, 7]);
+  assert.deepEqual([Number((await good(mem, 'spending', { subsystem: 'z pack' })).spent), Number((await good(mem, 'spending', { subsystem: 'Z Mechanical' })).spent)], [155, 155]);
+  assert.deepEqual((await good(mem, 'spending', { by: 'order', vendor: 'boltco' })).rows.map((x) => x.name), ['SP-1 · SP-1']);
+  assert.equal(Number((await good(mem, 'spending', { from: '2099-01-01' })).spent), 0);
+  await refused('failed', /no subsystem or division/, mem, 'spending', { subsystem: 'Nowhere' });
+  await team({ apps_off: ['finances'] });
+  assert.equal(Number((await good(treas, 'spending')).spent), Number(m.spent), 'Finances left out for AIs');
+  await team({ apps_off: ['orders'] });
+  await refused('app_off', null, treas, 'spending');
+  await team();
+});
+
+await clearLog();
+await test('132: a subsystem in one answer is what the website shows that person, without the apps left out', async () => {
+  for (const u of [mem, treas, admin]) {
+    const got = await good(u, 'subsystem_overview', { name: 'Z Pack' }), site = await by(u, 'subsystem_around', [pack], 8);
+    for (const k of Object.keys(site)) assert.deepEqual(got[k], site[k], k);
+    assert.equal('budget' in got, u !== mem);
+    assert.deepEqual(got.vault_projects.map((p) => p.name), u === admin ? ['Zeta case'] : []);
+  }
+  await team({ apps_off: ['orders', 'finances', 'projects', 'inventory', 'events', 'files', 'people', 'vault'] });
+  assert.deepEqual(Object.keys(await good(admin, 'subsystem_overview', { name: 'z-mechanical' })).sort(), ['left_out', 'name', 'today']);
+  await team();
+});
+
+await clearLog();
+await test('132: words in any order, what is in an order, filters, totals, several at once', async () => {
+  const q = async (text, app) => (await good(mem, 'search', { q: text, ...(app ? { app } : {}) })).results.map((r) => r.id);
+  assert.deepEqual(await q('M5 bolts'), ['SP-1']);
+  assert.deepEqual(await q('busbar zeta', 'projects'), [shown.key]);
+  assert.deepEqual(await q('zeta plan private'), [], 'a hidden Space stays hidden');
+  assert.deepEqual(await q('draft secret'), [], 'another person\'s draft too');
+  await refused('failed', /what to look for/, mem, 'search', { q: ',,' });
+  const orders = async (args) => (await good(mem, 'list_orders', args)).orders.map((o) => o.number).sort();
+  assert.deepEqual(await orders({ subsystem: 'Z Pack' }), ['SP-1', 'SP-3', 'SP-4']);
+  assert.deepEqual(await orders({ vendor: 'boltco' }), ['SP-1']);
+  assert.deepEqual(await orders({ not_arrived: true }), ['SP-1']);
+  assert.deepEqual(await orders({ category: 'z pack' }), ['SP-4']);
+  assert.deepEqual(await orders({ q: 'cells' }), ['SP-4']);
+  assert.deepEqual(await orders({ to: '2001-01-01' }), []);
+  const items = async (args) => (await good(mem, 'list_items', args)).items.map((i) => i.key);
+  assert.ok((await items({ assignee: 'Mel Member' })).includes(shown.key) && !(await items({ assignee: 'nobody' })).includes(shown.key));
+  assert.deepEqual([await items({ late: true }), await items({ due_before: '2030-01-03' }), await items({ due_before: '2030-01-02' })], [[], [shown.key], []]);
+  assert.deepEqual((await good(mem, 'get_order', { ids: ['AI-1', 'SP-1'] })).orders.map((o) => o.number), ['AI-1', 'SP-1']);
+  await refused('failed', /no order "AI-2"/, mem, 'get_order', { ids: ['AI-1', 'AI-2'] });
+  await refused('failed', /missing/, mem, 'get_item', {});
+  assert.deepEqual((await good(mem, 'people_find', { subsystem: 'Z Pack' })).people.map((p) => [p.name, p.leads]), [['Lia Lead', ['Z Pack']]]);
+  assert.deepEqual((await good(mem, 'people_find', { role: 'treasurer' })).people.map((p) => p.name), ['Tia Treasurer']);
+  await refused('failed', /Say a name/, mem, 'people_find', {});
+  const link = async (l) => (await one('select ai_link($1) r', [l])).r;
+  assert.equal(await link('https://www.amazon.com/Some-Thing/dp/B0DS13R93H/ref=sr_1?dib=abc'), 'https://www.amazon.com/dp/B0DS13R93H');
+  for (const l of ['https://www.digikey.com/en/products/detail/1?x=2', 'https://amazon.com.evil.example/x/dp/B0DS13R93H/ref', '']) assert.equal(await link(l), l);
+});
+
+await clearLog();
 await test('Finances: only for people who see Finances', async () => {
   for (const u of [mem, other]) await refused('failed', /see the budgets/, u, 'budget_summary');
   assert.deepEqual(await sees(mem, 'select 1 from finance_funds'), []);
   const b = await good(treas, 'budget_summary');
-  assert.deepEqual(b.budgets, await by(treas, 'budget_use', null));
+  assert.deepEqual(b.budgets.map(({ parent, ...x }) => x), await by(treas, 'budget_use', null));
   assert.equal(b.funding[0].name, 'Zeta grant');
 });
 
@@ -606,6 +673,14 @@ await test('the log keeps which tool and whether it worked, never what was asked
   assert.deepEqual([mel.calls_today, mel.calls_week, mel.refused_week], [3, 3, 2]);
   assert.ok(!JSON.stringify(seen.team).includes('search'));
   for (const t of ['ai_connections', 'ai_requests', 'ai_log']) await assert.rejects(sees(admin, `select * from ${t}`), /permission denied/);
+});
+
+await test('132: when an answer is too long, the newest comments stay', async () => {
+  await db.query(`insert into os_comments (kind, ref_id, author_id, author_name, body, created_at) select 'request', $1, $2, 'Oli', g || repeat(' "\\', 1100), now() + make_interval(mins => g) from generate_series(1, 20) g`, [sent, other]);
+  const r = await ai(mem, 'get_order', { id: 'AI-1' });
+  assert.ok(r.cut && r.data.comments.length < 20, 'it was too long');
+  assert.match(r.data.comments.at(-1).text, /^20 /);
+  await db.query(`delete from os_comments where author_name = 'Oli' and ref_id = $1`, [sent]);
 });
 
 await test('long answers are cut to 50 rows and about 60 KB, and say so', async () => {
