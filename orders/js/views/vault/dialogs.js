@@ -148,8 +148,10 @@ export function linkForm(area, places, now) {
 /** Resolves true when something was put back. mayEdit(subsystemId) */
 export async function removedList(mayEdit, nameOf) {
   const rows = (await vaultApi.removed()).filter((n) => mayEdit(n.subsystem_id));
-  return pickDialog({ title: 'Recently removed', ok: 'Put back', body: rows.length
+  const done = pickDialog({ title: 'Recently removed', ok: 'Put back', body: rows.length
     ? `<div class="vault-removed">${rows.map((n, i) => `<label><input type="radio" name="id" value="${n.id}"${i ? '' : ' checked'}><span><strong>${esc(n.name)}</strong><small class="muted">${esc(nameOf(n.subsystem_id))}, removed ${esc(fmtDate(n.archived_at))}${n.updated_by_name ? ` by ${esc(n.updated_by_name)}` : ''}</small></span></label>`).join('')}</div>`
     : '<p class="muted">Nothing was removed.</p>',
   read: (f) => (rows.length ? vaultApi.putBack(f.elements.id.value).then(() => true) : null) });
+  if (!rows.length) { form().querySelector('[type="submit"]').remove(); form().querySelector('[data-pick-cancel]').textContent = 'Close'; }
+  return done;
 }
