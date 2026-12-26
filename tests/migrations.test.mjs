@@ -179,6 +179,23 @@ await test('it brings back the sign-up trigger, and running it twice is fine', a
   await db.close();
 });
 
+await test('the check for people\'s AIs comes back too; another check that is set is left alone, with a warning', async () => {
+  const warnings = [];
+  const db = await freshDb();
+  const run = () => db.exec(POST_RESTORE, { onNotice: (n) => { if (n.severity === 'WARNING') warnings.push(n.message); } });
+  const setting = async () => (await db.query(`select rolconfig from pg_roles where rolname = 'authenticator'`)).rows[0].rolconfig;
+  await db.exec('create role authenticator');
+  await run();
+  await run();
+  assert.deepEqual(await setting(), ['pgrst.db_pre_request=public.ai_check_request']);
+  assert.ok(!warnings.some((w) => /Another check/.test(w)), warnings.join());
+  await db.exec(`alter role authenticator set pgrst.db_pre_request = 'public.other'`);
+  await run();
+  assert.deepEqual(await setting(), ['pgrst.db_pre_request=public.other']);
+  assert.equal(warnings.filter((w) => /Another check before each request is set/.test(w)).length, 1);
+  await db.close();
+});
+
 await test('its attachment rules are the latest ones in the migrations', () => {
   /** "read" → the last `create policy "attachments: read" … $p$` text, across files in order. */
   const latest = {};

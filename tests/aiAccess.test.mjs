@@ -98,11 +98,11 @@ await evalFor(other, 'Zeta Oli', lead, 'draft');
 const div = (await one(`insert into org_divisions (name) values ('Z Mechanical') returning id`)).id;
 const pack = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Z Pack') returning id`, [div])).id;
 await db.query(`insert into person_org (user_id, division_id, subsystem_id, leads) values ($1, $2, $3, true)`, [lead, div, pack]);
-const top = await by(lead, 'vault_add_project', pack, null, 'Zeta case', ['Drawings', 'Zeta old'], '[]', null);
+const top = await by(admin, 'vault_add_project', pack, null, 'Zeta case', ['Drawings', 'Zeta old'], '[]', null);
 const folder = async (name) => (await one(`select id from vault_nodes where parent_id = $1 and name = $2`, [top, name])).id;
 const oldFolder = await folder('Zeta old');
-await by(lead, 'vault_add_file', oldFolder, 'Zeta lost', { link: 'https://example.com/x' });
-await by(lead, 'vault_remove', oldFolder);
+await by(admin, 'vault_add_file', oldFolder, 'Zeta lost', { link: 'https://example.com/x' });
+await by(admin, 'vault_remove', oldFolder);
 const event = async (title, invited) => {
   const id = (await one(`insert into ev_events (title, starts_at, created_by, kind) values ($1, now() + interval '3 days', $2, 'event') returning id`, [title, admin])).id;
   for (const u of invited) await db.query(`insert into ev_invitees (event_id, user_id) values ($1, $2)`, [id, u]);
@@ -290,10 +290,15 @@ await test('Finances: only for people who see Finances', async () => {
 });
 
 await test('the Vault: folders, then what is in them; nothing that was removed, or inside something removed', async () => {
-  const f = (await good(mem, 'vault_list')).entries;
+  const f = (await good(admin, 'vault_list')).entries;
   assert.deepEqual(f.map((x) => x.name), ['Zeta case']);
-  assert.deepEqual((await good(mem, 'vault_list', { parent: top })).entries.map((x) => x.name), ['Drawings']);
-  assert.deepEqual((await good(mem, 'vault_find', { q: 'zeta' })).entries.map((x) => x.name), ['Zeta case']);
+  assert.deepEqual((await good(admin, 'vault_list', { parent: top })).entries.map((x) => x.name), ['Drawings']);
+  assert.deepEqual((await good(admin, 'vault_find', { q: 'zeta' })).entries.map((x) => x.name), ['Zeta case']);
+  // Only Admins get into the Vault for now (129), so nobody else's AI finds anything in it.
+  for (const u of [mem, lead]) {
+    for (const [tool, args] of [['vault_list', {}], ['vault_find', { q: 'zeta' }]]) assert.deepEqual((await good(u, tool, args)).entries, []);
+    await refused('failed', /isn't a folder/, u, 'vault_list', { parent: top });
+  }
 });
 
 await test('level 2 does what the person could do, as them, and is refused what they couldn\'t', async () => {
@@ -318,10 +323,52 @@ await test('level 2 does what the person could do, as them, and is refused what 
   await refused('failed', null, mem, 'comment', { kind: 'item', id: secret.key, text: 'x' });
   await refused('failed', null, mem, 'comment', { kind: 'order', id: 'AI-2', text: 'x' });
   await refused('failed', /can't comment/, other, 'comment', { kind: 'event', id: party, text: 'x' });
-  await refused('failed', /subsystem's leads/, mem, 'vault_add_folder', { parent: top, name: 'Mine' });
-  await good(lead, 'vault_add_folder', { parent: top, name: 'Tests' });
-  await good(lead, 'vault_add_file', { parent: top, name: 'Plan', link: 'https://example.com/p' });
-  await refused('failed', /https/, lead, 'vault_add_file', { parent: top, name: 'Bad', link: 'javascript:alert(1)' });
+  for (const u of [mem, lead]) await refused('failed', null, u, 'vault_add_folder', { parent: top, name: 'Mine' });
+  await good(admin, 'vault_add_folder', { parent: top, name: 'Tests' });
+  await good(admin, 'vault_add_file', { parent: top, name: 'Plan', link: 'https://example.com/p' });
+  await refused('failed', /https/, admin, 'vault_add_file', { parent: top, name: 'Bad', link: 'javascript:alert(1)' });
+});
+
+await test('an AI never makes a move that needs an approval, drops a waiting one, or sets off a rule that does', async () => {
+  const space = await by(admin, 'pm_save_project', null, { key: 'gat', name: 'Gated space' });
+  const type = await one(`select id, workflow_id from pm_types where project_id = $1 and level = 1 order by sort limit 1`, [space.id]);
+  const item = (title) => by(admin, 'pm_create_item', null, { project_id: space.id, type_id: type.id, title });
+  const now = async (i) => one(`select i.title, i.status_id, i.version from pm_items i where i.id = $1`, [i.id]);
+  const one1 = await item('Pack review');
+  const [gate, plain] = await all(`select distinct on (t.to_status) t.to_status, t.id, s.name from pm_transitions t join pm_statuses s on s.id = t.to_status
+    where t.workflow_id = $1 and t.to_status <> $2 and (t.from_status = $2 or t.from_status is null)`, [type.workflow_id, one1.status_id]);
+  assert.ok(gate && plain, 'two places to go');
+  await db.query(`update pm_transitions set require_approval = (to_status = $2), no_self_approval = false where workflow_id = $1`, [type.workflow_id, gate.to_status]);
+
+  // This Admin may approve, so on the website the move would go straight through. Not for their AI, and nothing is left waiting either.
+  const before = await now(one1);
+  await refused('failed', /needs an approval.*A person makes that move/, admin, 'update_item', { id: one1.key, changes: { title: 'Other', state: gate.name } });
+  assert.deepEqual(await now(one1), before);
+  assert.equal((await one(`select count(*)::int c from pm_approvals where item_id = $1`, [one1.id])).c, 0);
+  const to = (await good(admin, 'get_item', { id: one1.key })).can_move_to;
+  assert.ok(!to.includes(gate.name) && to.includes(plain.name), 'it isn\'t offered');
+
+  // Somebody asked for approval: moving it another way would drop that.
+  await db.query(`insert into pm_approvals (item_id, project_id, transition_id, requested_by, payload) values ($1, $2, $3, $4, '{}')`, [one1.id, space.id, gate.id, mem]);
+  await refused('failed', /waiting for an approval/, admin, 'update_item', { id: one1.key, changes: { state: plain.name } });
+  assert.equal((await one(`select status from pm_approvals where item_id = $1`, [one1.id])).status, 'pending');
+  await good(admin, 'update_item', { id: one1.key, changes: { title: 'Pack review 2' } });
+
+  // A Space's rule moves without asking, whatever set it off: a comment, a change, a new item.
+  const two = await item('Quiet one');
+  const calls = { comment: ['comment', { kind: 'item', id: two.key, text: 'go' }], updated: ['update_item', { id: two.key, changes: { title: 'Loud one' } }], created: ['create_item', { title: 'New one', space: 'gat' }] };
+  for (const [trigger, [tool, args]] of Object.entries(calls)) {
+    const rule = await by(admin, 'pm_save_automation', space.id, null, { name: trigger, trigger, actions: [{ type: 'set_status', status: gate.to_status }] });
+    const was = [await now(two), await one(`select (select count(*)::int from pm_comments where project_id = $1) c, (select count(*)::int from pm_items where project_id = $1) i`, [space.id])];
+    await refused('failed', /moves work past an approval/, admin, tool, args);
+    assert.deepEqual([await now(two), await one(`select (select count(*)::int from pm_comments where project_id = $1) c, (select count(*)::int from pm_items where project_id = $1) i`, [space.id])], was, trigger);
+    await db.query('delete from pm_automations where id = $1', [rule.id]);
+    await good(admin, tool, args);   // the same without the rule
+  }
+  // A rule whose move needs no approval is fine, and so is a move that needs none.
+  await by(admin, 'pm_save_automation', space.id, null, { name: 'ok', trigger: 'comment', actions: [{ type: 'set_status', status: plain.to_status }] });
+  await good(admin, 'comment', { kind: 'item', id: two.key, text: 'move on' });
+  assert.equal((await now(two)).status_id, plain.to_status);
 });
 
 await test('what an AI sends is checked: missing, unknown, wrong kind, too long, bad dates and ids', async () => {
@@ -449,6 +496,18 @@ await test('rights are the ones at the moment of approving, not of asking', asyn
   await by(admin, 'set_user_roles', other, ['ce']);
   await assert.rejects(by(admin, 'ai_request_decide', r2.id, true), /changed after your AI asked/);
   await by(admin, 'set_user_roles', other, ['member']);
+  // …or the role itself allows more than when it was asked for (and it's fine again when that is taken back)
+  const r3 = await ask(admin, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['subsystem_lead'] });
+  assert.equal((await one(`select count(*)::int c from role_permissions where role = 'subsystem_lead' and permission = 'site.admin'`)).c, 0);
+  for (const role of ['subsystem_lead', 'member']) {   // everyone has what Member has
+    await db.query(`insert into role_permissions (role, permission) values ($1, 'site.admin')`, [role]);
+    await assert.rejects(by(admin, 'ai_request_decide', r3.id, true), /roles allow has changed/, role);
+    assert.deepEqual(await roles(other), ['member']);
+    await db.query(`delete from role_permissions where role = $1 and permission = 'site.admin'`, [role]);
+  }
+  await by(admin, 'ai_request_decide', r3.id, true);
+  assert.deepEqual(await roles(other), ['subsystem_lead']);
+  await by(admin, 'set_user_roles', other, ['member']);
   // the ceiling came down since
   await team({ ceiling: 'act' });
   await assert.rejects(by(admin, 'ai_request_decide', r2.id, true), /isn't allowed to ask/);
@@ -528,6 +587,9 @@ await test('long answers are cut to 50 rows and about 60 KB, and say so', async 
 
 await test('on Supabase, nothing can be turned on until the check before each request is really set; files refuse an AI', async () => {
   const sql = readFileSync(new URL('../supabase/migrations/130_ai_access.sql', import.meta.url), 'utf8');
+  // Set for the whole session here: the check before each request ran (the real one sets it for one request, below).
+  const ran = (v) => db.query(`select set_config('ai.gate_ran', $1, false)`, [v]);
+  await ran('1');
   const block = (tag) => sql.match(new RegExp(`do \\$${tag}\\$[\\s\\S]*?\\$${tag}\\$;`))[0];
   await db.exec('create role authenticator nologin');
   await assert.rejects(team(), /isn't set/);
@@ -540,6 +602,24 @@ await test('on Supabase, nothing can be turned on until the check before each re
   assert.equal(await call('ai_gate_ready'), true);
   await team();
   await good(mem, 'whoami');
+  // Set, but it doesn't run (a setting for this database only wins over it): off, for the switch and for every tool.
+  await ran('');
+  await db.exec(`do $d$ begin execute format('alter role authenticator in database %I set pgrst.db_pre_request = ''public.other''', current_database()); end $d$`);
+  assert.equal(await call('ai_gate_ready'), false);
+  await assert.rejects(team(), /isn't set/);
+  await refused('off', null, mem, 'whoami');
+  await assert.rejects(tools(mem), /turned off/);
+  assert.equal((await by(admin, 'ai_home')).ready, false);
+  await db.exec(`do $d$ begin execute format('alter role authenticator in database %I reset pgrst.db_pre_request', current_database()); end $d$`);
+  // One request at a time, the way the API makes them: the check counts for its own request, also a read-only one, and not for the next.
+  for (const start of ['begin', 'begin read only']) {
+    await db.exec(start);
+    await call('ai_check_request');
+    assert.equal(await call('ai_gate_ready'), true, start);
+    await db.exec('commit');
+    assert.equal(await call('ai_gate_ready'), false, 'the next request');
+  }
+  await ran('1');
   await db.exec(`create schema storage; create table storage.objects (id int); alter table storage.objects enable row level security; insert into storage.objects values (1);
     create policy "anyone" on storage.objects for all to authenticated using (true) with check (true); grant usage on schema storage to authenticated; grant all on storage.objects to authenticated;`);
   await db.exec(block('others'));

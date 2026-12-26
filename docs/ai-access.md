@@ -23,8 +23,11 @@ Lowering the level or disconnecting works from the AI's next call.
   function, table and file. The website's own sign-in has no mark and works as before.
 - `ai_who_may` says who may use this at all: for now, Admins. Every function here asks it, so an Admin who loses the role loses
   their AI at the next call. (Made Admin again, the same connection works again.)
+- An AI never makes a Workbench move that needs an approval, even if you could approve it yourself, and nothing it does may set off a Space's rule
+  that makes one or drops an approval somebody is waiting for. Those are for a person, on the website.
 - `ai_run` checks every call again: may you use this, are you still on the team, is it switched on, is this app still connected, does the
   level cover it, is the app left out, too many calls? Then it runs with your own rights.
+- What a role allows is written down when an AI asks to give it to somebody. If that changed before you approve, nothing is done.
 - An AI can't approve its own request: approving needs the website's sign-in, and the summary you read there is written by
   the database from the real records.
 - The server (`supabase/functions/ai`) has no key of its own. It passes your sign-in along and logs no contents.
@@ -54,11 +57,12 @@ The person who owns the Supabase project does these, in this order. Nothing here
 4. **Authentication → OAuth Server:**
    1. Turn on **Enable the Supabase OAuth Server**.
    2. **Authorization Path**: `/connect-ai/` (with both slashes).
-   3. Turn on **Allow Dynamic OAuth Apps** and confirm. Claude introduces itself this way. It means any app may *ask*; none
-      gets in unless an Admin presses Allow.
+   3. Turn on **Allow Dynamic OAuth Apps** and confirm. Claude introduces itself this way. It means any app may *ask* any
+      member to sign in. The Allow button isn't what keeps non-Admins out: someone could get a sign-in for an app without our page. The check before
+      each request (it refuses everything but the two AI functions) and `ai_run` (it refuses anyone who isn't an Admin) do that.
    4. **Save**.
 5. **one.solar → Admin → AI access:** keep "Read only", and turn on **Let Admins connect their own AI**. If the switch is greyed out, the
-   database's check isn't in place: stop, and look at the migration's warnings.
+   database's check isn't in place or doesn't run: stop, look at the migration's warnings, and do step 1 of [Checking the gate](#checking-the-gate).
 6. **Connect one AI** (next section), then do [Checking the gate](#checking-the-gate) before using it for real.
 
 ## Connecting Claude
@@ -78,9 +82,21 @@ Then ask it "Who am I on one.solar?".
 With a real AI sign-in, everything except the two AI functions must be refused. This needs someone who can run commands. Never paste the
 token into a chat, an issue or this repo.
 
-1. Connect [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector) (`npx @modelcontextprotocol/inspector`) to the address
+1. In Supabase → **SQL Editor** (these only look):
+   ```sql
+   -- Exactly one row: every database, authenticator, pgrst.db_pre_request=public.ai_check_request.
+   -- A second row, or one for a single database, wins over ours.
+   select coalesce(d.datname, 'every database') as database, coalesce(r.rolname, 'every role') as role, c as setting
+   from pg_db_role_setting s left join pg_database d on d.oid = s.setdatabase left join pg_roles r on r.oid = s.setrole, unnest(s.setconfig) c
+   where c like 'pgrst.db_pre_request=%';
+
+   -- No rows. Live updates (Realtime) don't go through our check, so no table may be in this list.
+   select * from pg_publication_tables where pubname = 'supabase_realtime';
+   ```
+2. Connect [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector) (`npx @modelcontextprotocol/inspector`) to the address
    as in the section above, and copy the access token from its sign-in steps. It lasts an hour.
-2. In Git Bash:
+3. In Git Bash. First look in Supabase → **Storage** that the bucket `attachments` has files in it: an empty bucket answers `[]` to everyone and proves
+   nothing. If it is empty, put another bucket that has files in its place.
    ```bash
    read -rs T    # paste the token, press Enter
    U=https://xvacijpdfqccsigcoctg.supabase.co
@@ -90,10 +106,10 @@ token into a chat, an issue or this repo.
    try $U/rest/v1/profiles                         # 403
    try $U/rest/v1/rpc/ai_home -d '{}'              # 403
    try $U/graphql/v1 -d '{"query":"{__typename}"}'  # 403
-   curl -s -H "apikey: $K" -H "Authorization: Bearer $T" -H "Content-Type: application/json" $U/storage/v1/object/list/vault-models -d '{"prefix":""}'   # [] or an error
+   curl -s -H "apikey: $K" -H "Authorization: Bearer $T" -H "Content-Type: application/json" $U/storage/v1/object/list/attachments -d '{"prefix":""}'   # [] or an error
    try -X PUT $U/auth/v1/user -d '{"data":{"x":1}}' # 401 or 403
    ```
-3. Press **Disconnect** in one.solar and ask the AI something: it must be refused at once.
+4. Press **Disconnect** in one.solar and ask the AI something: it must be refused at once.
 
 If anything else answers with data or a change, switch it off (next section) and say so before going on.
 
@@ -102,6 +118,20 @@ From quickest to most thorough; each works by itself:
 1. **one.solar → Admin → AI access:** turn the switch off. Every AI is refused from its next call.
 2. **Supabase → Authentication → OAuth Server:** turn it off. No app can sign in or renew. A sign-in already handed out lasts up to an hour, so do step 1 too.
 3. **Remove the server:** take `[functions.ai]` out of `supabase/config.toml` (and the folder, which a test compares with it), merge, and delete `ai` under **Edge Functions**.
+
+### Emergency: the whole site stopped working after this was merged
+The check runs before **every** request, the website's too. If it is what fails, take it out, in this order:
+1. **Supabase → Authentication → OAuth Server:** turn it off, so no new AI sign-ins are handed out.
+2. **SQL Editor:**
+   ```sql
+   alter role authenticator reset pgrst.db_pre_request;
+   notify pgrst, 'reload config';
+   ```
+
+- **Never drop the function `ai_check_request` while that setting is there.** Every request to the site would fail.
+- **AI sign-ins already handed out have no gate for up to an hour after this.** Until they run out, they can do through the database whatever their person can.
+  The two AI functions refuse, but the rest no longer does. If the site can wait an hour, do step 1, wait, and then do step 2.
+- To put the check back: `alter role authenticator set pgrst.db_pre_request = 'public.ai_check_request';`, the same `notify`, and [Checking the gate](#checking-the-gate) again.
 
 One person's AI: **My account → Your AI → Disconnect**.
 
@@ -139,7 +169,8 @@ None of this has run against a real Supabase project. Step 6 is there to find ou
 - A sign-in isn't tied to the AI server's address, which the MCP rules ask for. A connected app could call the database directly
   with it, and meets the same gate there.
 
-`send-notifications` refuses an AI's sign-in, and `supabase/restore/post_restore.sql` puts the gate back after a restore.
+`send-notifications` refuses an AI's sign-in, and `supabase/restore/post_restore.sql` puts the gate back after a restore
+(it warns, and leaves things alone, if another check is set).
 
 Sources: [OAuth server](https://supabase.com/docs/guides/auth/oauth-server/getting-started) ·
 [its steps](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows) ·

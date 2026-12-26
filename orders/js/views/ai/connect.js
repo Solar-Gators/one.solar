@@ -9,7 +9,7 @@
  */
 import { auth } from '../../auth.js';
 import { esc, errorBox } from '../../ui.js';
-import { ai, appSignIn, mayUseAi, ADMINS_ONLY_TEXT, level, levelChoices, aiName } from './core.js';
+import { ai, appSignIn, framed, mayUseAi, ADMINS_ONLY_TEXT, level, levelChoices, aiName } from './core.js';
 
 const card = (title, html) => `<section class="card ai-consent"><h1 tabindex="-1">${title}</h1>${html}</section>`;
 const back = '<a class="btn" href="#/account/ai">Go to Your AI</a>';
@@ -45,8 +45,7 @@ export async function renderAiConnect(el, { params }) {
   };
   const stale = () => say('This link has run out', `<p>It works once, for a few minutes, and only for the account that opened it first. Nothing was connected. Start again from your AI.</p>${actions(back)}`);
 
-  // Inside another site's page, someone could be tricked into pressing Allow.
-  if (window.top !== window.self) return say('Open this page by itself', '<p>For your safety, connecting an AI doesn\'t work inside another page. Open one.solar in its own tab.</p>');
+  if (framed()) return say('Open this page by itself', '<p>For your safety, connecting an AI doesn\'t work inside another page. Open one.solar in its own tab.</p>');
   if (!mayUseAi()) return say('Not open yet', `<p>${ADMINS_ONLY_TEXT} Nothing was connected.</p>`);
   if (!/^[\w-]{8,200}$/.test(id)) return say('This link doesn\'t work', `<p>It doesn't say which AI wants to connect. Start again from Claude or ChatGPT, with the address on Your AI.</p>${actions(back)}`);
 

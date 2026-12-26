@@ -64,6 +64,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_gated_move": {
+  "args": "p_item uuid, p_from uuid, p_to uuid",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_home": {
   "args": "",
   "returns": "jsonb",
@@ -82,6 +87,11 @@
  "ai_need": {
   "args": "p_tool text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_no_approval_passed": {
+  "args": "",
+  "returns": "void",
   "anon": false
  },
  "ai_order": {

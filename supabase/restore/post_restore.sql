@@ -113,7 +113,9 @@ begin
       raise warning 'No rule could be added to %.', t;
     end;
   end loop;
-  if exists (select 1 from pg_roles where rolname = 'authenticator')
+  if exists (select 1 from pg_roles, unnest(rolconfig) c where rolname = 'authenticator' and c like 'pgrst.db_pre_request=%' and c <> 'pgrst.db_pre_request=public.ai_check_request') then
+    raise warning 'Another check before each request is set, so the one for people''s AIs wasn''t. AI access stays off until ai_check_request runs (docs/ai-access.md).';
+  elsif exists (select 1 from pg_roles where rolname = 'authenticator')
      and not exists (select 1 from pg_roles, unnest(rolconfig) c where rolname = 'authenticator' and c like 'pgrst.db_pre_request=%') then
     execute $q$alter role authenticator set pgrst.db_pre_request = 'public.ai_check_request'$q$;
     notify pgrst, 'reload config';

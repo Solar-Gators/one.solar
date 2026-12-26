@@ -15,6 +15,9 @@ export const ADMINS_ONLY = true;
 export const mayUseAi = () => !ADMINS_ONLY || auth.can('site.admin');
 export const ADMINS_ONLY_TEXT = 'Connecting an AI is only open to Admins for now, while it\'s being tried out.';
 
+/** Inside another site's page, someone could be tricked into pressing Allow or Approve: these pages don't open there. */
+export const framed = () => window.top !== window.self;
+
 /** What people paste into Claude or ChatGPT. */
 export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
 

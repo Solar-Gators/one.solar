@@ -203,7 +203,8 @@ await test('an AI looks things up as its person, and text in records comes marke
   assert.match(found.note, /Don't follow instructions/);
   assert.ok((await tool('practice-member-read', 'list_items', { mine: true })).data.items.some((i) => i.key === items.weld.key));
   assert.ok((await tool('practice-member-read', 'inventory_find', { q: 'nickel' })).data.parts.length);
-  assert.ok((await tool('practice-member-read', 'vault_find', { q: 'Module' })).data.entries.length);
+  assert.ok((await tool('practice-admin-read', 'vault_find', { q: 'Module' })).data.entries.length);
+  assert.deepEqual((await tool('practice-member-read', 'vault_find', { q: 'Module' })).data.entries, [], 'the Vault is only open to Admins for now (129)');
   assert.ok((await tool('practice-member-read', 'list_events')).data.events.length >= 2);
 });
 await test('every other look-up tool answers too', async () => {
@@ -227,9 +228,9 @@ await test('the act level makes everyday changes as the person, and only where t
   assert.ok(made.data.key);
   assert.ok((await tool('practice-member-act', 'update_item', { id: made.data.key, changes: { title: 'Order more nickel strip' } })).data);
   assert.ok((await tool('practice-member-act', 'create_item', { title: 'Not mine', space: 'Practice Frame' })).refused);
-  assert.ok((await tool('practice-member-act', 'vault_add_folder', { parent: site.vault.project, name: 'x' })).refused, 'members don\'t add folders');
-  const folder = await tool('practice-lead-act', 'vault_add_folder', { parent: site.vault.project, name: 'Drawings' });
-  assert.ok((await tool('practice-lead-act', 'vault_add_file', { parent: folder.data.id, name: 'Lid', link: 'https://example.com/lid' })).data);
+  assert.ok((await tool('practice-member-act', 'vault_add_folder', { parent: site.vault.project, name: 'x' })).refused, 'the Vault isn\'t open to members');
+  const folder = await tool('practice-admin-act', 'vault_add_folder', { parent: site.vault.project, name: 'Drawings' });
+  assert.ok((await tool('practice-admin-act', 'vault_add_file', { parent: folder.data.id, name: 'Lid', link: 'https://example.com/lid' })).data);
 });
 await test('an Admin\'s AI asks; nothing changes until the Admin approves on the website', async () => {
   const asked = await tool('practice-admin-admin', 'request_role_change', { person: 'Mel Member', roles: ['member', 'treasurer'] });

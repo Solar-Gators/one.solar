@@ -159,9 +159,9 @@ export async function seed(db) {
     const part = await id(`insert into inventory_items (sku, name, unit) values ($1, $2, 'ea') returning id`, [sku, name]);
     await db.query(`insert into inventory_stock (item_id, location_id, status, qty) values ($1, $2, 'available', $3)`, [part, shelf, qty]);
   }
-  const vault = await by(people.lead, 'vault_add_project', { p_sub: battery, p_program: null, p_name: 'Practice pack', p_folders: ['CAD', 'Test results'], p_phases: [], p_copy: null });
+  const vault = await by(people.admin, 'vault_add_project', { p_sub: battery, p_program: null, p_name: 'Practice pack', p_folders: ['CAD', 'Test results'], p_phases: [], p_copy: null });
   const { id: cad } = await one(`select id from vault_nodes where parent_id = $1 and name = 'CAD'`, [vault]);
-  await by(people.lead, 'vault_add_file', { p_parent: cad, p_name: 'Module.SLDPRT', p_file: { path: 'C:\\Practice\\Module.SLDPRT', rev: 'A', state: 'Working' } });
+  await by(people.admin, 'vault_add_file', { p_parent: cad, p_name: 'Module.SLDPRT', p_file: { path: 'C:\\Practice\\Module.SLDPRT', rev: 'A', state: 'Working' } });
 
   // Turned on by the Admin up to the highest level; everyone connects one AI per level, then one person leaves.
   await by(people.admin, 'ai_save_team', { p: { on: true, ceiling: 'admin', apps_off: [] } });

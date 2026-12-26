@@ -370,5 +370,9 @@ test('the sign-in: turned off in Supabase, run out half-way, another account, an
   await page.route('**/framing-test', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe name="framed" width="900" height="600" src="${framed}"></iframe>` }));
   await page.goto('/framing-test');
   await expect(page.frameLocator('iframe[name="framed"]').locator('.ai-consent')).toContainText("doesn't work inside another page");
+  // Nor Your AI, where Approve is.
+  await page.route('**/framing-test-2', (route) => route.fulfill({ contentType: 'text/html', body: '<iframe name="framed" width="900" height="600" src="/account/#/account/ai"></iframe>' }));
+  await page.goto('/framing-test-2');
+  await expect(page.frameLocator('iframe[name="framed"]').locator('.account-page')).toContainText("doesn't work inside another page");
   expect(problems).toEqual([]);
 });

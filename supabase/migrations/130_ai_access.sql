@@ -66,6 +66,7 @@ create or replace function public.ai_check_request()
 returns void language plpgsql stable set search_path = public, pg_temp
 as $$
 begin
+  perform set_config('ai.gate_ran', '1', true);   -- for this request only: ai_gate_ready asks for it
   if ai_client() is null then return; end if;
   if coalesce(current_setting('request.path', true), '') in ('/rpc/ai_tools', '/rpc/ai_run') then return; end if;
   raise exception using errcode = 'PT403', message = 'An AI can only use its own tools here.';
@@ -88,12 +89,16 @@ exception when insufficient_privilege then
 end
 $gate$;
 
-/** Is that check in place? Without it an AI's sign-in could go around the tools, so nothing can be turned on. */
+/**
+ * Is that check in place, and did it run before this very request? Without it an AI's sign-in could go around the tools, so
+ * nothing can be turned on and no tool works. The setting alone isn't proof: one made for this database only would win over it.
+ */
 create or replace function public.ai_gate_ready()
 returns boolean language sql stable security definer set search_path = public, pg_temp
 as $$
   select not exists (select 1 from pg_roles where rolname = 'authenticator')
-      or exists (select 1 from pg_roles where rolname = 'authenticator' and 'pgrst.db_pre_request=public.ai_check_request' = any(rolconfig));
+      or (coalesce(current_setting('ai.gate_ran', true), '') = '1'
+        and exists (select 1 from pg_roles where rolname = 'authenticator' and 'pgrst.db_pre_request=public.ai_check_request' = any(rolconfig)));
 $$;
 
 -- Files and live updates don't go through that check, so they refuse an AI's sign-in themselves.
@@ -426,7 +431,7 @@ begin
     return (select jsonb_build_object('id', i.id, 'key', i.key, 'title', i.title, 'description', left(i.description, 8000), 'state', s.name, 'space', p.name, 'type', t.name,
         'priority', i.priority, 'assignee', o.full_name, 'start', i.start_date, 'due', i.due_date, 'blocked', i.blocked, 'blocked_reason', i.blocked_reason,
         'labels', i.labels, 'archived', i.archived_at is not null, 'updated', i.updated_at,
-        'can_move_to', (select coalesce(jsonb_agg(distinct z.name), '[]') from pm_transitions x join pm_statuses z on z.id = x.to_status where x.workflow_id = t.workflow_id and (x.from_status = i.status_id or x.from_status is null) and x.to_status <> i.status_id),
+        'can_move_to', (select coalesce(jsonb_agg(distinct z.name), '[]') from pm_transitions x join pm_statuses z on z.id = x.to_status where x.workflow_id = t.workflow_id and (x.from_status = i.status_id or x.from_status is null) and x.to_status <> i.status_id and not ai_gated_move(i.id, i.status_id, x.to_status)),
         'checklist', (select coalesce(jsonb_agg(jsonb_build_object('text', c.text, 'done', c.done) order by c.sort), '[]') from (select * from pm_checklist c where c.item_id = i.id order by c.sort limit 50) c),
         'comments', (select coalesce(jsonb_agg(jsonb_build_object('by', w.full_name, 'at', c.created_at, 'text', left(c.body, 2000)) order by c.created_at), '[]')
           from (select * from pm_comments c where c.item_id = i.id and c.deleted_at is null order by c.created_at desc limit 20) c left join profiles w on w.id = c.author_id))
@@ -506,6 +511,30 @@ $$;
 
 -- ---- Level act: the functions the pages use, called as the person --------------------------------------------------
 
+/** Does this item's workflow want someone's approval for this move? */
+create or replace function public.ai_gated_move(p_item uuid, p_from uuid, p_to uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp
+as $$
+  select exists (select 1 from pm_items i join pm_types y on y.id = i.type_id join pm_transitions t on t.workflow_id = y.workflow_id
+    where i.id = p_item and t.require_approval and t.to_status = p_to and (t.from_status = p_from or t.from_status is null));
+$$;
+
+/**
+ * After an AI's change in the Workbench: a Space's own rules may have moved items because of it, and a rule's move doesn't stop for
+ * an approval. If one passed a move that needs approval, or dropped an approval somebody is waiting for, the whole call is undone.
+ */
+create or replace function public.ai_no_approval_passed()
+returns void language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+begin
+  if exists (select 1 from pm_events e where e.created_at = now() and e.actor_id = auth.uid() and e.kind = 'status'
+        and ai_gated_move(e.item_id, (e.data ->> 'from')::uuid, (e.data ->> 'to')::uuid))
+    or exists (select 1 from pm_approvals where status = 'cancelled' and decided_at = now()) then
+    raise exception 'This would set off a rule that moves work past an approval, so nothing was changed. A person does that on the one.solar website.';
+  end if;
+end;
+$$;
+
 create or replace function public.ai_act(p_tool text, a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
@@ -528,6 +557,7 @@ begin
     if v_kind = 'item' then
       v_id := ai_item(a ->> 'id');
       perform pm_comment(v_id, a ->> 'text', '{}');
+      perform ai_no_approval_passed();
     elsif v_kind = 'order' then
       v_id := ai_order(a ->> 'id');
       perform os_add_comment('request', v_id, a ->> 'text');
@@ -544,6 +574,7 @@ begin
     select id into v_type from pm_types where project_id = v_id and archived_at is null order by (level = 1) desc, level, sort limit 1;
     v := pm_create_item(null, jsonb_strip_nulls(jsonb_build_object('project_id', v_id, 'type_id', v_type, 'title', btrim(a ->> 'title'), 'description', a ->> 'description',
       'due_date', nullif(btrim(a ->> 'due'), ''), 'owner_id', case when btrim(coalesce(a ->> 'assignee', '')) <> '' then ai_person(a ->> 'assignee') end)));
+    perform ai_no_approval_passed();
     return jsonb_build_object('done', 'Created ' || (v ->> 'key') || '.', 'key', v ->> 'key');
 
   elsif p_tool = 'update_item' then
@@ -562,9 +593,15 @@ begin
       where t.workflow_id = (select workflow_id from pm_types where id = i.type_id) and lower(s.name) = v_text and (t.from_status = i.status_id or t.from_status is null)
       order by t.from_status nulls last, t.sort limit 1;
       if v_move is null then raise exception 'It can''t move to "%". get_item lists where it can go.', left(c ->> 'state', 60); end if;
-      v := pm_transition(v_id, v_move, '{}');
-      if v -> 'pending' = 'true'::jsonb then return jsonb_build_object('done', i.key || ' is saved. The move to "' || (c ->> 'state') || '" waits for an approval in the Workbench.'); end if;
+      if ai_gated_move(v_id, i.status_id, (select to_status from pm_transitions where id = v_move)) then
+        raise exception 'The move to "%" needs an approval, so nothing was changed. A person makes that move on the one.solar website.', left(c ->> 'state', 60);
+      end if;
+      if exists (select 1 from pm_approvals where item_id = v_id and status = 'pending') then
+        raise exception '% is waiting for an approval, and moving it would drop that, so nothing was changed. A person does that on the one.solar website.', i.key;
+      end if;
+      perform pm_transition(v_id, v_move, '{}');
     end if;
+    perform ai_no_approval_passed();
     return jsonb_build_object('done', 'Updated ' || i.key || '.', 'key', i.key);
 
   elsif p_tool = 'vault_add_folder' then
@@ -587,6 +624,11 @@ create or replace function public.ai_role_names(p_roles text[])
 returns text language sql stable security definer set search_path = public, pg_temp
 as $$ select coalesce((select string_agg(ai_plain(label), ', ' order by sort, key) from roles where key = any(p_roles)), 'Member') $$;
 
+/** Everything these roles allow (every role also has what Member has), to tell whether a role still means what it did. */
+create or replace function public.ai_roles_allow(p_roles text[])
+returns jsonb language sql stable security definer set search_path = public, pg_temp
+as $$ select coalesce(jsonb_agg(p order by p), '[]') from (select distinct permission as p from role_permissions where role = any(p_roles) or role = 'member') x $$;
+
 /** The change itself, with the rights the signed-in person has at this moment. Refuses if the record isn't as it was when asked. */
 create or replace function public.ai_do(p_action text, a jsonb, p_basis jsonb)
 returns void language plpgsql security definer set search_path = public, pg_temp
@@ -595,7 +637,10 @@ declare s app_settings; v_moved constant text := 'This changed after your AI ask
 begin
   if p_action = 'role_change' then
     perform 1 from profiles where id = (a ->> 'user')::uuid for update;
-    if to_jsonb(roles_of((a ->> 'user')::uuid)) is distinct from p_basis then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    if to_jsonb(roles_of((a ->> 'user')::uuid)) is distinct from p_basis -> 'roles' then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    if ai_roles_allow(array(select jsonb_array_elements_text(a -> 'roles'))) is distinct from p_basis -> 'allow' then
+      raise exception 'What these roles allow has changed since your AI asked, so nothing was done. Refuse this one and ask again.' using errcode = 'OS409';
+    end if;
     perform set_user_roles((a ->> 'user')::uuid, array(select jsonb_array_elements_text(a -> 'roles')));
   elsif p_action = 'setting_change' then
     select * into s from app_settings where key = a ->> 'group' for update;
@@ -640,8 +685,8 @@ begin
     end loop;
     if v_roles = '{}' then v_roles := '{member}'; end if;
     select array_agg(distinct x order by x) into v_roles from unnest(v_roles) x;
-    v_basis := to_jsonb(roles_of(v_who));
-    if v_basis = to_jsonb(v_roles) then raise exception 'They already have exactly those roles.'; end if;
+    v_basis := jsonb_build_object('roles', to_jsonb(roles_of(v_who)), 'allow', ai_roles_allow(v_roles));
+    if v_basis -> 'roles' = to_jsonb(v_roles) then raise exception 'They already have exactly those roles.'; end if;
     v_args := jsonb_build_object('user', v_who, 'roles', v_roles);
     v_summary := format(E'Change the roles of %s (%s)\nFrom: %s\nTo: %s', ai_plain(p.full_name), ai_plain(p.email), ai_role_names(roles_of(v_who)), ai_role_names(v_roles));
 
@@ -884,13 +929,13 @@ drop trigger if exists ai_person_left on public.profile_roles;
 create trigger ai_person_left after insert on public.profile_roles for each row when (new.role in ('alumni', 'guest')) execute function public.ai_person_left();
 
 revoke execute on function public.ai_rank(text), public.ai_catalog(), public.ai_schema(jsonb), public.ai_args_problem(jsonb, jsonb), public.ai_gate_ready(), public.ai_team(), public.ai_who_may(uuid), public.ai_live(uuid, text),
-  public.ai_plain(text), public.ai_role_names(text[]), public.ai_do(text, jsonb, jsonb), public.ai_website(), public.ai_website_open(), public.ai_person_left() from public, anon, authenticated;
+  public.ai_plain(text), public.ai_role_names(text[]), public.ai_roles_allow(text[]), public.ai_do(text, jsonb, jsonb), public.ai_website(), public.ai_website_open(), public.ai_person_left() from public, anon, authenticated;
 revoke execute on function public.ai_need(text), public.ai_begin(text, jsonb), public.ai_end(bigint, boolean, jsonb), public.ai_person(text), public.ai_item(text), public.ai_order(text), public.ai_space(text),
-  public.ai_rows(text, jsonb), public.ai_read(text, jsonb), public.ai_act(text, jsonb), public.ai_ask(text, jsonb), public.ai_tools(), public.ai_run(text, jsonb), public.ai_home(), public.ai_connect(text, text, text),
+  public.ai_rows(text, jsonb), public.ai_read(text, jsonb), public.ai_gated_move(uuid, uuid, uuid), public.ai_no_approval_passed(), public.ai_act(text, jsonb), public.ai_ask(text, jsonb), public.ai_tools(), public.ai_run(text, jsonb), public.ai_home(), public.ai_connect(text, text, text),
   public.ai_set_level(text, text), public.ai_disconnect(text), public.ai_save_team(jsonb), public.ai_request_decide(uuid, boolean), public.ai_log_recent() from public, anon;
 -- ai_run, ai_read and ai_act run as the person, so the steps they use have to be open to people too. Each checks for itself.
 grant execute on function public.ai_need(text), public.ai_begin(text, jsonb), public.ai_end(bigint, boolean, jsonb), public.ai_person(text), public.ai_item(text), public.ai_order(text), public.ai_space(text),
-  public.ai_rows(text, jsonb), public.ai_read(text, jsonb), public.ai_act(text, jsonb), public.ai_ask(text, jsonb), public.ai_tools(), public.ai_run(text, jsonb), public.ai_home(), public.ai_connect(text, text, text),
+  public.ai_rows(text, jsonb), public.ai_read(text, jsonb), public.ai_gated_move(uuid, uuid, uuid), public.ai_no_approval_passed(), public.ai_act(text, jsonb), public.ai_ask(text, jsonb), public.ai_tools(), public.ai_run(text, jsonb), public.ai_home(), public.ai_connect(text, text, text),
   public.ai_set_level(text, text), public.ai_disconnect(text), public.ai_save_team(jsonb), public.ai_request_decide(uuid, boolean), public.ai_log_recent() to authenticated;
 -- The check before each request runs for everyone, signed out too.
 revoke execute on function public.ai_client(), public.ai_check_request() from public;

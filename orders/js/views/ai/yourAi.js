@@ -7,7 +7,7 @@ import { esc, errorBox, fmtDateTime, bindCopyButtons, howItWorks } from '../../u
 import { ask } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { settingName } from '../adminSetup.js';
-import { ai, appSignIn, mayUseAi, ADMINS_ONLY_TEXT, AI_ADDRESS, LEVELS, level, within, aiName } from './core.js';
+import { ai, appSignIn, framed, mayUseAi, ADMINS_ONLY_TEXT, AI_ADDRESS, LEVELS, level, within, aiName } from './core.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Roles and settings reach other people, so approving one is asked twice. */
@@ -29,6 +29,10 @@ const summaryHtml = (s) => `${s.change ? `<dl class="ai-change"><div><dt>Now</dt
 
 export async function renderYourAi(el) {
   const head = `<div class="page-header"><div><h1>Your AI</h1><p class="subtitle"><a href="#/account">Back to My account</a></p></div></div>`;
+  if (framed()) {
+    el.innerHTML = `${head}<div class="account-page"><section class="card"><p>For your safety, this page doesn't work inside another page. Open one.solar in its own tab.</p></section></div>`;
+    return;
+  }
   const closed = () => { el.innerHTML = `${head}<div class="account-page"><section class="card"><p>${ADMINS_ONLY_TEXT}</p></section></div>`; };
   if (!mayUseAi()) return closed();
   let home;
