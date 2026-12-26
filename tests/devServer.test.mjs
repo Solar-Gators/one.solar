@@ -49,11 +49,11 @@ await withServer(['--fake'], async (get) => {
     assert.deepEqual(bad, []);
   });
 
-  await test('practice: every page has the mark, and the browser may only talk to this server (and GitHub)', async () => {
+  await test('practice: every page has the mark, and the browser may only talk to this server (and GitHub, and the weather)', async () => {
     const pages = siteFiles().filter((f) => f.endsWith('index.html'));
     for (const f of pages) {
       const res = await get(f);
-      assert.equal(res.headers.get('content-security-policy'), "connect-src 'self' https://api.github.com", f);
+      assert.equal(res.headers.get('content-security-policy'), "connect-src 'self' https://api.github.com https://api.weather.gov", f);
       assert.match(await res.text(), /class="practice-mark"/, f);
     }
   });
