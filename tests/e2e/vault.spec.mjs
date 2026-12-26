@@ -24,7 +24,6 @@ const menu = async (page, row, item) => {
 test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   test.setTimeout(150000);
   const problems = await watch(page);
-  await page.goto('/orders/');
   await signUp(page, MEM);
   await signOut(page);
   await signUp(page, LEAD);

@@ -77,6 +77,15 @@ test('a click picks the whole subsystem, or its projects where the leads split i
   assert.equal(split.of(bms).name, 'Battery');
   assert.equal(split.list[0].parts.length, 4);   // the subsystem itself is still all of it
 });
+test('a box for others\' parts is picked by itself, wiring by no one, and Other comes last', () => {
+  const root = { name: 'Car', userData: {}, parent: null }, at = (name, area, housing) => ({ name, userData: { area, housing }, parent: root });
+  const lid = at('Lid', ['Powertrain', 'Battery', 'Front box'], true), cells = at('Cells', ['Powertrain', 'Battery', 'Modules']), loom = at('Loom', []);
+  const { list, of } = findAreas([lid, cells, loom, at('Fuse', ['Electrical', 'Other electrical']), at('Radio', ['Electrical', 'Telemetry'])], root);
+  assert.deepEqual(list.map((a) => a.name), ['Telemetry', 'Other electrical', 'Battery', 'Front box']);
+  assert.equal(of(loom), null);
+  assert.equal(of(lid).of, 'Powertrain / Battery');
+  assert.deepEqual(of(cells).parts, [cells]);
+});
 test('the sun over Gainesville is where it should be', () => {
   const up = (s) => sunAt(new Date(s)).up, near = (a, b, d) => assert.ok(Math.abs(a - b) < d, `${a} is not near ${b}`);
   near(up('2026-06-21T17:31:00Z'), 83.8, 0.5);   // midday in midsummer

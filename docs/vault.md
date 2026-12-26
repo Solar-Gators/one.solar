@@ -47,4 +47,6 @@ material: `Lamp white`, `Lamp red`, `Lamp amber` and `Solar cells …`. A subsys
 
 For a big subsystem, its leads can tick **Pick its projects one by one** (after choosing what it opens); then a click picks a
 project. Which part is whose comes from the file: a part's `area` (division, subsystem, project) if it has one, otherwise the
-assembly around it. Links go by name, so a newer model keeps them as long as those names stay the same.
+assembly around it. An empty `area` is for parts no one picks, like wiring. `housing` marks a box that belongs to one subsystem and
+holds others' parts (the front and rear box: Battery Pack's, with Electrical's parts inside). A box is picked by itself, and then
+shown as glass so what's in it can be picked; and a subsystem with parts in it is shown with the box as glass and the car faint around it. Links go by name, so a newer model keeps them as long as those names stay the same.

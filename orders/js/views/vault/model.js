@@ -52,17 +52,21 @@ export async function openModel(blob, { onPick, onHover }) {
   let { list, of } = findAreas(parts, top);
   const shapesOf = (a) => { const mine = new Set(a?.parts); return shapes.filter((s) => mine.has(partOf.get(s))); };
 
+  // A housing is the assembly its parts are in, with other subsystems' parts inside. Alone, or seen from those, it's glass around them.
+  const caseOf = new Map(parts.filter((p) => p.userData.housing && labelOf(p.parent) === p.userData.area?.[2]).map((p) => [p, p.parent]));
+  const under = (n, up) => { for (let x = n; x; x = x.parent) if (x === up) return true; return false; };
+  let cases = new Set(), faint = new Set();   // faint: the rest of the car, around parts that are spread over it
   let chosen = null, listed = null, alone = null, asked2 = new Set(), over = null, through = false, touched = false, gone = false, asked = false, wide = 1;
   const hiddenOnes = new Set();
   gltf.scene.updateMatrixWorld(true);   // the boxes are measured where the centred car stands
   const restBox = new Map(shapes.map((s) => [s, new T.Box3().setFromObject(s)]));
   const plain = new Map(shapes.map((s) => [s, s.material]));
   const tinted = new Map();
-  const tint = (m, k, color) => { const key = `${m.uuid}${k}`; if (!tinted.has(key)) { const c = m.clone(); c.emissive?.set(color); c.emissiveIntensity = k === 'on' ? 0.55 : 0.22; if (k === 'ghost') Object.assign(c, { transparent: true, opacity: 0.07, depthWrite: false, emissiveIntensity: 0 }); tinted.set(key, c); } return tinted.get(key); };
+  const tint = (m, k, color) => { const key = `${m.uuid}${k}`; if (!tinted.has(key)) { const c = m.clone(); c.emissive?.set(color); c.emissiveIntensity = k === 'on' ? 0.55 : 0.22; if (k === 'clear') c.color?.set(0xa9b7c4); if (['ghost', 'case', 'clear'].includes(k)) Object.assign(c, { transparent: true, opacity: k === 'ghost' ? 0.07 : 0.2, depthWrite: false, emissiveIntensity: 0 }); tinted.set(key, c); } return tinted.get(key); };
   function paint() {
     const main = listed === alone ? chosen : listed || chosen, glass = (listed !== alone && listed) || (through && chosen);
-    const on = new Set(shapesOf(main)), near = new Set(shapesOf(over));
-    for (const s of shapes) s.material = on.has(s) ? tint(plain.get(s), 'on', 0xf26b1d) : near.has(s) ? tint(plain.get(s), 'over', 0x78a9ff) : glass ? tint(plain.get(s), 'ghost', 0) : plain.get(s);
+    const on = new Set(shapesOf(main || (faint.size && alone))), near = new Set(shapesOf(over));
+    for (const s of shapes) s.material = cases.has(s) && !(main && on.has(s)) ? tint(plain.get(s), faint.size ? 'clear' : 'case', 0) : near.has(s) && !(main && on.has(s)) ? tint(plain.get(s), 'over', 0x78a9ff) : on.has(s) ? tint(plain.get(s), 'on', 0xf26b1d) : glass || faint.has(s) ? tint(plain.get(s), 'ghost', 0) : plain.get(s);
     draw();
   }
 
@@ -72,11 +76,10 @@ export async function openModel(blob, { onPick, onHover }) {
   // One that moves what several others move (the exploded view) opens on its own, and never by pointing at something.
   const meets = (a, b) => a !== b && [...a.nodes].some((n) => b.nodes.has(n));
   for (const x of known.values()) x.whole = [...known.values()].filter((y) => meets(x, y)).length > 2;
-  const inside = (n, up) => { for (let x = n; x; x = x.parent) if (x === up) return true; return false; };
   const wideOf = (nodes) => { const s = new T.Box3(); for (const n of nodes) s.expandByObject(n); const v = s.getSize(new T.Vector3()); return v.x * v.z; };
   // A skin (the solar panels on the top body) slides, and covers most of the thing that swings open under it: pointing at it opens what's under it.
   for (const x of known.values()) {
-    const on = x.whole ? null : [...known.values()].find((y) => y !== x && !y.whole && [...x.nodes].every((n) => [...y.nodes].some((u) => n !== u && inside(n, u))));
+    const on = x.whole ? null : [...known.values()].find((y) => y !== x && !y.whole && [...x.nodes].every((n) => [...y.nodes].some((u) => n !== u && under(n, u))));
     x.skin = !!on?.turns && !x.turns && wideOf(x.nodes) > wideOf(on.nodes) / 2;
   }
   /** The motions that move a shape, the outer one first. */
@@ -92,7 +95,7 @@ export async function openModel(blob, { onPick, onHover }) {
   const hides = (name, s) => {
     const x = known.get(name);
     if (!x || x.nodes.size !== 2) return null;
-    const other = [...x.nodes].find((n) => !inside(s, n)), its = shapes.find((q) => other && inside(q, other));
+    const other = [...x.nodes].find((n) => !under(s, n)), its = shapes.find((q) => other && under(q, other));
     const area = its && of(partOf.get(its));
     return area && area !== of(partOf.get(s)) ? area : null;
   };
@@ -126,9 +129,16 @@ export async function openModel(blob, { onPick, onHover }) {
   let own = new Set();      // with one subsystem alone: the motions that move only its parts
   function only(area) {
     alone = area;
-    const mine = new Set(shapesOf(area));
-    own = new Set([...known.values()].filter((x) => !x.whole && [...x.nodes].every((n) => shapes.every((s) => !inside(s, n) || mine.has(s)))).map((x) => x.name));
-    for (const s of shapes) s.visible = (!area || mine.has(s)) && !hiddenOnes.has(s);
+    const mine = new Set(shapesOf(area)), its = new Set(area?.parts);
+    cases = new Set();
+    if (area) for (const [p, up] of caseOf) {
+      const box2 = its.has(p);   // a box is shown with what's in it, and what's in it with the box
+      if (!box2 && ![...its].some((q) => under(q, up))) continue;
+      for (const s of shapes) if (partOf.get(s) === p) cases.add(s); else if (box2 && under(s, up)) mine.add(s);
+    }
+    faint = new Set(cases.size && !area.housing ? shapes.filter((s) => !mine.has(s) && !cases.has(s)) : []);
+    own = new Set([...known.values()].filter((x) => !x.whole && [...x.nodes].every((n) => shapes.every((s) => !under(s, n) || mine.has(s)))).map((x) => x.name));
+    for (const s of shapes) s.visible = (!area || mine.has(s) || cases.has(s) || faint.has(s)) && !hiddenOnes.has(s);
     light();
   }
   let rest = 0, waiting = '', anchor = null;
@@ -216,7 +226,7 @@ export async function openModel(blob, { onPick, onHover }) {
   }
 
   const ray = new T.Raycaster(), at = new T.Vector2();
-  const cast = () => ray.intersectObjects(shapes.filter((s) => s.visible), false)[0] || null;
+  const cast = () => ray.intersectObjects(shapes.filter((s) => s.visible && !cases.has(s) && !faint.has(s) && of(partOf.get(s))), false)[0] || null;
   /** The shape there if only these were open, of the ones open now. */
   const castIn = (names) => {
     const was = [...known.values()].filter((x) => stack.includes(x.name)).map((x) => [x.action, x.action.time, names.includes(x.name) ? x.action.getClip().duration : 0]);
