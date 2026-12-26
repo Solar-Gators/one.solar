@@ -1989,6 +1989,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "subsystem_around": {
+  "args": "p_subs uuid[], p_rows integer",
+  "returns": "jsonb",
+  "anon": false
+ },
  "subsystem_leads": {
   "args": "p_sub uuid",
   "returns": "uuid[]",

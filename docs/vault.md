@@ -36,6 +36,16 @@ division on the car. On the car, a subsystem opens the folder with its name unti
 **My view** changes only what you see: details, list or icons, size, columns, sorting, grouping, and the side lists. Drag the
 edges of columns and of the folder list. Pinned folders stay at the top left. It's saved with your account.
 
+## What the rest of one.solar has about it
+
+Under a subsystem's projects, **Battery Pack on one.solar** lists its open work, this season's orders, parts it used from stock, dates,
+Teams files and people, and for people who can see Finances, its budget. Each line says what needs attention; click it to see the first few,
+and click one of those to open it in its own app. A division shows its subsystems together. Which lines are open is remembered, and **My view** hides the whole part.
+
+Nothing is copied or typed again: it's read when you look ([`131_subsystem_around.sql`](../supabase/migrations/131_subsystem_around.sql)), as
+you, so you only see what those apps already show you. It follows the subsystem on each request, the subsystem's own Space, Admin → Divisions & people,
+and the Teams channel matched to it in Admin. Orders and work name a subsystem, not a Vault project, so a project's page links up to its subsystem.
+
 ## The 3D model
 
 An Admin adds a `.glb` file (20 MB at most) with **⋯ → Add the 3D model**, one per car. It's kept privately, for people on the

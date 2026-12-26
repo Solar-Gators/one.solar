@@ -8,7 +8,7 @@ Usage: [docs/vault.md](../../../../docs/vault.md). Database: [vault.md](../../..
 | `model.js` | The 3D view (three.js from the CDN, loaded only when it's opened) |
 | `dialogs.js` | New project, folders, a file, phases, move, Recently removed |
 
-In `orders/js/vault/`: `core.js` (no page: tree, sorting, search, file types; tested in Node) `areas.js` (which parts of a model are clicked as one) and `api.js` (every database call). Look: `orders/css/vault.css`.
+In `orders/js/vault/`: `core.js` (no page: tree, sorting, search, file types; tested in Node) `areas.js` (which parts of a model are clicked as one) `around.js` (what the other apps have about a subsystem, 131) and `api.js` (every database call). Look: `orders/css/vault.css`.
 
 ## Traps
 - **The model file is never in this repo** (the repo is public). It's in the private bucket `vault-models`; an Admin adds it.
