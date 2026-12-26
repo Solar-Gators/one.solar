@@ -1,5 +1,5 @@
 /**
- * account/#/account/ai (130): "Your AI". The address to paste into Claude, what it asked for that waits for
+ * account/#/account/ai (130): "Your AI". How to connect an AI app (guides.js), what it asked for that waits for
  * this person's OK, the AIs they connected, each with its level, and what those did. Opened from My account.
  * Everything redraws in place, and the cursor goes to the part that changed.
  */
@@ -9,6 +9,7 @@ import { toast } from '../../../../shared/toast.js';
 import { setInboxCount } from '../../../../shared/frame.js';
 import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
+import { connectSteps, bindGuides } from './guides.js';
 import { ai, appSignIn, framed, mayUseAi, ADMINS_ONLY_TEXT, AI_ADDRESS, LEVELS, level, within, aiName } from './core.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -108,17 +109,13 @@ export async function renderYourAi(el) {
     const past = requests.filter((r) => r.state !== 'waiting').slice(0, 8);
     el.innerHTML = `${head}
       <div class="account-page ai-page">
-        <p class="ai-lead">Connect Claude and ask it about your work on one.solar. It signs in as you, so it never sees or does more than you can.</p>
+        <p class="ai-lead">Connect the AI you already use, like ChatGPT, Claude or Gemini, and ask it about your work on one.solar. It signs in as you, so it never sees or does more than you can.</p>
         ${waiting.length ? `<section class="card ai-waiting"><h2 id="ai-waiting" tabindex="-1">Waiting for your OK</h2>
           <p class="muted">Your AI asked for ${waiting.length === 1 ? 'this' : 'these'}. Nothing happens until you approve.</p>
           ${waiting.map(requestCard).join('')}</section>` : ''}
         ${on ? `<section class="card"><h2>Connect an AI</h2>
-          <div class="field"><label for="ai-address">Paste this address into your AI</label>
-            <div class="ai-address"><input id="ai-address" type="text" readonly value="${esc(AI_ADDRESS)}">
-              <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div></div>
-          <ol class="ai-steps"><li>In Claude, open Settings and find Connectors.</li>
-            <li>Add a custom connector, paste the address, and press Connect.</li><li>one.solar opens and asks what it may do. You choose.</li></ol>
-          <p class="muted small">Other AI apps that take an MCP address may work too.</p>
+          ${connectSteps(`<div class="ai-address"><input id="ai-address" type="text" readonly value="${esc(AI_ADDRESS)}" aria-label="one.solar's address for an AI">
+            <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`)}
           ${within('admin', ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
           ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
             <p>Changes it makes show your name. one.solar counts how often it's used but doesn't keep what you asked, except the requests that need your OK.</p>
@@ -137,6 +134,7 @@ export async function renderYourAi(el) {
   }
 
   function bind(waiting) {
+    bindGuides(el);
     el.querySelector('#ai-address')?.addEventListener('focus', (e) => e.target.select());
     el.querySelector('[data-more-at]')?.addEventListener('click', (e) => {
       if (!e.target.closest('[data-more]')) return;

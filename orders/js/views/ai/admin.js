@@ -15,7 +15,7 @@ export const AI_APPS = [['projects', 'Workbench'], ['vault', 'PLM Vault'], ['eve
 const who = ADMINS_ONLY ? 'Admins' : 'people';
 
 export async function renderAdminAi(el) {
-  const head = adminHeader('ai', `${ADMINS_ONLY ? 'For now only Admins' : 'Members'} can connect their own AI, like Claude. It signs in as them and never gets more than they have.`);
+  const head = adminHeader('ai', `${ADMINS_ONLY ? 'For now only Admins' : 'Members'} can connect their own AI, like ChatGPT, Claude or Gemini. It signs in as them and never gets more than they have.`);
   let home;
   let log;
   try {

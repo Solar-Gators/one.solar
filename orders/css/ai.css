@@ -6,6 +6,21 @@
 .ai-address input { flex: 1; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-sm); text-overflow: ellipsis; }
 .ai-steps { margin: 0 0 12px; padding-left: 20px; }
 .ai-steps li { margin: 3px 0; }
+.ai-do { list-style: none; counter-reset: step; margin: 6px 0 14px; padding: 0; }
+.ai-do > li { position: relative; counter-increment: step; padding: 0 0 18px 40px; }
+.ai-do > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--st-info-bg); color: var(--st-info-fg); font-weight: 600; line-height: 26px; text-align: center; }
+.ai-do > li:not(:last-child)::after { content: ''; position: absolute; left: 12.5px; top: 32px; bottom: 6px; border-left: 1px solid var(--border); }
+.ai-do h3 { margin: 0 0 8px; font-size: var(--fs-md); line-height: 26px; }
+.ai-do p { margin: 0 0 10px; }
+.ai-do > li:last-child, .ai-do p:last-child { margin-bottom: 0; }
+.ai-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; border: 0; }
+.ai-pick legend { padding: 0; margin-bottom: 6px; color: var(--muted); }
+.ai-pick label { position: relative; margin: 0; font-weight: 600; }
+.ai-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ai-pick span { display: block; padding: 7px 14px; border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r); background: var(--surface); }
+.ai-pick input:hover + span { background: var(--surface-2); }
+.ai-pick input:checked + span { border-color: var(--st-info-fg); background: var(--st-info-bg); color: var(--st-info-fg); }
+.ai-pick input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .ai-limit { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); }
 
 /* One connected AI */
@@ -71,5 +86,6 @@
   .ai-buttons .btn { flex: 1; }
   .ai-address { flex-direction: column; }
   .ai-address input { flex: none; }
+  .ai-pick span { padding: 11px 14px; }
   .ai-consent { margin: 0; }
 }

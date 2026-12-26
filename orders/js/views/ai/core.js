@@ -18,7 +18,7 @@ export const ADMINS_ONLY_TEXT = 'Connecting an AI is only open to Admins for now
 /** Inside another site's page, someone could be tricked into pressing Allow or Approve: these pages don't open there. */
 export const framed = () => window.top !== window.self;
 
-/** What people paste into Claude, or another app that takes an MCP address. */
+/** What people paste into their AI app (guides.js says where). */
 export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
 
 export const LEVELS = [
