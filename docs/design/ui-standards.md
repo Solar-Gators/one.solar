@@ -81,6 +81,8 @@ The same three parts are ready for any app: watching ([`watch.js`](../../orders/
   `?spot=<id>` points at.
 - A settings page is rows (`orders/js/setRows.js`): the name and one short line on the left, the control on the right, in
   named groups. The longer explanation goes behind the small "?" (`help`). On / off is `setSwitch`; a text box is `wide`.
+- "Where this shows" on a settings page comes from the entry's `shows` in the list (`showsLine`). The other way, a page has at
+  most one button to its settings (`settingsButton`), seen only by whoever may change them.
 - A new permission also gets everyday words in `PERMISSION_WORDS` (`orders/js/whoCan.js`), for "Who can do this?" on
   Roles & permissions. `tests/whoCan.test.mjs` fails without them, and checks the answers against the database.
 

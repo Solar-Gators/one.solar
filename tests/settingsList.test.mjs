@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { SETTINGS, GROUPS, findSettings, mySettings, settingGroups, settingHref } from '../shared/settings-list.js';
+import { SETTINGS, GROUPS, findSettings, mySettings, settingGroups, settingHref, whereShown } from '../shared/settings-list.js';
 import { findIn, markWords, stem, typos, wordMatch } from '../shared/find-words.js';
 
 let passed = 0;
@@ -82,6 +82,18 @@ test('every address on the list exists', () => {
     else if (folder === 'sgaa/') assert.match(path, /^\/manage(\/alumni)?$/);
     else assert.ok(ROUTES.some((r) => r.test(path)), `${s.name}: nothing opens at ${path}`);
   }
+});
+
+test('every "Where this shows" link opens a page that exists, and only offers what the person may open', () => {
+  const links = SETTINGS.flatMap((s) => s.shows || []);
+  assert.ok(links.length > 8);
+  for (const x of links) {
+    const [folder, hash = ''] = x.href.split('#');
+    assert.ok(existsSync(new URL(`../${folder}index.html`, import.meta.url)), x.href);
+    if (hash) assert.ok(ROUTES.some((r) => r.test(hash.split('?')[0])), `${x.name}: nothing opens at ${x.href}`);
+    for (const p of x.need || []) assert.ok(PERMISSIONS.has(p), p);
+  }
+  assert.deepEqual(whereShown('sponsor-stages', { can: () => false }).map((x) => x.name), ['Sponsor board']);
 });
 
 test('every spot on the list is really on a page', () => {

@@ -13,6 +13,7 @@
  *   need       any of these permissions lets you change it. The database checks too: this list only decides what's shown
  *   and        …and any of these too, when one permission isn't enough
  *   words      what people would type, each a word or a short phrase. Everyday words, not ours
+ *   shows      where a change shows up (the page's "Where this shows" line): { name, href, need?, latest? }. latest: open the newest request
  *   spots      parts of the same page worth finding by themselves: { line, spot, words, href?, need? }
  */
 import { findIn } from './find-words.js';
@@ -82,6 +83,7 @@ export const SETTINGS = [
 
   // ---- Look & messages ----
   { id: 'notifications', name: 'Notifications', line: 'Which emails and Teams messages go out', group: 'look', app: 'Admin', href: 'admin/#/admin/notifications', need: ['site.admin'],
+    shows: [{ name: 'My account', href: 'account/#/account?spot=notify-table' }, { name: 'Inbox', href: 'inbox/' }],
     words: ['email', 'emails', 'mail', 'teams', 'teams messages', 'messages', 'alerts', 'reminders'],
     spots: [
       { line: 'Turn all emails and Teams messages on or off', spot: 'n-enabled', words: ['stop emails', 'stop all emails', 'turn off emails for everyone', 'pause messages', 'silence'] },
@@ -110,8 +112,10 @@ export const SETTINGS = [
 
   // ---- Orders ----
   { id: 'fields', name: 'Request form', line: 'The questions people fill in', group: 'orders', app: 'Orders', href: 'orders/#/settings/fields', need: ['settings.edit'],
+    shows: [{ name: 'New request', href: 'orders/#/new' }, { name: 'Request page', href: 'orders/#/requests', latest: 'request' }, { name: 'Excel export', href: 'orders/#/export' }],
     words: ['field', 'fields', 'form', 'order form', 'question', 'required', 'optional', 'mandatory', 'add a question', 'hide a question', 'reorder the form', 'help text', 'when must a field be filled in', 'purchase form'] },
   { id: 'dropdowns', name: 'Dropdowns & rules', line: 'Choices in each list, one vendor, shipping', group: 'orders', app: 'Orders', href: 'orders/#/settings/dropdowns', need: ['settings.edit'],
+    shows: [{ name: 'New request', href: 'orders/#/new' }, { name: 'Request page', href: 'orders/#/requests', latest: 'request' }, { name: 'Excel export', href: 'orders/#/export' }],
     words: ['dropdown', 'choices', 'options', 'list of vendors', 'menu choices'],
     spots: [
       { line: 'The choices in each list', spot: 'dd-lists', words: ['choices', 'options', 'add an option', 'cost center', 'priority names', 'category list'] },
@@ -140,6 +144,7 @@ export const SETTINGS = [
   { id: 'steps', name: 'Purchasing steps', line: "The department's steps, from sent to paid", group: 'money', app: 'Finances', href: 'finances/#/finances', spot: 'edit-steps', need: ['finances.edit'],
     words: ['purchase steps', 'department steps', 'paid', 'submitted', 'stage', 'treasurer steps', 'status of a purchase', 'reimbursement'] },
   { id: 'sponsor-stages', name: 'Sponsor board settings', line: 'Stages, sponsor types, where money goes', group: 'money', app: 'Sponsors', href: 'sponsors/#/sponsors', spot: 'board-settings', need: ['sponsors.edit'],
+    shows: [{ name: 'Sponsor board', href: 'sponsors/#/sponsors' }, { name: 'Funding in Finances', href: 'finances/#/finances?spot=tab-funding', need: ['finances.view', 'finances.edit'] }],
     words: ['sponsor stages', 'stage', 'stages', 'sponsor', 'sponsors', 'sponsor types', 'donor', 'donation', 'sponsor columns', 'board columns', 'funding line'] },
   { id: 'sponsor-tags', name: 'Sponsor tags', line: 'Rename tags or join two into one', group: 'money', app: 'Sponsors', href: 'sponsors/#/sponsors', spot: 'sp-tags', need: ['sponsors.edit'],
     words: ['tags', 'tag', 'merge tags', 'duplicate tags', 'in-kind', 'label'] },
@@ -151,6 +156,7 @@ export const SETTINGS = [
   { id: 'eval-forms', name: 'Eval forms', line: 'The questions and scores', group: 'apps', app: 'Solar Evals', href: 'evals/#/rubrics', need: ['evals.templates'],
     words: ['eval form', 'form', 'rubric', 'scores', 'rating', 'evaluation questions', 'grading'] },
   { id: 'events', name: 'Event categories', line: 'Town hall, workday, outreach…', group: 'apps', app: 'Events', href: 'events/#/events/setup', spot: 'ev-categories', need: ['events.create'],
+    shows: [{ name: 'New event', href: 'events/#/events/new' }, { name: 'All events', href: 'events/#/events/all' }, { name: 'Attendance stats', href: 'events/#/events/stats', need: ['events.attendance'] }],
     words: ['event categories', 'event types', 'kinds of events', 'meeting types', 'event color', 'calendar colors'] },
   { id: 'event-questions', name: 'Sign-in questions & lists', line: 'What to ask at check-in, and lists of people for shifts', group: 'apps', app: 'Events', href: 'events/#/events/setup', spot: 'ev-questions', need: ['events.create'],
     words: ['check in questions', 'attendance form', 'sign in questions', 'sign up questions', 'trained machinists', 'drivers list', 'shift lists', 'form'] },
@@ -193,6 +199,9 @@ export const SETTINGS = [
   { id: 'history', name: 'History', line: 'Earlier versions of every setting', group: 'behind', app: 'Admin', href: 'admin/#/admin/history', need: ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'],
     words: ['undo', 'go back', 'restore', 'earlier version', 'who changed', 'revert', 'log', 'previous settings', 'audit'] },
 ];
+
+/** Where a change to this setting shows up, as links this person can open. */
+export const whereShown = (id, { can }) => (SETTINGS.find((s) => s.id === id)?.shows || []).filter((x) => !x.need || x.need.some((p) => can(p)));
 
 export const settingById = (id) => SETTINGS.find((s) => s.id === id);
 

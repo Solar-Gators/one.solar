@@ -581,6 +581,14 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .admin-head > .set-find { margin-left: auto; }
 @media (max-width: 720px) { .admin-head > .set-find { order: 3; flex: 1 1 100%; } }
 
+/* From a page to its settings, and back: "Form settings" and "Where this shows" (setRows.js) */
+.set-shows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.admin-top > .set-shows { margin-top: 10px; }
+.set-shows a { padding: 4px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 500; text-decoration: none; }
+.set-shows a:hover { border-color: var(--blue); color: var(--blue); }
+.set-menu .head-more-pop { min-width: 260px; }
+.set-menu .head-more-pop span { display: block; font-size: 13px; color: var(--muted); }
+
 /* Request form settings: one line per question, one open at a time */
 .ff-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-lg); }
 .ff { position: relative; border-bottom: 1px solid var(--border-soft); }

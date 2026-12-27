@@ -18,7 +18,7 @@ import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
-import { setGroup, setRow, setSwitch } from '../setRows.js';
+import { setGroup, setRow, setSwitch, showsLine } from '../setRows.js';
 import { startWhoCan, whoCanCard } from './whoCanSearch.js';
 import { settingsSearch } from './settingsSearch.js';
 import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
@@ -112,7 +112,7 @@ export function adminHeader(active, intro = '', actions = '') {
     <div class="page-header admin-head"><div><h1>${orders ? 'Orders settings' : 'Admin'}</h1></div>${orders ? '' : settingsSearch()}<div class="card-actions">${actions}${moreMenu([history])}</div></div>
     ${tabs ? `<nav class="tabs admin-tabs" aria-label="Admin">${tabs}</nav>` : ''}
     ${jump}${page !== 'history' && GROUP_SCOPE[group] ? `<p class="admin-scope" data-scope="${esc(group)}">${esc(GROUP_SCOPE[group])}</p>` : ''}${subnav}
-    ${intro ? `<p class="admin-intro">${intro}</p>` : ''}
+    ${intro ? `<p class="admin-intro">${intro}</p>` : ''}${showsLine(active)}
   </div>`;
 }
 

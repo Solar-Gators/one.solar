@@ -10,6 +10,7 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, totalSoFar, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
+import { settingsButton } from '../setRows.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
@@ -194,6 +195,9 @@ export async function renderRequestForm(el, ctx) {
         <h1>${existing ? `Edit ${esc(existing.request_number)}` : 'New Purchase Request'}</h1>
         <p class="subtitle">${existing ? statusBadge(existing.status) : introText('new', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.')}</p>
       </div>
+      <div class="card-actions">${settingsButton('Form settings', [
+        ['dropdowns', 'Choices in the lists', 'Subsystem, priority and the rest', 'dd-lists'], ['fields', 'Fields on this form', 'Add, rename, reorder, make required'],
+        ['budget', 'Budget lines', 'Opens in Finances'], ['workflow', 'Approval rules', 'Who approves what']])}</div>
     </div>
     ${changesNote}${copyNote}
     <div id="form-errors"></div>

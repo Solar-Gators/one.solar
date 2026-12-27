@@ -222,3 +222,28 @@ test('request form settings: one question open at a time, moved by dragging or b
   expect(await names()).toEqual(now);
   expect(problems).toEqual([]);
 });
+
+test('from the request form to its settings and back; whoever can\'t change anything sees no button', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin']);
+  await open(page, '/orders/#/new', '#request-form');
+  await page.getByText('Form settings').click();
+  await expect(page.locator('.set-menu .head-more-pop a strong')).toHaveText(['Choices in the lists', 'Fields on this form', 'Budget lines', 'Approval rules']);
+  await page.locator('.set-menu a', { hasText: 'Choices in the lists' }).click();
+  await expect(page.locator('.os-spot')).toContainText('Choices in the lists');
+  await expect(page.locator('.set-shows a')).toHaveText(['New request', 'Request page', 'Excel export']);
+  await page.locator('.set-shows a', { hasText: 'New request' }).click();
+  await expect(page.locator('#request-form')).toBeVisible();
+  await open(page, '/events/#/events/setup', '.set-shows');
+  await open(page, '/sponsors/#/sponsors?spot=board-settings', '.set-shows');
+  await page.locator('.set-shows a', { hasText: 'Sponsor board' }).click();
+  await expect(page.locator('.set-shows')).toHaveCount(0);   // closed: the board is there again
+  await open(page, '/admin/#/admin/notifications', '.set-shows');
+
+  await page.evaluate(() => window.fakeSql("update profile_roles set role = 'member' where role = 'admin'"));   // now a Member
+  await open(page, '/orders/#/new', '#request-form');
+  await page.reload();
+  await expect(page.locator('#request-form')).toBeVisible();
+  await expect(page.locator('.set-menu')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

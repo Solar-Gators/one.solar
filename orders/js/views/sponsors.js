@@ -16,6 +16,7 @@
  * renaming or merging tags.
  * 111: what we promised each sponsor. The Promises tab lists every open one; a card on the board says when one is late.
  */
+import { showsLine } from '../setRows.js';
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
@@ -888,7 +889,7 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
   const draw = () => {
     const sheet = sheets.find((s) => s.id === state.income.sheet);
     box.innerHTML = `<section class="card">
-      <h2>Board settings</h2>
+      <h2>Board settings</h2>${showsLine('sponsor-stages')}
       <h3 class="sub-heading">Stages</h3>
       <ol class="stage-list">${state.stages
         .map(
