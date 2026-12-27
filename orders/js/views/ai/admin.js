@@ -32,14 +32,14 @@ export async function renderAdminAi(el) {
         <p id="ai-yours" ${team.on ? '' : 'hidden'}><a href="../account/#/account/ai">Connect yours on Your AI</a></p></div></div>
       ${home.ready ? '' : '<p class="alert alert-warning">This can\'t be turned on yet. The database still needs its check on every AI request. The steps are in docs/ai-access.md, for whoever looks after the site.</p>'}
       ${about('<p>What an AI looks up is sent to the company that makes it, as that person. The limit and the left-out apps apply to everyone, Admins too, and at once.</p>')}</section>
-    <section class="card"><h2 id="ai-limit-h">The most any AI may do</h2>
+    <section class="card" data-spot="ai-limit"><h2 id="ai-limit-h">The most any AI may do</h2>
       <p class="muted">People choose a level when they connect, up to this one.</p>
       <div class="ai-choices" role="radiogroup" aria-labelledby="ai-limit-h">${levelChoices('ceiling', team.ceiling, { highest: home.highest })}</div></section>
-    <section class="card"><h2 id="ai-apps-h">Apps an AI may use</h2>
+    <section class="card" data-spot="ai-apps"><h2 id="ai-apps-h">Apps an AI may use</h2>
       <p class="muted">Untick an app to leave it out for everyone's AI.</p>
       <div class="ai-apps" role="group" aria-labelledby="ai-apps-h">${AI_APPS.map(([key, label]) => `<label><input type="checkbox" data-app="${key}" ${team.apps_off.includes(key) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}</div></section>
     <div id="ai-errors"></div>
-    <section class="card"><h2>Who has connected one</h2>
+    <section class="card" data-spot="ai-who"><h2>Who has connected one</h2>
       ${peopleTable(log?.team)}</section>`;
 
   // Each choice saves at once. A save that fails puts the page back to what's true.

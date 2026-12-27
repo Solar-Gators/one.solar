@@ -18,13 +18,13 @@ export async function renderEventSetup(el, ctx) {
   const may = mayCreate();
   const cats = [...b.categories].sort((a, z) => (!!a.archived_at - !!z.archived_at) || a.sort - z.sort);
   el.innerHTML = `${header('Settings', 'Event categories (the stats can be filtered by them), sign-in questions to reuse, and lists of people for shift roles.')}
-    <section class="card"><div class="card-head"><h2>Categories</h2>${may ? '<button type="button" class="btn btn-sm" data-add-cat>+ Add a category</button>' : ''}</div>
+    <section class="card" data-spot="ev-categories"><div class="card-head"><h2>Categories</h2>${may ? '<button type="button" class="btn btn-sm" data-add-cat>+ Add a category</button>' : ''}</div>
       <ul class="ev-setup-list">${cats.map((c) => `<li class="${c.archived_at ? 'is-archived' : ''}" data-cat="${esc(c.id)}">
         <span class="chip-tone tone-${esc(c.color)}">${esc(c.name)}</span>${c.archived_at ? ' <span class="muted small">(retired)</span>' : ''}
         ${may ? `<span class="ev-setup-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-cat>Edit</button>
           <button type="button" class="btn btn-ghost btn-sm" data-retire-cat>${c.archived_at ? 'Bring back' : 'Retire'}</button></span>` : ''}</li>`).join('')}</ul>
       <p class="hint">Retiring a category keeps it on past events; it just isn't offered for new ones.</p></section>
-    <section class="card"><div class="card-head"><h2>Saved sign-in questions</h2>${may ? '<button type="button" class="btn btn-sm" data-add-set>+ New set</button>' : ''}</div>
+    <section class="card" data-spot="ev-questions"><div class="card-head"><h2>Saved sign-in questions</h2>${may ? '<button type="button" class="btn btn-sm" data-add-set>+ New set</button>' : ''}</div>
       ${templates.length ? `<ul class="ev-setup-list">${templates.map((t) => `<li data-set="${esc(t.id)}"><strong>${esc(t.name)}</strong>
         <span class="muted small">${t.questions.map((q) => esc(q.label)).join(' · ')}</span>
         ${may ? `<span class="ev-setup-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-set>Edit</button><button type="button" class="btn btn-ghost btn-sm" data-delete-set>Delete</button></span>` : ''}</li>`).join('')}</ul>`

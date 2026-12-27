@@ -71,6 +71,13 @@ The same three parts are ready for any app: watching ([`watch.js`](../../orders/
 - Look at 375 px wide. Nothing may scroll sideways except a table or a tab row; buttons people tap are at least 38 px high.
 - Everything clickable works with the keyboard and shows focus; an icon-only button has an `aria-label`.
 
+## Settings
+
+- `shared/settings-list.js` is the one list of everything people can change, in every app: name, one line, address and the
+  spot on the page, who may change it, and the words people would type for it. New settings page, or a setting that moved?
+  Change it there. `tests/settingsList.test.mjs` fails when a page is missing or an address or spot doesn't exist.
+- `shared/find-words.js` is the search over a short list: everyday words, beginnings of words, small typing mistakes, any order.
+
 ## Words
 Written for a student who joined last week. Short sentences, no database words, sentence case, buttons that say what they
 do ("Add sponsor", not "Submit"). The brand is one.solar, lowercase. Workbench has **Spaces** and **items**.

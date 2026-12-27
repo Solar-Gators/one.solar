@@ -779,7 +779,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
   const dropdownsPart = `
     <form id="settings-form" novalidate>
       <div class="two-col">
-        <section class="card">
+        <section class="card" data-spot="dd-lists">
           <h2>Dropdown lists</h2>
           <p class="muted small">Every dropdown on the request form.</p>
           ${about(`<p>To add a new dropdown, go to <a href="#/settings/fields">Request form</a>, add a field, and set its type to <strong>Dropdown</strong>. It then appears here.
@@ -795,21 +795,21 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
           <h2>Request rules</h2>
           <div class="field">
             <label class="rule-toggle">
-              <input type="checkbox" name="oneVendorPerRequest" ${form.oneVendorPerRequest !== false ? 'checked' : ''}>
+              <input type="checkbox" id="s-one-vendor" name="oneVendorPerRequest" ${form.oneVendorPerRequest !== false ? 'checked' : ''}>
               <span>One vendor per request
                 <span class="hint">Each request is a single purchase: the vendor is entered once and applies to every item. Items from another vendor go in a separate request.</span></span>
             </label>
           </div>
           <div class="field">
             <label class="rule-toggle">
-              <input type="checkbox" name="shippingPerRequest" ${form.shippingPerRequest !== false ? 'checked' : ''}>
+              <input type="checkbox" id="s-shipping" name="shippingPerRequest" ${form.shippingPerRequest !== false ? 'checked' : ''}>
               <span>Shipping is one total per request
                 <span class="hint">Requesters enter the order's shipping once (as the vendor charges it), not on every item. Turn off to enter shipping per item.</span></span>
             </label>
           </div>
           <div class="field">
             <label class="rule-toggle">
-              <input type="checkbox" name="requireOrderNumber" ${form.requireOrderNumber !== false ? 'checked' : ''}>
+              <input type="checkbox" id="s-order-number" name="requireOrderNumber" ${form.requireOrderNumber !== false ? 'checked' : ''}>
               <span>Ticket / Dept. order number is required
                 <span class="hint">The Treasurer must enter it when marking a request Ordered. Turn off if some orders don't get one.</span></span>
             </label>
@@ -838,12 +838,12 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
         <textarea id="s-domains" name="allowedEmailDomains" rows="2" ${domainsLocked ? 'readonly aria-describedby="s-domains-lock"' : ''}>${esc((general.allowedEmailDomains || []).join('\n'))}</textarea>
         <div class="hint">Who can make a one.solar account (one account for every app). Leave empty to allow any email address.</div>
         ${domainsLocked ? '<div class="hint" id="s-domains-lock">Only an Admin can change this.</div>' : ''}</div>
-      ${Number(general.schemaVersion) >= 44 ? `<div class="field"><label class="rule-toggle"><input type="checkbox" name="formerMembersCanSignIn"
+      ${Number(general.schemaVersion) >= 44 ? `<div class="field"><label class="rule-toggle"><input type="checkbox" id="s-former" name="formerMembersCanSignIn"
           ${general.formerMembersCanSignIn ? 'checked' : ''} ${domainsLocked ? 'disabled' : ''}> Former members can still sign in</label>
         <div class="hint">Off (recommended): deactivating someone also blocks their sign-in. On: they can sign in, but only see a page saying
           their access has ended. Either way they see none of the team's data.${domainsLocked ? ' Only an Admin can change this.' : ''}
           ${Number(general.schemaVersion) >= 52 ? ' Alumni (Users → Graduated, or approved on the alumni hub) can always sign in, to the alumni hub only.' : ''}</div></div>` : ''}
-      ${Number(general.schemaVersion) >= 52 ? `<div class="field"><label class="rule-toggle"><input type="checkbox" name="alumniCanSignUp"
+      ${Number(general.schemaVersion) >= 52 ? `<div class="field"><label class="rule-toggle"><input type="checkbox" id="s-alumni" name="alumniCanSignUp"
           ${general.alumniCanSignUp !== false ? 'checked' : ''} ${domainsLocked ? 'disabled' : ''}> Alumni can sign up with any email address</label>
         <div class="hint">For the alumni hub (SGAA): graduates rarely have a UF address any more. They sign up from the hub's
           <strong>Join as an alum</strong> page and see nothing until someone with "Approve alumni" approves them.

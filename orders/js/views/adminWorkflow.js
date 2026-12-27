@@ -421,7 +421,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           <p>Sending needs a one-time setup in Supabase (email account and/or a Power Automate flow for Teams).
           ${auth.can('users.manage') ? 'The steps are in <code>docs/MAINTAINING.md</code> → "Email &amp; Teams notifications".' : 'Ask whoever maintains the site.'}</p>`, 'Setup notes')}
       </section>
-      <section class="card">
+      <section class="card" data-spot="n-test">
         <h2>Try it</h2>
         <p class="muted small">Sends a test message to you (${esc(auth.user.email)}) and shows any setup problem.</p>
         <div class="stack-buttons">
