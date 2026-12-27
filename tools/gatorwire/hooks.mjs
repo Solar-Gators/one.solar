@@ -1,11 +1,16 @@
 /**
- * Joins the one.solar add-on (runs.js, facts.js, panel.js, panel.css in this folder) to a GatorWire build. Used by
+ * Joins the one.solar add-on (ADDON_FILES below, in this folder) to a GatorWire build. Used by
  * tools/gatorwire-onesolar.mjs.
  *
  * Everything new is in those files; each hook below only changes a few characters of the minified build so it calls them.
  * A hook that's already in place is left alone, and one that can't find its spot stops the tool and says which.
  */
-export const ADDON_FILES = ['runs.js', 'facts.js', 'panel.js', 'panel.css'];
+import { LANE_CODE } from './lanes.js';
+
+// It goes inside a text in the build, where these would end it or change it.
+if (/[`\\]|\$\{/.test(LANE_CODE)) throw new Error('lanes.js: no backticks, backslashes or ${ inside its functions, comments included');
+
+export const ADDON_FILES = ['ui.js', 'runs.js', 'facts.js', 'lanes.js', 'board.js', 'drawing.js', 'toolbar.js', 'panel.js', 'panel.css'];
 
 const T = '`';
 const word = '([\\w$]+)';
@@ -54,6 +59,15 @@ const HOOKS = [
   // "Fit" was worked out once, before the one.solar bar appeared, so the bottom of the drawing was cut off.
   ['keeping the drawing fitted until someone zooms', 'e.gwFit=', ',$a=()=>{let $b=e.clientWidth-$c,$d=e.clientHeight-$c;if($b<=0)return;let $e=$f($d>0?Math.min($b/$g,$d/$h):$b/$g);$i($e),t&&(t=!1,$j($e))}',
     ',$a=()=>{let $b=e.clientWidth-$c,$d=e.clientHeight-$c;if($b<=0)return;let $e=$f($d>0?Math.min($b/$g,$d/$h):$b/$g),gwWas=e.gwFit,gwFirst=t;$i($e),t=!1,e.gwFit=$e,$j(z=>gwFirst||Math.abs(z-gwWas)<.005?$e:z)}'],
+  ['zooming to what the search box found', '.gwZoom=', '($a.preventDefault(),$b($c*($a.deltaY<0?1.12:1/1.12),$a.clientX,$a.clientY))};return $d.addEventListener(',
+    '($a.preventDefault(),$b($c*($a.deltaY<0?1.12:1/1.12),$a.clientX,$a.clientY))};return $d.gwZoom=$b,$d.addEventListener('],
+  ['the shorter toolbar', 'GatorWireAddon.Toolbar', '(0,$a.jsxs)(`div`,{className:`topbar-actions`,children:', '(0,$a.jsxs)(GatorWireAddon.Toolbar,{store:@store,loaded:@loaded,children:'],
+  // Where the wires go on the board (lanes.js, board.js).
+  ['the gap being drawn', 'GatorWireAddon.cable=', 'let $a=$b.getBoundingClientRect();$c({width:$a.width,height:$a.height});', 'GatorWireAddon.cable=$b;$&'],
+  ['the way each wire goes', 'way:GatorWireAddon.way(', '$a.push({id:$b.segment.id,words:GatorWireAddon.wireWords($c,$b.segment.id),a:$d,b:$e,', '$a.push({id:$b.segment.id,way:GatorWireAddon.way(GatorWireAddon.cable,$b.segment.id,$a),words:GatorWireAddon.wireWords($c,$b.segment.id),a:$d,b:$e,'],
+  ['drawing it that way', '.way?e.way.d:', 'let n=$a===e.id,$b=$c.size>0&&!$c.has(e.id)&&!n,$d=$e?$e.has(e.id)?` hot`:` cold`:``,$f=$g.length>1?t/($g.length-1):.5,$h=$i(e.a,e.b),$j=$k($h),$l=$m($h,.3+.4*$f);',
+    'let n=$a===e.id,$b=$c.size>0&&!$c.has(e.id)&&!n,$d=$e?$e.has(e.id)?` hot`:` cold`:``,$f=$g.length>1?t/($g.length-1):.5,$h=$i(e.a,e.b),$j=e.way?e.way.d:$k($h),$l=e.way??$m($h,.3+.4*$f);'],
+  ['the break in a wire another one crosses', 'className:`gw-halo`', '(0,$a.jsx)(`path`,{className:`ce-line-wire`,d:$b,stroke:e.colour})', '(0,$a.jsx)(`path`,{className:`gw-halo`,"data-wire":e.id,d:e.way?.over||`M 0 0`}),$&'],
   // Words.
   ['the hint over the drawing', 'Point at anything to see what it is', 'Click a wire, component or connector to edit its connections', 'Point at anything to see what it is. Click it for its connections and details.'],
   ['an end that isn\'t connected', 'Not connected yet. Choose what this end goes to.', 'Pick what this end of the run lands on.', 'Not connected yet. Choose what this end goes to.'],
@@ -76,6 +90,32 @@ const HOOKS = [
   // ---- what opens the board`],
   ['facts on a card in the read-only page', 'factLine(n.facts)', '"<strong>" + esc(n.name) + "</strong></div>" +', '"<strong>" + esc(n.name) + "</strong></div>" + factLine(n.facts) +'],
   ['facts of a wire in the read-only page', 'factLine(w.facts)', '" &rarr; " + esc(at(w.b)) + "</span>" +', '" &rarr; " + esc(at(w.b)) + "</span>" + factLine(w.facts) +'],
+  ['the board layout in the read-only page', 'function arrangeLanes(', '  function draw() {', `  ${LANE_CODE.replace(/\n/g, '\n  ')}
+  function laid() {
+    var wires = Object.keys(D.wires).map(function (k) { return D.wires[k]; }).filter(function (w) { return w.a && w.b; })
+      .map(function (w) { return { id: w.id, a: [w.a.node, w.a.contact], b: [w.b.node, w.b.contact] }; });
+    var plan = layBoard(boardEl, [].slice.call(boardEl.querySelectorAll(".col")), ".card", wires);
+    var home = boardEl.getBoundingClientRect(), dx = boardEl.scrollLeft - home.left, dy = boardEl.scrollTop - home.top;
+    plan.spots = labelSpots(plan.routes, plan.gaps, [].slice.call(boardEl.querySelectorAll(".card")).map(function (el) {
+      var r = el.getBoundingClientRect();
+      return { left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy };
+    }), 36, 13);
+    return plan;
+  }
+  function draw() {
+    var plan = laid();`],
+  ['the way each wire goes in the read-only page', 'var way = plan.routes[L.id];', '        var on = picked === L.id;', `        var way = plan.routes[L.id];
+        var halo = "M 0 0";
+        if (way) {
+          var ox = box2.left - boardEl.getBoundingClientRect().left + boardEl.scrollLeft, oy = box2.top - boardEl.getBoundingClientRect().top + boardEl.scrollTop;
+          d = routePath(way, plan.gaps, ox, oy); lx = plan.spots[L.id].x - ox; ly = plan.spots[L.id].y - oy + 8;
+          var under = Object.keys(plan.routes).filter(function (k) { return plan.routes[k].first < g || lines.slice(0, r).some(function (l) { return l.id === k; }); });
+          halo = crossingPath(way, under.map(function (k) { return plan.routes[k]; }), plan.gaps, ox, oy) || halo;
+        }
+        var on = picked === L.id;`],
+  ['the break in a crossed wire in the read-only page', 'class="halo"', `          '<path class="wire" d="' + d +`, `          '<path class="halo" d="' + halo + '"></path>' +
+          '<path class="wire" d="' + d +`],
+  ['how that looks in the read-only page', '.halo {', '.wire-hit {', '.card { flex:none; }\n.halo { fill:none; stroke:var(--bg); stroke-width:9; }\n.line text { paint-order:stroke; stroke:var(--bg); stroke-width:5px; }\n.wire-hit {'],
   ['an empty side in the read-only page', '<p class="none">not connected yet</p>', '<p class="none">nothing here</p>', '<p class="none">not connected yet</p>'],
   ['how facts look in the read-only page', '.facts { color', '.card.empty { align-content:center; }', '.card.empty { align-content:center; }\n.facts { color:var(--muted); font-size:.74rem; line-height:1.45; }\n.facts a { color:var(--cyan); }'],
 ];

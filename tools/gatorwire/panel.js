@@ -3,24 +3,21 @@
  *
  * The build (gatorwire/index.html) is minified, so everything new lives in these plain files instead, and
  * tools/gatorwire-onesolar.mjs only adds a few short hooks to the build that call `GatorWireAddon`:
- *   Shell        around GatorWire's own board: the whole run, a list of connections, and the details panel
+ *   Shell        the panel beside the drawing (runs, wires, details), and the window around GatorWire's own board
  *   Extras       the "Parts & wires" window and the card that shows when you point at something
  *   TableButton  its button in the toolbar        CardFacts  the line under each name on the board
  *   Picked       tells the panel which wire was clicked on the board
- * React is the build's own copy, handed over by `use()`. Which wires go where: runs.js. The facts: facts.js.
+ * Which wires go where: runs.js. The facts: facts.js. The drawing itself: drawing.js. The toolbar: toolbar.js.
  */
-import { contactOf, nodeOf, openView, readDrawing } from './runs.js';
+import { React, cx, h, live, plural, use, useEscape } from './ui.js';
+import { contactOf, nodeOf, onDrawing, openView, readDrawing } from './runs.js';
 import {
   COLOURS, CONNECTOR_TYPES, FACTS, GAUGES, KINDS, STATES, UNITS, cleanGauge, combineFacts, exportWith, factText, fromMm, gaugeText, keepFacts, linkWires,
   missingOf, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write,
 } from './facts.js';
-
-let React;
-const h = (tag, props, ...children) => React.createElement(tag, props, ...children);
-const cx = (...names) => names.filter(Boolean).join(' ');
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-/** The open window's way to hear from GatorWire's own board, which doesn't know about it. */
-const live = { pick: null, node: null, table: null };
+import { Lanes, wayOf } from './board.js';
+import { follow, lightUp, shapeOf } from './drawing.js';
+import { Toolbar } from './toolbar.js';
 
 const remember = (key, value) => { try { localStorage.setItem(`gatorwire:${key}`, value); } catch { /* private window: just don't remember */ } };
 const recall = (key) => { try { return localStorage.getItem(`gatorwire:${key}`); } catch { return null; } };
@@ -35,7 +32,7 @@ const colourOf = (record, parts) => { const v = read(record, FACTS.segments[1], 
 // ---- The details panel -----------------------------------------------------------------------------
 
 /** The facts of one thing, or of several of the same kind at once. Every change is saved as it's made. */
-function Facts({ store, list, ids, choices, onChoose }) {
+function Facts({ store, list, ids, choices, onChoose, named }) {
   const [saved, setSaved] = React.useState(false);
   const parts = store.model.partById;
   const records = store.ds[list].filter((r) => ids.includes(r.id));
@@ -58,7 +55,7 @@ function Facts({ store, list, ids, choices, onChoose }) {
   const missing = [...new Set(records.flatMap((r) => missingOf(list, r, parts)))];
   const [single, many] = NAMES[list];
   return h('div', { className: 'gw-facts' },
-    h('div', { className: 'gw-facts-head' },
+    named ? null : h('div', { className: 'gw-facts-head' },
       h('span', null, one ? single : many),
       h('strong', null, one ? one.name ?? one.id : `${records.length} chosen`),
       one && list === 'segments' ? h('small', null, wireEnds(store.ds, one)) : null,
@@ -231,18 +228,50 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
   const isItem = store.ds.components.some((c) => c.id === target.node);
   const list = target.node ? (isItem ? 'components' : store.ds.connectors.some((c) => c.id === target.node) ? 'connectors' : 'junctions') : 'segments';
   const [shown, setShown] = React.useState({ only: undefined, turn: 0 });
+  const [full, setFull] = React.useState(false);   // the board in its own window, instead of the panel beside the drawing
   const [asList, setAsList] = React.useState(isItem);
   const [chosen, setChosen] = React.useState({ list, ids: target.node ? [target.node] : target.wires });
 
   // The words and choices follow every edit; the board keeps its columns while it's being worked on.
   const now = React.useMemo(() => openView(store.ds, drawing, target, shown.only), [store.ds, shown.only]);
   const columns = React.useMemo(() => (shown.pair ?? now.columns), [shown.turn, asList]);
-  const pick = (only, pair) => { setShown((s) => ({ only, pair, turn: s.turn + 1 })); setAsList(false); };
+  const pick = (only, pair) => {
+    setShown((s) => ({ only, pair, turn: s.turn + 1 }));
+    setAsList(false);
+    // Beside the drawing, back from one wire to the thing itself, or the run just picked wouldn't be the one lit up.
+    if (!full && !link) setChosen({ list, ids: [target.node] });
+    if (!full && link) setChosen({ list, ids: (only && now.groups.find((g) => g.key === only)?.wires) || target.wires });
+  };
 
   live.pick = (id) => setChosen({ list: 'segments', ids: [id] });
   live.node = (id) => setChosen({ list: KINDS[now.ix.nodes.get(id)?.kind], ids: [id] });
   React.useEffect(() => () => { live.pick = live.node = null; }, []);
-  useEscape(rest.onClose);
+  useEscape(() => { if (!document.querySelector('.gw-table')) (full ? setFull(false) : rest.onClose()); });
+
+  const me = link?.id ?? target.node;
+  // One wire picked from a longer list: its own run lights up, end to end.
+  const wiresPicked = chosen.list === 'segments' && !link ? chosen.ids : null;
+  const lit = React.useMemo(() => (wiresPicked
+    ? onDrawing(store.ds, openView(store.ds, drawing, { wires: wiresPicked }), drawing, {})
+    : onDrawing(store.ds, now, drawing, target, shown.only)), [store.ds, now, wiresPicked?.join()]);
+  React.useEffect(() => lightUp(loaded, store.ds, lit, [me]), [loaded.svg, lit]);
+  React.useEffect(() => {
+    let stop = () => {};
+    live.take = () => {
+      if (live.want?.place !== me) return false;
+      const { wires } = live.want;
+      live.want = null;
+      setFull(false);
+      setChosen(wires.length ? { list: 'segments', ids: wires } : { list, ids: target.node ? [target.node] : target.wires });
+      stop();
+      stop = follow(shapeOf(loaded, me), true);
+      return true;
+    };
+    if (matchMedia(PHONE).matches) document.querySelector('.workbench')?.scrollIntoView();
+    if (!live.take()) stop = follow(shapeOf(loaded, me));
+    return () => { stop(); live.take = null; };
+  }, []);
+  useEmptyClick(loaded, store.ds, () => { if (!full) rest.onClose(); });
 
   const what = link ? 'Wire' : NAMES[list][0];
   const title = link ? (now.groups.length === 1 ? now.groups[0].names.join(' → ') : (initialNodes ?? []).filter(Boolean).map(now.name).join(' → ') || 'Line on the drawing') : now.name(target.node);
@@ -250,6 +279,30 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
   const say = sentences(now);
   const alive = (ids) => ids.filter((id) => store.ds[chosen.list].some((r) => r.id === id));
   const sideIds = alive(chosen.ids);
+  const oneWire = !full && wiresPicked;
+  const runs = now.groups.length > 1 ? h('div', { className: 'gw-runs', role: 'group', 'aria-label': 'Which run to show' },
+    h('button', { type: 'button', 'aria-pressed': !shown.only && !shown.pair && !oneWire, onClick: () => pick() }, 'Everything'),
+    now.groups.map((g) => h('button', { key: g.key, type: 'button', 'aria-pressed': shown.only === g.key && !oneWire, onClick: () => pick(g.key) },
+      words(g), h('small', null, `${plural(g.wires.length, 'wire')}${g.unfinished ? ', not finished' : ''}`)))) : null;
+  const wires = [...new Set([...now.wires, ...(chosen.list === 'segments' ? sideIds : [])])].filter((id) => now.ix.wires.has(id));
+  const back = target.node && chosen.ids[0] !== target.node ? h('button', { type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null;
+  const details = (extra) => (sideIds.length
+    ? h(Facts, { store, list: chosen.list, ids: sideIds, choices: chosen.list === 'segments' ? wires : null, onChoose: (ids) => setChosen({ list: 'segments', ids }), ...extra })
+    : h('p', { className: 'gw-empty' }, 'Click a pin on each side to join them with a wire. Its gauge, colour and length go here.'));
+
+  if (!full) {
+    const open = (list) => { setAsList(list); setShown((s) => ({ ...s, turn: s.turn + 1 })); setFull(true); };
+    return h('aside', { className: 'gw-shell gw-dock', 'aria-label': `${what}: ${title}` },
+      h('header', { className: 'gw-head' },
+        h('div', { className: 'gw-title' }, h('span', null, what), h('strong', { title }, title)),
+        h('button', { type: 'button', className: 'gw-close', 'aria-label': 'Close', onClick: rest.onClose }, '×')),
+      h('div', { className: 'gw-side' },
+        runs, say.length ? h('div', { className: 'gw-say' }, say.map((s) => h('p', { key: s }, s))) : null,
+        h('div', { className: 'gw-open' }, h('button', { type: 'button', onClick: () => open(false) }, 'Open pins and wires'), isItem ? h('button', { type: 'button', onClick: () => open(true) }, 'Open the list') : null),
+        target.node && chosen.list !== 'segments' && wires.length ? h('div', { className: 'gw-on' }, h('span', { className: 'gw-label' }, shown.only ? 'Wires on this run' : 'Wires'),
+          h('div', null, wires.map((id) => h(WireButton, { key: id, store, wire: now.ix.wires.get(id), onWire: (w) => setChosen({ list: 'segments', ids: [w] }) })))) : null,
+        back, sideIds.length ? details({ named: target.node && chosen.ids[0] === target.node }) : null));
+  }
   return h('div', { className: 'gw-shell', role: 'dialog', 'aria-label': `${what}: ${title}` },
     // The card whose details are open is marked. The cards are GatorWire's own, so this is said in a style, not a class.
     chosen.list !== 'segments' && sideIds.length ? h('style', null, `.gw-main [data-node="${CSS.escape(sideIds[0])}"] { border-color: var(--uf-orange) }`) : null,
@@ -258,43 +311,55 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
       target.node ? h('div', { className: 'gw-switch', role: 'group', 'aria-label': 'Show as' },
         h('button', { type: 'button', 'aria-pressed': asList, onClick: () => setAsList(true) }, 'List'),
         h('button', { type: 'button', 'aria-pressed': !asList, onClick: () => { setAsList(false); setShown((s) => ({ ...s, turn: s.turn + 1 })); } }, 'Pins and wires')) : null,
-      h('button', { type: 'button', className: 'gw-close', 'aria-label': 'Close', onClick: rest.onClose }, '×')),
+      h('button', { type: 'button', className: 'gw-return', onClick: () => setFull(false) }, 'Back to the drawing')),
     h('div', { className: 'gw-main' },
-      !asList && now.groups.length > 1 ? h('div', { className: 'gw-runs', role: 'group', 'aria-label': 'Which run to show' },
-        h('button', { type: 'button', 'aria-pressed': !shown.only && !shown.pair, onClick: () => pick() }, 'Everything'),
-        now.groups.map((g) => h('button', { key: g.key, type: 'button', 'aria-pressed': shown.only === g.key, onClick: () => pick(g.key) },
-          words(g), h('small', null, `${plural(g.wires.length, 'wire')}${g.unfinished ? ', not finished' : ''}`)))) : null,
+      asList ? null : runs,
       say.length && !asList ? h('div', { className: 'gw-say' }, say.map((s) => h('p', { key: s }, s))) : null,
       asList
         ? h(Connections, { store, view: now, id: target.node, isItem, say, onShow: pick, onWire: (id) => setChosen({ list: 'segments', ids: [id] }), chosen: chosen.list === 'segments' ? chosen.ids : [] })
-        : h(Board, { ...rest, store, link, initialNodes: columns, arrivedOn: shown.only ? now.wires : link ? target.wires : undefined, key: shown.turn })),
-    h('aside', { className: 'gw-side', 'aria-label': 'Details' },
-      sideIds.length ? h(Facts, { store, list: chosen.list, ids: sideIds, choices: chosen.list === 'segments' ? [...new Set([...now.wires, ...sideIds])].filter((id) => now.ix.wires.has(id)) : null, onChoose: (ids) => setChosen({ list: 'segments', ids }) })
-        : h('p', { className: 'gw-empty' }, 'Click a pin on each side to join them with a wire. Its gauge, colour and length go here.'),
-      target.node && chosen.ids[0] !== target.node ? h('button', { type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null));
+        : h(Lanes, { store, first: target.node ?? initialNodes?.find(Boolean), wordsOf: (id) => globalThis.GatorWireAddon.wireWords(store, id), key: shown.turn },
+          h(Board, { ...rest, store, link, initialNodes: columns, arrivedOn: shown.only ? now.wires : link ? target.wires : undefined }))),
+    h('aside', { className: 'gw-side', 'aria-label': 'Details' }, details(), back));
 }
 
-function useEscape(close) {
+/** Where the page itself scrolls (as in GatorWire's own styles). */
+const PHONE = '(max-width: 640px), (max-height: 500px)';
+
+/** A click on the drawing where there's nothing (or only a zone). Dragging it around isn't a click. */
+function useEmptyClick(loaded, ds, close) {
+  const now = React.useRef();
+  now.current = { loaded, ds, close };
   React.useEffect(() => {
-    const key = (e) => { if (e.key === 'Escape' && !e.target.closest?.('input, textarea, select')) close(); };
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
-  });
+    let from = null;
+    const down = (e) => { from = [e.clientX, e.clientY]; };
+    const click = (e) => {
+      if (!e.target.closest?.('.diagram-scroll') || (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) >= 4)) return;
+      const cell = e.target.closest('g[data-cell-id]')?.getAttribute('data-cell-id');
+      const { loaded: l, ds: d, close: shut } = now.current;
+      const id = l.entityOf.get(cell);
+      if ((id && !d.enclosures.some((z) => z.id === id)) || l.diagram.byCellId.get(cell)?.kind === 'edge') return;
+      shut();
+    };
+    addEventListener('pointerdown', down, true);
+    addEventListener('click', click);
+    return () => { removeEventListener('pointerdown', down, true); removeEventListener('click', click); };
+  }, []);
+}
+
+function WireButton({ store, wire, on, onWire }) {
+  const parts = store.model.partById;
+  const facts = shortFacts('segments', wire, { parts, unit: unitNow() });
+  return h('button', { type: 'button', className: 'gw-wire', 'aria-pressed': !!on, title: wireEnds(store.ds, wire), onClick: () => onWire(wire.id) },
+    h('i', { style: { background: colourOf(wire, parts) ?? 'transparent' } }), wire.id, facts ? h('small', null, facts) : null);
 }
 
 /** Everything connected to one thing, as a list: which pin, where it goes, through what, on which wires. */
 function Connections({ store, view, id, isItem, say, onShow, onWire, chosen }) {
-  const parts = store.model.partById;
   const node = view.ix.nodes.get(id);
   const used = new Set(view.groups.flatMap((g) => g.contacts));
   const spare = node.kind === 'junction' ? [] : node.contacts.filter((c) => !used.has(c));
   const far = (arm) => (arm.end.kind === 'open' ? 'not connected yet' : `${view.name(arm.end.node)}: ${arm.end.contact}${arm.end.kind === 'stops' ? ', not connected further' : ''}`);
-  const wire = (w) => {
-    const r = view.ix.wires.get(w);
-    const facts = shortFacts('segments', r, { parts, unit: unitNow() });
-    return h('button', { key: w, type: 'button', className: 'gw-wire', 'aria-pressed': chosen.includes(w), title: wireEnds(store.ds, r), onClick: () => onWire(w) },
-      h('i', { style: { background: colourOf(r, parts) ?? 'transparent' } }), w, facts ? h('small', null, facts) : null);
-  };
+  const wire = (w) => h(WireButton, { key: w, store, wire: view.ix.wires.get(w), on: chosen.includes(w), onWire });
   return h('div', { className: 'gw-list' },
     say.map((s) => h('p', { key: s, className: 'gw-say-line' }, s)),
     view.groups.map((g) => {
@@ -342,9 +407,9 @@ function TableButton({ store }) {
 }
 
 function Extras({ store, loaded }) {
-  const [open, setOpen] = React.useState(false);
-  live.table = () => setOpen(true);
-  return h(React.Fragment, null, h(PointAt, { store, loaded }), open ? h(Table, { store, onClose: () => setOpen(false) }) : null);
+  const [open, setOpen] = React.useState(null);
+  live.table = (list, ids) => setOpen({ list, ids });
+  return h(React.Fragment, null, h(PointAt, { store, loaded }), open ? h(Table, { store, start: open, onClose: () => setOpen(null) }) : null);
 }
 
 const COLUMNS = {
@@ -354,12 +419,12 @@ const COLUMNS = {
   junctions: [['Splice part', 'part_name'], ['Part number', 'mpn'], ['Joins', (r) => r.ports.length]],
 };
 
-function Table({ store, onClose }) {
+function Table({ store, start, onClose }) {
   const parts = store.model.partById;
-  const [list, setList] = React.useState('segments');
+  const [list, setList] = React.useState(start.list ?? 'segments');
   const [onlyMissing, setOnlyMissing] = React.useState(true);
   const [find, setFind] = React.useState('');
-  const [ids, setIds] = React.useState([]);
+  const [ids, setIds] = React.useState(start.ids ?? []);
   useEscape(onClose);
   const context = { ds: store.ds, parts, unit: unitNow() };
   const show = (r, get) => (typeof get === 'string' ? factText(r, FACTS[list].find((f) => f.key === get), context) : String(get(r, context)));
@@ -443,13 +508,13 @@ function PointAt({ store, loaded }) {
 // ---- For the build ------------------------------------------------------------------------------------
 
 globalThis.GatorWireAddon = {
-  use: (react) => { React = react; },
-  Shell, Extras, TableButton, CardFacts, Picked,
+  use, Shell, Extras, Toolbar, TableButton, CardFacts, Picked,
   strokeOf, combineFacts, keepFacts, wireListCsv, pinoutsCsv, partsCsv, exportWith,
+  way: wayOf,
   /** What follows a wire's number on the board while you point at it: its gauge, once it has one. */
   wireWords: (store, id) => {
     const wire = store.ds.segments.find((s) => s.id === id);
     const v = wire ? read(wire, FACTS.segments[0], store.model.partById) : { state: 'UNSET' };
-    return v.state === 'VALUE' ? ` · ${gaugeText(v.value)}` : '';
+    return v.state === 'VALUE' ? gaugeText(v.value) : '';
   },
 };

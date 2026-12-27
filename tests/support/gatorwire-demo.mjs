@@ -41,17 +41,59 @@ const LINES = [
   ['L-0008', 'C-004', 'J-003'], ['L-0009', 'J-003', 'C-005'], ['L-0010', 'C-006', 'J-004'],
 ];
 
-const end = (text) => {
+const endIn = (NODES) => (text) => {
   const [id, pin] = text.split(':');
   const kind = NODES[id][0];
   return kind === 'component' ? { kind: 'component_pin', component: id, pin } : kind === 'connector'
     ? { kind: 'connector_cavity', connector: id, cavity: pin } : { kind: 'junction_port', junction: id, port: pin };
 };
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const of = (kind) => Object.entries(NODES).filter(([, n]) => n[0] === kind);
 
 /** The project as GatorWire saves it. `change(dataset)` may edit it first. */
-export function demoProject(change = () => {}) {
+export function demoProject(change = () => {}) { return makeProject(NODES, WIRES, LINES, change); }
+
+/**
+ * A made-up drawing around one big plug (J-200) with `runs` runs through it. Each run goes on to its own item, some
+ * straight there, some through one or two more plugs, some through a splice to two items, with the pins mixed up.
+ */
+export function busyProject(runs, seed) {
+  let n = seed;
+  const roll = (max) => { n = (n * 1103515245 + 12345) % 2147483648; return Math.floor((n / 2147483648) * max); };
+  const nodes = { 'J-200': ['connector', 'Big plug', 300, 200, []] };
+  const wires = [], drawn = new Set();
+  const wire = (a, b) => { wires.push([`W-${String(wires.length + 1).padStart(3, '0')}`, ...(roll(2) ? [a, b] : [b, a])]); drawn.add([a, b].map((x) => x.split(':')[0]).join()); };
+  const place = (id, kind, name, x, pins) => { nodes[id] = [kind, name, x, 20 + roll(9) * 50, pins]; };
+  const count = Array.from({ length: runs }, () => 1 + roll(3));
+  const free = Array.from({ length: count.reduce((a, b) => a + b) }, (_, i) => String(i + 1)).sort(() => roll(3) - 1);
+  nodes['J-200'][4] = [...free].sort((a, b) => a - b);
+  for (let r = 0; r < runs; r++) {
+    const pins = Array.from({ length: count[r] }, (_, i) => String(i + 1));
+    const kind = roll(4);
+    const [left, right, one, two] = [`C-1${r}0`, `C-1${r}1`, `J-1${r}0`, `J-1${r}1`];
+    if (r % 2 || !nodes['C-100']) place(left, 'component', `Left ${r}`, 20, pins);
+    const from = nodes[left] ? left : 'C-100';
+    place(right, 'component', `Right ${r}`, 900, pins);
+    if (kind > 0) place(one, 'connector', `Plug ${r}`, 480, pins);
+    if (kind === 2) place(two, 'connector', `Far plug ${r}`, 660, pins);
+    if (kind === 3) { place(two, 'junction', `Splice ${r}`, 660, ['in', 'a', 'b']); place(`C-1${r}2`, 'component', `Also ${r}`, 900, ['1']); }
+    for (const pin of pins) {
+      const on = free.pop();
+      const far = pins[(Number(pin) + r) % pins.length];
+      if (!nodes[from][4].includes(pin)) nodes[from][4].push(pin);
+      wire(`${from}:${pin}`, `J-200:${on}`);
+      if (kind === 0) wire(`J-200:${on}`, `${right}:${far}`);
+      if (kind > 0) wire(`J-200:${on}`, `${one}:${pin}`);
+      if (kind === 1 || (kind === 3 && pin !== '1')) wire(`${one}:${pin}`, `${right}:${far}`);
+      if (kind === 2) { wire(`${one}:${pin}`, `${two}:${pin}`); wire(`${two}:${pin}`, `${right}:${far}`); }
+      if (kind === 3 && pin === '1') { wire(`${one}:1`, `${two}:in`); wire(`${two}:a`, `${right}:1`); wire(`${two}:b`, `C-1${r}2:1`); }
+    }
+  }
+  return makeProject(nodes, wires, [...drawn].map((d, i) => [`L-${String(i + 1).padStart(4, '0')}`, ...d.split(',')]));
+}
+
+function makeProject(NODES, WIRES, LINES, change = () => {}) {
+  const end = endIn(NODES);
+  const of = (kind) => Object.entries(NODES).filter(([, n]) => n[0] === kind);
   const dataset = {
     project: { schema_version: '1.0.0', id: 'demo', name: 'Demo car', vehicle: '', team: '', created: '2026-01-01', units: { length: 'mm', gauge_system: 'AWG' }, color_map: { rules: [] } },
     enclosures: [{ id: 'ZONE-001', name: 'Rear box', kind: 'zone' }],
