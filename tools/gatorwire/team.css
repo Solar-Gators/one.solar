@@ -120,8 +120,13 @@
 .os-signin { padding: 5px 12px; border: 1px solid currentColor; border-radius: 6px; color: inherit; font-size: 13px; font-weight: 600; text-decoration: none; }
 
 @media (max-width: 640px) {
-  .gwt-car { max-width: 46vw; }
-  .gwt-state small { max-width: 120px; }
+  /* The car, whether it's saved, and "•••" share one line. Who saved it is one tap away. */
+  .gwt-car { flex: 0 1 auto; min-width: 0; max-width: 46vw; min-height: 44px; }
+  :root .studio-shell button.save-state.gwt-state { flex: 0 1 auto; min-width: 0; min-height: 44px; }
+  .gwt-state > span { min-width: 0; }
+  .gwt-state b { overflow: hidden; text-overflow: ellipsis; }
+  .gwt-state small { display: none; }
+  .topbar { flex-wrap: wrap; }
   :is(.gwt, .ask-dialog) .form-actions .btn { flex: 1 1 auto; min-height: 44px; }
   :is(.gwt, .pm-pick) .btn-sm { min-height: 36px; }
   :is(.gwt, .ask-dialog, .pm-pick) :is(input:not([type=checkbox]), textarea, select) { font-size: 16px; }   /* smaller, and iPhones zoom in */

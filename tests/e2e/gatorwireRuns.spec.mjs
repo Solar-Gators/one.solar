@@ -245,6 +245,36 @@ test('files are under one button, and Clear all asks first', async ({ page }) =>
   await expect(page.locator('.gw-file .menu-popover')).toHaveCount(0);
 });
 
+test('the drawing has the room: the zoom buttons float, and on a phone the files are in "•••"', async ({ page }) => {
+  await start(page);
+  const more = page.getByRole('button', { name: 'Project actions' });
+  const menus = page.locator('.menu-popover');
+  const [bar, drawing] = [await page.locator('.topbar').boundingBox(), await page.locator('.diagram-scroll').boundingBox()];
+  expect(Math.abs(bar.y + bar.height - drawing.y)).toBeLessThan(45);   // nothing between them (a message may show for a moment)
+  await more.click();
+  await expect(menus).toBeVisible();
+  await expect(menus.getByText('Save file')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(menus).toHaveCount(0);
+  await more.click();
+  await page.getByRole('button', { name: 'File' }).click();   // one menu at a time
+  await expect(menus).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 390, height: 780 });
+  const top = (css) => page.locator(css).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  expect(new Set([await top('.gwt-car'), await top('.gwt-state'), await top('.menu-button')]).size).toBe(1);
+  expect(await top('.gw-find')).toBe(await top('.gw-table-button'));
+  await expect(page.locator('.gw-file')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await more.click();
+  await expect(menus.getByRole('button', { name: 'Edit drawing' })).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), menus.getByRole('button', { name: 'Save file' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/\.json$/);
+  await expect(menus).toHaveCount(0);
+});
+
 test('clicking an item lists its connections', async ({ page }) => {
   await start(page);
   await click(page, 'C-001');

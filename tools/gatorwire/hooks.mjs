@@ -62,6 +62,8 @@ const HOOKS = [
   ['zooming to what the search box found', '.gwZoom=', '($a.preventDefault(),$b($c*($a.deltaY<0?1.12:1/1.12),$a.clientX,$a.clientY))};return $d.addEventListener(',
     '($a.preventDefault(),$b($c*($a.deltaY<0?1.12:1/1.12),$a.clientX,$a.clientY))};return $d.gwZoom=$b,$d.addEventListener('],
   ['the shorter toolbar', 'GatorWireAddon.Toolbar', '(0,$a.jsxs)(`div`,{className:`topbar-actions`,children:', '(0,$a.jsxs)(GatorWireAddon.Toolbar,{store:@store,loaded:@loaded,children:'],
+  ['the ••• menu', 'GatorWireAddon.InMore', 'onClick:()=>$a(e=>!e),"aria-label":`Project actions`,children:`•••`}),$b&&(0,$c.jsxs)(`div`,{className:`menu-popover`,children:[',
+    'onClick:()=>$a(e=>!e),"aria-label":`Project actions`,"aria-expanded":$b,children:`•••`}),$b&&(0,$c.jsxs)(`div`,{className:`menu-popover gw-more-menu`,children:[(0,$c.jsx)(GatorWireAddon.InMore,{close:()=>$a(!1)}),'],
   // Where the wires go on the board (lanes.js, board.js).
   ['the gap being drawn', 'GatorWireAddon.cable=', 'let $a=$b.getBoundingClientRect();$c({width:$a.width,height:$a.height});', 'GatorWireAddon.cable=$b;$&'],
   ['the way each wire goes', 'way:GatorWireAddon.way(', '$a.push({id:$b.segment.id,words:GatorWireAddon.wireWords($c,$b.segment.id),a:$d,b:$e,', '$a.push({id:$b.segment.id,way:GatorWireAddon.way(GatorWireAddon.cable,$b.segment.id,$a),words:GatorWireAddon.wireWords($c,$b.segment.id),a:$d,b:$e,'],
