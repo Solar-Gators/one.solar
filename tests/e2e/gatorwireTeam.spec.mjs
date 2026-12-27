@@ -7,6 +7,8 @@ import { test, expect } from '@playwright/test';
 import { open, signUp, sql, watch } from './helpers.mjs';
 import { demoProject } from '../support/gatorwire-demo.mjs';
 
+test.describe.configure({ timeout: 240_000 });   // several people signing in one after another, each a fresh page
+
 const LEAD = { name: 'Eli Electrical', email: 'eli@ufl.edu', password: 'password-1' };
 const shape = (page, id) => page.locator(`.diagram-paper g[data-cell-id="cell-${id}"]`);
 const side = (page, label) => page.locator('.gw-side').getByLabel(label, { exact: true });
