@@ -30,6 +30,24 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await expect(rows).toHaveCount(9);
   for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(41);
   await shot(page, 'm1-finances');
+  // whole words for the status and the category, on a laptop and a small window, with the longest standard step
+  await sql(page, `update finance_purchases set dept_status = 'dept_approved', category = 'Suspension' where description = 'Zip ties'`);
+  await page.reload();
+  await expect(rows).toHaveCount(9);
+  const cut = () => page.evaluate(() => {
+    const pen = document.createElement('canvas').getContext('2d');
+    return [...document.querySelectorAll('#ledger-body .step-select, #ledger-body [data-f="category"]')].filter((x) => {
+      const c = getComputedStyle(x);
+      pen.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+      return pen.measureText(x.value && x.selectedOptions ? x.selectedOptions[0].text : x.value).width > x.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+    }).map((x) => x.selectedOptions?.[0].text || x.value);
+  });
+  expect(await cut()).toEqual([]);
+  for (const width of [1240, 1100, 800]) {
+    await page.setViewportSize({ width, height: 768 });
+    expect(await cut()).toEqual([]);
+  }
+  await laptop(page);
 
   // Editing a cell shows that purchase beside the list; its notes and order number save from there
   const panel = page.locator('#ledger-panel');

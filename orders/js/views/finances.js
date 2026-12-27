@@ -480,7 +480,7 @@ function drawPurchases(box, s) {
   const recategorize = canEdit && Number(s.config.schemaVersion) >= 20;
   const categoryCell = (l) => {
     if (l.kind === 'own' ? !canEdit : !recategorize) return esc(l.category || '—');
-    if (l.kind === 'own') return input(l, 'category', l.category, 'list="fin-categories" aria-label="Category"');
+    if (l.kind === 'own') return input(l, 'category', l.category, `list="fin-categories" aria-label="Category" title="${esc(l.category)}"`);
     const moved = l.category !== l.answer;
     return input(l, 'category', l.category, `list="fin-categories" placeholder="${esc(l.answer || 'Category')}" aria-label="Category" ${moved ? 'class="is-moved"' : ''}
       title="${esc(moved ? `Moved here by the Treasurer. The request says ${l.answer ? `"${l.answer}"` : 'nothing'}; clear this box to go back to it.` : 'From the request. Type another category to count it there instead.')}"`);
