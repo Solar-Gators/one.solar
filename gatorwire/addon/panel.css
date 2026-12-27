@@ -1,0 +1,147 @@
+/*
+ * GatorWire: the window a click opens, the details panel and "Parts & wires" (tools/gatorwire/panel.js).
+ * Colours come from GatorWire's own tokens, which onesolar-skin.css also sets for light mode.
+ */
+
+/* The drawing gets the whole window. (With no message showing, it used to land in the short row above.) */
+.studio-shell > .workbench { grid-row: 3; }
+
+.gw-shell {
+  display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px; grid-template-areas: "head head" "main side";
+  width: min(1480px, 100%); height: calc(100vh - 52px); max-height: 860px; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: .84rem;
+}
+.gw-shell button, .gw-shell input, .gw-shell select, .gw-shell textarea { border-radius: 6px; }
+.gw-shell :focus-visible, .gw-table-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.gw-head { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.gw-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-right: auto; }
+.gw-title > span, .gw-facts-head > span { color: var(--muted); font-size: .76rem; }
+.gw-title strong { overflow: hidden; font-size: 1.05rem; text-overflow: ellipsis; white-space: nowrap; }
+.gw-title small { color: var(--muted); font-size: .8rem; }
+.gw-close { flex: none; width: 34px; height: 34px; border: 1px solid var(--line-strong); background: var(--panel-2); font-size: 1.1rem; line-height: 1; }
+.gw-switch { display: flex; }
+.gw-switch button { padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--panel); color: var(--muted); font-size: .8rem; }
+.gw-switch button + button { border-left: 0; }
+.gw-switch button:first-child { border-radius: 6px 0 0 6px; }
+.gw-switch button:last-child { border-radius: 0 6px 6px 0; }
+.gw-switch button[aria-pressed="true"], .gw-runs button[aria-pressed="true"], .gw-choices button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); font-weight: 650; box-shadow: inset 0 -2px 0 var(--uf-orange); }
+
+.gw-main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.gw-runs { display: flex; flex: none; flex-wrap: wrap; gap: 6px; max-height: 118px; overflow: auto; padding: 10px 14px 0; }
+.gw-runs button { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border: 1px solid var(--line-strong); background: var(--panel); text-align: left; font-size: .8rem; }
+.gw-runs small { color: var(--muted); font-size: .74rem; font-weight: 400; }
+.gw-say { flex: none; padding: 8px 14px 0; }
+.gw-say p, .gw-say-line { margin: 0 0 4px; padding: 6px 10px; border-left: 3px solid var(--amber); background: var(--panel); font-size: .8rem; }
+
+/* GatorWire's own board, inside the window: its frame and Close button are the window's now. */
+.gw-main > .connection-editor { flex: 1; width: 100%; min-height: 0; max-height: none; border: 0; background: transparent; box-shadow: none; }
+:root .gw-main .ce-head { padding: 8px 14px; border: 0; background: transparent; }
+.gw-main .ce-head > div > span, .gw-main .ce-head small, .gw-main .ce-head strong, .gw-main .ce-close { display: none; }
+.gw-main .ce-head-hint { color: var(--muted); font: .76rem system-ui, sans-serif; letter-spacing: 0; }
+.gw-main .ce-board { padding-top: 4px; }
+.gw-main .ce-node { flex-basis: auto; align-content: start; }
+.gw-main .ce-board { padding-inline: 6px; }
+.gw-main .ce-column { flex: 0 1 212px; min-width: 150px; }
+.gw-main .ce-node { min-width: 0; }
+.gw-main .ce-cable { min-width: 66px; }   /* four columns side by side on a 1366-wide laptop */
+.gw-main .ce-extend { margin: 0 3px; }
+/* A black wire in dark mode and a white one in light mode still need an edge to be seen by. */
+.gw-main .ce-line-wire { filter: drop-shadow(0 0 .7px var(--muted)); }
+.gw-gauge { display: none; }   /* on every wire at once they'd run into each other */
+.ce-line:is(:hover, .selected, .hot) .gw-gauge { display: inline; }
+.gw-card-facts { overflow: hidden; padding: 4px 6px; border: 1px solid transparent; background: var(--panel-2); color: var(--ink); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: .74rem; }
+.gw-card-facts.empty { color: var(--muted); }
+.gw-card-facts:hover { border-color: var(--uf-orange); }
+
+/* ---- Details ---- */
+.gw-side { grid-area: side; min-height: 0; overflow: auto; padding: 14px; border-left: 1px solid var(--line); }
+.gw-facts { display: grid; gap: 11px; }
+.gw-facts-head { display: grid; gap: 1px; }
+.gw-facts-head strong { font-size: 1rem; }
+.gw-facts-head small, .gw-empty { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.gw-missing { margin: 0; color: var(--amber); font-size: .8rem; }
+.gw-choices { display: flex; flex-wrap: wrap; gap: 4px; max-height: 92px; overflow: auto; }
+.gw-choices button { padding: 3px 7px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--muted); font: .72rem var(--mono); }
+.gw-choices .gw-all { border-style: dashed; font-family: inherit; }
+.gw-fact { display: grid; gap: 4px; }
+.gw-label { color: var(--muted); font-size: .78rem; }
+.gw-with { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gw-fact input, .gw-fact select, .gw-fact textarea, .gw-tools input[type="search"] {
+  box-sizing: border-box; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font: inherit; font-size: .84rem;
+}
+.gw-fact > input, .gw-fact > select, .gw-fact > textarea { width: 100%; }
+.gw-with > input, .gw-with > select { flex: 1 1 90px; }
+.gw-with > .gw-unit { flex: 0 0 auto; padding: 0 4px; color: var(--muted); }
+/* Only the dots show, over the real menu; what was chosen is said in the box beside it. */
+.gw-orsay { position: relative; display: grid; place-items: center; width: 26px; height: 34px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+.gw-orsay:hover, .gw-orsay:focus-within { border-color: var(--uf-orange); }
+.gw-orsay select { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.gw-fact textarea { height: auto; padding: 7px 9px; resize: vertical; }
+.gw-fact ::placeholder { color: var(--muted); opacity: .85; }
+.gw-fact a { color: var(--cyan); white-space: nowrap; font-size: .8rem; }
+.gw-last { padding: 7px 10px; border: 1px solid var(--line-strong); background: var(--panel-2); font-size: .8rem; }
+.gw-last:hover, .gw-choices button:hover, .gw-runs button:hover, .gw-back:hover { border-color: var(--uf-orange); }
+.gw-bad { color: var(--red); font-size: .78rem; }
+.gw-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.gw-swatches button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; }
+.gw-swatches button[aria-pressed="true"] { outline: 2px solid var(--uf-orange); outline-offset: 2px; }
+.gw-facts-foot { display: flex; align-items: center; gap: 8px; min-height: 32px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); }
+.gw-facts-foot button, .gw-back { padding: 5px 10px; border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--ink); font-size: .8rem; }
+.gw-facts-foot .gw-remove { margin-left: auto; color: var(--red); }
+.gw-back { margin-top: 12px; }
+
+/* ---- The list of connections ---- */
+.gw-list { display: grid; align-content: start; gap: 10px; min-height: 0; overflow: auto; padding: 12px 14px; }
+.gw-list section { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.gw-list section header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; }
+.gw-list section header strong { font-size: .92rem; }
+.gw-list section header span { color: var(--muted); font-size: .8rem; }
+.gw-list section header em { color: var(--amber); font-size: .78rem; font-style: normal; }
+.gw-list section header button { margin-left: auto; padding: 4px 10px; border: 1px solid var(--line-strong); background: var(--panel-2); font-size: .78rem; }
+.gw-list table, .gw-rows table { width: 100%; border-collapse: collapse; }
+.gw-list td { padding: 5px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+.gw-list td:first-child { width: 24%; }
+.gw-list td:last-child { width: 40%; text-align: right; }
+.gw-list table { table-layout: fixed; }
+.gw-list td { overflow-wrap: anywhere; }
+.gw-list td b, .gw-wire, .gw-name { font-family: var(--mono); font-size: .78rem; }
+.gw-wire { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 2px 4px; padding: 3px 8px; border: 1px solid var(--line-strong); background: var(--panel); }
+.gw-wire small { color: var(--muted); font-family: system-ui, sans-serif; font-size: .74rem; }
+.gw-wire:hover, .gw-wire[aria-pressed="true"] { border-color: var(--uf-orange); }
+.gw-wire i, .gw-dot { flex: none; display: inline-block; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; }
+.gw-spare { margin: 0; color: var(--muted); }
+
+/* ---- Parts & wires ---- */
+.gw-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--amber); color: #fff; text-align: center; font-size: .7rem; font-style: normal; font-weight: 700; }
+:root[data-theme="dark"] .gw-count { color: #04101a; }
+.gw-tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; }
+.gw-tools input[type="search"] { width: 190px; }
+.gw-tools label { display: flex; align-items: center; gap: 6px; font-size: .82rem; cursor: pointer; }
+.gw-rows { flex: 1; min-height: 0; overflow: auto; background: var(--panel); }
+.gw-rows th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; background: var(--panel-2); color: var(--muted); text-align: left; font-size: .76rem; font-weight: 600; box-shadow: 0 1px 0 var(--line-strong); }
+.gw-rows td { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.gw-rows tbody tr { cursor: pointer; }
+.gw-rows tbody tr:hover, .gw-rows tr.on { background: var(--panel-2); }
+.gw-rows tr.on td:first-child { box-shadow: inset 3px 0 0 var(--uf-orange); }
+.gw-name { white-space: nowrap; padding: 0; border: 0; background: none; text-align: left; font-weight: 650; }
+.gw-none { color: var(--muted); }
+.gw-lacks { color: var(--amber); font-size: .78rem; }
+.gw-dot { margin-right: 6px; vertical-align: -1px; }
+.gw-rows > .gw-empty { padding: 24px; text-align: center; }
+
+/* ---- Pointing at the drawing ---- */
+.gw-tip { position: fixed; z-index: 60; display: grid; gap: 3px; max-width: 316px; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: .8rem; pointer-events: none; }
+.gw-tip p { margin: 0; color: var(--muted); }
+.gw-tip small { color: var(--amber); }
+
+@media (max-width: 900px), (max-height: 500px) {
+  .ce-overlay { padding: 0; }
+  .gw-shell { grid-template: auto minmax(0, 1.2fr) minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "head" "main" "side"; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .gw-side { border-top: 1px solid var(--line-strong); border-left: 0; }
+  .gw-head { flex-wrap: wrap; gap: 8px; }
+  .gw-title { flex: 1; }
+  .gw-head .gw-switch { order: 3; width: 100%; }
+  .gw-head .gw-switch button { flex: 1; }
+  .gw-fact input, .gw-fact select, .gw-fact textarea { font-size: 16px; }   /* smaller, and an iPhone zooms in */
+  .gw-swatches button { width: 32px; height: 32px; }
+}

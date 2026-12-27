@@ -1,0 +1,455 @@
+/**
+ * GatorWire: what opens when you click something on the drawing, and "Parts & wires".
+ *
+ * The build (gatorwire/index.html) is minified, so everything new lives in these plain files instead, and
+ * tools/gatorwire-onesolar.mjs only adds a few short hooks to the build that call `GatorWireAddon`:
+ *   Shell        around GatorWire's own board: the whole run, a list of connections, and the details panel
+ *   Extras       the "Parts & wires" window and the card that shows when you point at something
+ *   TableButton  its button in the toolbar        CardFacts  the line under each name on the board
+ *   Picked       tells the panel which wire was clicked on the board
+ * React is the build's own copy, handed over by `use()`. Which wires go where: runs.js. The facts: facts.js.
+ */
+import { contactOf, nodeOf, openView, readDrawing } from './runs.js';
+import {
+  COLOURS, CONNECTOR_TYPES, FACTS, GAUGES, KINDS, STATES, UNITS, cleanGauge, combineFacts, exportWith, factText, fromMm, gaugeText, keepFacts, linkWires,
+  missingOf, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write,
+} from './facts.js';
+
+let React;
+const h = (tag, props, ...children) => React.createElement(tag, props, ...children);
+const cx = (...names) => names.filter(Boolean).join(' ');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** The open window's way to hear from GatorWire's own board, which doesn't know about it. */
+const live = { pick: null, node: null, table: null };
+
+const remember = (key, value) => { try { localStorage.setItem(`gatorwire:${key}`, value); } catch { /* private window: just don't remember */ } };
+const recall = (key) => { try { return localStorage.getItem(`gatorwire:${key}`); } catch { return null; } };
+const unitNow = () => (UNITS[recall('unit')] ? recall('unit') : 'mm');
+
+const NAMES = { components: ['Item', 'Items'], connectors: ['Connector', 'Connectors'], junctions: ['Splice', 'Splices'], segments: ['Wire', 'Wires'] };
+const endWords = (ds, end) => (nodeOf(end) ? `${nameIn(ds, nodeOf(end))}: ${contactOf(end)}` : 'not connected');
+const nameIn = (ds, id) => [...ds.components, ...ds.connectors, ...ds.junctions].find((n) => n.id === id)?.name ?? id;
+const wireEnds = (ds, wire) => `${endWords(ds, wire.end_a)} → ${endWords(ds, wire.end_b)}`;
+const colourOf = (record, parts) => { const v = read(record, FACTS.segments[1], parts); return v.state === 'VALUE' ? strokeOf(v.value) : null; };
+
+// ---- The details panel -----------------------------------------------------------------------------
+
+/** The facts of one thing, or of several of the same kind at once. Every change is saved as it's made. */
+function Facts({ store, list, ids, choices, onChoose }) {
+  const [saved, setSaved] = React.useState(false);
+  const parts = store.model.partById;
+  const records = store.ds[list].filter((r) => ids.includes(r.id));
+  React.useEffect(() => setSaved(false), [list, ids.join()]);
+  if (!records.length) return null;
+
+  const set = (fact, next) => {
+    store.batch((ds) => {
+      for (const r of ds[list]) {
+        if (!ids.includes(r.id)) continue;
+        write(r, fact, next);
+        // GatorWire marks a new wire "not chosen yet"; once nothing is missing that's no longer true.
+        if (list === 'segments' && !missingOf(list, r, parts).length) { delete r.resolution; delete r.resolution_note; }
+      }
+    }, `set ${fact.key}`);
+    store.persist();
+    setSaved(true);
+  };
+  const one = records.length === 1 ? records[0] : null;
+  const missing = [...new Set(records.flatMap((r) => missingOf(list, r, parts)))];
+  const [single, many] = NAMES[list];
+  return h('div', { className: 'gw-facts' },
+    h('div', { className: 'gw-facts-head' },
+      h('span', null, one ? single : many),
+      h('strong', null, one ? one.name ?? one.id : `${records.length} chosen`),
+      one && list === 'segments' ? h('small', null, wireEnds(store.ds, one)) : null,
+      !one ? h('small', null, 'What you set here goes on all of them.') : null),
+    choices?.length > 1 ? h('div', { className: 'gw-choices', role: 'group', 'aria-label': 'Wires to change' },
+      choices.map((id) => h('button', { key: id, type: 'button', 'aria-pressed': ids.includes(id), onClick: () => onChoose(ids.includes(id) && ids.length > 1 ? ids.filter((x) => x !== id) : ids.includes(id) ? ids : [...ids, id]) }, id)),
+      h('button', { type: 'button', className: 'gw-all', onClick: () => onChoose(ids.length === choices.length ? [choices[0]] : choices) }, ids.length === choices.length ? 'Just one' : `All ${choices.length}`)) : null,
+    missing.length ? h('p', { className: 'gw-missing' }, `Still missing: ${missing.join(', ')}`) : null,
+    FACTS[list].map((fact) => {
+      if (!one && fact.one) return null;
+      const values = records.map((r) => read(r, fact, parts));
+      const mixed = values.some((v) => v.state !== values[0].state || String(v.value) !== String(values[0].value));
+      // Notes that differ stay as they are: typing here would write over every one of them.
+      if (mixed && fact.type === 'long') return null;
+      return h(Fact, { key: `${list} ${ids.join()} ${fact.key} ${mixed} ${values[0].state} ${values[0].value ?? ''}`, fact, value: mixed ? { state: 'UNSET' } : values[0], mixed, record: one, store, list, set: (next) => set(fact, next) });
+    }),
+    h('div', { className: 'gw-facts-foot' },
+      h('small', { role: 'status' }, saved ? 'Saved.' : 'Saves as you go.'),
+      saved && store.undo ? h('button', { type: 'button', onClick: () => { store.undo(); setSaved(false); } }, 'Undo') : null,
+      one && list === 'segments' ? h('button', { type: 'button', className: 'gw-remove', onClick: () => removeWire(store, one.id) }, 'Remove wire') : null));
+}
+
+function removeWire(store, id) {
+  store.batch((ds) => {
+    ds.segments = ds.segments.filter((s) => s.id !== id);
+    for (const l of ds.links) if (l.conductor_ids?.includes(id)) l.conductor_ids = l.conductor_ids.filter((x) => x !== id);
+  }, `remove wire ${id}`);
+  store.persist();
+}
+
+function Fact({ fact, value, mixed, record, store, list, set }) {
+  const label = fact.label;
+  const text = value.state === 'VALUE' ? String(value.value) : '';
+  const hint = mixed ? 'Different on each' : STATES[value.state] ?? fact.hint ?? '';
+  const say = (state) => set({ state });
+  const put = (v) => set({ state: 'VALUE', value: v });
+  let control;
+  if (fact.type === 'gauge') control = h(Gauge, { label, value, mixed, put, say });
+  else if (fact.type === 'colour') {
+    control = h(React.Fragment, null,
+      h('div', { className: 'gw-swatches' }, COLOURS.map((c) => h('button', { key: c, type: 'button', title: c, 'aria-label': `Colour ${c}`, 'aria-pressed': text.toLowerCase() === c, style: { background: strokeOf(c) }, onClick: () => put(c) }))),
+      h('div', { className: 'gw-with' }, h(Text, { label, text, hint: hint || 'or type one, e.g. red/white', save: (t) => (t ? put(t) : say('UNSET')) }), h(OrSay, { label, value, say })));
+  } else if (fact.type === 'length') control = h(Length, { label, value, hint, put, say });
+  else if (fact.type === 'harness') control = h(Harness, { store, label, text, mixed, put, say });
+  else if (fact.type === 'pins') control = h(Pins, { store, record, label, value, text, hint, put, say });
+  else if (fact.type === 'choice') {
+    control = h('select', { 'aria-label': label, value: text ? `=${text}` : value.state === 'UNSET' ? '' : value.state, onChange: (e) => (e.target.value.startsWith('=') ? put(e.target.value.slice(1)) : say(e.target.value || 'UNSET')) },
+      h('option', { value: '' }, mixed ? 'Different on each' : 'Not set'),
+      [...new Set([...fact.options, text].filter(Boolean))].map((o) => h('option', { key: o, value: `=${o}` }, o)),
+      Object.entries(STATES).map(([k, words]) => h('option', { key: k, value: k }, words)));
+  } else if (fact.type === 'link') {
+    const good = safeLink(text);
+    control = h('div', { className: 'gw-with' }, h(Text, { label, text, hint: hint || 'https://…', save: (t) => (t ? put(t) : say('UNSET')) }),
+      good ? h('a', { href: good, target: '_blank', rel: 'noopener noreferrer' }, 'Open ↗') : null,
+      text && !good ? h('small', { className: 'gw-bad' }, "That doesn't look like a web link.") : null);
+  } else if (fact.type === 'long') control = h(Text, { label, text, hint, long: true, save: (t) => (t ? put(t) : say('UNSET')) });
+  else {
+    const input = h(Text, { label, text, hint, suggest: suggestions(store, list, fact), save: (t) => (t ? put(t) : say('UNSET')) });
+    control = fact.at ? h('div', { className: 'gw-with' }, input, h(OrSay, { label, value, say })) : input;
+  }
+  return h('div', { className: cx('gw-fact', `gw-fact-${fact.type ?? 'text'}`) }, h('span', { className: 'gw-label' }, label, value.from ? h('small', null, ` from the parts list: ${value.from}`) : null), control);
+}
+
+/** What was already typed for this fact anywhere in the project, so the same part is spelled the same way. */
+function suggestions(store, list, fact) {
+  const used = store.ds[list].map((r) => read(r, fact, store.model.partById)).filter((v) => v.state === 'VALUE').map((v) => String(v.value));
+  return [...new Set([...used, ...(fact.suggest === 'connector' ? CONNECTOR_TYPES : [])])].slice(0, 40);
+}
+
+/** Text that is saved when you leave it, press Enter, or close the window while still typing. Escape puts it back. */
+function Text({ label, text, hint, save, suggest, long }) {
+  const [draft, setDraft] = React.useState(text);
+  const now = React.useRef();
+  now.current = { draft, text, save };
+  const done = React.useRef(false);
+  const commit = () => {
+    const { draft: d, text: t, save: s } = now.current;
+    if (done.current || d.trim() === t) return;
+    done.current = true;
+    s(d.trim());
+  };
+  React.useEffect(() => { done.current = false; return commit; }, []);
+  const id = React.useId();
+  return h(React.Fragment, null,
+    h(long ? 'textarea' : 'input', { 'aria-label': label, value: draft, placeholder: hint, rows: long ? 3 : undefined, list: suggest?.length ? id : undefined, spellCheck: !!long,
+      onChange: (e) => { done.current = false; setDraft(e.target.value); }, onBlur: commit,
+      onKeyDown: (e) => {
+        if (e.key === 'Enter' && !long) commit();
+        if (e.key === 'Escape') { e.stopPropagation(); setDraft(text); }
+      } }),
+    suggest?.length ? h('datalist', { id }, suggest.map((s) => h('option', { key: s, value: s }))) : null);
+}
+
+/** "To be decided", "Not known", "Doesn't apply": an answer when there's nothing to type. */
+function OrSay({ label, value, say }) {
+  return h('span', { className: 'gw-orsay' }, h('span', { 'aria-hidden': true }, '…'), h('select', { 'aria-label': `${label}: nothing to type`, title: 'To be decided, not known, doesn\'t apply', value: STATES[value.state] ? value.state : '', onChange: (e) => say(e.target.value || 'UNSET') },
+    h('option', { value: '' }, value.state === 'VALUE' ? 'Clear' : 'Blank'), Object.entries(STATES).map(([k, words]) => h('option', { key: k, value: k }, words))));
+}
+
+function Gauge({ label, value, mixed, put, say }) {
+  const [other, setOther] = React.useState(false);
+  const text = value.state === 'VALUE' ? cleanGauge(value.value) : '';
+  const last = recall('last-gauge');
+  const pick = (g) => { remember('last-gauge', g); put(g); };
+  if (other) return h(Text, { label, text, hint: 'e.g. 21 AWG or 0.5 mm²', save: (t) => (t ? pick(cleanGauge(t)) : say('UNSET')) });
+  return h('div', { className: 'gw-with' },
+    h('select', { 'aria-label': label, value: text ? `=${text}` : value.state === 'UNSET' ? '' : value.state,
+      onChange: (e) => { const v = e.target.value; if (v === 'other') setOther(true); else if (v.startsWith('=')) pick(v.slice(1)); else say(v || 'UNSET'); } },
+    h('option', { value: '' }, mixed ? 'Different on each' : 'Choose a size'),
+    [...(text && !GAUGES.includes(text) ? [text] : []), ...GAUGES].map((g) => h('option', { key: g, value: `=${g}` }, gaugeText(g))),
+    h('option', { value: 'other' }, 'Another size…'),
+    Object.entries(STATES).map(([k, words]) => h('option', { key: k, value: k }, words))),
+    last && last !== text ? h('button', { type: 'button', className: 'gw-last', title: 'The size you used last', onClick: () => pick(last) }, `Use ${gaugeText(last)}`) : null);
+}
+
+function Length({ label, value, hint, put, say }) {
+  const [unit, setUnit] = React.useState(unitNow);
+  const [bad, setBad] = React.useState(false);
+  const text = value.state === 'VALUE' ? fromMm(value.value, unit) : '';
+  return h(React.Fragment, null, h('div', { className: 'gw-with' },
+    h(Text, { key: `${unit}${text}`, label, text, hint: hint || `e.g. 350, or 35 cm`, save: (t) => {
+      if (!t) return say('UNSET');
+      const mm = toMm(t, unit);
+      setBad(mm === null);
+      return mm === null ? undefined : put(mm);
+    } }),
+    h('select', { className: 'gw-unit', 'aria-label': 'Length unit', value: unit, onChange: (e) => { remember('unit', e.target.value); setUnit(e.target.value); } }, Object.keys(UNITS).map((u) => h('option', { key: u, value: u }, u))),
+    h(OrSay, { label, value, say })),
+  bad ? h('small', { className: 'gw-bad', role: 'alert' }, 'Type a number, like 350 or 35 cm. That was not saved.') : null);
+}
+
+function Harness({ store, label, text, mixed, put, say }) {
+  const [adding, setAdding] = React.useState(false);
+  const make = (name) => {
+    const used = store.ds.harnesses.map((x) => Number(/^H-(\d+)$/.exec(x.id)?.[1] ?? 0));
+    const id = `H-${String(Math.max(0, ...used) + 1).padStart(3, '0')}`;
+    store.create('harnesses', { id, name, status: 'Draft' });
+    put(id);
+  };
+  if (adding) return h(Text, { label: 'New harness name', text: '', hint: 'Harness name, e.g. Rear to driver', save: (t) => { setAdding(false); if (t) make(t); } });
+  return h('select', { 'aria-label': label, value: mixed ? 'mixed' : text, onChange: (e) => (e.target.value === '+' ? setAdding(true) : e.target.value ? put(e.target.value) : say('UNSET')) },
+    mixed ? h('option', { value: 'mixed', disabled: true }, 'Different on each') : null,
+    h('option', { value: '' }, 'None (inside a box)'), store.ds.harnesses.map((x) => h('option', { key: x.id, value: x.id }, x.name)), h('option', { value: '+' }, '+ New harness…'));
+}
+
+function Pins({ store, record, label, value, text, hint, put, say }) {
+  const have = record?.cavities.length ?? 0;
+  const want = Number(text) || 0;
+  const add = () => {
+    store.batch((ds) => {
+      const c = ds.connectors.find((x) => x.id === record.id);
+      const names = new Set(c.cavities.map((p) => p.cavity));
+      for (let n = 1; c.cavities.length < want && n < 1000; n++) if (!names.has(String(n))) c.cavities.push({ cavity: String(n), status: { physical_status: 'EMPTY', usage_status: 'SPARE' } });
+    }, `add pins to ${record.id}`);
+    store.persist();
+  };
+  return h(React.Fragment, null,
+    h('div', { className: 'gw-with' }, h(Text, { label, text, hint: hint || (record ? `${have} on the board` : 'how many'), save: (t) => (!t ? say('UNSET') : /^\d{1,3}$/.test(t) ? put(Number(t)) : undefined) }), h(OrSay, { label, value, say })),
+    record && want > have ? h('button', { type: 'button', className: 'gw-last', onClick: add }, `The board shows ${have}. Add the other ${want - have}`) : null,
+    record && want && want < have ? h('small', { className: 'gw-bad' }, `The board shows ${have} pins.`) : null);
+}
+
+// ---- The window a click opens ----------------------------------------------------------------------
+
+function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrivedOn, ...rest }) {
+  const drawing = React.useMemo(() => readDrawing(loaded.diagram, loaded.entityOf), [loaded.diagram]);
+  const target = React.useMemo(() => (link
+    ? { link: link.id, nodes: initialNodes, wires: linkWires(store.ds, link, { nodes: initialNodes, conductors: arrivedOn }) }
+    : { node: expandAtOpen }), []);
+  const isItem = store.ds.components.some((c) => c.id === target.node);
+  const list = target.node ? (isItem ? 'components' : store.ds.connectors.some((c) => c.id === target.node) ? 'connectors' : 'junctions') : 'segments';
+  const [shown, setShown] = React.useState({ only: undefined, turn: 0 });
+  const [asList, setAsList] = React.useState(isItem);
+  const [chosen, setChosen] = React.useState({ list, ids: target.node ? [target.node] : target.wires });
+
+  // The words and choices follow every edit; the board keeps its columns while it's being worked on.
+  const now = React.useMemo(() => openView(store.ds, drawing, target, shown.only), [store.ds, shown.only]);
+  const columns = React.useMemo(() => (shown.pair ?? now.columns), [shown.turn, asList]);
+  const pick = (only, pair) => { setShown((s) => ({ only, pair, turn: s.turn + 1 })); setAsList(false); };
+
+  live.pick = (id) => setChosen({ list: 'segments', ids: [id] });
+  live.node = (id) => setChosen({ list: KINDS[now.ix.nodes.get(id)?.kind], ids: [id] });
+  React.useEffect(() => () => { live.pick = live.node = null; }, []);
+  useEscape(rest.onClose);
+
+  const what = link ? 'Wire' : NAMES[list][0];
+  const title = link ? (now.groups.length === 1 ? now.groups[0].names.join(' → ') : (initialNodes ?? []).filter(Boolean).map(now.name).join(' → ') || 'Line on the drawing') : now.name(target.node);
+  const words = (g) => g.path.map((id, i) => (id === target.node ? null : g.names[i])).filter(Boolean).join(' → ') || 'Nothing on the other side';
+  const say = sentences(now);
+  const alive = (ids) => ids.filter((id) => store.ds[chosen.list].some((r) => r.id === id));
+  const sideIds = alive(chosen.ids);
+  return h('div', { className: 'gw-shell', role: 'dialog', 'aria-label': `${what}: ${title}` },
+    // The card whose details are open is marked. The cards are GatorWire's own, so this is said in a style, not a class.
+    chosen.list !== 'segments' && sideIds.length ? h('style', null, `.gw-main [data-node="${CSS.escape(sideIds[0])}"] { border-color: var(--uf-orange) }`) : null,
+    h('header', { className: 'gw-head' },
+      h('div', { className: 'gw-title' }, h('span', null, what), h('strong', null, title)),
+      target.node ? h('div', { className: 'gw-switch', role: 'group', 'aria-label': 'Show as' },
+        h('button', { type: 'button', 'aria-pressed': asList, onClick: () => setAsList(true) }, 'List'),
+        h('button', { type: 'button', 'aria-pressed': !asList, onClick: () => { setAsList(false); setShown((s) => ({ ...s, turn: s.turn + 1 })); } }, 'Pins and wires')) : null,
+      h('button', { type: 'button', className: 'gw-close', 'aria-label': 'Close', onClick: rest.onClose }, '×')),
+    h('div', { className: 'gw-main' },
+      !asList && now.groups.length > 1 ? h('div', { className: 'gw-runs', role: 'group', 'aria-label': 'Which run to show' },
+        h('button', { type: 'button', 'aria-pressed': !shown.only && !shown.pair, onClick: () => pick() }, 'Everything'),
+        now.groups.map((g) => h('button', { key: g.key, type: 'button', 'aria-pressed': shown.only === g.key, onClick: () => pick(g.key) },
+          words(g), h('small', null, `${plural(g.wires.length, 'wire')}${g.unfinished ? ', not finished' : ''}`)))) : null,
+      say.length && !asList ? h('div', { className: 'gw-say' }, say.map((s) => h('p', { key: s }, s))) : null,
+      asList
+        ? h(Connections, { store, view: now, id: target.node, isItem, say, onShow: pick, onWire: (id) => setChosen({ list: 'segments', ids: [id] }), chosen: chosen.list === 'segments' ? chosen.ids : [] })
+        : h(Board, { ...rest, store, link, initialNodes: columns, arrivedOn: shown.only ? now.wires : link ? target.wires : undefined, key: shown.turn })),
+    h('aside', { className: 'gw-side', 'aria-label': 'Details' },
+      sideIds.length ? h(Facts, { store, list: chosen.list, ids: sideIds, choices: chosen.list === 'segments' ? [...new Set([...now.wires, ...sideIds])].filter((id) => now.ix.wires.has(id)) : null, onChoose: (ids) => setChosen({ list: 'segments', ids }) })
+        : h('p', { className: 'gw-empty' }, 'Click a pin on each side to join them with a wire. Its gauge, colour and length go here.'),
+      target.node && chosen.ids[0] !== target.node ? h('button', { type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null));
+}
+
+function useEscape(close) {
+  React.useEffect(() => {
+    const key = (e) => { if (e.key === 'Escape' && !e.target.closest?.('input, textarea, select')) close(); };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
+}
+
+/** Everything connected to one thing, as a list: which pin, where it goes, through what, on which wires. */
+function Connections({ store, view, id, isItem, say, onShow, onWire, chosen }) {
+  const parts = store.model.partById;
+  const node = view.ix.nodes.get(id);
+  const used = new Set(view.groups.flatMap((g) => g.contacts));
+  const spare = node.kind === 'junction' ? [] : node.contacts.filter((c) => !used.has(c));
+  const far = (arm) => (arm.end.kind === 'open' ? 'not connected yet' : `${view.name(arm.end.node)}: ${arm.end.contact}${arm.end.kind === 'stops' ? ', not connected further' : ''}`);
+  const wire = (w) => {
+    const r = view.ix.wires.get(w);
+    const facts = shortFacts('segments', r, { parts, unit: unitNow() });
+    return h('button', { key: w, type: 'button', className: 'gw-wire', 'aria-pressed': chosen.includes(w), title: wireEnds(store.ds, r), onClick: () => onWire(w) },
+      h('i', { style: { background: colourOf(r, parts) ?? 'transparent' } }), w, facts ? h('small', null, facts) : null);
+  };
+  return h('div', { className: 'gw-list' },
+    say.map((s) => h('p', { key: s, className: 'gw-say-line' }, s)),
+    view.groups.map((g) => {
+      const between = g.path.filter((x) => x !== id);
+      const ends = isItem ? between.slice(-1) : [between[0], between.at(-1)];
+      const ordered = isItem && g.path[0] !== id ? [between[0]] : ends;
+      const via = between.filter((x) => !ordered.includes(x)).map(view.name);
+      return h('section', { key: g.key },
+        h('header', null,
+          h('strong', null, [...new Set(ordered.filter(Boolean))].map(view.name).join(' → ') || 'Not connected yet'),
+          via.length ? h('span', null, `through ${via.join(', ')}`) : null,
+          g.unfinished ? h('em', null, 'not finished') : null,
+          h('button', { type: 'button', onClick: () => onShow(g.key) }, 'Show pins')),
+        h('table', null, h('tbody', null, g.runs.map((r) => (r.arms.length > 1 && r.arms[0].nodes.at(-1) !== g.path[0] ? { ...r, arms: [r.arms[1], r.arms[0]] } : r)).map((run, i) => h('tr', { key: i },
+          isItem ? h('td', null, h('b', null, run.contact)) : h('td', null, far(run.arms[0])),
+          isItem ? null : h('td', null, h('b', null, `${node.kind === 'junction' ? 'splice' : `pin ${run.contact}`}`)),
+          h('td', null, isItem ? far(run.arms[0]) : run.arms[1] ? far(run.arms[1]) : 'not connected yet'),
+          h('td', null, run.arms.flatMap((a) => a.wires).map(wire)))))));
+    }),
+    isItem ? view.drawn.map((other) => h('section', { key: other }, h('header', null, h('strong', null, view.name(other)), h('em', null, 'drawn, no wire recorded'),
+      h('button', { type: 'button', onClick: () => onShow(undefined, [[id], [other]]) }, 'Join the pins')))) : null,
+    spare.length ? h('p', { className: 'gw-spare' }, `Nothing on ${spare.length === 1 ? 'pin' : 'pins'} ${spare.join(', ')}.`) : null);
+}
+
+/** Under each name on the board: which part it is, or a way to say so. */
+function CardFacts({ store, node }) {
+  const list = KINDS[node.kind];
+  const record = store.ds[list].find((r) => r.id === node.id);
+  if (!record) return null;
+  const facts = shortFacts(list, record, { parts: store.model.partById });
+  return h('button', { type: 'button', className: cx('gw-card-facts', !facts && 'empty'), onClick: () => live.node?.(node.id), title: 'Show the details' }, facts || '+ Add details');
+}
+
+function Picked({ id }) {
+  React.useEffect(() => { live.pick?.(id); }, [id]);
+  return null;
+}
+
+// ---- "Parts & wires", and pointing at the drawing ------------------------------------------------------
+
+function TableButton({ store }) {
+  const missing = React.useMemo(() => Object.keys(FACTS).reduce((n, list) => n + store.ds[list].filter((r) => missingOf(list, r, store.model.partById).length).length, 0), [store.ds]);
+  return h('button', { type: 'button', className: 'gw-table-button', onClick: () => live.table?.(), title: missing ? `${plural(missing, 'thing')} still ${missing === 1 ? 'has' : 'have'} something to fill in` : 'Everything is filled in' },
+    h('b', null, '☰'), h('span', null, 'Parts & wires'), missing ? h('i', { className: 'gw-count' }, missing) : null);
+}
+
+function Extras({ store, loaded }) {
+  const [open, setOpen] = React.useState(false);
+  live.table = () => setOpen(true);
+  return h(React.Fragment, null, h(PointAt, { store, loaded }), open ? h(Table, { store, onClose: () => setOpen(false) }) : null);
+}
+
+const COLUMNS = {
+  segments: [['From', (r, c) => endWords(c.ds, r.end_a)], ['To', (r, c) => endWords(c.ds, r.end_b)], ['Gauge', 'gauge'], ['Colour', 'color'], ['Length', 'length_mm']],
+  connectors: [['Type', 'family'], ['Part number', 'mpn'], ['Pins', (r) => r.cavities.length]],
+  components: [['Part name', 'part_name'], ['Part number', 'mpn'], ['Maker', 'manufacturer']],
+  junctions: [['Splice part', 'part_name'], ['Part number', 'mpn'], ['Joins', (r) => r.ports.length]],
+};
+
+function Table({ store, onClose }) {
+  const parts = store.model.partById;
+  const [list, setList] = React.useState('segments');
+  const [onlyMissing, setOnlyMissing] = React.useState(true);
+  const [find, setFind] = React.useState('');
+  const [ids, setIds] = React.useState([]);
+  useEscape(onClose);
+  const context = { ds: store.ds, parts, unit: unitNow() };
+  const show = (r, get) => (typeof get === 'string' ? factText(r, FACTS[list].find((f) => f.key === get), context) : String(get(r, context)));
+  const all = store.ds[list];
+  const missing = new Map(all.map((r) => [r.id, missingOf(list, r, parts)]));
+  const left = all.filter((r) => missing.get(r.id).length);
+  const text = find.trim().toLowerCase();
+  const rows = all.map((r) => ({ r, cells: COLUMNS[list].map(([, get]) => show(r, get)) }))
+    // What you're working on stays in sight once it's filled in.
+    .filter(({ r }) => ids.includes(r.id) || !onlyMissing || missing.get(r.id).length)
+    .filter(({ r, cells }) => !text || [r.id, r.name, r.notes, ...cells].join(' ').toLowerCase().includes(text));
+  const shownIds = rows.map(({ r }) => r.id);
+  const every = shownIds.length > 0 && shownIds.every((id) => ids.includes(id));
+  const toggle = (id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  const chosen = ids.filter((id) => all.some((r) => r.id === id));
+  return h('div', { className: 'ce-overlay', onMouseDown: (e) => { if (e.target === e.currentTarget) onClose(); } },
+    h('div', { className: 'gw-shell gw-table', role: 'dialog', 'aria-label': 'Parts and wires' },
+      h('header', { className: 'gw-head' },
+        h('div', { className: 'gw-title' }, h('strong', null, 'Parts & wires'), h('small', null, left.length ? `${left.length} of ${plural(all.length, NAMES[list][0].toLowerCase())} still missing something` : 'Nothing missing here')),
+        h('button', { type: 'button', className: 'gw-close', 'aria-label': 'Close', onClick: onClose }, '×')),
+      h('div', { className: 'gw-main' },
+        h('div', { className: 'gw-tools' },
+          h('div', { className: 'gw-switch', role: 'group', 'aria-label': 'Kind' }, ['segments', 'connectors', 'components', 'junctions'].map((k) => h('button', { key: k, type: 'button', 'aria-pressed': list === k, onClick: () => { setList(k); setIds([]); } }, NAMES[k][1]))),
+          h('input', { type: 'search', value: find, onChange: (e) => setFind(e.target.value), placeholder: 'Search', 'aria-label': 'Search' }),
+          h('label', null, h('input', { type: 'checkbox', checked: onlyMissing, onChange: (e) => setOnlyMissing(e.target.checked) }), 'Only what’s missing something')),
+        h('div', { className: 'gw-rows' }, rows.length ? h('table', null,
+          h('thead', null, h('tr', null,
+            h('th', null, h('input', { type: 'checkbox', checked: every, 'aria-label': 'Choose all shown', onChange: () => setIds(every ? [] : shownIds) })),
+            h('th', null, NAMES[list][0]), COLUMNS[list].map(([name]) => h('th', { key: name }, name)), h('th', null, 'Missing'))),
+          h('tbody', null, rows.map(({ r, cells }) => h('tr', { key: r.id, className: ids.includes(r.id) ? 'on' : '', onClick: () => setIds([r.id]) },
+            h('td', { onClick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ids.includes(r.id), 'aria-label': `Choose ${r.name ?? r.id}`, onChange: () => toggle(r.id) })),
+            h('td', null, h('button', { type: 'button', className: 'gw-name' }, r.name ?? r.id)),
+            cells.map((c, i) => h('td', { key: i, className: c ? '' : 'gw-none' }, list === 'segments' && COLUMNS[list][i][1] === 'color' && colourOf(r, parts) ? h('i', { className: 'gw-dot', style: { background: colourOf(r, parts) } }) : null, c || '–')),
+            h('td', { className: 'gw-lacks' }, missing.get(r.id).join(', ')))))) : h('p', { className: 'gw-empty' }, text ? 'Nothing matches that search.' : all.length ? 'Nothing is missing here. Untick the box above to see them all.' : `There are no ${NAMES[list][1].toLowerCase()} yet.`))),
+      h('aside', { className: 'gw-side', 'aria-label': 'Details' }, chosen.length ? h(Facts, { store, list, ids: chosen })
+        : h('p', { className: 'gw-empty' }, 'Click a row to fill it in. Tick several to set the same thing on all of them.'))));
+}
+
+/** Point at something on the drawing: what it is, which part, what it joins and what's missing. Nothing to click. */
+function PointAt({ store, loaded }) {
+  const [tip, setTip] = React.useState(null);
+  const drawing = React.useMemo(() => readDrawing(loaded.diagram, loaded.entityOf), [loaded.diagram]);
+  React.useEffect(() => {
+    let timer, over = null;
+    const hide = () => { clearTimeout(timer); over = null; setTip(null); };
+    const move = (e) => {
+      const cell = e.pointerType === 'mouse' && !e.buttons ? e.target.closest?.('.diagram-paper g[data-cell-id]') : null;
+      const id = cell && loaded.entityOf.get(cell.getAttribute('data-cell-id'));
+      if (!id) { if (over) hide(); return; }
+      if (id === over) return;
+      hide();
+      over = id;
+      timer = setTimeout(() => setTip({ id, x: e.clientX, y: e.clientY }), 350);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerdown', hide);
+    addEventListener('wheel', hide, { passive: true });
+    return () => { hide(); removeEventListener('pointermove', move); removeEventListener('pointerdown', hide); removeEventListener('wheel', hide); };
+  }, [loaded.diagram]);
+  if (!tip) return null;
+  const { ds } = store;
+  const parts = store.model.partById;
+  const line = drawing.lines.find((l) => l.id === tip.id);
+  const link = ds.links.find((l) => l.id === tip.id);
+  const list = Object.values(KINDS).find((k) => k !== 'segments' && ds[k].some((r) => r.id === tip.id));
+  if (!list && !link) return null;
+  const view = openView(ds, drawing, link ? { link: link.id, nodes: line ? [line.a, line.b] : [], wires: linkWires(ds, link, line ? { nodes: [line.a, line.b] } : null) } : { node: tip.id });
+  const record = list ? ds[list].find((r) => r.id === tip.id) : null;
+  const lines = view.groups.slice(0, 4).map((g) => `${g.names.join(' → ')} (${plural(g.wires.length, 'wire')})`);
+  if (view.groups.length > 4) lines.push(`and ${view.groups.length - 4} more`);
+  const lacks = record ? missingOf(list, record, parts) : [];
+  const style = { left: Math.min(tip.x + 14, innerWidth - 330), ...(tip.y > innerHeight - 200 ? { bottom: innerHeight - tip.y + 14 } : { top: tip.y + 16 }) };
+  return h('div', { className: 'gw-tip', role: 'tooltip', style },
+    h('strong', null, record ? record.name : line ? `${view.name(line.a)} → ${view.name(line.b)}` : 'Wire'),
+    record && shortFacts(list, record, { parts }) ? h('p', null, shortFacts(list, record, { parts })) : null,
+    lines.map((l) => h('p', { key: l }, l)),
+    !lines.length ? h('p', null, sentences(view)[0]) : null,
+    lacks.length ? h('small', null, `Missing: ${lacks.join(', ')}`) : null);
+}
+
+// ---- For the build ------------------------------------------------------------------------------------
+
+globalThis.GatorWireAddon = {
+  use: (react) => { React = react; },
+  Shell, Extras, TableButton, CardFacts, Picked,
+  strokeOf, combineFacts, keepFacts, wireListCsv, pinoutsCsv, partsCsv, exportWith,
+  /** What follows a wire's number on the board while you point at it: its gauge, once it has one. */
+  wireWords: (store, id) => {
+    const wire = store.ds.segments.find((s) => s.id === id);
+    const v = wire ? read(wire, FACTS.segments[0], store.model.partById) : { state: 'UNSET' };
+    return v.state === 'VALUE' ? ` · ${gaugeText(v.value)}` : '';
+  },
+};

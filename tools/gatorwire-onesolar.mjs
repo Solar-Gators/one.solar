@@ -4,7 +4,7 @@
  *
  *   npm run gatorwire
  *
- * It does four things:
+ * It does five things:
  *   1. The Share dialog lists every .json file in the repository to pick from (tools/gatorwire/file-picker.js),
  *      instead of a box where you type the file's exact name.
  *   2. The page loads ../shared/theme.js (the shared Light / Dark setting) and gatorwire/onesolar-skin.css + .js:
@@ -14,12 +14,16 @@
  *   4. Drawings are cleaned before they're shown, printed or exported (tools/gatorwire/clean-drawing.js and
  *      gatorwire/purify.min.js, a copy of the dompurify package), and the page gets a Content-Security-Policy
  *      (tools/csp.mjs) that runs only GatorWire's own script.
+ *   5. Clicking something shows the whole run it's part of, with its details beside it, and there's a "Parts & wires"
+ *      list. That's plain code in tools/gatorwire/ (runs.js, facts.js, panel.js, panel.css), copied to gatorwire/addon/;
+ *      tools/gatorwire/hooks.mjs joins it to the build.
  *
  * The build is minified, so the names of its helpers change from build to build; they're found by what
  * the code looks like. If GatorWire's code changes so much that one can't be found, this stops and says which.
  */
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { withGatorwireCsp } from './csp.mjs';
+import { ADDON_FILES, addHooks } from './gatorwire/hooks.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const FILE = here('../gatorwire/index.html');
@@ -127,6 +131,14 @@ if (page.includes('function gwCleanDrawing(')) {
   page = page.slice(0, firstScript) + '<script src="purify.min.js"></script>\n    ' + page.slice(firstScript);
   console.log('Drawing cleaner: added.');
 }
+
+// ---- 2c. The whole run, the details and "Parts & wires" -----------------------------------------
+mkdirSync(here('../gatorwire/addon/'), { recursive: true });
+for (const name of ADDON_FILES) copyFileSync(here(`./gatorwire/${name}`), here(`../gatorwire/addon/${name}`));
+const hooked = addHooks(page, fail);
+page = hooked.page;
+console.log(hooked.added ? `Runs and details: ${hooked.added} hooks added.` : 'Runs and details: already there.');
+
 page = withGatorwireCsp(page); // last: it holds a fingerprint of the page's script
 writeFileSync(FILE, page);
 
