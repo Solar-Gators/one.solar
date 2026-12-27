@@ -34,12 +34,26 @@ const colourOf = (record, parts) => { const v = read(record, FACTS.segments[1], 
 // ---- The details panel -----------------------------------------------------------------------------
 
 /** The facts of one thing, or of several of the same kind at once. Every change is saved as it's made. */
-function Facts({ store, list, ids, choices, onChoose, named, folded }) {
+/** Where Enter goes on to the next thing in "Parts & wires": the last box that has to be filled in. */
+const LAST = { segments: 'length_mm', connectors: 'mpn', components: 'mpn', junctions: 'mpn' };
+const control = (root) => [...root?.querySelectorAll('input, select, textarea, button') ?? []].find((el) => el.tabIndex >= 0 && !el.disabled);
+
+/** `next` ({ label, go }) shows a button after the last needed box, and Enter there does the same. */
+function Facts({ store, list, ids, choices, onChoose, named, folded, next }) {
   const may = useMay();
   const [saved, setSaved] = React.useState(false);
   const parts = store.model.partById;
   const records = store.ds[list].filter((r) => ids.includes(r.id));
   React.useEffect(() => setSaved(false), [list, ids.join()]);
+  // A choice can take away what was just used ("Use 18 AWG", "Another size…"): the cursor then stays on the same fact.
+  const root = React.useRef(null);
+  const used = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const was = used.current;
+    if (!was || was.el.isConnected || document.activeElement !== document.body) return;
+    used.current = null;
+    (control(root.current?.querySelector(`[data-fact="${was.fact}"]`)) ?? root.current)?.focus();
+  });
   if (!records.length) return null;
   if (!may) return h(Reading, { store, list, records, choices, onChoose, named, folded });
 
@@ -58,7 +72,7 @@ function Facts({ store, list, ids, choices, onChoose, named, folded }) {
   const one = records.length === 1 ? records[0] : null;
   const missing = [...new Set(records.flatMap((r) => missingOf(list, r, parts)))];
   const [single, many] = NAMES[list];
-  return h('div', { className: 'gw-facts' },
+  return h('div', { className: 'gw-facts', ref: root, tabIndex: -1, onFocus: (e) => { used.current = { el: e.target, fact: e.target.closest('[data-fact]')?.dataset.fact }; } },
     named ? null : h('div', { className: 'gw-facts-head' },
       h('span', null, one ? single : many),
       h('strong', null, one ? one.name ?? one.id : `${records.length} chosen`),
@@ -74,7 +88,10 @@ function Facts({ store, list, ids, choices, onChoose, named, folded }) {
       const mixed = values.some((v) => v.state !== values[0].state || String(v.value) !== String(values[0].value));
       // Notes that differ stay as they are: typing here would write over every one of them.
       if (mixed && fact.type === 'long') return null;
-      return h(Fact, { key: `${list} ${ids.join()} ${fact.key} ${mixed} ${values[0].state} ${values[0].value ?? ''}`, fact, value: mixed ? { state: 'UNSET' } : values[0], mixed, record: one, store, list, set: (next) => set(fact, next) });
+      const last = next && fact.key === LAST[list];
+      return h(React.Fragment, { key: `${list} ${ids.join()} ${fact.key}` },
+        h(Fact, { fact, value: mixed ? { state: 'UNSET' } : values[0], mixed, record: one, store, list, set: (v) => set(fact, v), onEnter: last ? next.go : undefined }),
+        last ? h('div', { className: 'gw-next' }, h('button', { type: 'button', onClick: () => { const wrong = root.current.querySelector(`[data-fact="${fact.key}"]`); if (wrong.querySelector('.gw-bad')) control(wrong).focus(); else next.go(); } }, next.label), h('span', null, 'or press Enter')) : null);
     }),
     h('div', { className: 'gw-facts-foot' },
       h('small', { role: 'status' }, saved ? 'Saved.' : 'Saves as you go.'),
@@ -123,7 +140,7 @@ function removeWire(store, id) {
   store.persist();
 }
 
-function Fact({ fact, value, mixed, record, store, list, set }) {
+function Fact({ fact, value, mixed, record, store, list, set, onEnter }) {
   const label = fact.label;
   const text = value.state === 'VALUE' ? String(value.value) : '';
   const hint = mixed ? 'Different on each' : STATES[value.state] ?? fact.hint ?? '';
@@ -133,9 +150,9 @@ function Fact({ fact, value, mixed, record, store, list, set }) {
   if (fact.type === 'gauge') control = h(Gauge, { label, value, mixed, put, say });
   else if (fact.type === 'colour') {
     control = h(React.Fragment, null,
-      h('div', { className: 'gw-swatches' }, COLOURS.map((c) => h('button', { key: c, type: 'button', title: c, 'aria-label': `Colour ${c}`, 'aria-pressed': text.toLowerCase() === c, style: { background: strokeOf(c) }, onClick: () => put(c) }))),
+      h(Swatches, { text, put }),
       h('div', { className: 'gw-with' }, h(Text, { label, text, hint: hint || 'or type one, e.g. red/white', save: (t) => (t ? put(t) : say('UNSET')) }), h(OrSay, { label, value, say })));
-  } else if (fact.type === 'length') control = h(Length, { label, value, hint, put, say });
+  } else if (fact.type === 'length') control = h(Length, { label, value, hint, put, say, onEnter });
   else if (fact.type === 'harness') control = h(Harness, { store, label, text, mixed, put, say });
   else if (fact.type === 'pins') control = h(Pins, { store, record, label, value, text, hint, put, say });
   else if (fact.type === 'choice') {
@@ -150,10 +167,24 @@ function Fact({ fact, value, mixed, record, store, list, set }) {
       text && !good ? h('small', { className: 'gw-bad' }, "That doesn't look like a web link.") : null);
   } else if (fact.type === 'long') control = h(Text, { label, text, hint, long: true, save: (t) => (t ? put(t) : say('UNSET')) });
   else {
-    const input = h(Text, { label, text, hint, suggest: suggestions(store, list, fact), save: (t) => (t ? put(t) : say('UNSET')) });
+    const input = h(Text, { label, text, hint, onEnter, suggest: suggestions(store, list, fact), save: (t) => (t ? put(t) : say('UNSET')) });
     control = fact.at ? h('div', { className: 'gw-with' }, input, h(OrSay, { label, value, say })) : input;
   }
-  return h('div', { className: cx('gw-fact', `gw-fact-${fact.type ?? 'text'}`) }, h('span', { className: 'gw-label' }, label, value.from ? h('small', null, ` from the parts list: ${value.from}`) : null), control);
+  return h('div', { className: cx('gw-fact', `gw-fact-${fact.type ?? 'text'}`), 'data-fact': fact.key }, h('span', { className: 'gw-label' }, label, value.from ? h('small', null, ` from the parts list: ${value.from}`) : null), control);
+}
+
+/** One stop for the Tab key; the arrow keys go from color to color. */
+function Swatches({ text, put }) {
+  const now = COLOURS.indexOf(text.toLowerCase());
+  const key = (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const all = [...e.currentTarget.children];
+    all[(all.indexOf(e.target) + step + all.length) % all.length].focus();
+  };
+  return h('div', { className: 'gw-swatches', role: 'group', 'aria-label': 'Colors', onKeyDown: key },
+    COLOURS.map((c, i) => h('button', { key: c, type: 'button', title: c, 'aria-label': `Colour ${c}`, 'aria-pressed': now === i, tabIndex: i === Math.max(0, now) ? 0 : -1, style: { background: strokeOf(c) }, onClick: () => put(c) })));
 }
 
 /** What was already typed for this fact anywhere in the project, so the same part is spelled the same way. */
@@ -163,24 +194,32 @@ function suggestions(store, list, fact) {
 }
 
 /** Text that is saved when you leave it, press Enter, or close the window while still typing. Escape puts it back. */
-function Text({ label, text, hint, save, suggest, long }) {
+function Text({ label, text, hint, save, suggest, long, onEnter, autoFocus }) {
   const [draft, setDraft] = React.useState(text);
+  // It changed (saved, undone, a teammate): show that, unless something else is being typed here.
+  const shown = React.useRef(text);
+  React.useEffect(() => {
+    if (shown.current === text) return;
+    if (draft === shown.current || done.current) { setDraft(text); done.current = false; }
+    shown.current = text;
+  }, [text]);
   const now = React.useRef();
   now.current = { draft, text, save };
   const done = React.useRef(false);
   const commit = () => {
     const { draft: d, text: t, save: s } = now.current;
-    if (done.current || d.trim() === t) return;
+    if (done.current || d.trim() === t) return true;
     done.current = true;
-    s(d.trim());
+    if (s(d.trim()) !== false) return true;
+    return done.current = false;   // it couldn't be read: still to do
   };
-  React.useEffect(() => { done.current = false; return commit; }, []);
+  React.useEffect(() => { done.current = false; return () => { commit(); }; }, []);
   const id = React.useId();
   return h(React.Fragment, null,
-    h(long ? 'textarea' : 'input', { 'aria-label': label, value: draft, placeholder: hint, rows: long ? 3 : undefined, list: suggest?.length ? id : undefined, spellCheck: !!long,
-      onChange: (e) => { done.current = false; setDraft(e.target.value); }, onBlur: commit,
+    h(long ? 'textarea' : 'input', { 'aria-label': label, value: draft, placeholder: hint, rows: long ? 3 : undefined, list: suggest?.length ? id : undefined, spellCheck: !!long, autoFocus, onFocus: autoFocus ? (e) => e.target.select() : undefined,
+      onChange: (e) => { done.current = false; setDraft(e.target.value); }, onBlur: () => { commit(); },
       onKeyDown: (e) => {
-        if (e.key === 'Enter' && !long) commit();
+        if (e.key === 'Enter' && !long && commit()) onEnter?.();
         if (e.key === 'Escape') { e.stopPropagation(); setDraft(text); }
       } }),
     suggest?.length ? h('datalist', { id }, suggest.map((s) => h('option', { key: s, value: s }))) : null);
@@ -196,8 +235,8 @@ function Gauge({ label, value, mixed, put, say }) {
   const [other, setOther] = React.useState(false);
   const text = value.state === 'VALUE' ? cleanGauge(value.value) : '';
   const last = recall('last-gauge');
-  const pick = (g) => { remember('last-gauge', g); put(g); };
-  if (other) return h(Text, { label, text, hint: 'e.g. 21 AWG or 0.5 mm²', save: (t) => (t ? pick(cleanGauge(t)) : say('UNSET')) });
+  const pick = (g) => { remember('last-gauge', g); setOther(false); put(g); };
+  if (other) return h(Text, { label, text, autoFocus: true, hint: 'e.g. 21 AWG or 0.5 mm²', save: (t) => (t ? pick(cleanGauge(t)) : say('UNSET')) });
   return h('div', { className: 'gw-with' },
     h('select', { 'aria-label': label, value: text ? `=${text}` : value.state === 'UNSET' ? '' : value.state,
       onChange: (e) => { const v = e.target.value; if (v === 'other') setOther(true); else if (v.startsWith('=')) pick(v.slice(1)); else say(v || 'UNSET'); } },
@@ -208,16 +247,16 @@ function Gauge({ label, value, mixed, put, say }) {
     last && last !== text ? h('button', { type: 'button', className: 'gw-last', title: 'The size you used last', onClick: () => pick(last) }, `Use ${gaugeText(last)}`) : null);
 }
 
-function Length({ label, value, hint, put, say }) {
+function Length({ label, value, hint, put, say, onEnter }) {
   const [unit, setUnit] = React.useState(unitNow);
   const [bad, setBad] = React.useState(false);
   const text = value.state === 'VALUE' ? fromMm(value.value, unit) : '';
   return h(React.Fragment, null, h('div', { className: 'gw-with' },
-    h(Text, { key: `${unit}${text}`, label, text, hint: hint || `e.g. 350, or 35 cm`, save: (t) => {
-      if (!t) return say('UNSET');
+    h(Text, { key: unit, label, text, onEnter, hint: hint || `e.g. 350, or 35 cm`, save: (t) => {
+      if (!t) { setBad(false); return say('UNSET'); }
       const mm = toMm(t, unit);
       setBad(mm === null);
-      return mm === null ? undefined : put(mm);
+      return mm === null ? false : put(mm);
     } }),
     h('select', { className: 'gw-unit', 'aria-label': 'Length unit', value: unit, onChange: (e) => { remember('unit', e.target.value); setUnit(e.target.value); } }, Object.keys(UNITS).map((u) => h('option', { key: u, value: u }, u))),
     h(OrSay, { label, value, say })),
@@ -232,7 +271,7 @@ function Harness({ store, label, text, mixed, put, say }) {
     store.create('harnesses', { id, name, status: 'Draft' });
     put(id);
   };
-  if (adding) return h(Text, { label: 'New harness name', text: '', hint: 'Harness name, e.g. Rear to driver', save: (t) => { setAdding(false); if (t) make(t); } });
+  if (adding) return h(Text, { label: 'New harness name', text: '', autoFocus: true, hint: 'Harness name, e.g. Rear to driver', save: (t) => { setAdding(false); if (t) make(t); } });
   return h('select', { 'aria-label': label, value: mixed ? 'mixed' : text, onChange: (e) => (e.target.value === '+' ? setAdding(true) : e.target.value ? put(e.target.value) : say('UNSET')) },
     mixed ? h('option', { value: 'mixed', disabled: true }, 'Different on each') : null,
     h('option', { value: '' }, 'None (inside a box)'), store.ds.harnesses.map((x) => h('option', { key: x.id, value: x.id }, x.name)), h('option', { value: '+' }, '+ New harness…'));
@@ -507,6 +546,7 @@ function Table({ store, start, onClose }) {
   const [onlyMissing, setOnlyMissing] = React.useState(true);
   const [find, setFind] = React.useState('');
   const [ids, setIds] = React.useState(start.ids ?? []);
+  const searchBox = React.useRef(null);
   useEscape(onClose);
   const context = { ds: store.ds, parts, unit: unitNow() };
   const show = (r, get) => (typeof get === 'string' ? factText(r, FACTS[list].find((f) => f.key === get), context) : String(get(r, context)));
@@ -522,6 +562,20 @@ function Table({ store, start, onClose }) {
   const every = shownIds.length > 0 && shownIds.every((id) => ids.includes(id));
   const toggle = (id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
   const chosen = ids.filter((id) => all.some((r) => r.id === id));
+  const panel = React.useRef(null);
+  const after = chosen.length === 1 ? shownIds[shownIds.indexOf(chosen[0]) + 1] : undefined;
+  const what = NAMES[list][0].toLowerCase();
+  // Opening one thing puts the cursor in its first empty box. (On a phone only "Next" does: the keyboard would cover the list.)
+  const [typing, setTyping] = React.useState(0);
+  const goTo = (id) => { setIds([id]); setTyping((n) => n + 1); };
+  React.useEffect(() => {
+    if (!typing || chosen.length !== 1) return;
+    const lacks = missing.get(chosen[0]);
+    const first = FACTS[list].find((f) => lacks.includes(f.label.toLowerCase())) ?? FACTS[list][0];
+    control(panel.current?.querySelector(`[data-fact="${first.key}"]`))?.focus();
+    document.querySelector('.gw-rows tr.on')?.scrollIntoView({ block: 'nearest' });
+  }, [typing]);
+  const next = !may || chosen.length !== 1 ? null : { label: after ? `Next ${what} ↓` : 'Done', go: () => (after ? goTo(after) : (setIds([]), searchBox.current?.focus())) };
   return h('div', { className: 'ce-overlay', onMouseDown: (e) => { if (e.target === e.currentTarget) onClose(); } },
     h('div', { className: 'gw-shell gw-table', role: 'dialog', 'aria-label': 'Parts and wires' },
       h('header', { className: 'gw-head' },
@@ -530,18 +584,18 @@ function Table({ store, start, onClose }) {
       h('div', { className: 'gw-main' },
         h('div', { className: 'gw-tools' },
           h('div', { className: 'gw-switch', role: 'group', 'aria-label': 'Kind' }, ['segments', 'connectors', 'components', 'junctions'].map((k) => h('button', { key: k, type: 'button', 'aria-pressed': list === k, onClick: () => { setList(k); setIds([]); } }, NAMES[k][1]))),
-          h('input', { type: 'search', value: find, onChange: (e) => setFind(e.target.value), placeholder: 'Search', 'aria-label': 'Search' }),
+          h('input', { type: 'search', ref: searchBox, value: find, onChange: (e) => setFind(e.target.value), placeholder: 'Search', 'aria-label': 'Search' }),
           h('label', null, h('input', { type: 'checkbox', checked: onlyMissing, onChange: (e) => setOnlyMissing(e.target.checked) }), 'Only what’s missing something')),
         h('div', { className: 'gw-rows' }, rows.length ? h('table', null,
           h('thead', null, h('tr', null,
             may && h('th', null, h('input', { type: 'checkbox', checked: every, 'aria-label': 'Choose all shown', onChange: () => setIds(every ? [] : shownIds) })),
             h('th', null, NAMES[list][0]), COLUMNS[list].map(([name]) => h('th', { key: name }, name)), h('th', null, 'Missing'))),
-          h('tbody', null, rows.map(({ r, cells }) => h('tr', { key: r.id, className: ids.includes(r.id) ? 'on' : '', onClick: () => setIds([r.id]) },
+          h('tbody', null, rows.map(({ r, cells }) => h('tr', { key: r.id, className: ids.includes(r.id) ? 'on' : '', onClick: () => (matchMedia('(hover: none)').matches ? setIds([r.id]) : goTo(r.id)) },
             may && h('td', { onClick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ids.includes(r.id), 'aria-label': `Choose ${r.name ?? r.id}`, onChange: () => toggle(r.id) })),
             h('td', null, h('button', { type: 'button', className: 'gw-name' }, r.name ?? r.id)),
             cells.map((c, i) => h('td', { key: i, className: c ? '' : 'gw-none' }, list === 'segments' && COLUMNS[list][i][1] === 'color' && colourOf(r, parts) ? h('i', { className: 'gw-dot', style: { background: colourOf(r, parts) } }) : null, c || '–')),
             h('td', { className: 'gw-lacks' }, missing.get(r.id).join(', ')))))) : h('p', { className: 'gw-empty' }, text ? 'Nothing matches that search.' : all.length ? 'Nothing is missing here. Untick the box above to see them all.' : `There are no ${NAMES[list][1].toLowerCase()} yet.`))),
-      h('aside', { className: 'gw-side', 'aria-label': 'Details' }, chosen.length ? h(Facts, { store, list, ids: chosen })
+      h('aside', { className: 'gw-side', 'aria-label': 'Details', ref: panel }, chosen.length ? h(Facts, { store, list, ids: chosen, next })
         : h('p', { className: 'gw-empty' }, may ? 'Click a row to fill it in. Tick several to set the same thing on all of them.' : 'Click a row to see its details.'))));
 }
 

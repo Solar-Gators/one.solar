@@ -325,6 +325,45 @@ test('"Parts & wires" lists what is missing and sets it on several at once, with
   expect(problems).toEqual([]);
 });
 
+test('wire after wire without the mouse: the cursor starts in the first empty box, stays put, and Enter goes to the next', async ({ page }) => {
+  await start(page);
+  await page.getByRole('button', { name: /Parts & wires/ }).click();
+  await page.locator('.gw-rows tbody tr').nth(1).click();
+  const at = page.locator('.gw-facts-head strong');
+  await expect(side(page, 'Gauge')).toBeFocused();
+  await side(page, 'Gauge').selectOption({ label: '6 AWG' });
+  await expect(side(page, 'Gauge')).toBeFocused();
+  await page.keyboard.press('Tab');           // one stop for all the colors
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect(side(page, 'Colour red')).toBeFocused();
+  await side(page, 'Length').fill('abc');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');         // can't be read: it says so and stays
+  await expect(page.locator('.gw-side .gw-bad')).toContainText('That was not saved.');
+  await page.getByRole('button', { name: 'Next wire' }).click();
+  await expect(side(page, 'Length')).toBeFocused();
+  await expect(at).toHaveText('W-002');
+  await side(page, 'Length').fill('35 cm');
+  await page.keyboard.press('Enter');
+  await expect(at).toHaveText('W-003');       // W-002 is done, and off the list
+  await expect(side(page, 'Gauge')).toBeFocused();
+  await page.getByRole('button', { name: 'Use 6 AWG' }).click();   // the button goes, the cursor doesn't
+  await expect(side(page, 'Gauge')).toBeFocused();
+  await expect(side(page, 'Gauge')).toHaveValue('=6');
+  const ds = await draft(page);
+  expect([ds.segments[1].overrides, ds.segments[1].length_mm]).toEqual([{ gauge: value('6'), color: value('red') }, value(350)]);
+  expect(ds.segments[2].length_mm).toBeUndefined();
+
+  await page.locator('.gw-switch').getByRole('button', { name: 'Connectors' }).click();
+  await page.locator('.gw-rows tbody tr').last().click();
+  await expect(side(page, 'Connector type')).toBeFocused();
+  await side(page, 'Part number').fill('DT04-2P');
+  await page.keyboard.press('Enter');         // the last one: done
+  await expect(page.locator('.gw-table').getByRole('searchbox')).toBeFocused();
+  expect((await draft(page)).connectors.at(-1).overrides.mpn).toEqual(value('DT04-2P'));
+});
+
 test('an older project file opens unchanged, and saving it gives back everything that was in it', async ({ page }) => {
   const old = demoProject((ds) => {
     Object.assign(ds.segments[0], { overrides: { gauge: value('22 AWG'), color: value('#aa0000'), ampacity_a: value(5) }, length_mm: { state: 'TBD' }, provenance: { source: 'sheet' }, notes: 'old note' });
