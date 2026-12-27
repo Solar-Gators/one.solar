@@ -79,7 +79,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `set_finance_cell_checked(row uuid, key text, value text, expected text)` → void · 045:72 · needs `finances.edit`
 - `set_request_budget_line(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
 
-## Helpers, only used inside the database (12)
+## Helpers, only used inside the database (13)
 
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
@@ -89,6 +89,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `budget_over_by(line text, total numeric, season text, except uuid, waiting bool)` → jsonb · 125:161
 - `budget_problem(request_id uuid)` → text · 125:233 · 097's check for approving, adding up with budget_counted. It says only by how much: the message reaches appro…
 - `ledger_step_kind(key text)` → text · 025:35
+- `org_budget_line_renamed(old text, new text, both bool)` → text · 134:164
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
 - `season_budgets_rename(from text, to text)` → void · 097:99

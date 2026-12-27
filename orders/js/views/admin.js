@@ -18,6 +18,7 @@ import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
+import { bindSubsystemChoices, loadLinks, readChoices, subsystemChoicesHTML } from './orgChoices.js';
 import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
@@ -749,6 +750,10 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
   const general = settings.general || {};
   const form = settings.form || {};
 
+  // 134: the Subsystem choices are the team's own list, once it has one
+  const org = part === 'dropdowns' && Number(general.schemaVersion) >= 134 ? await loadOrg().catch(() => null) : null;
+  const links = org?.subs.some((s) => !s.archived_at) ? await loadLinks().catch(() => []) : null;
+
   // Season rollover: "2026-2027" → "2027-2028", numbered SG27-001…
   const startYear = Number((general.season || '').split('-')[0]) || new Date().getFullYear();
   const nextSeason = `${startYear + 1}-${startYear + 2}`;
@@ -765,6 +770,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
     .filter((f) => f.type === 'select')
     .map((f) => ({ ...f, options: f.builtin && LIST_FIELDS[f.key] ? form[LIST_FIELDS[f.key]] || [] : f.options || [] }));
   const listBox = (f) => {
+    if (links && f.key === 'subsystem' && f.builtin) return subsystemChoicesHTML(f, form, org, links);
     const id = `dd-${f.kind}-${f.key}`;
     return `<div class="field ${f.hidden ? 'is-hidden-field' : ''}">
       <label for="${esc(id)}">${esc(f.label)} <span class="muted">(${esc(f.where)} · one per line)</span></label>
@@ -783,7 +789,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
           <h2>Dropdown lists</h2>
           <p class="muted small">Every dropdown on the request form.</p>
           ${about(`<p>To add a new dropdown, go to <a href="#/settings/fields">Request form</a>, add a field, and set its type to <strong>Dropdown</strong>. It then appears here.
-            Renaming an option doesn't change requests that already used the old one. Colors are under <a href="#/settings/appearance">Statuses &amp; colors</a>.</p>`)}
+            Renaming an option doesn't change requests that already used the old one (a subsystem renamed in Divisions &amp; subsystems does). Colors are under <a href="#/settings/appearance">Statuses &amp; colors</a>.</p>`)}
           ${visibleLists.map(listBox).join('') || '<p class="muted">There are no dropdowns on the form.</p>'}
           ${
             hiddenLists.length
@@ -911,7 +917,9 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
     };
     const empty = [];
     for (const box of e.target.querySelectorAll('textarea[data-key]')) {
-      const options = lines(box.value);
+      const team = box.closest('[data-orgc]');
+      if (team) Object.assign(nextForm, readChoices(team, form, lines));
+      const options = team ? nextForm.subsystems : lines(box.value);
       const list = box.dataset.kind === 'request' ? nextForm.requestFields : nextForm.itemFields;
       const field = list.find((f) => f.key === box.dataset.key);
       if (!options.length) empty.push(field.label);
@@ -940,6 +948,11 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
       button.disabled = false;
     }
   });
+  if (links) {
+    let edited = false;
+    el.querySelector('#settings-form')?.addEventListener('input', () => (edited = true));
+    bindSubsystemChoices(el, org, { changed: () => edited, again: async () => { await reloadConfig(); await rerender(); } });
+  }
 
 }
 

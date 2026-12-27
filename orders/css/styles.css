@@ -2148,3 +2148,13 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
   .ns-row > div { grid-column: 1; grid-row: auto; }
   .ns-pick { min-height: 38px; }
 }
+
+/* Orders → Settings → Dropdowns: the team's subsystems as choices (orgChoices.js) */
+.orgc-label { font-weight: 600; font-size: 13px; }
+.orgc-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; margin: 8px 0 12px; }
+.orgc-team .inline-check { min-height: 30px; }
+.orgc-new { display: grid; gap: 4px; }
+.orgc-new ul, .orgc-done { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.orgc-new li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.orgc-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 760px) { .orgc-team .inline-check, .orgc-acts .btn { min-height: 38px; } }

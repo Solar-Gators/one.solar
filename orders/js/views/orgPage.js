@@ -114,7 +114,7 @@ export async function renderOrgPage(el, ctx) {
       ${now.map((d, i) => divCard(d, i, now)).join('') || `<p class="empty">No divisions yet.${edit ? ' Add them, or <button type="button" class="link-btn" data-act="copy">copy the CE tracks from Solar Evals</button>.' : ''}</p>`}
       ${gone.length ? `<button type="button" class="orgl-old" data-old="divisions" aria-expanded="${opened.has('divisions')}">${count(gone.length, 'archived division')} <span aria-hidden="true">${opened.has('divisions') ? '▾' : '▸'}</span></button>
         ${opened.has('divisions') ? gone.map((d, i) => divCard(d, i, gone)).join('') : ''}` : ''}
-      ${about('<p>A new name shows everywhere at once, and history keeps the name it had then. Archiving hides one from new choices; nothing about it is deleted. Moving a subsystem to another division takes its people along; parts it used before stay with the old division.</p><p>Choosing a lead gives them the Subsystem Lead role, so it needs someone who may give that role.</p>', 'How this works', 'org-list')}`;
+      ${about('<p>A new name shows everywhere at once, and history keeps the name it had then. Orders offers the same subsystems: its form, requests, approval rules and budget line follow a new name. Archiving hides one from new choices; nothing about it is deleted. Moving a subsystem to another division takes its people along; parts it used before stay with the old division.</p><p>Choosing a lead gives them the Subsystem Lead role, so it needs someone who may give that role.</p>', 'How this works', 'org-list')}`;
     if (focus) (box.querySelector(focus) || box.querySelector('[data-act="add-div"]'))?.focus({ preventScroll: true });
   };
   draw();
@@ -217,12 +217,12 @@ export async function renderOrgPage(el, ctx) {
     'add-sub': async (id) => {
       const text = await askText({ title: `Add subsystems to ${org.divById.get(id).name}`, label: 'Name, or several: one per line', multiline: true, ok: 'Add' });
       const names = (text || '').split('\n').map((x) => x.trim()).filter(Boolean);
-      if (names.length) await save(() => inv.addSubsystems(id, names), `${and(names)} added.`, { focus: `[data-act="add-sub"][data-id="${id}"]` });
+      if (names.length) await save(() => inv.addSubsystems(id, names), `${and(names)} added, in Orders too.`, { focus: `[data-act="add-sub"][data-id="${id}"]` });
     },
     'rename-sub': async (id) => {
       const s = org.subById.get(id);
       const name = await askText({ title: `Rename ${s.name}`, label: 'Name', value: s.name, ok: 'Rename' });
-      if (name && name !== s.name) await save(() => inv.saveSubsystem(id, s.division_id, name, s.sort), `${s.name} is ${name} now.`, { undo: () => inv.saveSubsystem(id, s.division_id, s.name, s.sort), focus: `[data-card="${id}"] summary` });
+      if (name && name !== s.name) await save(() => inv.saveSubsystem(id, s.division_id, name, s.sort), `${s.name} is ${name} now, in Orders too.`, { undo: () => inv.saveSubsystem(id, s.division_id, s.name, s.sort), focus: `[data-card="${id}"] summary` });
     },
     'move-sub': async (id, btn) => {
       const s = org.subById.get(id);

@@ -1134,6 +1134,21 @@
   "returns": "boolean",
   "anon": false
  },
+ "orders_link_subsystem": {
+  "args": "p_choice text, p_subsystem uuid",
+  "returns": "bigint",
+  "anon": false
+ },
+ "orders_subsystem_links": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "orders_unlink_subsystem": {
+  "args": "p_change bigint",
+  "returns": "void",
+  "anon": false
+ },
  "org_add_subsystems": {
   "args": "p_division uuid, p_names text[]",
   "returns": "integer",

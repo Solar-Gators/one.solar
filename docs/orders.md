@@ -369,6 +369,18 @@ Tell the Chief Engineer or Treasurer, or open an issue on this GitHub repository
 
 *Maintaining the site (setup, database updates, running it locally, how the code works): see [MAINTAINING.md](MAINTAINING.md).*
 
+## Orders' subsystems are the team's subsystems (134)
+
+The Subsystem choices on a request and **Admin → Divisions & subsystems** are one list. A choice is linked when its name is a subsystem's, ignoring case and spaces.
+
+- **A rename** there shows in Orders at once: the choice, requests of every season, "show if" conditions, approval rules, the choice's color, and the budget line with that name when requests start from the subsystem (earlier seasons' budgets too). If a division or another subsystem has the same name, the budget line stays and the new name goes under it. Saved filters, old links, drafts and an earlier version put back from History use the new name.
+- **Added, restored, moved:** the choice appears, in the team's order. **Archived:** it's no longer offered; requests that have it keep it, and the Requests list can still filter by it.
+- **Orders → Settings → Dropdowns & rules** has a tick per subsystem (offer it or not) and a box for Orders' own extra choices ("Other").
+- **Not linked yet** lists choices that match nothing. Nothing is guessed: someone who may edit settings picks the subsystem, or keeps it as Orders' own. **Undo** puts the requests, rules and budget line back, until the settings are changed again.
+- **Refused:** a rename or link to a name Orders already has, when an approval rule treats the two differently. It would change who approves; make the rules the same first.
+
+What each rename or link replaced is kept in `org_name_changes`, which no page reads or deletes.
+
 ## Divisions & subsystems for people (056)
 
 People are in the CE divisions and subsystems listed in **Admin → Divisions & subsystems**. Someone can be in several subsystems, in any divisions, or in a whole division without a subsystem (e.g. a Chief Engineer). ★ marks their main one.
