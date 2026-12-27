@@ -42,7 +42,7 @@ async function loadOrg() {
     const name = [div.get(l.division_id)?.name, sub.get(l.subsystem_id)?.name].filter(Boolean).join(' · ') + (l.leads ? ' (lead)' : '');
     if (!name) continue;
     const list = byPerson.get(l.user_id) || [];
-    list.push({ name, main: l.main, division: div.get(l.division_id)?.name || '', subsystem: sub.get(l.subsystem_id)?.name || '', subSort: sub.get(l.subsystem_id)?.sort ?? 999, divSort: div.get(l.division_id)?.sort ?? 999 });
+    list.push({ name, main: l.main, divisionId: l.division_id, subsystemId: l.subsystem_id, division: div.get(l.division_id)?.name || '', subsystem: sub.get(l.subsystem_id)?.name || '', subSort: sub.get(l.subsystem_id)?.sort ?? 999, divSort: div.get(l.division_id)?.sort ?? 999 });
     byPerson.set(l.user_id, list.sort((a, b) => b.main - a.main));
   }
   return { byPerson, divisions: divs || [] };
@@ -62,7 +62,9 @@ let dirQuery = '';
 let dirUnplaced = false;
 const SETTLED_DAYS = 14;   // after this, someone with no subsystem has probably been missed
 
-export async function renderPeople(el) {
+export async function renderPeople(el, ctx) {
+  // ?subsystem=<id> or ?division=<id>: just those people (the numbers on Admin → Divisions & subsystems)
+  const only = { subsystem: ctx?.params?.query?.get('subsystem') || '', division: ctx?.params?.query?.get('division') || '' };
   const [profiles, { byPerson, divisions }] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email, created_at, accepted_at, profile_roles(role)').order('full_name').then(ok),
     loadOrg(),
@@ -70,6 +72,8 @@ export async function renderPeople(el) {
   const people = profiles
     .map(({ profile_roles, ...p }) => ({ ...p, roles: memberRoles((profile_roles || []).map((r) => r.role)), org: byPerson.get(p.id) || [] }))
     .filter((p) => p.roles.length);
+  const place = only.subsystem || only.division ? people.flatMap((p) => p.org).find((o) => (only.subsystem ? o.subsystemId === only.subsystem : o.divisionId === only.division)) : null;
+  const onlyName = only.subsystem || only.division ? (place ? (only.subsystem ? place.subsystem : place.division) : 'an empty subsystem') : '';
   const order = new Map(divisions.map((d, i) => [d.name, i]));
 
   // For whoever can change people's subsystems (Chief Engineers, Admins): on the team two weeks or more, and in none
@@ -83,6 +87,8 @@ export async function renderPeople(el) {
     const words = q.split(/\s+/).filter(Boolean);   // every word, in any order: "chassis lead"
     const shown = people.filter((p) => {
       if (dirUnplaced && !isUnplaced(p)) return false;
+      if (only.subsystem && !p.org.some((o) => o.subsystemId === only.subsystem)) return false;
+      if (only.division && !p.org.some((o) => o.divisionId === only.division)) return false;
       const about = [p.full_name, p.email, ...p.org.flatMap((o) => [o.name, o.division]), ...roleLabels(p.roles)].join(' ').toLowerCase();
       return words.every((w) => about.includes(w));
     });
@@ -117,6 +123,7 @@ export async function renderPeople(el) {
     <div class="list-bar">
       <input type="search" class="os-people-q" placeholder="Search by name, subsystem or role" aria-label="Search people" value="${esc(dirQuery)}">
       ${unplaced ? `<button type="button" class="os-chip" aria-pressed="false" data-unplaced>No subsystem yet (${unplaced})</button>` : ''}
+      ${onlyName ? `<a class="os-chip" href="#/people">Only ${esc(onlyName)} <span aria-hidden="true">×</span><span class="sr-only">Show everyone</span></a>` : ''}
       <span class="muted small" data-people-count></span>
     </div>
     <p class="muted small" data-unplaced-note hidden>On the team for two weeks or more, and in no subsystem. Ask them, then set it in <a href="${esc(appUrl('admin/'))}#/admin/people?show=none">Admin → Divisions &amp; people</a>.</p>

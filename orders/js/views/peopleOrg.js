@@ -47,6 +47,9 @@ export function placeLabel(org, r) {
 /** The key of the Subsystem Lead role (eval_seed_key in the database). */
 export const leadRole = () => (auth.roles.find((r) => r.key === 'subsystem_lead') || auth.roles.find((r) => (r.label || '').trim().toLowerCase() === 'subsystem lead'))?.key;
 
+/** The key of the Chief Engineer role, found the same way. */
+export const ceRole = () => (auth.roles.find((r) => r.key === 'ce') || auth.roles.find((r) => (r.label || '').trim().toLowerCase() === 'chief engineer'))?.key;
+
 /** One line for lists: "Electrical · BMS, Mechanical · Suspension", main first. */
 export const orgText = (org, uid) => (org?.byUser.get(uid) || []).map((r) => placeLabel(org, r)).join(', ');
 
@@ -134,7 +137,7 @@ export async function accountOrgSection(el, config) {
   try {
     const org = await loadOrg();
     if (!org.divs.some((d) => !d.archived_at)) {
-      box.innerHTML = '<h2>Division & subsystems</h2><p class="muted small">Your team hasn\'t listed its divisions and subsystems yet (Admin → CE divisions & subsystems).</p>';
+      box.innerHTML = '<h2>Division & subsystems</h2><p class="muted small">Your team hasn\'t listed its divisions and subsystems yet (Admin → Divisions & subsystems).</p>';
       return;
     }
     box.innerHTML = `<h2>Division & subsystems</h2>
@@ -160,7 +163,7 @@ export async function renderPeopleOrg(el, { config, params }, { adminHeader, lis
   const view = { division: params?.query?.get('show') === 'none' ? 'none' : '', q: '' };
   el.innerHTML = `${adminHeader('people', intro)}
     ${scope && !scope.size ? '<p class="alert alert-info">Put yourself in your division first (My account): then you can move people within it.</p>' : ''}
-    ${!org.divs.some((d) => !d.archived_at) ? '<p class="alert alert-warning">There are no divisions yet. Add them in Admin → CE divisions & subsystems.</p>' : ''}
+    ${!org.divs.some((d) => !d.archived_at) ? '<p class="alert alert-warning">There are no divisions yet. Add them in Admin → Divisions & subsystems.</p>' : ''}
     <div data-org-check></div>
     <div class="toolbar org-toolbar">
       <label>Division <select data-org-filter><option value="">Everyone</option><option value="none" ${view.division === 'none' ? 'selected' : ''}>Not in any yet</option>${org.divs.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></label>

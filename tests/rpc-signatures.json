@@ -1149,6 +1149,11 @@
   "returns": "void",
   "anon": false
  },
+ "org_choose_leads": {
+  "args": "p_subsystem uuid, p_people uuid[]",
+  "returns": "void",
+  "anon": false
+ },
  "org_copy_from_evals": {
   "args": "",
   "returns": "integer",

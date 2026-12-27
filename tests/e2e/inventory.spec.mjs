@@ -8,7 +8,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut } from './helpers.mjs';
+import { answer, watch, open, signUp, sql, signOut } from './helpers.mjs';
 
 const TEST_PASS = ['inv', 'fake', 'mode', 'only', '7351'].join('-');
 const LEAD = { name: 'Inv Lead', email: 'inv-lead@ufl.edu', password: TEST_PASS };
@@ -44,15 +44,16 @@ test.describe('inventory', () => {
   });
 
   test('setup: a CE division with a subsystem, and two cabinets', async () => {
-    await open(page, '/inventory/#/inventory/setup/org', '[data-add-div]');
-    await page.click('[data-add-div]');
-    await dialog(page).locator('#o-name').fill('Powertrain');
-    await dialog(page).getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('.inv-org')).toContainText('Powertrain');
-    await page.click('[data-add-sub]');
-    await dialog(page).locator('#o-names').fill('Battery\nMotor controller');
-    await dialog(page).getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('.inv-org-subs')).toContainText('Battery');
+    await open(page, '/inventory/#/inventory/setup/org', '[data-act="add-div"]');   // its old address: one list for the whole site now
+    await expect(page).toHaveURL(/\/admin\/#\/admin\/org$/);
+    await page.click('[data-act="add-div"]');
+    await page.locator('.ask-dialog #ask-text').fill('Powertrain');
+    await answer(page);
+    await expect(page.locator('.orgl-head')).toContainText('Powertrain');
+    await page.click('[data-act="add-sub"]');
+    await page.locator('.ask-dialog #ask-text').fill('Battery\nMotor controller');
+    await answer(page);
+    await expect(page.locator('.orgl-subs')).toContainText('Battery');
 
     await open(page, '/inventory/#/inventory/setup/locations', '[data-add]');
     for (const [code, name] of [['CAB-A', 'Cabinet A'], ['CAB-B', 'Cabinet B']]) {

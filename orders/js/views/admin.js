@@ -47,7 +47,7 @@ export const ADMIN_TABS = [
   ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
   ['ai', 'AI access', ['site.admin'], 'one.solar'],
   ['home', 'Home screen', ['site.customize'], 'one.solar'],
-  ['org', 'CE divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
+  ['org', 'Divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
   ['fields', 'Request form', ['settings.edit'], 'Orders'],
   ['dropdowns', 'Dropdowns & rules', ['settings.edit'], 'Orders'],
   ['workflow', 'Approval rules', ['workflow.edit'], 'Orders'],

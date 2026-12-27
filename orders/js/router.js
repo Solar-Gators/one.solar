@@ -51,7 +51,8 @@ import { renderInvReceive } from './views/inventory/receive.js';
 import { renderInvActivity } from './views/inventory/activity.js';
 import { renderInvCounts, renderInvCount } from './views/inventory/counts.js';
 import { renderInvReports } from './views/inventory/reports.js';
-import { renderInvSetup, renderAdminOrg } from './views/inventory/setup.js';
+import { renderInvSetup } from './views/inventory/setup.js';
+import { renderOrgPage } from './views/orgPage.js';
 import { renderInvLabels } from './views/inventory/labels.js';
 import { renderInvScan } from './views/inventory/scan.js';
 import { INV_PERMS } from './views/inventory/kit.js';
@@ -261,7 +262,7 @@ const ROUTES = [
   { pattern: /^\/admin\/brand$/, nav: 'admin', view: renderBrand, perm: tabPerms('brand') },
   { pattern: /^\/admin\/intros$/, nav: 'admin', view: renderIntros, perm: tabPerms('intros') },
   { pattern: /^\/admin\/home$/, nav: 'admin', view: renderHomeScreen, perm: tabPerms('home') },
-  { pattern: /^\/admin\/org$/, nav: 'admin', view: renderAdminOrg, perm: tabPerms('org') },
+  { pattern: /^\/admin\/org$/, nav: 'admin', view: renderOrgPage, perm: tabPerms('org') },
   { pattern: /^\/admin\/apps$/, nav: 'admin', view: renderOtherApps, perm: tabPerms('apps') },
   { pattern: /^\/admin\/text$/, nav: 'admin', view: renderTextBanner, perm: tabPerms('text') },
   { pattern: /^\/settings\/workflow$/, nav: 'settings', view: renderWorkflow, perm: tabPerms('workflow') },

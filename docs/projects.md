@@ -456,7 +456,7 @@ app says what matches a search and what each record is now. Adding an app needs 
   item shows what's left after other open items' reservations ("short by 4" in red when there isn't enough), and the
   part's page in Inventory lists **Reserved for projects**.
 - **CE divisions and subsystems**: the same list Inventory uses (`org_divisions` / `org_subsystems`, edited in Admin →
-  CE divisions & subsystems). A project has an owning division / subsystem and others taking part; new items take the
+  Divisions & subsystems). A project has an owning division / subsystem and others taking part; new items take the
   project's unless they say otherwise. Renaming keeps the link; history keeps the names of the time.
 - **Solar Evals**: nothing is sent to it and nothing is scored. "Copy what I finished" on My work gives a member a
   plain list to paste into a self-evaluation if they want to.
@@ -518,7 +518,7 @@ app says what matches a search and what each record is now. Adding an app needs 
 3. Check: the yellow "database needs an update" banner is gone for Admins; `/projects/` opens; the home screen shows
    the Projects card.
 4. First use (anyone with *Create projects*): Projects → **New project**, pick a template, add people in Settings →
-   People & roles. CE divisions and subsystems come from Admin → CE divisions & subsystems.
+   People & roles. CE divisions and subsystems come from Admin → Divisions & subsystems.
 5. Optional: **email / Teams** for Projects: Admin → Notifications → turn *Project updates* on.
 6. Optional: run [`supabase/ops/cron_projects.sql`](../supabase/ops/cron_projects.sql) once, so reminders and timed
    rules also run on days nobody opens Projects. Without it they run when someone does (at most every 30 minutes).

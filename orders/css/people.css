@@ -1,0 +1,53 @@
+/* People (people/) and Admin → Divisions & subsystems. Loaded by people/index.html and admin/index.html. */
+
+/* ---- Divisions & subsystems: one list, straight columns ---- */
+.orgl-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 10px; }
+.orgl-top h2 { margin: 0; }
+.orgl-top .btn { margin-left: auto; }
+.orgl-div { padding: 0; margin: 0 0 14px; overflow: hidden; }
+.orgl-div.is-over { border-color: var(--blue); }
+.orgl-head, .orgl-row { display: grid; grid-template-columns: 38px minmax(0, 1.15fr) minmax(0, 1.25fr) 88px 96px 44px; align-items: center; min-height: 48px; padding-right: 8px; }
+.orgl-head { background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.orgl-title { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; padding: 6px 0; }
+.orgl-title h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
+.orgl-head .orgl-n { grid-column: 4 / 6; justify-self: start; }
+.orgl-head .orgl-more, .orgl-row .orgl-more { grid-column: 6; justify-self: end; }
+.orgl-subs { list-style: none; margin: 0; padding: 0; }
+.orgl-row { border-bottom: 1px solid var(--border-soft); }
+.orgl-row:hover { background: var(--surface-2); }
+.orgl-row.is-dragging, .orgl-head.is-dragging { opacity: .45; }
+.orgl-row.is-archived .orgl-name, .orgl-div.is-archived h3 { color: var(--muted); }
+.orgl-name { font-weight: 600; overflow-wrap: anywhere; padding-right: 10px; }
+.orgl-grip { justify-self: center; color: var(--muted); font-size: 14px; line-height: 1; opacity: 0; }
+[draggable="true"] > .orgl-grip { cursor: grab; }
+.orgl-head[draggable="true"] > .orgl-grip, .orgl-row[draggable="true"]:is(:hover, :focus-within) > .orgl-grip { opacity: 1; }
+.orgl-lead { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: calc(100% - 10px); justify-self: start; }
+button.orgl-lead { margin-left: -8px; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r); background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--border); background: var(--surface); }
+.orgl-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orgl-v { color: var(--muted); font-size: 11px; }
+.orgl-n, .orgl-space { font-size: 13.5px; white-space: nowrap; }
+:is(.orgl-n, .orgl-space) a { text-decoration: none; }
+:is(.orgl-n, .orgl-space) a:hover { text-decoration: underline; }
+.orgl-n a { color: var(--muted); }
+.orgl-more .head-more > summary { min-height: 32px; padding: 4px 9px; border-color: transparent; background: none; }
+.orgl-more .head-more > summary:is(:hover, :focus-visible), .orgl-more .head-more[open] > summary { border-color: var(--border); background: var(--surface); }
+.orgl-foot { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 14px; }
+.orgl-foot + .orgl-subs { border-top: 1px solid var(--border-soft); }
+.orgl-add, .orgl-old { border: 0; background: none; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+:is(.orgl-add, .orgl-old):hover { color: var(--blue); }
+@media (max-width: 760px) {
+  .orgl-head, .orgl-row { grid-template-columns: minmax(0, 1fr) auto 44px; padding: 6px 6px 6px 14px; gap: 0 10px; }
+  .orgl-grip { display: none; }
+  .orgl-title { grid-column: 1; }
+  .orgl-head .orgl-n { grid-column: 2; }
+  .orgl-row .orgl-name { grid-column: 1; grid-row: 1; }
+  .orgl-row .orgl-lead { grid-column: 1; grid-row: 2; font-size: 13.5px; }
+  .orgl-row .orgl-n { grid-column: 2; grid-row: 2; justify-self: end; }
+  .orgl-row .orgl-space { grid-column: 2; grid-row: 1; justify-self: end; }
+  .orgl-head .orgl-more, .orgl-row .orgl-more { grid-column: 3; grid-row: 1; }
+  .orgl-row .orgl-more { grid-row: 1 / 3; }
+  .orgl-row :is(.orgl-n, .orgl-space) a, .orgl-head .orgl-n a { display: inline-flex; align-items: center; min-height: 38px; }
+  button.orgl-lead, .orgl-add, .orgl-old, .orgl-more .head-more > summary { min-height: 40px; }
+  .orgl-more .head-more > summary { min-width: 40px; display: grid; place-items: center; }
+}

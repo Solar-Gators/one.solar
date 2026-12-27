@@ -81,7 +81,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)))`
 
-## Functions the website calls (39)
+## Functions the website calls (40)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -98,6 +98,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
 - `org_archive_division(id uuid, archived bool)` → void · 050:891 · needs `inventory.manage` / `settings.edit`
 - `org_archive_subsystem(id uuid, archived bool)` → void · 050:946 · needs `inventory.manage` / `settings.edit`
+- `org_choose_leads(subsystem uuid, people uuid[])` → void · 134:16 · needs `users.manage`
 - `org_copy_from_evals()` → int · 050:990 · needs `inventory.manage` / `settings.edit`
 - `org_reorder(kind text, ids uuid[])` → void · 050:969 · needs `inventory.manage` / `settings.edit`
 - `org_save_division(id uuid, name text, sort int)` → uuid · 050:866 · needs `inventory.manage` / `settings.edit`
