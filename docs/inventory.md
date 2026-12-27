@@ -8,7 +8,7 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 
 | Page | What it's for |
 | --- | --- |
-| **What we have** (the first page) | Everything on the shelves with big **Used 1** and **Add 1** buttons, **All gone**, **Edit**, and **+ Add item**. **Undo** fixes a slip. Chemicals, Running low, or Everything. Orders on their way are at the top with **Mark as received**. See [Made simple](#made-simple). |
+| **What we have** (the first page) | Everything on the shelves with big **Used 1** and **Add 1** buttons, **All gone**, **Edit**, and **+ Add item**. **Undo** fixes a slip. Chemicals, Running low, or Everything. At the top: what **arrived but isn't on a shelf yet** (three, then **Show all**), and what is **still on the way**, folded to one line when there are more than three; open it for **Mark as received**. See [Made simple](#made-simple). |
 | **Count a shelf** | The first count: last time's items ([`presets.js`](../orders/js/inventory/presets.js)) as a checklist that only needs a number each, then anything else by name. What's usually in that place is listed to tap through. |
 | **More tools** | A list of the detailed pages below. |
 | **Overview** | Low or out of stock, deliveries waiting to be received, lots expiring, items due for a count, recent activity. "Start an Orders request" makes a **draft** Orders request for what's low (one per supplier); it's approved and ordered as usual. |

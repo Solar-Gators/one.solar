@@ -11,7 +11,7 @@ import { inv } from '../../inventory/api.js';
 import { locationTree } from '../../inventory/core.js';
 import { IMPORT_FIELDS, parseCsv, tableToSheet, detectMapping, checkRows, fileHash, toCsv } from '../../inventory/importer.js';
 import { suggestClasses } from '../../inventory/reports.js';
-import { loadBase, invalidate, header, needsDatabase, can, locHref, formDialog, newOpId } from './kit.js';
+import { loadBase, invalidate, header, needsDatabase, can, locHref, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
 import { setLabelSelection } from './labels.js';
 import { adminHeader } from '../admin.js';
 
@@ -231,7 +231,8 @@ async function settingsTab(box, ctx, b) {
     </form>
     <section class="card"><div class="card-head"><h2>Suggest count classes</h2>${can.manage() && changes.length ? `<button type="button" class="btn btn-sm" data-classes>Apply ${changes.length} change${changes.length === 1 ? '' : 's'}</button>` : ''}</div>
       <p class="muted small">By value on hand (quantity × unit cost): the items making up the first 80% of the value are A, the next 15% B, the rest C. Items without a cost are C.</p>
-      ${changes.length ? `<ul class="plain-list small">${changes.slice(0, 40).map(([id, c]) => `<li>${esc(b.itemById.get(id).name)}: ${esc(b.itemById.get(id).count_class)} → <strong>${c}</strong></li>`).join('')}${changes.length > 40 ? `<li class="muted">and ${changes.length - 40} more</li>` : ''}</ul>` : '<p class="empty">Every item already has its suggested class.</p>'}</section>`;
+      ${changes.length ? shortList(changes.map(([id, c]) => `<li>${esc(b.itemById.get(id).name)}: ${esc(b.itemById.get(id).count_class)} → <strong>${c}</strong></li>`), 'plain-list small') : '<p class="empty">Every item already has its suggested class.</p>'}</section>`;
+  shortListClicks(box.lastElementChild);
   const run = guard(box);
   box.querySelector('[data-settings]').addEventListener('submit', async (e) => {
     e.preventDefault();
