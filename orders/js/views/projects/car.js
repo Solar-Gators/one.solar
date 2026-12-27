@@ -112,7 +112,7 @@ export function bindCar(el, b, model) {
       if (href) location.hash = href;
       else say(area, e);
     },
-    moved: () => lay(),
+    moved: () => { stage.querySelector('.pm-car-wait')?.remove(); lay(); },
   };
   const nav = el.querySelector('.pm-car-list'), all = el.querySelector('.pm-car-all');
   all.querySelector('summary').addEventListener('click', () => { try { localStorage.setItem('pm-car-list', all.open ? '' : '1'); } catch { /* not remembered */ } });
@@ -138,10 +138,20 @@ export function bindCar(el, b, model) {
   /** The subsystems' names as large as the board has room for. Measured only when its size changes. */
   const fill = (x, h, wide) => {
     const subs = x.querySelector('.pm-bay-subs'), size = `${h} ${wide}`;
-    if (!subs || x.fitted === size) return;
+    if (!subs || x.fitted === size || x.classList.contains('is-tight')) return;
     x.fitted = size;
+    subs.querySelector('.is-more')?.remove();
+    const names = [...subs.children], fits = () => x.firstElementChild.offsetHeight + subs.offsetHeight + 4 <= h;
+    names.forEach((n) => { n.hidden = false; });
+    x.classList.remove('is-full');
     if (!h) return void (subs.style.fontSize = '');
-    for (let px = 18; px >= 11; px--) { subs.style.fontSize = `${px}px`; if (x.firstElementChild.offsetHeight + subs.offsetHeight + 8 <= h) break; }
+    for (let px = 18; px >= 11; px--) { subs.style.fontSize = `${px}px`; if (fits()) return; }
+    x.classList.add('is-full');   // closer together
+    if (fits()) return;
+    // more names than the board holds: the garage itself, up close, has them all
+    const more = subs.appendChild(document.createElement('span'));
+    more.className = 'is-more';
+    for (let i = names.length - 1, n = 1; i > 0; i--, n++) { names[i].hidden = true; more.textContent = `+${n} more`; if (fits()) return; }
   };
   const longest = (x) => (x.long ||= Math.max(...x.querySelector('.pm-bay-name').textContent.split(/\s+/).map((t) => t.length)));
   const lay = () => {
@@ -152,8 +162,10 @@ export function bindCar(el, b, model) {
       if (x.hidden) continue;
       const w = up ? Math.max(at.w, Math.min(320, room - 24)) : at.w;
       x.classList.toggle('is-near', up);
+      x.classList.toggle('is-tiny', !up && w < 70);
+      x.classList.toggle('is-wide', w > at.w + 4);   // larger than its board: needs a ground of its own
       x.classList.toggle('is-tight', !up && (w < 125 || x.classList.contains('is-small')));
-      Object.assign(x.style, { left: `${at.x}px`, bottom: `${h - at.y}px`, width: `${w}px`, minHeight: `${at.h}px`, fontSize: `${Math.max(9.5, Math.min(21, w * 0.1, (w - 6) / (0.6 * longest(x))))}px` });
+      Object.assign(x.style, { left: `${at.x}px`, bottom: `${h - at.y}px`, width: `${w}px`, minHeight: `${at.h}px`, fontSize: `${Math.max(9.5, Math.min(21, w * 0.1, (w - 6) / (0.6 * (w < 70 && x.dataset.bay === 'rest' ? 5 : longest(x)))))}px` });
       fill(x, up ? 0 : Math.round(at.h), Math.round(w / 4));
       if (up) x.style.bottom = `${Math.min(h - at.y, h - x.offsetHeight - 8)}px`;   // all of it on the picture
     }
@@ -198,14 +210,15 @@ export function bindCar(el, b, model) {
     weatherNow().then((w) => { if (shown && shown.view === v && JSON.stringify(w) !== JSON.stringify(shown.weather || null)) { shown.weather = w; set(w); } });
     clock = setTimeout(outside, 300000);
   };
-  const put = () => {
+  const put = (first) => {
     Object.assign(shown, now);
     shown.view.group(new Set());   // the Spaces may have changed since
     bays = garages(b, new Set(shown.view.areas.map((a) => a.key)));
-    boards.innerHTML = bays.map((x) => `<div class="pm-bay${x.small ? ' is-small' : ''}" data-bay="${esc(x.key)}">${x.href ? `<a class="pm-bay-name" href="${x.href}" tabindex="-1" draggable="false">${esc(x.name)}</a>` : `<span class="pm-bay-name">${esc(x.name)}</span><span class="pm-bay-subs">${x.names.map(say2).join('')}</span>`}</div>`).join('');
+    boards.innerHTML = bays.map((x) => `<div class="pm-bay${x.small ? ' is-small' : ''}" data-bay="${esc(x.key)}" hidden>${x.href ? `<a class="pm-bay-name" href="${x.href}" tabindex="-1" draggable="false">${esc(x.name)}</a>` : `<span class="pm-bay-name">${x.key === 'rest' ? 'Other<i> Spaces</i>' : esc(x.name)}</span><span class="pm-bay-subs">${x.names.map(say2).join('')}</span>`}</div>`).join('');
+    stage.replaceChildren(shown.view.el, boards, back, mood, tip);
     shown.view.places(bays.map(({ key, name, kind, small }) => ({ key, name, kind, small: !!small })));
     shown.view.goTo('');
-    stage.replaceChildren(shown.view.el, boards, back, mood, tip);
+    if (first) stage.insertAdjacentHTML('beforeend', '<p class="pm-car-wait">Loading the 3D car…</p>');   // until the first picture
     pressed();
     shown.view.paused = false;
     shown.view.watch();
@@ -233,7 +246,7 @@ export function bindCar(el, b, model) {
       shown?.view.dispose();
       shown = mine;
       mine.view.el.addEventListener('webglcontextlost', () => { if (!mine.view.gone) { mine.view.dispose(); if (stage.contains(mine.view.el)) trouble('The 3D car stopped.', true); } });
-      put();
+      put(true);
     } catch { if (stage.isConnected) trouble('The 3D car didn\'t load.', true); }
   }
 

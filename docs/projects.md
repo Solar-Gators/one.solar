@@ -41,7 +41,8 @@ to it, so its names are large (on a phone they only show then). **All Spaces as 
   subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
 - A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
   other Space is behind the last door, **Other Spaces**.
-- What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`).
+- What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`). The garages are worked out in a worker (`pit-worker.js`) and appear a moment after the car. A board
+  with more names than fit ends in "+2 more"; a click on the garage shows them all.
 - The sky is Gainesville's now, by the clock and the airport's public weather station. The small button in the corner changes the hour
   or the weather for that person only, until they leave. The world itself is `orders/js/car/outside/`; its pictures of plants, road and
   grass are our own drawings (`tools/car-pictures.js`). A computer without a graphics chip gets a plain sky and ground (`flat.js`).

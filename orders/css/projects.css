@@ -1072,22 +1072,33 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-car-sky-pop button { padding: 4px 9px; border: 1px solid var(--border); border-radius: 99px; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .pm-car-sky-pop button[aria-pressed="true"] { background: var(--st-info-bg); color: var(--st-info-fg); border-color: currentColor; }
 .pm-car-sky-pop > [data-real] { border: 0; padding: 2px 4px; color: var(--blue); }
-.pm-bay { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 3px 2px; background: #14294a; color: #fff; border-radius: 3px; line-height: 1.2; cursor: pointer; user-select: none; }
-.pm-bay.is-lit { background: #b84709; }
+.pm-bay { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 3px 2px; color: #fff; border-radius: 3px; line-height: 1.2; cursor: pointer; user-select: none; }
+.pm-bay.is-wide { background: #14294a; } /* else the board on the picture shows, which lights up by itself */
+.pm-bay.is-wide.is-lit { background: #b84709; }
 .pm-bay.is-lit .pm-bay-subs > * { color: #fff; }
 .pm-bay[hidden] { display: none; }
 .pm-bay-name { font-weight: 700; color: #fff; text-decoration: none; overflow-wrap: anywhere; }
-.pm-bay-subs { display: flex; flex-wrap: wrap; justify-content: center; font-size: 12px; }
-.pm-bay-subs > * { padding: 1px .22em; white-space: nowrap; border-radius: 4px; color: #dbe6f5; text-decoration: none; }
-.pm-bay-subs > span { color: #a9b8cc; cursor: default; }
-.pm-bay-subs a:hover, .pm-bay-subs .is-on, .pm-bay.is-small:hover { background: #b84709; color: #fff; }
+.pm-bay-subs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; font-size: 12px; }
+.pm-bay-subs > * { padding: 0 .35em; white-space: nowrap; border-radius: 4px; color: #fff; text-decoration: none; }
+.pm-bay-subs > a { background: #ffffff24; }
+.pm-bay-subs > span { color: #c3cfdf; cursor: default; }
+.pm-bay-subs > .is-more { color: #fff; cursor: pointer; }
+.pm-bay-subs > [hidden] { display: none; }
+.pm-bay .pm-bay-subs :is(a:hover, .is-on) { background: #fff; color: #14294a; }
+.pm-bay a:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .pm-bay.is-tight { padding: 2px; letter-spacing: -.2px; }
 .pm-bay.is-tight .pm-bay-subs { display: none; }
+.pm-bay-name i { font-style: normal; }
+.pm-bay.is-tiny .pm-bay-name i { display: none; }
+/* a finger opens the garage first: on a far board the browser would give its tap to the nearest small name */
+@media (hover: none) { .pm-bay:not(.is-near) .pm-bay-subs a { pointer-events: none; } }
+.pm-bay.is-full { line-height: 1.12; gap: 0; padding: 2px 0; }
+.pm-bay.is-full .pm-bay-name { font-size: 14px; }
+.pm-bay.is-full .pm-bay-subs { gap: 1px 3px; letter-spacing: -.3px; }
+.pm-bay.is-full .pm-bay-subs > * { padding: 0 .16em; }
 .pm-bay.is-near { cursor: default; padding: 8px; }
 .pm-bay.is-near .pm-bay-subs { font-size: 15px; gap: 4px; }
 .pm-bay.is-near .pm-bay-subs > * { padding: 9px 12px; }
-.pm-bay.is-near .pm-bay-subs a { background: #ffffff1f; }
-.pm-bay.is-near .pm-bay-subs a:hover, .pm-bay.is-near .pm-bay-subs a.is-on { background: #b84709; }
 .pm-car-list { display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 12px 16px 4px; }
 .pm-car-list h2 { margin: 0 0 2px; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
 .pm-car-list ul { list-style: none; margin: 0 0 10px -8px; padding: 0; display: flex; flex-wrap: wrap; gap: 2px; }

@@ -28,9 +28,14 @@ function noChip() {
  * Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }.
  */
 export async function openModel(blob, { onPick, onHover, plain: page = null }) {
+  // In a page it's put together in short pieces: what someone types or clicks meanwhile goes first.
+  const breath = () => page && new Promise((ok) => { setTimeout(ok, 0); });
+  await breath();
   const slow = page && noChip();
+  await breath();
   const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, { makeWorld }, look, pits] = await Promise.all([library(), blob.arrayBuffer(), import(page ? (slow ? './flat.js' : './outside/world.js') : './world.js'), page && !slow && import('./look.js'), page && import('./pit.js')]);
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
+  await breath();
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -39,10 +44,12 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', page?.label || 'The car in 3D. Its assemblies are also in the list beside it.');
 
+  await breath();
   const scene = new T.Scene(), pm = new T.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   const sun = new T.DirectionalLight(0xffffff, 1.4);
   sun.position.set(4, 8, 5);
+  await breath();
   const root = new T.Group();
   root.add(gltf.scene);
   scene.add(root, sun);
@@ -249,21 +256,30 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     draw();
   }
 
-  let sky = null;
+  let sky = null, paused = false, ready = !page;
   /** In a page the clouds and the rain stop a while after someone last did something: nothing is drawn while nobody looks. */
   let awake = performance.now(), crawls = false;   // crawls: too slow a computer for anything that moves by itself
   const rested = () => still() || crawls || (page && performance.now() - awake > 20000), wake = () => { const was = rested(); awake = performance.now(); if (was) draw(); };
   if (slow) { crawls = true; renderer.setPixelRatio(0.75); }
+  await breath();
   const world = makeWorld({ T, renderer, scene, camera, sun, draw, still: rested, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
-  const pit = page && pits.makePit({ T, renderer, root, camera, floor: -box.getSize(new T.Vector3()).y / 2, reach: box.getSize(new T.Vector3()) });
+  await breath();
+  const pit = page && pits.makePit({ T, renderer, root, camera, floor: -box.getSize(new T.Vector3()).y / 2, reach: box.getSize(new T.Vector3()), plain: slow, draw });
   if (finish && world.wetness) finish.rain(world.wetness);
   /** A subsystem alone has the plain light and nothing around it. */
   const light = () => { world.set(alone ? null : sky); if (pit) pit.light(sky); };
 
-  let paused = false;
+  /** In a page the graphics programs are made ready beside it (ready): drawing at once would stop typing and clicking for seconds, the first time. */
+  function prepare() {
+    if (ready === 'soon') return;
+    ready = 'soon';
+    const go = () => { ready = true; draw(); };
+    renderer.compileAsync(scene, camera).then(go, go);
+  }
   function frame() {
     asked = false;
     if (gone || paused) return;
+    if (ready !== true) return sky ? prepare() : undefined;
     if (!el.isConnected && wide) { if (++wide > 120) return dispose(); return draw(); }   // the page is being swapped; gone for good after two seconds
     wide = 1;
     const dt = Math.min(clock.getDelta(), 0.1), busy = [...known.values()].some((x) => x.action.isRunning());
@@ -431,7 +447,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     /** The same for several at once: a whole division. */
     showSome(keys) { const all = list.filter((a) => keys.includes(a.key)); listed = all.length ? { key: keys.join(), parts: all.flatMap((a) => a.parts) } : null; paint(); },
     /** In a page: the buildings across the track (pit.js), where one's board is on the page, which is lit up, and going up to one ('' to come back). */
-    places(list2) { if (pit.places(list2)) { near = ''; pit.layout(el.clientWidth || 800); home(); } },
+    places(list2) { if (el.clientWidth) pit.layout(el.clientWidth); if (pit.places(list2)) { near = ''; home(); } },
     board: (key) => pit.board(key, el.clientWidth, el.clientHeight), markPlace(key) { if (pit.mark(key)) draw(); },
     goTo(key) { near = key; home(true); }, wake,
     hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => hiddenOnes.add(s)); only(alone); draw(); },
