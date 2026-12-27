@@ -120,7 +120,7 @@ export const APPS = [
     id: 'gatorwire',
     section: 'tools',
     name: 'GatorWire',
-    blurb: 'Turn a draw.io wiring diagram into a full wiring spec: connectors, conductors and splices.',
+    blurb: 'The wiring of the car: every wire, connector and splice, on the drawing. The team works on it together.',
     href: 'gatorwire/',
     icon: '🔌',
     access: 'public',

@@ -81,14 +81,14 @@ const HOOKS = [
 ];
 
 /** The page with every hook in place. `fail(what)` stops the tool. Returns { page, added }. */
-export function addHooks(page, fail) {
+export function addHooks(page, fail, hooks = HOOKS) {
   const one = (pattern, what) => { const { re, names } = code(pattern); const all = [...page.matchAll(re)]; if (all.length !== 1) fail(`${what} (found ${all.length} places, expected 1)`); return Object.fromEntries(names.map((n, i) => [n, all[0][i + 1]])); };
   const main = one('loaded:{...$a,model:$b.model}', 'the open project');
   const card = one('({store:$a,node:$b,armedContact:', 'the cards on the board');
   const known = { '@loaded': main.a, '@store': main.b, '@cardStore': card.a, '@cardNode': card.b };
   const fill = (text) => text.replace(/@(loaded|store|cardStore|cardNode)\b/g, (m) => known[m]);
   let added = 0;
-  for (const [what, there, from, to] of HOOKS) {
+  for (const [what, there, from, to] of hooks) {
     if (page.includes(fill(there))) continue;
     const { re, names } = code(from);
     const spots = [...page.matchAll(re)];

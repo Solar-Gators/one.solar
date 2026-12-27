@@ -17,6 +17,7 @@ export const FIRST_WEEK = {
     'Ask for parts with a <a href="{orders/#/new}">New request</a>: one vendor per request, a link and price for every item.',
     'Keep an eye on <a href="{orders/#/requests}">Requests</a>: you get a message when yours is approved, ordered or sent back.',
     'See what is assigned to you in <a href="{projects/}">Workbench → My work</a>, and keep the status of your items up to date.',
+    'Look up a wire, connector or pin in <a href="{gatorwire/}">GatorWire</a>. Everyone can look; to change the wiring, ask for access there.',
     'Answer invitations and check in at meetings in <a href="{events/}">Events</a>.',
     'Fill out your self-eval in <a href="{evals/}">Solar Evals</a> when your Chief Engineer asks for it.',
     'Pick which emails and Teams messages you get on <a href="{account/}">My account</a>.',

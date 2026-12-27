@@ -9,10 +9,11 @@ import { esc, fmtDate, fmtDateTime, plainText, errorBox } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
+import { toast } from '../../../shared/toast.js';
 
-const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI' };
+const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
 const KIND_ACTION = { join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events',
-  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse' };
+  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse', wiring_access: 'See who can edit', wiring: 'Open GatorWire' };
 const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r.kind === 'assigned' && 'Open My work') || KIND_ACTION[r.kind] || (r.app === 'projects' ? 'Open in Workbench' : 'Open'));
 
 let filter = 'all';
@@ -67,7 +68,7 @@ export async function renderOsInbox(el, { params }) {
           <h2>${esc(sel.title)}</h2>
           ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : `<p>${esc(sel.note || '')}</p>`}
           ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
-          <div class="form-actions"><a class="btn btn-primary" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
+          <div class="form-actions">${sel.ask ? '<button type="button" class="btn" data-answer="no">Not now</button> <button type="button" class="btn btn-primary" data-answer="yes">Allow</button> ' : ''}<a class="btn${sel.ask ? '' : ' btn-primary'}" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
           <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
@@ -93,6 +94,22 @@ export async function renderOsInbox(el, { params }) {
       }
       return;
     }
+    const answer = e.target.closest('[data-answer]');   // someone asks to edit the wiring (134): answered here, without opening GatorWire
+    if (answer) {
+      const r = sel();
+      answer.disabled = true;
+      try {
+        await api.answerWiringAccess(r.ask, answer.dataset.answer === 'yes');
+        toast(answer.dataset.answer === 'yes' ? 'They can edit now, and will see it in their Inbox.' : 'They\'ll see it in their Inbox.');
+        for (const list of [rows, todo]) list.splice(list.findIndex((x) => x.ask === r.ask), 1);
+        setInboxCount(todo.length);
+        draw();
+      } catch (err) {
+        answer.disabled = false;
+        el.querySelector('.os-inbox').insertAdjacentHTML('beforebegin', errorBox(err));
+      }
+      return;
+    }
     const f = e.target.closest('[data-filter]');
     if (f) { filter = f.dataset.filter; picked = 0; draw(); return; }
     const row = e.target.closest('[data-i]');
@@ -100,7 +117,7 @@ export async function renderOsInbox(el, { params }) {
       picked = Number(row.dataset.i);
       draw();
       // Phones show one column: open the item straight away.
-      if (matchMedia('(max-width: 760px)').matches) el.querySelector('.os-inbox-preview .btn-primary')?.click();
+      if (matchMedia('(max-width: 760px)').matches) el.querySelector('.os-inbox-preview [data-open-sel]')?.click();
       else el.querySelector('[data-i][tabindex="0"]')?.focus();
     }
   });
@@ -110,7 +127,7 @@ export async function renderOsInbox(el, { params }) {
     if (!n) return;
     if (['j', 'ArrowDown'].includes(e.key)) picked = Math.min(picked + 1, n - 1);
     else if (['k', 'ArrowUp'].includes(e.key)) picked = Math.max(picked - 1, 0);
-    else if (e.key === 'Enter' && e.target.closest('[data-i]')) return el.querySelector('.os-inbox-preview .btn-primary')?.click();
+    else if (e.key === 'Enter' && e.target.closest('[data-i]')) return el.querySelector('.os-inbox-preview [data-open-sel]')?.click();
     else return;
     e.preventDefault();
     draw();

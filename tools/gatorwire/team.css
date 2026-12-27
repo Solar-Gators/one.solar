@@ -1,0 +1,128 @@
+/*
+ * GatorWire: the car picker, the save button and the windows of the team's wiring (team.js, team-windows.js).
+ * GatorWire doesn't load shared/onesolar.css (its own names clash), so the few kit pieces these windows use are repeated
+ * here, only inside them, with the same values.
+ */
+.gwt, .ask-dialog, .pm-pick {
+  --navy: #0b2545; --orange: #f26b1d; --orange-strong: #c94f0c; --orange-strong-hover: #a8420a; --surface: #fff; --surface-2: #f8fafc; --border: #dde3ea; --border-soft: #edf1f5; --text: #1c2733; --muted: #5d6d7e;
+  --focus: #f26b1d55; --focus-ring: #c94f0c; --control-bg: #fff; --control-border: #c8d1dc; --good-bg: #e6f6ec; --good-fg: #145c2e; --warn-bg: #fff7e0; --warn-fg: #6b4304; --bad-bg: #fdecea; --bad-fg: #7a1a12; --st-danger-fg: #7a1a12;
+  font: 400 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); letter-spacing: normal; text-align: left;
+}
+:root[data-theme="dark"] :is(.gwt, .ask-dialog, .pm-pick) {
+  --navy: #e3ebff; --orange: #fa4616; --surface: #0a2444; --surface-2: #0f325c; --border: #23486f; --border-soft: #1a3a5e; --text: #f7f9ff; --muted: #a8b8ce;
+  --focus-ring: #ff8a5c; --control-bg: #061a35; --control-border: #31577f; --good-bg: #123124; --good-fg: #a6e3bd; --warn-bg: #342718; --warn-fg: #ffd79a; --bad-bg: #351d22; --bad-fg: #ffb7b7; --st-danger-fg: #ffb7b7;
+}
+:is(.gwt, .ask-dialog, .pm-pick) *, .gwt-car { box-sizing: border-box; }
+
+/* The car picker and the save button, in the toolbar */
+.gwt-car { flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 260px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--ink);
+  font: 700 .95rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; }
+.gwt-car > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gwt-car::after { content: "▾"; color: var(--muted); font-size: .75rem; }
+.gwt-car:hover { border-color: var(--uf-orange); background: var(--panel); }
+.gwt-tag { font: 600 .7rem/1.6 system-ui, sans-serif; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--muted); }
+:root .studio-shell button.save-state.gwt-state { flex: none; min-height: 36px; padding: 4px 12px; text-align: left; }
+.gwt-state > span { display: grid; line-height: 1.25; }
+.gwt-state b { font-weight: 600; }
+.gwt-state small { color: var(--muted); font-size: .7rem; font-weight: 400; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.gwt-state em, .gwt-menu em { font-style: normal; font-weight: 600; font-size: .72rem; padding: 1px 7px; border-radius: 99px; background: #c94f0c; color: #fff; }
+/* "Only in this browser" is a fact, not a call to action: the old Share button was orange. */
+:root .studio-shell button.save-state.gwt-state.sync-local { background: var(--panel-2); color: var(--ink); border-color: var(--line-strong); }
+:root .studio-shell button.save-state.gwt-state.sync-local::after { color: var(--muted); }
+:root .studio-shell button.save-state.gwt-state.sync-local i { background: var(--muted); }
+:root .studio-shell button.save-state.gwt-state.sync-synced i { background: var(--green); }
+:root .studio-shell button.save-state.gwt-state.sync-error { border-color: var(--red); }
+.studio-shell button:is(.gwt-car, .gwt-state):focus-visible { outline: 2px solid var(--uf-orange); outline-offset: 2px; }
+
+/* Buttons and boxes, as in shared/onesolar.css */
+:is(.gwt, .ask-dialog, .pm-pick) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 14px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--control-bg); color: var(--text); font: 600 14px/1.3 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+:is(.gwt, .ask-dialog, .pm-pick) .btn:hover { background: var(--surface-2); }
+:is(.gwt, .ask-dialog, .pm-pick) .btn:disabled { opacity: .55; cursor: not-allowed; }
+:is(.gwt, .ask-dialog, .pm-pick) .btn-sm { min-height: 28px; padding: 3px 10px; font-size: 13px; }
+:is(.gwt, .ask-dialog, .pm-pick) .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
+:is(.gwt, .ask-dialog, .pm-pick) .btn-primary { background: #c94f0c; border-color: #c94f0c; color: #fff; }
+:is(.gwt, .ask-dialog, .pm-pick) .btn-primary:hover { background: #a8420a; border-color: #a8420a; }
+.ask-dialog .btn-danger, .ask-dialog .btn-danger:hover { background: #b42318; border-color: #b42318; color: #fff; }
+:is(.gwt, .ask-dialog, .pm-pick) :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+:is(.gwt, .ask-dialog) .form-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+:is(.gwt, .ask-dialog) .field { margin: 0 0 12px; }
+:is(.gwt, .ask-dialog) .field label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 13px; }
+:is(.gwt, .ask-dialog, .pm-pick) :is(input:not([type=checkbox]), textarea, select) { width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--control-bg); color: var(--text); font: inherit; }
+:is(.gwt, .ask-dialog) textarea { resize: vertical; }
+.ask-error:not(:empty) { margin-top: 4px; color: var(--st-danger-fg); font-size: 12px; }
+.ask-dialog, .gwt-window { margin: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 12px 32px rgba(0, 0, 0, .25); }
+.ask-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; }
+:is(.ask-dialog, .gwt-window) h2 { margin: 0 0 12px; font-size: 19px; line-height: 1.3; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
+.ask-words { margin-bottom: 18px; overflow-wrap: anywhere; }
+.ask-words p { margin: 0 0 10px; }
+.ask-words > :last-child { margin-bottom: 0; }
+:is(.ask-dialog, .gwt-window)::backdrop { background: #0b254566; }
+
+/* The searchable picker, as in shared/onesolar.css */
+.pm-pick { position: absolute; z-index: 1100; display: grid; gap: 6px; padding: 6px; max-width: calc(100vw - 16px); max-height: min(420px, 70vh); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
+.pm-pick-list { display: grid; overflow-y: auto; max-height: 300px; }
+.pm-pick-opt { display: flex; gap: 8px; align-items: center; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pm-pick-opt.is-at, .pm-pick-opt:hover { background: var(--surface-2); }
+.pm-pick-opt.is-current { font-weight: 600; }
+.pm-pick-hint { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.pm-pick-tick { margin-left: 6px; color: var(--orange); }
+.pm-pick-group { padding: 6px 8px 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.pm-pick-none { padding: 8px; color: var(--muted); font-size: 13.5px; }
+.pm-pick-extra:empty { display: none; }
+.pm-pick-box { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--control-border); border-radius: 4px; font-size: 12px; line-height: 13px; text-align: center; color: #fff; }
+.pm-pick-opt.is-current .pm-pick-box { background: #c94f0c; border-color: #c94f0c; }
+.pm-pick-save { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 2px 0; border-top: 1px solid var(--border-soft); }
+
+/* The windows */
+.gwt-window { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; }
+.gwt-window.is-wide { width: min(680px, calc(100vw - 24px)); }
+.gwt-window[open] { display: flex; flex-direction: column; }
+.gwt-window > header { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 12px 8px 20px; }
+.gwt-window > header h2 { flex: 1; margin: 0; }
+.gwt-x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.gwt-x:hover { background: var(--surface-2); color: var(--text); }
+.gwt-body { overflow: auto; padding: 4px 20px 20px; }
+.gwt p { margin: 0 0 12px; }
+.gwt h3 { margin: 18px 0 6px; font-size: 13px; font-weight: 700; color: var(--navy); }
+.gwt h3:first-child { margin-top: 0; }
+.gwt a { color: inherit; }
+.gwt-quiet { color: var(--muted); font-size: 13px; font-weight: 400; }
+.gwt-good, .gwt-note, .gwt-bad { padding: 8px 12px; border-radius: 6px; background: var(--good-bg); color: var(--good-fg); }
+.gwt-note { background: var(--warn-bg); color: var(--warn-fg); }
+.gwt-bad { background: var(--bad-bg); color: var(--bad-fg); }
+.gwt .gwt-bad.is-late { margin: 10px 0 0; }
+.gwt :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.gwt-menu { border-top: 1px solid var(--border-soft); }
+.gwt-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px; border: 0; border-bottom: 1px solid var(--border-soft); background: none; color: var(--text); font: 500 14px/1.4 inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.gwt-menu button:hover { background: var(--surface-2); }
+.gwt-menu em { margin-left: auto; }
+:is(.gwt-people, .gwt-versions) li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+:is(.gwt-people, .gwt-versions) li > span:first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.gwt small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.gwt-people + div { margin-top: 12px; }
+.gwt-versions b { font-weight: 600; }
+.gwt-acts { display: flex; align-items: center; gap: 2px; }
+.gwt-acts em { font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--good-fg); background: var(--good-bg); padding: 2px 9px; border-radius: 99px; }
+.gwt-check { display: flex; gap: 10px; margin: 0 0 16px; font-weight: 500; cursor: pointer; }
+.gwt-check input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: #c94f0c; }
+.gwt-counts { width: 100%; margin: 0 0 14px; border-collapse: collapse; }
+.gwt-counts :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--border-soft); text-align: right; font-variant-numeric: tabular-nums; }
+.gwt-counts :is(th, td):first-child { padding-left: 0; text-align: left; }
+.gwt-counts th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+
+/* Notices */
+.gwt-say { position: fixed; z-index: 1200; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 8px; background: #0b2545; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+.gwt-say.is-bad { background: #b42318; }
+.gwt-old { flex: none; order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 20px; background: var(--warn-bg); color: var(--warn-fg); }
+.gwt-old p { flex: 1 1 260px; margin: 0; }
+.gwt-old > div { display: flex; gap: 8px; }
+.os-bar { order: -2; }
+.os-signin { padding: 5px 12px; border: 1px solid currentColor; border-radius: 6px; color: inherit; font-size: 13px; font-weight: 600; text-decoration: none; }
+
+@media (max-width: 640px) {
+  .gwt-car { max-width: 46vw; }
+  .gwt-state small { max-width: 120px; }
+  :is(.gwt, .ask-dialog) .form-actions .btn { flex: 1 1 auto; min-height: 44px; }
+  :is(.gwt, .pm-pick) .btn-sm { min-height: 36px; }
+  :is(.gwt, .ask-dialog, .pm-pick) :is(input:not([type=checkbox]), textarea, select) { font-size: 16px; }   /* smaller, and iPhones zoom in */
+}
