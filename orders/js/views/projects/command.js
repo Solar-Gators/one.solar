@@ -8,7 +8,7 @@
 import { esc } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
 import { pm } from '../../projects/api.js';
-import { loadBase, loadConfig, createItemDialog, itemHref, projectHref, can, formDialog, toast } from './kit.js';
+import { loadBase, loadConfig, createItemDialog, itemHref, projectHref, can, formDialog, toast, foundLine } from './kit.js';
 import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
 
 
@@ -154,7 +154,7 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
       else {
         rows = [
           ...(needle ? [] : recentItems().map((r) => ({ group: 'Recent', label: r.title, hint: r.key, href: itemHref(r.key) }))),
-          ...found.map((i) => ({ group: 'Items', label: i.title, hint: `${i.key} · ${b.projectById.get(i.project_id)?.name || ''}`, href: itemHref(i.key) })),
+          ...found.map((i) => ({ group: 'Items', label: i.title, found: foundLine(i), hint: `${i.key} · ${b.projectById.get(i.project_id)?.name || ''}`, href: itemHref(i.key) })),
           ...(here && can(b, here.id, 'create') && has(`new item add create ${here.name}`) ? [{ group: 'Do', label: `New item in ${here.name}`, hint: 'C', act: () => newItem() }] : []),
           ...(has('new item add create') && !here ? [{ group: 'Do', label: 'New item…', hint: 'C', act: () => newItem() }] : []),
           ...(here ? TABS.filter(([l]) => has(`${here.name} ${here.key} ${l}`)).map(([l, tab]) => ({ group: here.name, label: l, hint: here.key, href: projectHref(here.key, tab) })) : []),
@@ -166,7 +166,7 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
       at = Math.min(at, Math.max(rows.length - 1, 0));
       let group = null;
       list.innerHTML = (searchFailed && needle ? '<div class="pm-cmd-none" role="alert">Items couldn\'t be searched. Type again to retry.</div>' : '') + rows.map((r, n) => `${r.group !== group ? `<div class="pm-cmd-group">${esc((group = r.group))}</div>` : ''}<button type="button" role="option" class="pm-cmd-row${n === at ? ' is-at' : ''}" data-n="${n}">
-        <span>${esc(r.label)}</span>${r.hint ? `<span class="pm-cmd-hint">${esc(r.hint)}</span>` : ''}</button>`).join('') || `<div class="pm-cmd-none">${found.length || !needle ? 'Nothing here.' : 'Nothing matches yet…'}</div>`;
+        <span>${esc(r.label)}${r.found || ''}</span>${r.hint ? `<span class="pm-cmd-hint">${esc(r.hint)}</span>` : ''}</button>`).join('') || `<div class="pm-cmd-none">${found.length || !needle ? 'Nothing here.' : 'Nothing matches yet…'}</div>`;
       list.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' });
     };
     const search = async () => {

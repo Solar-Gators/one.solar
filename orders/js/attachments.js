@@ -12,13 +12,49 @@ import { ask } from '../../shared/ask.js';
 const MAX_SIZE = 10 * 1024 * 1024;
 const ALLOWED = /^(image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
 
-const sizeText = (n) => (n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
-const kindText = (a) => {
+export const sizeText = (n) => (n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+export const kindText = (a) => {
   if (a.url) return 'Link';
   const ext = (a.file_name.split('.').pop() || '').toUpperCase();
   return ext.length <= 5 ? ext : 'File';
 };
-const isImage = (a) => /^image\//.test(a.mime) && a.href;
+export const isImage = (a) => /^image\//.test(a.mime) && a.href;
+
+/** An iPhone's HEIC photo as a JPEG, which every browser can show. Only some browsers (Safari) can read one; null when this one can't. */
+async function heicToJpeg(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9));
+    return blob && new File([blob], file.name.replace(/\.hei[cf]$/i, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
+/** Upload files to one owner, one after the other. status(text) says which one. → { done: how many, problems: [why not] } */
+export async function uploadFiles(kind, ownerId, files, { label = '', status = () => {} } = {}) {
+  const problems = [];
+  let done = 0;
+  for (const picked of files) {
+    const heic = /^image\/hei[cf]/.test(picked.type) || /\.hei[cf]$/i.test(picked.name);
+    const file = heic ? await heicToJpeg(picked) : picked;
+    if (!file) problems.push(`"${picked.name}" is an iPhone photo (HEIC) that this browser can't read. Send it to yourself as a JPEG, or take a screenshot of it.`);
+    else if (file.size > MAX_SIZE) problems.push(`"${file.name}" is over 10 MB.`);
+    else if (!ALLOWED.test(file.type)) problems.push(`"${file.name}" isn't a file type that can be attached (PDF, images, Office files, text, zip).`);
+    else {
+      status(`Uploading ${file.name}…`);
+      try {
+        await api.uploadAttachment(kind, ownerId, file, files.length === 1 ? label : '');
+        done++;
+      } catch (err) {
+        problems.push(err.message);
+      }
+    }
+  }
+  return { done, problems };
+}
 
 /**
  * Show the files of one owner in `box`. Options: kind ('sponsor' | 'request' | 'finance'),
@@ -94,21 +130,7 @@ export async function renderAttachments(box, { kind, ownerId, canEdit, hint = 'A
 
   const upload = async (files) => {
     const label = box.querySelector('.attach-label')?.value.trim() || '';
-    const problems = [];
-    let done = 0;
-    for (const file of files) {
-      if (file.size > MAX_SIZE) problems.push(`"${file.name}" is over 10 MB.`);
-      else if (!ALLOWED.test(file.type)) problems.push(`"${file.name}" isn't a file type that can be attached (PDF, images, Office files, text, zip).`);
-      else {
-        status(`Uploading ${file.name}…`);
-        try {
-          await api.uploadAttachment(kind, ownerId, file, files.length === 1 ? label : '');
-          done++;
-        } catch (err) {
-          problems.push(err.message);
-        }
-      }
-    }
+    const { done, problems } = await uploadFiles(kind, ownerId, files, { label, status });
     adding = problems.length > 0;
     await refresh();
     status(done ? `Added ${done} file${done === 1 ? '' : 's'}.` : '');

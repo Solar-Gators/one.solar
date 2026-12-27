@@ -10,16 +10,15 @@ import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
 import { PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
-import { renderAttachments } from '../../attachments.js';
 import { evalFormula } from '../../projects/formula.js';
 import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
-  fieldInput, readFields, loadParents, ie, choiceChips, infoTip } from './kit.js';
+  fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
 import { bindInline, saveField } from './inline.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
-import { addDocDialog, docLink } from './docs.js';
+import { itemFiles, addBox, filesIn } from './itemFiles.js';
 import { renderItemFiles, isSpDoc } from './spFiles.js';
 import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems } from '../../related.js';
 import { linkFromUrl, exactFirst } from '../../linkParse.js';
@@ -29,6 +28,8 @@ import { watchPanel } from '../../watch.js';
 import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
 
 const posting = new Set();   // items whose comment is being posted
+const opened = new Set();    // "<item id>:<card>": empty cards opened here, so they stay open while the page is drawn again
+const KEPT_SHOWN = 3;        // results & decisions before "Show all"
 
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
@@ -70,7 +71,7 @@ export async function renderItem(el, { config, params, rerender }) {
   ]);
   const fromLive = relatedFrom.length ? (await describeLinks(relatedFrom.map((o) => ({ kind: 'item', ref_id: o.id })))).get('item') || new Map() : new Map();
   const liveChip = (d) => (d ? `${d.status ? `<span class="chip-tone tone-${esc(d.tone || 'gray')}">${esc(d.status)}</span>` : ''}${d.detail ? ` <span class="muted small">${esc(d.detail)}</span>` : ''}` : '');
-  // documents in SharePoint / Teams show in the Files card; other links (GitHub, Onshape…) stay in "Links & files"
+  // documents in SharePoint / Teams are listed with their preview (spFiles.js); other links (GitHub, Onshape…) with the item's own files
   const otherDocs = x.links.filter((l) => !isSpDoc(x.resources.find((q) => q.id === l.resource_id)));
   const kindLabel = (kind) => esc(linkKinds.find((k) => k.key === kind)?.label || kind);
   const mayUseParts = !item.archived_at && (auth.can('inventory.use') || auth.can('inventory.manage'));
@@ -157,10 +158,13 @@ export async function renderItem(el, { config, params, rerender }) {
   const prefs = itemPrefs();
   const sections = viewLayout.map((s) => ({ title: s.title, rows: s.fields.map((f) => [f.key, INLINE[f.key] && !item.archived_at ? ie(b, cfg, item, INLINE[f.key], f.key === 'owner' ? 'name' : '') : read(f.key)]).filter(([, v]) => v !== null) }));
   const allRows = sections.flatMap((s) => s.rows);
-  const pinned = prefs.pinned.map((k) => allRows.find(([r]) => r === k)).filter(Boolean);
+  // 134: on a phone the side panel is at the very bottom, so who, when and how urgent come right under the title instead
+  const facts = matchMedia('(max-width: 900px)').matches ? ['owner', 'due_date', 'priority'].map((k) => allRows.find(([q]) => q === k)).filter(Boolean) : [];
+  if (facts.length) sections.forEach((s) => (s.rows = s.rows.filter((q) => !facts.includes(q))));
+  const pinned = prefs.pinned.map((k) => allRows.find(([r]) => r === k)).filter((q) => q && !facts.includes(q));
   // C2: empty fields are folded away (unless you choose to see them), except ones you can fill in right here
   const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && !(INLINE[k] && mayEdit);
-  const emptyCount = allRows.filter(([k]) => foldable(k)).length;
+  const emptyCount = allRows.filter((q) => !facts.includes(q) && foldable(q[0])).length;
   const dlRow = ([k, v]) => {
     const on = prefs.pinned.includes(k);
     const label = fieldLabel(k, cfg.fields);
@@ -186,20 +190,33 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   const eventRow = (e) => {
     const ch = e.data?.changes;
-    const show = (k, v) => (v === null || v === undefined || v === '' ? 'nothing' : k === 'owner_id' ? personName(b, v) : k === 'status_id' ? cfg.statusById.get(v)?.name || 'a status' : k === 'type_id' ? cfg.typeById.get(v)?.name || 'a type'
+    const show = (k, v) => (v === null || v === undefined || v === '' ? 'nothing' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : k === 'owner_id' ? personName(b, v) : k === 'status_id' ? cfg.statusById.get(v)?.name || 'a status' : k === 'type_id' ? cfg.typeById.get(v)?.name || 'a type'
       : k === 'subsystem_id' ? b.subsystemById.get(v)?.name || 'a subsystem' : k === 'division_id' ? b.divisionById.get(v)?.name || 'a division' : k === 'sprint_id' ? cfg.sprints.find((s) => s.id === v)?.name || 'a sprint'
       : k === 'parent_id' ? otherById.get(v)?.key || 'another item' : Array.isArray(v) ? v.join(', ') || 'nothing' : String(v));
-    const lines = ch ? Object.entries(ch).filter(([, v]) => v.length === 2).map(([k, [from, to]]) => `<li>${esc(fieldLabel(k.replace(/_id$/, '').replace('estimate', 'estimate_hours'), cfg.fields))}: ${esc(show(k, from))} → <strong>${esc(show(k, to))}</strong></li>`).join('') : '';
-    return `<li class="tl-${esc(e.kind)}"><div><strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(e.summary)} <span class="muted small">${esc(fmtDateTime(e.created_at))}</span></div>
+    const lines = ch ? Object.entries(ch).filter(([k, v]) => v.length === 2 && !(k === 'blocked' && ch.blocked_reason)).map(([k, [from, to]]) => `<li>${esc(k === 'blocked_reason' ? 'Waiting on' : k === 'actual_start' ? 'Started' : fieldLabel(k.replace(/_id$/, '').replace(/^estimate$/, 'estimate_hours'), cfg.fields))}: ${esc(show(k, from))} → <strong>${esc(show(k, to))}</strong></li>`).join('') : '';
+    // blocked and its reason change together: say it the way people do
+    const says = !ch?.blocked || Object.keys(ch).some((k) => !k.startsWith('blocked')) ? e.summary : ch.blocked[1] ? 'Marked it as blocked' : 'Marked it as not blocked any more';
+    return `<li class="tl-${esc(e.kind)}"><div><strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(says)} <span class="muted small">${esc(fmtDateTime(e.created_at))}</span></div>
       ${lines ? `<ul class="pm-changes">${lines}</ul>` : ''}${e.kind === 'status' && e.data?.comment ? `<blockquote>${esc(e.data.comment)}</blockquote>` : ''}${e.data?.note ? `<blockquote>${esc(e.data.note)}</blockquote>` : ''}</li>`;
   };
   // Activity: comments and the history, newest first; "All" puts them in one list
-  const commentRow = (c) => `<li class="pm-feed-comment${c.deleted_at ? ' is-removed' : ''}"><div class="pm-comment-head">${c.author_id ? avatar(b, c.author_id) : '<span class="pm-avatar">⚙</span>'}
-      <strong>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}</strong> <span class="muted small">${esc(fmtDateTime(c.created_at))}${c.edited_at ? ' · edited' : ''}</span>
-      ${!c.deleted_at && (c.author_id === b.me || may('delete')) ? `<button type="button" class="btn btn-sm btn-ghost" data-del-comment="${esc(c.id)}">Remove</button>` : ''}</div>
-    <div class="pm-rich rt-text">${rich(c.body)}</div></li>`;
+  const commentTools = (c) => {
+    if (c.deleted_at) return '';
+    const mine = c.author_id === b.me && may('comment');
+    const t = [mayEdit ? `<button type="button" data-keep="${esc(c.id)}" aria-pressed="${!!c.kept_at}" title="${c.kept_at ? 'Take it off Results &amp; decisions' : 'Keep it in Results &amp; decisions, at the top of this item'}">${c.kept_at ? '★ Kept at top' : 'Keep at top'}</button>` : c.kept_at ? '<span>★ Kept at top</span>' : '',
+      mine && !item.archived_at ? `<button type="button" data-edit-comment="${esc(c.id)}">Edit</button>` : '',
+      mine || may('delete') ? `<button type="button" data-del-comment="${esc(c.id)}">Remove</button>` : ''].filter(Boolean);
+    return t.length ? `<div class="pm-comment-tools">${t.join('')}</div>` : '';
+  };
+  const commentRow = (c) => `<li class="pm-feed-comment${c.deleted_at ? ' is-removed' : ''}" data-comment-id="${esc(c.id)}"><div class="pm-comment-head">${c.author_id ? avatar(b, c.author_id) : '<span class="pm-avatar">⚙</span>'}
+      <strong>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}</strong> <span class="muted small">${esc(fmtDateTime(c.created_at))}${c.edited_at ? ' · edited' : ''}</span></div>
+    <div class="pm-rich rt-text" data-comment-body="${esc(c.id)}">${rich(c.body)}</div>${commentTools(c)}</li>`;
   const liveComments = x.comments.filter((c) => !c.deleted_at);
   const newest = (list) => [...list].sort((a, z) => (a.created_at < z.created_at ? 1 : -1));
+  // 134: comments kept at the top, newest first: what was measured or decided, without reading the whole conversation
+  const kept = newest(liveComments.filter((c) => c.kept_at));
+  const keptRow = (c, n) => `<li${n >= KEPT_SHOWN ? ' data-kept-more hidden' : ''}><div class="pm-rich rt-text">${rich(c.body)}</div>
+      <div class="pm-comment-tools"><span>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}, ${esc(fmtDate(c.created_at))}</span><button type="button" data-go-comment="${esc(c.id)}">See comment</button>${mayEdit ? `<button type="button" data-keep="${esc(c.id)}">Take down</button>` : ''}</div></li>`;
   const feed = (tab) => {
     const rows = tab === 'comments' ? newest(x.comments).map(commentRow)
       : tab === 'history' ? newest(x.events).map(eventRow)
@@ -221,11 +238,20 @@ export async function renderItem(el, { config, params, rerender }) {
     '<button type="button" data-copy-link>Copy link</button>',
     may('create') && !project.archived_at ? '<button type="button" data-copy-item>Copy this item</button>' : '',
     may('edit') && !item.archived_at ? '<button type="button" data-move-project>Move to another space</button>' : '',
-    mayEdit ? `<button type="button" data-block="${item.blocked ? '0' : '1'}">${item.blocked ? 'Not blocked any more' : 'Mark as blocked…'}</button>` : '',
     mayShare && shared === null ? '<button type="button" data-share-alumni>Share with alumni…</button>' : '',
     may('archive') ? `<button type="button" data-archive>${item.archived_at ? 'Restore' : 'Archive'}</button>` : '',
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',
   ].filter(Boolean).join('');
+
+  // 134: a card with nothing in it is only a button in one row, until it's opened
+  const cardOpen = (k) => opened.has(`${item.id}:${k}`);
+  const shows = {
+    checklist: checks.steps().length > 0 || cardOpen('checklist'),
+    related: x.children.length + x.depsIn.length + x.depsOut.length > 0 || cardOpen('related'),
+    files: x.refs.length + x.hiddenRefs.length + relatedFrom.length + x.links.length > 0 || cardOpen('files'),
+  };
+  const adds = [mayEdit && !shows.checklist && ['checklist', 'Checklist'], may('create') && !item.archived_at && !shows.related && ['related', 'Sub-item'],
+    may('plan') && !item.archived_at && !shows.related && ['dependency', 'Dependency'], (mayEdit || (may('create') && !item.archived_at)) && !shows.files && ['files', 'File or link']].filter(Boolean);
 
   // Only looking: say why, and how to change that (118)
   const team = b.subsystemById.get(project.subsystem_id);
@@ -240,16 +266,18 @@ export async function renderItem(el, { config, params, rerender }) {
       `<button type="button" class="pm-key pm-key-copy" data-copy-link title="Copy a link to ${esc(item.key)}">${esc(item.key)}</button> · ${esc(type?.name || '')}${item.program_id && b.programs.find((g) => g.id === item.program_id) ? ` · <span class="pm-item-car" title="The car cycle this is for">${esc(b.programs.find((g) => g.id === item.program_id).name)}</span>` : ''}
         ${item.archived_at ? '<span class="chip-tone tone-gray">Archived</span>' : ''}`,
       `<span class="pm-status-btn">${ie(b, cfg, item, 'status', 'button')}</span>
+       ${mayEdit && !item.blocked && item.category !== 'done' ? '<button type="button" class="btn btn-ghost pm-wait-btn" data-block="1" title="Say who or what this is waiting on">Waiting on…</button>' : ''}
        <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
+    ${facts.length ? `<dl class="pm-facts">${facts.map(([k, v]) => `<div><dt>${esc({ due_date: 'Due' }[k] || fieldLabel(k, cfg.fields))}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`).join('')}</dl>` : ''}
     ${readOnly}
     ${pending ? `<div class="alert alert-info pm-approval"><strong>Waiting for approval:</strong> ${esc(personName(b, pending.requested_by))} asked for "${esc(cfg.transitions.find((t) => t.id === pending.transition_id)?.name || 'a move')}" ${esc(relDay(pending.requested_at))}.
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
     ${!pending && lastDecision && item.category !== 'done' && lastDecision.decided_at > (x.events.find((e) => e.kind === 'status')?.created_at || '') ? `<div class="alert alert-error"><strong>Not approved</strong> by ${esc(personName(b, lastDecision.decided_by))}: ${esc(lastDecision.note)}</div>` : ''}
-    ${item.blocked ? `<div class="alert alert-error"><strong>⛔ Blocked.</strong> ${esc(item.blocked_reason || 'No reason given.')}${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-block="0">Not blocked any more</button>' : ''}</div>` : ''}
+    ${item.blocked ? `<div class="alert alert-error"><strong>⛔ Blocked.</strong> ${esc(item.blocked_reason ? waitWords(item) : 'No reason given.')}${mayEdit ? ` <span class="pm-wait-acts"><button type="button" class="btn btn-sm btn-ghost" data-block="1">${item.blocked_reason ? 'Change' : 'Say why'}</button><button type="button" class="btn btn-sm btn-ghost" data-block="0">Not blocked any more</button></span>` : ''}</div>` : ''}
     ${lost.map((d) => `<div class="alert alert-error"><strong>This part isn't coming:</strong> <a href="${esc(appUrl(d.path))}">${esc(d.code)}</a>${d.title ? ` (${esc(d.title)})` : ''} was ${esc(d.status.toLowerCase())}. ${esc(d.detail || '')}
-        ${mayEdit ? '<div class="small">Order it again and link the new order, then remove the old one under Links &amp; files.</div>' : ''}</div>`).join('')}
+        ${mayEdit ? '<div class="small">Order it again and link the new order, then remove the old one under Files &amp; links.</div>' : ''}</div>`).join('')}
     ${waitingOn.length && item.category !== 'done' ? `<div class="alert alert-info">⏳ Waiting on ${waitingOn.map((d) => (otherById.get(d.from_item) ? `<a href="${itemHref(otherById.get(d.from_item).key)}">${esc(otherById.get(d.from_item).key)}</a>` : 'an item')).join(', ')} to finish.</div>` : ''}
     ${item.category === 'done' ? `<div class="alert ${item.accepted_at ? 'alert-success' : 'alert-info'} pm-accept">${item.accepted_at
       ? `<strong>Finished and accepted.</strong> Reviewed by ${esc(personName(b, item.accepted_by))} on ${esc(fmtDate(item.accepted_at))}.${may('approve') ? ' <button type="button" class="btn btn-sm btn-ghost" data-accept="0">Withdraw</button>' : ''}`
@@ -257,17 +285,20 @@ export async function renderItem(el, { config, params, rerender }) {
 
     <div class="pm-item">
       <div class="pm-item-main">
-        <section class="card" data-desc-card><h2>What's expected ${mayEdit ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
-          <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description)}</div>` : `<p class="muted">No description yet.${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Add one</button>' : ''}</p>`}</div>
+        <section class="card" data-desc-card><h2>What's expected ${mayEdit && item.description ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
+          <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
           ${item.acceptance || mayEdit ? `<h3>Done means</h3><div data-row="acceptance">${mayEdit
             ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
             : `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>`}</div>` : ''}</section>
 
-        <section class="card"><h2>Checklist <span data-check-count>${checkCount(checks.steps())}</span></h2>
-          <ul class="pm-checklist">${checks.steps().map(checkRow).join('')}</ul>
-          ${mayEdit ? `<form data-check-add="${esc(item.id)}" class="pm-inline-add"><input type="text" data-typing="~item:${item.id}:step" maxlength="300" placeholder="+ Add a step" aria-label="Add a checklist step"></form>` : checks.steps().length ? '' : '<p class="muted">No checklist.</p>'}</section>
+        ${kept.length ? `<section class="card pm-kept"><h2>Results &amp; decisions</h2><ul>${kept.map(keptRow).join('')}</ul>
+          ${kept.length > KEPT_SHOWN ? `<button type="button" class="btn btn-sm btn-ghost" data-kept-all>Show all ${kept.length}</button>` : ''}</section>` : ''}
 
-        <section class="card pm-related"><h2>Related work</h2>
+        <section class="card" data-card="checklist" ${shows.checklist ? '' : 'hidden'}><h2>Checklist <span data-check-count>${checkCount(checks.steps())}</span></h2>
+          <ul class="pm-checklist">${checks.steps().map(checkRow).join('')}</ul>
+          ${mayEdit ? `<form data-check-add="${esc(item.id)}" class="pm-inline-add"><input type="text" data-typing="~item:${item.id}:step" maxlength="300" placeholder="+ Add a step" aria-label="Add a checklist step"></form>` : ''}</section>
+
+        <section class="card pm-related" data-card="related" ${shows.related ? '' : 'hidden'}><h2>Related work</h2>
           <h3>Under it ${x.children.length ? `<span class="muted">${x.children.filter((c) => c.category === 'done').length}/${x.children.length} done</span>` : ''}</h3>
           ${x.children.length ? `<ul class="pm-mini">${x.children.map((c) => `<li>${typeBadge(cfg.typeById.get(c.type_id))} <a href="${itemHref(c.key)}">${esc(c.key)} · ${esc(c.title)}</a> ${statusChip(cfg.statusById.get(c.status_id))} ${avatar(b, c.owner_id)}</li>`).join('')}</ul>` : ''}
           ${may('create') && !item.archived_at ? quickAdd(b, { project_id: project.id, parent_id: item.id, parent_type_id: item.type_id, division_id: item.division_id || undefined, subsystem_id: item.subsystem_id || undefined },
@@ -276,7 +307,7 @@ export async function renderItem(el, { config, params, rerender }) {
           ${x.depsOut.length ? `<h3>Waiting on this</h3><ul class="pm-mini">${x.depsOut.map((d) => depRow(d, d.to_item, false)).join('')}</ul>` : ''}
           <p class="pm-related-foot">${x.depsIn.length || x.depsOut.length ? '' : '<span class="muted small">No dependencies.</span> '}${may('plan') && !item.archived_at ? '<button type="button" class="btn btn-sm btn-ghost" data-add-dep>+ Dependency</button>' : ''}</p></section>
 
-        <section class="card pm-links"><h2>Links &amp; files ${infoTip('Linked records show as they are now in their own app; linking never changes them. Saying how many of a part this needs reserves them in Inventory; Use takes them out of stock for this item. Documents are links to Teams or SharePoint. Files are uploaded here (10 MB each); whoever can edit the item adds and removes them.')}</h2>
+        <section class="card pm-links" data-card="files" ${shows.files ? '' : 'hidden'}><h2>Files &amp; links ${infoTip(`Everything this item needs, in one place: photos and files (10 MB each), links, folder paths, SharePoint files, and orders, parts or people from one.solar. Linking never moves, copies or changes the original. Saying how many of a part this needs reserves them in Inventory; Use takes them out of stock for this item. A SharePoint file with ${item.key} in its name shows up here on its own.`)}</h2>
           ${x.refs.length || relatedFrom.length || x.hiddenRefs.length ? `<ul class="pm-mini">${x.refs.map((r) => {
             const d = live.get(r.kind)?.get(r.ref_id);   // null when it's gone or this person can't see it
             const now = r.kind === 'inventory' ? partLine(r, stock.find((q) => q.id === r.ref_id))   // 061: stock and reservations
@@ -289,26 +320,17 @@ export async function renderItem(el, { config, params, rerender }) {
             const d = fromLive.get(o.id);
             return `<li><span class="chip">${kindLabel('item')}</span> <a href="${itemHref(o.key)}">${esc(o.key)} · ${esc(o.title)}</a> ${liveChip(d)}</li>`;
           }).join('')}</ul>` : ''}
-          ${otherDocs.length ? `<ul class="pm-mini pm-docs">${otherDocs.map((l) => {
-            const r = x.resources.find((q) => q.id === l.resource_id);
-            return r ? `<li>${docLink(r)} ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-unlink-doc="${esc(l.id)}" aria-label="Remove from this item">✕</button>` : ''}</li>` : '';
-          }).join('')}</ul>` : ''}
           <div data-files></div>
-          <p class="muted" data-links-empty hidden>Nothing linked or attached yet.</p>
-          ${mayEdit || may('create') ? `<details class="pm-add-menu"><summary class="btn btn-sm">+ Add ▾</summary><div class="pm-more-pop">
-            ${mayEdit && linkKinds.length ? '<button type="button" data-add-ref="">A record from another app</button>' : ''}
-            <button type="button" data-add-doc>A document (Teams or SharePoint link)</button>
-            ${mayEdit ? '<button type="button" data-add-file>A file or link (upload)</button>' : ''}</div></details>` : ''}</section>
+          <div class="sp-files" data-sp-body></div>
+          ${mayEdit || may('create') ? addBox({ mayEdit, records: linkKinds.length }) : ''}</section>
 
-        <section class="card sp-files" data-sp-files><div class="sp-head"><h2>Files <span class="muted" data-sp-count></span> ${infoTip(`Files in the team's SharePoint. A file with ${item.key} in its name links here on its own. Linking never moves or copies the file.`)}</h2>
-          ${mayEdit || may('create') ? '<button type="button" class="btn btn-sm" data-sp-link>+ Link file</button>' : ''}</div>
-          <div data-sp-body><p class="muted">Loading files…</p></div></section>
+        ${adds.length ? `<div class="pm-add-row" data-add-row><span class="muted small">Add</span> ${adds.map(([k, label]) => `<button type="button" class="btn btn-sm" data-open-card="${k}">+ ${label}</button>`).join('')}</div>` : ''}
 
         <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
           ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions required></textarea>
-            <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
+            <div class="form-actions">${mayEdit ? '<label class="btn btn-ghost btn-sm pm-file-pick" title="Or paste or drop one. It goes in Files &amp; links.">Add a photo<input type="file" accept="image/*" multiple data-photo-pick></label>' : ''}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
@@ -319,20 +341,37 @@ export async function renderItem(el, { config, params, rerender }) {
   bindAlumniShare(el, { projectId: project.id, itemId: item.id, done: () => rerender() });
   // 081: the Watching panel every record page has; the 👁 count in the header follows it
   watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => rerender() });
-  // 069: files on the item (the same files & links as Orders and Sponsors), filled in after the page shows
-  const filesBox = el.querySelector('[data-files]');
-  // C1: files sit in "Links & files"; the card says "nothing yet" only when there are no links, documents or files
-  const linksEmpty = () => {
-    const none = !x.refs.length && !x.hiddenRefs.length && !relatedFrom.length && !otherDocs.length && !filesBox.querySelector('.attach-list li, .attach-form');
-    const msg = el.querySelector('[data-links-empty]');
-    if (msg) msg.hidden = !none;
+  // 134: files, links and folder paths, filled in after the page shows; SharePoint's (named with the key, or linked) under them
+  const filesCard = el.querySelector('[data-card="files"]');
+  const showCard = (k) => {
+    const card = el.querySelector(`[data-card="${k}"]`);
+    card.hidden = false;
+    el.querySelectorAll(k === 'related' ? '[data-open-card="related"], [data-open-card="dependency"]' : `[data-open-card="${k}"]`).forEach((q) => (q.hidden = true));
+    const row = el.querySelector('[data-add-row]');
+    if (row && !row.querySelector('button:not([hidden])')) row.hidden = true;
+    return card;
   };
-  renderAttachments(filesBox, { kind: 'item', ownerId: item.id, canEdit: mayEdit, hint: 'Add a file or link', onChange: linksEmpty })
-    .then(linksEmpty)
-    .catch(() => (filesBox.innerHTML = '<p class="muted">Files couldn\'t be loaded.</p>'));
-  new MutationObserver(linksEmpty).observe(filesBox, { childList: true, subtree: true });
-  // SharePoint files: named with the key, or linked (B, trimmed down); filled in after the page shows
-  renderItemFiles(el.querySelector('[data-sp-files]'), { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => rerender() });
+  const someFiles = (n) => n && filesCard.hidden && showCard('files');
+  const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles });
+  renderItemFiles(filesCard, { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => rerender() }).then(someFiles);
+  // a photo or file pasted or dropped anywhere on the item goes in Files & links (a drop would otherwise leave the page)
+  const body = el.querySelector('.pm-item');
+  const take = (e, data) => {
+    const list = filesIn(data);
+    if (!list.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    files.upload(list);
+  };
+  body.addEventListener('paste', (e) => take(e, e.clipboardData), true);
+  body.addEventListener('dragover', (e) => e.dataTransfer?.types?.includes('Files') && (e.preventDefault(), body.classList.add('is-dropping')), true);
+  body.addEventListener('dragleave', (e) => !body.contains(e.relatedTarget) && body.classList.remove('is-dropping'));
+  body.addEventListener('drop', (e) => (body.classList.remove('is-dropping'), take(e, e.dataTransfer)), true);
+  el.querySelector('[data-photo-pick]')?.addEventListener('change', (e) => {
+    const list = [...e.target.files];
+    e.target.value = '';
+    if (list.length) files.upload(list);
+  });
 
   // the page is drawn again after each change; the keyboard goes back to where it was
   let place = null;
@@ -415,6 +454,30 @@ export async function renderItem(el, { config, params, rerender }) {
     form.addEventListener('keydown', (e) => !e.target.matches('textarea') ? null : (e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? (e.preventDefault(), save()) : e.key === 'Escape' && text() === (item.description || '') ? done() : null));
     form.querySelector('[data-cancel-desc]').onclick = async () => (text() === (item.description || '') || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) && done();
   };
+  const commentBox = (id) => `item:${item.id}:c:${id}`;
+  /** Change my own comment right where it is. */
+  const editComment = (c) => {
+    const at = el.querySelector(`[data-comment-body="${CSS.escape(c.id)}"]`);
+    if (!at || at.querySelector('form')) return;
+    const name = commentBox(c.id);
+    at.innerHTML = `<form class="pm-desc-form"><textarea rows="3" aria-label="Your comment" data-typing="${name}" data-rich data-mentions required>${esc(c.body)}</textarea>
+      <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-cancel>Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save</button></div></form>`;
+    const form = at.querySelector('form');
+    const text = () => form.querySelector('textarea').value;
+    form.querySelector('textarea').focus();
+    const save = async () => {
+      const [btn, sent] = [form.querySelector('[type=submit]'), text()];
+      if (!sent.trim() || btn.disabled) return;
+      btn.disabled = true;
+      if (await attempt(() => pm.editComment(c.id, sent))) (saved(name, sent), again());
+      btn.disabled = false;   // refused: what was typed stays, with the reason in the notice
+    };
+    form.onsubmit = (e) => (e.preventDefault(), e.stopPropagation(), save());
+    form.addEventListener('keydown', (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), save()));
+    form.querySelector('[data-cancel]').onclick = async () => (text() === c.body || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true })))
+      && (typed(name), (at.innerHTML = rich(c.body)));
+  };
+  const reopenComments = () => liveComments.filter((c) => c.author_id === b.me && typingOn(commentBox(c.id))).forEach(editComment);
   /**
    * Change one field right where it shows: the value turns into that field's input (the same one the "new item"
    * form uses). A list, date or tick box saves as soon as it's changed; text saves with Enter (Ctrl+Enter in a
@@ -508,12 +571,32 @@ export async function renderItem(el, { config, params, rerender }) {
       try { localStorage.setItem('onesolar:pm-activity', activityTab); } catch { /* fine */ }
       el.querySelectorAll('[data-activity-tab]').forEach((x) => { x.classList.toggle('is-on', x === t); x.setAttribute('aria-selected', String(x === t)); });
       el.querySelector('[data-feed]').innerHTML = feed(activityTab);
+      reopenComments();   // one that was being changed is still open, with its words
+      return;
+    }
+    if (d.openCard) {
+      if (d.openCard === 'dependency') return void ((await depDialog(b, item)) && again());
+      opened.add(`${item.id}:${d.openCard}`);
+      return void showCard(d.openCard).querySelector('input:not([type=hidden])')?.focus();
+    }
+    if (d.editComment) return void editComment(liveComments.find((c) => c.id === d.editComment));
+    if (d.keep) {
+      const on = !liveComments.find((c) => c.id === d.keep).kept_at;
+      return void fresh(() => pm.keepComment(d.keep, on), on ? 'Kept in Results & decisions, at the top.' : 'Taken down. The comment is still in Activity.');
+    }
+    if (d.keptAll !== undefined) return void (el.querySelectorAll('[data-kept-more]').forEach((q) => (q.hidden = false)), t.remove());
+    if (d.goComment) {
+      if (activityTab === 'history') el.querySelector('[data-activity-tab="comments"]').click();
+      const at = el.querySelector(`[data-comment-id="${CSS.escape(d.goComment)}"]`);
+      at.scrollIntoView({ block: 'center' });
+      at.classList.add('is-found');
       return;
     }
     if (d.copyLink !== undefined) return void copyLink();
     if (d.block) {
       if (d.block === '0') return void saveField({ b, item, cfg, root: el, after: again }, { blocked: false, blocked_reason: '' });
-      const why = await askText({ title: `Mark ${item.key} as blocked`, label: 'What is it waiting on?', ok: 'Mark as blocked', required: false });
+      const why = await askText({ title: `${item.key} can't go on`, label: 'What is it waiting on?', ok: item.blocked ? 'Save' : 'Mark as blocked', required: false, value: item.blocked_reason || '',
+        placeholder: 'Alex, until Friday', hint: 'It shows in red here and on its card, until someone says it isn\'t blocked any more.' });
       if (why === null) return;
       return void saveField({ b, item, cfg, root: el, after: again }, { blocked: true, blocked_reason: why.trim() });
     }
@@ -523,11 +606,6 @@ export async function renderItem(el, { config, params, rerender }) {
       if (ok) fresh(() => pm.shareWithAlumni(project.id, item.id, true), 'Shared with alumni.');
       return;
     }
-    if (d.addFile !== undefined) {
-      t.closest('details')?.removeAttribute('open');
-      return void filesBox.querySelector('.attach-open')?.click();
-    }
-    if (t.closest('.pm-add-menu')) t.closest('details').removeAttribute('open');
     if (d.pinField) return void (togglePin(d.pinField), again());
     if (d.hideEmpty !== undefined) return void (setItemPrefs({ ...itemPrefs(), hideEmpty: !itemPrefs().hideEmpty }), again());
     if (d.copyItem !== undefined) {
@@ -557,8 +635,6 @@ export async function renderItem(el, { config, params, rerender }) {
     else if (d.checkDel) checks.remove(d.checkDel);
     else if (d.unlink) fresh(() => pm.unlink(d.unlink));
     else if (d.addDep !== undefined) (await depDialog(b, item)) && again();
-    else if (d.addDoc !== undefined) (await addDocDialog(b, project, { projectId: project.id, itemId: item.id }, { siteUrl: config.siteUrl })) && again();
-    else if (d.unlinkDoc) fresh(() => pm.removeResourceLink(d.unlinkDoc));
     else if (d.addRef !== undefined) (await refDialog(item, d.addRef || null)) && again();
     else if (d.unref) fresh(() => pm.removeRef(d.unref));
     else if (d.usePart) {
@@ -611,6 +687,7 @@ export async function renderItem(el, { config, params, rerender }) {
   });
 
   // An editor that was open when the page was drawn again (or when the sign-in expired): open here too.
+  if (may('comment') && !item.archived_at) reopenComments();
   if (mayEdit) {
     if (typingOn(descBox)) editDescription();
     const title = typingOn(titleBox) && el.querySelector('[data-rename-title]');

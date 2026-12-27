@@ -13,7 +13,7 @@ import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, waitWords, foundLine } from './kit.js';
 import { refDialog } from './item.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { bindInline } from './inline.js';
@@ -79,14 +79,14 @@ export async function renderBoard(el, scope) {
     const edit = mayEditItem(b, i);
     const parent = showParent && i.parent_id ? parentById.get(i.parent_id) : null;
     const dim = su && (i.owner_id || '') !== suWho;
-    const facts = `${i.due_date ? ie(b, c, i, 'due', 'short') : ''}${i.blocked ? `<span class="chip-tone tone-red" title="${esc(i.blocked_reason || 'Blocked')}">⛔ Blocked</span>` : ''}
+    const facts = `${i.due_date ? ie(b, c, i, 'due', 'short') : ''}${i.blocked ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}
         ${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}
-        ${Number(i.children) ? `<span class="chip" title="Items under it that are done">☑ ${i.children_done}/${i.children}</span>` : ''}${extra}
+        ${Number(i.steps) || Number(i.comments) || Number(i.children) ? `<span class="pm-card-ns">${Number(i.steps) ? `<span class="pm-card-n" title="Checklist steps that are done">☑ ${i.steps_done}/${i.steps}</span>` : ''}${Number(i.comments) ? `<span class="pm-card-n" title="Comments">💬 ${i.comments}</span>` : ''}${Number(i.children) ? `<span class="pm-card-n" title="Items under it that are done">↳ ${i.children_done}/${i.children}</span>` : ''}</span>` : ''}${extra}
         ${parent ? `<button type="button" class="chip pm-parent-chip" data-parent-filter="${esc(parent.id)}" title="${esc(`Under ${parent.key} ${parent.title}. Click to see only the items under it.`)}">${esc(parent.title)}</button>` : ''}`;
     return `<article class="kcard pm-card${dim ? ' is-dim' : ''}" data-card="${esc(i.id)}" ${drag ? 'draggable="true"' : ''} tabindex="-1">
       <div class="kcard-head"><a class="kcard-name" href="${itemHref(i.key)}">${esc(i.title)}</a>
         <button type="button" class="btn btn-sm btn-ghost pm-card-menu" data-card-menu="${esc(i.id)}" aria-label="More for ${esc(i.key)}">⋯</button></div>
-      ${facts.trim() ? `<div class="kcard-tags">${facts}</div>` : ''}
+      ${foundLine(i)}${facts.trim() ? `<div class="kcard-tags">${facts}</div>` : ''}
       <div class="kcard-meta pm-card-foot"><span>${pickBox(i)}${typeBadge(c?.typeById.get(i.type_id))} <a class="pm-keylink" href="${itemHref(i.key)}">${esc(i.key)}</a></span>
         <span class="pm-card-end">${i.priority !== 'medium' ? ie(b, c, i, 'priority', 'quiet') : ''}<span class="pm-card-owner${i.owner_id ? '' : ' is-empty'}">${ie(b, c, i, 'owner', 'avatar')}</span></span></div>
     </article>`;
@@ -127,7 +127,7 @@ export async function renderBoard(el, scope) {
     ${stray.length ? `<details class="card"><summary>${stray.length} item${stray.length === 1 ? ' is' : 's are'} in a status that no column shows</summary>
       <ul class="pm-mini">${stray.map((i) => `<li><a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> <span class="muted">${esc(scope.statuses.find((s) => s.id === i.status_id)?.name || '')}</span></li>`).join('')}</ul>
       <p class="hint">Add the status to a column in "Columns &amp; cards".</p></details>` : ''}
-    ${items.length ? '' : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
+    ${items.length ? '' : st.f.q ? `<div class="empty"><p><strong>Nothing on this board matches "${esc(st.f.q)}".</strong></p><p>It looks in titles and in everything written in the items. Work finished more than 30 days ago is in the List. <button type="button" class="btn btn-sm" data-clear-all>Clear the filters</button></p></div>` : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
 
   const changed = () => ((st.dirty = true), scope.rerender());
   // V9: the stand-up's clock, and Esc / arrow keys while it runs
@@ -160,6 +160,7 @@ export async function renderBoard(el, scope) {
   } : null;
   if (standupKeys) document.addEventListener('keydown', standupKeys);
 
+  el.querySelector('[data-clear-all]')?.addEventListener('click', () => el.querySelector('.pm-tbar [data-clear-filters]')?.click());
   bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints });
   bindViewPicker(el, { b, kind: 'board', projectId: project?.id, views, current, noun: 'board', getConfig: () => ({ ...st.config, columns, filter_state: st.f }),
     onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });

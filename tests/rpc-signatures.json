@@ -1239,6 +1239,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_add_path": {
+  "args": "p_item uuid, p_path text, p_label text",
+  "returns": "uuid",
+  "anon": false
+ },
  "pm_add_ref": {
   "args": "p_item uuid, p_kind text, p_ref uuid, p_note text",
   "returns": "jsonb",
@@ -1339,9 +1344,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_find_text": {
+  "args": "p_q text, p_project uuid",
+  "returns": "TABLE(item_id uuid, place text, words text)",
+  "anon": false
+ },
  "pm_hidden_refs": {
   "args": "p_item uuid",
   "returns": "jsonb",
+  "anon": false
+ },
+ "pm_keep_comment": {
+  "args": "p_id uuid, p_on boolean",
+  "returns": "void",
   "anon": false
  },
  "pm_kind_usage": {
@@ -1372,6 +1387,11 @@
  "pm_my_caps": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "pm_name_file": {
+  "args": "p_id uuid, p_label text",
+  "returns": "void",
   "anon": false
  },
  "pm_order_warnings": {

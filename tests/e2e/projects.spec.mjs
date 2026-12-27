@@ -325,6 +325,7 @@ test.describe('projects', () => {
     await expect(page.locator('[data-feed]')).toContainText('Changed');
     await page.locator('[data-activity-tab="comments"]').click();
     // checklist and a comment that mentions the manager
+    await page.locator('[data-open-card="checklist"]').click();   // empty cards are buttons in one row
     await page.locator('[data-check-add] input').fill('Check clearances');
     await page.locator('[data-check-add] input').press('Enter');
     await expect(page.locator('.pm-checklist')).toContainText('Check clearances');
@@ -420,9 +421,9 @@ test.describe('projects', () => {
     const key = async (title) => (await one(page, `select key from pm_items where title = $1`, [title])).key;
     // Module design waits on Cell selection; Pack assembly waits on Module design (through the item page)
     for (const [item, other] of [['Module design', 'Cell selection'], ['Pack assembly', 'Module design']]) {
-      await open(page, `/projects/#/projects/item/${await key(item)}`, '[data-add-dep]');
+      await open(page, `/projects/#/projects/item/${await key(item)}`, '[data-feed]');
       await expect(page.locator('h1')).toContainText(item); // the page for this item, not the one before it
-      await tap(page, '[data-add-dep]');
+      await page.locator('[data-open-card="dependency"]:visible, [data-add-dep]:visible').first().click();   // a button in the "Add" row while there's no related work
       await dialog(page).locator('#dep-q').fill(other);
       await expect(dialog(page).locator('[name=other] option')).toHaveCount(1);
       await dialog(page).locator('[name=other]').selectOption({ index: 0 });
@@ -698,19 +699,20 @@ test.describe('projects', () => {
   test('a document is linked by pasting its Teams address; an Orders request is linked and shows its status', async () => {
     await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-key');
     await expect(page.locator('.pm-key')).toHaveText(itemKey);   // the last test ended on another item's page (same document, so its button shows at once)
-    await tap(page, '[data-add-doc]');
+    await page.locator('[data-open-card="files"]').click();
+    const paste = page.locator('[data-file-add] input[name="what"]');
     const url = 'https://uflorida.sharepoint.com/:x:/r/sites/SolarGators/Shared%20Documents/Battery/Pack_sizing-v3.xlsx?d=wabc&csf=1&web=1';
-    await dialog(page).locator('#doc-url').fill('javascript:alert(1)');
-    await expect(dialog(page).locator('[data-read]')).toContainText('Only https:// links');
-    await dialog(page).locator('#doc-url').fill(url);
-    await expect(dialog(page).locator('[data-read]')).toContainText('SharePoint');
-    await expect(dialog(page).locator('#doc-title')).toHaveValue('Pack sizing v3');
-    await expect(dialog(page).locator('#doc-cat')).toHaveValue('Analysis');
-    await save(page, 'Link it');
-    // a SharePoint document shows in the Files card (B, trimmed down), with an "Open in Excel" link to the original
+    await paste.fill('javascript:alert(1)');
+    await paste.press('Enter');
+    await expect(page.locator('[data-file-error]')).toContainText('isn\'t a link or a folder path');
+    await paste.fill(url);
+    await paste.press('Enter');
+    await expect(toast(page)).toContainText('Added "Pack sizing v3"');
+    expect((await one(page, `select category from pm_resources where title = 'Pack sizing v3'`)).category).toBe('Analysis');
+    // a SharePoint document shows with SharePoint's files (B, trimmed down), with an "Open in Excel" link to the original
     const files = page.locator('.sp-files');
     await expect(files.locator('.sp-row')).toContainText('Pack sizing v3');
-    await expect(page.locator('.pm-docs a.pm-doc')).toHaveCount(0);
+    await expect(page.locator('.pm-files a.pm-doc')).toHaveCount(0);
     const link = files.locator('.sp-preview-head a');
     await expect(link).toHaveText(/Open in Excel/);
     await expect(link).toHaveAttribute('href', url);
@@ -728,7 +730,7 @@ test.describe('projects', () => {
     await expect(dialog(page).locator('[name=ref] option')).toHaveCount(1);
     await dialog(page).locator('[name=ref]').selectOption({ index: 0 });
     await save(page, 'Link it');
-    const refs = page.locator('.card.pm-links');   // C2: "Links & files" holds records from other apps too
+    const refs = page.locator('.card.pm-links');   // C2: "Files & links" holds records from other apps too
     await expect(refs).toContainText('SG27-777 · Nickel strip for the pack');
     await expect(refs.locator('.chip-tone')).toHaveText('Ordered');
     expect((await one(page, `select status from requests where request_number = 'SG27-777'`)).status).toBe('Ordered'); // Orders is untouched

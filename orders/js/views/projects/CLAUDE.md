@@ -12,7 +12,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | --- | --- |
 | `myWork.js` | My work: the first page |
 | `projects.js`, `project.js` | The list of Spaces; one Space's top and tabs, which hands each tab a `scope` |
-| `item.js` | One item's page |
+| `item.js`, `itemFiles.js` | One item's page; its "Files & links" card (one box for links, folder paths, files and photos) |
 | `list.js`, `board.js`, `backlog.js`, `calendar.js` | The same items, four ways |
 | `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present) |
 | `dashboards.js` | Widgets, Workload, Weekly review |
