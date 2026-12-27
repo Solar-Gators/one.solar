@@ -110,7 +110,7 @@ export async function renderHelp(el, { config }) {
       <h2>Where do I put…?</h2>
       <p>Open the work item it's about (or make one), then:</p>
       <dl class="help-apps">${WHERE.map(([what, where]) => `<div><dt>${esc(what)}</dt><dd>${esc(where)}</dd></div>`).join('')}</dl>
-      <p>Can't find it again? Search (Ctrl+K). It looks in everything written in an item and says where it found it.</p>
+      <p style="margin-top:14px">Can't find it again? Search (Ctrl+K). It looks in everything written in an item and says where it found it.</p>
     </section>`}
     <section class="card help-page" id="help-apps">
       <h2>The apps</h2>

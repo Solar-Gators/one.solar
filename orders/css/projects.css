@@ -1059,13 +1059,13 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-status-btn { flex: none; }
 .pm-status-btn .chip-tone, .pm-status-btn .pm-ie { white-space: nowrap; }
 .pm-status-btn .pm-ie { max-width: none; overflow: visible; margin: 0; }
-@media (max-width: 640px) { .page-header :is(.pm-watch, .pm-wait-btn) { width: auto; flex: none; } .page-header .pm-watch { margin-left: auto; } }
+@media (max-width: 640px) { .page-header .card-actions > :is(.pm-watch, .pm-wait-btn) { width: auto; flex: 0 0 auto; } .page-header .card-actions > .pm-watch { margin-left: auto; } }
 .pm-wait-btn { white-space: nowrap; }
 .pm-wait-acts { display: inline-flex; flex-wrap: wrap; margin-left: 6px; }
 .pm-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .pm-facts dt { color: var(--muted); font-size: 12px; }
 .pm-facts dd { margin: 0; min-width: 0; }
-.pm-facts .pm-ie { min-height: 36px; margin-left: -6px; text-align: left; }
+.pm-facts .pm-ie { min-height: 36px; margin-left: -6px; text-align: left; white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
 /* results & decisions */
 .pm-kept { border-left: 3px solid var(--orange); }
 .pm-kept ul { list-style: none; margin: 0; padding: 0; }
