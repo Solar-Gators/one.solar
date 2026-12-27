@@ -19,7 +19,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (35)
+## Functions the website calls (37)
 
 - `ai_act(tool text, a jsonb)` → jsonb · 130:540
 - `ai_ask(tool text, a jsonb)` → jsonb · 130:663 · needs `users.manage`
@@ -46,15 +46,17 @@ Read: only through functions
 - `ai_page(key text, rows jsonb)` → jsonb · 132:64
 - `ai_person(who text)` → uuid · 130:317
 - `ai_plain_key(p text)` → text · 132:19
-- `ai_read(tool text, a jsonb)` → jsonb · 132:162
+- `ai_read(tool text, a jsonb)` → jsonb · 133:157 · 132, except how list_orders matches a vendor
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
 - `ai_rows(key text, rows jsonb)` → jsonb · 130:366
 - `ai_run(tool text, args jsonb)` → jsonb · 130:767
+- `ai_same_vendor(p text, asked text)` → bool · 133:115
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_space(space text)` → uuid · 130:352
-- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 132:72
+- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 133:120 · 132, plus both of the above
 - `ai_tools()` → jsonb · 130:755
+- `ai_vendor_key(p text)` → text · 133:107
 - `ai_words(p text)` → text[] · 132:7
 
 ## Helpers, only used inside the database (15)

@@ -122,6 +122,8 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       date: String(p.purchased_on || '').slice(0, 10), // blank when not known (e.g. imported)
       sortDate: String(p.purchased_on || p.created_at || ''),
       notes: p.notes || '',
+      vendor: p.vendor || '',
+      org: p.subsystem_id || p.division_id || '',   // 133: a subsystem, or a whole division
     });
   }
   return lines;

@@ -50,6 +50,36 @@ test('A category typed right after a cost is saved whole, and the page still cat
   expect(problems).toEqual([]);
 });
 
+test('A purchase can say who sold it and which subsystem it was for (133)', async ({ page }) => {
+  const problems = await watch(page);
+  await treasurer(page);
+  await page.evaluate(() => window.fakeSql(`with d as (insert into org_divisions (name) values ('Zed') returning id) insert into org_subsystems (division_id, name) select id, 'Zed Pack' from d`));
+  await open(page, '/finances/', '#ledger-add');
+  await page.click('#ledger-add');
+  await page.locator('[data-f="description"]:focus').fill('Pit pass');
+  await page.keyboard.press('Tab');
+  const saved = () => q(page, `select vendor, (select name from org_divisions where id = division_id) d, (select name from org_subsystems where id = subsystem_id) s from finance_purchases`);
+  const panel = page.locator('#ledger-panel');
+  await panel.locator('[data-f="vendor"]').fill('amazon.com');
+  await page.keyboard.press('Tab');
+  await panel.locator('[data-f="org"]').selectOption({ label: 'Zed Pack' });
+  await expect.poll(saved).toEqual([{ vendor: 'amazon.com', d: 'Zed', s: 'Zed Pack' }]);
+  await panel.locator('[data-f="org"]').selectOption({ label: 'All of Zed' });
+  await expect.poll(saved).toEqual([{ vendor: 'amazon.com', d: 'Zed', s: null }]);
+  await page.reload();
+  await page.locator('[data-tab="purchases"]').click();
+  await page.fill('#ledger-q', 'amazon zed');
+  await expect(page.locator('#ledger-body tr[data-purchase]')).toHaveCount(1);
+  await page.locator('#ledger-body [data-open]').click();
+  await expect(panel.locator('[data-f="vendor"]')).toHaveValue('amazon.com');
+  await expect(panel.locator('[data-f="org"] option:checked')).toHaveText('All of Zed');
+  await panel.locator('[data-f="org"]').selectOption('');
+  await panel.locator('[data-f="vendor"]').fill('');
+  await page.keyboard.press('Tab');
+  await expect.poll(saved).toEqual([{ vendor: '', d: null, s: null }]);
+  expect(problems).toEqual([]);
+});
+
 test('Two budgets typed one after the other are both saved whole', async ({ page }) => {
   const problems = await watch(page);
   await treasurer(page);

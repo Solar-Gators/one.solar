@@ -169,6 +169,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_same_vendor": {
+  "args": "p text, p_asked text",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_save_team": {
   "args": "p jsonb",
   "returns": "void",
@@ -192,6 +197,11 @@
  "ai_tools": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_vendor_key": {
+  "args": "p text",
+  "returns": "text",
   "anon": false
  },
  "ai_words": {

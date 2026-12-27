@@ -22,7 +22,7 @@ Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( S
 Triggers: require_member_write
 
 ### finance_purchases
-id uuid pk, season text!, request_id uuid → requests, description text!, amount numeric(12,2), category text!, dept text!, dept_status text!, order_number text!, purchased_on date, notes text!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles
+id uuid pk, season text!, request_id uuid → requests, description text!, amount numeric(12,2), category text!, dept text!, dept_status text!, order_number text!, purchased_on date, notes text!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, vendor text, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems
 
 Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( SELECT has_permission('finances.edit'::text) AS has_permission))`
 Triggers: notify_purchase_step, require_member_write, touch_updated_at
@@ -71,7 +71,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `save_finance_sheet(id uuid, name text, columns jsonb, position int)` → uuid · 014:74 · needs `finances.edit`
 - `save_fund(id uuid, fields jsonb)` → uuid · 104:86
 - `save_fund_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:184
-- `save_purchase(id uuid, fields jsonb)` → uuid · 025:164 · needs `finances.edit` / `request.order` · Same as 022, except: any step from the settings; on a request's line the Treasurer (Order & receive) can also…
+- `save_purchase(id uuid, fields jsonb)` → uuid · 133:12 · needs `finances.edit` / `request.order` · 025, plus the vendor and the subsystem
 - `save_purchase_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:169
 - `sees_finances()` → bool · 125:25 · needs `finances.view` / `finances.edit`
 - `set_budgets(budgets jsonb)` → void · 095:41 · needs `request.order` / `workflow.edit` · Same as 058, plus: it passes the page's `rev` on to the check above.

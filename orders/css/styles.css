@@ -1012,7 +1012,7 @@ a.step-link:hover { text-decoration: underline; }
 .ledger-panel dd { margin: 0; min-width: 0; }
 .ledger-panel dl > div:has(textarea) { align-items: start; }
 .ledger-panel dl > div:has(textarea) dt { padding-top: 6px; }
-.ledger-panel :is(input, textarea) { width: 100%; padding: 5px 8px; font-size: 14px; }
+.ledger-panel :is(input, textarea, select) { width: 100%; padding: 5px 8px; font-size: 14px; }
 .ledger-panel-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .ledger-panel [data-panel-close] { display: none; }
 /* No room beside the list: the panel slides over it */

@@ -144,7 +144,7 @@ export async function renderFinances(el, ctx) {
   const schema = Number(config.schemaVersion);
   const years = seasonYears(season);
   const lastSeason = years ? `${years[0] - 1}-${years[0]}` : '';
-  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors, filed, last, payments, lastRequests] = await Promise.all([
+  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors, filed, last, payments, lastRequests, org] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -156,6 +156,7 @@ export async function renderFinances(el, ctx) {
     thisSeason && canBudget && Number(config.schemaVersion) >= 97 ? api.lastSeasonBudgets(season) : null,
     schema >= 104 ? api.listFundPayments() : [],
     lastSeason ? load(api.listRequests(['Approved', 'Ordered', 'Received'], { season: lastSeason }), [], "last season's purchases") : [],
+    schema >= 133 ? load(api.orgTree(), null, 'the list of subsystems') : null,
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -176,7 +177,7 @@ export async function renderFinances(el, ctx) {
   if (canEdit && purchaseFiles) {
     const abandoned = purchases.filter(
       (p) => !p.request_id && !String(p.description || '').trim() && (p.amount === null || p.amount === '') && !p.notes && !p.order_number &&
-        !p.dept && p.dept_status === 'to_submit' && !purchaseFiles[p.id] && Date.now() - new Date(p.created_at).getTime() > 3600e3
+        !p.dept && !p.vendor && !p.division_id && p.dept_status === 'to_submit' && !purchaseFiles[p.id] && Date.now() - new Date(p.created_at).getTime() > 3600e3
     );
     for (const p of abandoned) {
       purchases.splice(purchases.indexOf(p), 1);
@@ -286,8 +287,11 @@ export async function renderFinances(el, ctx) {
     if (file) importSpreadsheet(file, { config, season, requests, purchases, budgets: inUse, canBudget: canBudget && thisSeason, reloadConfig, rerender }).catch(showError);
   });
 
+  // 133: names for a purchase's subsystem; if they don't load, that box is left out
+  const orgName = (id) => org?.subsystems.find((x) => x.id === id)?.name || org?.divisions.find((x) => x.id === id)?.name || '';
+  for (const l of lines) if (l.kind === 'own') l.orgName = orgName(l.org);
   const today = todayISO();
-  const shared = { ...ctx, rerender, view, openTab, openPurchases, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
+  const shared = { ...ctx, org, rerender, view, openTab, openPurchases, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
     due: moneyDue(funds, sponsors.pledged, today), canEdit, canBudget: canBudget && thisSeason, thisSeason, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   if (view.tab === 'overview') drawOverview(box, shared);
   else if (view.tab === 'cash') drawCashFlow(box, shared);
@@ -380,7 +384,7 @@ function drawPurchases(box, s) {
         (!view.category || inCategory(l)) &&
         (!view.when || (monthIn(s.season, l.date) || 'none') === view.when) &&
         (!view.receipt || (view.receipt === 'missing' ? noReceipt(l) : s.fileCount(l) > 0)) &&
-        words.every((w) => [l.description, l.number, l.category, l.dept, l.orderNumber, l.notes].join(' ').toLowerCase().includes(w))
+        words.every((w) => [l.description, l.number, l.category, l.dept, l.orderNumber, l.notes, l.vendor, l.orgName, ...(l.request?.vendors || [])].join(' ').toLowerCase().includes(w))
     );
     const by = {
       newest: (a, b) => !a.date - !b.date || b.sortDate.localeCompare(a.sortDate),   // no date: at the end
@@ -439,6 +443,10 @@ function drawPurchases(box, s) {
     </tr>`;
   };
 
+  /** 133: which subsystem a purchase was for, or a whole division. */
+  const orgBox = (l) => `<select data-f="org" aria-label="Subsystem"><option value="">Not said</option>${s.org.divisions.map((d) => `<optgroup label="${esc(d.name)}">${
+    [[d.id, `All of ${d.name}`], ...s.org.subsystems.filter((x) => x.division_id === d.id).map((x) => [x.id, x.name])]
+      .map(([id, name]) => `<option value="${esc(id)}"${id === l.org ? ' selected' : ''}>${esc(name)}</option>`).join('')}</optgroup>`).join('')}${l.org && !l.orgName ? `<option value="${esc(l.org)}" selected>One that was removed</option>` : ''}</select>`;
   /** The panel for the picked line (under 1100px it slides over the page, and × closes it). */
   const panel = (l) => {
     const own = l.kind === 'own';
@@ -450,7 +458,8 @@ function drawPurchases(box, s) {
       <dl>
         ${line('Date', own && canEdit ? input(l, 'purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : '—')}
         ${line('Order #', own && canEdit ? input(l, 'order_number', l.orderNumber, 'aria-label="Order #"') : esc(l.orderNumber || '—'))}
-        ${vendors ? line('Vendor', esc(vendors)) : ''}
+        ${own && canEdit && v >= 133 ? line('Vendor', input(l, 'vendor', l.vendor, 'list="fin-vendors" maxlength="120" placeholder="Who sold it" aria-label="Vendor"')) : own && l.vendor ? line('Vendor', esc(l.vendor)) : vendors ? line('Vendor', esc(vendors)) : ''}
+        ${own && s.org && (canEdit || l.orgName) ? line('For', canEdit ? orgBox(l) : esc(l.orgName)) : ''}
         ${own ? '' : line('Asked by', esc(l.request.requester || '—'))}
         ${line('<abbr title="Who orders it: M is MAE, E is ECE, A is other">M/E</abbr>', canEdit ? input(l, 'dept', l.dept, 'list="fin-depts" maxlength="20" aria-label="M/E"') : esc(l.dept || '—'))}
         ${line('Notes', canEdit ? `<textarea data-f="notes" rows="3" aria-label="Notes">${esc(l.notes || '')}</textarea>` : esc(l.notes || '—'))}
@@ -473,6 +482,12 @@ function drawPurchases(box, s) {
     return `<h2>What's shown</h2><dl class="ledger-sum">${line('Purchases', counted.length)}${line('Total', fmtMoney(total))}${counted.length ? line('Largest', fmtMoney(Math.max(...costs))) + line('Average', fmtMoney(total / counted.length)) : ''}
       ${waiting ? line('Not ordered yet', waiting) : ''}${coming ? line('Waiting to arrive', coming) : ''}${list.length > counted.length ? line('Cancelled (not counted)', list.length - counted.length) : ''}</dl>
       <p class="muted small">Follows the search and filters. Pick a purchase for its order number, notes and files.</p>`;
+  };
+  /** A refund comes from the same store, for the same subsystem. */
+  const refundFor = (l) => {
+    if (v < 133) return {};
+    const division = s.org?.divisions.some((d) => d.id === l.org);
+    return { vendor: l.vendor || (l.request?.vendors || []).join(', '), ...(l.org ? { division_id: division ? l.org : '', subsystem_id: division ? '' : l.org } : l.request?.subsystem_id ? { subsystem_id: l.request.subsystem_id } : {}) };
   };
   const openLine = (l, slide = false) => {
     const box2 = box.querySelector('#ledger-panel');
@@ -537,7 +552,8 @@ function drawPurchases(box, s) {
       ${s.canEdit && Number(s.config.schemaVersion) >= 20 ? "Change a request's Category to count it toward another budget; clear it to go back to what the request says." : ''}
 </p>
     <datalist id="fin-depts">${DEPTS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</datalist>
-    <datalist id="fin-categories">${categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`;
+    <datalist id="fin-categories">${categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+    <datalist id="fin-vendors">${[...new Map(lines.flatMap((l) => l.request?.vendors || [l.vendor]).filter(Boolean).map((x) => [x.toLowerCase(), x])).values()].sort((a, b) => a.localeCompare(b)).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`;
 
   bindListBar(box, { id: 'finances-purchases', filters, values: view, onChange: draw });
   const lineOf = (node) => lines.find((l) => l.key === node.closest('[data-line]')?.dataset.line);
@@ -602,11 +618,13 @@ function drawPurchases(box, s) {
     }
     if (t.type !== 'date') t.defaultValue = t.value;   // being saved, so no longer "being typed" if Enter left the cursor here
     const fresh = !l.purchaseId;
-    if (await save(l, { [f]: value })) {
+    const division = f === 'org' && s.org.divisions.some((d) => d.id === value);
+    if (await save(l, f === 'org' ? { division_id: division ? value : '', subsystem_id: division ? '' : value } : { [f]: value })) {
+      if (f === 'org') l.orgName = t.selectedOptions[0]?.text || '';
       if (fresh && l.purchaseId) view.open = `p:${l.purchaseId}`;
       if (f === 'dept_status') return rerender(); // totals and tiles change
       if (f === 'amount' || f === 'category' || f === 'purchased_on') return rerender();
-      l[{ dept: 'dept', notes: 'notes', description: 'description', order_number: 'orderNumber', purchased_on: 'date' }[f]] = value;
+      l[{ dept: 'dept', notes: 'notes', description: 'description', order_number: 'orderNumber', purchased_on: 'date', vendor: 'vendor', org: 'org' }[f]] = value;
       if (f === 'description') box.querySelector('#ledger-panel h2').textContent = value || 'New purchase';
     }
   });
@@ -649,7 +667,7 @@ function drawPurchases(box, s) {
           if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
           if (Number(amount) > l.amount) throw new Error(`That's more than the ${fmtMoney(l.amount)} it cost.`);
           await api.savePurchase(null, { season: s.season, description: `Refund: ${l.number ? `${l.number} ` : ''}${l.description}`.slice(0, 200), amount: `-${amount}`, category: l.category,
-            dept: l.dept, order_number: l.orderNumber, purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim() });
+            dept: l.dept, order_number: l.orderNumber, ...refundFor(l), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim() });
           return `Refund of ${fmtMoney(Number(amount))} recorded.`;
         } });
       if (!done) return;
@@ -1239,7 +1257,7 @@ async function download({ season, lines, table, funds, funding, sponsors, season
     { header: 'Status', key: 'status', width: 16 }, { header: 'Item Description', key: 'description', width: 48 },
     { header: 'Cost', key: 'amount', width: 12 }, { header: 'M/E', key: 'dept', width: 6 }, { header: 'Category', key: 'category', width: 18 },
     { header: 'Order #', key: 'order', width: 12 }, { header: 'Request', key: 'number', width: 10 }, { header: 'Date', key: 'date', width: 12 },
-    { header: 'Notes', key: 'notes', width: 48 }, { header: 'Vendor', key: 'vendor', width: 22 }, { header: 'Requested by', key: 'requester', width: 22 },
+    { header: 'Notes', key: 'notes', width: 48 }, { header: 'Vendor', key: 'vendor', width: 22 }, { header: 'Requested by', key: 'requester', width: 22 }, { header: 'Subsystem', key: 'subsystem', width: 20 },
   ];
   const byDate = [...lines].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const cancelled = byDate.filter((l) => l.status === 'cancelled');
@@ -1247,7 +1265,7 @@ async function download({ season, lines, table, funds, funding, sponsors, season
   if (wsC) wsC.columns = ws.columns.map(({ header, key, width }) => ({ header, key, width }));
   for (const l of byDate) {
     const row = (l.status === 'cancelled' ? wsC : ws).addRow({
-      vendor: (l.request?.vendors || []).join(', '), requester: l.request?.requester || '',
+      vendor: l.vendor || (l.request?.vendors || []).join(', '), subsystem: l.request ? l.request.subsystem || '' : l.orgName || '', requester: l.request?.requester || '',
       status: stepOf(l.status).label, description: l.description, amount: l.amount, dept: l.dept, category: l.category,
       order: l.orderNumber, number: l.number || '', date: l.date ? new Date(`${l.date}T00:00:00Z`) : null, notes: l.notes,
     });
@@ -1256,7 +1274,7 @@ async function download({ season, lines, table, funds, funding, sponsors, season
   for (const w of [ws, wsC].filter(Boolean)) {
     w.getColumn('amount').numFmt = money;
     w.getColumn('date').numFmt = 'mm/dd/yyyy';
-    w.autoFilter = { from: 'A1', to: `K${w.rowCount}` };
+    w.autoFilter = { from: 'A1', to: `L${w.rowCount}` };
     head(w);
   }
   const last = ws.rowCount;
