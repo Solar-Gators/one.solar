@@ -559,6 +559,14 @@ function Table({ store, start, onClose }) {
     .filter(({ r }) => ids.includes(r.id) || !onlyMissing || missing.get(r.id).length)
     .filter(({ r, cells }) => !text || [r.id, r.name, r.notes, ...cells].join(' ').toLowerCase().includes(text));
   const shownIds = rows.map(({ r }) => r.id);
+  // On a phone the columns become two lines: what it is, then what's filled in and what's missing, with a wire's number at the side.
+  const twoLines = (r) => {
+    const has = shortFacts(list, r, context);
+    const lacks = missing.get(r.id);
+    const wire = list === 'segments';
+    return h('button', { type: 'button' }, h('strong', null, wire ? wireEnds(store.ds, r) : r.name ?? r.id), wire ? h('i', null, r.id) : null,
+      h('small', null, has, has && lacks.length ? ' · ' : '', lacks.length ? h('span', { className: 'gw-lacks' }, has || lacks.length < FACTS[list].filter((f) => f.needed).length ? `${lacks.join(', ')} missing` : 'Nothing filled in yet') : has ? '' : 'Nothing missing'));
+  };
   const every = shownIds.length > 0 && shownIds.every((id) => ids.includes(id));
   const toggle = (id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
   const chosen = ids.filter((id) => all.some((r) => r.id === id));
@@ -585,16 +593,18 @@ function Table({ store, start, onClose }) {
         h('div', { className: 'gw-tools' },
           h('div', { className: 'gw-switch', role: 'group', 'aria-label': 'Kind' }, ['segments', 'connectors', 'components', 'junctions'].map((k) => h('button', { key: k, type: 'button', 'aria-pressed': list === k, onClick: () => { setList(k); setIds([]); } }, NAMES[k][1]))),
           h('input', { type: 'search', ref: searchBox, value: find, onChange: (e) => setFind(e.target.value), placeholder: 'Search', 'aria-label': 'Search' }),
-          h('label', null, h('input', { type: 'checkbox', checked: onlyMissing, onChange: (e) => setOnlyMissing(e.target.checked) }), 'Only what’s missing something')),
+          h('label', null, h('input', { type: 'checkbox', checked: onlyMissing, onChange: (e) => setOnlyMissing(e.target.checked) }), 'Only what’s missing something'),
+          may && rows.length ? h('label', { className: 'gw-every' }, h('input', { type: 'checkbox', checked: every, onChange: () => setIds(every ? [] : shownIds) }), 'All') : null),
         h('div', { className: 'gw-rows' }, rows.length ? h('table', null,
           h('thead', null, h('tr', null,
             may && h('th', null, h('input', { type: 'checkbox', checked: every, 'aria-label': 'Choose all shown', onChange: () => setIds(every ? [] : shownIds) })),
             h('th', null, NAMES[list][0]), COLUMNS[list].map(([name]) => h('th', { key: name }, name)), h('th', null, 'Missing'))),
-          h('tbody', null, rows.map(({ r, cells }) => h('tr', { key: r.id, className: ids.includes(r.id) ? 'on' : '', onClick: () => (matchMedia('(hover: none)').matches ? setIds([r.id]) : goTo(r.id)) },
+          h('tbody', null, rows.map(({ r, cells }) => h('tr', { key: r.id, className: ids.includes(r.id) ? 'on' : '', onClick: () => (!matchMedia('(hover: none), (max-width: 640px)').matches ? goTo(r.id) : setIds(ids.length === 1 && ids[0] === r.id ? [] : [r.id])) },
             may && h('td', { onClick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ids.includes(r.id), 'aria-label': `Choose ${r.name ?? r.id}`, onChange: () => toggle(r.id) })),
             h('td', null, h('button', { type: 'button', className: 'gw-name' }, r.name ?? r.id)),
             cells.map((c, i) => h('td', { key: i, className: c ? '' : 'gw-none' }, list === 'segments' && COLUMNS[list][i][1] === 'color' && colourOf(r, parts) ? h('i', { className: 'gw-dot', style: { background: colourOf(r, parts) } }) : null, c || '–')),
-            h('td', { className: 'gw-lacks' }, missing.get(r.id).join(', ')))))) : h('p', { className: 'gw-empty' }, text ? 'Nothing matches that search.' : all.length ? 'Nothing is missing here. Untick the box above to see them all.' : `There are no ${NAMES[list][1].toLowerCase()} yet.`))),
+            h('td', { className: 'gw-lacks' }, missing.get(r.id).join(', ')),
+            h('td', { className: 'gw-two' }, twoLines(r)))))) : h('p', { className: 'gw-empty' }, text ? 'Nothing matches that search.' : all.length ? 'Nothing is missing here. Untick the box above to see them all.' : `There are no ${NAMES[list][1].toLowerCase()} yet.`))),
       h('aside', { className: 'gw-side', 'aria-label': 'Details', ref: panel }, chosen.length ? h(Facts, { store, list, ids: chosen, next })
         : h('p', { className: 'gw-empty' }, may ? 'Click a row to fill it in. Tick several to set the same thing on all of them.' : 'Click a row to see its details.'))));
 }

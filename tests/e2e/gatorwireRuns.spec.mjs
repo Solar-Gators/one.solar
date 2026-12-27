@@ -394,6 +394,24 @@ test('wire after wire without the mouse: the cursor starts in the first empty bo
   expect((await draft(page)).connectors.at(-1).overrides.mpn).toEqual(value('DT04-2P'));
 });
 
+test('"Parts & wires" on a phone: two lines a wire, and the list has the whole screen until one is opened', async ({ page }) => {
+  await start(page);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.getByRole('button', { name: /Parts & wires/ }).click();
+  const row = page.locator('.gw-rows tbody tr');
+  await expect(row.first()).toHaveText(/Battery plug: 1 → Battery: \+W-001Nothing filled in yet$/);
+  await expect(page.locator('.gw-table .gw-side')).toBeHidden();
+  expect(await row.evaluateAll((all) => all.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length)).toBeGreaterThanOrEqual(8);
+  expect(await page.evaluate(() => { const r = document.querySelector('.gw-rows'); return r.scrollWidth - r.clientWidth; })).toBe(0);
+  await row.nth(1).locator('.gw-two').click();
+  await side(page, 'Gauge').selectOption({ label: '6 AWG' });
+  await expect(row.nth(1)).toHaveText(/W-0026 AWG · colou?r, length missing$/);
+  await row.nth(1).locator('.gw-two').click();   // again: the list is back
+  await expect(page.locator('.gw-table .gw-side')).toBeHidden();
+  await page.getByLabel('All', { exact: true }).check();
+  await expect(page.locator('.gw-facts-head')).toContainText('15 chosen');
+});
+
 test('an older project file opens unchanged, and saving it gives back everything that was in it', async ({ page }) => {
   const old = demoProject((ds) => {
     Object.assign(ds.segments[0], { overrides: { gauge: value('22 AWG'), color: value('#aa0000'), ampacity_a: value(5) }, length_mm: { state: 'TBD' }, provenance: { source: 'sheet' }, notes: 'old note' });
