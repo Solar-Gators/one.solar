@@ -4,7 +4,7 @@
  * one.solar's look (team.css), with one.solar's own questions (shared/ask.js) and picker (projects/pick.js).
  */
 import { ask, askText } from '../../shared/ask.js';
-import { S, call, changed, emptyProject, isSame, lastSaved, may, own, parse, statusWords, switchTo, textOf } from './team.js';
+import { S, call, changed, emptyProject, isSame, lastSaved, may, own, parse, readyNow, statusWords, switchTo, textOf } from './team.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
@@ -87,7 +87,7 @@ export async function pickCar(anchor) {
     ...cars.map((c) => ({ value: c.id, label: c.name, group: 'The team\'s cars', hint: [c.current && 'current', c.locked && 'locked'].filter(Boolean).join(', ') })),
     { value: 'own', label: 'On my own', group: 'Only in this browser', hint: 'nobody else sees it' },
     ...(S.home?.give ? [{ value: '+new', label: 'Start a new car…', group: 'Set up' }, { value: '+file', label: 'Bring in a file…', group: 'Set up' }] : []),
-    ...(!S.home ? [{ value: '+sign', label: 'Sign in to see the team\'s cars', group: 'The team\'s cars' }] : []),
+    ...(!S.home && !S.notReady ? [{ value: '+sign', label: 'Sign in to see the team\'s cars', group: 'The team\'s cars' }] : []),
   ];
   const now = own() ? 'own' : S.car.id;
   const got = await openPicker(anchor, { label: 'Choose a car', options, value: now, search: cars.length > 7, width: 300 });
@@ -192,7 +192,7 @@ function ownPanel() {
   return windowFor('car', 'On my own', async (body, _, close) => {
     const team = S.home?.cars.length;
     body.innerHTML = `<p>This project is only in this browser. Nobody else sees it, and it isn't backed up: use <b>Save file</b> to keep a copy.</p>
-      <div class="form-actions">${!S.home ? `<button type="button" class="btn btn-primary" data-sign>Sign in to see the team's wiring</button>` : team ? '<button type="button" class="btn btn-primary" data-team>Open the team\'s wiring</button>' : '<button type="button" class="btn" data-close>Close</button>'}</div>`;
+      <div class="form-actions">${!S.home && !S.notReady ? `<button type="button" class="btn btn-primary" data-sign>Sign in to see the team's wiring</button>` : team ? '<button type="button" class="btn btn-primary" data-team>Open the team\'s wiring</button>' : '<button type="button" class="btn" data-close>Close</button>'}</div>`;
     body.querySelector('[data-sign]')?.addEventListener('click', signIn);
     body.querySelector('[data-team]')?.addEventListener('click', () => switchTo(S.home.cars[0].id));
     body.querySelector('[data-close]')?.addEventListener('click', close);
@@ -368,6 +368,23 @@ export function bringIn() {
       });
     };
   });
+}
+
+// ---- While one.solar is being updated -------------------------------------------------------------------------------------
+
+/** The page is live and the database isn't there yet (a few minutes): say so calmly, look again every minute, offer it when it's there. */
+export function notReady() {
+  const bar = document.createElement('div');
+  bar.className = 'gwt gwt-old is-calm';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = '<p><b>GatorWire is being updated.</b> The team\'s cars will be here in a few minutes. Until then, this is your own copy in this browser.</p>';
+  document.body.append(bar);
+  const look = setInterval(async () => {
+    if (!(await readyNow())) return;
+    clearInterval(look);
+    bar.innerHTML = '<p><b>The update is done.</b> The team\'s cars are here now.</p><div><button type="button" class="btn btn-sm btn-primary">Open them</button></div>';
+    bar.querySelector('button').onclick = () => location.reload();
+  }, 60_000);
 }
 
 // ---- What's left from sharing through GitHub ----------------------------------------------------------------------------------------------------

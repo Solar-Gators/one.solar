@@ -304,6 +304,26 @@ test('signed out: GatorWire still works on your own, and the old GitHub copy is 
   expect(problems).toEqual([]);
 });
 
+test('while one.solar is being updated: a calm message, your own copy, and the way in once it\'s there', async ({ page }) => {
+  const problems = await team(page);
+  await page.evaluate((t) => { localStorage.setItem('gatorwire:shared', '{}'); localStorage.setItem('gatorwire:workspace:draft', t); }, text());
+  await sql(page, 'alter function public.gw_home() rename to gw_home_later');   // the page went live before the migration ran
+  await page.clock.install();
+  await become(page, LEAD.email);
+  const bar = page.locator('.gwt-old');
+  await expect(bar).toContainText('GatorWire is being updated');
+  await expect(bar).toHaveCount(1);
+  await expect(shape(page, 'J-001')).toBeVisible();   // what this browser had
+  await page.locator('.gwt-car').click();
+  await expect(page.locator('.pm-pick-opt', { hasText: 'Sign in' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await sql(page, 'alter function public.gw_home_later() rename to gw_home');
+  await page.clock.fastForward(61_000);
+  await bar.getByRole('button', { name: 'Open them' }).click();
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
+  expect(problems).toEqual([]);
+});
+
 test('a guest doesn\'t get the team\'s wiring; a file opened in a car opens on your own', async ({ page }) => {
   await team(page);
   await sql(page, `delete from profile_roles where user_id = (select id from profiles where email = 'gia@ufl.edu')`);

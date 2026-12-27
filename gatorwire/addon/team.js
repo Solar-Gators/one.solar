@@ -13,7 +13,7 @@
  * What's kept in this browser, for each person and car: the version last seen from the team, and changes not saved yet.
  * So a failed save, a lost connection or a closed tab loses nothing.
  */
-import { askAccess, bringIn, carPanel, closeWindows, oldSharing, pickCar, say, whoCanEdit } from './team-windows.js';
+import { askAccess, bringIn, carPanel, closeWindows, notReady, oldSharing, pickCar, say, whoCanEdit } from './team-windows.js';
 import { ask } from '../../shared/ask.js';
 
 const OWN_DRAFT = 'gatorwire:workspace:draft';   // GatorWire's own; "On my own" keeps using it
@@ -28,6 +28,7 @@ let kit;   // the build's own { merge, same, parse, serialise, empty }
 /** Everything the windows and the two buttons show. `S.home` is what gw_home said (or what it said last time, offline). */
 export const S = {
   mode: 'own', home: null, car: null, base: null, offline: false, signedOut: false, roomLeft: true,
+  notReady: false,  // the page is newer than the database: for the few minutes of an update
   sync: null,       // what useProject gives back: { status, message, saveNow, checkNow, current … }
   status: 'local', message: '',
 };
@@ -109,12 +110,13 @@ async function opening(mine) {
     if (!S.home) return mine();
     if (!S.home.member) return mine();
     put('gatorwire:team', JSON.stringify(S.home));
-  } catch {
+  } catch (e) {
+    if (missing(e)) { S.notReady = true; S.home = null; return mine(); }
     S.home = readJson('gatorwire:team');
     S.offline = true;
     if (!S.home?.member) { S.home = null; return mine(); }
   } finally {
-    if (!S.home?.member) sweep(null);
+    if (!S.home?.member && !S.notReady) sweep(null);
   }
   const open = remembered();
   const car = S.home.cars.find((c) => c.id === open) ?? (open === 'own' && asked !== '#access' ? null : firstCar(S.home.cars));
@@ -132,6 +134,10 @@ async function opening(mine) {
 }
 /** The car to open for someone who hasn't chosen one: this season's, or else the newest with something in it (not one just started). */
 const firstCar = (cars) => cars.find((c) => c.current) ?? cars.find((c) => Object.values(c.counts ?? {}).some((n) => n > 0)) ?? cars[0];
+/** The database doesn't know the function yet. */
+const missing = (e) => ['PGRST202', '42883'].includes(e.code);
+/** While it's being updated: true once the team's wiring is there. */
+export const readyNow = () => home().then(() => true, () => false);
 async function home() {
   const { data } = await (await connect()).auth.getSession();
   return data?.session ? call('gw_home', {}) : null;
@@ -229,7 +235,7 @@ function useProject(args) {
   if (!r.current) r.current = engine(live, setState);
   const sync = r.current;
 
-  React.useEffect(() => { if (S.trouble) say(S.trouble); oldSharing(kit); }, []);
+  React.useEffect(() => { if (S.trouble) say(S.trouble); if (S.notReady) notReady(); else oldSharing(kit); }, []);
   React.useEffect(() => (S.mode === 'car' ? sync.start() : undefined), []);
   React.useEffect(() => (S.mode === 'car' ? sync.edited() : undefined), [args.dataset, args.drawio]);
   return { config: null, login: null, hasToken: false, lastSynced: null, connect() {}, disconnect() {}, updateToken() {}, ...state, resolve: sync.resolve, applyDrawing: sync.applyDrawing, saveNow: sync.saveNow, checkNow: sync.checkNow };

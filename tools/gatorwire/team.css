@@ -5,12 +5,12 @@
  */
 .gwt, .ask-dialog, .pm-pick {
   --navy: #0b2545; --orange: #f26b1d; --orange-strong: #c94f0c; --orange-strong-hover: #a8420a; --surface: #fff; --surface-2: #f8fafc; --border: #dde3ea; --border-soft: #edf1f5; --text: #1c2733; --muted: #5d6d7e;
-  --focus: #f26b1d55; --focus-ring: #c94f0c; --control-bg: #fff; --control-border: #c8d1dc; --good-bg: #e6f6ec; --good-fg: #145c2e; --warn-bg: #fff7e0; --warn-fg: #6b4304; --bad-bg: #fdecea; --bad-fg: #7a1a12; --st-danger-fg: #7a1a12;
+  --focus: #f26b1d55; --focus-ring: #c94f0c; --control-bg: #fff; --control-border: #c8d1dc; --good-bg: #e6f6ec; --good-fg: #145c2e; --info-bg: #eef4ff; --info-fg: #1e3a78; --warn-bg: #fff7e0; --warn-fg: #6b4304; --bad-bg: #fdecea; --bad-fg: #7a1a12; --st-danger-fg: #7a1a12;
   font: 400 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); letter-spacing: normal; text-align: left;
 }
 :root[data-theme="dark"] :is(.gwt, .ask-dialog, .pm-pick) {
   --navy: #e3ebff; --orange: #fa4616; --surface: #0a2444; --surface-2: #0f325c; --border: #23486f; --border-soft: #1a3a5e; --text: #f7f9ff; --muted: #a8b8ce;
-  --focus-ring: #ff8a5c; --control-bg: #061a35; --control-border: #31577f; --good-bg: #123124; --good-fg: #a6e3bd; --warn-bg: #342718; --warn-fg: #ffd79a; --bad-bg: #351d22; --bad-fg: #ffb7b7; --st-danger-fg: #ffb7b7;
+  --focus-ring: #ff8a5c; --control-bg: #061a35; --control-border: #31577f; --good-bg: #123124; --good-fg: #a6e3bd; --info-bg: #0c2547; --info-fg: #b9d2ff; --warn-bg: #342718; --warn-fg: #ffd79a; --bad-bg: #351d22; --bad-fg: #ffb7b7; --st-danger-fg: #ffb7b7;
 }
 :is(.gwt, .ask-dialog, .pm-pick) *, .gwt-car { box-sizing: border-box; }
 
@@ -114,6 +114,7 @@
 .gwt-say { position: fixed; z-index: 1200; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 8px; background: #0b2545; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
 .gwt-say.is-bad { background: #b42318; }
 .gwt-old { flex: none; order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 20px; background: var(--warn-bg); color: var(--warn-fg); }
+.gwt-old.is-calm { background: var(--info-bg); color: var(--info-fg); }
 .gwt-old p { flex: 1 1 260px; margin: 0; }
 .gwt-old > div { display: flex; gap: 8px; }
 .os-bar { order: -2; }
