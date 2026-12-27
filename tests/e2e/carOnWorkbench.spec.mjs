@@ -210,8 +210,9 @@ test.describe('on a phone', () => {
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
     await expect(page).toHaveURL(/#\/projects$/);
     await page.evaluate(() => scrollTo(0, 0));
-    await page.waitForTimeout(800);   // a tap while the page still glides only stops it
-    await page.locator('.pm-bay', { hasText: 'CW Power' }).tap();
+    await page.reload();   // the browser takes the first tap after such a swipe as the end of it
+    await expect(canvas).toBeVisible({ timeout: 30000 });
+    await page.locator('.pm-bay-name', { hasText: 'CW Power' }).tap();
     await expect(page.locator('.pm-bay.is-near')).toBeVisible();
     await page.waitForTimeout(900);
     await page.locator('.pm-bay.is-near a', { hasText: 'CW Seat' }).tap();
