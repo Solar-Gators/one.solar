@@ -320,6 +320,11 @@ function createFromLink() {
   import('./views/projects/command.js').then((m) => m.newItem()).catch(() => {});
 }
 
+/** Workbench's orange button in the top bar: a new item here (a new Space on the list of Spaces). Other apps keep "+ Create". */
+function mainButton() {
+  if (APP === 'projects' && auth.signedIn && !auth.isGuest) import('./views/projects/command.js').then((m) => m.mainButton()).catch(() => {});
+}
+
 /** "Sign out": asks first if something isn't saved. */
 async function signOut() {
   if (unsaved() && !(await askLeave())) return;
@@ -405,7 +410,7 @@ async function main() {
   adminSideNav(app);
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

@@ -105,12 +105,12 @@ test.describe('projects', () => {
   });
 
   test('an Admin creates a project from a template', async () => {
-    await open(page, '/projects/#/projects/all', '#new-project');
+    await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
     // 072: every subsystem already has its own Space (other test files may have added subsystems); otherwise none yet
     const auto = await sql(page, `select name from pm_projects where subsystem_id is not null and archived_at is null order by name`);
     if (auto.length) for (const { name } of auto) await expect(page.locator('.pm-project-grid')).toContainText(name);
     else await expect(page.locator('.empty')).toContainText('No spaces yet');
-    await page.click('#new-project');
+    await page.click('.os-create-btn');
     await dialog(page).locator('#np-name').fill('Battery Engineering');
     await expect(dialog(page).locator('#np-key')).toHaveValue('BE');
     await dialog(page).locator('#np-key').fill('BAT');
@@ -120,7 +120,7 @@ test.describe('projects', () => {
     await expect(page.locator('h1')).toContainText('Battery Engineering');
     await expect(page.locator('.pm-key').first()).toHaveText('BAT');
     await expect(page.locator('.os-toast')).toContainText('Project Administrator');
-    await expect(page.locator('.pm-tabs')).toContainText('Settings');
+    await expect(page.locator('.pm-tabs .pm-tab-gear')).toBeVisible();
   });
 
   test('two custom work-item types', async () => {
@@ -247,7 +247,7 @@ test.describe('projects', () => {
     await open(page, '/projects/#/projects/p/BAT/board', '.kanban-col');
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'In Design', 'In Review', 'Approved', 'Released']);
     // the manager can't touch workflows (their role has no "Workflows"), but can share a board
-    await expect(page.locator('.pm-tabs')).toContainText('Settings');
+    await expect(page.locator('.pm-tabs .pm-tab-gear')).toBeVisible();
     await tap(page, '[data-board-settings]');   // C3: under the toolbar's ⋯ menu
     const cols = dialog(page).locator('.pm-col-edit');
     await cols.nth(2).locator('[data-remove]').click(); // In Review joins In Design
@@ -269,10 +269,10 @@ test.describe('projects', () => {
 
   test('a member creates an item with the configured form, and updates it', async () => {
     await signIn(page, MEMBER);
-    await open(page, '/projects/#/projects/p/BAT/board', '[data-new-item]');
+    await open(page, '/projects/#/projects/p/BAT/board', '.os-create-btn:has-text("New item")');
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board opens first
-    await expect(page.locator('.pm-tabs')).not.toContainText('Settings');
-    await tap(page, '[data-new-item]');
+    await expect(page.locator('.pm-tabs .pm-tab-gear')).toHaveCount(0);
+    await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
     await dialog(page).locator('#pm-new-title').fill('Pack layout');
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toContainText('*');
@@ -403,10 +403,10 @@ test.describe('projects', () => {
 
   test('dependencies show on the timeline; a late item gives a warning and the critical path; a what-if changes nothing', async () => {
     await signIn(page, MANAGER);
-    await open(page, '/projects/#/projects/p/BAT/list', '[data-new-item]');
+    await open(page, '/projects/#/projects/p/BAT/list', '.os-create-btn:has-text("New item")');
     const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const make = async (title, start, due) => {
-      await tap(page, '[data-new-item]');
+      await tap(page, '.os-create-btn:has-text("New item")');
       await dialog(page).locator('#pm-new-type').selectOption({ label: '■ Design Review' });
       await dialog(page).locator('#pm-new-title').fill(title);
       await dialog(page).locator('[name="f:due_date"]').fill(due);
@@ -605,7 +605,7 @@ test.describe('projects', () => {
     await expect(toast(page)).toContainText('is now "In Design"');
     await expect(page.locator('.kanban-col').nth(1).locator('.kcard')).toHaveCount(2);
     await shot(page, 'board');
-    // swimlanes
+    // Group by: rows of cards
     await page.locator('[data-lane]').selectOption('owner');
     await expect(page.locator('.pm-lane')).not.toHaveCount(0);
     await page.locator('[data-lane]').selectOption('');
@@ -780,14 +780,14 @@ test.describe('projects', () => {
     await expect(page.locator('h1')).toContainText('Battery v2');
     await open(page, '/projects/#/projects/p/BAT2/board', '.kanban-col');
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board came too, on its own statuses
-    await tap(page, '[data-new-item]');
+    await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toContainText('*');
     await dialog(page).locator('[data-cancel]').click();
 
     // a very different project from another template
-    await open(page, '/projects/#/projects/all', '#new-project');
-    await page.click('#new-project');
+    await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
+    await page.click('.os-create-btn');
     await dialog(page).locator('#np-name').fill('Aerobody Manufacturing');
     await dialog(page).locator('#np-key').fill('AERO');
     await dialog(page).locator('#np-template').selectOption({ label: 'Manufacturing' });
@@ -795,7 +795,7 @@ test.describe('projects', () => {
     await expect(page.locator('h1')).toContainText('Aerobody Manufacturing');
     await open(page, '/projects/#/projects/p/AERO/board', '.kanban-col');
     await expect(page.locator('.kanban-col h2')).toHaveText(['Planned', 'Material Ready', 'In Manufacturing', 'Inspection', 'Complete']);
-    await tap(page, '[data-new-item]');
+    await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-type').selectOption({ label: '⚙ Manufacturing Job' });
     await dialog(page).locator('#pm-new-title').fill('Top shell mold');
     await expect(dialog(page).locator('.pm-create-more > summary')).toContainText('More fields');
@@ -865,14 +865,14 @@ test.describe('projects', () => {
   test('the dashboard counts only what its reader may see; a guest gets nothing', async () => {
     // the Admin makes a private project with an item in it
     await signIn(page, ADMIN);
-    await open(page, '/projects/#/projects/all', '#new-project');
-    await page.click('#new-project');
+    await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
+    await page.click('.os-create-btn');
     await dialog(page).locator('#np-name').fill('Sponsor talks');
     await dialog(page).locator('#np-key').fill('SEC');
     await dialog(page).locator('#np-vis').selectOption('private');
     await save(page, 'Create space');
     await expect(page.locator('h1')).toContainText('Sponsor talks');
-    await tap(page, '[data-new-item]');
+    await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-title').fill('Confidential offer');
     await save(page, 'Create');
     await open(page, '/projects/#/projects/dashboards', '.pm-dash');
@@ -951,7 +951,7 @@ test.describe('projects', () => {
 
     // Shared by an editor, a whole project goes up as public; stopping takes it off again (archived once public).
     const aero = `select n.status from sgaa_needs n join pm_projects p on p.id = n.pm_project_id where p.key = 'AERO' and n.pm_item_id is null`;
-    await open(page, '/projects/#/projects/p/AERO', '[data-alumni-card]');
+    await open(page, '/projects/#/projects/p/AERO/overview', '[data-alumni-card]');
     await tap(page, '[data-alumni-share="1"]');
     await expect(page.locator('[data-alumni-card]')).toContainText('public');
     expect(await one(page, aero)).toEqual({ status: 'open' });
@@ -1046,7 +1046,7 @@ test.describe('projects', () => {
     // car cycles (074): spaces last across cars; each item has its car, and the switcher filters the work
     const epicType = await one(page, `select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'BAT' and t.name = 'Epic'`);
     await rpc(page, 'pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: epicType.project_id, type_id: epicType.id, title: 'Before cars' } });   // no car cycles yet: no car
-    await open(page, '/projects/#/projects/all', '#new-project');
+    await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
     await expect(page.locator('.pm-cycles')).toHaveCount(0);   // no switcher on the Spaces page
     await page.click('.page-header .head-more > summary');
     await page.click('#new-program');
@@ -1068,7 +1068,7 @@ test.describe('projects', () => {
     await expect(page.locator('[data-cycle]', { hasText: 'Car 8' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('main')).not.toContainText('Before cars');
     // new work here is for Car 8
-    await tap(page, '[data-new-item]');
+    await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-type').selectOption({ label: '◆ Epic' });
     await dialog(page).locator('#pm-new-title').fill('Pack for Car 8');
     await save(page, 'Create');
@@ -1140,25 +1140,39 @@ test.describe('projects', () => {
     await sql(page, `insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [me, elec, battery]);
     await sql(page, `insert into profile_roles (user_id, role) values ($1, eval_seed_key('subsystem_lead')) on conflict do nothing`, [me]);
     await signIn(page, MEMBER);
-    await open(page, '/projects/#/projects/p/BAT/settings', '[data-details]');
-    for (const sel of ['[name=division]', '[name=subsystem]', '[name=visibility][value=team]', '[name=visibility][value=private]', '[name=archived]']) {
-      await expect(page.locator(`[data-details] ${sel}`)).toBeDisabled();
-    }
-    await expect(page.locator('[data-delete-space]')).toHaveCount(0);
+    await open(page, '/projects/#/projects/p/BAT/settings', '[data-part]');
+    await page.locator('.pm-set-nav a', { hasText: 'Who may do what' }).click();
+    for (const v of ['team', 'private']) await expect(page.locator(`[data-part] [name=visibility][value=${v}]`)).toBeDisabled();
+    await expect(page.locator('.pm-set-nav')).not.toContainText('Archive or delete');
+    await page.goto('/projects/#/projects/p/BAT/settings/archive');   // nor from its address
+    await expect(page.locator('.pm-set-nav')).toBeVisible();
+    await expect(page.locator('[data-delete-space], [data-archive-space]')).toHaveCount(0);
+    // each part saves by itself: the tabs left out stay left out when the dates are saved
+    await page.locator('.pm-set-nav a', { hasText: 'Tabs and planning' }).click();
+    await page.locator('[name=tab][value=calendar]').uncheck();
+    await page.locator('[data-part] [type=submit]').click();
+    await expect(page.locator('.pm-tabs-row a', { hasText: 'Calendar' })).toHaveCount(0);
+    await page.locator('.pm-set-nav a', { hasText: 'Dates' }).click();
+    await page.locator('[name=holidays]').fill('2027-03-15');
+    await page.locator('[data-part] [type=submit]').click();
+    await expect.poll(async () => (await one(page, `select settings from pm_projects where key = 'BAT'`)).settings).toMatchObject({ holidays: ['2027-03-15'], hidden_tabs: ['calendar'] });
+    await page.locator('.pm-set-nav a', { hasText: 'About' }).click();
+    for (const sel of ['[name=division]', '[name=subsystem]']) await expect(page.locator(`[data-part] ${sel}`)).toBeDisabled();
     await shot(page, 'lead-settings');
-    await page.locator('[data-details] [name=description]').fill('Run by its lead');
-    await page.locator('[data-details] [type=submit]').click();
+    await page.locator('[data-part] [name=description]').fill('Run by its lead');
+    await page.locator('[data-part] [type=submit]').click();
     await expect(toast(page)).toContainText('Saved');
     expect((await one(page, `select description from pm_projects where key = 'BAT'`)).description).toBe('Run by its lead');
     await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/projects/#/projects/p/BAT/settings/about');
     await page.reload();
-    await expect(page.locator('[data-details]')).toBeVisible();
+    await expect(page.locator('[data-part]')).toBeVisible();
     await noOverflow(page);
     await shot(page, 'lead-settings-phone');
     await page.setViewportSize({ width: 1280, height: 720 });
     // someone else's space: no settings at all
     await page.goto('/projects/#/projects/p/AERO/settings');
-    await expect(page.locator('[data-details]')).toHaveCount(0);
+    await expect(page.locator('[data-part]')).toHaveCount(0);
     await sql(page, `delete from profile_roles where user_id = $1 and role = eval_seed_key('subsystem_lead')`, [me]);
     await sql(page, `delete from person_org where user_id = $1`, [me]);
   });
@@ -1185,7 +1199,7 @@ test.describe('projects', () => {
     await expect(page.locator('.os-toast')).toContainText('is back');
     expect((await one(page, `select count(*)::int c from pm_items where title in ('Throwaway', 'Under it')`)).c).toBe(2);
     // the whole space: type its key to confirm
-    await open(page, '/projects/#/projects/p/AERO/settings/details', '[data-delete-space]');
+    await open(page, '/projects/#/projects/p/AERO/settings/archive', '[data-delete-space]');
     await page.locator('[data-delete-space]').click();
     await dialog(page).locator('#del-key').fill('WRONG');
     await save(page, 'Delete this space');

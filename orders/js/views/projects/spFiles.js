@@ -4,7 +4,7 @@
  *
  *   Item:  files with the item's key in their name (like "BP-42 holder BOM.xlsx") are linked on their own;
  *          others are linked with "Link file" (search the index, or paste a link). Linked files are the
- *          item's SharePoint documents (pm_resources), so they also show under the Space's Documents.
+ *          item's SharePoint documents (pm_resources), so they also show under the Space's Files → Links.
  *   Space: the recent files of the channel(s) mapped to its subsystem (Admin → SharePoint channels).
  *
  * On a laptop, picking a file shows SharePoint's own small preview next to the list (Word, Excel, PowerPoint
@@ -14,8 +14,9 @@ import { esc, fmtDate, askText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { resourceIcon, fileTypeLabel, recognise } from '../../projects/links.js';
 import { sp, previewUrl, whereIn, uidOf, channelFolderUrl, roomForPreview } from '../../sharepoint.js';
+import { auth } from '../../auth.js';
 import { formDialog, attempt, toast } from './kit.js';
-import { addDocDialog } from './docs.js';
+import { addDocDialog, renderDocs } from './docs.js';
 
 /** Documents that live in SharePoint / Teams show in the Files panel instead of "Links & files". */
 export const isSpDoc = (r) => !!r && ['sharepoint', 'teams'].includes(r.provider) && r.kind !== 'folder';
@@ -211,9 +212,10 @@ export async function renderSpaceFiles(el, scope) {
     return;
   }
   if (!channels.length) {
-    el.innerHTML = `<section class="card"><div class="empty"><p><strong>No SharePoint channel for this space yet.</strong></p>
-      <p>A site admin links the team's channel folder to ${project.subsystem_id ? 'this subsystem' : 'this division'} in Admin → SharePoint channels. Then its files show here.</p></div></section>`;
-    return;
+    // no channel: the links are what there is, so show them right here
+    el.innerHTML = `<section class="card pm-nochannel"><p><strong>No SharePoint channel for this space yet.</strong></p>
+      <p>Once ${project.subsystem_id ? 'this subsystem' : 'this division'}'s Teams channel is linked, its files show here by themselves. ${auth.can('site.admin') ? '<a href="../admin/#/admin/sharepoint">Link it in Admin</a>.' : 'Ask a site admin to link it.'} Until then, keep links to them here.</p></section><div data-links></div>`;
+    return renderDocs(el.querySelector('[data-links]'), scope);
   }
   const [counts, sample] = await Promise.all([Promise.all(channels.map((c) => sp.count(c).catch(() => null))), sp.search('', { channels, limit: 1 }).catch(() => [])]);
   const total = counts.includes(null) ? null : counts.reduce((a, c) => a + c, 0);   // null: it couldn't be counted

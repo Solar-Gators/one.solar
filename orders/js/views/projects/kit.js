@@ -136,29 +136,38 @@ export const header = (title, subtitle = '', actions = '', crumb = null) => `<di
   <div><h1${crumbAttrs(crumb)}>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
   ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
 
-const PROJECT_TABS = [['', 'Summary'], ['list', 'List'], ['board', 'Board'], ['backlog', 'Backlog'], ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['docs', 'Documents'], ['files', 'Files'], ['settings', 'Settings']];
+const PROJECT_TABS = [['board', 'Board'], ['backlog', 'Backlog'], ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['list', 'List'], ['files', 'Files'], ['overview', 'Overview'], ['settings', 'Settings']];
+/** The tabs a Space can leave out (Settings → Tabs and planning). Board (where a Space opens), Files and Overview always show. */
+export const OPTIONAL_TABS = [['timeline', 'Timeline'], ['calendar', 'Calendar'], ['list', 'List'], ['backlog', 'Backlog (when sprints are on)']];
+/** Which page an address after the Space's key means: none is the Board, and addresses from before keep working. */
+export const spaceTab = (tab) => ({ '': 'board', summary: 'overview', documents: 'docs' })[tab] ?? tab;
+export const sprintsOn = (project, cfg) => !!project.settings?.sprints || !!cfg?.sprints.some((s) => s.status !== 'closed');
+/** The page a tab's neighbours share a switch with: List (the table, or the plan's order) and Files (SharePoint, or links). */
+const PAIRS = { list: [['list', 'Table'], ['backlog', 'Plan order']], files: [['files', 'SharePoint files'], ['docs', 'Links']] };
 /**
- * A project's top: name, key, and its tabs. Settings shows only to people who can change something there. Tabs the
- * project hides (V7, Settings → Details) are left out, but still open from a link (and show while open).
+ * A Space's top: name, key, and its tabs, all of them in view (on a phone too). Settings is the gear, for people who can change
+ * something there. A tab the Space leaves out still opens from a link, and shows while it's open.
  */
-const FRONT_TABS = ['', 'list', 'board', 'timeline', 'files'];
-const moreTabs = (links) => (links ? `<details class="head-more tab-more"><summary>More <span aria-hidden="true">▾</span></summary><div class="head-more-pop">${links}</div></details>` : '');
-export const OPTIONAL_TABS = PROJECT_TABS.filter(([k]) => k && k !== 'settings');
-export function projectTop(b, project, active, actions = '') {
+export function projectTop(b, project, page, actions = '', cfg = null) {
+  const sprints = sprintsOn(project, cfg);
+  const active = page === 'docs' ? 'files' : page === 'backlog' && !sprints ? 'list' : page;
   const settings = ['configure', 'workflows', 'members', 'automations'].some((c) => can(b, project.id, c));
   const hidden = project.settings?.hidden_tabs || [];
   noteRecentProject(project.key);
   // W9: the name opens a short list of other projects (recent first); picking one keeps the tab
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at).length;
-  const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(active || '')}" aria-haspopup="menu" title="Switch to another space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
-  // the everyday tabs in view, the rest under More (the open one is always in view)
-  const tabs = PROJECT_TABS.filter(([k]) => (k !== 'settings' || settings) && (!hidden.includes(k) || k === active));
-  const front = tabs.filter(([k]) => FRONT_TABS.includes(k) || k === active);
-  const rest = tabs.filter((t) => !front.includes(t));
-  const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}>${label}</a>`;
+  const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(page)}" aria-haspopup="menu" title="Switch to another space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
+  const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
+  const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${name} <span class="pm-key">${esc(project.key)}</span>`,
     `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only its members can see this space">Private</span> ' : ''}${esc(project.description.split('\n')[0] || '')}`, actions, { name: project.name })}
-  <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${front.map(link).join('')}</div>${moreTabs(rest.map(link).join(''))}</nav>`;
+  <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
+}
+/** Under the tabs on List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). */
+export function pairSwitch(project, page, cfg = null) {
+  const pair = Object.values(PAIRS).find((list) => list.some(([k]) => k === page));
+  if (!pair || (pair === PAIRS.list && sprintsOn(project, cfg))) return '';
+  return `<nav class="pm-subtabs" aria-label="${pair === PAIRS.list ? 'List as' : 'Files'}">${pair.map(([k, l]) => `<a href="${projectHref(project.key, k)}" ${k === page ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 }
 
 /** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. */
@@ -172,7 +181,7 @@ export function friendly(err, item = null) {
   const m = String(err?.message || err || '');
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return "Couldn't reach one.solar. Check your connection and try again; nothing was changed.";
   if (/jwt expired|invalid jwt|refresh token/i.test(m)) return EXPIRED_TEXT;
-  if (/^permission denied|row-level security/i.test(m)) return `You can't change that${item ? ` on ${item.key}` : ''} with your role in this space. Ask its project manager.`;
+  if (/^permission denied|row-level security/i.test(m)) return `You can't change that${item ? ` on ${item.key}` : ''} with your role in this space. Ask its space lead.`;
   return m || 'Something went wrong. Try again.';
 }
 /** Run something that changes data; a failure shows as a notice instead of breaking the page. Returns its result or undefined. */
@@ -321,7 +330,7 @@ export function fieldInput(key, ctx, { required = false } = {}) {
       const cars = (b.programs || []).filter((g) => !g.archived_at || g.id === item.program_id);
       return wrap(`<select id="${id}" name="${name}" ${req}>${opt('', 'No car', !item.program_id)}${cars.map((g) => opt(g.id, g.name, g.id === item.program_id)).join('')}</select>`);
     }
-    case 'sprint': return wrap(`<select id="${id}" name="${name}" ${req}>${opt('', 'Backlog (no sprint)', !item.sprint_id)}${cfg.sprints.filter((s) => s.status !== 'closed' || s.id === item.sprint_id).map((s) => opt(s.id, s.name, s.id === item.sprint_id)).join('')}</select>`);
+    case 'sprint': return wrap(`<select id="${id}" name="${name}" ${req}>${opt('', 'No sprint', !item.sprint_id)}${cfg.sprints.filter((s) => s.status !== 'closed' || s.id === item.sprint_id).map((s) => opt(s.id, s.name, s.id === item.sprint_id)).join('')}</select>`);
     case 'parent': return wrap(`<select id="${id}" name="${name}" ${req}>${opt('', 'Nothing (top level)', !item.parent_id)}${(ctx.parents || []).filter((p) => p.id !== item.id).map((p) => opt(p.id, `${p.key} · ${p.title}`, p.id === item.parent_id)).join('')}</select>`);
     case 'blocked': return `<div class="field span-4" data-field="blocked"><label class="pm-check"><input type="checkbox" name="${name}" value="true" ${item.blocked ? 'checked' : ''}> Blocked</label>
       <input type="text" name="f:blocked_reason" placeholder="What's it waiting on?" maxlength="500" value="${esc(item.blocked_reason || '')}" aria-label="What is it waiting on"></div>`;
@@ -444,7 +453,7 @@ export const smartDefaults = (b, project, given = {}) => {
 export async function createItemDialog(b, cfg, given = {}) {
   const defaults = smartDefaults(b, cfg.project, given);
   const types = cfg.types.filter((t) => !t.archived_at);
-  if (!types.length) return toast('This space has no work-item types yet. Add one in Settings → Work types.', 'bad');
+  if (!types.length) return toast('This space has no work-item types yet. Add one in Settings → Kinds of work.', 'bad');
   const parents = await loadParents(cfg.project.id).catch(() => []);
   let typeId = defaults.type_id || (types.find((t) => t.level === 1) || types[0]).id;
   let last = null;
@@ -585,7 +594,7 @@ export function filterBar(b, state, { types = [] } = {}) {
         <label>Priority <select data-f="priority">${opt('', 'Any priority', !state.priority)}${PRIORITIES.map(([k, l]) => opt(k, l, state.priority === k)).join('')}</select></label>
         <button type="button" class="btn btn-sm${state.more ? ' is-on' : ''}" data-more-filters>${state.more ? 'More conditions ●' : 'More conditions…'}</button>
       </div></details>
-    ${Object.values(state).some(Boolean) ? '<button type="button" class="btn btn-sm btn-ghost" data-clear-filters>Clear</button>' : ''}
+    ${Object.values({ ...state, category: state.category === 'open' ? '' : state.category }).some(Boolean) ? '<button type="button" class="btn btn-sm btn-ghost" data-clear-filters>Clear</button>' : ''}
   </div>`;
 }
 /** C3: a "⋯" menu of less-used actions. items: [[data-attribute, label], …] (empty ones are left out). */

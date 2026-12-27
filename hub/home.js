@@ -591,7 +591,7 @@ function drawWelcome() {
         ? '<button type="button" class="link-btn" id="welcome-pick-now">Pick one now</button>' : 'They add you to it.'}</li>` : ''}
       ${next ? `<li>Next event: <a href="${esc(appUrl(safeHref(next.href) || 'events/'))}">${esc(next.title)}</a>, ${esc(whenDated(next.starts_at))}${next.location ? `, ${esc(next.location)}` : ''}.${next.going ? '' : ' Open it to say if you\'re coming.'}</li>` : ''}
       <li><a href="${esc(appUrl('help/'))}">Your first week</a> has the rest. <a href="${esc(appUrl('account/'))}">My account</a> is where you change your subsystem and choose your messages.</li>
-      <li>Something looks broken? Use <strong>+ Create → Report a problem</strong>.</li>
+      <li>Something looks broken? Use <strong>Report a problem</strong>, under <strong>+ Create</strong> (or the arrow beside the orange button) at the top.</li>
     </ul>`;
   $('#welcome-pick-now')?.addEventListener('click', () => {
     try { localStorage.removeItem(notSureKey()); } catch {}

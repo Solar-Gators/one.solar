@@ -131,7 +131,7 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
   const problems = await watch(page);
   await laptop(page);
   await signUp(page, { name: 'Alex Rivera', email: 'alex@ufl.edu', password }, ['member', 'admin']);
-  await open(page, '/projects/#/projects/all', '#new-project');
+  await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
   await page.evaluate(async () => {
     const { supabase } = await import('/orders/js/supabase.js');
     const rpc = async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
@@ -163,20 +163,18 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
   await page.locator('[data-picking]').click();
   await expect(page.locator('.pm-bulkbar')).toBeHidden();
 
-  // the menu: My work and Inbox once; the less-used pages under More
+  // the menu: My work and Inbox once; every page people use in view, the set-up ones under More
   await expect(page.locator('.os-side a', { hasText: /^My work$/ })).toHaveCount(1);
   await expect(page.locator('.os-side a', { hasText: 'nbox' })).toHaveCount(1);
-  await expect(page.locator('[data-nav="pm-boards"]')).toBeHidden();
-  await page.locator('.os-fold > summary').click();
+  await expect(page.locator('[data-nav="pm-kinds"]')).toBeHidden();
   await page.locator('[data-nav="pm-boards"]').click();
   await expect(page).toHaveURL(/projects\/boards/);
 
   await open(page, '/projects/#/projects/p/BATT/list', '.pm-table tr[data-item]');
   await expect(page.locator('.os-crumbs')).toHaveText('/Battery');
-  await expect(page.locator('.pm-tabs-row a')).toHaveText(['Summary', 'List', 'Board', 'Timeline', 'Files']);
+  await expect(page.locator('.pm-tabs-row a')).toHaveText(['Board', 'Timeline', 'Calendar', 'List', 'Files', 'Overview', '⚙']);
   await shot(page, 'm5-space');
-  await page.locator('.tab-more > summary').click();
-  await page.locator('.tab-more a', { hasText: 'Calendar' }).click();
+  await page.locator('.pm-tabs-row a', { hasText: 'Calendar' }).click();
   await expect(page.locator('.pm-tabs-row [aria-current="page"]')).toHaveText('Calendar');
   const key = (await sql(page, `select key from pm_items where title = 'Build module 2'`))[0].key;
   await open(page, `/projects/#/projects/item/${key}`, '.pm-title-edit');

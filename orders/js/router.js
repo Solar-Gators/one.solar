@@ -214,7 +214,7 @@ const ROUTES = [
   { pattern: /^\/projects\/(boards)$/, nav: 'pm-boards', view: renderAcross, perm: PM_PERMS },
   { pattern: /^\/projects\/(timeline)$/, nav: 'pm-timeline', view: renderAcross, perm: PM_PERMS },
   { pattern: /^\/projects\/(calendar)$/, nav: 'pm-calendar', view: renderAcross, perm: PM_PERMS },
-  { pattern: /^\/projects\/(list)$/, nav: 'pm-projects', view: renderAcross, perm: PM_PERMS },
+  { pattern: /^\/projects\/(list)$/, nav: 'pm-list', view: renderAcross, perm: PM_PERMS },
   { pattern: /^\/projects\/dashboards(?:\/([\w-]+))?$/, nav: 'pm-dash', view: renderDashboards, perm: PM_PERMS },
   { pattern: /^\/projects\/templates$/, nav: 'pm-templates', view: renderTemplates, perm: ['projects.create', 'projects.manage'] },
   { pattern: /^\/projects\/inbox$/, view: async () => location.replace(`${appUrl('inbox/')}${location.search}#/inbox/updates`) },   // 101: one Inbox

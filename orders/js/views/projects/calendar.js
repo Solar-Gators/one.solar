@@ -7,16 +7,28 @@
 import { esc, fmtDate, softReads } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { occurrences, toDay, toISO, todayISO } from '../../projects/schedule.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar } from './kit.js';
+import { quickOf, quickFilter, quickCounts, quickBar, bindQuick, QUICKS } from './quickFilters.js';
+import { filterSheet } from '../../../../shared/filter-sheet.js';
+import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar, projectHref } from './kit.js';
 
+// Month, week or agenda: the last one used on this device. A phone starts on the agenda: a month's squares can't hold words there.
+const MODE = 'pm.calMode';
+const lastMode = () => {
+  let m = '';
+  try {
+    m = localStorage.getItem(MODE);
+  } catch { /* no memory */ }
+  return ['month', 'week', 'agenda'].includes(m) ? m : matchMedia('(max-width: 760px)').matches ? 'agenda' : 'month';
+};
 const states = new Map();
-const stateOf = (key) => states.get(key) || states.set(key, { f: { q: '', owner: '', category: '', priority: '', type: '', more: null }, mode: 'month', at: todayISO(), work: false }).get(key);
+const stateOf = (key) => states.get(key) || states.set(key, { f: { q: '', owner: '', category: '', priority: '', type: '', more: null }, mode: lastMode(), at: todayISO(), work: false }).get(key);
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export async function renderCalendar(el, scope) {
   const { b, project } = scope;
   const st = stateOf(project?.id || '');
   const today = todayISO();
+  const quick = quickOf(scope);
   const at = new Date(`${st.at}T12:00:00Z`);
   let from;
   let to;
@@ -27,22 +39,26 @@ export async function renderCalendar(el, scope) {
   } else if (st.mode === 'week') {
     from = toDay(st.at) - at.getUTCDay();
     to = from + 6;
+  } else if (quick === 'late') {   // what's late is behind today
+    to = toDay(today) - 1;
+    from = to - 365;
   } else {
     from = toDay(st.at);
     to = from + 59;
   }
   const [fromISO, toISO_] = [toISO(from), toISO(to)];
-  const user = filterOf(st.f);
+  const user = [filterOf(st.f), quickFilter(quick, scope.types)].filter(Boolean);
+  const counting = quickCounts(scope);
   const inRange = (f) => ({ all: [{ f, op: 'gte', v: fromISO }, { f, op: 'lte', v: toISO_ }] });
   const side = st.mode !== 'agenda';   // V6: open items with no due date, beside the month and week
   const load = softReads();
   const [{ items }, events, keyDates, undated] = await Promise.all([
     pm.searchAll({ project: project?.id, cars: scope.only, q: st.f.q, sort: 'due',
-      filter: { all: [...(user ? [user] : []), { any: [inRange('due'), inRange('start'), ...(st.work ? [{ all: [{ f: 'start', op: 'lte', v: toISO_ }, { f: 'due', op: 'gte', v: fromISO }] }] : [])] }] } }, 2000),
+      filter: { all: [...user, { any: [inRange('due'), inRange('start'), ...(st.work ? [{ all: [{ f: 'start', op: 'lte', v: toISO_ }, { f: 'due', op: 'gte', v: fromISO }] }] : [])] }] } }, 2000),
     pm.calendarEvents(scope.projectIds),
     load(pm.keyDates(), [], "the team's dates"),   // 061: the team's dates
     side ? load(pm.searchAll({ project: project?.id, cars: scope.only, q: st.f.q,   // in backlog order
-      filter: { all: [...(user ? [user] : []), { f: 'due', op: 'empty' }, { f: 'category', op: 'ne', v: 'done' }] } }, 500).then((r) => r.items), [], 'items with no due date') : [],
+      filter: { all: [...user, { f: 'due', op: 'empty' }, { f: 'category', op: 'ne', v: 'done' }] } }, 500).then((r) => r.items), [], 'items with no due date') : [],
   ]);
   const byId = new Map([...items, ...undated].map((i) => [i.id, i]));
   const isMs = (i) => !!scope.cfgOf(i)?.typeById.get(i.type_id)?.is_milestone;
@@ -73,7 +89,7 @@ export async function renderCalendar(el, scope) {
     const i = e.item;
     const late = e.kind !== 'start' && e.kind !== 'work' && i.category !== 'done' && i.due_date < today;
     return `<a class="pm-cal-chip is-${e.kind} is-${esc(i.category)}${late ? ' is-late' : ''}" href="${itemHref(i.key)}" data-card="${esc(i.id)}" ${e.kind !== 'start' && e.kind !== 'work' && mayMove(i) ? 'draggable="true"' : ''}
-      title="${esc(`${i.key} ${i.title}${e.kind === 'start' ? ' (starts)' : e.kind === 'work' ? ' (in progress)' : ' (due)'}`)}">${e.kind === 'ms' ? '⚑ ' : e.kind === 'start' ? '▶ ' : ''}${esc(i.key)} ${esc(i.title)}</a>`;
+      title="${esc(`${i.key} ${i.title}${e.kind === 'start' ? ' (starts)' : e.kind === 'work' ? ' (in progress)' : ' (due)'}`)}">${e.kind === 'ms' ? '⚑ ' : e.kind === 'start' ? '▶ ' : ''}${esc(i.title)}</a>`;
   };
   const cell = (d, month) => {
     const iso = toISO(d);
@@ -90,10 +106,10 @@ export async function renderCalendar(el, scope) {
       <ul class="pm-mini">${days.get(iso).sort((x, y) => order[x.kind] - order[y.kind]).filter((e) => e.kind !== 'work').map((e) => (e.kind === 'team' ? `<li>★ <strong>${esc(e.key.name)}</strong> <span class="muted">Team date${e.key.note ? ` · ${esc(e.key.note)}` : ''}</span></li>`
         : e.kind === 'event'
         ? `<li>📅 <strong>${esc(e.event.title)}</strong> <span class="muted">${esc(b.projectById.get(e.event.project_id)?.name || '')}${e.event.notes ? ` · ${esc(e.event.notes)}` : ''}</span></li>`
-        : `<li>${typeBadge(scope.cfgOf(e.item)?.typeById.get(e.item.type_id))} <a href="${itemHref(e.item.key)}">${esc(e.item.key)} · ${esc(e.item.title)}</a>
+        : `<li>${typeBadge(scope.cfgOf(e.item)?.typeById.get(e.item.type_id))} <a href="${itemHref(e.item.key)}">${esc(e.item.title)}</a>
             <span class="chip">${e.kind === 'start' ? 'Starts' : e.kind === 'ms' ? 'Milestone' : 'Due'}</span> ${statusChip(scope.cfgOf(e.item)?.statusById.get(e.item.status_id))} ${avatar(b, e.item.owner_id)}
             ${e.kind !== 'start' && mayMove(e.item) ? `<button type="button" class="btn btn-sm btn-ghost" data-redate="${esc(e.item.id)}">Change date</button>` : ''}</li>`)).join('')}</ul></section>`).join('')}</div>`
-      : '<div class="empty"><p><strong>Nothing in the next 60 days.</strong></p></div>';
+      : `<div class="empty"><p><strong>${quick === 'late' ? 'Nothing is late.' : 'Nothing in these 60 days.'}</strong></p></div>`;
   } else {
     const weeks = (to - from + 1) / 7;
     body = `<div class="pm-cal is-${st.mode}"><div class="pm-cal-dow">${DOW.map((d) => `<span>${d}</span>`).join('')}</div>
@@ -102,17 +118,22 @@ export async function renderCalendar(el, scope) {
     const shown = st.allUndated ? undated : undated.slice(0, 30);
     body = `<div class="pm-cal-wrap">${body}<details class="pm-cal-side" data-undated ${st.sideOpen ?? matchMedia('(min-width: 861px)').matches ? 'open' : ''}>
       <summary><strong>No date yet</strong> <span class="muted">${undated.length >= 500 ? '500+' : undated.length}</span></summary>
-      ${undated.length ? `<ul class="pm-cal-undated">${shown.map((i) => `<li><a class="pm-cal-chip is-due" href="${itemHref(i.key)}" data-card="${esc(i.id)}" ${mayMove(i) ? 'draggable="true"' : ''} title="${esc(`${i.key} ${i.title}`)}">${esc(i.key)} ${esc(i.title)}</a>
+      ${undated.length ? `<ul class="pm-cal-undated">${shown.map((i) => `<li><a class="pm-cal-chip is-due" href="${itemHref(i.key)}" data-card="${esc(i.id)}" ${mayMove(i) ? 'draggable="true"' : ''} title="${esc(`${i.key} ${i.title}`)}">${esc(i.title)}</a>
         ${mayMove(i) ? `<button type="button" class="btn btn-sm btn-ghost" data-redate="${esc(i.id)}">Pick a date</button>` : ''}</li>`).join('')}</ul>
         ${undated.length > shown.length ? `<button type="button" class="pm-cal-more" data-all-undated>Show all ${undated.length}</button>` : ''}`
         : '<p class="muted small">Every open item has a due date.</p>'}
       <p class="hint">Drag one onto a day to make it due then.</p></details></div>`;
   }
   const title = st.mode === 'month' ? at.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    : `${fmtDate(fromISO)} – ${fmtDate(toISO_)}`;
+    : st.mode === 'agenda' && quick === 'late' ? 'Everything late' : `${fmtDate(fromISO)} – ${fmtDate(toISO_)}`;
+  // a quick button counts everything; say so when some of it is on other days
+  const counts = await counting;
+  const here = new Set([...items.filter((i) => i.category !== 'done' && ((i.due_date && i.due_date >= fromISO && i.due_date <= toISO_) || (i.start_date && i.start_date >= fromISO && i.start_date <= toISO_))), ...undated].map((i) => i.id)).size;
+  const more = quick ? Math.max(0, (counts[quick] || 0) - here) : 0;
   const planIn = scope.projectIds.filter((id) => can(b, id, 'plan'));
 
-  el.innerHTML = `${load.note()}<div class="pm-toolbar"><div class="card-actions">
+  el.innerHTML = `${load.note()}${quickBar(quick, counts)}
+    ${more ? `<p class="muted small">${more} more ${esc(QUICKS.find(([k]) => k === quick)[4])} ${more === 1 ? 'isn\'t' : 'aren\'t'} on these days. <a href="${project ? projectHref(project.key, 'list') : '#/projects/list'}">See them all in the List</a></p>` : ''}<div class="pm-toolbar pm-cal-bar"><div class="card-actions">
         <button type="button" class="btn btn-sm" data-step="-1" aria-label="Earlier">←</button><button type="button" class="btn btn-sm" data-step="0">Today</button><button type="button" class="btn btn-sm" data-step="1" aria-label="Later">→</button>
         <strong class="pm-cal-title">${esc(title)}</strong></div>
       <div class="card-actions"><span role="tablist" class="pm-seg">${[['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']].map(([k, l]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${st.mode === k}">${l}</button>`).join('')}</span>
@@ -123,6 +144,9 @@ export async function renderCalendar(el, scope) {
     <p class="hint">⚑ milestone · ▶ start · plain: due · 📅 space event. Drag a deadline to another day to change it (or use Agenda → "Change date").</p>`;
 
   const again = () => scope.rerender();
+  bindQuick(el, scope, quick);
+  filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-calendar', done: 'Show the calendar', n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more].filter(Boolean).length,
+    clear: () => el.querySelector('.pm-tbar [data-clear-filters]')?.click() });
   bindFilterBar(el, b, st.f, again, { fields: scope.fields, statuses: scope.statuses });
   const redate = async (id, iso) => {
     const i = byId.get(id);
@@ -148,7 +172,13 @@ export async function renderCalendar(el, scope) {
     const t = e.target.closest('button');
     if (!t) return;
     const d = t.dataset;
-    if (d.mode) ((st.mode = d.mode), again());
+    if (d.mode) {
+      st.mode = d.mode;
+      try {
+        localStorage.setItem(MODE, d.mode);
+      } catch { /* it just isn't remembered */ }
+      again();
+    }
     else if (d.goto) ((st.at = d.goto), (st.mode = 'week'), again());
     else if (d.allUndated !== undefined) ((st.allUndated = true), again());
     else if (d.step !== undefined) {

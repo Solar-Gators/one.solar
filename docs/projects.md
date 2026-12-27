@@ -15,15 +15,16 @@ can set up a completely new kind of project without a developer.
 | --- | --- |
 | **My work** | What's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; every list has the same columns (title, Space, what it's waiting on, due, status). **Select** shows tick boxes to change several. "Copy what I finished" gives a plain list for a self-evaluation or report. |
 | **Projects** | Every project you can see, by car cycle, with how each is doing. **New project** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
-| **A project → Summary** | Progress three ways (each says how it's worked out), what's coming up, people, latest changes. |
+| **A Space** | Its tabs, in this order on every screen: Board (where a Space always opens), Timeline, Calendar, List, Files, Overview, and the gear for Settings. Old addresses (`…/summary`, `…/backlog`, `…/docs`, `settings/details`) still open the right page. |
+| **Overview** | How it stands, in sentences that open the items they count: done, late, blocked, no owner, due in 7 days. Then what's coming up, what's finished under each epic or subsystem, people, orders and budget, and what changed lately. |
 | **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. ⋯ → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
-| **Board** | A kanban. Columns are a saved mapping of statuses (several statuses can share a column, each column can have a limit), swimlanes group the cards. Drag a card, or use its **Move** menu. |
-| **Backlog** | Unfinished work in priority order: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional. |
+| **Board** | A kanban. Columns are a saved mapping of statuses (several statuses can share a column, each column can have a limit); **Group by** puts the cards in rows. Drag a card, or press **Move** on it. **+ Owner** on a card gives it to someone. |
+| **List → Plan order** | Unfinished work with what to do first at the top: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional (Settings → Tabs and planning); a Space that uses them has this as a **Backlog** tab of its own. |
 | **Timeline** | A Gantt chart like the team's roadmap slides: drag to plan (with Undo), click for details, draw dependencies, present or export. The forecast, baseline, critical path and what-ifs are under Plan. |
 | **Calendar** | Deadlines, milestones, starts and project events, by month, week or agenda. Drag a deadline to another day. |
-| **Documents** | The project's linked documents (Teams / SharePoint / OneDrive / GitHub / CAD…). |
-| **Files** | The recent files in the Space's SharePoint channel folder (Admin → SharePoint channels), a search, and *Open channel folder*. |
-| **Settings** | Details, People & roles, Work types & fields, Workflows, Rules. Forms open from a work type; Templates from Details. |
+| **Files → Links** | Links to the Space's documents anywhere (Teams / SharePoint / OneDrive / GitHub / CAD…). |
+| **Files → SharePoint files** | The recent files in the Space's SharePoint channel folder (Admin → SharePoint channels), a search, and *Open channel folder*. Without a channel, the links show here instead. |
+| **Settings** (the gear) | One page with a list at the side. *Everyday:* About, People, Dates. *How work is set up:* Kinds of work, Statuses, Automatic rules, Who may do what, Templates, Tabs and planning, Archive or delete. Each part has its own Save, and you see only the parts you may change. |
 | **Boards / Timeline / Calendar** (top menu) | The same views across every project you can see, for the car cycle chosen at the top. The Timeline has levels: Car → CE division → subsystem → project → work (see below). |
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every project. Leads change it. |
 | **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team). Every number and bar opens the list of items it counts, with **← Back to Dashboards** (`#/projects/list?show=overdue&subsystem=…`, so the link can be sent); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload**; **Weekly review**. |
@@ -32,12 +33,14 @@ can set up a completely new kind of project without a developer.
 
 ### Lists, numbers and Space updates (migration 101)
 
-- **Above every List:** All open, Overdue, Blocked, No owner and Due in 7 days, each with how many items it finds. The
-  choice is in the address (`…/list?show=overdue`), so it can be shared. The numbers on a Space's Summary open the same
-  lists. "No owner" also counts items whose owner has left the team.
+- **Quick buttons above Board, Calendar and List:** Mine, Due this week (the next 7 days), Late, Blocked and No owner,
+  each with how many items it finds. One is on at a time; press it again, or *Show everything*, to turn it off. A Space's
+  choice is kept on the device and is the same on all three. `…/list?quick=late` opens with one on, so it can be sent.
+  "No owner" also counts items whose owner has left the team, and leaves out epics.
+  The older `…/list?show=overdue` addresses still work.
 - **Under each title:** its Orders requests with where they are now, and how many files are linked. Orders you can't open
   aren't shown.
-- **Space updates:** On track, At risk or Off track with a few words, at the top of a Space's Summary and on its card in
+- **Space updates:** On track, At risk or Off track with a few words, at the top of a Space's Overview and on its card in
   Spaces. Everyone who can see the Space reads them; people who can change its settings post them. Older ones are kept.
   After 14 days without one the card says "Update missing"; nobody gets a message about it.
 
@@ -74,6 +77,10 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
   (click it) and **What's expected** has its own **Edit**.
 - **The same pickers everywhere.** Type to filter; you come first in the people list, then the people you picked
   lately; dates have one-click choices (today, tomorrow, Friday, next Monday, in a week, in two weeks) or any day.
+- **+ New item**, the orange button in the top bar (and **C**), adds to the Space you're in and leaves you on the same
+  page; anywhere else it asks which Space. On Spaces it's **+ New space**, for people who may start one. The arrow beside
+  it makes everything else (a purchase request, an event…). On a phone, the + at the bottom has New item first. Someone
+  who can't add to a Space gets the plain **+ Create** menu, with a line saying who to ask.
 - **Add with just a title.** "+ Add…" at the bottom of a list, a board column, a sprint, the backlog, the timeline,
   an item's "Items under this one", and at the top of My work (pick the project). Enter adds it; where you typed
   decides the rest (that column's status, that sprint, that parent). **Shift+Enter** or **More…** opens the full
@@ -101,7 +108,7 @@ Two layers:
    (whole team)* (Subsystem Leads, Chief Engineers, E-board, Admins; 063), `projects.manage` *Manage all projects*
    (Admins: everything in every project, including private ones). Without *See projects* a person sees nothing,
    whatever project role they have.
-2. **A role in each project** (Settings → People & roles). A new project has Project Administrator, Project
+2. **A role in each project** (Settings → People). A new project has Project Administrator, Project
    Manager, Contributor, Approver and Viewer; each is a list of what it may do (see the project, comment, create
    items, edit items, assign people, move items between statuses, approve, archive, plan and schedule, shared
    boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
@@ -127,14 +134,14 @@ narrows as you keep typing the name (↑ ↓, then Enter or Tab; Esc leaves the 
 (Inbox, and email if they get those). Saving the same text again tells nobody; `@Ana Li` isn't also `@Ana`.
 
 A project the whole team can see gives everyone a role without being added (Viewer to start with; change it in
-Settings → Details). A **private** project is only for the people added to it. Nobody can hand out, or put on a role,
+Settings → Who may do what). A **private** project is only for the people added to it. Nobody can hand out, or put on a role,
 something their own role can't do; whoever creates a project is its Project Administrator.
 
 The database checks every change and every read: hiding a button is never the protection.
 
 ## Setting a project up (no code)
 
-**Work types** (Settings → Work types & fields): name, icon, color, level (0 is the top, an epic), which types it can go
+**Work types** (Settings → Kinds of work): name, icon, color, level (0 is the top, an epic), which types it can go
 under, its workflow, whether it's a milestone, and what new items of that type start with.
 
 **Kinds of work for the whole team** (Projects → Kinds of work, 063). Kinds like Design Task, Calc or Design Review
@@ -149,7 +156,7 @@ are one list for the team, so a kind looks the same in every project and the tea
   picks its workflow, what it goes under and its starting values, and can **hide** it if it doesn't use it.
 - A project can still have kinds of its own. One with the same name as a team kind *is* that kind.
 
-**Workflows** (Settings → Workflows): a drawing of the statuses with arrows for the allowed moves, a table of
+**Workflows** (Settings → Statuses): a drawing of the statuses with arrows for the allowed moves, a table of
 statuses (name, category *To do / In progress / Done*, color, order) and of moves. Each move can be limited to some
 project roles, require fields, require a comment, need approval (optionally not the owner's own), have a condition,
 and do things straight afterwards. Saving shows a preview first. A status that still has items in it can only be
@@ -161,7 +168,7 @@ Statuses only ever change through a move. The board, the list, My work and the i
 a move the workflow doesn't have, or that the person's role may not make, is refused everywhere, including for
 someone calling the database directly.
 
-**Fields** (Settings → Work types & fields → All fields): short / long / formatted text, whole number, number, date, date and time, checkbox,
+**Fields** (Settings → Kinds of work → All fields): short / long / formatted text, whole number, number, date, date and time, checkbox,
 dropdown (one or several choices), person, people, link, tags, duration, money, and calculated. Each has help text, a
 starting value, limits (minimum, maximum, length, pattern), and can be limited to some work types. Values are checked
 by the database, kind by kind. Every field can be a list column, a filter, a board swimlane or card detail, and
@@ -172,7 +179,7 @@ comparisons, `and or not`, `a ? b : c`, and `min max round abs ceil floor if coa
 is worked out in the page by its own parser (never `eval`, never SQL), shown on the item and in lists, and not stored,
 so a calculated field can't be filtered on.
 
-**Forms** (Settings → Work types & fields → a type's *Form & fields*): for each work type (or the whole project) and each of *creating*, *editing*, *the
+**Forms** (Settings → Kinds of work → a type's *Form & fields*): for each work type (or the whole project) and each of *creating*, *editing*, *the
 item's page* and *making a particular move*: which fields, in which sections and order, and which are required, with a
 live preview. A type without its own form uses the project's; without that, the standard one.
 
@@ -188,7 +195,7 @@ been in a status: now, or any earlier move to or from it). The same conditions w
 so a move can wait until all sub-items are done or the parent reaches a status. Saving a workflow warns about a
 status no chain of moves leads to.
 
-**Rules** (Settings → Rules): *when* (an item is created, changed, changes status, gets a new owner, is commented on,
+**Rules** (Settings → Automatic rules): *when* (an item is created, changed, changes status, gets a new owner, is commented on,
 everything it was waiting on is finished, a milestone is reached, is due soon, is overdue, or on a schedule) → *if*
 (conditions) → *then* (send a notice, comment, move it to a status, assign, set a field, add a label, add a watcher,
 create an item, move its parent once everything under it is done). **Starter rules** (069) open the rule dialog
@@ -198,7 +205,7 @@ Nothing is saved until Save. "Try it" shows which items match without doing anyt
 that fails is logged and never stops what the person was doing; rules can set each other off at most three deep; a
 rule that runs 60 times in a minute is paused; a timed rule runs once per item per date.
 
-**Templates** (top menu → More, and Settings → Details → *Templates…*): the whole set-up as one checked document. *New project* starts
+**Templates** (top menu → More, and Settings → *Templates*): the whole set-up as one checked document. *New project* starts
 from one. *Apply to a project* brings chosen parts into a running project after a preview of exactly what would be
 added or updated; it matches by name, never removes anything and never touches existing items. Templates can be
 exported and imported as a file; an imported file is tried on a scratch project that is thrown away, and refused whole
@@ -208,7 +215,7 @@ if any part is wrong. Three come built in: *Simple board*, *Engineering design*,
 - *Work types → Form & fields* opens that type's form with the project's unused fields beside it. Click a field to add
   it to the last section, or use *New field* to make one there (it's ticked for that type). Nothing is kept until
   *Save this form*. The full Forms page and the All fields list are still there for bulk work.
-- *Details → Tabs* hides tabs the project doesn't use (a hidden tab still opens from a link). *Details → Phases* are
+- *Settings → Tabs and planning* hides tabs the Space doesn't use (a hidden tab still opens from a link). *Settings → Dates → Phases* are
   named date ranges (Design, Build, Test) shaded on the timeline; they never move items.
 - An item's *+ Link a record* picks the kind of record inside one dialog (only the kinds your role can link). Events and
   sponsors show a *Projects* card listing the items linked to them.
@@ -227,10 +234,8 @@ if any part is wrong. Three come built in: *Simple board*, *Engineering design*,
 - *+ Link a record*: type a record's number (an exact match comes first, so Enter links it), or paste a one.solar link
   to an order, part, event, sponsor or item and it jumps to that record. On *Related item*, with nothing typed, it
   lists the items you opened lately.
-- Dropdown choices can have colors (Settings → Work types & fields → All fields → the field → a color per choice). They show as colored tags on
+- Dropdown choices can have colors (Settings → Kinds of work → All fields → the field → a color per choice). They show as colored tags on
   cards, lists and items. Applying a template doesn't carry the colors yet.
-- Summary: *This week* (finished, changed and added in the last 7 days, and what's due in the next 7) and *Epic
-  progress* (each top-level item and how many of the items directly under it are done).
 - My work: *Worked on* (items you changed, moved or commented on in the last 30 days) and *Recently viewed*.
 - Changing 5 or more items at once (the bar at the bottom) first shows every item, what it is now and what it will
   be, and which ones won't change and why. Nothing changes until *Change N*.
@@ -311,7 +316,7 @@ choices are remembered per project on their own device.
   so a plan that starts months from now isn't squeezed by the empty time before it. **Today** scrolls back to today.
   The zoom is remembered per project in this browser (the old Season choice became "Fit: everything shown").
 - **Color:** kind of work (default), status, subsystem, owner or priority. Kind colors are the work types' colors
-  (Settings → Work types & fields).
+  (Settings → Kinds of work).
 - **Rows:** **Group by** what's under what (default), owner, kind of work, status, subsystem, or nothing (one list).
   **Order** inside a group: as planned, by start date, by end date, or what waits on what (an item comes after what it
   waits on). **Pack rows** puts things that don't overlap in time on one row, so the chart is shorter; the row's name
@@ -331,7 +336,7 @@ choices are remembered per project on their own device.
 
 Also shown when they apply: **Other projects**' dependencies as tags on the row ("ELEC-12 ▸" where that item finishes,
 "◂ MECH-4" where it starts), and **Orders not placed in time**: an open item linked to an Orders request that isn't
-Ordered or Received, starting within the project's warning window (7 days unless changed under Summary → Orders &
+Ordered or Received, starting within the project's warning window (7 days unless changed under Overview → Orders &
 budget) or already started, shows "order ⚠" on its row and a list under Schedule warnings. Its owner and the project
 manager get an inbox notification (and email, if Project updates email is on), at most every 3 days per item.
 
@@ -344,7 +349,7 @@ Three kinds of date are kept apart:
 
 The engine ([`orders/js/projects/schedule.js`](../orders/js/projects/schedule.js), pure and tested in Node) assumes:
 
-- Time is whole days. Work happens on the project's working days (Settings → Details; Monday to Friday unless
+- Time is whole days. Work happens on the project's working days (Settings → Dates; Monday to Friday unless
   changed), never on its days off. Across several projects the standard week is used.
 - An item's length is the working days from its target start to its target due date. With one date or none: its
   estimate at 8 hours a day, at least one day. A milestone has no length.
@@ -365,7 +370,7 @@ what the forecast finish becomes, which other items move, and how the warnings c
 ## Documents (Smart Links)
 
 A document is linked by pasting its address: in Teams or SharePoint, *Copy link*, then *Link a document* on an item
-or in a project's Documents. one.solar reads the address to guess what it is (SharePoint / Teams / OneDrive, a file or
+or in a Space's Files → Links. one.solar reads the address to guess what it is (SharePoint / Teams / OneDrive, a file or
 a folder, the kind of file, a title, a category) and stores the address, title and category. Clicking opens the
 original in Microsoft 365.
 
@@ -385,7 +390,7 @@ folders and links, never the files. With it:
 - **An item's Files card.** A file with the item's key in its name (like `BP-42 holder BOM.xlsx`) is linked on its
   own (*Auto*). Others are linked with *+ Link file*: search the index (this Space's channel first, or all
   channels), or *Paste a SharePoint link*. Linked files are the item's SharePoint documents, so they also show in
-  the Space's Documents; other links (GitHub, Onshape…) stay under *Links & files*.
+  the Space's Files → Links; other links (GitHub, Onshape…) stay under *Links & files*.
 - **Preview, laptops only.** Picking a file shows SharePoint's own embedded view next to the list (Word, Excel and
   PowerPoint via `Doc.aspx?action=embedview`, PDFs via `embed.aspx`), signed in as the viewer, so SharePoint still
   decides who sees it. The page's CSP allows frames from `https://uflorida.sharepoint.com` only. On a phone the list
@@ -406,12 +411,8 @@ folders and links, never the files. With it:
   search, owner and a *Filter* menu (status, kind, priority, more conditions); the rarer actions sit under ⋯.
 - **Timeline:** one zoom menu, Today and Fit together, *Color by* inside Show, Present under ⋯. A wider work
   column, titles on two lines, and phase and cycle names that stay in view while you scroll.
-- **Summary:** seven cards. *Coming up* has the last / next 7 days; one *Progress* card switches between by epic and
-  by subsystem; documents are one line under *How it's going*.
 - **My work:** Watching, Worked on, Viewed and Finished share one card with tabs.
-- **Settings:** five tabs. Fields sit under the work types; Forms and Templates open from there and from Details
-  (their old links still work).
-- **Menu:** Spaces, Timeline, Calendar, Dashboards, and *More* (Boards, Kinds of work, Templates),
+- **Menu:** Spaces, Boards, Timeline, Calendar, All work, Dashboards, and *More* (Kinds of work, Templates),
   so it fits on one line down to 1120px wide.
 - **Help text:** one short line on the page; the longer explanation opens from the ⓘ next to the heading.
 
@@ -424,23 +425,20 @@ folders and links, never the files. With it:
   the item is blocked, or has orders or files. **Filter** holds the saved view, person, status, sort and the rest; **Select**
   shows the tick boxes for changing several at once.
 - **Board cards:** the title first, then the due date, parent and counts, then type + key, priority (only when not
-  Medium) and owner. There's no status chip, since the column already shows it. Moves are in the card's ⋯ menu or
-  by dragging. Top-level items (epics) aren't cards unless *Columns & cards → Top-level items* is ticked; they show
+  Medium) and owner. There's no status chip, since the column already shows it. Move a card by dragging it or with
+  its **Move** button. Top-level items (epics) aren't cards unless ⋯ → *Show the epics as cards too* is on; they show
   as the parent name on each card under them.
 - **New item** is a short form: kind and title, a description, then owner / priority / dates / parent in one
   row. Required fields come next, and optional ones go under *More fields*. *Create another* keeps the dialog open
   with the same kind and parent.
 - **List as a tree** (in Backlog order): items sit indented under their parent when both are on the page. ▸ / ▾
   folds them, and this device remembers it. ⋯ → *Show as a flat list* turns it off; any other sort is flat.
-- **Summary** opens with four 7-day numbers (finished, changed, added, due soon). Each one opens the List filtered
-  to those items (`list?show=finished|changed|added|due`). Orders & budget and Share with alumni are one line until
-  they have something in them.
 - **Loading:** when a page takes more than a moment, grey placeholder rows (or board columns) show where things
   will appear.
 - **Timeline → Show → Status:** an item's status, or for an item with work under it, a bar of how much is done.
 - **Switch projects** from the project's name: recent projects first, and you stay on the same tab.
 - **071** puts each field in the *Engineering design* template on its own work types. Projects made before it keep
-  their fields as they are; change them in Settings → Work types & fields → All fields.
+  their fields as they are; change them in Settings → Kinds of work → All fields.
 
 ## Other one.solar apps
 
@@ -449,7 +447,7 @@ app says what matches a search and what each record is now. Adding an app needs 
 [integrations.md](integrations.md).
 
 - **Orders**: link an item to a purchase request; the request's status is read live (so "not here yet" shows on the
-  item). Projects never changes a request. The project's **Summary** shows everything its subsystem ordered this season (`pm_subsystem_spend`, 097), and adds up its linked requests (spent: ordered or received; committed: approved, not ordered yet; waiting for approval) next to the project's own budget (**Set budget…**, for whoever can configure the project), and the request's page in Orders lists the project items it's linked to (migration 060).
+  item). Projects never changes a request. The Space's **Overview** shows everything its subsystem ordered this season (`pm_subsystem_spend`, 097), and adds up its linked requests (spent: ordered or received; committed: approved, not ordered yet; waiting for approval) next to the project's own budget (**Set budget…**, for whoever can configure the project), and the request's page in Orders lists the project items it's linked to (migration 060).
 - **Inventory**: link an item to an inventory item; what's available is read live for people who can see Inventory.
   **How many?** on a linked part (061) reserves that many while the item is open, and **Use** beside it (122)
   takes stock out for the item through Inventory's own function, lowering what's still reserved ("Used 4 of 10"): the

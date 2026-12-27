@@ -21,7 +21,7 @@ export function quickAdd(b, ctx = {}, { placeholder = '+ Add an item', label = '
     last = localStorage.getItem('pm.qa.project') || '';
   } catch { /* no memory */ }
   return `<form class="pm-qa ${cls}" data-qa="${esc(JSON.stringify(ctx))}">
-    ${projects.length ? `<select data-qa-project aria-label="Project">${projects.map((p) => `<option value="${esc(p.id)}" ${p.id === last ? 'selected' : ''}>${esc(p.key)}</option>`).join('')}</select>` : ''}
+    ${projects.length ? `<select data-qa-project aria-label="Space">${projects.map((p) => `<option value="${esc(p.id)}" ${p.id === last ? 'selected' : ''}>${esc(p.key)}</option>`).join('')}</select>` : ''}
     <input type="text" maxlength="200" placeholder="${esc(placeholder)}" aria-label="${esc(label)}" enterkeyhint="done">
     <button type="button" class="btn btn-sm btn-ghost pm-qa-more" data-qa-more title="The full form (Shift+Enter)">More…</button></form>`;
 }
@@ -88,8 +88,8 @@ export function bindQuickAdd(root, { b, done }) {
     const types = cfg.types.filter((t) => !t.archived_at && (!parentType || (t.parent_type_ids?.length ? t.parent_type_ids.includes(parentType.id) : t.level > parentType.level)))
       .sort((x, y) => x.level - y.level || x.sort - y.sort);
     const type = types.find((t) => t.id === ctx.type_id) || (parentType ? types[0] : types.find((t) => t.level === 1)) || types[0];
-    if (!type && parentType) return toast(`Nothing can go under a ${parentType.name} in this space (Settings → Work types).`, 'bad');
-    if (!type) return toast('This space has no kinds of work yet. Add one in Settings → Work types.', 'bad');
+    if (!type && parentType) return toast(`Nothing can go under a ${parentType.name} in this space (Settings → Kinds of work).`, 'bad');
+    if (!type) return toast('This space has no kinds of work yet. Add one in Settings → Kinds of work.', 'bad');
     // a board column's status only if this kind of item's workflow has it
     const status = ctx.status_ids?.find((sid) => cfg.statusById.get(sid)?.workflow_id === type.workflow_id) || (cfg.statusById.get(ctx.status_id)?.workflow_id === type.workflow_id ? ctx.status_id : undefined);
     const p = { ...smartDefaults(b, project, given), project_id: projectId, type_id: type.id, title, ...(status ? { status_id: status } : {}) };

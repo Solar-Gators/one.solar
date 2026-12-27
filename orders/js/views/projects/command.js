@@ -5,10 +5,11 @@
  * rows; C new item; G then a letter goes somewhere; / searches; ? lists them all. Nothing here saves anything by
  * itself: it opens the same pickers and forms as clicking would.
  */
-import { esc } from '../../ui.js';
+import { esc, setFlash } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
 import { pm } from '../../projects/api.js';
-import { loadBase, loadConfig, createItemDialog, itemHref, projectHref, can, formDialog, toast } from './kit.js';
+import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast } from './kit.js';
+import { setMainAction } from '../../../../shared/frame.js';
 import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
 
 
@@ -16,7 +17,7 @@ const PAGES = [
   ['My work', '#/projects', 'm'], ['All spaces', '#/projects/all', 'p'], ['Inbox', '#/projects/inbox', 'i'], ['Boards', '#/projects/boards', 'b'],
   ['Timeline (every space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
 ];
-const TABS = [['Summary', ''], ['List', 'list'], ['Board', 'board'], ['Backlog', 'backlog'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['Documents', 'docs'], ['Files', 'files']];
+const TABS = [['Board', 'board'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['List', 'list'], ['Plan order (backlog)', 'backlog'], ['Files', 'files'], ['Links (documents)', 'docs'], ['Overview (summary)', 'overview']];
 const RECENT = 'pm.recentItems';
 
 /** Remember an item I opened (for the command bar's "Recent"). */
@@ -99,8 +100,39 @@ export function installCommands() {
   });
 }
 
+const WORK_ITEM = 'projects/#/projects?create=1';   // the frame's own entry, which the button here covers
+/** The top bar's orange button on this page (main.js calls it after every page draws). */
+export async function mainButton() {
+  const at = location.hash;
+  const b = await loadBase().catch(() => null);
+  if (!b || at !== location.hash) return;
+  const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
+  if (/^#\/projects\/all\b/.test(at) && canCreateProjects()) return setMainAction({ label: 'New space', where: 'Workbench', act: newSpace, without: mine.length ? [] : [WORK_ITEM] });
+  const here = currentProjectKey() ? b.projectByKey.get(currentProjectKey().toUpperCase()) : null;
+  if (here && !mine.includes(here)) {
+    return setMainAction({ note: here.archived_at ? `${here.name} is archived, so nothing can be added to it.` : `You can't add items to ${here.name}. Ask its space lead. You can still create:`, without: mine.length ? [] : [WORK_ITEM] });
+  }
+  if (!mine.length) return setMainAction({ note: "You can't add items to any space yet. Ask a lead to add you to one. You can still create:", without: [WORK_ITEM] });
+  setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its space next', act: newItem, without: [WORK_ITEM] });
+}
+
+/** "+ New space": from a template, then opens it. */
+async function newSpace() {
+  const { createProjectDialog } = await import('./projects.js');
+  const p = await createProjectDialog(await loadBase());
+  if (!p) return;
+  invalidate();
+  setFlash(`${p.name} is ready. You're its Project Administrator: set it up in Settings, or just start adding items.`);
+  location.hash = projectHref(p.key);
+}
+
+/** The Space page that's open redraws after a new item, so you stay where you were: project.js sets it. */
+let stay = null;
+export const stayAfterNew = (projectId, redraw) => (stay = { projectId, redraw, at: location.hash });
+
 /** "C" (and one.solar's "+ Create → Work item"): a new item in the project I'm looking at, or pick the project first. */
 export async function newItem() {
+  const at = location.hash;
   const b = await loadBase();
   const key = currentProjectKey();
   let project = key ? b.projectByKey.get(key.toUpperCase()) : null;
@@ -115,7 +147,9 @@ export async function newItem() {
   }
   if (!project) return;
   const made = await createItemDialog(b, await loadConfig(b, project.id));
-  if (made) location.hash = itemHref(made.key);
+  if (!made || location.hash !== at) return;   // gone somewhere else meanwhile: leave them there
+  if (stay?.projectId === project.id && stay.at === at) return stay.redraw();
+  location.hash = itemHref(made.key);
 }
 
 /** The command bar. mode 'project' only lists projects and resolves with the one picked. */

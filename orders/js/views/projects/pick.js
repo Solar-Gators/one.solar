@@ -154,7 +154,7 @@ export function pickDate(anchor, current, { label = 'Date', blank = 'No date' } 
   const dow = new Date(`${t}T00:00:00Z`).getUTCDay();
   const nextMon = add(((8 - dow) % 7) || 7);
   const friday = add(((5 - dow) + 7) % 7 || 7);
-  const opts = [['Today', t], ['Tomorrow', add(1)], [dow >= 5 || dow === 0 ? 'Next Friday' : 'This Friday', friday], ['Next Monday', nextMon], ['In a week', add(7)], ['In two weeks', add(14)]];
+  const opts = [['Today', t], ['Tomorrow', add(1)], [dow >= 5 ? 'Next Friday' : 'This Friday', friday], ...(dow ? [['Next Monday', nextMon]] : []), ['In a week', add(7)], ['In two weeks', add(14)]];
   const options = [...opts.map(([l, v]) => ({ value: v, label: l, hint: fmtDate(v) })), ...(blank && current ? [{ value: '', label: blank }] : [])];
   return openPicker(anchor, {
     label, options, value: current || null, search: false, width: 240,

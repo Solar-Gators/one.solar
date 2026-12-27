@@ -1,5 +1,5 @@
 /**
- * Space updates (101): "On track / At risk / Off track" and a few words, on a Space's Summary and its card in Spaces.
+ * Space updates (101): "On track / At risk / Off track" and a few words, on a Space's Overview and its card in Spaces.
  * Everyone who can see the Space reads them; people who manage it post them. Older ones are kept.
  */
 import { esc, fmtDateTime, renderRichText, plainText } from '../../ui.js';
@@ -24,7 +24,7 @@ export function updateLine(space, u) {
   return `<div class="pm-upd-line">${chip(u.health)} ${when(u)}<div class="pm-upd-text">${esc(text.length > 140 ? `${text.slice(0, 140).trimEnd()}…` : text)}</div></div>`;
 }
 
-/** The card at the top of a Space's Summary ('' when there's nothing to read and nothing you could post). */
+/** The card at the top of a Space's Overview ('' when there's nothing to read and nothing you could post). */
 export function updateCard(b, project, updates) {
   const [u, ...earlier] = updates;
   const may = can(b, project.id, 'configure') && !project.archived_at;

@@ -40,12 +40,13 @@
       <!-- Templates shows only for roles that can create projects (main.js updateChrome); the pages check too. -->
       <nav class="nav signed-in-only" id="main-nav" aria-label="Main">
         <a href="#/projects/all" data-nav="pm-projects">Spaces</a>
+        <a href="#/projects/boards" data-nav="pm-boards">Boards</a>
         <a href="#/projects/timeline" data-nav="pm-timeline">Timeline</a>
         <a href="#/projects/calendar" data-nav="pm-calendar">Calendar</a>
+        <a href="#/projects/list" data-nav="pm-list">All work</a>
         <a href="#/projects/dashboards" data-nav="pm-dash">Dashboards</a>
         <!-- My work and Inbox are at the top of the sidebar; the less-used pages sit under More -->
         <details class="os-fold"><summary>More</summary>
-          <a href="#/projects/boards" data-nav="pm-boards">Boards</a>
           <a href="#/projects/kinds" data-nav="pm-kinds">Kinds of work</a>
           <a href="#/projects/templates" data-nav="pm-templates" data-perm="projects.create projects.manage" hidden>Templates</a>
         </details>

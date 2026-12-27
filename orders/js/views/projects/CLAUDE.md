@@ -11,9 +11,10 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | File | What it is |
 | --- | --- |
 | `myWork.js` | My work: the first page |
-| `projects.js`, `project.js` | The list of Spaces; one Space's top and tabs, which hands each tab a `scope` |
+| `projects.js`, `project.js`, `overview.js` | The list of Spaces; one Space's top and tabs, which hands each tab a `scope`; its Overview |
 | `item.js` | One item's page |
-| `list.js`, `board.js`, `backlog.js`, `calendar.js` | The same items, four ways |
+| `list.js`, `board.js`, `backlog.js`, `calendar.js` | The same items, four ways (`backlog.js` is List → Plan order) |
+| `quickFilters.js` | Mine, Due this week, Late, Blocked, No owner: the buttons above Board, Calendar and List |
 | `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present) |
 | `dashboards.js` | Widgets, Workload, Weekly review |
 | `docs.js`, `spFiles.js` | Linked documents; SharePoint files |

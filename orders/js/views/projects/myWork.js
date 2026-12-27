@@ -84,7 +84,7 @@ export async function renderMyWork(el, { config, rerender }) {
 
   el.innerHTML = `${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
     `${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
-     <button type="button" class="btn btn-primary" data-new-mine data-shortcut="create">+ New item</button>${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
+     ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
     ${load.note()}
     <div class="pm-filters">
       <label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option>
@@ -97,7 +97,6 @@ export async function renderMyWork(el, { config, rerender }) {
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
       ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}`;
   el.classList.toggle('is-picking', view.picking);
-  el.querySelector('[data-new-mine]').onclick = () => import('./command.js').then((m) => m.newItem());
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
     view.picking = !view.picking;
     el.classList.toggle('is-picking', view.picking);
@@ -143,9 +142,9 @@ function emptyState(b) {
   const near = b.projects.filter((p) => !p.archived_at && ((sub && p.subsystem_id === sub) || (!sub && div && p.division_id === div)));
   const where = sub ? b.subsystemById.get(sub)?.name : div ? b.divisionById.get(div)?.name : '';
   return `<div class="empty"><p><strong>Nothing assigned to you right now.</strong></p>
-    <p>When someone makes you the owner of an item, or adds you as a collaborator, it shows here. You can also add something for yourself above.</p>
+    <p>When someone makes you the owner of an item, or adds you as a collaborator, it shows here. ${b.projects.some((p) => !p.archived_at && can(b, p.id, 'create')) ? ' You can also add something for yourself above.' : ''}</p>
     ${near.length ? `<p>${esc(where)}'s spaces:</p><p class="pm-empty-links">${near.map((p) => `<a class="btn btn-sm" href="${projectHref(p.key)}">${esc(p.name)}</a>`).join(' ')}</p>` : ''}
-    <p><a class="btn btn-primary" href="#/projects/all">Look at the spaces</a> <button type="button" class="btn btn-ghost" data-shortcuts>Keyboard shortcuts</button></p></div>`;
+    <p><a class="btn" href="#/projects/all">Look at the spaces</a> <button type="button" class="btn btn-ghost" data-shortcuts>Keyboard shortcuts</button></p></div>`;
 }
 
 /**

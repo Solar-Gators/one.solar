@@ -504,7 +504,7 @@ export async function renderTimeline(el, scope) {
     .filter((g) => g.start_date).map((g) => ({ ...g, end_date: cycleEnd(g) }))
     .filter((g) => toDay(g.end_date) >= first && toDay(g.start_date) <= last)
     .map((g) => ({ ...g, start_date: toISO(Math.max(first, toDay(g.start_date))), end_date: toISO(Math.min(last, toDay(g.end_date))), starts: toDay(g.start_date) >= first }));
-  // V4: the project's phases (Settings → Details), shaded behind the chart and named in the header
+  // V4: the project's phases (Settings → Dates), shaded behind the chart and named in the header
   const phasesShown = (settings.phases || []).filter((ph) => ph.start && ph.end && toDay(ph.end) >= first && toDay(ph.start) <= last)
     .map((ph) => ({ ...ph, s: Math.max(first, toDay(ph.start)), e: Math.min(last, toDay(ph.end)), c: TONE[ph.tone] || TONE.blue }));
   const cal = makeCalendar(settings);
@@ -833,8 +833,8 @@ export async function renderTimeline(el, scope) {
       ${planMenu}
       <span class="pm-g-spacer"></span>
       ${rows.length ? pop('more', '⋯', '<button type="button" class="pm-pop-item" data-present>Present (full screen, PNG, print)</button>') : ''}
-      ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm btn-primary" data-add-root="${esc(project.id)}">+ Add</button>` : ''}
-      ${!project && canCreateProjects() ? '<button type="button" class="btn btn-sm btn-primary" data-new-project>+ New space</button>' : ''}</div>
+      ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm" data-add-root="${esc(project.id)}">+ Add</button>` : ''}
+      ${!project && canCreateProjects() ? '<button type="button" class="btn btn-sm" data-new-project>+ New space</button>' : ''}</div>
     ${st.filters ? `<div class="pm-g-filters">${filterBar(b, st.f, { types: scope.types })}
       <label class="pm-check" title="Only items without a start or due date (and what they're under)"><input type="checkbox" data-opt="undated" ${st.undated ? 'checked' : ''}> Only undated${undatedCount ? ` (${undatedCount})` : ''}</label></div>` : ''}`;
 
@@ -859,7 +859,7 @@ export async function renderTimeline(el, scope) {
     ${plan.loop.length ? `<p class="alert alert-error">Some items depend on each other in a loop, so they can't be scheduled: ${plan.loop.map((id) => esc(byId.get(id)?.key || '')).join(', ')}.</p>` : ''}
     ${rows.length ? `<div class="pm-gantt-wrap${st.density === 'compact' ? ' is-compact' : ''}" style="--label-w:${labelW}px;--row:${ROW}px;--head-h:${headRows === 2 ? 82 : 64}px">
       <div class="pm-gantt">
-        <div class="pm-g-left"><div class="pm-g-head pm-g-lhead"><span>Work package</span>
+        <div class="pm-g-left"><div class="pm-g-head pm-g-lhead"><span>Item</span>
           <span class="pm-g-label-end"><button type="button" class="pm-g-more" data-collapse-all title="Collapse all" aria-label="Collapse all">⊟</button><button type="button" class="pm-g-more" data-expand-all title="Expand all" aria-label="Expand all">⊞</button></span></div>
           ${rows.map((r, n) => label(r, n)).join('')}</div>
         <div class="pm-g-resize" data-resize title="Drag to make the list wider or narrower" aria-hidden="true"></div>
@@ -879,7 +879,7 @@ export async function renderTimeline(el, scope) {
       ${project && can(b, project.id, 'create') && !project.archived_at ? quickAdd(b, { project_id: project.id }, { placeholder: '+ Add an item (Enter; then drag across its row to give it dates)', cls: 'pm-qa-gantt' }) : ''}
       <div data-panel-slot></div></div>`
       : st.undated ? '<div class="empty"><p><strong>Every open item has dates.</strong></p></div>'
-      : `<div class="empty"><p><strong>${shown ? 'Nothing matches the filters.' : 'Nothing on the timeline yet.'}</strong></p>${project && can(b, project.id, 'create') && !shown ? `<p><button type="button" class="btn btn-primary" data-add-root="${esc(project.id)}">+ Add the first item</button></p>` : ''}</div>`}
+      : `<div class="empty"><p><strong>${shown ? 'Nothing matches the filters.' : 'Nothing on the timeline yet.'}</strong></p>${project && can(b, project.id, 'create') && !shown ? `<p><button type="button" class="btn" data-add-root="${esc(project.id)}">+ Add the first item</button></p>` : ''}</div>`}
     ${orderWarnings.length || warnings.length || st.plan.critical || baseline ? `<div class="pm-summary">
       ${orderWarnings.length || warnings.length ? `<section class="card"><h2>Schedule warnings <span class="muted">${warnings.length + orderWarnings.length}</span></h2>
         ${orderWarnings.length ? `<h3>Orders not placed in time</h3><ul class="pm-mini">${orderWarnings.map((w) => `<li><a href="${itemHref(w.key)}">${esc(w.key)}</a> <span>${w.start < today ? 'started' : 'starts'} ${esc(fmtDate(w.start))}, but ${esc(w.number)}${w.request_title ? ` (${esc(w.request_title)})` : ''} is ${esc(w.status)}.</span></li>`).join('')}</ul>` : ''}
@@ -1111,7 +1111,7 @@ export async function renderTimeline(el, scope) {
   const addItem = async (pid, parent) => {
     const cfg = scope.cfgOf({ project_id: pid });
     const kinds = kindsUnder(cfg, parent);
-    if (!kinds.length) return toast(parent ? `Nothing can go under a ${cfg?.typeById.get(parent.type_id)?.name || 'this'} in this space (Settings → Work types).` : 'This space has no work-item types yet. Add one in Settings → Work types.', 'bad');
+    if (!kinds.length) return toast(parent ? `Nothing can go under a ${cfg?.typeById.get(parent.type_id)?.name || 'this'} in this space (Settings → Kinds of work).` : 'This space has no work-item types yet. Add one in Settings → Kinds of work.', 'bad');
     const start = (parent && (target(parent).start || plan.byId.get(parent.id)?.start)) || today;
     const pt = parent && target(parent);
     const due = pt?.due && pt.due >= start ? (toDay(pt.due) - toDay(start) < 7 ? pt.due : toISO(toDay(start) + 6)) : toISO(toDay(start) + 6);

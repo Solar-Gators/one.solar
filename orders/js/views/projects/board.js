@@ -19,10 +19,12 @@ import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './sav
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
+import { quickOf, quickFilter, quickCounts, quickBar, quickEmpty, bindQuick } from './quickFilters.js';
+import { filterSheet } from '../../../../shared/filter-sheet.js';
 
 const states = new Map();
 const stateOf = (key) => states.get(key) || states.set(key, { f: { q: '', owner: '', category: '', priority: '', type: '', more: null }, view: undefined, config: {}, dirty: false, closed: new Set() }).get(key);
-const LANES = [['', 'No swimlanes'], ['owner', 'Owner'], ['subsystem', 'Subsystem'], ['priority', 'Priority'], ['parent', 'Parent (epic)'], ['type', 'Kind'], ['project', 'Space']];
+const LANES = [['', 'Nothing'], ['owner', 'Owner'], ['subsystem', 'Subsystem'], ['priority', 'Priority'], ['parent', 'Parent (epic)'], ['type', 'Kind'], ['project', 'Space']];
 const CARD_EXTRAS = [['estimate_hours', 'Estimate'], ['labels', 'Labels'], ['subsystem', 'Subsystem'], ['progress', 'Progress']];
 const SU_SECONDS = 120;   // V9: the stand-up's optional timer
 let standupKeys = null;   // V9: Esc / arrows while a stand-up runs (one listener for the page)
@@ -39,7 +41,9 @@ export async function renderBoard(el, scope) {
   // Open work, plus what was finished in the last 30 days (so "Done" doesn't grow for ever).
   const recent = { any: [{ f: 'category', op: 'ne', v: 'done' }, { f: 'completed', op: 'last', v: 30 }] };
   const user = filterOf(st.f);
-  const { items: found, total } = await pm.searchAll({ project: project?.id, cars: scope.only, filter: { all: [recent, ...(user ? [user] : []), ...(st.config.filter ? [st.config.filter] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
+  const quick = quickOf(scope);
+  const counting = quickCounts(scope);
+  const { items: found, total } = await pm.searchAll({ project: project?.id, cars: scope.only, filter: { all: [recent, ...(quick ? [quickFilter(quick, scope.types)] : []), ...(user ? [user] : []), ...(st.config.filter ? [st.config.filter] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
   const byId = new Map(found.map((i) => [i.id, i]));
   const topLevel = (i) => scope.cfgOf(i)?.typeById.get(i.type_id)?.level === 0;
   const items = st.config.show_top ? found : found.filter((i) => !topLevel(i));
@@ -88,7 +92,7 @@ export async function renderBoard(el, scope) {
         <button type="button" class="btn btn-sm btn-ghost pm-card-menu" data-card-menu="${esc(i.id)}" aria-label="More for ${esc(i.key)}">⋯</button></div>
       ${facts.trim() ? `<div class="kcard-tags">${facts}</div>` : ''}
       <div class="kcard-meta pm-card-foot"><span>${pickBox(i)}${typeBadge(c?.typeById.get(i.type_id))} <a class="pm-keylink" href="${itemHref(i.key)}">${esc(i.key)}</a></span>
-        <span class="pm-card-end">${i.priority !== 'medium' ? ie(b, c, i, 'priority', 'quiet') : ''}<span class="pm-card-owner${i.owner_id ? '' : ' is-empty'}">${ie(b, c, i, 'owner', 'avatar')}</span></span></div>
+        <span class="pm-card-end">${drag && i.category !== 'done' ? `<button type="button" class="pm-card-move" data-card-move="${esc(i.id)}" aria-haspopup="menu" aria-label="Move ${esc(i.key)}">Move <span aria-hidden="true">▾</span></button>` : ''}${i.priority !== 'medium' ? ie(b, c, i, 'priority', 'quiet') : ''}<span class="pm-card-owner${i.owner_id ? '' : ' is-empty'}">${ie(b, c, i, 'owner', 'avatar')}</span></span></div>
     </article>`;
   };
   const column = (c, ci, laneId) => {
@@ -104,14 +108,15 @@ export async function renderBoard(el, scope) {
       ${addable ? quickAdd(b, { project_id: project.id, status_ids: c.status_ids, ...(lane === 'owner' && laneId ? { owner_id: laneId } : {}), ...(lane === 'priority' && laneId ? { priority: laneId } : {}), ...(lane === 'parent' && laneId ? { parent_id: laneId } : {}) },
         { placeholder: '+ Add an item', label: `Add an item to ${c.name}`, cls: 'kanban-add' }) : ''}</section>`;
   };
+  const counts = await counting;
   const stray = items.filter((i) => colOf(i) < 0);
 
-  el.innerHTML = `<div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { noun: 'board', dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
-      <div class="card-actions"><label class="inline-field">Lanes <select data-lane>${[...LANES.filter(([k]) => k !== 'project' || !project),
+  el.innerHTML = `${quickBar(quick, counts)}<div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { noun: 'board', dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
+      <div class="card-actions"><label class="inline-field">Group by <select data-lane aria-label="Group by">${[...LANES.filter(([k]) => k !== 'project' || !project),
         ...(cfg?.fields || []).filter((f) => !f.archived_at && ['select', 'user', 'checkbox'].includes(f.type)).map((f) => [`cf.${f.key}`, f.name])]
         .map(([k, l]) => `<option value="${esc(k)}" ${lane === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         <button type="button" class="btn btn-sm" data-standup aria-pressed="${!!su}">${su ? 'End stand-up' : 'Stand-up'}</button>
-        ${moreMenu([['data-board-settings', 'Columns &amp; cards…']])}</div></div>
+        ${moreMenu([['data-board-settings', 'Columns &amp; cards…'], hiddenTop && ['data-show-top', `Show the ${hiddenTop} epic${hiddenTop === 1 ? '' : 's'} as cards too`]])}</div></div>
     ${su ? `<div class="pm-standup" role="region" aria-label="Stand-up" aria-live="polite">
       <span class="pm-standup-who">${su.order.map((u, n) => `<span class="${n === su.n ? 'is-on' : ''}">${avatar(b, u || null)}</span>`).join('')}</span>
       <strong>${esc(suWho ? personName(b, suWho) : 'No owner')}</strong>
@@ -120,14 +125,13 @@ export async function renderBoard(el, scope) {
       <label class="pm-check"><input type="checkbox" data-su-timer ${su.timer ? 'checked' : ''}> 2-minute timer</label>
       <span class="card-actions"><button type="button" class="btn btn-sm" data-su-step="-1" ${su.n ? '' : 'disabled'}>Back</button>
         <button type="button" class="btn btn-sm btn-primary" data-su-step="1">${su.n === su.order.length - 1 ? 'Finish' : 'Next'}</button></span></div>` : ''}
-    ${hiddenTop ? `<p class="muted small pm-top-note">${hiddenTop} top-level item${hiddenTop === 1 ? ' (an epic) isn\'t' : 's (epics) aren\'t'} shown as cards: they're the name on each card under them. <button type="button" class="btn btn-sm btn-ghost" data-show-top>Show them</button></p>` : ''}
     ${total > found.length ? `<p class="alert alert-info">Showing the first ${found.length} of ${total} items. Narrow the filter to see the rest.</p>` : ''}
     ${lanes.map((l) => `${lane ? `<details class="pm-lane" ${st.closed.has(l) ? '' : 'open'} data-lane-id="${esc(l)}"><summary>${esc(laneName(l))} <span class="muted">${items.filter((i) => laneKey(i) === l).length}</span></summary>` : ''}
       <div class="kanban pm-kanban">${columns.map((c, ci) => column(c, ci, l)).join('')}</div>${lane ? '</details>' : ''}`).join('')}
     ${stray.length ? `<details class="card"><summary>${stray.length} item${stray.length === 1 ? ' is' : 's are'} in a status that no column shows</summary>
       <ul class="pm-mini">${stray.map((i) => `<li><a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> <span class="muted">${esc(scope.statuses.find((s) => s.id === i.status_id)?.name || '')}</span></li>`).join('')}</ul>
       <p class="hint">Add the status to a column in "Columns &amp; cards".</p></details>` : ''}
-    ${items.length ? '' : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
+    ${items.length ? '' : quick ? `<div class="empty">${quickEmpty(quick, !!st.f.q)}</div>` : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
 
   const changed = () => ((st.dirty = true), scope.rerender());
   // V9: the stand-up's clock, and Esc / arrow keys while it runs
@@ -160,6 +164,9 @@ export async function renderBoard(el, scope) {
   } : null;
   if (standupKeys) document.addEventListener('keydown', standupKeys);
 
+  bindQuick(el, scope, quick);
+  filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-board', done: `Show ${items.length} card${items.length === 1 ? '' : 's'}`, n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more, lane].filter(Boolean).length,
+    clear: () => ((st.config = { ...st.config, swimlane: '' }), Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }), changed()) });
   bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints });
   bindViewPicker(el, { b, kind: 'board', projectId: project?.id, views, current, noun: 'board', getConfig: () => ({ ...st.config, columns, filter_state: st.f }),
     onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });
@@ -199,20 +206,17 @@ export async function renderBoard(el, scope) {
   };
   bindKanbanDnd(el, { onDrop: move });
   // change in place (a status change moves the card to its new column), several at once, add with a title
-  bindInline(el, { b, itemOf: (id) => byId.get(id), cfgOf: scope.cfgOf, after: (i, keys) => keys.includes('status_id') && scope.rerender() });
+  bindInline(el, { b, itemOf: (id) => byId.get(id), cfgOf: scope.cfgOf, after: (i, keys) => keys.some((k) => ['status_id', 'owner_id', 'due_date'].includes(k)) && scope.rerender() });
   bindSelection(el, { b, items: () => items, cfgOf: scope.cfgOf, done: () => scope.rerender(), sprints: cfg?.sprints || [] });
   bindQuickAdd(el, { b, done: () => scope.rerender() });
   // V8c: a card's menu: the moves its workflow allows, assign, copy its link, relate another item, archive
+  const movesOf = (i, c, label) => (can(b, i.project_id, 'transition') ? movesFor(c, i, c.who) : [])
+    .map((tr) => ({ label: label(c.statusById.get(tr.to_status)?.name || tr.name), run: async () => (await runMove(b, c, i, tr)) && scope.rerender() }));
   const cardMenu = (id, x, y) => {
     const i = byId.get(id);
     const c = i && scope.cfgOf(i);
     if (!c) return;
-    const entries = [];
-    if (can(b, i.project_id, 'transition')) {
-      for (const tr of movesFor(c, i, c.who)) {
-        entries.push({ label: `Move to ${c.statusById.get(tr.to_status)?.name || tr.name}`, run: async () => (await runMove(b, c, i, tr)) && scope.rerender() });
-      }
-    }
+    const entries = movesOf(i, c, (to) => `Move to ${to}`);
     if (mayEditItem(b, i)) {
       if (i.owner_id !== b.me) entries.push({ label: 'Assign to me', run: async () => (await attempt(() => pm.updateItem(i.id, null, { owner_id: b.me }), `${i.key} is yours.`)) && scope.rerender() });
       entries.push({ label: 'Assign…', run: async () => {
@@ -265,6 +269,12 @@ export async function renderBoard(el, scope) {
     } else if (t?.dataset.showTop !== undefined) {
       st.config = { ...st.config, show_top: true };
       changed();
+    } else if (t?.dataset.cardMove) {
+      const i = byId.get(t.dataset.cardMove);
+      const moves = movesOf(i, scope.cfgOf(i), (to) => to);
+      const r = t.getBoundingClientRect();
+      if (moves.length) openMenu(r.left, r.bottom + 4, moves, `Move ${i.key} to`);
+      else toast(`Your role can't move ${i.key} from here.`, 'bad');
     } else if (t?.dataset.cardMenu) {
       const r = t.getBoundingClientRect();
       cardMenu(t.dataset.cardMenu, r.left, r.bottom + 4);

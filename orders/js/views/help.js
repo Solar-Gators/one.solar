@@ -29,7 +29,7 @@ export const FIRST_WEEK = {
   subsystem_lead: ['Subsystem Lead', [
     'Open your subsystem’s Space in <a href="{projects/#/projects/all}">Workbench</a>. Look at what is overdue and what has no owner, and fix the dates that are wrong.',
     'Give new people a first item. Your <a href="{inbox/#/inbox/updates}">Inbox</a> says when someone joins your subsystem.',
-    'Post an update in your Space (On track, At risk or Off track) so the Chief Engineers don’t have to ask.',
+    'Post an update on your Space’s Overview (On track, At risk or Off track) so the Chief Engineers don’t have to ask.',
     'Link each parts request to the item that needs it. The item then shows whether the part has arrived.',
     'Leaving the role? Use Hand over a role in <a href="{account/}">My account</a>.',
   ]],
