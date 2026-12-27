@@ -132,13 +132,13 @@ test('two people at once: both changes are kept, and the same thing changed twic
   await become(page, LEAD.email);
   await expect(state(page)).toHaveText('Saved');
   const id = (await sql(page, 'select id from gw_cars')).at(0).id;
-  // Pia, elsewhere, saves the fan plug while Eli changes the battery plug.
+  // Gia, elsewhere, writes a note on the battery plug while Eli fills in its maker: both are kept, with nothing to ask.
   await sql(page, `insert into gw_editors (user_id) select id from profiles where email = 'gia@ufl.edu'`);
-  await by(page, 'gia@ufl.edu', 'gw_save', [id, 1, text((ds) => { ds.connectors.find((c) => c.id === 'J-003').notes = 'Gia was here'; ds.connectors.find((c) => c.id === 'J-004').notes = 'Gia: spare'; })]);
+  await by(page, 'gia@ufl.edu', 'gw_save', [id, 1, text((ds) => { ds.connectors.find((c) => c.id === 'J-001').notes = 'Gia was here'; ds.connectors.find((c) => c.id === 'J-004').notes = 'Gia: spare'; })]);
   await shape(page, 'J-001').click();
   await side(page, 'Maker').fill('Deutsch');
   await side(page, 'Maker').press('Enter');
-  await expect.poll(async () => { const c = (await stored(page)).connectors; return [c.find((x) => x.id === 'J-001').overrides?.manufacturer?.value, c.find((x) => x.id === 'J-003').notes]; }, { timeout: 20_000 }).toEqual(['Deutsch', 'Gia was here']);
+  await expect.poll(async () => { const c = (await stored(page)).connectors; return [c.find((x) => x.id === 'J-001').overrides?.manufacturer?.value, c.find((x) => x.id === 'J-001').notes]; }, { timeout: 20_000 }).toEqual(['Deutsch', 'Gia was here']);
   await page.locator('.gw-close').click();
 
   const { version, text: now } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);

@@ -13,6 +13,8 @@
  *   arm      one way out of a node: { nodes, contacts, wires, end }, nodes ordered outwards
  *   run      two arms that meet in the same contact (or one, when the other side isn't connected yet)
  */
+import { arrangeLanes } from './lanes.js';
+
 const MAX_ARMS = 200;   // a loop of splices can't make the page hang
 
 export const nodeOf = (end) => end.component ?? end.connector ?? end.junction;
@@ -269,6 +271,7 @@ export function drawnOnly(ix, drawing, id, runs) {
 export function openView(ds, drawing, target, only) {
   const ix = wiringIndex(ds);
   const name = (id) => ix.nodes.get(id)?.name ?? id;
+  let tidy;   // worked out when a board asks for it: pointing at things only needs the words
   if (target.node) {
     const id = target.node;
     const all = runsThrough(ix, id);
@@ -277,14 +280,48 @@ export function openView(ds, drawing, target, only) {
     const drawn = drawnOnly(ix, drawing, id, all);
     let columns = columnsAround(ix, id, runs, drawing.where);
     if (!only) columns = fillGaps(columns, id, drawn, drawing.where, ix.nodes.get(id)?.kind === 'component');
-    return { ix, name, id, groups, columns, drawn, wires: [...new Set(runs.flatMap(wiresOf))] };
+    return { ix, name, id, groups, get columns() { return (tidy ??= fewestCrossings(ds, ix, columns)); }, drawn, wires: [...new Set(runs.flatMap(wiresOf))] };
   }
   const all = runsOfWires(ix, target.wires ?? []);
   const groups = groupRuns(ix, all).map((g) => withWords(ix, g, drawing));
   const runs = only ? groups.find((g) => g.key === only)?.runs ?? all : all;
   const columns = runs.length ? columnsOfPaths(runs, drawing.where) : (target.nodes ?? []).map((n) => (n ? [n] : []));
   while (columns.length < 2) columns.push([]);
-  return { ix, name, link: target.link, groups, columns, drawn: [], wires: [...new Set(runs.flatMap(wiresOf))] };
+  return { ix, name, link: target.link, groups, get columns() { return (tidy ??= fewestCrossings(ds, ix, columns)); }, drawn: [], wires: [...new Set(runs.flatMap(wiresOf))] };
+}
+
+/**
+ * What lights up on the drawing for a view: { nodes, lines }. `only` is the key of one group, as in openView.
+ * A step of a run with no line of its own (the drawing often leaves a connector out) takes the line that skips over it.
+ */
+export function onDrawing(ds, view, drawing, target, only) {
+  const nodes = new Set([target.node, ...(target.nodes ?? [])].filter(Boolean));
+  const lines = new Set([target.link].filter(Boolean));
+  const recorded = new Map(ds.links.map((l) => [l.id, l.conductor_ids ?? []]));
+  const between = (a, b, wires) => drawing.lines.filter((l) => ((l.a === a && l.b === b) || (l.a === b && l.b === a))
+    && (!wires || !recorded.get(l.id)?.length || recorded.get(l.id).some((w) => wires.includes(w))));   // two lines side by side: only the one with these wires
+  for (const g of view.groups) {
+    if (only && g.key !== only) continue;
+    const { path } = g;
+    for (const id of path) nodes.add(id);
+    const missing = [];
+    for (let i = 1; i < path.length; i++) {
+      const drawn = between(path[i - 1], path[i], g.wires);
+      for (const l of drawn) lines.add(l.id);
+      if (!drawn.length) missing.push(i);
+    }
+    for (let i = 0; i < path.length; i++) {
+      for (let j = i + 2; j < path.length; j++) if (missing.some((m) => m > i && m <= j)) for (const l of between(path[i], path[j], g.wires)) lines.add(l.id);
+    }
+  }
+  if (!only) for (const other of view.drawn ?? []) { nodes.add(other); for (const l of between(view.id, other)) lines.add(l.id); }
+  return { nodes, lines };
+}
+
+/** The boxes in each column, in the order that crosses the fewest wires. */
+function fewestCrossings(ds, ix, columns) {
+  const wires = ds.segments.filter((s) => nodeOf(s.end_a) && nodeOf(s.end_b)).map((s) => ({ id: s.id, a: [nodeOf(s.end_a), contactOf(s.end_a)], b: [nodeOf(s.end_b), contactOf(s.end_b)] }));
+  return arrangeLanes(columns.map((ids) => ids.map((id) => ({ id, pins: ix.nodes.get(id)?.contacts ?? [] }))), wires, true).order.map((items) => items.filter((x) => !x.lane).map((x) => x.id));
 }
 
 /** An empty side takes what the drawing shows there, so the person only has to join the pins. */

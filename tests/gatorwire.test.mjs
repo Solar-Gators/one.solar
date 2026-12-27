@@ -6,10 +6,12 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { openView } from '../tools/gatorwire/runs.js';
+import { onDrawing, openView } from '../tools/gatorwire/runs.js';
+import { arrangeLanes, crossingPath, labelSpots, placeLanes } from '../tools/gatorwire/lanes.js';
+import { findable, search } from '../tools/gatorwire/toolbar.js';
 import { FACTS, combineFacts, exportWith, keepFacts, missingOf, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write } from '../tools/gatorwire/facts.js';
 import { ADDON_FILES, addHooks } from '../tools/gatorwire/hooks.mjs';
-import { demoProject } from './support/gatorwire-demo.mjs';
+import { busyProject, demoProject } from './support/gatorwire-demo.mjs';
 
 let passed = 0;
 function test(name, fn) {
@@ -200,6 +202,76 @@ test('the read-only page is given the facts and the same runs as the editor', ()
 
 test('one line sums a thing up', () => {
   assert.equal(shortFacts('segments', filled.dataset.segments[0], { unit: 'cm' }), '12 AWG · red · 35 cm');
+});
+
+console.log('The drawing and the board');
+
+test('what lights up: the lines of the run shown, and the line that skips a connector the drawing leaves out', () => {
+  const lit = (target, only, lines) => {
+    const project = demoProject();
+    const drawing = drawingOf(project);
+    if (lines) drawing.lines = lines;
+    const view = openView(project.dataset, drawing, target);
+    return [...onDrawing(project.dataset, view, drawing, target, only && view.groups[only].key).lines].sort();
+  };
+  assert.deepEqual(lit({ node: 'J-001' }), ['L-0001', 'L-0002', 'L-0003', 'L-0004']);
+  assert.deepEqual(lit({ node: 'J-001' }, 1), ['L-0001', 'L-0003', 'L-0004']);
+  assert.deepEqual(lit({ node: 'J-003' }), ['L-0008', 'L-0009']);   // drawn, no wire yet
+  assert.deepEqual(lit({ node: 'C-002' }, 0, [{ id: 'L-9', a: 'C-001', b: 'C-002' }, { id: 'L-8', a: 'C-001', b: 'C-006' }]), ['L-9']);
+});
+
+/** The board for a click, laid out without a page: every box is a head plus 30 for each pin. */
+function laidOut(project, node) {
+  const { ds, view } = { ds: project.dataset, view: openView(project.dataset, drawingOf(project), { node }) };
+  const pinsOf = (id) => view.ix.nodes.get(id).contacts;
+  const end = (e) => [e.component ?? e.connector ?? e.junction, e.pin ?? e.cavity ?? e.port];
+  const wires = ds.segments.map((s) => ({ id: s.id, a: end(s.end_a), b: end(s.end_b) }));
+  const plan = arrangeLanes(view.columns.map((c) => c.map((id) => ({ id, pins: pinsOf(id) }))), wires, false);
+  const height = (id) => 100 + 30 * pinsOf(id).length;
+  return { view, plan, height, tops: placeLanes(plan, height, (id, pin) => 60 + 30 * pinsOf(id).indexOf(pin), 14) };
+}
+
+test('a wire that passes a column has an empty lane there: nothing in a column overlaps', () => {
+  const demo = laidOut(demoProject(), 'J-001');
+  assert.deepEqual(demo.plan.order[2].map((x) => x.id ?? x.wires.join()), ['W-002,W-004', 'J-002']);   // Motor controller's lane on top
+  for (let runs = 3; runs <= 6; runs++) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { view, plan, height, tops } = laidOut(busyProject(runs, seed), 'J-200');
+      const at = new Map(view.columns.flatMap((c, i) => c.map((id) => [id, i])));
+      for (const w of plan.wires) {
+        for (let c = at.get(w.a[0]) + 1; c < at.get(w.b[0]); c++) assert.equal(plan.order[c].filter((x) => x.lane && x.wires.includes(w.id)).length, 1, `${w.id} has no lane in column ${c}`);
+      }
+      plan.order.forEach((items, c) => items.forEach((x, n) => {
+        if (n) assert.ok(tops[c][n] >= tops[c][n - 1] + (items[n - 1].lane ? 7 + items[n - 1].at.at(-1) : height(items[n - 1].id)) + 13, `runs ${runs}, seed ${seed}: overlap in column ${c}`);
+      }));
+    }
+  }
+});
+
+test('boxes stay in the order somebody dragged them into; only lanes move', () => {
+  const columns = [[{ id: 'A', pins: ['1', '2'] }], [{ id: 'M', pins: ['1'] }], [{ id: 'Y', pins: ['1'] }, { id: 'X', pins: ['1'] }]];
+  const wires = [{ id: 'w1', a: ['A', '1'], b: ['X', '1'] }, { id: 'w2', a: ['M', '1'], b: ['A', '2'] }, { id: 'w3', a: ['M', '1'], b: ['Y', '1'] }];
+  const ids = (free) => arrangeLanes(columns, wires, free).order.map((c) => c.filter((x) => !x.lane).map((x) => x.id));
+  assert.deepEqual(ids(false)[2], ['Y', 'X']);
+  assert.deepEqual(ids(true)[2], ['X', 'Y']);   // free to choose: no crossing
+});
+
+test('a wire is broken only where another really crosses it, and numbers keep clear of each other', () => {
+  const gaps = [{ x0: 0, x1: 100 }];
+  const route = (y0, y1) => ({ a: { x: 0, y: y0 }, b: { x: 100, y: y1 }, first: 0, ys: [] });
+  assert.equal(crossingPath(route(0, 0), [route(30, 30), route(0, 60)], gaps, 0, 0), '');   // side by side, or from one pin
+  assert.match(crossingPath(route(0, 60), [route(60, 0)], gaps, 0, 0), /^M 4\d\.\d 2\d.* L 5\d/);
+  const spots = Object.values(labelSpots({ a: route(0, 60), b: route(60, 0), c: route(30, 30) }, gaps, [], 30, 12));
+  spots.forEach((p, i) => spots.slice(i + 1).forEach((q) => assert.ok(Math.abs(p.x - q.x) >= 30 || Math.abs(p.y - q.y) >= 12)));
+});
+
+test('the search box finds items, connectors, pins and wires, best match first', () => {
+  const { dataset: ds } = demoProject();
+  const find = (text) => search(findable(ds, new Map()), text).map((f) => `${f.kind} ${f.name}`);
+  assert.equal(find('battery')[0], 'Item Battery');
+  assert.deepEqual(find('w-009'), ['Wire W-009']);
+  assert.ok(find('can h').every((f) => !f.includes('CAN L')));
+  assert.deepEqual(find('   '), []);
 });
 
 console.log('Joined to the build');

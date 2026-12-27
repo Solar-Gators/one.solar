@@ -5,25 +5,60 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { open, watch } from './helpers.mjs';
-import { demoProject } from '../support/gatorwire-demo.mjs';
+import { busyProject, demoProject } from '../support/gatorwire-demo.mjs';
 
 const value = (v) => ({ state: 'VALUE', value: v });
 const shape = (page, id) => page.locator(`.diagram-paper g[data-cell-id="cell-${id}"]`);
 const click = (page, id) => (id.startsWith('L-') ? shape(page, id).locator('.diagram-hit').dispatchEvent('click') : shape(page, id).click());
 const board = (page) => page.locator('.ce-board > section').evaluateAll((columns) => columns.map((c) => [...c.querySelectorAll('.ce-node-name')].map((n) => n.textContent)));
 const side = (page, label) => page.locator('.gw-side').getByLabel(label, { exact: true });
-const close = (page) => page.locator('.gw-close').click();
+const pins = (page) => page.getByRole('button', { name: 'Open pins and wires' }).click();
+const close = async (page) => {
+  const back = page.getByRole('button', { name: 'Back to the drawing' });
+  if (await back.count()) await back.click();
+  await page.locator('.gw-close').click();
+};
+/** What's lit up on the drawing. */
+const lit = (page) => page.evaluate(() => {
+  const ids = (css) => [...document.querySelectorAll(`.architecture-svg ${css}`)].map((g) => g.dataset.cellId.slice(5)).sort();
+  return { lines: ids('.gw-line'), nodes: ids('.diagram-cell:not(.gw-off):not(.gw-line):not(.gw-zone)'), picked: ids('.gw-picked') };
+});
+/** What's wrong on a board: wires over a box they don't touch, and numbers on a box or on each other. */
+const mess = (page) => page.evaluate(() => {
+  const out = [];
+  const boxes = [...document.querySelectorAll('.ce-board .ce-node[data-node], #board .card[data-node]')].map((b) => ({ name: b.dataset.node, r: b.getBoundingClientRect() }));
+  for (const path of document.querySelectorAll('.ce-line-wire, #board path.wire')) {
+    const to = path.getScreenCTM(), long = path.getTotalLength();
+    for (let i = 0; i <= 80; i++) {
+      const p = path.getPointAtLength(long * i / 80).matrixTransform(to);
+      const hit = boxes.find(({ r }) => p.x > r.left + 14 && p.x < r.right - 14 && p.y > r.top + 1 && p.y < r.bottom - 1); // its own pins are within 14 of the edge
+      if (hit) { out.push(`wire over ${hit.name}`); break; }
+    }
+  }
+  const numbers = [...document.querySelectorAll('.gw-number, #board .line text')].map((t) => ({ name: t.textContent, r: t.getBoundingClientRect() }));
+  const meet = (a, b) => a.left + 3 < b.right && b.left + 3 < a.right && a.top + 3 < b.bottom && b.top + 3 < a.bottom;
+  numbers.forEach((a, i) => {
+    for (const b of boxes) if (meet(a.r, b.r)) out.push(`${a.name} on ${b.name}`);
+    for (const b of numbers.slice(i + 1)) if (meet(a.r, b.r)) out.push(`${a.name} on ${b.name}`);
+  });
+  return numbers.length ? out : ['no numbers'];
+});
 const draft = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('gatorwire:workspace:draft')).dataset);
 
-async function start(page, project = demoProject()) {
+async function openFile(page, project, name) {
+  await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
+  await expect(page.locator('.diagram-paper').getByText(name, { exact: true })).toBeVisible();
+}
+async function start(page, project = demoProject(), first = 'J-001') {
   const problems = await watch(page);
   page.on('dialog', (d) => d.accept());
   await open(page, '/gatorwire/', '.studio-shell');
   await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
-  await expect(shape(page, 'J-001')).toBeVisible();
+  await expect(shape(page, first)).toBeVisible();
   return problems;
 }
 async function download(page, name) {
+  await page.getByRole('button', { name: 'File' }).click();
   await page.getByRole('button', { name: 'Export' }).click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-popover button', { hasText: name }).click()]);
   return readFileSync(await file.path(), 'utf8');
@@ -32,6 +67,7 @@ async function download(page, name) {
 test('clicking a connector shows item, connector, item; each run can be picked; nothing errors', async ({ page }) => {
   const problems = await start(page);
   await click(page, 'J-001');
+  await pins(page);
   await expect(page.getByRole('dialog', { name: 'Connector: Battery plug' })).toBeVisible();
   expect(await board(page)).toEqual([['Battery'], ['Battery plug'], ['Bulkhead plug'], ['Motor controller', 'Dash']]);
   await page.getByRole('button', { name: /^Battery → Motor controller/ }).click();
@@ -39,13 +75,18 @@ test('clicking a connector shows item, connector, item; each run can be picked; 
   await close(page);
 
   await click(page, 'J-002'); // through two connectors
+  await pins(page);
   expect(await board(page)).toEqual([['Battery'], ['Battery plug'], ['Bulkhead plug'], ['Dash']]);
   await close(page);
   await click(page, 'JX-001'); // a splice: every end
+  await pins(page);
   expect(await board(page)).toEqual([['Dash'], ['Lights splice'], ['Left light', 'Right light']]);
+  await page.keyboard.press('Escape'); // back to the panel, then closed
+  await expect(page.locator('.gw-dock')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.gw-shell')).toHaveCount(0);
   await click(page, 'L-0002'); // a line on the drawing: the item at each end
+  await pins(page);
   expect(await board(page)).toEqual([['Battery'], ['Battery plug'], ['Motor controller']]);
   await close(page);
   expect(problems).toEqual([]);
@@ -54,12 +95,14 @@ test('clicking a connector shows item, connector, item; each run can be picked; 
 test('an end that is not connected is said plainly, and can be connected right there', async ({ page }) => {
   await start(page);
   await click(page, 'J-004');
+  await pins(page);
   expect(await board(page)).toEqual([['Horn'], ['Spare plug'], []]);
   await expect(page.locator('.gw-say')).toHaveText('Spare plug, pin 1: only one side is connected so far.');
   await expect(page.getByText('Not connected yet. Choose what this end goes to.')).toBeVisible();
   await close(page);
 
   await click(page, 'J-003');
+  await pins(page);
   await expect(page.locator('.gw-say')).toContainText('line to Fan, but no wire is recorded on it yet');
   await page.locator('[data-node="J-003"] [data-contact="1"]').click();
   await page.locator('[data-node="C-005"] [data-contact="+"]').click();
@@ -68,9 +111,130 @@ test('an end that is not connected is said plainly, and can be connected right t
   await expect(page.locator('.gw-facts-head')).toContainText('Fan plug: 1 → Fan: +');
 });
 
+test('the run lights up on the drawing, beside the panel; empty space closes it', async ({ page }) => {
+  const problems = await start(page);
+  await click(page, 'J-001');
+  const panel = page.getByRole('complementary', { name: 'Connector: Battery plug' });
+  await expect(panel).toBeVisible();
+  expect(await lit(page)).toEqual({ lines: ['L-0001', 'L-0002', 'L-0003', 'L-0004'], nodes: ['C-001', 'C-002', 'C-003', 'J-001', 'J-002'], picked: ['J-001'] });
+  const [beside, drawing] = [await panel.boundingBox(), await page.locator('.diagram-scroll').boundingBox()];
+  expect(drawing.x + drawing.width).toBeLessThanOrEqual(beside.x + 1);
+
+  await panel.getByRole('button', { name: /^Battery → Motor controller/ }).click();
+  expect((await lit(page)).lines).toEqual(['L-0001', 'L-0002']);
+  await panel.getByRole('button', { name: 'Everything' }).click();
+  await panel.locator('.gw-wire', { hasText: 'W-007' }).click(); // one wire: its own run, end to end
+  await expect.poll(async () => (await lit(page)).lines).toEqual(['L-0001', 'L-0003', 'L-0004']);
+  await expect(panel.locator('.gw-facts-head')).toContainText('W-007');
+
+  await click(page, 'JX-001'); // straight to another thing
+  await expect(page.getByRole('complementary', { name: 'Splice: Lights splice' })).toBeVisible();
+  await page.locator('.diagram-scroll').click({ position: { x: 5, y: 5 } });
+  await expect(page.locator('.gw-shell')).toHaveCount(0);
+  await expect(page.locator('.gw-off, .gw-line, .gw-picked')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('no wire crosses a box it is not connected to, also after a box is dragged; pointing at a wire brings its run forward', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const problems = await start(page);
+  await click(page, 'J-001');
+  await pins(page);
+  await expect(page.locator('.gw-number')).toHaveCount(10);
+  expect(await mess(page)).toEqual([]);
+  const heightOf = (id) => page.locator(`.ce-board [data-node="${id}"]`).evaluate((n) => n.getBoundingClientRect().top);
+  expect(await heightOf('J-002')).toBeGreaterThan(await heightOf('C-002') + 100); // Motor controller's wires have the way to themselves, above
+
+  await page.locator('.ce-line-hit').nth(4).dispatchEvent('pointerover'); // W-005
+  await expect(page.locator('.gw-front')).toHaveCount(3);
+  expect((await page.locator('.gw-number.on').allTextContents()).sort()).toEqual(['W-005', 'W-006', 'W-007']);
+
+  const grip = page.locator('[data-node="C-003"] .ce-grip').first(); // Dash, dragged above Motor controller
+  const [from, to] = [await grip.boundingBox(), await page.locator('.ce-board [data-node="C-002"]').boundingBox()];
+  await page.mouse.move(from.x + 4, from.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y + 60, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await board(page))[3]).toEqual(['Dash', 'Motor controller']);
+  await expect.poll(() => mess(page)).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('that also holds on busy drawings: 3 to 6 runs, splices, plugs passed by, pins mixed up', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  let problems = null;
+  for (const [runs, seed] of [[3, 1], [4, 2], [5, 7], [6, 9]]) {
+    if (!problems) problems = await start(page, busyProject(runs, seed), 'J-200');
+    else await openFile(page, busyProject(runs, seed), `Right ${runs - 1}`);
+    await click(page, 'J-200');
+    await pins(page);
+    await expect(page.locator('.gw-number').first()).toBeVisible();
+    await expect.poll(() => mess(page), `${runs} runs`).toEqual([]);
+    await close(page);
+  }
+  expect(problems).toEqual([]);
+});
+
+test('what was clicked stays in sight when the panel opens, also on a phone', async ({ page }) => {
+  await start(page);
+  const inSight = (id) => page.evaluate((cell) => {
+    const [r, v, panel] = [`.diagram-paper g[data-cell-id="${cell}"]`, '.diagram-scroll', '.gw-dock'].map((css) => document.querySelector(css).getBoundingClientRect());
+    const under = innerWidth <= 640 ? panel.top : innerHeight;
+    return r.left >= v.left && r.right <= v.right && r.top >= Math.max(0, v.top) && r.bottom <= Math.min(v.bottom, under);
+  }, `cell-${id}`);
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  await click(page, 'C-007'); // at the right edge, where the panel goes
+  await expect(page.locator('.gw-dock')).toBeVisible();
+  await expect.poll(() => inSight('C-007')).toBe(true);
+  await close(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click(page, 'J-004');
+  await expect.poll(() => inSight('J-004')).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('the search box goes to a part, a pin or a wire', async ({ page }) => {
+  await start(page);
+  const find = page.getByRole('combobox', { name: 'Find a part, pin or wire' });
+  await find.fill('right l');
+  await expect(page.getByRole('option').first()).toContainText('Right light');
+  await find.press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Item: Right light' })).toBeVisible();
+  await expect(page.locator('.zoom-controls span')).toHaveText('120%');
+
+  await find.fill('W-009'); // a wire on a line of the drawing
+  await page.getByRole('option').first().click();
+  await expect(page.locator('.gw-facts-head')).toContainText('Battery plug: 4 → Bulkhead plug: 2');
+  await expect.poll(async () => (await lit(page)).lines).toEqual(['L-0001', 'L-0003', 'L-0004']);
+
+  await find.fill('can h');
+  await expect(page.getByRole('option').first()).toContainText('on Battery');
+  await find.press('Enter');
+  await expect(page.locator('.gw-facts-head')).toContainText('Battery: CAN H → Battery plug: 3');
+  await find.fill('nothing like this');
+  await expect(page.getByText('Nothing by that name.')).toBeVisible();
+  await find.press('Escape'); // closes the list, not the panel
+  await expect(page.locator('.gw-dock')).toBeVisible();
+});
+
+test('files are under one button, and Clear all asks first', async ({ page }) => {
+  await start(page);
+  const asked = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => { asked.push(d.message()); d.dismiss(); });
+  await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'File' }).click();
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  expect(asked.length).toBe(1);
+  await expect(shape(page, 'J-001')).toBeVisible(); // said no: still there
+  await expect(page.locator('.gw-file .menu-popover')).toHaveCount(0);
+});
+
 test('clicking an item lists its connections', async ({ page }) => {
   await start(page);
   await click(page, 'C-001');
+  await page.getByRole('button', { name: 'Open the list' }).click();
   await expect(page.locator('.gw-list section')).toHaveCount(2);
   await expect(page.locator('.gw-list section').first()).toContainText('Motor controllerthrough Battery plug');
   await expect(page.locator('.gw-list tr').nth(2)).toContainText('CAN HDash: CAN H');
@@ -78,6 +242,7 @@ test('clicking an item lists its connections', async ({ page }) => {
   expect(await board(page)).toEqual([['Battery'], ['Battery plug'], ['Bulkhead plug'], ['Dash']]);
   await close(page);
   await click(page, 'C-005'); // Fan: only drawn
+  await page.getByRole('button', { name: 'Open the list' }).click();
   await expect(page.locator('.gw-list')).toContainText('Nothing on pins +, -.');
   await page.getByRole('button', { name: 'Join the pins' }).click();
   expect(await board(page)).toEqual([['Fan'], ['Fan plug']]);
@@ -94,6 +259,7 @@ test('facts are saved as you go, on one thing or several wires at once, and can 
   await side(page, 'Link').fill('example.com/dt06');
   await side(page, 'Link').press('Enter');
   await expect(page.getByRole('link', { name: 'Open ↗' })).toHaveAttribute('href', 'https://example.com/dt06');
+  await pins(page);
   await expect(page.locator('[data-node="J-001"] .gw-card-facts')).toHaveText('Deutsch DT · DT06-4S');
 
   await page.getByRole('button', { name: /^Battery → Motor controller/ }).click();
@@ -120,7 +286,7 @@ test('facts are saved as you go, on one thing or several wires at once, and can 
   await close(page);
   await click(page, 'C-001');
   await side(page, 'Part name').fill('Pack');
-  await page.locator('.ce-overlay').dispatchEvent('mousedown');
+  await page.locator('.diagram-scroll').click({ position: { x: 5, y: 5 } }); // empty space on the drawing
   await expect(page.locator('.gw-shell')).toHaveCount(0);
   await expect.poll(async () => (await draft(page)).components[0].part_name).toBe('Pack');
 });
@@ -130,11 +296,11 @@ test('"Parts & wires" lists what is missing and sets it on several at once, with
   await expect(page.locator('.gw-count')).toHaveText('27');
   await page.getByRole('button', { name: /Parts & wires/ }).click();
   await expect(page.locator('.gw-rows tbody tr')).toHaveCount(15);
-  await page.getByRole('searchbox').fill('splice');
+  await page.locator('.gw-table').getByRole('searchbox').fill('splice');
   await page.getByLabel('Choose all shown').check();
   await side(page, 'Gauge').selectOption({ label: '18 AWG' });
   await expect(page.locator('.gw-rows tbody tr', { hasText: '18 AWG' })).toHaveCount(3);
-  await page.getByRole('searchbox').fill('horn');
+  await page.locator('.gw-table').getByRole('searchbox').fill('horn');
   await page.getByRole('button', { name: 'W-015' }).click();
   await side(page, 'Colour blue').click();
   await side(page, 'Length').fill('2 m');
@@ -152,36 +318,13 @@ test('an older project file opens unchanged, and saving it gives back everything
   });
   await start(page, old);
   await click(page, 'J-001');
-  await page.locator('.gw-choices button, .ce-line-hit').first().dispatchEvent('click');
+  await page.locator('.gw-wire', { hasText: 'W-001' }).click();
   await expect(side(page, 'Gauge')).toHaveValue('=22');
   await expect(side(page, 'Notes')).toHaveValue('old note');
   await close(page);
+  await page.getByRole('button', { name: 'File' }).click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
   expect(JSON.parse(readFileSync(await file.path(), 'utf8')).dataset).toEqual(old.dataset);
-});
-
-test('you set a gauge while a teammate set the length: both are kept, with nothing to ask', async ({ page }) => {
-  await start(page);
-  const base = demoProject();
-  const mine = demoProject((ds) => { ds.segments[0].overrides = { gauge: value('22') }; });
-  const theirs = demoProject((ds) => { ds.segments[0].length_mm = value(500); });
-  let saved = null;
-  await page.route('https://api.github.com/**', (route) => {
-    const request = route.request();
-    if (request.url().endsWith('/user')) return route.fulfill({ json: { login: 'me' } });
-    if (request.method() === 'PUT') { saved = JSON.parse(Buffer.from(request.postDataJSON().content, 'base64').toString()).dataset; return route.fulfill({ json: { content: { sha: 'three' } } }); }
-    return route.fulfill({ json: { sha: 'two', encoding: 'base64', content: Buffer.from(JSON.stringify(theirs)).toString('base64') } });
-  });
-  await page.evaluate(([b, m]) => {
-    localStorage.setItem('gatorwire:shared', JSON.stringify({ owner: 'made', repo: 'up', path: 'demo.json' }));
-    localStorage.setItem('gatorwire:shared:token', 'not-a-real-token');
-    localStorage.setItem('gatorwire:shared:base', JSON.stringify({ sha: 'one', etag: null, text: b }));
-    localStorage.setItem('gatorwire:workspace:draft', m);
-  }, [JSON.stringify(base), JSON.stringify(mine)]);
-  await page.reload();
-  await expect(page.getByText('Brought in 1 change from a teammate.')).toBeVisible();
-  await expect(page.getByText('Changes that clash')).toHaveCount(0);
-  await expect.poll(() => saved?.segments[0], { timeout: 20000 }).toMatchObject({ overrides: { gauge: value('22') }, length_mm: value(500) });
 });
 
 test('the exports carry the facts, and the read-only page shows the same runs', async ({ page, context }) => {
@@ -197,6 +340,7 @@ test('the exports carry the facts, and the read-only page shows the same runs', 
   await viewer.locator('g[data-cell-id="cell-J-001"]').click();
   const columns = () => viewer.locator('#board .col').evaluateAll((all) => all.map((c) => [...c.querySelectorAll('.title strong')].map((n) => n.textContent)));
   expect(await columns()).toEqual([['Battery'], ['Battery plug'], ['Bulkhead plug'], ['Motor controller', 'Dash']]);
+  await expect.poll(() => mess(viewer)).toEqual([]);
   await expect(viewer.locator('.card[data-node="J-001"] .facts')).toContainText('Connector type: Deutsch DT');
   await expect(viewer.locator('.facts a')).toHaveAttribute('href', 'https://example.com/x');
   expect(await viewer.evaluate(() => window.__ran)).toBeUndefined();

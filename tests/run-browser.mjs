@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const SECONDS = {
   projects: 420, inventory: 130, layouts: 120, events: 95, sgaa: 90, bugFixes: 75, smoke: 75, workflows: 75, scheduling: 65, finances: 65,
   lists: 50, evalOrgPreview: 40, commandPalette: 40, inviteLinks: 30, help: 25, onboarding: 25, evalSummary: 20, evalGuardrails: 20,
-  phone: 15, signupConfirm: 5, gatorwire: 5, gatorwireRuns: 40, gatorwireTeam: 120, inbox: 5,
+  phone: 15, signupConfirm: 5, gatorwire: 5, gatorwireRuns: 60, gatorwireTeam: 330, inbox: 5,
 };
 const secondsOf = (file) => SECONDS[file.replace('.spec.mjs', '')] ?? 60;
 
