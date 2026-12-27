@@ -10,7 +10,7 @@ import { setInboxCount } from '../../../../shared/frame.js';
 import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
 import { connectSteps, bindGuides } from './guides.js';
-import { ai, appSignIn, framed, mayUseAi, ADMINS_ONLY_TEXT, AI_ADDRESS, LEVELS, level, within, aiName } from './core.js';
+import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, levelsUpTo, level, within, aiName } from './core.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Roles and settings reach other people, so approving one is asked twice. */
@@ -52,7 +52,7 @@ export async function renderYourAi(el) {
     el.innerHTML = `${head}<div class="account-page"><section class="card"><p>For your safety, this page doesn't work inside another page. Open one.solar in its own tab.</p></section></div>`;
     return;
   }
-  const closed = () => { el.innerHTML = `${head}<div class="account-page"><section class="card"><p>${ADMINS_ONLY_TEXT}</p></section></div>`; };
+  const closed = () => { el.innerHTML = `${head}<div class="account-page"><section class="card"><p>${TEAM_ONLY_TEXT}</p></section></div>`; };
   if (!mayUseAi()) return closed();
   let home;
   let log;   // null: it didn't load, which doesn't stop the rest
@@ -97,7 +97,7 @@ export async function renderYourAi(el) {
         <div class="muted small">Connected ${esc(fmtDateTime(c.connected_at))} · ${c.last_used ? `Last used ${esc(fmtDateTime(c.last_used))}` : 'Not used yet'}${today ? ` · Used ${today} time${today === 1 ? '' : 's'} today` : ''}</div>
         ${over ? `<div class="hint hint-warn">Works as "${esc(level(home.ceiling).label)}" for now, because of the team's limit.</div>` : ''}</div>
       <div class="ai-row-do"><label class="sr-only" for="ai-l-${i}">What ${esc(aiName(c.name))} may do</label>
-        <select id="ai-l-${i}" data-level>${LEVELS.map((l) => `<option value="${l.key}" ${l.key === c.level ? 'selected' : ''} ${within(l.key, home.ceiling) || l.key === c.level ? '' : 'disabled'}>${esc(l.label)}</option>`).join('')}</select>
+        <select id="ai-l-${i}" data-level>${levelsUpTo(home.highest).map((l) => `<option value="${l.key}" ${l.key === c.level ? 'selected' : ''} ${within(l.key, home.ceiling) || l.key === c.level ? '' : 'disabled'}>${esc(l.label)}</option>`).join('')}</select>
         <button type="button" class="btn" data-disconnect aria-label="Disconnect ${esc(aiName(c.name))}">Disconnect</button></div></div>`;
   }
 
@@ -117,7 +117,7 @@ export async function renderYourAi(el) {
         ${on ? `<section class="card"><h2>Connect an AI</h2>
           ${connectSteps(`<div class="ai-address"><input id="ai-address" type="text" readonly value="${esc(AI_ADDRESS)}" aria-label="one.solar's address for an AI">
             <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`)}
-          ${within('admin', ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
+          ${within(home.highest, ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
           ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
             <p>Changes it makes show your name. one.solar counts how often it's used but doesn't keep what you asked, except the requests that need your OK.</p>
             <p>Disconnect it here at any time and it's cut off at once.</p>`)}</section>`

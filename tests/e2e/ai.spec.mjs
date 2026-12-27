@@ -72,24 +72,36 @@ async function aiCalls(page, who, tool, args) {
 }
 const first = async (page, query, params) => { const r = await sql(page, query, params); return (r.rows || r)[0]; };
 
-test('a member gets one plain sentence, on every page, also while it is on for Admins', async ({ page }) => {
+test('133: a member connects their own, with two levels to choose from; a guest can not', async ({ page }) => {
   const problems = await watch(page);
   await page.setViewportSize(LAPTOP);
   await signUp(page, MEM, ['member']);
-
-  await open(page, '/account/#/account', '#profile-form');
-  await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open Your AI' })).toHaveCount(0);
   await turnOn(page);
-  await go(page, '#/account/ai', '.account-page .card');
-  await expect(page.locator('.account-page')).toHaveText(/^Connecting an AI is only open to Admins for now, while it's being tried out\.$/);
+  await open(page, '/account/#/account', '#profile-form');
+  await page.getByRole('link', { name: 'Open Your AI' }).click();
+  await expect(page.locator('#ai-address')).toBeVisible();
+  await expect(page.locator('.ai-page')).not.toContainText(/Vault|team's limit/);
   await shot(page, '01-member');
-  await open(page, await asks(page), '.ai-consent');
-  await expect(page.locator('.ai-consent')).toContainText('only open to Admins for now');
-  await expect(page.locator(FORM)).toHaveCount(0);
+  await appPage(page);
+  await open(page, await asks(page), FORM);
+  await expect(page.locator(FORM).getByRole('radio')).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
+  await expect(page.locator('.ai-consent')).not.toContainText(/admin requests|Vault/);
+  await page.getByRole('radio', { name: 'Everyday changes', exact: true }).check();
   await shot(page, '02-connect-member');
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await page.waitForURL(/ai-app\.example\/callback\?code=fake-/);
+  await open(page, '/account/#/account/ai', '[data-client]');
+  expect(await connections(page)).toBe(`${CLIENT}:act`);
+  await expect(page.getByLabel('What Practice Claude may do').locator('option')).toHaveText(['Read only', 'Everyday changes']);
+  expect((await aiCalls(page, MEM, 'whoami', {})).error).toBeUndefined();
+  expect((await aiCalls(page, MEM, 'request_role_change', { person: MEM.email, roles: ['admin'] })).code).toBe('level');
   await open(page, '/admin/#/admin/ai', '.no-access');
   await expect(page.locator('#ai-on')).toHaveCount(0);
+  await sql(page, `update profile_roles set role = 'guest' where user_id = (select id from profiles where email = $1)`, [MEM.email]);
+  await open(page, await asks(page), '.ai-consent');
+  await expect(page.locator(FORM)).toHaveCount(0);
+  await expect(page.locator('.ai-consent')).toContainText('only for people on the team');
   expect(problems).toEqual([]);
 });
 
@@ -112,7 +124,7 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
   await expect(page.locator('.ask-dialog')).toBeVisible();
   await shot(page, '04-admin-turn-on');
   await answer(page);
-  await expect(page.locator('.os-toast')).toContainText('Admins can connect an AI now');
+  await expect(page.locator('.os-toast')).toContainText('People can connect an AI now');
 
   // The limit is Read only: the other levels can't be picked, and Read only is chosen.
   await open(page, await asks(page), FORM);
@@ -121,12 +133,13 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
   await shot(page, '05-connect-limited');
 
   await open(page, '/admin/#/admin/ai', '#ai-on');
-  await page.getByRole('radio', { name: /admin requests/ }).check();
-  await expect(page.locator('.os-toast')).toContainText('admin requests');
+  await page.getByRole('radio', { name: 'Everyday changes', exact: true }).check();
+  await expect(page.locator('.os-toast')).toContainText('everyday changes');
   await page.getByRole('checkbox', { name: 'Solar Evals' }).uncheck();
   await expect(page.locator('.os-toast')).toContainText('Solar Evals is left out');
   await page.reload();
-  await expect(page.getByRole('radio', { name: /admin requests/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Everyday changes', exact: true })).toBeChecked();
+  await expect(page.locator('[name="ceiling"]')).toHaveCount(2);   // the third is put away (133)
   await expect(page.getByRole('checkbox', { name: 'Solar Evals' })).not.toBeChecked();
   await shot(page, '05b-admin-on');
   await page.getByRole('link', { name: 'Connect yours on Your AI' }).click();
@@ -140,6 +153,8 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await member(page);
+  // the third level is put away (133): here it's back, so approving and refusing stay tried
+  await sql(page, `create or replace function public.ai_highest() returns text language sql immutable set search_path = public, pg_temp as $$ select 'admin' $$`);
   await turnOn(page);
   await open(page, '/account/#/account/ai', '#ai-address');
   await expect(page.locator('#ai-address')).toHaveValue(/\/functions\/v1\/ai$/);

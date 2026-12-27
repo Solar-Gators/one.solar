@@ -7,13 +7,9 @@ import { auth } from '../../auth.js';
 import { SUPABASE_URL } from '../../../../shared/config.js';
 import { esc } from '../../ui.js';
 
-/**
- * For now only Admins may use this. The database decides (ai_who_may in migration 130); this line hides the pages from
- * everyone else. To open it to the whole team, change both: docs/ai-access.md → "Opening it to everyone".
- */
-export const ADMINS_ONLY = true;
-export const mayUseAi = () => !ADMINS_ONLY || auth.can('site.admin');
-export const ADMINS_ONLY_TEXT = 'Connecting an AI is only open to Admins for now, while it\'s being tried out.';
+/** Everyone on the team may (ai_who_may in the database decides); guests and former members may not. */
+export const mayUseAi = () => auth.signedIn && !auth.isGuest;
+export const TEAM_ONLY_TEXT = 'Connecting an AI is only for people on the team.';
 
 /** Inside another site's page, someone could be tricked into pressing Allow or Approve: these pages don't open there. */
 export const framed = () => window.top !== window.self;
@@ -21,18 +17,20 @@ export const framed = () => window.top !== window.self;
 /** What people paste into their AI app (guides.js says where). */
 export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
 
+/** The third is put away for now: the pages offer what the database says is the highest there is (home.highest, 133). */
 export const LEVELS = [
   { key: 'read', label: 'Read only', short: 'Looks things up. Changes nothing.',
     can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, and which evals there are'],
     cannot: ['Change or add anything', "See anything you can't"] },
   { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work.',
-    can: ['Everything in Read only', 'Comment, and add or update Workbench items', 'Add files and folders to the Vault'],
+    can: ['Everything in Read only', 'Comment, and add or update Workbench items'],
     cannot: ["Change anything you couldn't change yourself", 'Touch roles, settings or approvals'] },
   { key: 'admin', label: 'Changes and admin requests', short: 'Also asks for changes to roles, settings and orders. Each one waits until its person approves it on one.solar.',
     can: ['Everything in Everyday changes', 'Ask to change roles or settings, or to approve an order'],
     cannot: ['Do any of those by itself: each one waits until you approve it on this site', "Ask for anything you couldn't do yourself"] },
 ];
 export const level = (key) => LEVELS.find((l) => l.key === key) || LEVELS[0];
+export const levelsUpTo = (highest = 'act') => LEVELS.filter((l) => within(l.key, highest));
 const rank = (key) => LEVELS.findIndex((l) => l.key === key);
 export const within = (key, ceiling) => rank(key) <= rank(ceiling);
 
@@ -44,7 +42,7 @@ export function aiName(name) {
 }
 
 /** One choice per level, as a list to pick from. Levels over `ceiling` can't be picked, and say why. */
-export const levelChoices = (name, picked, { ceiling = 'admin', lists = false } = {}) => LEVELS.map((l) => {
+export const levelChoices = (name, picked, { highest, ceiling = highest, lists = false } = {}) => levelsUpTo(highest).map((l) => {
   const ok = within(l.key, ceiling);
   const list = (title, items, cls) => `<div class="${cls}"><span>${title}</span><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   return `<div class="ai-choice${ok ? '' : ' is-off'}">
