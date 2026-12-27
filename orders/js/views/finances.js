@@ -8,7 +8,7 @@
  *                Sponsors board's income (financeFunding.js).
  *   Overview   — how is the season going? For a meeting: at a glance with what needs doing and the season's notes
  *                (financeOverview.js), or month by month: money in and out, spent vs budget (financeCashFlow.js).
- * Under ⋯: the free-form spreadsheets from before the tabs above existed (financeSheets.js), and what's used once a season.
+ * Under ⋯: what's used once a season, and the download of the old custom sheets, if there are any (financeOldSheets.js).
  * Someone who edits Finances starts on Purchases, someone who only looks starts on Budget.
  * The math is in js/ledger.js. Viewing needs finances.view; changing, finances.edit.
  */
@@ -20,10 +20,9 @@ import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { requestFields, fieldOptions } from '../formFields.js';
-import { workflowSettings, hasBudgets, NEAR } from '../workflow.js';
+import { workflowSettings, NEAR } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
-import { cellText } from '../sheetImport.js';
-import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, readFinancialsSheet, moveBudgetRow, budgetSibling, parseBudgetLines, isInKind, SPENT } from '../ledger.js';
+import { STEPS, STANDARD_STEPS, STEP_TONES, COMMITTED, CATEGORY_NOTES, stepOf, stepChoices, isStandardStep, DEPTS, ledgerLines, budgetTable, fundingTotals, moveBudgetRow, budgetSibling, parseBudgetLines, isInKind, SPENT } from '../ledger.js';
 import { seasonYears, seasonGone, moneyDue, monthsOf, monthIn } from '../financeMath.js';
 import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
@@ -31,11 +30,10 @@ import { drawOverview, useBar, whole, monthName } from './financeOverview.js';
 import { drawPie } from './financePie.js';
 import { drawCashFlow } from './financeCashFlow.js';
 import { drawFunding } from './financeFunding.js';
-import { renderSheets } from './financeSheets.js';
+import { downloadOldSheets } from './financeOldSheets.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
 
 const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding'], ['overview', 'Overview']];
-const SHEETS = 'sheets';   // not a tab: opened from ⋯
 const VIEWS = [['glance', 'At a glance'], ['flow', 'Money in and out'], ['budget', 'Spent vs budget']];   // the Overview's
 /** Tabs there used to be, for old links and what this browser remembers: where each one's content is now. */
 const MOVED = { cash: ['overview', 'flow'], notes: ['overview', 'glance'] };
@@ -55,7 +53,7 @@ const store = (key, value) => {
 const toTab = (name) => {
   if (MOVED[name]) showAs(MOVED[name][1]);
   const tab = MOVED[name]?.[0] || name;
-  return tab === SHEETS || TABS.some(([k]) => k === tab) ? tab : '';
+  return TABS.some(([k]) => k === tab) ? tab : '';
 };
 const showAs = (as) => {
   view.as = as;
@@ -152,12 +150,10 @@ export async function renderFinances(el, ctx) {
   if (!view.season) view.season = config.season;
   const season = view.season;
 
-  // Before migration 018 only the custom sheets exist.
   if (purchases === null) {
     el.innerHTML = `${takeFlash()}<div class="page-header"><div><h1>Finances</h1></div></div>
-      <div class="alert alert-info">The ledger, budget and funding tabs need database update <code>018_treasurer_ledger.sql</code>.</div>
-      <div id="fin-tab"></div>`;
-    return renderSheets(el.querySelector('#fin-tab'), ctx);
+      <div class="alert alert-info">Finances needs database update <code>018_treasurer_ledger.sql</code>.</div>`;
+    return;
   }
 
   // 097: the budgets in use are this season's; an earlier season shows the ones it ended with (or none, if none were kept)
@@ -167,7 +163,7 @@ export async function renderFinances(el, ctx) {
   const schema = Number(config.schemaVersion);
   const years = seasonYears(season);
   const lastSeason = years ? `${years[0] - 1}-${years[0]}` : '';
-  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors, filed, last, payments, lastRequests, org] = await Promise.all([
+  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors, filed, last, payments, lastRequests, org, oldSheets] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -180,6 +176,7 @@ export async function renderFinances(el, ctx) {
     schema >= 104 ? api.listFundPayments() : [],
     lastSeason ? load(api.listRequests(['Approved', 'Ordered', 'Received'], { season: lastSeason }), [], "last season's purchases") : [],
     schema >= 133 ? load(api.orgTree(), null, 'the list of subsystems') : null,
+    canEdit ? load(api.hasOldSheets(), false, 'whether there are old custom sheets to download') : false,
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -244,10 +241,10 @@ export async function renderFinances(el, ctx) {
           : esc(season)} season${canEdit ? '' : ' · view only'}${introText('finances', '') ? ` · ${introText('finances', '')}` : ''}</p>
       </div>
       <div class="card-actions">
-        ${canEdit ? '<button type="button" class="btn btn-primary" id="ledger-add" data-shortcut="create">+ Add a purchase</button><input type="file" id="fin-import" accept=".xlsx" hidden>' : ''}
-        ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>', `<a href="#/finances/${SHEETS}" data-tab="${SHEETS}">Custom sheets</a>`,
+        ${canEdit ? '<button type="button" class="btn btn-primary" id="ledger-add" data-shortcut="create">+ Add a purchase</button>' : ''}
+        ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>',
           canEdit && Number(config.schemaVersion) >= 25 ? '<button type="button" id="edit-steps" title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
-          canEdit ? '<button type="button" id="fin-import-pick">Import from spreadsheet…</button>' : ''])}
+          oldSheets ? '<button type="button" id="fin-old-sheets">Download old custom sheets (.xlsx)</button>' : ''])}
       </div>
     </div>
 
@@ -297,7 +294,7 @@ export async function renderFinances(el, ctx) {
     rerender();
   });
   el.querySelector('#fin-download').addEventListener('click', () => download({ season, lines, table, funds, funding, sponsors, seasonInfo, payments }).catch(showError));
-  el.querySelector('#fin-import-pick')?.addEventListener('click', () => el.querySelector('#fin-import').click());
+  el.querySelector('#fin-old-sheets')?.addEventListener('click', () => downloadOldSheets(config).catch(showError));
   el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
   el.querySelector('#ledger-add')?.addEventListener('click', async () => {
     if (adding) return;
@@ -316,11 +313,6 @@ export async function renderFinances(el, ctx) {
       adding = false;
     }
   });
-  el.querySelector('#fin-import')?.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (file) importSpreadsheet(file, { config, season, requests, purchases, budgets: inUse, canBudget: canBudget && thisSeason, reloadConfig, rerender }).catch(showError);
-  });
 
   // 133: names for a purchase's subsystem; if they don't load, that box is left out
   const orgName = (id) => org?.subsystems.find((x) => x.id === id)?.name || org?.divisions.find((x) => x.id === id)?.name || '';
@@ -330,11 +322,7 @@ export async function renderFinances(el, ctx) {
   if (view.tab === 'overview') drawSeason(box, shared);
   else if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.tab === 'budget') drawBudget(box, shared);
-  else if (view.tab === 'funding') drawFunding(box, shared);
-  else {
-    box.innerHTML = '<p class="fin-back"><a href="#/finances/purchases" data-tab="purchases">← Back to Purchases</a></p><h2 class="fin-sheets-title">Custom sheets</h2><div></div>';
-    await renderSheets(box.lastElementChild, ctx);
-  }
+  else drawFunding(box, shared);
 }
 
 /** The Overview: at a glance (with the season's notes), or month by month one of two ways. */
@@ -1659,92 +1647,3 @@ async function moveCategory(name, mode, { lines, categories, budgets, season, co
   box.select();
 }
 
-// ---- Import: the Treasurer's old Financials spreadsheet --------------------------------------
-
-async function importSpreadsheet(file, { config, season, requests, purchases, budgets, canBudget, reloadConfig, rerender }) {
-  const ExcelJS = await loadExcelJS();
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await file.arrayBuffer());
-  const ws = wb.worksheets.find((w) => w.state !== 'hidden') || wb.worksheets[0];
-  const data = readFinancialsSheet({
-    rows: ws.rowCount,
-    cols: ws.columnCount,
-    value: (r, c) => cellText(ws.getRow(r).getCell(c).value),
-    fill: (r, c) => ws.getRow(r).getCell(c).fill?.fgColor?.argb || '',
-  });
-
-  // Lines already here: requests with the same order #, or a purchase with the same description, cost and order #.
-  const byTicket = new Map(requests.filter((r) => r.order?.department_order_number).map((r) => [String(r.order.department_order_number).trim(), r]));
-  const own = purchases.filter((p) => !p.request_id && p.season === season);
-  const key = (p) => `${String(p.description).trim().toLowerCase()}|${Number(p.amount || 0).toFixed(2)}|${String(p.order_number || '').trim()}`;
-  const have = new Set(own.map(key));
-  const toLink = [];
-  const toAdd = [];
-  let skipped = 0;
-  for (const p of data.purchases) {
-    const match = p.order_number && byTicket.get(p.order_number);
-    if (match) toLink.push({ p, r: match });
-    else if (have.has(key(p))) skipped++;
-    else toAdd.push(p);
-  }
-  const total = toAdd.reduce((s, p) => s + (p.dept_status === 'cancelled' ? 0 : Number(p.amount) || 0), 0);
-  const budgetNames = Object.keys(data.budgets);
-  const current = await api.getFinanceSeason(season);
-  const notesThere = !!data.notes && String(current.notes || '').includes(data.notes);
-
-  const dialog = document.createElement('dialog');
-  dialog.className = 'card sheet-dialog';
-  dialog.innerHTML = `<form method="dialog" novalidate>
-    <h2>Import ${esc(file.name)}</h2>
-    <p class="muted small">Into the ${esc(season)} season. Nothing is saved until you click Import.</p>
-    <label class="rule-toggle"><input type="checkbox" name="purchases" ${toAdd.length ? 'checked' : 'disabled'}>
-      <span><strong>${toAdd.length ? `${toAdd.length} new purchase${toAdd.length === 1 ? '' : 's'}` : 'No new purchases'}</strong>${toAdd.length ? ` (${fmtMoney(total)}, not counting cancelled)` : ''}
-        <span class="hint">${toAdd.length ? `${STEPS.map((x) => [x.label, toAdd.filter((p) => p.dept_status === x.key).length]).filter(([, n]) => n).map(([l, n]) => `${n} ${l.toLowerCase()}`).join(', ')}. Status comes from each row's color.` : ''}${toLink.length ? ` ${toLink.length} match a request already on the site by order # and add their M/E and notes to it instead.` : ''}${skipped ? ` ${skipped} were imported before and are skipped.` : ''}</span></span></label>
-    ${budgetNames.length ? `<label class="rule-toggle"><input type="checkbox" name="budgets" ${canBudget ? 'checked' : 'disabled'}>
-      <span><strong>Budgets for ${budgetNames.length} categories</strong> (${fmtMoney(Object.values(data.budgets).reduce((s, v) => s + Number(v), 0))})
-        <span class="hint">${esc(budgetNames.join(', '))}. Replaces these categories' budgets.${canBudget ? '' : ' Only the Treasurer can set budgets.'}</span></span></label>` : ''}
-    ${data.notes ? `<label class="rule-toggle"><input type="checkbox" name="notes" ${notesThere ? '' : 'checked'}><span><strong>Notes</strong> (${data.notes.split('\n').length} lines), ${notesThere ? 'already in the season\'s notes' : 'added to the season\'s notes'}</span></label>` : ''}
-    <div id="import-errors"></div>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" id="import-cancel">Cancel</button><button type="submit" class="btn btn-primary">Import</button></div>
-  </form>`;
-  document.body.appendChild(dialog);
-  const close = () => (dialog.close(), dialog.remove());
-  dialog.querySelector('#import-cancel').addEventListener('click', close);
-  dialog.addEventListener('cancel', close);
-  dialog.querySelector('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const pick = (n) => dialog.querySelector(`[name="${n}"]`)?.checked;
-    const btn = dialog.querySelector('[type="submit"]');
-    btn.disabled = true;
-    try {
-      if (pick('purchases')) {
-        for (const [i, p] of toAdd.entries()) {
-          btn.textContent = `Importing ${i + 1} of ${toAdd.length}…`;
-          await api.savePurchase(null, { ...p, season });
-        }
-        for (const { p, r } of toLink) {
-          await api.savePurchase(null, { request_id: r.id, dept: p.dept, notes: p.notes, ...(['sent', 'dept_approved', 'cancelled'].includes(p.dept_status) && r.status === 'Approved' ? { dept_status: p.dept_status } : {}) });
-        }
-      }
-      if (pick('budgets')) {
-        // No budgets yet: follow the sheet's likely column (Cost center, Subteam…), else Subsystem.
-        const field = hasBudgets(config) ? budgets.field
-          : budgetFields(config).find((f) => /cost\s*cent|subteam|subsystem/i.test(f.label))?.key || budgets.field;
-        await reloadConfig();   // onto the budgets as they are now: the preview may have been open a while (095)
-        const now = workflowSettings(config).budgets;
-        await api.setBudgets({ ...now, field, amounts: { ...(now.amounts || {}), ...data.budgets } });
-        await reloadConfig();
-      }
-      if (pick('notes')) await api.saveFinanceSeason(season, { notes: [current.notes, data.notes].filter(Boolean).join('\n\n') });
-      close();
-      setFlash(`Imported ${file.name}.`);
-      view.tab = 'purchases';
-      rerender();
-    } catch (err) {
-      dialog.querySelector('#import-errors').innerHTML = errorBox(err);
-      btn.disabled = false;
-      btn.textContent = 'Import';
-    }
-  });
-  dialog.showModal();
-}

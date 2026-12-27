@@ -628,8 +628,6 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 }
 .steps li span { color: var(--muted); font-size: 13px; }
 @media (max-width: 860px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) {
-}
 
 .account-page { max-width: 820px; }
 
@@ -737,93 +735,17 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 @media (min-width: 641px) { .table-wrap:has(> .roles-table) { width: fit-content; max-width: 100%; } }
 @media (max-width: 640px) { .export-summary th, .export-summary td { padding: 8px 6px; } .export-summary th { letter-spacing: 0; } }
 
-/* ---- Finances: spreadsheet-like sheets ---------------------------------------------- */
-.sheet-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
-.sheet-tabs [role="tab"], .sheet-add {
-  padding: 8px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; margin-bottom: -1px;
-  background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
-}
-.sheet-tabs [role="tab"][aria-selected="true"] { background: #fff; color: var(--navy); border-color: var(--border); }
-.sheet-tabs [role="tab"]:hover, .sheet-add:hover { color: var(--navy); }
-.sheet-add { color: var(--blue); }
-.sheet-import { margin-left: auto; cursor: pointer; }
-.sheet-toolbar .toolbar-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.sheet-wrap { max-height: 70vh; overflow: auto; }
-.sheet-table { border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
-.sheet-table thead th { position: sticky; top: 0; z-index: 2; padding: 0; }
-.sheet-table th .sort-btn { padding: 8px 10px; }
-.sheet-table td { padding: 0; border-bottom: 1px solid var(--border-soft); border-right: 1px solid var(--border-soft); }
-.sheet-table td.sheet-idx, .sheet-table th.sheet-idx {
-  position: sticky; left: 0; z-index: 1; width: 40px; min-width: 40px; text-align: center; background: var(--surface-2); padding: 6px 4px; font-size: 12px;
-}
-.sheet-table thead th.sheet-idx { z-index: 3; }
-.sheet-table td > input, .sheet-table td > select, .sheet-table .cell-with-link input {
-  border: 0; border-radius: 0; background: transparent; padding: 7px 9px; min-width: 120px; font-size: 13.5px;
-}
-.sheet-table td > input:focus, .sheet-table td > select:focus, .sheet-table .cell-with-link input:focus { box-shadow: inset 0 0 0 2px var(--orange); background: #fff; }
-.sheet-table td.t-text > input { min-width: 180px; }
-.sheet-table td.t-money > input, .sheet-table td.t-number > input { min-width: 100px; text-align: right; font-variant-numeric: tabular-nums; }
-.sheet-table td.t-date > input { min-width: 140px; }
-.sheet-table td.t-checkbox { text-align: center; }
-.sheet-table td.t-checkbox > input { width: 18px; height: 18px; min-width: 0; margin: 8px; }
-.sheet-table td.num:not(:has(input)) { padding: 7px 9px; white-space: nowrap; }
-.sheet-table td:not(:has(input, select)):not(.sheet-idx):not(.sheet-del) { padding: 7px 9px; }
-.sheet-table td.sheet-del { border-right: 0; width: 36px; text-align: center; }
-.sheet-table tfoot td { position: sticky; bottom: 0; background: var(--surface-2); padding: 8px 9px; border-top: 2px solid var(--border); }
-.sheet-table tbody tr:hover td { background: #fbfcfe; }
-.sheet-table tbody tr:hover td.sheet-idx { background: #eef2f7; }
-.sheet-table .sheet-empty { padding: 24px; text-align: center; }
-.cell-with-link { display: flex; align-items: center; }
-.cell-with-link a { padding: 0 8px; text-decoration: none; }
 .inline-check { display: flex; gap: 6px; align-items: center; font-weight: 500; white-space: nowrap; }
 .inline-check input { width: auto; }
-@media (max-width: 640px) {
-  .sheet-import { margin-left: 0; }
-  .sheet-toolbar .toolbar-right { margin-left: 0; width: 100%; justify-content: flex-end; }
-  .sheet-wrap { max-height: none; }
-}
 
-/* ---- Finances: calculated cells, "click to see why", column editor, new-sheet dialog ---- */
-.sheet-table td.is-calc { background: #f3f6fb; color: var(--navy); cursor: pointer; padding: 7px 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sheet-table td.is-calc:hover, .sheet-table td.is-calc:focus-visible { background: #e8eef8; outline: none; box-shadow: inset 0 0 0 2px #b9c9e4; }
-.sheet-table th.is-calc-head .sort-btn::after { content: "ƒ"; margin-left: 4px; font-style: italic; text-transform: none; color: var(--blue); opacity: .7; }
-.sheet-table td.is-budget { background: #fff8f1; }
-.sheet-table .is-negative, .sheet-table .is-negative input { color: var(--red); }
+/* ---- Dialogs ---- */
 .calc-dialog, .sheet-dialog { width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; border: 1px solid var(--border); padding: 20px; margin: auto; /* not .card's bottom margin: that pushes it off center */ }
 .calc-dialog::backdrop, .sheet-dialog::backdrop { background: rgba(11, 37, 69, .35); }
 /* Inventory's stock dialogs, here because a Workbench item opens "Use" too */
 .inv-dialog [hidden] { display: none !important; }
 .inv-amount-row { display: flex; gap: 8px; align-items: center; }
 .inv-amount-row input { flex: 1; min-width: 0; font-size: 18px; }
-.calc-items { list-style: none; margin: 8px 0; padding: 0; border: 1px solid var(--border-soft); border-radius: 8px; max-height: 50vh; overflow: auto; }
-.calc-items li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border-bottom: 1px solid var(--border-soft); font-size: 13.5px; }
-.calc-items li:last-child { border-bottom: 0; }
-.calc-total { display: flex; justify-content: space-between; font-size: 15px; border-top: 2px solid var(--border); padding-top: 8px; }
-.template-list { display: grid; gap: 8px; margin-bottom: 14px; }
-.template-choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: 500; }
-.template-choice:has(input:checked) { border-color: var(--orange); background: #fff7f1; }
-.template-choice input { width: auto; margin-top: 3px; }
-.template-choice > span { display: grid; gap: 2px; }
-.col-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.col-list > li { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: #fff; }
-.col-list > li.is-calc-col { background: #f7f9fd; border-color: #c8d3e3; }
-.col-main { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.col-main > input[type="text"] { flex: 1 1 180px; min-width: 0; font-weight: 600; }
-.col-main > select { width: auto; flex: 0 1 220px; }
 .col-move { display: inline-flex; }
-.col-fill { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
-.col-fill select { width: auto; max-width: 180px; }
-.col-del { margin-left: auto; }
-.col-settings { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 13.5px; }
-.col-settings select, .col-settings input[type="text"] { width: auto; max-width: 240px; padding: 5px 8px; }
-.col-settings textarea { flex: 1 1 260px; }
-.col-settings .hint { flex-basis: 100%; margin: 0; }
-.math-term { display: inline-flex; gap: 4px; align-items: center; }
-.sheet-name-field input { max-width: 360px; }
-@media (max-width: 640px) {
-  .col-main > select, .col-fill, .col-fill select { flex: 1 1 100%; max-width: none; }
-  .col-settings select, .col-settings input[type="text"] { max-width: 100%; }
-}
 
 /* ---- Sponsors board ------------------------------------------------------------------- */
 .kanban { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; align-items: flex-start; }
@@ -930,12 +852,6 @@ nav.segmented a[aria-current="page"] { background: none; color: var(--text); bor
 .attach-link-row input { flex: 1; min-width: 0; }
 .attach-close { justify-self: start; font-size: 13px; }
 .is-dropping .attachments { outline: 2px dashed var(--orange); outline-offset: 2px; }
-.sheet-table td.sheet-idx { white-space: nowrap; }
-.row-files { border: 0; background: none; padding: 0 0 0 4px; cursor: pointer; font-size: 12px; opacity: 0; color: var(--muted); }
-.row-files span { margin-left: 1px; font-weight: 700; }
-.row-files.has-files { opacity: 1; color: var(--navy); }
-.sheet-table tr:hover .row-files, .row-files:focus-visible { opacity: 1; }
-@media (hover: none) { .row-files { opacity: .7; } }
 
 /* ---- Finances: the Treasurer's ledger, budget and funding (migration 018) ------------- */
 .inline-select { width: auto; display: inline-block; padding: 2px 6px; font-weight: 600; }
@@ -949,8 +865,6 @@ nav.segmented a[aria-current="page"] { background: none; color: var(--text); bor
 .fin-tile.is-bad strong { color: var(--red); }
 .fin-tabs { margin-bottom: 14px; }
 .toolbar-end { margin-left: auto; }
-.sheets-intro { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.sheets-intro p { margin: 0; }
 
 /* Steps, in the old spreadsheet's legend colors */
 .step-chip, .step-pill, .step-select { border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
@@ -1387,8 +1301,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 
 /* Tables */
 [data-theme="dark"] .archive-detail td,
-[data-theme="dark"] .rules-row td,
-[data-theme="dark"] .sheet-table tbody tr:hover td { background: #0a2343; }
+[data-theme="dark"] .rules-row td { background: #0a2343; }
 [data-theme="dark"] .table.stack-form tbody tr,
 [data-theme="dark"] .table.stack-form.is-stacked tbody tr { background: var(--surface); }
 [data-theme="dark"] .fields-table tr.is-section td,
@@ -1401,19 +1314,10 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 [data-theme="dark"] .budget-bar .bar-pipe { background: #35618f; }
 [data-theme="dark"] .budget-card tr.is-over .budget-bar > span { background: var(--red); }
 
-/* Spreadsheet-style tables (Finances) */
-[data-theme="dark"] .sheet-tabs [role="tab"][aria-selected="true"] { background: var(--surface); }
-[data-theme="dark"] .sheet-table td > input:focus,
-[data-theme="dark"] .sheet-table td > select:focus,
-[data-theme="dark"] .sheet-table .cell-with-link input:focus,
+/* Boxes in tables, while typing */
 [data-theme="dark"] .ledger-table input:focus,
 [data-theme="dark"] .funds-table input:focus,
 [data-theme="dark"] .kanban-add input:focus { background: var(--d-input); }
-[data-theme="dark"] .sheet-table tbody tr:hover td.sheet-idx { background: var(--d-hover); }
-[data-theme="dark"] .sheet-table td.is-calc { background: var(--surface-2); }
-[data-theme="dark"] .sheet-table td.is-calc:hover,
-[data-theme="dark"] .sheet-table td.is-calc:focus-visible { background: var(--d-active); box-shadow: inset 0 0 0 2px var(--d-line-strong); }
-[data-theme="dark"] .sheet-table td.is-budget { background: #2a1a10; }
 
 /* Tabs, chips and segmented controls */
 [data-theme="dark"] .admin-subnav a,
@@ -1496,15 +1400,12 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 [data-theme="dark"] .recent-list a,
 [data-theme="dark"] .workflow-rules > li,
 [data-theme="dark"] .layout-list li,
-[data-theme="dark"] .col-list > li,
 [data-theme="dark"] .auth-message { background: var(--surface); }
 [data-theme="dark"] .task-list a:hover,
 [data-theme="dark"] .recent-list a:hover { background: var(--d-hover); border-color: var(--d-line-strong); }
 [data-theme="dark"] .steps li::before { background: #331607; border-color: #7a3413; color: #ff9b70; }
 [data-theme="dark"] .layout-list li.is-off { background: var(--surface-2); }
-[data-theme="dark"] .col-list > li.is-calc-col { background: var(--surface-2); border-color: var(--d-line-strong); }
 [data-theme="dark"] .template-preview { background: var(--d-input); }
-[data-theme="dark"] .template-choice:has(input:checked) { background: #2a1a10; }
 
 /* Sponsors board */
 [data-theme="dark"] .kanban-col { background: #06182f; }
@@ -1854,7 +1755,6 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 [data-theme="dark"] nav.fin-tabs a[aria-current="page"] { border-bottom-color: var(--orange); }
 .fin-notes { grid-column: 1 / -1; }
 .fin-notes .rt-text { margin-top: 8px; }
-.fin-sheets-title { margin: 0 0 8px; }
 .head-more-pop p { width: 230px; text-align: left; margin: 2px 10px 6px; white-space: normal; }
 .fin-bar { position: relative; display: flex; flex: 1; width: 100%; min-width: 60px; height: 9px; border-radius: 5px; background: var(--border-soft); }
 .fin-bar i { display: block; height: 100%; background: var(--green); }

@@ -150,24 +150,11 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 - **Funding:** where the money comes from (the allocation, donations, ECE…), a card for each source with what's expected, what's in and how late it is; the Sponsors board's received cards add themselves. **+ Money in** records a payment with its day and a note (needs `104_fund_payments.sql`); × takes one off, with Undo. **⋯ → Edit** has what came in before payments were listed, and its date. Shows the expected funds against the total budget (short / more).
 - **Overview:** how the season is going, for a meeting. **At a glance**: what's spent this season, drawn from August to July against the money received so far (green) and last season (dashed); the budget, the money coming in and **cash on hand** (received minus spent); where the money went; and **Needs you**: purchases to submit, sources past the day they were expected, categories over or nearly out, purchases without a receipt. Every number opens what's behind it. The season's **notes** are at the bottom.
   - **Money in and out** and **Spent vs budget**, on top of the Overview, go month by month (the picker under the title shows another season). The first shows what came in, what went out and what's still expected (paler, in the month it's expected), then where it came from and where it went. The second shows how much of the season's budget is used by the end of each month, and each category against its own. Pick a month for its numbers. Money and purchases without a date are listed under the chart, and one dated outside August to July counts in the first or last month. Click a category for its purchases, a source for its card in Funding, or a month's **See purchases** button; **← Back** on Purchases returns to the chart you came from.
-- **⋯ → Custom sheets:** free-form spreadsheets from before these tabs existed, still there to read, change and download (below).
-- **Import from spreadsheet…** reads the old Financials workbook: each line with its status (from the row's color), M/E, subteam, order # and notes; the budget table; and the notes. A preview comes first; lines that match a request by order # are linked instead of duplicated, and importing the same file again skips what's already there. **⋯ → Download the season (.xlsx)** gives the season back as a workbook (purchases in the legend colors, budget, funding, notes).
+- **⋯ → Download the season (.xlsx)** gives the season back as a workbook (purchases in the legend colors, budget, funding, notes).
+- **⋯ → Download old custom sheets (.xlsx)** is there for people who edit Finances when something was saved in the free-form sheets Finances used to have. They aren't shown any more; the download has every sheet with its calculated columns worked out, and the files attached to rows (those links work for an hour).
 - In the download, cancelled purchases are on a **Cancelled** sheet of their own; Purchases has the vendor, who asked, and a total.
 - Seasons: the season picker under the title shows earlier seasons.
 
-**Custom sheets**
-- **Sheets:** as many as he likes (e.g. Ledger, Reimbursements, Sponsorships). A **Ledger** sheet is there to start; rename, reshape or delete it.
-- **New sheet:** start blank, or from a template: **Budget by cost center**, **Income (sponsorships & donations)**, or **Funds overview** (the general pool: money in minus what's spent and approved).
-- **Columns & sheet:** add, rename, reorder or delete columns. Typed-in columns: text, money, number, date, dropdown (your own options, or the form's list, e.g. Cost center), checkbox, link, request (an SG number, linked to the request). Money and number columns can show a total at the bottom.
-- **Calculated columns** (shaded; click any cell to see exactly what was added up). They're set up with menus, never typed formulas:
-  - **Budget:** the site's budget for the row's cost center. It's the same number as in the Budgets card, and typing one here changes it there too.
-  - **From orders:** requests that are spent (ordered + received), approved but not ordered, or waiting for approval, this season or every season, per row's cost center or for the whole team.
-  - **Total from a sheet:** add up a money column of any sheet, for every row or only matching rows, optionally only where a column has a value (e.g. Type is Sponsorship).
-  - **From the request:** a detail of the request in the row (total, vendor, status, Cost center…), kept up to date.
-  - **Math:** + and − of other amount columns in the same row, e.g. Budget − Spent − Approved.
-  - **Running total:** a balance down the rows.
-  - Math only uses typed amounts and the columns above, and totals only add up typed amounts, so nothing can loop back on itself. The editor explains anything that doesn't fit before saving.
-- **Add a row per Cost center** fills a summary sheet in one click when a dropdown uses the form's list.
 - **Cells save as you leave them.** Enter moves down a row (and adds one at the bottom); Tab moves right.
 - **Add ordered requests:** adds a row for every Ordered or Received request not yet in the sheet, filling the columns you linked to a request detail (ID, title, vendor, total, ticket #, order date, Cost center…).
 - **Search, sort** (click a heading; **Keep this order** saves it), **Download .xlsx**, and **Import Excel…**: each worksheet of an existing file becomes a sheet, with column types guessed (dates, money, checkboxes, links). Formulas come in as their values.
@@ -268,7 +255,7 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
 
 **Other apps** (settings kept in each app)
 - **Sponsors:** **⋯ → Settings…** (the board's stages, sponsor types, and which Finances funding line received money goes to) and **⋯ → Tags** (rename or merge tags), both on the Sponsors board.
-- **Finances:** **⋯ → Edit purchase steps…** (the department's purchasing steps), **⋯ → Custom sheets**, and the **Budget** tab.
+- **Finances:** **⋯ → Edit purchase steps…** (the department's purchasing steps) and the **Budget** tab.
 - **Solar Evals:** the **Rubrics** and **Questions** tabs.
 - **CE Scope Map** (✎ Edit, then Save file) and **GatorWire** (the Share button).
 

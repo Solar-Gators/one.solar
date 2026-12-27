@@ -3,6 +3,17 @@ import { test, expect } from '@playwright/test';
 import { watch, open, signUp } from './helpers.mjs';
 
 const password = 'correct-horse-9';
+/** A downloaded workbook → { tab name: rows of plain values }. */
+async function sheetsOf(page, file) {
+  const bytes = [...(await import('node:fs')).readFileSync(await file.path())];
+  return page.evaluate(async (b) => {
+    const { loadExcelJS } = await import('/orders/js/excel.js');
+    const wb = new (await loadExcelJS()).Workbook();
+    await wb.xlsx.load(new Uint8Array(b).buffer);
+    const plain = (c) => (c && typeof c === 'object' ? c.result ?? c.text ?? c : c);
+    return Object.fromEntries(wb.worksheets.map((w) => [w.name, w.getSheetValues().slice(1).map((r) => r.slice(1).map(plain))]));
+  }, bytes);
+}
 const budgets = (page) => page.evaluate(async () => {
   const r = await window.fakeSql(`select value -> 'budgets' b from app_settings where key = 'workflow'`);
   return (r.rows || r)[0].b;
@@ -123,13 +134,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   // The download: cancelled ones on their own sheet, and a total that adds up
   await page.locator('.page-header .head-more > summary').click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#fin-download').click()]);
-  const bytes = [...(await import('node:fs')).readFileSync(await file.path())];
-  const sheets = await page.evaluate(async (b) => {
-    const { loadExcelJS } = await import('/orders/js/excel.js');
-    const wb = new (await loadExcelJS()).Workbook();
-    await wb.xlsx.load(new Uint8Array(b).buffer);
-    return Object.fromEntries(wb.worksheets.map((w) => [w.name, w.getSheetValues().slice(1).map((r) => r.slice(1).map((c) => (c && typeof c === 'object' && 'result' in c ? c.result : c)))]));
-  }, bytes);
+  const sheets = await sheetsOf(page, file);
   expect(sheets.Purchases[0]).toEqual(expect.arrayContaining(['Vendor', 'Requested by']));
   expect(sheets.Purchases.some((r) => r.includes('Fell through'))).toBe(false);
   expect(sheets.Cancelled.some((r) => r.includes('Fell through'))).toBe(true);
@@ -242,7 +247,7 @@ test('Overview, money in and out, and Funding: numbers open what is behind them,
   expect(problems).toEqual([]);
 });
 
-test('Four tabs with their own addresses: who starts where, old links, Back, quick lists, notes and custom sheets', async ({ page }) => {
+test('Four tabs with their own addresses: who starts where, old links, Back, quick lists, notes and the old sheets', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia4@ufl.edu', password }, ['member', 'treasurer']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
@@ -252,7 +257,10 @@ test('Four tabs with their own addresses: who starts where, old links, Back, qui
   await q(`insert into finance_purchases (season, description, amount, category, dept_status) values
     ($1, 'Foam', 160, 'Aero', 'received'), ($1, 'Tape', 5, 'Aero', 'to_submit'), ($1, 'Cloth', 30, 'Aero', 'ordered')`, [season]);
   await q(`insert into finance_funds (season, name, kind, expected, expected_on) values ($1, 'ECE', 'Department', 500, '2020-01-01')`, [season]);
-  await q(`with s as (insert into finance_sheets (name, position, columns) values ('Reimbursements', -1, '[{"key": "who", "label": "Who", "type": "text"}]') returning id) insert into finance_rows (sheet_id, data) select id, '{"who": "Sam"}' from s`);
+  await q(`with s as (insert into finance_sheets (name, position, columns) values ('Reimbursements', -1, $1) returning id), r as (insert into finance_rows (sheet_id, position, data)
+    select id, 1, '{"who": "Sam", "owed": "$12.50", "gone": "was here"}'::jsonb from s union all select id, 2, '{"who": "Ana", "owed": "ask her"}'::jsonb from s returning id, position)
+    insert into attachments (finance_row_id, url, label) select id, 'https://example.com/r', 'Gas receipt' from r where position = 1`,
+    [JSON.stringify([{ key: 'who', label: 'Who', type: 'text' }, { key: 'owed', label: 'Owed', type: 'money' }, { key: 'bal', label: 'Balance', type: 'running', of: 'owed' }])]);
   const tab = (name) => page.locator('.fin-tabs').getByRole('link', { name });
   const current = page.locator('.fin-tabs [aria-current="page"]');
   const rows = page.locator('#ledger-body tr[data-line]');
@@ -298,15 +306,25 @@ test('Four tabs with their own addresses: who starts where, old links, Back, qui
   await expect(page.locator('.fin-notes')).toContainText('Ask ECE');
   await expect.poll(async () => (await q(`select notes from finance_seasons where season = $1`, [season]))[0]?.notes).toContain('Ask ECE');
 
-  // Custom sheets: under the three dots, whole
-  await page.locator('.page-header .head-more > summary').click();
-  await page.getByRole('link', { name: 'Custom sheets' }).click();
-  await expect(page.locator('#sheet-body input').first()).toHaveValue('Sam');
-  await expect(page.locator('#download')).toBeVisible();
-  await expect(current).toHaveCount(0);
+  // The old custom sheets: one download, everything in it, and only while something is saved in them
+  const dots = page.locator('.page-header .head-more > summary');
+  await dots.click();
+  await expect(page.getByText('Custom sheets', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Import from spreadsheet')).toHaveCount(0);
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download old custom sheets (.xlsx)' }).click();
+  const old = await sheetsOf(page, await file);
+  expect(old['Reimbursements']).toEqual([['Who', 'Owed', 'Balance', 'Deleted column 1'], ['Sam', 12.5, 12.5, 'was here'], ['Ana', 'ask her', 12.5, '']]);
+  expect(old['Attached files'][1].slice(0, 4)).toEqual(['Reimbursements', 2, 'Gas receipt', 'Open']);
+  expect((await q(`select count(*)::int n from finance_rows`))[0].n).toBe(2);
+  await q(`delete from finance_rows`);
+  await page.reload();
+  await dots.click();
+  await expect(page.locator('#fin-download')).toBeVisible();
+  await expect(page.locator('#fin-old-sheets')).toHaveCount(0);
 
   // Addresses and remembered tabs from before land where their content went
-  for (const [old, now, seen] of [['cash', 'overview', '.fin-months'], ['notes', 'overview', '.fin-notes'], ['nonsense', 'purchases', '#ledger-body']]) {
+  for (const [old, now, seen] of [['cash', 'overview', '.fin-months'], ['notes', 'overview', '.fin-notes'], ['sheets', 'purchases', '#ledger-body'], ['nonsense', 'purchases', '#ledger-body']]) {
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(`/help/`);
     await open(page, `/finances/#/finances/${old}`, seen);

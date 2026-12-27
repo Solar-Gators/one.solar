@@ -638,7 +638,12 @@ export const api = {
     return unwrap(await supabase.rpc('rename_sponsor_tag', { p_from: from, p_to: to }));
   },
 
-  // ---- Finances (migration 014): the Treasurer's own sheets -----------------------
+  // ---- Finances (migration 014): the old custom sheets, only read for their download -----------------------
+
+  /** Is anything saved in them? */
+  async hasOldSheets() {
+    return unwrap(await supabase.from('finance_rows').select('id').limit(1)).length > 0;
+  },
 
   async listFinanceSheets() {
     return unwrap(await supabase.from('finance_sheets').select('*').order('position'));
@@ -648,41 +653,9 @@ export const api = {
     const rows = [];
     for (let from = 0; ; from += 1000) {
       const page = unwrap(await supabase.from('finance_rows').select('*').eq('sheet_id', sheetId).order('position').range(from, from + 999));
-      for (const r of page) seen.set(`cells:${r.id}`, { ...(r.data || {}) });
       rows.push(...page);
       if (page.length < 1000) return rows;
     }
-  },
-  /** Create (id null) or update a sheet. Returns its id. */
-  async saveFinanceSheet(id, name, columns, position = null) {
-    return unwrap(await supabase.rpc('save_finance_sheet', { p_id: id, p_name: name, p_columns: columns, p_position: position }));
-  },
-  async deleteFinanceSheet(id) {
-    unwrap(await supabase.rpc('delete_finance_sheet', { p_id: id }));
-  },
-  /** rows: [{ data, request_id? }] → the new rows. */
-  async addFinanceRows(sheetId, rows) {
-    const added = unwrap(await supabase.rpc('add_finance_rows', { p_sheet: sheetId, p_rows: rows })) || [];
-    for (const r of added) seen.set(`cells:${r.id}`, { ...(r.data || {}) });
-    return added;
-  },
-  /** Refused (OS409) if someone else changed this cell from what the page showed (045). */
-  async setFinanceCell(rowId, key, value) {
-    const cells = seen.get(`cells:${rowId}`);
-    const expected = cells ? String(cells[key] ?? '') : null;
-    const res = await checkedRpc('set_finance_cell_checked', { p_row: rowId, p_key: key, p_value: value, p_expected: expected },
-      'set_finance_cell', { p_row: rowId, p_key: key, p_value: value });
-    if (res.error?.code === 'OS409' && String(value ?? '') !== '') {
-      res.error = { ...res.error, message: `${res.error.message} You typed “${String(value).slice(0, 80)}”.` };
-    }
-    unwrap(res);
-    if (cells) cells[key] = value ?? '';
-  },
-  async moveFinanceRow(rowId, position) {
-    unwrap(await supabase.rpc('move_finance_row', { p_row: rowId, p_position: position }));
-  },
-  async deleteFinanceRows(ids) {
-    unwrap(await supabase.rpc('delete_finance_rows', { p_ids: ids }));
   },
   /** 047: what was deleted in the last 90 days (of these kinds) and not restored yet. [] before 047. */
   async listDeletedRecords(kinds) {
