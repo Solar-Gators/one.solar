@@ -87,3 +87,25 @@ test('every setting on the list opens at its spot', async ({ page }) => {
   expect(missing).toEqual([]);
   expect(problems).toEqual([]);
 });
+
+test('Who can do this? answers in everyday words, for an ability, a person and a role; the tick boxes stay below', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin']);
+  await open(page, '/admin/#/admin/roles', '#permissions');
+  const ask = page.getByRole('combobox', { name: /Who can do this/ });
+  const answer = page.locator('#who-answer');
+  await ask.fill('who buys stuf');   // half typed
+  await expect(page.locator('#find-who [role="option"]').first()).toContainText('Order parts and mark them received');
+  await page.keyboard.press('Enter');
+  await expect(answer).toContainText('1 person can order parts');
+  await expect(answer.locator('.who-people')).toContainText('Ada Admin');
+  await ask.fill('ada');
+  await page.locator('#find-who [role="option"]', { hasText: 'Ada Admin' }).click();
+  await expect(answer).toContainText('Change the budget');
+  await answer.getByRole('button', { name: 'Approve requests' }).click();
+  await expect(answer).toContainText('No approval rules are set');
+  await ask.fill('zzzz');
+  await expect(page.locator('#find-who [role="status"]')).toContainText('Try a simpler word');
+  await expect(page.locator('#save-perms')).toBeAttached();
+  expect(problems).toEqual([]);
+});

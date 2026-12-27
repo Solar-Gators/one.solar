@@ -59,6 +59,7 @@ export const SETTINGS = [
   { id: 'roles', name: 'Roles & permissions', line: 'What each role may do, and who can do what', group: 'people', app: 'Admin', href: 'admin/#/admin/roles', need: ['users.manage', 'roles.edit'],
     words: ['permissions', 'roles', 'access', 'rights', 'what can a role do', 'who can', 'allowed', 'new role', 'rename a role', 'positions', 'admin access', 'president', 'let leads', 'cant see a page'],
     spots: [
+      { line: 'Who can do this? Type what, or a name', spot: 'who-can', words: ['who can', 'who is allowed', 'what can someone do', 'who has access'] },
       { line: 'Add, rename or delete a role', spot: 'roles', words: ['add a role', 'delete a role', 'create a position'], need: ['roles.edit'] },
       { line: 'Tick what each role may do', spot: 'permissions', words: ['give access', 'take away access', 'change permissions'], need: ['roles.edit'] },
     ] },

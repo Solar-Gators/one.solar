@@ -18,6 +18,7 @@ import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
+import { startWhoCan, whoCanCard } from './whoCanSearch.js';
 import { settingsSearch } from './settingsSearch.js';
 import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
 import {
@@ -312,6 +313,7 @@ async function renderPeople(el, { rerender, config }, part) {
         </tr>`).join('')}</tbody>
       </table></div></div></details>` : ''}`;
   const rolesPart = `
+    ${whoCanCard()}
     <section class="card" id="roles">
       <h2>Roles</h2>
       <p class="muted small">Add roles like "Subsystem Lead" or "Faculty Advisor", then choose what they can do under Permissions.
@@ -650,6 +652,7 @@ async function renderPeople(el, { rerender, config }, part) {
     }
   });
 
+  if (part === 'roles') startWhoCan(el, people);   // fills in by itself: the tick boxes don't wait for it
   if (part === 'roles') await renderPermissions(el.querySelector('#permissions-section'), { rerender, canEditRoles });
 }
 

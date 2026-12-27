@@ -590,6 +590,33 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .admin-head > .set-find { margin-left: auto; }
 @media (max-width: 720px) { .admin-head > .set-find { order: 3; flex: 1 1 100%; } }
 
+/* Roles & permissions: "Who can do this?" (whoCanSearch.js) */
+.who-card .set-find { margin-bottom: 4px; }
+.set-results [role="option"] { cursor: pointer; }
+.set-results div[role="option"] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 8px 14px; border-bottom: 1px solid var(--border-soft); }
+.set-results div[role="option"]:last-child { border: 0; }
+.set-results div[aria-selected="true"] { background: var(--nav-active); }
+.who-answer:not(:empty) { margin-top: 12px; }
+.who-answer:focus { outline: none; }
+.who-head { margin: 0 0 10px; font-size: 15px; }
+.who-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
+.who-people li { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-lg); }
+.who-people a { font-weight: 600; }
+.who-people span, .who-groups span { display: block; font-size: 13px; color: var(--muted); }
+.who-more { margin: 0 0 10px; }
+.who-more > summary { margin-bottom: 8px; color: var(--blue); font-weight: 600; font-size: 13px; cursor: pointer; }
+.who-notes { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.who-notes li { margin: 2px 0; }
+.who-links { margin: 0; font-size: 13px; }
+.who-groups { columns: 3 220px; column-gap: 24px; margin: 0 0 10px; }
+.who-groups > div { break-inside: avoid; margin-bottom: 10px; }
+.who-groups dt { font-weight: 600; }
+.who-groups dd { margin: 0; }
+.who-groups ul { margin: 0; padding: 0; list-style: none; }
+.who-groups li { padding: 2px 0; }
+.who-groups .linklike { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; text-align: left; cursor: pointer; }
+.who-groups .linklike:hover { text-decoration: underline; }
+
 /* Admin's front page: every setting this person may change, in groups (adminFront.js) */
 .set-lately { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 16px; font-size: 13px; color: var(--muted); }
 .set-look { display: contents; }

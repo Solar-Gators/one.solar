@@ -79,6 +79,8 @@ The same three parts are ready for any app: watching ([`watch.js`](../../orders/
 - `shared/find-words.js` is the search over a short list: everyday words, beginnings of words, small typing mistakes, any order.
 - `orders/js/findBox.js` is the search box with suggestions under it. `shared/spot.js` marks the place an address ending in
   `?spot=<id>` points at.
+- A new permission also gets everyday words in `PERMISSION_WORDS` (`orders/js/whoCan.js`), for "Who can do this?" on
+  Roles & permissions. `tests/whoCan.test.mjs` fails without them, and checks the answers against the database.
 
 ## Words
 Written for a student who joined last week. Short sentences, no database words, sentence case, buttons that say what they

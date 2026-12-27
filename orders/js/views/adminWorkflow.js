@@ -24,6 +24,15 @@ const move = (list, i, d) => {
 /** Warn before leaving a page with unsaved edits (switching pages or closing the tab). */
 const guardUnsaved = (el, isDirty) => guardLeaving(el, isDirty);
 
+/** When a rule applies: "When Subsystem is Battery and total ≥ $500.00". Also said by "Who can do this?" (whoCanSearch.js). */
+export function ruleCondition(r, fields) {
+  const parts = [];
+  if (r.when?.field) parts.push(describeCondition(r.when, fields));
+  if (r.when?.minTotal) parts.push(`total ≥ ${fmtMoney(Number(r.when.minTotal))}`);
+  if (r.when?.maxTotal) parts.push(`total < ${fmtMoney(Number(r.when.maxTotal))}`);
+  return parts.length ? `When ${parts.join(' and ')}` : 'Every request';
+}
+
 // ---- Workflow: approval rules + budgets ----------------------------------------------------
 
 export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
@@ -50,13 +59,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
   let dirty = false;
   let open = null; // index of the rule being edited
 
-  const conditionText = (r) => {
-    const parts = [];
-    if (r.when?.field) parts.push(describeCondition(r.when, fields));
-    if (r.when?.minTotal) parts.push(`total ≥ ${fmtMoney(Number(r.when.minTotal))}`);
-    if (r.when?.maxTotal) parts.push(`total < ${fmtMoney(Number(r.when.maxTotal))}`);
-    return parts.length ? `When ${parts.join(' and ')}` : 'Every request';
-  };
+  const conditionText = (r) => ruleCondition(r, fields);
   const actionText = (r) => {
     const t = r.then?.type || 'any';
     if (t === 'auto') return 'approve automatically';
