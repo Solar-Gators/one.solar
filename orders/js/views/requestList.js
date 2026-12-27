@@ -12,7 +12,7 @@ import { listColumns, listSort, listFilters, availableFilters, OPEN } from '../l
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
 import { bindPeek } from '../peek.js';
-import { withReceive, bindReceive } from './receiveButtons.js';
+import { withReceive, statusSaidAbove, bindReceive } from './receiveButtons.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
@@ -175,7 +175,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
     results.innerHTML =
       requestTable(
         sorted.slice(0, limit),
-        withReceive(columns, sorted.slice(0, limit), config),
+        (state.group === 'status' ? statusSaidAbove : withReceive)(columns, sorted.slice(0, limit), config),
         all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New Request”.' : 'No requests in this season.',
         state.sort,
         grouping()

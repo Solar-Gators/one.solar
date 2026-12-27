@@ -67,6 +67,12 @@ export function fmtDate(value) {
   return new Date(value).toLocaleDateString('en-US', opts);
 }
 
+/** A date in a list: "Dec 11"; the year only when it isn't this year (phones leave it out). */
+export const listDate = (value) => {
+  const full = fmtDate(value);
+  return `<span class="nowrap" title="${esc(full)}">${full.replace(/, (\d{4})$/, (all, y) => (Number(y) === new Date().getFullYear() ? '' : `<span class="yr">${all}</span>`))}</span>`;
+};
+
 export function fmtDateTime(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -183,6 +189,15 @@ export function neededWords(r) {
   const n = daysToNeeded(r);
   const days = (x) => `${x} day${x === 1 ? '' : 's'}`;
   return n < 0 ? `<span class="late-tag">${days(-n)} late</span>` : `<span class="needed-near">${n ? `in ${days(n)}` : 'today'}</span>`;
+}
+
+/** Lists: a needed-by date is red only once the request was sent and the day has passed, and it says by how much. */
+function neededCell(r) {
+  if (!r.needed_by) return '—';
+  const n = daysToNeeded(r);
+  if (n === null || n >= 0) return listDate(r.needed_by);
+  if (![STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)) return `<span class="needed-past">${listDate(r.needed_by)}</span>`;
+  return `<span class="overdue">${listDate(r.needed_by)}</span> <span class="needed-late">${-n} day${n === -1 ? '' : 's'} late</span>`;
 }
 
 /** Is `needed_by` today or earlier (and still in an open status)? */
@@ -305,7 +320,7 @@ export const COLUMNS = {
   requested: {
     label: 'Requested',
     className: 'nowrap',
-    cell: (r) => `<time datetime="${esc((r.created_at || '').slice(0, 10))}">${fmtDate(r.created_at)}</time>`,
+    cell: (r) => `<time datetime="${esc((r.created_at || '').slice(0, 10))}">${listDate(r.created_at)}</time>`,
     sort: (r) => r.created_at,
     defaultDir: 'desc',
     dirLabels: DATE_LABELS,
@@ -313,8 +328,9 @@ export const COLUMNS = {
   title: {
     label: 'Title',
     primary: true,
+    // One line: a long name is cut with "…"; how big the order is sits beside it (approvers notice a 30-item order).
     cell: (r) =>
-      `<a class="cell-title title-link" href="#/requests/${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a> ${showPriorityInLists(r.priority) ? priorityTag(r.priority) : ''}${seasonTag(r)}`,
+      `<span class="title-line"><a class="cell-title title-link" href="#/requests/${esc(r.request_number)}" title="${esc(r.title || 'Untitled request')}">${esc(r.title || 'Untitled request')}</a> ${showPriorityInLists(r.priority) ? priorityTag(r.priority) : ''}${seasonTag(r)}${r.items?.length > 1 ? `<span class="title-items">${r.items.length} items</span>` : ''}</span>`,
     sort: (r) => r.title,
   },
   requester: { label: 'Requester', cell: (r) => (r.requester ? personChip(r.requester) : '—'), sort: (r) => r.requester },
@@ -322,8 +338,7 @@ export const COLUMNS = {
   total: {
     label: 'Total',
     className: 'num',
-    // How big the order is, under its total (approvers notice a 30-item order).
-    cell: (r) => `${fmtMoney(r.total)}${r.items?.length > 1 ? `<div class="muted small nowrap">${r.items.length} items</div>` : ''}`,
+    cell: (r) => fmtMoney(r.total),
     sort: (r) => Number(r.total) || 0,
     defaultDir: 'desc',
     dirLabels: NUM_LABELS,
@@ -337,14 +352,15 @@ export const COLUMNS = {
   },
   neededBy: {
     label: 'Needed By',
-    cell: (r) => `<span class="${isOverdue(r) ? 'overdue' : ''}">${fmtDate(r.needed_by).replace(/, \d{4}$/, '<span class="yr">$&</span>')}</span>`,   // (phones leave out the year)
+    className: 'nowrap',
+    cell: neededCell,
     sort: (r) => r.needed_by,
     dirLabels: { asc: 'soonest first', desc: 'latest first' },
   },
   vendors: { label: 'Vendor', cell: (r) => esc(r.vendors.join(', ') || '—'), sort: (r) => r.vendors[0] },
   approvedOn: {
     label: 'Approved',
-    cell: (r) => fmtDate(r.latest_approval?.created_at),
+    cell: (r) => listDate(r.latest_approval?.created_at),
     sort: (r) => r.latest_approval?.created_at,
     dirLabels: { asc: 'oldest first', desc: 'newest first' },
   },
@@ -358,7 +374,7 @@ export const COLUMNS = {
       const age = r.status === STATUS.ORDERED && days >= 1
         ? ` <span class="${days > LATE_DELIVERY_DAYS ? 'late-tag' : 'muted small'}" title="Ordered ${days} days ago">${days} day${days === 1 ? '' : 's'}</span>`
         : '';
-      return fmtDate(d) + age;
+      return listDate(d) + age;
     },
     sort: (r) => r.order?.order_date,
     dirLabels: { asc: 'oldest first', desc: 'newest first' },
@@ -366,7 +382,7 @@ export const COLUMNS = {
   orderNumber: { label: 'Ticket #', cell: (r) => esc(r.order?.department_order_number || '—'), sort: (r) => r.order?.department_order_number },
   receivedOn: {
     label: 'Received',
-    cell: (r) => fmtDate(r.order?.received_date),
+    cell: (r) => listDate(r.order?.received_date),
     sort: (r) => r.order?.received_date,
     dirLabels: { asc: 'oldest first', desc: 'newest first' },
   },

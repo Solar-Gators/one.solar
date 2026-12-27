@@ -206,7 +206,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 ### Finding things
 - **Home:** requests waiting for your approval come first, with what the budget would be after each; then what's waiting to arrive (three at a time), with **Received** on each line.
 - **Every page has the same top:** its name, one main button, and **⋯** for everything else; tabs sit under the name.
-- **Requests:** this season's requests, with three tabs under the name: **Requests**, **Archive** and **Download Excel**. A season picker lets you look back at earlier seasons.
+- **Requests:** this season's requests, with three tabs under the name: **Requests**, **Archive** and **Download Excel**. A season picker lets you look back at earlier seasons. Each request is one line: a long name is cut with "…" (point at it, or open it, for all of it), the year shows only when it isn't this year, and a red date means it was sent and is late, with how many days. While the list is grouped by status, the column shows only the purchasing step or the **Received** button.
 - **Your name (top right):** My account & notifications, Help (once your team writes it), and Sign out.
 - **Home:** click the logo (or "Orders") at the top left. It shows what needs you right now, your latest requests, and how ordering works. It is the page the site opens on.
 - **Links keep the filters:** the address of the Requests list holds its filters once you change them, so it can be bookmarked or sent. A plain link to Requests opens it with the filters you used last. A Space's money (Workbench → Summary) opens the requests it adds up.

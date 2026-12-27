@@ -127,7 +127,8 @@
 /* ---- Archive & import ------------------------------------------------------ */
 
 .nowrap { white-space: nowrap; }
-.archive-table .cell-title { min-width: 220px; }
+.archive-table .title-link { color: var(--text); font-weight: 500; }
+.archive-table tr.clickable:hover .title-link { text-decoration: none; }
 .archive-detail td { background: #fbfcfe; padding: 14px 16px 16px; }
 .archive-detail .meta-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .archive-detail dd { word-break: break-word; }
@@ -1196,21 +1197,20 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .table.stack-mobile.is-stacked.perm-table td.cell-primary { grid-column: 1 / -1; }
 }
 
-/* Queue › To order & deliveries: shared columns get the same widths so the two tables line up */
+/* Queue › To order & deliveries: twelve columns on one line. Narrow cells; the title gets what is left, long names are cut. */
 @media (min-width: 641px) {
-  :is(#to-order, #in-transit) th[data-col="requested"] { width: 110px; }
-  :is(#to-order, #in-transit) th[data-col="needed_by"] { width: 120px; }
-  :is(#to-order, #in-transit) th[data-col="requester"] { width: 130px; }
-  :is(#to-order, #in-transit) th[data-col="subsystem"] { width: 120px; }
-  :is(#to-order, #in-transit) th[data-col="total"] { width: 100px; }
-  :is(#to-order, #in-transit) th[data-col="vendors"] { width: 140px; }
-  :is(#to-order, #in-transit) th[data-col="orderNumber"] { width: 110px; }
-  /* room for Needed by: names and headings may take two lines, and an empty note takes less */
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) :is(td, th:not(.sortable), .sort-btn) { padding-left: 5px; padding-right: 5px; }
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) :is(td, th):first-child { padding-left: 10px; }
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) th:not(.sorted) .sort-btn:not(:hover, :focus-visible) .sort-ind { display: none; }
   :is(#to-order, #in-transit) .sort-btn { white-space: normal; text-align: left; }
-  :is(#to-order, #in-transit) td[data-col="requester"] .os-person > span:last-child { white-space: normal; }
-  #to-order .note-cell { min-width: 96px; }
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) th { min-width: 0; }
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) th[data-col="title"] { width: 30%; min-width: 150px; }
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) td:is([data-col="requester"], [data-col="vendors"], [data-col="subsystem"]) { max-width: 88px; }
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) .late-tag { padding: 0; background: none; }
+  #in-transit .request-cards:not(.is-stacked) .title-items { display: none; }   /* its Arrived column counts them */
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) td[data-col="requester"] .os-avatar { display: none; }
+  :is(#to-order, #in-transit) .request-cards:not(.is-stacked) td[data-col="treasurerNote"] { max-width: 70px; min-width: 0; white-space: nowrap; }
   :is(#to-order, #in-transit) td[data-col="needed_by"] span { white-space: nowrap; }
-  :is(#to-order, #in-transit) th[data-col="title"] { width: 30%; } /* the last column takes what is left */
 }
 
 /* Phones: notification checkboxes big enough to tap */
@@ -1720,6 +1720,27 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .request-cards td.col-receive:empty { display: none; }
 @media (min-width: 761px) { .request-cards td.col-receive:empty { display: table-cell; } }
 
+/* Lists of requests: one line each (ui.js requestTable, archive.js). The name takes the room that is left and is cut with "…". */
+.title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.title-line > * { flex: none; white-space: nowrap; }
+.title-line > .title-link { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.title-line > .title-of { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
+.title-items, .needed-late, .needed-past { color: var(--muted); }
+.title-items, .needed-late { font-size: 13px; }
+.rcv-short { display: none; }
+@media (min-width: 761px) {
+  :is(.request-cards, .archive-table):not(.is-stacked) td.cell-primary:has(> .title-line) { max-width: 0; }
+  :is(.request-cards, .archive-table) th:is([data-col="title"], .th-item) { width: 34%; min-width: 220px; }
+  .archive-table td:not(.cell-primary) { max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .archive-table .archive-detail td { max-width: none; white-space: normal; }
+  .request-cards:not(.is-stacked) td:is([data-col="requester"], [data-col="subsystem"], [data-col="vendors"]) { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .request-cards:not(.is-stacked) td .os-person { max-width: 100%; }
+  .request-cards:not(.is-stacked) td .os-person > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .request-cards .said-status, .request-cards .said-above.is-bare { display: none; }
+  .rcv-long { display: none; }
+  .rcv-short { display: inline; }
+}
+
 /* Orders home: what needs you, one line each */
 .home-block { margin-bottom: 18px; }
 .home-block h2 { font-size: var(--fs-md); margin: 0 0 8px; }
@@ -1739,6 +1760,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .home-table td.home-vendor { color: var(--muted); font-size: 13px; }
   .home-table .btn { min-height: 44px; padding: 0 16px; font-size: 15px; }
   .btn-received { min-height: 44px; padding: 0 18px; font-size: 15px; }
+  td[data-col="arrived"] .btn-received { padding: 0 12px; font-size: 14px; }
 }
 .btn-received { white-space: nowrap; }
 
@@ -1781,16 +1803,20 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
   #results.two-line .request-cards td::before { content: none; }
   #results.two-line .request-cards td.cell-primary { display: contents; }
   #results.two-line td.cell-primary .title-link { order: 1; flex: 1 1 calc(100% - 110px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-  #results.two-line td.cell-primary > :not(.title-link) { order: 4; }
+  #results.two-line .title-line { display: contents; }
+  #results.two-line .title-line > :not(.title-link) { order: 4; }
+  #results.two-line .title-items { display: none; }
   #results.two-line td[data-col="total"] { order: 2; display: block; flex: 0 0 100px; text-align: right; font-weight: 600; white-space: nowrap; overflow: hidden; }
-  #results.two-line td[data-col="total"] > div { display: none; }
   #results.two-line td[data-col="status"] { order: 3; display: flex; }
   #results.two-line td[data-col="needed_by"] { order: 5; display: block; color: var(--muted); }
   #results.two-line td[data-col="needed_by"]::before { content: 'by '; display: inline; font: inherit; color: inherit; text-transform: none; letter-spacing: 0; }
   #results.two-line td[data-col="needed_by"] .yr { display: none; }
   #results.two-line td[data-col="requester"] { order: 6; display: block; flex: 1 1 60px; min-width: 0; text-align: right; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #results.two-line td[data-col="requester"] .os-avatar { display: none; }
-  #results.two-line td.col-receive:not(:empty) { order: 7; display: block; flex: 1 0 100%; }
+  #results.two-line td.col-receive:not(:empty, .said-above) { order: 7; display: block; flex: 1 0 100%; }
+  #results.two-line td.said-above:has(.btn-received) { display: contents; }
+  #results.two-line td.said-above > * { order: 3; }
+  #results.two-line td.said-above > .btn-received { order: 7; flex: 1 0 100%; }
 }
 
 /* One sponsor (views/sponsorCard.js): read first; click a detail to change it. */
