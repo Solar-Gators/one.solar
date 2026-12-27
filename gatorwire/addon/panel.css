@@ -71,6 +71,21 @@
 :root .zoom-controls button { min-width: 34px; height: 34px; border-radius: 6px; background: var(--panel); }
 .zoom-controls span { min-width: 42px; text-align: center; }
 
+/* ---- A car without a drawing ---- */
+.gw-empty-page { display: grid; align-content: center; justify-items: center; gap: 14px; min-height: 100%; padding: 24px; border: 1px solid var(--line-strong); background: var(--panel); text-align: center; }
+.gw-empty-page h2 { margin: 0; font-size: 1.15rem; }
+.gw-empty-page p { max-width: 440px; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.gw-empty-page div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.gw-empty-page div button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: .9rem; font-weight: 600; }
+.gw-empty-page div button:hover { border-color: var(--uf-orange); }
+:root .gw-empty-page div button.primary { border-color: #c94f0c; background: #c94f0c; color: #fff; }
+:root .gw-empty-page div button.primary:hover { background: #a8420a; }
+.gw-empty-page .link { padding: 0; border: 0; background: none; color: var(--cyan); font-size: inherit; }
+.gw-empty-page .link:hover { text-decoration: underline; }
+.gw-empty-page :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (max-width: 640px) { .gw-empty-page { min-height: 62dvh; } }
+.gw-empty-page + .diagram-paper, .diagram-stage:has(.gw-empty-page) .diagram-toolbar { display: none; }
+
 /* ---- The toolbar ---- */
 .gw-more { display: none; }
 .gw-more-menu .gw-more button { width: 100%; }

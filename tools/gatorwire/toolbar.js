@@ -17,18 +17,32 @@ export function Toolbar({ children, store, loaded }) {
   const table = all.find((c) => c.props?.store && c !== exports);
   if (![upload, edit, save, openFile, clear, exports, table].every(Boolean)) return h('div', { className: 'topbar-actions' }, all);
   // On a phone these are in "•••" instead (InMore), so the drawing gets the room.
+  live.loaded = loaded;
   live.files = { upload: upload.props.onClick, edit: edit.props.onClick, open: openFile.props.onClick };
   const files = h(React.Fragment, null,
     h('button', { type: 'button', onClick: save.props.onClick }, 'Save file', h('small', null, 'to this computer')),
     h('button', { type: 'button', onClick: openFile.props.onClick }, 'Open file…'),
     may && h('hr'),
-    may && h('button', { type: 'button', onClick: upload.props.onClick }, 'Upload drawing…', h('small', null, '.drawio')),
+    may && h('button', { type: 'button', onClick: upload.props.onClick }, 'Upload a drawing…', h('small', null, '.drawio')),
     h('hr'),
     exports,
     may && h('hr'),
     may && h('button', { type: 'button', className: 'danger', onClick: clear.props.onClick }, 'Clear all…'));
   live.more = h(React.Fragment, null, may && h('button', { type: 'button', onClick: edit.props.onClick }, 'Edit drawing'), files);
   return h('div', { className: 'topbar-actions gw-toolbar' }, h(FileMenu, null, files), may && edit, table, h(Find, { store, loaded }));
+}
+
+/** In place of the drawing while there isn't one: what GatorWire needs, and the ways to begin. */
+export function Empty() {
+  const may = globalThis.GatorWireTeam?.useMay() ?? true;
+  const svg = live.loaded?.svg ?? '';
+  if (svg.includes('<svg') && !svg.includes('No drawing yet')) return null;
+  if (!may) return h('div', { className: 'gw-empty-page' }, h('h2', null, 'Nothing drawn yet for this car'));
+  return h('div', { className: 'gw-empty-page' },
+    h('h2', null, 'No drawing yet'),
+    h('p', null, 'GatorWire starts from a draw.io picture of the car\'s boxes and lines. It finds the parts for you.'),
+    h('div', null, h('button', { type: 'button', className: 'primary', onClick: () => live.files.upload() }, 'Upload a drawing'), h('button', { type: 'button', onClick: () => live.files.edit() }, 'Draw one here')),
+    h('p', null, 'Have a file from someone? ', h('button', { type: 'button', className: 'link', onClick: () => live.files.open() }, 'Open it')));
 }
 
 /** At the top of GatorWire's own "•••" menu. It also closes that menu on Escape, or on a click anywhere else. */

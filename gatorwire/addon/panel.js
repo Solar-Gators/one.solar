@@ -17,7 +17,7 @@ import {
 } from './facts.js';
 import { Lanes, wayOf } from './board.js';
 import { follow, lightUp, shapeOf } from './drawing.js';
-import { InMore, Toolbar } from './toolbar.js';
+import { Empty, InMore, Toolbar } from './toolbar.js';
 
 const remember = (key, value) => { try { localStorage.setItem(`gatorwire:${key}`, value); } catch { /* private window: just don't remember */ } };
 const recall = (key) => { try { return localStorage.getItem(`gatorwire:${key}`); } catch { return null; } };
@@ -654,7 +654,7 @@ function PointAt({ store, loaded }) {
 // ---- For the build ------------------------------------------------------------------------------------
 
 globalThis.GatorWireAddon = {
-  use, Shell, Extras, Toolbar, InMore, TableButton, CardFacts, Picked,
+  use, Shell, Extras, Toolbar, InMore, Empty, TableButton, CardFacts, Picked,
   strokeOf, combineFacts, keepFacts, wireListCsv, pinoutsCsv, partsCsv, exportWith,
   way: wayOf,
   /** What follows a wire's number on the board while you point at it: its gauge, once it has one. */

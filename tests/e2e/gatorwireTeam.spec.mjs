@@ -27,7 +27,7 @@ async function become(page, email, path = '/gatorwire/', landmark = '.studio-she
 /** Eli leads Telemetry in Electrical; Vic and Gia are members. `car` false: no car yet. */
 async function team(page, { car = true } = {}) {
   const problems = await watch(page);
-  await page.addInitScript(() => localStorage.setItem('gatorwire:details', 'open'));
+  await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('gatorwire:details', 'open'); });
   await signUp(page, LEAD, ['member']);
   await sql(page, `insert into org_divisions (id, name, sort) values ('10000000-0000-0000-0000-000000000001', 'Electrical', 1) on conflict do nothing`);
   await sql(page, `insert into org_subsystems (id, division_id, name, sort) values ('20000000-0000-0000-0000-000000000001', (select id from org_divisions where lower(name) = 'electrical' limit 1), 'Telemetry', 1) on conflict do nothing`);
@@ -60,7 +60,7 @@ test('without access: everything can be looked at, nothing invites a change, and
   await expect(page.getByRole('button', { name: 'Edit drawing' })).toHaveCount(0);
   await page.getByRole('button', { name: 'File' }).click();
   await expect(page.locator('.gw-file .menu-popover')).toContainText('Save file');
-  await expect(page.locator('.gw-file .menu-popover')).not.toContainText(/Upload drawing|Clear all/);
+  await expect(page.locator('.gw-file .menu-popover')).not.toContainText(/Upload a drawing|Clear all/);
   await page.keyboard.press('Escape');
 
   // The board: every pin and wire, none of the controls for changing them, by mouse or by keyboard.
@@ -96,8 +96,16 @@ test('without access: everything can be looked at, nothing invites a change, and
   await expect(panel).toContainText(/You asked to change it on/);
   await expect(panel.getByRole('button', { name: 'Ask for access' })).toHaveCount(0);
 
+  // A car nobody has drawn yet: no buttons that wouldn't work.
+  await by(page, LEAD.email, 'gw_start', ['Demo Car 6', null, 'blank', null, JSON.stringify({ ...demoProject(), dataset: demoProject((ds) => { for (const k of ['components', 'connectors', 'junctions', 'segments', 'links', 'enclosures']) ds[k] = []; }).dataset, diagram: { drawio: '<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420"><text>No drawing yet</text></svg>' } })]);
+  await page.reload();
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');   // a car just started doesn't take everyone along
+  await page.locator('.gwt-car').click();
+  await Promise.all([page.waitForEvent('load'), page.locator('.pm-pick-opt', { hasText: 'Demo Car 6' }).click()]);
+  await expect(page.locator('.gw-empty-page')).toHaveText('Nothing drawn yet for this car');
+
   // The database refuses too, whatever the page shows.
-  const id = (await sql(page, 'select id from gw_cars')).at(0).id;
+  const id = (await sql(page, `select id from gw_cars where name = 'Demo Car 5'`)).at(0).id;
   await expect(by(page, 'vic@ufl.edu', 'gw_save', [id, 1, text((ds) => { ds.connectors[0].notes = 'sneaked in'; })])).rejects.toThrow(/access/i);
   expect((await sql(page, 'select count(*)::int as n from gw_requests')).at(0).n).toBe(1);
   expect((await stored(page)).connectors[0].overrides?.manufacturer).toBeUndefined();

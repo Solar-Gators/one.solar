@@ -117,7 +117,7 @@ async function opening(mine) {
     if (!S.home?.member) sweep(null);
   }
   const open = remembered();
-  const car = S.home.cars.find((c) => c.id === open) ?? (open === 'own' && asked !== '#access' ? null : S.home.cars[0]);
+  const car = S.home.cars.find((c) => c.id === open) ?? (open === 'own' && asked !== '#access' ? null : firstCar(S.home.cars));
   if (!car) { sweep(S.home.me.id); return mine(); }
   try {
     const project = await openCar(car);
@@ -130,6 +130,8 @@ async function opening(mine) {
     return mine();
   }
 }
+/** The car to open for someone who hasn't chosen one: this season's, or else the newest with something in it (not one just started). */
+const firstCar = (cars) => cars.find((c) => c.current) ?? cars.find((c) => Object.values(c.counts ?? {}).some((n) => n > 0)) ?? cars[0];
 async function home() {
   const { data } = await (await connect()).auth.getSession();
   return data?.session ? call('gw_home', {}) : null;

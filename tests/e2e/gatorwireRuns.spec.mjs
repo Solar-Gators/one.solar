@@ -232,6 +232,19 @@ test('the search box goes to a part, a pin or a wire', async ({ page }) => {
   await expect(page.locator('.gw-dock')).toBeVisible();
 });
 
+test('without a drawing there are buttons to begin with', async ({ page }) => {
+  await open(page, '/gatorwire/', '.studio-shell');
+  const empty = page.locator('.gw-empty-page');
+  await expect(empty).toContainText('No drawing yet');
+  await expect(page.locator('.diagram-paper, .zoom-controls').first()).toBeHidden();
+  const [drawing] = await Promise.all([page.waitForEvent('filechooser'), empty.getByRole('button', { name: 'Upload a drawing' }).click()]);
+  expect(await drawing.element().getAttribute('accept')).toContain('.drawio');
+  const [file] = await Promise.all([page.waitForEvent('filechooser'), empty.getByRole('button', { name: 'Open it' }).click()]);
+  await file.setFiles({ name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(demoProject())) });
+  await expect(shape(page, 'J-001')).toBeVisible();
+  await expect(empty).toHaveCount(0);
+});
+
 test('files are under one button, and Clear all asks first', async ({ page }) => {
   await start(page);
   const asked = [];
