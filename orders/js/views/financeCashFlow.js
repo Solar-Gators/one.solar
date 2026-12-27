@@ -1,5 +1,5 @@
 /**
- * Finances → Cash flow: one season, month by month, two ways. Money in and out: what came in and went out, and from where
+ * Finances → Overview, month by month: one season, two ways. Money in and out: what came in and went out, and from where
  * to where. Spent vs budget: how much of the budget is used by the end of each month, and each category against its own.
  * Pick a month for its numbers. Categories and spending open the purchases behind them, sources open Funding. Another season: the picker on top of the page.
  * The sums are in js/financeMath.js.
@@ -9,20 +9,12 @@ import { SPENT } from '../ledger.js';
 import { budgetTree, moneyIn, moneyBands, seasonGone, seasonMonths, monthIn } from '../financeMath.js';
 import { whole, plural, showSubs, subsSwitch, useBar, niceTop, shortMoney, monthName } from './financeOverview.js';
 
-const KEY = 'onesolar.finances.cashflow';
-const readShow = () => {
-  try {
-    return localStorage.getItem(KEY) === 'budget' ? 'budget' : 'flow';
-  } catch {
-    return 'flow';
-  }
-};
-let show = readShow();
 let picked = '';        // a month; none: the whole season. Kept while you look at its purchases
 let everything = false;  // the bands show every category, not just the biggest
 const nameOf = (r) => (r.category === '(no category)' ? 'No category' : r.category);
 
-export function drawCashFlow(box, s) {
+/** show: 'flow' (money in and out) or 'budget' (spent vs budget). */
+export function drawCashFlow(box, s, show) {
   const { funding, table, season } = s;
   const { budget, spent, pipeline, left } = table.total;
   const ins = moneyIn({ funds: s.funds, payments: s.payments, board: s.sponsors.loose });
@@ -174,7 +166,6 @@ export function drawCashFlow(box, s) {
 
   const draw = () => {
     box.innerHTML = `<section class="card fin-flow">
-      <div class="segmented" role="group" aria-label="Show">${[['flow', 'Money in and out'], ['budget', 'Spent vs budget']].map(([k, l]) => `<button type="button" data-show="${k}" aria-pressed="${show === k}">${l}</button>`).join('')}</div>
       <p class="fin-say">${show === 'budget' ? budgetLine() : cashLine()}</p>
       ${show === 'budget' ? versus() : flow()}</section>`;
   };
@@ -199,11 +190,6 @@ export function drawCashFlow(box, s) {
         card?.classList.add('is-picked');
         card?.scrollIntoView({ block: 'center' });
       });
-    } else if (b.dataset.show) {
-      show = b.dataset.show;
-      try { localStorage.setItem(KEY, show); } catch { /* private window: it just isn't remembered */ }
-      draw();
-      box.querySelector(`[data-show="${show}"]`).focus();
     } else if (b.dataset.month !== undefined) {
       const was = picked;
       picked = b.dataset.month === picked ? '' : b.dataset.month;

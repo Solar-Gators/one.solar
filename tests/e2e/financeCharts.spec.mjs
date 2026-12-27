@@ -38,14 +38,15 @@ test('pie and cash flow open the purchases behind them', async ({ page }) => {
   await page.locator('[data-slice="Outreach"]').dispatchEvent('click');
   await expect(count).toContainText('1 of 8 · $10.00');
 
-  // sub-categories: an outer ring and rows under their category; the choice also holds on Cash flow
+  // sub-categories: an outer ring and rows under their category; the choice also holds on the Overview
   await back.click();
   await expect(page.locator('.fin-pie-list .is-sub')).toHaveCount(0);
   await page.locator('[data-subs]').check();
   await expect(page.locator('.fin-pie-list .is-sub')).toContainText(['Motor']);
   await page.locator('path.is-sub[data-slice="Motor"]').dispatchEvent('click');
   await expect(count).toContainText('1 of 8 · $150.00');
-  await page.locator('[data-tab="cash"]').click();
+  await page.locator('[data-tab="overview"]').click();
+  await page.locator('[data-show="flow"]').click();
   await page.locator('.fin-bands [data-go-category="Motor"] .is-hit').click();
   await expect(count).toContainText('1 of 8 · $150.00');
   await back.click();

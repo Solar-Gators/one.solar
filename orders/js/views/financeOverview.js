@@ -9,7 +9,7 @@ import { SPENT } from '../ledger.js';
 import { monthsOf, seasonYears, seasonGone, spendingCurve } from '../financeMath.js';
 
 /** "$1,532", or "-$1,532": whole dollars, for numbers read at a glance (the exact amount is in the title). */
-// "Show subcategories" in the charts: one choice for the pie and Cash flow, remembered in this browser
+// "Show subcategories" in the charts: one choice for the pie and the Overview's months, remembered in this browser
 const SUBS = 'onesolar.finances.subs';
 let subsOn = null;
 export function showSubs(to) {

@@ -1,15 +1,15 @@
 /**
- * Finances (#/finances), laid out the way the Treasurer works (migration 018):
- *   Overview   — where the season stands, and what the Treasurer has to do (financeOverview.js).
- *   Cash flow  — the season's money in and out, or spent vs budget (financeCashFlow.js).
- *   Purchases  — the ledger: every approved request plus anything bought outside the
+ * Finances: four tabs, one question each, the ones opened most first. Each has its own address (#/finances/budget).
+ *   Purchases  — what did we buy, and what's next for it? The ledger: every approved request plus anything bought outside the
  *                site, with the department steps (to submit → request sent → dept
  *                approved → ordered → received, or cancelled), M / E, order #, notes.
- *   Budget     — per category: budget, spent, in the pipeline, left.
- *   Funding    — where the money comes from (expected / received), and the
+ *   Budget     — what's left? Per category: budget, spent, in the pipeline, left.
+ *   Funding    — what's still to come? Where the money comes from (expected / received), and the
  *                Sponsors board's income (financeFunding.js).
- *   Notes      — the Treasurer's planning notes for the season.
- *   Custom sheets — the free-form spreadsheets (js/views/financeSheets.js).
+ *   Overview   — how is the season going? For a meeting: at a glance with what needs doing and the season's notes
+ *                (financeOverview.js), or month by month: money in and out, spent vs budget (financeCashFlow.js).
+ * Under ⋯: the free-form spreadsheets from before the tabs above existed (financeSheets.js), and what's used once a season.
+ * Someone who edits Finances starts on Purchases, someone who only looks starts on Budget.
  * The math is in js/ledger.js. Viewing needs finances.view; changing, finances.edit.
  */
 import { api } from '../api.js';
@@ -34,22 +34,38 @@ import { drawFunding } from './financeFunding.js';
 import { renderSheets } from './financeSheets.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
 
-const TABS = [['overview', 'Overview'], ['cash', 'Cash flow'], ['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding']];
-const MORE_TABS = [['notes', 'Notes'], ['sheets', 'Custom sheets']];
+const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding'], ['overview', 'Overview']];
+const SHEETS = 'sheets';   // not a tab: opened from ⋯
+const VIEWS = [['glance', 'At a glance'], ['flow', 'Money in and out'], ['budget', 'Spent vs budget']];   // the Overview's
+/** Tabs there used to be, for old links and what this browser remembers: where each one's content is now. */
+const MOVED = { cash: ['overview', 'flow'], notes: ['overview', 'glance'] };
 const TAB_KEY = 'onesolar.finances.tab';   // a reload stays on the tab it was on (this browser tab only)
-const readTab = () => {
+const AS_KEY = 'onesolar.finances.overviewAs';
+const stored = (key) => {
   try {
-    const t = sessionStorage.getItem(TAB_KEY);
-    return [...TABS, ...MORE_TABS].some(([k]) => k === t) ? t : 'overview';
+    return sessionStorage.getItem(key) || '';
   } catch {
-    return 'overview';
+    return '';
   }
+};
+const store = (key, value) => {
+  try { sessionStorage.setItem(key, value); } catch { /* private window: a reload starts afresh */ }
+};
+/** A name from an address or from before → a tab there is now ('' if there's none). Also picks the Overview's view it stood for. */
+const toTab = (name) => {
+  if (MOVED[name]) showAs(MOVED[name][1]);
+  const tab = MOVED[name]?.[0] || name;
+  return tab === SHEETS || TABS.some(([k]) => k === tab) ? tab : '';
+};
+const showAs = (as) => {
+  view.as = as;
+  store(AS_KEY, as);
 };
 const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['status', 'By status'], ['category', 'By category'], ['cost', 'Highest cost']];
 
 // Kept while moving around the app.
 // when: a month ("2026-10") or "none" (no date). status: a step, or "@spent" / "@waiting" for every step that counts as bought / approved.
-const view = { tab: readTab(), season: '', q: '', status: '', category: '', receipt: '', when: '', sort: 'newest' };
+const view = { tab: '', as: VIEWS.some(([k]) => k === stored(AS_KEY)) ? stored(AS_KEY) : 'glance', season: '', q: '', status: '', category: '', receipt: '', when: '', sort: 'newest' };
 let adding = false;   // "+ Add a purchase" is working: a second click waits for it
 let added = '';       // the blank purchase it made, until something is typed in it
 const NO_CATEGORY = '(no category)';
@@ -116,8 +132,15 @@ function rememberFocus() {
 /** The dropdowns budgets can follow (Cost center, Subsystem…). */
 const budgetFields = (config) => requestFields(config).filter((f) => (f.type === 'select' || f.type === 'budget') && f.key !== 'priority' && !f.hidden);
 
+const clearFilters = () => Object.assign(view, { q: '', status: '', category: '', receipt: '', when: '', from: '' });
+
 export async function renderFinances(el, ctx) {
   const { config, reloadConfig } = ctx;
+  const asked = toTab(ctx.params?.id || '');
+  if (asked && asked !== view.tab && view.from === asked) clearFilters();   // the browser's Back, from the purchases behind a number
+  view.tab = asked || view.tab || toTab(stored(TAB_KEY)) || (auth.can('finances.edit') ? 'purchases' : 'budget');
+  store(TAB_KEY, view.tab);
+  if (ctx.params?.id !== view.tab) history.replaceState(null, '', `#/finances/${view.tab}`);
   const rerender = async () => {
     await ctx.rerender();
     refocus();
@@ -199,8 +222,17 @@ export async function renderFinances(el, ctx) {
   ])];
   const fileCount = (l) => (l.kind === 'request' ? requestFiles?.[l.request.id] : purchaseFiles?.[l.purchaseId]) || 0;
 
-  const tabLink = ([k, label]) => `<a href="#/finances" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
-    k === 'purchases' ? ` <span class="muted small">${lines.length}</span>` : ''}</a>`;
+  const today = todayISO();
+  const due = moneyDue(funds, sponsors.pledged, today);
+  // a number on a tab is always something to look at there
+  const count = (list, says) => (list.length ? [list.length, says] : null);
+  const marks = {
+    purchases: canEdit && count(lines.filter((l) => l.status === 'to_submit'), 'to submit'),
+    budget: count(table.rows.filter((r) => r.left !== null && r.left < 0), 'over'),
+    funding: count(due.filter((d) => d.late), 'late'),
+  };
+  const tabLink = ([k, label]) => `<a href="#/finances/${k}" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
+    marks[k] ? ` <span class="fin-tab-n">${marks[k][0]}<span> ${marks[k][1]}</span></span>` : ''}</a>`;
   el.innerHTML = `
     ${takeFlash()}
     ${load.note('Receipts may show as missing when they aren\'t.')}
@@ -213,13 +245,13 @@ export async function renderFinances(el, ctx) {
       </div>
       <div class="card-actions">
         ${canEdit ? '<button type="button" class="btn btn-primary" id="ledger-add" data-shortcut="create">+ Add a purchase</button><input type="file" id="fin-import" accept=".xlsx" hidden>' : ''}
-        ${moreMenu([canEdit ? '<button type="button" id="fin-import-pick">Import from spreadsheet…</button>' : '', '<button type="button" id="fin-download">Download .xlsx</button>',
-          canEdit && Number(config.schemaVersion) >= 25 ? '<button type="button" id="edit-steps" title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : ''])}
+        ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>', `<a href="#/finances/${SHEETS}" data-tab="${SHEETS}">Custom sheets</a>`,
+          canEdit && Number(config.schemaVersion) >= 25 ? '<button type="button" id="edit-steps" title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
+          canEdit ? '<button type="button" id="fin-import-pick">Import from spreadsheet…</button>' : ''])}
       </div>
     </div>
 
-    <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}
-      <details class="head-more fin-more"><summary${MORE_TABS.some(([k]) => k === view.tab) ? ' aria-current="page"' : ''}>${esc(MORE_TABS.find(([k]) => k === view.tab)?.[1] || 'More')} <span aria-hidden="true">▾</span></summary><div class="head-more-pop">${MORE_TABS.map(tabLink).join('')}</div></details></nav>
+    <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}</nav>
     <div id="fin-errors">${boxError}</div>
     <div id="fin-tab"></div>
     ${canEdit ? '<div id="fin-deleted"></div>' : ''}`;
@@ -234,13 +266,16 @@ export async function renderFinances(el, ctx) {
     errors.replaceChildren();
   }, true);
 
-  /** Another tab. category: the one picked on the Budget tab. */
-  const openTab = (tab, category = '') => {
+  /** Another tab, at its own address (so the browser's Back works). category: the one picked on the Budget tab. */
+  const openTab = async (name, category = '') => {
+    const tab = toTab(name);
+    const moved = tab !== view.tab;
     view.tab = tab;
     boxError = '';
     if (category) view.budgetPick = category;
-    try { sessionStorage.setItem(TAB_KEY, tab); } catch { /* private window: a reload starts on Overview */ }
-    return rerender();
+    if (location.hash !== `#/finances/${tab}`) history.pushState(null, '', `#/finances/${tab}`);
+    await rerender();
+    if (moved && view.tab === tab) scrollTo(0, 0);
   };
   /** The purchases behind a number: only these filters, everything else off. */
   const openPurchases = (filters) => {
@@ -249,9 +284,9 @@ export async function renderFinances(el, ctx) {
     view.from = from;
     return openTab('purchases');
   };
-  el.querySelector('.fin-tabs').addEventListener('click', (e) => {
-    const a = e.target.closest('[data-tab]');
-    if (!a) return;
+  el.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-tab]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // (a new window: its address opens the same tab)
     e.preventDefault();
     view.from = '';
     openTab(a.dataset.tab);
@@ -290,16 +325,39 @@ export async function renderFinances(el, ctx) {
   // 133: names for a purchase's subsystem; if they don't load, that box is left out
   const orgName = (id) => org?.subsystems.find((x) => x.id === id)?.name || org?.divisions.find((x) => x.id === id)?.name || '';
   for (const l of lines) if (l.kind === 'own') l.orgName = orgName(l.org);
-  const today = todayISO();
   const shared = { ...ctx, org, rerender, view, openTab, openPurchases, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
-    due: moneyDue(funds, sponsors.pledged, today), canEdit, canBudget: canBudget && thisSeason, thisSeason, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
-  if (view.tab === 'overview') drawOverview(box, shared);
-  else if (view.tab === 'cash') drawCashFlow(box, shared);
+    due, canEdit, canBudget: canBudget && thisSeason, thisSeason, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
+  if (view.tab === 'overview') drawSeason(box, shared);
   else if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.tab === 'budget') drawBudget(box, shared);
   else if (view.tab === 'funding') drawFunding(box, shared);
-  else if (view.tab === 'notes') drawNotes(box, shared);
-  else await renderSheets(box, ctx);
+  else {
+    box.innerHTML = '<p class="fin-back"><a href="#/finances/purchases" data-tab="purchases">← Back to Purchases</a></p><h2 class="fin-sheets-title">Custom sheets</h2><div></div>';
+    await renderSheets(box.lastElementChild, ctx);
+  }
+}
+
+/** The Overview: at a glance (with the season's notes), or month by month one of two ways. */
+function drawSeason(box, s) {
+  box.innerHTML = `<div class="segmented fin-as" role="group" aria-label="Show">${VIEWS.map(([k, l]) => `<button type="button" data-show="${k}" aria-pressed="${view.as === k}">${l}</button>`).join('')}</div><div></div>`;
+  box.firstElementChild.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-show]');
+    if (!b) return;
+    showAs(b.dataset.show);
+    // the boxes in here are saved when they lose the focus, so it's safe to draw again from what was read, notes included
+    const fresh = box.cloneNode(false);
+    box.replaceWith(fresh);
+    drawSeason(fresh, s);
+    fresh.querySelector(`[data-show="${view.as}"]`).focus();
+  });
+  const inside = box.lastElementChild;
+  if (view.as !== 'glance') return drawCashFlow(inside, s, view.as);
+  drawOverview(inside, s);
+  const notes = document.createElement('section');
+  notes.className = 'card fin-notes';
+  notes.innerHTML = '<h2>Notes for this season</h2><div></div>';
+  inside.firstElementChild.append(notes);
+  drawNotes(notes.lastElementChild, s);
 }
 
 /** What came in and is expected, from funding sources and sponsor cards together (each card counted once; donated parts apart). */
@@ -480,7 +538,7 @@ function drawPurchases(box, s) {
     const waiting = counted.filter((l) => COMMITTED.has(l.status)).length;
     const coming = counted.filter((l) => l.status === 'ordered').length;
     return `<h2>What's shown</h2><dl class="ledger-sum">${line('Purchases', counted.length)}${line('Total', fmtMoney(total))}${counted.length ? line('Largest', fmtMoney(Math.max(...costs))) + line('Average', fmtMoney(total / counted.length)) : ''}
-      ${waiting ? line('Not ordered yet', waiting) : ''}${coming ? line('Waiting to arrive', coming) : ''}${list.length > counted.length ? line('Cancelled (not counted)', list.length - counted.length) : ''}</dl>
+      ${waiting ? line('Not ordered yet', waiting) : ''}${coming ? line('On the way', coming) : ''}${list.length > counted.length ? line('Cancelled (not counted)', list.length - counted.length) : ''}</dl>
       <p class="muted small">Follows the search and filters. Pick a purchase for its order number, notes and files.</p>`;
   };
   /** A refund comes from the same store, for the same subsystem. */
@@ -508,7 +566,24 @@ function drawPurchases(box, s) {
     return `<tr class="ledger-day"><td colspan="5"><span>${name}</span><span>${fmtMoney(day)}</span></td></tr>`;
   };
 
+  const noReceipt = (l) => SPENT.has(l.status) && l.amount > 0 && !s.fileCount(l);
+  // The lists the Treasurer opens most, one click away: { status, receipt } with everything else off.
+  const quick = [
+    { label: 'All', status: '', receipt: '', n: lines.length },
+    { label: 'To submit', status: 'to_submit', receipt: '', n: lines.filter((l) => l.status === 'to_submit').length },
+    { label: 'On the way', status: 'ordered', receipt: '', n: lines.filter((l) => l.status === 'ordered').length },
+    ...(s.receiptsKnown ? [{ label: 'No receipt', status: '', receipt: 'missing', n: lines.filter((l) => noReceipt(l)).length }] : []),
+  ];
+  const isOn = (x) => view.status === x.status && (view.receipt || '') === x.receipt && !view.q && !view.category && !view.when;
+  const drawQuick = () => {
+    const at = document.activeElement?.dataset?.quickList;
+    const host = box.querySelector('[data-quick]');
+    host.innerHTML = quick.map((x, i) => (x.n || isOn(x) || !i ? `<span class="list-view"><button type="button" data-view data-quick-list="${i}" aria-pressed="${isOn(x)}">${x.label} <span class="list-view-n">${x.n}</span></button></span>` : '')).join('');
+    if (at !== undefined) host.querySelector(`[data-quick-list="${at}"]`)?.focus();
+  };
+
   const draw = () => {
+    drawQuick();
     const list = shown();
     const total = list.filter((l) => l.status !== 'cancelled').reduce((sum, l) => sum + (l.amount || 0), 0);
     const byDay = ['newest', 'oldest'].includes(view.sort);
@@ -522,7 +597,6 @@ function drawPurchases(box, s) {
     openLine(list.find((l) => view.open === l.key || (l.purchaseId && view.open === `p:${l.purchaseId}`)) || null);
   };
 
-  const noReceipt = (l) => SPENT.has(l.status) && l.amount > 0 && !s.fileCount(l);
   const filters = [{ key: 'category', label: 'Category', all: 'All categories', options: [...categories.map((c) => [c, c]), ...(lines.some((l) => !l.category) ? [[NO_CATEGORY, 'No category']] : [])] },
     ...(seasonYears(s.season) ? [{ key: 'when', label: 'Month', all: 'All season', options: [...monthsOf(s.season).map((m) => [m, monthName(m)]), ['none', 'No date']] }] : []),
     { key: 'receipt', label: 'Receipt', all: 'With or without', options: [['missing', 'Missing (bought, no file attached)'], ['has', 'Has a file']] }];
@@ -536,6 +610,7 @@ function drawPurchases(box, s) {
   const fromTab = TABS.find(([k]) => k === view.from && k !== 'purchases');
   box.innerHTML = `
     ${fromTab ? `<p class="fin-back"><button type="button" class="link-btn" data-back>← Back to ${esc(fromTab[1])}</button></p>` : ''}
+    <div class="list-views" role="group" aria-label="Quick lists" data-quick></div>
     ${listBar({ q: view.q, placeholder: 'Search description, order #, notes…', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
       extra: `<select id="ledger-step" class="list-bar-select" aria-label="Step">${stepOptions}</select><select id="ledger-sort" class="list-bar-select" aria-label="Sort">${SORTS.map(([k, l]) => `<option value="${k}" ${k === view.sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`,
     })}
@@ -638,9 +713,19 @@ function drawPurchases(box, s) {
     const btn = e.target.closest('button');
     if (!btn) return void (e.target.closest('#ledger-body') && !e.target.closest('a, input, select') && lineOf(e.target) && openLine(lineOf(e.target), true));
     if (btn.hasAttribute('data-panel-close')) return openLine(null);
+    if (btn.dataset.quickList) {
+      const { status, receipt } = quick[Number(btn.dataset.quickList)];
+      Object.assign(view, { q: '', status, category: '', when: '' });
+      box.querySelector('#ledger-q').value = '';
+      box.querySelector('#ledger-step').value = status;
+      const pick = box.querySelector('[data-filter="receipt"]');   // changed in the bar, so its chips follow
+      pick.value = receipt;
+      pick.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
     if (btn.hasAttribute('data-back')) {
       const tab = view.from;
-      Object.assign(view, { q: '', status: '', category: '', receipt: '', when: '', from: '' });
+      clearFilters();
       return s.openTab(tab);
     }
     const l = lineOf(btn);
@@ -1223,11 +1308,12 @@ function drawBudget(box, s) {
 function drawNotes(box, s) {
   const { canEdit, seasonInfo, season, showError } = s;
   box.innerHTML = canEdit
-    ? `<textarea id="fin-notes" data-rich rows="14" placeholder="Plans and reminders for this season, e.g. $13,970 minimum for competition; could get $5,400 from ECE…">${esc(seasonInfo.notes || '')}</textarea>
+    ? `<textarea id="fin-notes" data-rich rows="6" aria-label="Notes for this season" placeholder="Plans and reminders for this season, e.g. $13,970 minimum for competition; could get $5,400 from ECE…">${esc(seasonInfo.notes || '')}</textarea>
        <p class="muted small" id="notes-status">Saves when you click away.</p>`
-    : `<section class="card rich rt-text">${seasonInfo.notes ? renderRichText(seasonInfo.notes) : '<p class="muted">No notes yet.</p>'}</section>`;
+    : `<div class="rich rt-text">${seasonInfo.notes ? renderRichText(seasonInfo.notes) : '<p class="muted">No notes yet.</p>'}</div>`;
   box.querySelector('#fin-notes')?.addEventListener('change', async (e) => {
     try {
+      seasonInfo.notes = e.target.value;   // first: the Overview may be drawn again meanwhile
       await api.saveFinanceSeason(season, { notes: e.target.value });
       box.querySelector('#notes-status').textContent = 'Saved.';
     } catch (err) {

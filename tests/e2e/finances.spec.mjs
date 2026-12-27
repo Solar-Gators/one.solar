@@ -67,7 +67,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await q(`insert into sponsor_cards (name, stage, season, kind, amount) values ('Molicel', 'received', $1, 'In-kind (parts or services)', 3000), ('Ford', 'received', $1, 'Sponsorship', 1000)`, [season]);
 
   // Money and donated parts are kept apart: 2,000 + 1,000 in, 850 spent
-  await open(page, '/finances/', '.fin-over');
+  await open(page, '/finances/#/finances/overview', '.fin-over');
   const stat = (key) => page.locator(`.fin-over [data-stat="${key}"]`);
   await expect(stat('received')).toHaveAttribute('title', /^\$3,000\.00\./);
   await expect(page.locator('.fin-stand')).toContainText('Plus $3,000 in donated parts');
@@ -161,7 +161,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   expect(problems).toEqual([]);
 });
 
-test('Overview, Cash flow and Funding: numbers open what is behind them, payments keep their day, a received sponsor is asked about', async ({ page }) => {
+test('Overview, money in and out, and Funding: numbers open what is behind them, payments keep their day, a received sponsor is asked about', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia3@ufl.edu', password }, ['member', 'treasurer', 'coordinator']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
@@ -176,7 +176,7 @@ test('Overview, Cash flow and Funding: numbers open what is behind them, payment
   await q(`insert into sponsor_cards (name, stage, season, kind) values ('Ford', 'contacted', $1, 'Sponsorship')`, [season]);
 
   // "Where it went" → the purchases under it, subcategories too, adding up to the same number
-  await open(page, '/finances/', '.fin-over');
+  await open(page, '/finances/#/finances/overview', '.fin-over');
   await expect(page.locator('.fin-over [data-stat="spent"]')).toHaveText('$540');
   await expect(page.locator('.fin-went [data-go-category="Electrical"]')).toContainText('$500');
   await page.locator('.fin-went [data-go-category="Electrical"]').click();
@@ -199,8 +199,9 @@ test('Overview, Cash flow and Funding: numbers open what is behind them, payment
   await page.locator('.os-toast-undo').click();
   await expect(uni.locator('.fund-in')).toHaveText('$1,500');
 
-  // Cash flow: by month in this season, both ways
-  await page.locator('[data-tab="cash"]').click();
+  // Money in and out: by month in this season, both ways
+  await page.locator('[data-tab="overview"]').click();
+  await page.locator('[data-show="flow"]').click();
   await expect(page.locator('.fin-month')).toHaveCount(12);
   await expect(page.locator(`[data-month="${first}-09"]`)).toHaveAttribute('aria-label', `September ${first}: $1,500 in, $300 out`);
   await expect(page.locator('.fin-key')).toContainText('$40 out has no date');
@@ -234,10 +235,95 @@ test('Overview, Cash flow and Funding: numbers open what is behind them, payment
   await expect.poll(async () => (await q(`select c.stage, c.amount::float a, c.received_on::text d, f.name f from sponsor_cards c left join finance_funds f on f.id = c.fund_id where c.id = $1`, [id]))[0])
     .toEqual({ stage: 'received', a: 750, d: `${second}-02-03`, f: 'Sponsors' });
   await open(page, '/finances/', '.fin-tabs');
-  await page.locator('[data-tab="cash"]').click();
+  await page.locator('[data-tab="overview"]').click();
   await page.locator('[data-show="flow"]').click();
   await expect(page.locator(`[data-month="${second}-02"]`)).toHaveAttribute('aria-label', `February ${second}: $750 in, $0 out`);
   await expect(page.locator('[data-stat="In"]')).toContainText('$2,250');
+  expect(problems).toEqual([]);
+});
+
+test('Four tabs with their own addresses: who starts where, old links, Back, quick lists, notes and custom sheets', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia4@ufl.edu', password }, ['member', 'treasurer']);
+  const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
+  const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);
+  await q(`update app_settings set value = value || jsonb_build_object('budgets', $1::jsonb) where key = 'workflow'`,
+    [JSON.stringify({ field: 'budget_line', defaultFrom: 'subsystem', block: false, order: [], parents: {}, amounts: { Aero: '100' } })]);
+  await q(`insert into finance_purchases (season, description, amount, category, dept_status) values
+    ($1, 'Foam', 160, 'Aero', 'received'), ($1, 'Tape', 5, 'Aero', 'to_submit'), ($1, 'Cloth', 30, 'Aero', 'ordered')`, [season]);
+  await q(`insert into finance_funds (season, name, kind, expected, expected_on) values ($1, 'ECE', 'Department', 500, '2020-01-01')`, [season]);
+  await q(`with s as (insert into finance_sheets (name, position, columns) values ('Reimbursements', -1, '[{"key": "who", "label": "Who", "type": "text"}]') returning id) insert into finance_rows (sheet_id, data) select id, '{"who": "Sam"}' from s`);
+  const tab = (name) => page.locator('.fin-tabs').getByRole('link', { name });
+  const current = page.locator('.fin-tabs [aria-current="page"]');
+  const rows = page.locator('#ledger-body tr[data-line]');
+
+  // Someone who edits starts on Purchases; the tabs say in words what needs a look
+  await open(page, '/finances/', '.fin-tabs');
+  await expect(page.locator('.fin-tabs a')).toHaveCount(4);
+  await expect(current).toHaveText('Purchases 1 to submit');
+  await expect(tab('Budget 1 over')).toHaveAttribute('href', '#/finances/budget');
+  await expect(tab('Funding 1 late')).toBeVisible();
+  await expect(page).toHaveURL(/#\/finances\/purchases$/);
+
+  // Quick lists: one click, and everything else off
+  await page.fill('#ledger-q', 'nothing like it');
+  await expect(rows).toHaveCount(0);
+  const quick = page.getByRole('group', { name: 'Quick lists' });
+  await quick.getByRole('button', { name: 'No receipt 2' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator('#ledger-q')).toHaveValue('');
+  await quick.getByRole('button', { name: 'To submit 1' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('#ledger-step')).toHaveValue('to_submit');
+  await expect(quick.getByRole('button', { name: 'To submit 1' })).toHaveAttribute('aria-pressed', 'true');
+  await quick.getByRole('button', { name: 'All 3' }).click();
+  await expect(rows).toHaveCount(3);
+
+  // The browser's Back goes to the tab before; from the purchases behind a number it also takes their filters off
+  await tab('Overview').click();
+  await page.locator('[data-stat="spent"]').click();
+  await expect(rows).toHaveCount(2);
+  await page.goBack();
+  await expect(page.locator('.fin-over')).toBeVisible();
+  await expect(current).toHaveText('Overview');
+  await tab('Purchases').click();
+  await expect(rows).toHaveCount(3);
+
+  // Notes are on the Overview, and what's typed is still there after looking at another view
+  await tab('Overview').click();
+  await page.locator('.fin-notes [contenteditable="true"]').fill('Ask ECE');
+  await page.locator('[data-show="budget"]').click();
+  await expect(page.locator('.fin-notes')).toHaveCount(0);
+  await page.locator('[data-show="glance"]').click();
+  await expect(page.locator('.fin-notes')).toContainText('Ask ECE');
+  await expect.poll(async () => (await q(`select notes from finance_seasons where season = $1`, [season]))[0]?.notes).toContain('Ask ECE');
+
+  // Custom sheets: under the three dots, whole
+  await page.locator('.page-header .head-more > summary').click();
+  await page.getByRole('link', { name: 'Custom sheets' }).click();
+  await expect(page.locator('#sheet-body input').first()).toHaveValue('Sam');
+  await expect(page.locator('#download')).toBeVisible();
+  await expect(current).toHaveCount(0);
+
+  // Addresses and remembered tabs from before land where their content went
+  for (const [old, now, seen] of [['cash', 'overview', '.fin-months'], ['notes', 'overview', '.fin-notes'], ['nonsense', 'purchases', '#ledger-body']]) {
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(`/help/`);
+    await open(page, `/finances/#/finances/${old}`, seen);
+    await expect(page).toHaveURL(new RegExp(`#/finances/${now}$`));
+  }
+  await page.evaluate(() => sessionStorage.setItem('onesolar.finances.tab', 'cash'));
+  await page.goto('/help/');
+  await open(page, '/finances/', '.fin-months');
+
+  // Someone who only looks starts on what's left
+  await q(`delete from profile_roles where role = 'treasurer'`);
+  await q(`insert into profile_roles (user_id, role) select id, 'coordinator' from profiles`);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto('/help/');
+  await open(page, '/finances/', '.budget-ledger');
+  await expect(current).toHaveText('Budget 1 over');
+  await expect(tab('Purchases')).toHaveText('Purchases');
   expect(problems).toEqual([]);
 });
 

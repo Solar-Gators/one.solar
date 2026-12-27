@@ -1,6 +1,6 @@
 /**
  * Finances → Funding: a card for each place money comes from (how much is in, how much is to come, how late it is), with
- * every payment under it. "+ Money in" records a payment on its day (104), which is what Cash flow is drawn from.
+ * every payment under it. "+ Money in" records a payment on its day (104), which is what the Overview's months are drawn from.
  */
 import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, moreMenu, setFlash } from '../ui.js';

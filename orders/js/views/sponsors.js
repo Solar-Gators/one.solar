@@ -910,7 +910,7 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
       <textarea id="kinds" rows="4" placeholder="One per line">${esc(state.kinds.join('\n'))}</textarea>
 
       <h3 class="sub-heading">When money is received</h3>
-      <p class="muted small">Cards in a "money received" stage count on the <a href="#/finances">Finances</a> Funding tab on their own.</p>
+      <p class="muted small">Cards in a "money received" stage count on the <a href="#/finances/funding">Finances</a> Funding tab on their own.</p>
       ${sheets.length
         ? `<details class="about" ${state.income.sheet ? 'open' : ''}><summary>Also copy it into one of your own sheets</summary>
             <div class="field"><label for="income-sheet">Add a row to this Finances sheet</label>

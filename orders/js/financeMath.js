@@ -1,5 +1,5 @@
 /**
- * The sums behind Finances → Overview and Cash flow, as plain functions (tests/financeFlow.test.mjs).
+ * The sums behind Finances → Overview, as plain functions (tests/financeFlow.test.mjs).
  * A season is one school year, August to July.
  */
 import { SPENT, isInKind, fundAmounts } from './ledger.js';
