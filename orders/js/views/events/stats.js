@@ -18,6 +18,9 @@ import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip,
 let closeBound = false;
 const TABS = [['people', 'People'], ['events', 'Events'], ['groups', 'Divisions & subsystems']];
 
+/** "Electrical · Battery" as "Battery": the table shows the subsystem, the files keep both. */
+const shortPlace = (text) => `<span title="${esc(text)}">${esc(text.split(', ').map((p) => p.split(' · ').at(-1)).join(', '))}</span>`;
+
 async function loadAll() {
   const [b, events, invitees, rsvps, attendance] = await Promise.all([loadBase(), ev.events(), ev.invitees(), ev.rsvps(), ev.attendance()]);
   return { b, data: { events, invitees, rsvps, attendance, people: b.people, org: b.org, divisions: b.divisions, subsystems: b.subsystems } };
@@ -99,7 +102,18 @@ function readFilters(form, f) {
   });
 }
 
-/** A sortable table with download buttons. cols: [{ key, label, num, html(row), value(row) }]. */
+/** How much of what they could have come to: a quiet bar, "9 of 15", 60%. */
+const share = (n, of, rate, words = `${n} of ${of}`) => (rate === null ? '<span class="muted">—</span>'
+  : `<span class="ev-share"><span class="ev-share-bar" aria-hidden="true"><span style="width:${Math.min(100, Math.round(rate * 100))}%"></span></span>${words ? `<span>${esc(words)}</span>` : ''} <span class="muted">${pct(rate)}</span></span>`);
+
+/** The ones behind "Columns ▾", by name: a kind of event is one choice for all of them. Kept in this browser, per tab. */
+const extrasOf = (cols) => [...new Set(cols.filter((c) => c.extra).map((c) => c.extra))];
+
+/**
+ * A sortable table with download buttons. cols: [{ key, label, num, html(row), value(row) }], in the order the files have
+ * them (always all of them). On the page a column can have another heading (head), another place (at), or be one of
+ * those behind "Columns ▾" (extra: what it's called there); the column it's sorted by always shows.
+ */
 function table(box, f, cols, rows, { name, empty, onRow }) {
   // The chosen column, else the first (names A to Z; dates newest first).
   const chosen = cols.find((c) => c.key === f.sort);
@@ -116,13 +130,26 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
   const tree = rows.some((r) => r.kids);   // rows with rows under them stay above them, however it's sorted
   const sorted = order(rows).flatMap((r) => [r, ...order(r.kids || [])]);
   Object.assign(box.dataset, { sortKey: sortCol.key, sortDir: dir });   // what's shown, so a click flips it
+  const picked = remember.get(`stats-cols-${name}`, []);
+  const extras = extrasOf(cols);
+  const shown = cols.map((c, i) => ({ c, at: c.at ?? i })).filter(({ c }) => !c.extra || picked.includes(c.extra) || c === chosen).sort((a, z) => a.at - z.at).map((x) => x.c);
+  const wasOpen = box.querySelector('[data-cols]')?.open;
+  const at = document.activeElement?.closest?.('[data-cols] input')?.value;
+  const zero = (c, r) => (c.num && !c.value(r) ? ' is-zero' : '');
   box.innerHTML =`<div class="ev-table-tools"><span class="muted small">${sorted.length} ${sorted.length === 1 ? 'row' : 'rows'}</span>
+      ${extras.length ? `<details class="list-display" data-cols${wasOpen ? ' open' : ''}><summary class="btn btn-sm btn-ghost">Columns${picked.filter((x) => extras.includes(x)).length ? ` · ${picked.filter((x) => extras.includes(x)).length}` : ''} <span aria-hidden="true">▾</span></summary>
+        <div class="list-filter-pop">${extras.map((x) => `<label class="pm-check"><input type="checkbox" value="${esc(x)}" ${picked.includes(x) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div></details>` : ''}
       <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button></div>
-    ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable ev-stats-table${tree ? ' os-tree' : ''}" data-fit><thead><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${c === sortCol ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
-      <button type="button" class="ev-sort" data-sort="${esc(c.key)}">${esc(c.label)}${c === sortCol ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
-      <tbody>${sorted.map((r) => `<tr ${tree ? `class="${r.parent ? 'is-sub' : 'is-main'}"` : ''} ${onRow ? `data-href="${esc(onRow(r))}"` : ''}>${cols.map((c, i) => `<td data-label="${esc(c.label)}" class="${c.num ? 'num' : ''}${i ? '' : ' cell-primary'}">${c.html ? c.html(r) : esc(c.value(r) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable ev-stats-table${tree ? ' os-tree' : ''}"><thead><tr>${shown.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${c === sortCol ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+      <button type="button" class="ev-sort" data-sort="${esc(c.key)}">${esc(c.head || c.label)}${c === sortCol ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
+      <tbody>${sorted.map((r) => `<tr ${tree ? `class="${r.parent ? 'is-sub' : 'is-main'}"` : ''} ${onRow ? `data-href="${esc(onRow(r))}"` : ''}>${shown.map((c, i) => `<td data-label="${esc(c.head || c.label)}" class="${c.num ? 'num' : ''}${zero(c, r)}${i ? '' : ' cell-primary'}">${c.html ? c.html(r) : esc(c.value(r) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       : `<p class="empty">${empty}</p>`}`;
   const plain = () => [cols.map((c) => c.label), ...sorted.map((r) => cols.map((c) => (c.export ? c.export(r) : c.value(r) ?? '')))];
+  if (at) [...box.querySelectorAll('[data-cols] input')].find((x) => x.value === at)?.focus();
+  box.querySelector('[data-cols]')?.addEventListener('change', () => {
+    remember.set(`stats-cols-${name}`, [...box.querySelectorAll('[data-cols] input:checked')].map((x) => x.value));
+    box.dispatchEvent(new CustomEvent('ev-columns'));
+  });
   box.querySelector('[data-csv]').onclick = () => downloadFile(`${name}-${fileDate()}.csv`, toCsv(plain()));
   box.querySelector('[data-xlsx]').onclick = () => attempt(() => {
     const [head, ...body] = plain();
@@ -197,14 +224,14 @@ export async function renderEventStats(el, ctx) {
     const cats = b.categories.filter((c) => !c.archived_at && (!f.categories.length || f.categories.includes(c.id)));
     if (tab === 'people') {
       const rows = peopleStats(data, opts).filter((r) => !f.rate || (r.rate !== null && (r.rate < opts.threshold) === (f.rate === 'below')));
-      const num = (key, label, fn = (r) => r[key]) => ({ key, label, num: true, value: fn });
+      const num = (key, label, fn = (r) => r[key], more = {}) => ({ key, label, num: true, value: fn, ...more });
       table(out, f, [
         { key: 'name', label: 'Name', value: (r) => r.person.full_name || r.person.email, html: (r) => `<a href="#/events/stats/person/${esc(r.person.id)}">${esc(r.person.full_name || r.person.email)}</a>` },
-        { key: 'place', label: 'Division / subsystem', value: (r) => placeOf(b, r.person.id) },
-        num('invited', 'Invited'), num('came', 'Came'), num('late', 'Late'), num('walkIns', 'Walk-ins'), num('excused', 'Excused'), num('missed', 'Missed'),
-        { key: 'rate', label: 'Rate', num: true, value: (r) => r.rate, html: (r) => pct(r.rate), export: (r) => (r.rate === null ? '' : Math.round(r.rate * 100)) },
+        { key: 'place', label: 'Division / subsystem', head: 'Subsystem', value: (r) => placeOf(b, r.person.id), html: (r) => shortPlace(placeOf(b, r.person.id)) },
+        num('invited', 'Invited', undefined, { extra: 'Times invited' }), num('came', 'Came', undefined, { extra: 'Times they came, walk-ins too', head: 'Times came' }), num('late', 'Late'), num('walkIns', 'Walk-ins', undefined, { extra: 'Walk-ins' }), num('excused', 'Excused'), num('missed', 'Missed'),
+        { key: 'rate', label: 'Rate', head: 'Came', at: 1.5, value: (r) => r.rate, html: (r) => share(r.cameInvited, r.invited - r.excused, r.rate), export: (r) => (r.rate === null ? '' : Math.round(r.rate * 100)) },
         { key: 'last', label: 'Last came', value: (r) => r.lastCame, html: (r) => (r.lastCame ? esc(new Date(r.lastCame).toLocaleDateString()) : '<span class="muted">—</span>'), export: (r) => (r.lastCame ? r.lastCame.slice(0, 10) : '') },
-        ...cats.map((c) => num(`cat:${c.id}`, c.name, (r) => r.byCategory[c.id] || 0)),
+        ...cats.map((c) => num(`cat:${c.id}`, c.name, (r) => r.byCategory[c.id] || 0, { extra: 'Kinds of event' })),
       ], rows, { name: 'attendance-people', empty: 'Nobody matches these filters.', onRow: (r) => `#/events/stats/person/${r.person.id}` });
       out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${n} event${n === 1 ? '' : 's'} counted. Rate: events they came to out of those they were invited to and weren't excused from.</p>`);
     } else if (tab === 'events') {
@@ -214,11 +241,11 @@ export async function renderEventStats(el, ctx) {
         { key: 'date', label: 'Date', value: (r) => r.event.starts_at, html: (r) => esc(new Date(r.event.starts_at).toLocaleDateString()), export: (r) => r.event.starts_at.slice(0, 10) },
         { key: 'title', label: 'Event', value: (r) => r.event.title, html: (r) => `<a href="${eventHref(r.event.id)}">${esc(r.event.title)}</a>` },
         { key: 'category', label: 'Category', value: (r) => b.categoryById.get(r.event.category_id)?.name || '', html: (r) => categoryChip(b, r.event.category_id) },
-        { key: 'invited', label: 'Invited', num: true, value: (r) => r.invited }, { key: 'yes', label: 'Said going', num: true, value: (r) => r.yes },
-        { key: 'came', label: 'Came', num: true, value: (r) => r.came }, { key: 'walkIns', label: 'Walk-ins', num: true, value: (r) => r.walkIns },
+        { key: 'invited', label: 'Invited', num: true, value: (r) => r.invited, extra: 'Invited' }, { key: 'yes', label: 'Said going', num: true, value: (r) => r.yes, extra: 'Said going' },
+        { key: 'came', label: 'Came', head: 'Everyone who came', num: true, value: (r) => r.came, extra: 'Everyone who came, walk-ins too' }, { key: 'walkIns', label: 'Walk-ins', num: true, value: (r) => r.walkIns, extra: 'Walk-ins' },
         { key: 'late', label: 'Late', num: true, value: (r) => r.late }, { key: 'excused', label: 'Excused', num: true, value: (r) => r.excused },
-        { key: 'turnout', label: 'Turnout', num: true, value: (r) => r.turnout, html: (r) => pct(r.turnout), export: (r) => (r.turnout === null ? '' : Math.round(r.turnout * 100)) },
-        { key: 'groups', label: 'By division', value: (r) => r.groups.filter((g) => g.kind === 'division' && g.invited).map((g) => `${g.name} ${g.came}/${g.invited}`).join(', ') },
+        { key: 'turnout', label: 'Turnout', head: 'Came', at: 2.5, value: (r) => r.turnout, html: (r) => share(r.cameInvited, r.invited, r.turnout), export: (r) => (r.turnout === null ? '' : Math.round(r.turnout * 100)) },
+        { key: 'groups', label: 'By division', extra: 'By division', value: (r) => r.groups.filter((g) => g.kind === 'division' && g.invited).map((g) => `${g.name} ${g.came}/${g.invited}`).join(', ') },
       ], rows, { name: 'attendance-events', empty: 'No events match these filters.', onRow: (r) => eventHref(r.event.id) });
       out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${rows.length} event${rows.length === 1 ? '' : 's'}${avg.length ? `; average turnout ${pct(avg.reduce((s, r) => s + r.turnout, 0) / avg.length)}, ${Math.round(rows.reduce((s, r) => s + r.came, 0) / rows.length)} people on average` : ''}. Turnout: invited people who came, out of everyone invited.</p>`);
     } else {
@@ -234,16 +261,17 @@ export async function renderEventStats(el, ctx) {
         { key: 'name', label: f.groupBy === 'subsystem' ? 'Subsystem' : 'Division', value: (r) => (f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name),
           html: (r) => people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name), export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
         { key: 'people', label: 'People', num: true, value: (r) => r.people },
-        { key: 'avg', label: 'Average rate', num: true, value: (r) => r.avgRate, html: (r) => pct(r.avgRate), export: (r) => (r.avgRate === null ? '' : Math.round(r.avgRate * 100)) },
+        { key: 'avg', label: 'Average rate', value: (r) => r.avgRate, html: (r) => share(0, 0, r.avgRate, ''), export: (r) => (r.avgRate === null ? '' : Math.round(r.avgRate * 100)) },
         { key: 'above', label: `At or above ${f.threshold}%`, num: true, value: (r) => r.above, html: (r) => people(r, r.above, 'atleast') },
         { key: 'below', label: `Below ${f.threshold}%`, num: true, value: (r) => r.below, html: (r) => people(r, r.below, 'below') },
-        { key: 'came', label: 'Check-ins', num: true, value: (r) => r.came }, { key: 'invited', label: 'Invitations', num: true, value: (r) => r.invited },
+        { key: 'came', label: 'Check-ins', num: true, value: (r) => r.came, extra: 'Check-ins' }, { key: 'invited', label: 'Invitations', num: true, value: (r) => r.invited, extra: 'Invitations' },
       ], rows, { name: `attendance-${f.groupBy === 'subsystem' ? 'subsystems' : 'divisions'}`, empty: 'Nothing to show.' });
       out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${n} event${n === 1 ? '' : 's'} counted. Someone in two ${f.groupBy === 'subsystem' ? 'subsystems' : 'divisions'} counts in both. The threshold only sorts people; it isn't a rule.</p>`);
     }
     const chips = inUse();
     if (chips) out.insertAdjacentHTML('afterbegin', `<p class="os-linked">${chips}</p>`);
   };
+  out.addEventListener('ev-columns', () => draw());
   /** The three tabs carry the filters along. */
   const drawTabs = () => el.querySelectorAll('[data-stats-tab]').forEach((a) => (a.href = addressOf({ ...f, rate: '' }, a.dataset.statsTab)));
   const drawBar = () => {
