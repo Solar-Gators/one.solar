@@ -1,45 +1,75 @@
 /**
- * The 3D car at the top of Workbench's first page: click a subsystem, go to its Space. Beside it, the same as ordinary links, there
- * at once and for every Space. The car itself is ../../car/model.js, which PLM Vault uses too; its file and 3D library are only
- * fetched once the page is drawn and the car is in sight. Members may read that one file and nothing else of the Vault (133).
+ * The first thing on Workbench: the team's car on the track, and across it a garage for each of the car's divisions with its
+ * subsystems on the board. Point at a garage and its whole division lights up on the car; click a subsystem, there or on the car, and
+ * its Space opens. Under it the same as ordinary links, there at once and
+ * for every Space, folded up while the picture works. The car itself is ../../car/model.js, which
+ * PLM Vault uses too; its file and 3D library are only fetched once the page is drawn and the car is in sight. Members may read that
+ * one file and nothing else of the Vault (134).
  */
 import { esc } from '../../ui.js';
 import { supabase } from '../../supabase.js';
 import { bySubsystem, subsystemOf } from '../../car/areas.js';
+import { kindOf } from '../../car/pit.js';
+import { lookOf, weatherNow } from '../../car/sky.js';
 import { projectHref } from './kit.js';
 
-let shown = null;   // { path, view, tap, hover, fold }: the car that's open, kept while the page redraws itself
+let shown = null;   // { path, view, tap, hover, fold, moved }: the car that's open, kept while the page redraws itself
 let file = null;    // { path, blob }: so coming back doesn't fetch it again
 
+const divOf = (b, p) => p.division_id || b.subsystemById.get(p.subsystem_id)?.division_id || null;
 /** The Spaces a person can see, by division, in the team's order. */
-function spacesOf(b) {
+function groups(b) {
   const divs = b.divisions.filter((d) => !d.archived_at), order = new Map(b.subsystems.map((s, i) => [s.id, i]));
-  const divOf = (p) => p.division_id || b.subsystemById.get(p.subsystem_id)?.division_id || null;
   const live = b.projects.filter((p) => !p.archived_at).sort((x, y) => (order.get(x.subsystem_id) ?? 1e6) - (order.get(y.subsystem_id) ?? 1e6) || x.name.localeCompare(y.name));
-  const groups = divs.map((d) => [d.name, live.filter((p) => divOf(p) === d.id)]);
-  groups.push([divs.length ? 'Other' : '', live.filter((p) => !divs.some((d) => d.id === divOf(p)))]);
-  return groups.filter(([, list]) => list.length);
+  const out = divs.map((d) => [d.name, live.filter((p) => divOf(b, p) === d.id), d.id]);
+  out.push([divs.length ? 'Other' : '', live.filter((p) => !divs.some((d) => d.id === divOf(b, p))), '']);
+  return out.filter(([, list]) => list.length);
 }
+const spaceOf = (b, sub) => b.projects.filter((p) => !p.archived_at && p.subsystem_id === sub).sort((x, y) => (x.created_at < y.created_at ? -1 : 1))[0];
+const SMALL = 3;   // the most small bays; one more holds the names of the rest
+
+/**
+ * The garages. The car's divisions are those with a subsystem on it (onCar: their ids); each lists all its subsystems, and Spaces of its
+ * own. Beside them a small bay for a Space with no division, and for one that has a building of its own kind (inspection, printing).
+ * Every other Space is behind one last door, so all of them are somewhere on the picture.
+ */
+function garages(b, onCar) {
+  const live = b.projects.filter((p) => !p.archived_at), subs = b.subsystems.filter((s) => !s.archived_at);
+  const big = b.divisions.filter((d) => !d.archived_at && subs.some((s) => s.division_id === d.id && onCar.has(s.id)));
+  const link = (p) => (p ? projectHref(p.key) : '');
+  const out = big.map((d) => {
+    const names = subs.filter((s) => s.division_id === d.id).map((s) => ({ key: s.id, name: s.name, href: link(spaceOf(b, s.id)) }));
+    names.push(...live.filter((p) => !p.subsystem_id && p.division_id === d.id).map((p) => ({ key: `space:${p.id}`, name: p.name, href: link(p) })));
+    return { key: `d:${d.id}`, name: d.name, kind: kindOf(d.name, names.map((n) => n.name)), names };
+  });
+  const beside = groups(b).flatMap(([, list]) => list).filter((p) => !big.some((d) => d.id === divOf(b, p))).map((p) => ({ p, kind: kindOf(b.subsystemById.get(p.subsystem_id)?.name || p.name) }))
+    .filter(({ p, kind }) => !divOf(b, p) || ['inspection', 'printing'].includes(kind)).slice(0, SMALL);
+  const shown2 = new Set([...out.flatMap((x) => x.names.map((n) => n.href)), ...beside.map(({ p }) => link(p))]), rest = groups(b).flatMap(([, list]) => list).filter((p) => !shown2.has(link(p)));
+  return [...out, ...beside.map(({ p, kind }) => ({ key: `space:${p.id}`, name: p.name, kind, small: true, href: link(p), names: [] })),
+    ...(rest.length ? [{ key: 'rest', name: 'Other Spaces', kind: 'screens', small: true, names: rest.map((p) => ({ key: p.subsystem_id || `space:${p.id}`, name: p.name, href: link(p) })) }] : [])];
+}
+/** Whether this person keeps the list open: remembered on this computer. */
+const openList = () => { try { return localStorage.getItem('pm-car-list') === '1'; } catch { return false; } };
 const canDraw = () => typeof WebGL2RenderingContext !== 'undefined';
 
 /** model: from pm.carModel(), or null when there is none to show (then there is only the list). */
 export function carPart(b, model) {
-  const groups = spacesOf(b);
-  if (!groups.length && !model) return '';
+  const list = groups(b);
+  if (!list.length && !model) return '';
   const drawn = model && canDraw(), touch = matchMedia('(hover: none)').matches;
   return `<section class="pm-car${drawn ? '' : ' is-list'}" aria-label="Spaces by subsystem">
     ${drawn ? `<div class="pm-car-side"><div class="pm-car-stage" data-car><p class="pm-car-wait">Loading the 3D car…</p></div>
-      <p class="pm-car-how">${touch ? 'Tap a part to open its Space. Swipe sideways to turn.' : 'Click a part of the car to open its Space. Drag to turn it.'}</p></div>` : ''}
-    <nav class="pm-car-list" aria-label="Spaces">${groups.length ? groups.map(([name, list]) => `<div>${name ? `<h2>${esc(name)}</h2>` : ''}<ul>${list.map((p) => `<li><a href="${projectHref(p.key)}"${p.subsystem_id ? ` data-car-sub="${esc(p.subsystem_id)}"` : ''}>${esc(p.name)}</a></li>`).join('')}</ul></div>`).join('')
-      : '<p class="muted">There are no Spaces you can open yet.</p>'}</nav></section>`;
+      <p class="pm-car-how">${touch ? 'Tap a garage to see its subsystems, or a part of the car to open its Space.' : 'Click a subsystem, on the car or over its garage, to open its Space. Drag to look around.'}</p></div>` : ''}
+    ${drawn ? `<details class="pm-car-all"${openList() ? ' open' : ''}><summary>All Spaces as a list</summary>` : ''}<nav class="pm-car-list" aria-label="Spaces">${list.length ? list.map(([name, spaces, id]) => `<div>${name ? `<h2 data-car-div="${esc(id)}">${esc(name)}</h2>` : ''}<ul>${spaces.map((p) => `<li><a href="${projectHref(p.key)}" data-car-key="${esc(p.subsystem_id || `space:${p.id}`)}">${esc(p.name)}</a></li>`).join('')}</ul></div>`).join('')
+      : '<p class="muted">There are no Spaces you can open yet.</p>'}</nav>${drawn ? '</details>' : ''}</section>`;
 }
 
 /** Bring the car to the page just made. el may not be on screen yet. */
 export function bindCar(el, b, model) {
   const stage = el.querySelector('[data-car]');
   if (!stage) return;
-  const spaceOf = (sub) => b.projects.filter((p) => !p.archived_at && p.subsystem_id === sub).sort((x, y) => (x.created_at < y.created_at ? -1 : 1))[0];
   const known = { links: model.parts, subsystems: b.subsystems, divisions: b.divisions };
+  let bays = [], near = '';   // near: the garage the camera went up to
   const tip = document.createElement('div');
   tip.className = 'pm-car-tip';
   tip.setAttribute('role', 'status');
@@ -58,33 +88,94 @@ export function bindCar(el, b, model) {
     /** Whole subsystems only. One without a Space to open is named, not picked. */
     fold: (found) => bySubsystem(found, (at) => {
       const s = subsystemOf(at, known);
-      return s ? { id: s.id, name: s.name, quiet: !spaceOf(s.id) } : at.path.length > 1 ? { id: at.key, name: at.path[1], quiet: true } : null;
+      return s ? { id: s.id, name: s.name, quiet: !spaceOf(b, s.id) } : at.path.length > 1 ? { id: at.key, name: at.path[1], quiet: true } : null;
     }),
     hover: (at, e) => {
-      say(at?.area, e, at?.cover);
-      shown?.view?.show(at?.cover && !at.area.quiet ? at.area.key : '');   // behind a panel: seen through it
-      mark(at?.area);
+      const area = at?.area;
+      say(area?.place ? null : area, e, at?.cover);
+      if (area?.place) return light(area.key);
+      light('');
+      shown?.view?.show(at?.cover && !area.quiet ? area.key : '');   // behind a panel: seen through it
+      mark(area?.key);
     },
     tap: (area, e) => {
-      const space = area && !area.quiet && spaceOf(area.key);
-      if (space) location.hash = projectHref(space.key);
+      const bay = area?.place && bays.find((x) => x.key === area.key), href = bay ? bay.href : area && !area.quiet && projectHref(spaceOf(b, area.key)?.key);
+      if (bay && !bay.href) return go(bay.key);
+      if (href) location.hash = href;
       else say(area, e);
     },
+    moved: () => lay(),
   };
-  const links = [...el.querySelectorAll('[data-car-sub]')];
-  const mark = (area) => links.forEach((a) => a.classList.toggle('is-on', a.dataset.carSub === area?.key));
-  const point = (e) => shown?.view?.show(e.type === 'pointerleave' || e.type === 'focusout' ? '' : e.target.closest?.('[data-car-sub]')?.dataset.carSub || '');
-  const list = el.querySelector('.pm-car-list');
-  for (const type of ['pointerover', 'pointerleave', 'focusin', 'focusout']) list.addEventListener(type, point);
+  const nav = el.querySelector('.pm-car-list'), all = el.querySelector('.pm-car-all');
+  all.querySelector('summary').addEventListener('click', () => { try { localStorage.setItem('pm-car-list', all.open ? '' : '1'); } catch { /* not remembered */ } });
+  const mark = (key) => [...nav.querySelectorAll('[data-car-key]'), ...boards.querySelectorAll('[data-car-key]')].forEach((a) => a.classList.toggle('is-on', !!key && a.dataset.carKey === key));
+  /** Light up a garage with its whole division on the car, or one subsystem: '' for nothing. */
+  const light = (key) => {
+    const v = shown?.view, bay = bays.find((x) => x.key === key), home = bay || bays.find((x) => x.names.some((n) => n.key === key));
+    if (!v) return;
+    v.wake();
+    v.markPlace(home?.key || '');
+    if (bay) v.showSome(bay.names.map((n) => n.key)); else v.show(key || '');
+    mark(key);
+    for (const x of boards.children) x.classList.toggle('is-lit', !!bay && x.dataset.bay === key);
+  };
+  /** Go up to a garage, so its names are large; or back to the car. */
+  const go = (key) => { near = near === key ? '' : key; tip.hidden = true; back.hidden = !near; light(''); shown.view.goTo(near); };
 
+  // ---- the names over the doors: ordinary text on the boards. The list has the same links, for the keyboard and screen readers. ----
+  const boards = document.createElement('div'), back = document.createElement('button');
+  boards.className = 'pm-bays';
+  boards.setAttribute('aria-hidden', 'true');
+  Object.assign(back, { type: 'button', className: 'btn btn-sm pm-car-back', textContent: 'Back to the car', hidden: true, onclick: () => go('') });
+  const longest = (x) => (x.long ||= Math.max(...x.querySelector('.pm-bay-name').textContent.split(/\s+/).map((t) => t.length)));
+  const lay = () => {
+    const h = stage.clientHeight, room = stage.clientWidth;
+    for (const x of boards.children) {
+      const at = shown?.view.board(x.dataset.bay), up = x.dataset.bay === near;
+      x.hidden = !at || (!!near && !up && room < 560);
+      if (x.hidden) continue;
+      const w = up ? Math.max(at.w, Math.min(320, room - 24)) : at.w;
+      x.classList.toggle('is-near', up);
+      x.classList.toggle('is-snug', !up && w < 175);
+      x.classList.toggle('is-tight', !up && (w < 125 || x.classList.contains('is-small')));
+      Object.assign(x.style, { left: `${at.x}px`, bottom: `${h - at.y}px`, width: `${w}px`, minHeight: `${at.h}px`, fontSize: `${Math.max(9.5, Math.min(17, w * 0.085, (w - 6) / (0.6 * longest(x))))}px` });
+      if (up) x.style.bottom = `${Math.min(h - at.y, h - x.offsetHeight - 8)}px`;   // all of it on the picture
+    }
+  };
+  const over = (e) => {
+    const x = e.type === 'pointerleave' || e.type === 'focusout' ? null : e.target.closest('[data-car-key], [data-bay], [data-car-div]');
+    light(x ? x.dataset.carKey || x.dataset.bay || (bays.some((y) => y.key === `d:${x.dataset.carDiv}`) ? `d:${x.dataset.carDiv}` : '') : '');
+  };
+  for (const type of ['pointerover', 'pointerleave']) boards.addEventListener(type, (e) => { if (e.pointerType !== 'touch') over(e); });
+  boards.addEventListener('click', (e) => { const x = !e.target.closest('a') && e.target.closest('[data-bay]'); if (x && x.dataset.bay !== near) go(x.dataset.bay); });
+  for (const type of ['pointerover', 'pointerleave', 'focusin', 'focusout']) nav.addEventListener(type, over);
+  // whoever drags on a name still turns the view: the wheel and a swipe up are the page's
+  const say2 = (n) => (n.href ? `<a href="${n.href}" tabindex="-1" draggable="false" data-car-key="${esc(n.key)}">${esc(n.name)}</a>` : `<span data-car-key="${esc(n.key)}" title="No Space you can open">${esc(n.name)}</span>`);
+
+  /** The light of Gainesville now; checked again every few minutes while it's shown. */
+  let clock = 0;
+  const outside = () => {
+    clearTimeout(clock);
+    const v = shown?.view, set = (w) => { if (v && !v.gone && v === shown?.view) v.sky = lookOf('now', new Date(), w); };
+    if (!v || !stage.isConnected && clock) return;
+    set(shown.weather || null);
+    weatherNow().then((w) => { if (shown && shown.view === v && JSON.stringify(w) !== JSON.stringify(shown.weather || null)) { shown.weather = w; set(w); } });
+    clock = setTimeout(outside, 300000);
+  };
   const put = () => {
     Object.assign(shown, now);
     shown.view.group(new Set());   // the Spaces may have changed since
-    stage.replaceChildren(shown.view.el, tip);
+    bays = garages(b, new Set(shown.view.areas.map((a) => a.key)));
+    boards.innerHTML = bays.map((x) => `<div class="pm-bay${x.small ? ' is-small' : ''}" data-bay="${esc(x.key)}">${x.href ? `<a class="pm-bay-name" href="${x.href}" tabindex="-1" draggable="false">${esc(x.name)}</a>` : `<span class="pm-bay-name">${esc(x.name)}</span><span class="pm-bay-subs">${x.names.map(say2).join('')}</span>`}</div>`).join('');
+    shown.view.places(bays.map(({ key, name, kind, small }) => ({ key, name, kind, small: !!small })));
+    shown.view.goTo('');
+    stage.replaceChildren(shown.view.el, boards, back, tip);
     shown.view.paused = false;
     shown.view.watch();
+    outside();
   };
   const trouble = (text, again) => {
+    all.open = true;
     stage.innerHTML = `<p class="pm-car-wait">${text} The Spaces are all in the list.</p>${again ? '<p><button type="button" class="btn btn-sm">Try again</button></p>' : ''}`;
     stage.querySelector('button')?.addEventListener('click', () => { stage.innerHTML = '<p class="pm-car-wait">Loading the 3D car…</p>'; load(); });
   };
@@ -99,7 +190,7 @@ export function bindCar(el, b, model) {
       const mine = { path: model.path, ...now };
       mine.view = await openModel(blob, {
         onPick: (area, part, e) => mine.tap(area, e), onHover: (at, e) => mine.hover(at, e),
-        plain: { cls: 'pm-car-canvas', label: 'The team\'s car in 3D. Every Space is also in the list next to it.', fold: (found) => mine.fold(found) },
+        plain: { cls: 'pm-car-canvas', label: 'The team\'s car in 3D, with its divisions\' garages. Every Space is also in the list below it.', fold: (found) => mine.fold(found), moved: () => mine.moved() },
       });
       if (!stage.isConnected) return mine.view.dispose();   // they've gone to another page meanwhile
       shown?.view.dispose();

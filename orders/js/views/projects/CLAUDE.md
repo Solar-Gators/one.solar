@@ -10,7 +10,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 ## Pages
 | File | What it is |
 | --- | --- |
-| `myWork.js`, `car.js` | My work: the first page; the 3D car and the Spaces at its top (the model itself: `orders/js/car/`, shared with PLM Vault) |
+| `myWork.js`, `car.js` | My work: the first page; the 3D car, its divisions' garages and the Spaces at its top (the model itself: `orders/js/car/`, shared with PLM Vault) |
 | `projects.js`, `project.js` | The list of Spaces; one Space's top and tabs, which hands each tab a `scope` |
 | `item.js` | One item's page |
 | `list.js`, `board.js`, `backlog.js`, `calendar.js` | The same items, four ways |

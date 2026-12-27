@@ -30,7 +30,7 @@ export async function renderMyWork(el, { config, rerender }) {
     pm.approvals(),
     load(pm.search({ filter: { f: 'worked_on' }, limit: 30, sort: 'updated', dir: 'desc' }), { items: [] }, 'what you worked on'),
     viewedKeys.length ? load(pm.search({ filter: { f: 'key', op: 'in', v: viewedKeys }, limit: 8 }), { items: [] }, 'what you viewed') : { items: [] },
-    Number(config.schemaVersion) >= 133 ? pm.carModel().catch(() => null) : null,   // without it: the list of Spaces only
+    Number(config.schemaVersion) >= 134 ? pm.carModel().catch(() => null) : null,   // without it: the list of Spaces only
   ]);
   const viewed = viewedRaw.sort((a, c) => viewedKeys.indexOf(a.key) - viewedKeys.indexOf(c.key));
   const projectIds = [...new Set([...mine, ...watching, ...workedOn, ...viewed].map((i) => i.project_id).concat(approvals.map((a) => a.project_id)))];

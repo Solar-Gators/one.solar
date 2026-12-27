@@ -205,7 +205,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_archived(p jsonb)` → jsonb · 092:13
 - `pm_bulk_update(ids uuid[], p jsonb)` → jsonb · 051:2499
 - `pm_can_open()` → bool · 051:550 · needs `projects.view` / `projects.create` / `projects.manage`
-- `pm_car_model()` → jsonb · 133:10
+- `pm_car_model()` → jsonb · 134:10
 - `pm_comment(item uuid, body text, mentions uuid[])` → jsonb · 051:2800 · needs `Space role: comment`
 - `pm_counts(project uuid, filters jsonb)` → jsonb · 101:17
 - `pm_create_item(op uuid, p jsonb)` → jsonb · 051:2287 · needs `Space role: view` / `Space role: create` / `Space role: assign` / `Space role: plan`

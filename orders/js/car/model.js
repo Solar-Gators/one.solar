@@ -13,13 +13,14 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
 
 /**
  * onPick(area or null, its part's name, event), onHover({ area, part, cover } or null, event).
- * plain: { cls, label, fold } for a car inside an ordinary page. The wheel and an upward swipe still scroll that page, nothing opens
- * by pointing, there is no track or sky, and fold(found) decides what is picked as one (areas.js bySubsystem).
+ * plain: { cls, label, fold, moved } for a car inside an ordinary page. The wheel and an upward swipe still scroll that page, nothing
+ * opens by pointing, and fold(found) decides what is picked as one (areas.js bySubsystem). The car has real-looking materials (look.js)
+ * and garages across the track (pit.js); moved() is called after each picture, for the names that are ordinary text over it.
  * An area with quiet can be named, not picked.
  * Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }.
  */
 export async function openModel(blob, { onPick, onHover, plain: page = null }) {
-  const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, around] = await Promise.all([library(), blob.arrayBuffer(), page ? null : import('./world.js')]);
+  const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, { makeWorld }, look, pits] = await Promise.all([library(), blob.arrayBuffer(), import(page ? './track.js' : './world.js'), page && import('./look.js'), page && import('./pit.js')]);
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -44,7 +45,8 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   controls.maxDistance = size * 4;
   controls.minDistance = size / 20;
   if (page) {
-    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !matchMedia('(prefers-reduced-motion: reduce)').matches, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1, minPolarAngle: 0.95, maxPolarAngle: 1.52 });
+    controls.maxDistance = size * 12;   // back to where every garage is in the picture
     el.style.touchAction = 'pan-y pinch-zoom';   // a swipe up or down is the page's; sideways turns the car
   }
 
@@ -59,6 +61,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     partOf.set(o, p);
   });
   const parts = [...new Set(partOf.values())];
+  const finish = look && look.dress({ T, shapes, partName: (s) => labelOf(partOf.get(s)) });
   const areasOf = (split) => { const found = findAreas(parts, top, split); return page ? page.fold(found) : found; };
   let { list, of } = areasOf();
   const shapesOf = (a) => { const mine = new Set(a?.parts); return shapes.filter((s) => mine.has(partOf.get(s))); };
@@ -81,14 +84,29 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const c = m.clone();
     if (/on$/i.test(k)) { c.emissive?.set(k === 'on' ? 0xf26b1d : 0xe04a00); c.emissiveIntensity = k === 'on' ? 0.55 : 0.4; if (k === 'topOn') c.color?.lerp(new T.Color(0xe04a00), 0.85); }
     if (/over$/i.test(k)) { c.emissive?.set(0x78a9ff); c.emissiveIntensity = k === 'over' ? 0.22 : 0.35; if (k === 'topOver') c.color?.lerp(new T.Color(0x2f6fe0), 0.7); }
+    if (/on$|over$|pick/i.test(k) && 'clearcoat' in c) c.clearcoat *= 0.3;
     if (k === 'pick') { c.color?.lerp(new T.Color(0xf26b1d), 0.75); c.emissive?.set(0xf26b1d); c.emissiveIntensity = 0.25; }
     if (k === 'thin') Object.assign(c, { transparent: true, opacity: 0.22, depthWrite: false });
     if (k.startsWith('top')) Object.assign(c, { transparent: true, depthWrite: true });
     if (k === 'ghost' || k === 'clear') { c.color?.set(k === 'ghost' ? 0x9aa7b5 : 0x5f7fa3); if ('map' in c) c.map = null; }
     if (['ghost', 'case', 'clear'].includes(k)) { c.emissiveIntensity = 0; Object.assign(c, { transparent: true, opacity: { ghost: 0.05, case: 0.2, clear: 0.14 }[k], depthWrite: false }); }
+    if (finish) finish.copy(m, c, ['ghost', 'case', 'clear'].includes(k));
     tinted.set(key, c);
     return c;
   };
+  /** In a page the car is small: what's lit through the rest gets a bright edge a few dots wide, or a wire or a circuit board is only a speck. */
+  const rim = page && new T.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, toneMapped: false, uniforms: { px: { value: new T.Vector2() } },
+    vertexShader: 'uniform vec2 px; void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); vec2 d = normalMatrix[0].xy * normal.x + normalMatrix[1].xy * normal.y + normalMatrix[2].xy * normal.z; float l = length(d); if (l > 1e-4) p.xy += d / l * px * p.w; gl_Position = p; }',
+    fragmentShader: 'void main() { gl_FragColor = vec4(1., .72, .22, 1.); }',
+  });
+  const rims = [];
+  function edge(of2) {
+    rims.splice(0).forEach((m) => m.removeFromParent());
+    if (!rim) return;
+    rim.uniforms.px.value.set(6 / (el.clientWidth || 800), 6 / (el.clientHeight || 400));   // 3 dots each way
+    for (const s of of2) { const m = new T.Mesh(s.geometry, rim); m.renderOrder = 4; m.raycast = () => {}; s.add(m); rims.push(m); }
+  }
   function paint() {
     const main = listed === alone ? chosen : listed || chosen, glass = (listed !== alone && listed) || (through && chosen), hazy = glass || faint.size > 0;
     const on = new Set(shapesOf(main || (cases.size && faint.size && alone))), near = new Set(over?.quiet ? [] : shapesOf(over)), its = new Set(faint.size ? shapesAlone() : []);
@@ -99,6 +117,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
       s.material = k ? tint(plain.get(s), k) : plain.get(s);
       s.renderOrder = k.startsWith('top') ? 5 : 0;
     }
+    edge(glass ? [...on] : []);
     draw();
   }
 
@@ -222,9 +241,13 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   }
 
   let sky = null;
-  const world = page ? { set: () => draw(), step: () => false, dispose() {} } : around.makeWorld({ T, renderer, scene, camera, sun, draw, still, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
+  /** In a page the clouds and the rain stop a while after someone last did something: nothing is drawn while nobody looks. */
+  let awake = performance.now(), crawls = false;   // crawls: too slow a computer for anything that moves by itself
+  const rested = () => still() || crawls || (page && performance.now() - awake > 20000), wake = () => { const was = rested(); awake = performance.now(); if (was) draw(); };
+  const world = makeWorld({ T, renderer, scene, camera, sun, draw, still: rested, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
+  const pit = page && pits.makePit({ T, renderer, root, camera, floor: -box.getSize(new T.Vector3()).y / 2, reach: box.getSize(new T.Vector3()) });
   /** A subsystem alone has the plain light and nothing around it. */
-  const light = () => world.set(alone ? null : sky);
+  const light = () => { world.set(alone ? null : sky); if (pit) pit.light(sky); };
 
   let paused = false;
   function frame() {
@@ -244,7 +267,20 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const moving = controls.update() || glide;
     const pour = world.step(dt, busy);
     renderer.render(scene, camera);
+    if (page) { page.moved?.(); ease(dt); }
     if (busy || moving || pour) draw();
+  }
+  /** A slow computer gets fewer dots, a step at a time. Only pictures drawn one after another count. */
+  let late = 0, steps = 0, count = 0;
+  function ease(dt) {
+    const row = renderer.info.render.frame === count + 1;
+    count = renderer.info.render.frame;
+    late = row && dt > 0.045 ? late + 1 : Math.max(0, late - 0.5);
+    if (late < 8 || crawls) return;
+    late = 0;
+    if (steps > 2) return void (crawls = true);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, [1.25, 1, 0.75][steps++]));
+    renderer.setSize(el.parentElement.clientWidth, el.parentElement.clientHeight, false);
   }
   function draw() { if (!asked && !gone) { asked = true; requestAnimationFrame(frame); } }
   const sizer = new ResizeObserver(() => {
@@ -252,26 +288,15 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    if (page) camera.fov = Math.min(50, Math.max(28, (360 / Math.PI) * Math.atan(1.3 / camera.aspect)));   // about as wide on any shape of page, so the car stays large
     camera.updateProjectionMatrix();
+    if (pit) pit.layout(w);
     if (!touched) home(!!glide);
     draw();
   });
-  /** In a page the car fills its place: from its long side, as near as all of it still fits. */
-  function filled() {
-    const look = new T.Vector3(0.62, 0.52, 1.2).normalize(), half = box.getSize(new T.Vector3()).multiplyScalar(0.5), eye = camera.clone(), v = new T.Vector3();
-    const fits = (far) => {
-      eye.position.copy(look).multiplyScalar(far);
-      eye.lookAt(0, 0, 0);
-      eye.updateMatrixWorld();
-      return [0, 1, 2, 3, 4, 5, 6, 7].every((i) => { v.set(i & 1 ? half.x : -half.x, i & 2 ? half.y : -half.y, i & 4 ? half.z : -half.z).project(eye); return Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98; });
-    };
-    let near = size * 0.5, far = size * 6;
-    for (let i = 0; i < 18; i++) { const mid = (near + far) / 2; if (fits(mid)) far = mid; else near = mid; }
-    return [look.multiplyScalar(far), new T.Vector3()];
-  }
   /** The whole car, or all of the subsystem that's alone. */
   function placed() {
-    if (page) return filled();
+    if (page) return pit.placed(near);
     const b = new T.Box3();
     if (alone) for (const s of shapesAlone()) b.union(restBox.get(s));
     const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * (faint.size ? 0.42 : 0.08)) : size;
@@ -319,6 +344,8 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const cover = next && !known.get(next).on ? hides(next, s || shut) : null, last = on.at(-1);
     // Where a cover came off still means what it covered, whatever shows through the opening.
     const gone2 = last && shut && !waysAt(s).includes(last) ? hides(last, shut) : null;
+    const place = page && pit.pick(ray);
+    if (place && !((found || ray.intersectObjects(shapes, false)[0])?.distance < place.distance)) return { area: place.area, part: '', cover: false, opens: on };
     const area = cover || gone2 || (s ? of(partOf.get(s)) : null);
     return { area, part: s && !cover && !gone2 ? labelOf(partOf.get(s)) : '', cover: !!cover, opens, spot: found?.point };
   };
@@ -326,6 +353,8 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (page && e.button) return void (down = null); const h = e.pointerType === 'mouse' && !page ? { area: over, part: overPart } : hit(e); onPick(h.area, h.part, e); } down = null; });
   el.addEventListener('pointercancel', () => { down = null; });
+  if (page) for (const type of ['pointerdown', 'pointermove']) el.addEventListener(type, wake);
+  let near = '';   // the garage the camera went up to
   el.addEventListener('pointermove', (e) => {
     if (e.buttons || e.pointerType === 'touch' || performance.now() - checked < 60) return;
     checked = performance.now();
@@ -347,6 +376,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     shapes.forEach((s) => s.geometry.dispose());
     [...tinted.values(), ...plain.values()].forEach((m) => m.dispose());
     world.dispose();
+    if (pit) { pit.dispose(); rim.dispose(); }
     renderer.dispose(); renderer.forceContextLoss();
   }
   function present(area, part = '') {
@@ -387,6 +417,12 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     select(key, see = false) { through = see; chosen = list.find((a) => a.key === key) || null; paint(); },
     /** Show one from the list, through the rest, while its name is pointed at. */
     show(key) { const a = list.find((x) => x.key === key) || null; if (a !== listed) { listed = a; paint(); } },
+    /** The same for several at once: a whole division. */
+    showSome(keys) { const all = list.filter((a) => keys.includes(a.key)); listed = all.length ? { key: keys.join(), parts: all.flatMap((a) => a.parts) } : null; paint(); },
+    /** In a page: the buildings across the track (pit.js), where one's board is on the page, which is lit up, and going up to one ('' to come back). */
+    places(list2) { if (pit.places(list2)) { near = ''; pit.layout(el.clientWidth || 800); home(); } },
+    board: (key) => pit.board(key, el.clientWidth, el.clientHeight), markPlace(key) { if (pit.mark(key)) draw(); },
+    goTo(key) { near = key; home(true); }, wake,
     hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => hiddenOnes.add(s)); only(alone); draw(); },
     showAll() { hiddenOnes.clear(); only(alone); draw(); },
     watch() { const w = el.parentElement; if (w) { sizer.disconnect(); sizer.observe(w); } draw(); },

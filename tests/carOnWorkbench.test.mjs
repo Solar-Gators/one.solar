@@ -1,5 +1,5 @@
 /**
- * The 3D car on the first page of Workbench (migration 133): everyone on the team reads the one model shown now and whose its
+ * The 3D car on the first page of Workbench (migration 134): everyone on the team reads the one model shown now and whose its
  * parts are; guests, alumni and signed-out visitors nothing; and the PLM Vault stays shut. Also what counts as one subsystem on it.
  *
  *   node tests/carOnWorkbench.test.mjs
@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import { findAreas, bySubsystem, subsystemOf } from '../orders/js/car/areas.js';
+import { kindOf } from '../orders/js/car/pit.js';
 
 const db = await freshDb();
 let passed = 0;
@@ -49,7 +50,7 @@ const [pack] = await rows(`insert into org_subsystems (division_id, name) values
 await db.exec(`create schema if not exists storage; create table if not exists storage.objects (bucket_id text, name text);
   alter table storage.objects enable row level security; grant usage on schema storage to authenticated, anon; grant select, insert on storage.objects to authenticated, anon;`);
 const read = (f) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
-const policies = [...read('129_plm_vault.sql').matchAll(/create policy "vault models: \w+" on storage\.objects[\s\S]*?(?=\s*\$p\$)/g), ...read('133_car_on_workbench.sql').matchAll(/create policy "workbench: the car shown now"[\s\S]*?(?=\s*\$p\$)/g)].map((m) => m[0]);
+const policies = [...read('129_plm_vault.sql').matchAll(/create policy "vault models: \w+" on storage\.objects[\s\S]*?(?=\s*\$p\$)/g), ...read('134_car_on_workbench.sql').matchAll(/create policy "workbench: the car shown now"[\s\S]*?(?=\s*\$p\$)/g)].map((m) => m[0]);
 for (const p of policies) await db.exec(p.replace(/^create policy ("[^"]+")/, 'drop policy if exists $1 on storage.objects; create policy $1'));
 const files = (uid) => as(uid, async () => (await rows(`select bucket_id, name from storage.objects order by name`)).map((r) => `${r.bucket_id}/${r.name}`));
 
@@ -126,6 +127,15 @@ await test('the id a lead chose wins over the name; then the name, in its own di
   assert.equal(sub('Elsewhere', 'Frame'), null);
   assert.equal(sub('Power', 'Gone'), null);
   assert.equal(sub('Battery Pack'), null);
+});
+
+await test('what is inside a garage is guessed from the names, with a workshop for any other', () => {
+  assert.equal(kindOf('Wires', ['Telemetry', 'Firmware', 'Strategy', 'Battery Systems']), 'screens');
+  assert.equal(kindOf('Powertrain', ['Battery Pack', 'Motor']), 'battery');
+  assert.equal(kindOf('Aerostructures'), 'bodywork');
+  assert.equal(kindOf('VDR'), 'inspection');
+  assert.equal(kindOf('Build Space'), 'printing');
+  assert.equal(kindOf('Anything'), 'workshop');
 });
 
 console.log(`${passed} passed`);

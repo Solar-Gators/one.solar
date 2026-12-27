@@ -1,18 +1,18 @@
 # Connecting your own AI
 
-**Off, and for Admins only.** Merging this puts the pages, the database part and the server in place, but nobody can connect until the
-steps under [Turning it on](#turning-it-on) are done. Until then the server answers every call with 401.
+**Open to everyone on the team since migration 133**, at two levels. It works once the steps under [Turning it on](#turning-it-on) are done; until then the
+server answers every call with 401.
 
 ## What people can do
 You connect an AI app you already use (Claude; others that take an MCP address, the common way for AI apps to use other
 tools, may work too) to one.solar. You sign in on the website, choose how much it may do, and it then works **as you**: it sees what you
-see and nothing more. **For now only Admins can** (see [Opening it to everyone](#opening-it-to-everyone)).
+see and nothing more. Guests and former members can't connect one.
 
 | Level | Your AI can |
 | --- | --- |
 | Read only (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
 | Everyday changes (`act`) | Also comment, make and change Workbench items, and add Vault folders and file links, where you may |
-| Changes and admin requests (`admin`) | Also *ask* for role, setting and order decisions. Nothing happens until you press Approve on the website, within 24 hours. A waiting request is in your Inbox and on Today |
+| Changes and admin requests (`admin`): **put away for now**, see [Who may](#who-may-and-the-third-level) | Also *ask* for role, setting and order decisions. Nothing happens until you press Approve on the website, within 24 hours. A waiting request is in your Inbox and on Today |
 
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
 Lowering the level or disconnecting works from the AI's next call.
@@ -33,8 +33,8 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to
   (`client_id`). With that mark the database allows two functions, `ai_tools` and `ai_run`, and refuses every other
   function, table and file. The website's own sign-in has no mark and works as before.
-- `ai_who_may` says who may use this at all: for now, Admins. Every function here asks it, so an Admin who loses the role loses
-  their AI at the next call. (Made Admin again, the same connection works again.)
+- `ai_who_may` says who may use this at all: everyone on the team. Every function here asks it, so someone taken off the team loses
+  their AI at the next call. (Back on the team, the same connection works again.)
 - An AI never makes a Workbench move that needs an approval, even if you could approve it yourself, and nothing it does may set off a Space's rule
   that makes one or drops an approval somebody is waiting for. Those are for a person, on the website.
 - `ai_run` checks every call again: may you use this, are you still on the team, is it switched on, is this app still connected, does the
@@ -57,7 +57,7 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
   that isn't connected here. Disconnecting makes it forget that one. Don't use this Supabase project's OAuth server for anything else.
 
 ## Trying it on this computer
-`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there everyone may connect one, not only Admins). Open that address for the practice sign-ins and the
+`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the third level is on too). Open that address for the practice sign-ins and the
 command that connects an AI. It stops with Ctrl+C and forgets everything.
 Tests: `node tests/run-all.mjs aiAccess aiServer` and `npx playwright test tests/e2e/ai.spec.mjs`.
 
@@ -72,10 +72,10 @@ The person who owns the Supabase project does these, in this order. Nothing here
    1. Turn on **Enable the Supabase OAuth Server**.
    2. **Authorization Path**: `/connect-ai/` (with both slashes).
    3. Turn on **Allow Dynamic OAuth Apps** and confirm. Claude introduces itself this way. It means any app may *ask* any
-      member to sign in. The Allow button isn't what keeps non-Admins out: someone could get a sign-in for an app without our page. The check before
-      each request (it refuses everything but the two AI functions) and `ai_run` (it refuses anyone who isn't an Admin) do that.
+      member to sign in. The Allow button isn't what keeps others out: someone could get a sign-in for an app without our page. The check before
+      each request (it refuses everything but the two AI functions) and `ai_run` (it refuses anyone who isn't on the team) do that.
    4. **Save**.
-5. **one.solar → Admin → AI access:** keep "Read only", and turn on **Let Admins connect their own AI**. If the switch is greyed out, the
+5. **one.solar → Admin → AI access:** keep "Read only", and turn on **Let people connect their own AI**. If the switch is greyed out, the
    database's check isn't in place or doesn't run: stop, look at the migration's warnings, and do step 1 of [Checking the gate](#checking-the-gate).
 6. **Connect one AI** (next section) on **Read only**, and ask it "Who am I on one.solar?". The server checks by itself that an AI reaches nothing but its
    tools, and refuses to work if it isn't so: if you get your name, that check passed. Stay on Read only for the first days.
@@ -160,16 +160,12 @@ The check runs before **every** request, the website's too. If it is what fails,
   The two AI functions refuse, but the rest no longer does. If the site can wait an hour, do step 1, wait, and then do step 2.
 - To put the check back: `alter role authenticator set pgrst.db_pre_request = 'public.ai_check_request';`, the same `notify`, and [Checking the gate](#checking-the-gate) again.
 
-## Opening it to everyone
-1. A new migration that replaces one function:
-   ```sql
-   create or replace function public.ai_who_may(p_user uuid)
-   returns boolean language sql stable security definer set search_path = public, pg_temp
-   as $$ select p_user is not null and is_member(p_user) $$;
-   ```
-2. `ADMINS_ONLY = false` in `orders/js/views/ai/core.js`.
+## Who may, and the third level
+Migration 130 let only Admins connect one. Since 133 everyone on the team may (`ai_who_may`), with two levels. Guests and former members can't.
 
-Merge both together, and change the sentence "only open to Admins for now" in the migration's error messages if someone can still meet it.
+`Changes and admin requests` is put away, not removed: `ai_highest()` says `act`, so nobody can choose it, a connection that has it counts as `act`,
+and an AI isn't shown its tools. To bring it back, a new migration returns `admin` from that function; the pages and tests follow by themselves.
+**To close it to Admins again** (say, after a problem), a new migration puts 130's `ai_who_may` back. Faster: turn it off in Admin → AI access.
 
 ## About the signing key
 Supabase signs every sign-in with a key. New projects have an "asymmetric" one; older ones have the "legacy JWT secret".

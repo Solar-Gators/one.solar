@@ -30,11 +30,19 @@ can set up a completely new kind of project without a developer.
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
 | **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, and orders your items wait on that aren't coming (113). Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. |
 
-### The car (migration 133)
+### The car (migration 134)
 
-The first page opens on the team's 3D model, if an Admin has added one in the PLM Vault (`docs/vault.md`). Point at it and the
-subsystem lights up with its name; one click or tap opens its Space. Only whole subsystems can be picked. The list beside it has the
-same Spaces as links, is there at once, and also has those that aren't on the car; pointing at a name shows it on the car.
+The first page opens on the team's 3D model on the track, if an Admin has added one in the PLM Vault (`docs/vault.md`). Across the
+track is a garage for each division of the car, with its subsystems on the board. Point at a garage and its whole division lights up on
+the car; point at a name, or at the car, and that subsystem does. One click on a subsystem opens its Space; a click on a garage goes up
+to it, so its names are large (on a phone they only show then). **All Spaces as a list** under it has the same as ordinary links.
+
+- The garages come from Admin → Divisions & people: a division gets one as soon as one of its subsystems has parts on the car. All its
+  subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
+- A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
+  other Space is behind the last door, **Other Spaces**.
+- What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`).
+- The sky is Gainesville's now, by the clock and the airport's public weather station.
 
 - Whose a part is: what a lead chose in the Vault, by the subsystem's id; otherwise the subsystem with the same name.
 - "No Space you can open" means it has none, or one this person may not see. The page can't tell which.

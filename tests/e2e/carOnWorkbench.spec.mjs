@@ -1,7 +1,7 @@
 /**
- * The 3D car on the first page of Workbench (133): the Spaces are there at once as links; pointing at a subsystem names it and one
+ * The 3D car on the first page of Workbench (134): the Spaces are there at once as links; pointing at a subsystem names it and one
  * click opens its Space; one without a Space the person can see is only named; and without a model, without WebGL or when it
- * fails, the page works. The car here is made of six boxes. No console errors.
+ * fails, the page works. A garage lights up its division, and its names open Spaces. The car here is made of six boxes. No console errors.
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
@@ -61,7 +61,7 @@ const tip = (page) => page.locator('.pm-car-tip');
 /** Move the mouse over the car until it names this; returns where. */
 async function pointAt(page, name) {
   const box = await page.locator('.pm-car-canvas').boundingBox();
-  for (let fy = 0.35; fy < 0.75; fy += 0.08) for (let fx = 0.05; fx < 0.96; fx += 0.04) {
+  for (let fy = 0.94; fy > 0.55; fy -= 0.05) for (let fx = 0.05; fx < 0.96; fx += 0.04) {
     const x = box.x + box.width * fx, y = box.y + box.height * fy;
     await page.mouse.move(x, y);
     await page.waitForTimeout(70);   // it looks at most every 60 ms
@@ -71,17 +71,35 @@ async function pointAt(page, name) {
 }
 
 test('pointing names a subsystem, and one click opens its Space', async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(200000);
   const problems = await watch(page);
   const href = await setUp(page);
   await addCar(page);
+  await page.evaluate(() => localStorage.setItem('pm-car-list', '1'));   // the list kept open
   await open(page, '/projects/#/projects', '.pm-car-list a');
   const list = page.locator('.pm-car-list');
   await expect(list.getByRole('link', { name: 'CW Not on the car' })).toHaveAttribute('href', href[NOTON]);
   await expect(page.locator('main')).not.toContainText('Top secret');
-  await expect(page.locator('main')).not.toContainText('CW None');
+  await expect(list).not.toContainText('CW None');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
   await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
+
+  // the garage of its division: its subsystems by name, a link where there's a Space to open
+  const bay = page.locator('.pm-bay').filter({ has: page.locator('.pm-bay-name', { hasText: 'CW Power' }) });
+  await expect(bay.locator('a[data-car-key]')).toHaveText(['CW Pack', 'CW Seat', 'CW Not on the car']);
+  await expect(bay.locator('span[data-car-key]')).toHaveText(['CW Hidden', 'CW None']);
+  await expect(page.locator('main')).not.toContainText('Top secret');
+  await bay.locator('.pm-bay-name').hover();
+  await expect(bay).toHaveClass(/is-lit/);
+  await list.getByRole('link', { name: 'CW Pack' }).hover();
+  await expect(bay).not.toHaveClass(/is-lit/);
+  await expect(bay.locator('a', { hasText: 'CW Pack' })).toHaveClass(/is-on/);
+  // up to it and back
+  await bay.locator('.pm-bay-name').click();
+  await expect(bay).toHaveClass(/is-near/);
+  await page.getByRole('button', { name: 'Back to the car' }).click();
+  await expect(bay).not.toHaveClass(/is-near/);
+  await page.waitForTimeout(900);   // the camera is back
 
   // a subsystem no Space of which they can open is named, and a click stays here. A hidden Space and none read the same.
   for (const name of ['CW Hidden', 'CW None']) {
@@ -127,7 +145,7 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
 });
 
 test('no model, no WebGL, or one that fails: the Spaces and the rest of the page are there', async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   const problems = await watch(page);
   const libs = [];
   page.on('request', (r) => { if (/three@/.test(r.url())) libs.push(r.url()); });
@@ -146,8 +164,11 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
   await expect(page.locator('[data-car]')).toContainText('didn\'t load', { timeout: 30000 });
   await putFile(page, boxCar([['CW Power', 'CW Seat']]));
   await page.reload();
-  await fine();
   await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.pm-car-list')).toBeHidden();   // folded up while the picture works
+  await page.getByText('All Spaces as a list').click();
+  await fine();
+  await page.evaluate(() => localStorage.removeItem('pm-car-list'));
 
   libs.length = 0;
   await page.addInitScript(() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : was.call(this, kind, ...a); }; });
@@ -160,15 +181,15 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 560 }, hasTouch: true, isMobile: true });
-  test('one tap opens a Space, a finger still scrolls, and nothing runs off the side', async ({ page }) => {
+  test('a garage shows its subsystems, a tap on one opens its Space, a finger still scrolls, and nothing runs off the side', async ({ page }) => {
     test.setTimeout(90000);
     const problems = await watch(page);
     const href = await setUp(page);
     await addCar(page, boxCar([['CW Power', 'CW Seat']]));
-    await open(page, '/projects/#/projects', '.pm-car-list a');
+    await open(page, '/projects/#/projects', '.pm-car-canvas');
     const canvas = page.locator('.pm-car-canvas');
     await expect(canvas).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('.pm-car-how')).toContainText('Tap a part');
+    await expect(page.locator('.pm-car-how')).toContainText('Tap a garage');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(await canvas.evaluate((c) => c.style.touchAction)).toBe('pan-y pinch-zoom');
     const box = await canvas.boundingBox(), touch = await page.context().newCDPSession(page), x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -179,7 +200,10 @@ test.describe('on a phone', () => {
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
     await expect(page).toHaveURL(/#\/projects$/);
     await page.evaluate(() => scrollTo(0, 0));
-    await page.touchscreen.tap(x, y);
+    await page.locator('.pm-bay', { hasText: 'CW Power' }).tap();
+    await expect(page.locator('.pm-bay.is-near')).toBeVisible();
+    await page.waitForTimeout(900);
+    await page.locator('.pm-bay.is-near a', { hasText: 'CW Seat' }).tap();
     await expect.poll(() => new URL(page.url()).hash).toBe(href[SEAT]);
     expect(problems).toEqual([]);
   });

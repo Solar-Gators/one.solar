@@ -48,7 +48,7 @@ export const pm = {
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),
   divisions: () => rows(() => supabase.from('org_divisions').select('*').order('sort').order('name').order('id')),
-  /** The 3D car for the first page (133): { path, parts }, or null. */
+  /** The 3D car for the first page (134): { path, parts }, or null. */
   carModel: () => call('pm_car_model'),
   subsystems: () => rows(() => supabase.from('org_subsystems').select('*').order('sort').order('name').order('id')),
 
