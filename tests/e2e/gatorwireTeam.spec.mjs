@@ -295,6 +295,7 @@ test('signed out: GatorWire still works on your own, and the old GitHub copy is 
   await expect(state(page)).toHaveText('Only in this browser');
   await expect(shape(page, 'J-001')).toBeVisible();
   await expect(page.locator('.gwt-old')).toContainText('changes that were never sent');
+  expect(await page.evaluate(() => localStorage.getItem('gatorwire:shared:token'))).toBeNull();   // the file doesn't need it
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.gwt-old [data-save]').click()]);
   expect(file.suggestedFilename()).toMatch(/\.json$/);
   await page.locator('.gwt-old [data-done]').click();

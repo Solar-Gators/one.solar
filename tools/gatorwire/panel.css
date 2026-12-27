@@ -96,6 +96,11 @@
 @media (max-width: 640px) { .gw-empty-page { min-height: 62dvh; } }
 .gw-empty-page + .diagram-paper, .diagram-stage:has(.gw-empty-page) .diagram-toolbar { display: none; }
 
+/* The cursor is in the panel as a whole for a moment: no ring around all of it. */
+.gw-shell:focus { outline: none; }
+.diagram-paper g[role="button"]:focus { outline: none; }
+.diagram-paper g[role="button"]:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+
 /* ---- The toolbar ---- */
 .gw-more { display: none; }
 .gw-more-menu .gw-more button { width: 100%; }

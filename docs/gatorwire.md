@@ -37,7 +37,7 @@ An Admin chooses which divisions look after the wiring: **Who can edit** → **C
 
 ## Which part, which gauge, how long
 The panel on the right holds the details of whatever you clicked, and saves as you go (**Undo** is at the bottom, or Ctrl Z):
-- **Wires:** gauge, colour, length (type `350`, `35 cm`, `1.2 m` or `14 in`), wire type, harness, printed label, notes. The gauge you used last is one click away. Pick several wires by their numbers to set them all at once.
+- **Wires:** gauge, color, length (type `350`, `35 cm`, `1.2 m` or `14 in`), wire type, harness, printed label, notes. The gauge you used last is one click away. Pick several wires by their numbers to set them all at once.
 - **Connectors:** type, number of pins, pins or sockets, maker, part number, link, notes. **Items and splices:** part name, maker, part number, link, notes.
 - Nothing to type yet? **…** beside a box says *To be decided*, *Not known* or *Doesn't apply*.
 

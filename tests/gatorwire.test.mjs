@@ -180,7 +180,7 @@ const filled = demoProject((ds) => {
 
 test('the wire list keeps its old columns first, and adds the new facts after them', () => {
   const rows = wireListCsv(model(filled.dataset)).split('\r\n');
-  assert.equal(rows[0], '\uFEFFConductor,From,To,Colour,Gauge,Length (mm),Harness,Part,Wire type,Label,Notes');
+  assert.equal(rows[0], '\uFEFFConductor,From,To,Color,Gauge,Length (mm),Harness,Part,Wire type,Label,Notes');
   assert.equal(rows[1], 'W-001,Battery plug:1,Battery:+,red,12,350,,,TXL,,"say ""hi"", twice"');
   assert.equal(rows[2], 'W-002,Battery plug:1,Motor controller:HV+,unknown,unknown,unknown,,,,,');
 });

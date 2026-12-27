@@ -23,7 +23,7 @@ const NOTES = { key: 'notes', label: 'Notes', type: 'long' };
 export const FACTS = {
   segments: [
     { key: 'gauge', at: 'overrides', label: 'Gauge', type: 'gauge', needed: true },
-    { key: 'color', at: 'overrides', label: 'Colour', type: 'colour', needed: true },
+    { key: 'color', at: 'overrides', label: 'Color', type: 'colour', needed: true },
     { key: 'length_mm', at: 'field', label: 'Length', type: 'length', needed: true },
     { key: 'wire_spec', at: 'overrides', label: 'Wire type', hint: 'e.g. TXL' },
     { key: 'harness_id', label: 'Harness', type: 'harness' },
@@ -188,7 +188,7 @@ export function wireListCsv({ ds, partById }) {
     const v = read(record, fact('segments', key), partById);
     return v.state === 'VALUE' ? String(v.value) : { TBD: 'TBD', NA: 'n/a' }[v.state] ?? 'unknown';
   };
-  return csv([['Conductor', 'From', 'To', 'Colour', 'Gauge', 'Length (mm)', 'Harness', 'Part', 'Wire type', 'Label', 'Notes'],
+  return csv([['Conductor', 'From', 'To', 'Color', 'Gauge', 'Length (mm)', 'Harness', 'Part', 'Wire type', 'Label', 'Notes'],
     ...[...ds.segments].sort(byId).map((s) => [s.id, endText(ds, s.end_a), endText(ds, s.end_b), said(s, 'color'), said(s, 'gauge'), said(s, 'length_mm'),
       s.harness_id, s.part_id, plain('segments', s, 'wire_spec', partById), s.wire_label, s.notes])]);
 }

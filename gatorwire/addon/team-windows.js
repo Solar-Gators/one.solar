@@ -372,9 +372,11 @@ export function bringIn() {
 
 // ---- What's left from sharing through GitHub ----------------------------------------------------------------------------------------------------
 
-const OLD = ['gatorwire:shared', 'gatorwire:shared:token', 'gatorwire:shared:base', 'gatorwire:shared:api'];
+const OLD = ['gatorwire:shared', 'gatorwire:shared:base', 'gatorwire:shared:api'];
 /** Someone shared through GitHub in this browser: their copy is still "On my own". Say so, and offer it as a file, until they put it away. */
 export function oldSharing(kit) {
+  // The key to GitHub goes first, whatever else is left: neither saving here nor saving the old copy as a file needs it.
+  try { localStorage.removeItem('gatorwire:shared:token'); } catch { /* no storage, so nothing kept */ }
   let base; let draft;
   try {
     if (!localStorage.getItem('gatorwire:shared')) return;

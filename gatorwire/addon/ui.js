@@ -22,6 +22,33 @@ export function useEscape(close) {
   });
 }
 
+/** A window over the page: the cursor goes into it, Tab stays inside, and closing it puts the cursor back where it was. */
+export function useWindow(open, ref) {
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const from = document.activeElement;
+    if (!ref.current?.contains(from)) ref.current?.focus({ preventScroll: true });
+    const key = (e) => {
+      const box = ref.current, at = document.activeElement;
+      if (e.key !== 'Tab' || !box || (at !== document.body && !box.contains(at))) return;   // another window is on top
+      const stops = [...box.querySelectorAll('button, input, select, textarea, a[href], summary, [tabindex]')].filter((el) => el.tabIndex >= 0 && !el.disabled && el.checkVisibility?.({ visibilityProperty: true }) !== false);
+      const edge = e.shiftKey ? stops[0] : stops.at(-1);
+      if (at !== edge && at !== box && at !== document.body) return;
+      if (at === box && !e.shiftKey) return;
+      e.preventDefault();
+      (e.shiftKey ? stops.at(-1) : stops[0])?.focus();
+    };
+    addEventListener('keydown', key);
+    return () => { removeEventListener('keydown', key); if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true }); };
+  }, [open]);
+}
+
+/** When the button someone just used goes away with what it changed, the cursor stays in this panel instead of being lost. */
+export function useKeepsCursor(ref) {
+  const had = !!ref.current?.contains(document.activeElement);
+  React.useLayoutEffect(() => { if (had && document.activeElement === document.body) ref.current?.focus({ preventScroll: true }); });
+}
+
 /** Closes a menu on Escape (and nothing behind it) or a press anywhere else. */
 export function useAway(open, ref, close) {
   React.useEffect(() => {

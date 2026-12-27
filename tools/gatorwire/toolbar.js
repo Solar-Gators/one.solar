@@ -126,7 +126,6 @@ function Find({ store, loaded }) {
     const place = f.kind === 'Wire' ? placeOfWire(loaded, store.ds, drawing, f.wires[0], f.ends) : f.node;
     const shape = place && shapeOf(loaded, place);
     if (!shape) { live.table?.(f.list, [f.kind === 'Wire' ? f.wires[0] : f.node]); return; }
-    ref.current?.querySelector('input').blur();
     live.want = { place, wires: f.wires };
     clickShape(shape);
     setTimeout(() => live.take?.(), 30);   // it may be open already, and then nothing opens anew

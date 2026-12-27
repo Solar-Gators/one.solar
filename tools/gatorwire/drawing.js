@@ -62,6 +62,34 @@ export function follow(shape, centre) {
   return stop;
 }
 
+/**
+ * The boxes on the drawing with the keyboard: one Tab stop, the arrow keys go from box to box, Enter opens. Lines aren't in it:
+ * every box lists its wires. Only on the page itself; what's saved and exported stays as it was. Gives back the undo.
+ */
+export function reachable(loaded, ds) {
+  const kinds = [['components', 'part'], ['connectors', 'connector'], ['junctions', 'splice']];
+  const boxes = kinds.flatMap(([list, kind]) => ds[list].map((r) => { const el = shapeOf(loaded, r.id); return el && { el, at: el.getBoundingClientRect(), words: `${r.name ?? r.id}, ${kind}` }; })).filter(Boolean);
+  if (!boxes.length) return () => {};
+  const row = (b) => Math.round((b.at.top + b.at.height / 2) / (boxes[0].at.height || 1));
+  boxes.sort((a, b) => row(a) - row(b) || a.at.left - b.at.left);
+  const els = boxes.map((b) => b.el);
+  const stop = (el) => { for (const x of els) x.setAttribute('tabindex', x === el ? '0' : '-1'); };
+  boxes.forEach(({ el, words }) => { el.setAttribute('role', 'button'); el.setAttribute('aria-label', words); });
+  stop(els.find((el) => el === document.activeElement) ?? els[0]);
+  const svg = paper();
+  const key = (e) => {
+    const i = els.indexOf(e.target);
+    if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: els.length - 1 }[e.key];
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickShape(els[i]); }
+    else if (to !== undefined) { e.preventDefault(); const el = els[(to + els.length) % els.length]; el.focus({ preventScroll: true }); bring(el); }
+  };
+  const focus = (e) => { if (els.includes(e.target)) stop(e.target); };
+  svg.addEventListener('keydown', key);
+  svg.addEventListener('focusin', focus);
+  return () => { svg.removeEventListener('keydown', key); svg.removeEventListener('focusin', focus); for (const el of els) for (const a of ['role', 'aria-label', 'tabindex']) el.removeAttribute(a); };
+}
+
 /** The same as clicking it on the drawing. */
 export function clickShape(shape) {
   const r = shape.getBoundingClientRect();

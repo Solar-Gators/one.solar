@@ -69,6 +69,9 @@ const HOOKS = [
     'children:(0,$a.jsxs)($a.Fragment,{children:[(0,$a.jsx)(GatorWireAddon.Empty,{}),(0,$a.jsx)(`div`,{className:`diagram-paper`,ref:$b,style:{width:`${Math.round($c*$d)}px`}})]})})'],
   ['what an empty project says', 'Empty project. Upload a drawing to begin.', 'Empty project. Open a Draw.io file to bring in a drawing.', 'Empty project. Upload a drawing to begin.'],
   ['the window that reads a drawing', '`UPLOAD A DRAWING`', '`RE-IDENTIFY SHAPES`:`OPEN A DRAW.IO FILE`', '`RE-IDENTIFY SHAPES`:`UPLOAD A DRAWING`'],
+  ['one cavity, two cavities', 'Rename or remove ${GatorWireAddon.many(', '`Rename or remove ${$a.contactNoun}s`', '`Rename or remove ${GatorWireAddon.many($a.contactNoun)}`'],
+  ['no cavities yet', '),` yet.`]', 'children:[`No `,$a.contactNoun,`s yet.`]', 'children:[`No `,GatorWireAddon.many($a.contactNoun),` yet.`]'],
+  ['"Color", as in the rest of one.solar', '{label:`Color`,', '{label:`Colour`,', '{label:`Color`,'],
   // Where the wires go on the board (lanes.js, board.js).
   ['the gap being drawn', 'GatorWireAddon.cable=', 'let $a=$b.getBoundingClientRect();$c({width:$a.width,height:$a.height});', 'GatorWireAddon.cable=$b;$&'],
   ['the way each wire goes', 'way:GatorWireAddon.way(', '$a.push({id:$b.segment.id,words:GatorWireAddon.wireWords($c,$b.segment.id),a:$d,b:$e,', '$a.push({id:$b.segment.id,way:GatorWireAddon.way(GatorWireAddon.cable,$b.segment.id,$a),words:GatorWireAddon.wireWords($c,$b.segment.id),a:$d,b:$e,'],

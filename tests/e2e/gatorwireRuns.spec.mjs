@@ -258,6 +258,45 @@ test('"How this works" says what the shapes mean, also on a phone', async ({ pag
   await expect(card).toBeInViewport({ ratio: 1 });
 });
 
+test('the keyboard: boxes on the drawing, the search box, and Tab stays inside Parts & wires', async ({ page }) => {
+  await start(page);
+  const at = () => page.evaluate(() => { const e = document.activeElement; return e.getAttribute('aria-label') ?? e.className; });
+  // One Tab stop on the drawing; arrows go from box to box; Enter opens, Esc goes back to the box.
+  await expect(page.locator('.diagram-paper g[tabindex="0"]')).toHaveCount(1);
+  await page.locator('.diagram-paper g[tabindex="0"]').focus();
+  const seen = new Set();
+  const boxes = await page.locator('.diagram-paper g[role="button"]').count();
+  for (let i = 0; i < boxes; i++) { seen.add(await at()); await page.keyboard.press('ArrowRight'); }
+  expect(seen.size).toBe(boxes);
+  expect([...seen]).toContain('Lights splice, splice');
+  while (await at() !== 'Bulkhead plug, connector') await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.gw-dock .gw-title')).toContainText('Bulkhead plug');
+  expect(await at()).toBe('Connector: Bulkhead plug');
+  await page.locator('.gw-dock').getByRole('button', { name: 'W-006' }).press('Enter');   // the button goes away; the cursor doesn't
+  expect(await page.evaluate(() => !!document.activeElement.closest('.gw-dock'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(at).toBe('Bulkhead plug, connector');
+
+  // After a search result the cursor is in the panel it opened.
+  await page.getByRole('combobox', { name: 'Find a part, pin or wire' }).fill('dash');
+  await page.keyboard.press('Enter');
+  await expect.poll(at).toBe('Item: Dash');
+  await page.keyboard.press('Escape');
+
+  const opener = page.getByRole('button', { name: /Parts & wires/ });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const inside = () => page.evaluate(() => !!document.activeElement.closest('.gw-table'));
+  await expect.poll(inside).toBe(true);
+  await page.keyboard.press('Shift+Tab');   // from the start, backwards: the far end of the window
+  expect(await inside()).toBe(true);
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('Tab'); expect(await inside()).toBe(true); }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.gw-table')).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
 test('files are under one button, and Clear all asks first', async ({ page }) => {
   await start(page);
   const asked = [];
@@ -336,7 +375,7 @@ test('facts are saved as you go, on one thing or several wires at once, and can 
   await page.locator('.ce-line-hit').first().dispatchEvent('click');
   await page.getByRole('button', { name: 'All 4' }).click();
   await side(page, 'Gauge').selectOption({ label: '12 AWG' });
-  await side(page, 'Colour red').click();
+  await side(page, 'Color red').click();
   await side(page, 'Length').fill('35 cm');
   await side(page, 'Length').press('Enter');
   await expect(side(page, 'Length')).toHaveValue('350');
@@ -372,7 +411,7 @@ test('"Parts & wires" lists what is missing and sets it on several at once, with
   await expect(page.locator('.gw-rows tbody tr', { hasText: '18 AWG' })).toHaveCount(3);
   await page.locator('.gw-table').getByRole('searchbox').fill('horn');
   await page.getByRole('button', { name: 'W-015' }).click();
-  await side(page, 'Colour blue').click();
+  await side(page, 'Color blue').click();
   await side(page, 'Length').fill('2 m');
   await page.getByRole('button', { name: 'Use 18 AWG' }).click();
   await expect(page.locator('.gw-rows tbody tr', { hasText: 'W-015' })).toContainText('18 AWGblue2000 mm');
@@ -392,7 +431,7 @@ test('wire after wire without the mouse: the cursor starts in the first empty bo
   await page.keyboard.press('Tab');           // one stop for all the colors
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
-  await expect(side(page, 'Colour red')).toBeFocused();
+  await expect(side(page, 'Color red')).toBeFocused();
   await side(page, 'Length').fill('abc');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');         // can't be read: it says so and stays
