@@ -42,7 +42,9 @@ to it, so its names are large (on a phone they only show then). **All Spaces as 
 - A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
   other Space is behind the last door, **Other Spaces**.
 - What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`).
-- The sky is Gainesville's now, by the clock and the airport's public weather station.
+- The sky is Gainesville's now, by the clock and the airport's public weather station. The small button in the corner changes the hour
+  or the weather for that person only, until they leave. The world itself is `orders/js/car/outside/`; its pictures of plants, road and
+  grass are our own drawings (`tools/car-pictures.js`). A computer without a graphics chip gets a plain sky and ground (`flat.js`).
 
 - Whose a part is: what a lead chose in the Vault, by the subsystem's id; otherwise the subsystem with the same name.
 - "No Space you can open" means it has none, or one this person may not see. The page can't tell which.

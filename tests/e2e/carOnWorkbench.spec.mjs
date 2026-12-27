@@ -101,6 +101,16 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
   await expect(bay).not.toHaveClass(/is-near/);
   await page.waitForTimeout(900);   // the camera is back
 
+  // another sky for fun, by the small button; back to now with one click
+  const sky = page.locator('.pm-car-sky');
+  await sky.locator('summary').click();
+  await sky.getByRole('button', { name: 'Dusk' }).click();
+  await sky.getByRole('button', { name: 'Cloudy' }).click();
+  await expect(sky.locator('[aria-pressed="true"]')).toHaveText(['Dusk', 'Cloudy']);
+  await sky.getByRole('button', { name: 'Back to now' }).click();
+  await expect(sky.locator('.pm-car-sky-pop')).toBeHidden();
+  await expect(sky.locator('[aria-pressed="true"]')).toHaveCount(0);
+
   // a subsystem no Space of which they can open is named, and a click stays here. A hidden Space and none read the same.
   for (const name of ['CW Hidden', 'CW None']) {
     const at = await pointAt(page, name);
@@ -200,6 +210,7 @@ test.describe('on a phone', () => {
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
     await expect(page).toHaveURL(/#\/projects$/);
     await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(800);   // a tap while the page still glides only stops it
     await page.locator('.pm-bay', { hasText: 'CW Power' }).tap();
     await expect(page.locator('.pm-bay.is-near')).toBeVisible();
     await page.waitForTimeout(900);

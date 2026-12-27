@@ -10,7 +10,7 @@ Usage: [docs/vault.md](../../../../docs/vault.md). Database: [vault.md](../../..
 In `orders/js/vault/`: `core.js` (no page: tree, sorting, search, file types; tested in Node) `around.js` (what the other apps have about a subsystem, 131) and `api.js` (every database call). Look: `orders/css/vault.css`.
 
 The 3D car is in `orders/js/car/`, shared with Workbench's first page: `model.js` (three.js from the CDN, loaded only when it's opened; its
-`plain` option is Workbench's), `areas.js` (which parts are clicked as one), `sky.js` (the light) and `world.js` (the track, here only). Workbench's own: `track.js` (the same outside as `world.js`, more real), `look.js` (what the car is made of), `pit.js` (the garages).
+`plain` option is Workbench's), `areas.js` (which parts are clicked as one), `sky.js` (the light) and `world.js` (the track, here only). Workbench's own: `outside/` (sky, weather and land, the same interface as `world.js`; `flat.js` stands in without a graphics chip), `look.js` (what the car is made of), `pit.js` (the garages).
 
 ## Traps
 - **The model file is never in this repo** (the repo is public). It's in the private bucket `vault-models`; an Admin adds it.

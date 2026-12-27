@@ -78,7 +78,7 @@ export function makePit({ T, renderer, root, camera, floor, reach }) {
   const shell = keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), lit = keep(shell.clone());
   lit.emissive.set(0xf26b1d); lit.emissiveIntensity = 0.3;
   const inner = keep(new T.MeshBasicMaterial({ vertexColors: true })), screens = keep(new T.MeshBasicMaterial({ vertexColors: true })), lamps = keep(new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
-  const paving = keep(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), nothing = keep(new T.MeshBasicMaterial({ visible: false }));
+  const paving = keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), nothing = keep(new T.MeshBasicMaterial({ visible: false }));
   const glow = keep((() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#ffffff66'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.beginPath(); x.moveTo(8, 0); x.lineTo(56, 0); x.lineTo(64, 64); x.lineTo(0, 64); x.fill(); return new T.CanvasTexture(c); })());
   const spill = keep(new T.MeshBasicMaterial({ map: glow, color: 0xffe3b8, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
   let bays = [], made = '', listed = [], marked = '', narrow = false, bits = [];
@@ -135,7 +135,7 @@ export function makePit({ T, renderer, root, camera, floor, reach }) {
     bits.push(all.geometry, tubes.geometry, light.geometry);
     all.position.set(0, (s.h + s.top) / 2, -s.d / 2);
     tubes.rotation.x = Math.PI / 2; tubes.position.set(0, s.h - 0.36, -1.2);
-    light.rotation.x = -Math.PI / 2; light.position.set(0, 0.03, 2.05); light.renderOrder = -5;
+    light.rotation.x = -Math.PI / 2; light.position.set(0, 0.03, 2.05); light.renderOrder = 61;
     g.add(body, inside, all, tubes, light);
     if (['battery', 'screens'].includes(kind)) g.add(shine.mesh(screens));
     g.position.set(x, y, FRONT);
@@ -166,21 +166,20 @@ export function makePit({ T, renderer, root, camera, floor, reach }) {
     lane.face(w - 4, 0.5, 0, 0.016, FRONT + 0.25, '#62686e', true);
     for (const p of ground().slice(1)) lane.face(0.1, 2, p.x - p.s.w / 2 - 0.15, 0.018, FRONT + 1.6, '#f1f3f4', true);
     const floors = lane.mesh(paving);
-    floors.renderOrder = -6;
+    floors.renderOrder = 11; floors.receiveShadow = true;
     row.add(floors);
     return true;
   }
 
-  /** l: a look from sky.js, or null. */
+  /** l: a look from sky.js, or null. The walls and the paving take the world's own light; this sets the rooms, which have their lamps on all day. */
   function light(l) {
-    const day = l?.day ?? 1, cloud = l?.cloud || 0, warm = l?.warm || 0, dark = l ? Math.max(l.dark || 0, 1 - day) : 0;
-    const t = new T.Vector3(0.13, 0.16, 0.25).lerp(new T.Vector3(1, 1, 1), day).multiplyScalar(1 - 0.22 * cloud).multiply(new T.Vector3(1, 1, 1).lerp(new T.Vector3(1.05, 0.78, 0.66), warm));
-    paving.color.setRGB(t.x, t.y, t.z, T.SRGBColorSpace);
-    inner.color.setRGB(0.72, 0.75, 0.8).lerp(new T.Color(1.25, 1.12, 0.92), dark);
-    screens.color.setScalar(1 + 0.9 * dark);
+    const dark = l ? Math.max(l.dark || 0, 1 - (l.day ?? 1)) : 0, wet = l?.wet || 0;
+    inner.color.setRGB(0.62, 0.64, 0.66).lerp(new T.Color(1.15, 1.02, 0.82), dark);
+    screens.color.setScalar(0.9 + 1.2 * dark);
     lamps.color.setScalar(0.85 + 0.15 * dark);
-    shell.color.setScalar(1 - 0.3 * dark); lit.color.copy(shell.color);
-    spill.opacity = 0.6 * dark;
+    paving.color.setScalar(0.62 * (1 - 0.5 * wet)); paving.roughness = 0.85 - 0.55 * wet;
+    shell.color.setScalar(0.8); shell.roughness = 0.85 - 0.3 * wet; lit.color.copy(shell.color); lit.roughness = shell.roughness;
+    spill.opacity = 0.42 * dark;
     spill.visible = dark > 0.05;
   }
 

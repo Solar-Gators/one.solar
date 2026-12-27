@@ -10,7 +10,7 @@ import { esc } from '../../ui.js';
 import { supabase } from '../../supabase.js';
 import { bySubsystem, subsystemOf } from '../../car/areas.js';
 import { kindOf } from '../../car/pit.js';
-import { lookOf, weatherNow } from '../../car/sky.js';
+import { lookOf, weatherNow, sunAt } from '../../car/outside/sky.js';
 import { projectHref } from './kit.js';
 
 let shown = null;   // { path, view, tap, hover, fold, moved }: the car that's open, kept while the page redraws itself
@@ -50,6 +50,14 @@ function garages(b, onCar) {
 }
 /** Whether this person keeps the list open: remembered on this computer. */
 const openList = () => { try { return localStorage.getItem('pm-car-list') === '1'; } catch { return false; } };
+const HOURS = { dawn: 'Dawn', noon: 'Noon', dusk: 'Dusk', night: 'Night' };
+const AIRS = { clear: 'Clear', broken: 'Cloudy', fog: 'Fog', drizzle: 'Drizzle', downpour: 'Pouring', storm: 'Storm' };
+/** Today, when the sun over Gainesville is where that name says; now without one. */
+function timeOf(hour) {
+  const now = Date.now(), day = Array.from({ length: 288 }, (_, i) => new Date(now + (i - 144) * 300000)), up = day.map((d) => sunAt(d).up);
+  const top = up.indexOf(Math.max(...up)), first = (from, step2, below) => { let i = from; while (up[i] > below) i = (i + step2 + 288) % 288; return day[i]; };
+  return { dawn: () => first(top, -1, 2), noon: () => day[top], dusk: () => first(top, 1, 0), night: () => day[(top + 144) % 288] }[hour]?.() || new Date();
+}
 const canDraw = () => typeof WebGL2RenderingContext !== 'undefined';
 
 /** model: from pm.carModel(), or null when there is none to show (then there is only the list). */
@@ -120,13 +128,21 @@ export function bindCar(el, b, model) {
     for (const x of boards.children) x.classList.toggle('is-lit', !!bay && x.dataset.bay === key);
   };
   /** Go up to a garage, so its names are large; or back to the car. */
-  const go = (key) => { near = near === key ? '' : key; tip.hidden = true; back.hidden = !near; light(''); shown.view.goTo(near); };
+  const go = (key) => { near = near === key ? '' : key; tip.hidden = true; back.hidden = !near; light(''); shown.view.goTo(near); lay(); };
 
   // ---- the names over the doors: ordinary text on the boards. The list has the same links, for the keyboard and screen readers. ----
   const boards = document.createElement('div'), back = document.createElement('button');
   boards.className = 'pm-bays';
   boards.setAttribute('aria-hidden', 'true');
   Object.assign(back, { type: 'button', className: 'btn btn-sm pm-car-back', textContent: 'Back to the car', hidden: true, onclick: () => go('') });
+  /** The subsystems' names as large as the board has room for. Measured only when its size changes. */
+  const fill = (x, h, wide) => {
+    const subs = x.querySelector('.pm-bay-subs'), size = `${h} ${wide}`;
+    if (!subs || x.fitted === size) return;
+    x.fitted = size;
+    if (!h) return void (subs.style.fontSize = '');
+    for (let px = 18; px >= 11; px--) { subs.style.fontSize = `${px}px`; if (x.firstElementChild.offsetHeight + subs.offsetHeight + 8 <= h) break; }
+  };
   const longest = (x) => (x.long ||= Math.max(...x.querySelector('.pm-bay-name').textContent.split(/\s+/).map((t) => t.length)));
   const lay = () => {
     const h = stage.clientHeight, room = stage.clientWidth;
@@ -136,9 +152,9 @@ export function bindCar(el, b, model) {
       if (x.hidden) continue;
       const w = up ? Math.max(at.w, Math.min(320, room - 24)) : at.w;
       x.classList.toggle('is-near', up);
-      x.classList.toggle('is-snug', !up && w < 175);
       x.classList.toggle('is-tight', !up && (w < 125 || x.classList.contains('is-small')));
-      Object.assign(x.style, { left: `${at.x}px`, bottom: `${h - at.y}px`, width: `${w}px`, minHeight: `${at.h}px`, fontSize: `${Math.max(9.5, Math.min(17, w * 0.085, (w - 6) / (0.6 * longest(x))))}px` });
+      Object.assign(x.style, { left: `${at.x}px`, bottom: `${h - at.y}px`, width: `${w}px`, minHeight: `${at.h}px`, fontSize: `${Math.max(9.5, Math.min(21, w * 0.1, (w - 6) / (0.6 * longest(x))))}px` });
+      fill(x, up ? 0 : Math.round(at.h), Math.round(w / 4));
       if (up) x.style.bottom = `${Math.min(h - at.y, h - x.offsetHeight - 8)}px`;   // all of it on the picture
     }
   };
@@ -152,11 +168,31 @@ export function bindCar(el, b, model) {
   // whoever drags on a name still turns the view: the wheel and a swipe up are the page's
   const say2 = (n) => (n.href ? `<a href="${n.href}" tabindex="-1" draggable="false" data-car-key="${esc(n.key)}">${esc(n.name)}</a>` : `<span data-car-key="${esc(n.key)}" title="No Space you can open">${esc(n.name)}</span>`);
 
+  // ---- the weather: Gainesville's, unless this person picks another for fun. Forgotten when they leave. ----
+  const mood = document.createElement('details');
+  mood.className = 'pm-car-sky';
+  const chips = (of2, label, all2) => `<div role="group" aria-label="${label}">${Object.entries(all2).map(([k, t]) => `<button type="button" data-${of2}="${k}">${t}</button>`).join('')}</div>`;
+  mood.innerHTML = `<summary aria-label="Change the weather" title="Change the weather"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v1.5M3 8h1.5M4.5 4.5l1 1M11.5 4.5l-1 1"/><path d="M5.2 10A3.2 3.2 0 1 1 11 7.6"/><path d="M8.5 20h8a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.6 13.4 3.4 3.4 0 0 0 8.5 20Z"/></svg></summary>
+    <div class="pm-car-sky-pop">${chips('hour', 'Time of day', HOURS)}${chips('air', 'Weather', AIRS)}<button type="button" data-real>Back to now</button></div>`;
+  const pressed = () => mood.querySelectorAll('[data-hour], [data-air]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.hour ? shown?.hour === x.dataset.hour : shown?.air === x.dataset.air)));
+  mood.addEventListener('click', (e) => {
+    const x = e.target.closest('button');
+    if (!x || !shown) return;
+    if (x.dataset.hour) shown.hour = shown.hour === x.dataset.hour ? '' : x.dataset.hour;
+    else if (x.dataset.air) shown.air = shown.air === x.dataset.air ? '' : x.dataset.air;
+    else { shown.hour = shown.air = ''; mood.open = false; }
+    pressed();
+    shown.view.wake();
+    outside();
+  });
+  mood.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mood.open) { mood.open = false; mood.querySelector('summary').focus(); } });
+  stage.addEventListener('pointerdown', (e) => { if (!mood.contains(e.target)) mood.open = false; });
+
   /** The light of Gainesville now; checked again every few minutes while it's shown. */
   let clock = 0;
   const outside = () => {
     clearTimeout(clock);
-    const v = shown?.view, set = (w) => { if (v && !v.gone && v === shown?.view) v.sky = lookOf('now', new Date(), w); };
+    const v = shown?.view, set = (w) => { if (v && !v.gone && v === shown?.view) v.sky = lookOf('now', timeOf(shown.hour), shown.air || w); };
     if (!v || !stage.isConnected && clock) return;
     set(shown.weather || null);
     weatherNow().then((w) => { if (shown && shown.view === v && JSON.stringify(w) !== JSON.stringify(shown.weather || null)) { shown.weather = w; set(w); } });
@@ -169,7 +205,8 @@ export function bindCar(el, b, model) {
     boards.innerHTML = bays.map((x) => `<div class="pm-bay${x.small ? ' is-small' : ''}" data-bay="${esc(x.key)}">${x.href ? `<a class="pm-bay-name" href="${x.href}" tabindex="-1" draggable="false">${esc(x.name)}</a>` : `<span class="pm-bay-name">${esc(x.name)}</span><span class="pm-bay-subs">${x.names.map(say2).join('')}</span>`}</div>`).join('');
     shown.view.places(bays.map(({ key, name, kind, small }) => ({ key, name, kind, small: !!small })));
     shown.view.goTo('');
-    stage.replaceChildren(shown.view.el, boards, back, tip);
+    stage.replaceChildren(shown.view.el, boards, back, mood, tip);
+    pressed();
     shown.view.paused = false;
     shown.view.watch();
     outside();

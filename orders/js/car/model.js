@@ -11,6 +11,14 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
   .then(([T, a, b, c]) => ({ T, GLTFLoader: a.GLTFLoader, OrbitControls: b.OrbitControls, RoomEnvironment: c.RoomEnvironment }))
   .catch((err) => { lib = null; throw err; }));
 
+/** Whether the browser draws 3D with the processor, for want of a graphics chip it may use. */
+function noChip() {
+  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|basic render|software/i.test(name);
+}
+
 /**
  * onPick(area or null, its part's name, event), onHover({ area, part, cover } or null, event).
  * plain: { cls, label, fold, moved } for a car inside an ordinary page. The wheel and an upward swipe still scroll that page, nothing
@@ -20,7 +28,8 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
  * Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }.
  */
 export async function openModel(blob, { onPick, onHover, plain: page = null }) {
-  const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, { makeWorld }, look, pits] = await Promise.all([library(), blob.arrayBuffer(), import(page ? './track.js' : './world.js'), page && import('./look.js'), page && import('./pit.js')]);
+  const slow = page && noChip();
+  const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, { makeWorld }, look, pits] = await Promise.all([library(), blob.arrayBuffer(), import(page ? (slow ? './flat.js' : './outside/world.js') : './world.js'), page && !slow && import('./look.js'), page && import('./pit.js')]);
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -244,8 +253,10 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   /** In a page the clouds and the rain stop a while after someone last did something: nothing is drawn while nobody looks. */
   let awake = performance.now(), crawls = false;   // crawls: too slow a computer for anything that moves by itself
   const rested = () => still() || crawls || (page && performance.now() - awake > 20000), wake = () => { const was = rested(); awake = performance.now(); if (was) draw(); };
+  if (slow) { crawls = true; renderer.setPixelRatio(0.75); }
   const world = makeWorld({ T, renderer, scene, camera, sun, draw, still: rested, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
   const pit = page && pits.makePit({ T, renderer, root, camera, floor: -box.getSize(new T.Vector3()).y / 2, reach: box.getSize(new T.Vector3()) });
+  if (finish && world.wetness) finish.rain(world.wetness);
   /** A subsystem alone has the plain light and nothing around it. */
   const light = () => { world.set(alone ? null : sky); if (pit) pit.light(sky); };
 
