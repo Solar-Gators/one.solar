@@ -155,6 +155,21 @@
 .gw-facts-foot .gw-remove { margin-left: auto; color: var(--red); }
 .gw-back { margin-top: 12px; }
 
+
+/* ---- For someone who can only look (tools/gatorwire/team.js says who) ---- */
+.gw-reading { display: grid; margin: 0; }
+.gw-reading > div { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .84rem; }
+.gw-reading dt, .gw-reading .gw-none { color: var(--muted); }
+.gw-reading dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.gw-reading a { color: var(--cyan); }
+.gw-look { display: grid; justify-items: start; gap: 8px; }
+.gw-look p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.gw-look button { min-height: 36px; padding: 6px 14px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font-weight: 600; font-size: .84rem; }
+.gw-look button:hover { border-color: var(--uf-orange); }
+/* The board's own controls for changing it. Hiding them is for a clean board: the database is what refuses (134). */
+:root[data-gw-edit="no"] .gw-main :is(.ce-grip, .ce-node-title > button:not(.ce-node-name), .ce-drop-node, .ce-place, .ce-contact-add, .ce-gap-insert, .ce-extend, .ce-cable-hint, .ce-node.empty > :not(.ce-empty), .gw-card-facts.empty) { display: none; }
+:root[data-gw-edit="no"] .gw-main :is(.ce-node-name, .ce-contact) { cursor: default; pointer-events: none; }
+
 /* ---- The list of connections ---- */
 .gw-list { display: grid; align-content: start; gap: 10px; min-height: 0; overflow: auto; padding: 12px 14px; }
 .gw-list section { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }

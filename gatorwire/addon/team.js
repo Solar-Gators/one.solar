@@ -34,7 +34,6 @@ export const S = {
 const listeners = new Set();
 export function changed() {
   document.documentElement.dataset.gwEdit = may() ? 'yes' : 'no';
-  if (may()) for (const el of document.querySelectorAll('[data-gwt-held]')) { el.readOnly = false; delete el.dataset.gwtHeld; }
   for (const f of [...listeners]) f();
 }
 
@@ -206,18 +205,10 @@ function guard(store) {
   return { ...store, ...g, undo: store.undo && (() => { if (!blocked()) store.undo(); }) };
 }
 
-// Boxes you type in: without access they don't take typing (except searching, and one.solar's own windows).
-const typing = (el) => el instanceof Element && el.closest('#root') && el.matches('textarea, input:not([type=search], [type=checkbox], [type=radio], [type=file], [type=button])');
-document.addEventListener('focusin', (e) => {
-  if (!typing(e.target)) return;
-  if (!may()) { e.target.readOnly = true; e.target.dataset.gwtHeld = '1'; } else if (e.target.dataset.gwtHeld) { e.target.readOnly = false; delete e.target.dataset.gwtHeld; }
-}, true);
-document.addEventListener('keydown', (e) => {
-  if (may() || !typing(e.target)) return;
-  const combo = e.ctrlKey || e.metaKey;
-  if ((e.key.length === 1 && !combo) || ['Backspace', 'Delete'].includes(e.key) || (combo && /^[vx]$/i.test(e.key))) { e.preventDefault(); blocked(); }
-}, true);
-document.addEventListener('click', (e) => { if (e.pointerType === 'touch' && !may() && typing(e.target)) { e.target.blur(); blocked(); } }, true);
+// The board's names and pins are buttons that begin a change. The mouse can't reach them without access (panel.css), and
+// neither does the keyboard.
+document.addEventListener('focusin', (e) => { if (!may() && e.target.matches?.('.gw-main :is(.ce-node-name, .ce-contact)')) e.target.blur(); });
+document.addEventListener('click', (e) => { if (!may() && e.target.closest?.('.gw-main :is(button.ce-node-name, .ce-contact)')) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 // ---- Keeping in step with the team ------------------------------------------------------------------------------------------------
 
@@ -442,8 +433,20 @@ function Status() {
 
 function useMay() { useChanges(); return may(); }
 
+/** Under the details, for someone who can only look: why, and the one thing to do about it. */
+function LookOnly() {
+  useChanges();
+  if (may()) return null;
+  const { request, edit, give } = S.home;
+  const asked = !edit && !S.car.locked && request?.state === 'waiting';
+  return h('div', { className: 'gw-look' },
+    h('p', null, S.car.locked ? `${S.car.locked_by} locked ${S.car.name}, so nobody can change it.` : asked ? `You can look at the wiring. You asked to change it on ${dayOf(request.at)}.` : 'You can look at the wiring, but not change it.'),
+    S.car.locked ? (give ? h('button', { type: 'button', onClick: askAccess }, 'Unlock') : null) : asked ? null : h('button', { type: 'button', onClick: askAccess }, 'Ask for access'));
+}
+const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+
 globalThis.GatorWireTeam = {
   use(react, its) { React = react; kit = its; },
-  boot, keep, guard, blocked, useProject, openFile, clearing, may, useMay, CarPicker, Status,
+  boot, keep, guard, blocked, useProject, openFile, clearing, may, useMay, LookOnly, CarPicker, Status,
 };
 export { bringIn, OWN_DRAFT };

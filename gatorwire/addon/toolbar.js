@@ -9,6 +9,7 @@ import { clickShape, placeOfWire, shapeOf } from './drawing.js';
  * toolbar just stays the way GatorWire made it.
  */
 export function Toolbar({ children, store, loaded }) {
+  const may = globalThis.GatorWireTeam?.useMay() ?? true;
   const all = React.Children.toArray(children);
   const button = (words) => all.find((c) => c.props?.children?.[1]?.props?.children === words);
   const [upload, edit, save, openFile, clear] = ['Upload drawing', 'Edit drawing', 'Save file', 'Open file', 'Clear all'].map(button);
@@ -19,13 +20,13 @@ export function Toolbar({ children, store, loaded }) {
     h(FileMenu, null,
       h('button', { type: 'button', onClick: save.props.onClick }, 'Save file', h('small', null, 'to this computer')),
       h('button', { type: 'button', onClick: openFile.props.onClick }, 'Open file…'),
-      h('hr'),
-      h('button', { type: 'button', onClick: upload.props.onClick }, 'Upload drawing…', h('small', null, '.drawio')),
+      may && h('hr'),
+      may && h('button', { type: 'button', onClick: upload.props.onClick }, 'Upload drawing…', h('small', null, '.drawio')),
       h('hr'),
       exports,
-      h('hr'),
-      h('button', { type: 'button', className: 'danger', onClick: clear.props.onClick }, 'Clear all…')),
-    edit, table, h(Find, { store, loaded }));
+      may && h('hr'),
+      may && h('button', { type: 'button', className: 'danger', onClick: clear.props.onClick }, 'Clear all…')),
+    may && edit, table, h(Find, { store, loaded }));
 }
 
 function FileMenu({ children }) {

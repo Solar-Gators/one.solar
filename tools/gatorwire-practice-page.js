@@ -2,7 +2,7 @@
 import { supabase } from '/orders/js/supabase.js';
 import { demoProject } from '/tests/support/gatorwire-demo.mjs';
 
-const PEOPLE = [['eli@practice.invalid', 'Eli Electrical', 'Electrical lead'], ['vic@practice.invalid', 'Vic Viewer', 'Can\'t edit'], ['gia@practice.invalid', 'Gia Granted', 'Given access']];
+const PEOPLE = [['practice-eli@ufl.edu', 'Eli Electrical', 'Electrical lead'], ['practice-vic@ufl.edu', 'Vic Viewer', 'Can\'t edit'], ['practice-gia@ufl.edu', 'Gia Granted', 'Given access']];
 const SESSION = 'sg-orders-fake-session';
 const sql = (q, p = []) => window.fakeSql(q, p);
 
@@ -20,14 +20,13 @@ async function setUp() {
   await sql(`insert into profile_roles (user_id, role) select id, eval_seed_key('subsystem_lead') from profiles where email = $1 on conflict do nothing`, [PEOPLE[0][0]]);
   await sql(`insert into person_org (user_id, division_id, subsystem_id, main, leads) select id, '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', true, true from profiles where email = $1 on conflict do nothing`, [PEOPLE[0][0]]);
   await sql(`insert into gw_editors (user_id, given_by_name) select id, 'Eli Electrical' from profiles where email = $1`, [PEOPLE[2][0]]);
-  await be(PEOPLE[0][0]);
-  const { error } = await supabase.rpc('gw_start', { p_name: 'Car 5 (made up)', p_program: null, p_how: 'file', p_from: null, p_text: JSON.stringify(demoProject()) });
-  if (error) throw error;
+  // As the lead, in one statement: the practice backend forgets who is asking after each one.
+  await sql(`select gw_start('Car 5 (made up)', null, 'file', null, $2) from (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = $1), false)) who`, [PEOPLE[0][0], JSON.stringify(demoProject())]);
 }
 async function be(email) {
   const [{ id }] = await sql('select id from auth.users where email = $1', [email]);
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) await supabase.auth.signUp({ email: 'stage@practice.invalid', password: 'practice-only-1', options: { data: { full_name: 'Stage hand' } } });
+  if (!session) await supabase.auth.signUp({ email: 'practice-stage@ufl.edu', password: 'practice-only-1', options: { data: { full_name: 'Stage hand' } } });
   const s = JSON.parse(localStorage.getItem(SESSION));
   s.user = { ...s.user, id, email };
   localStorage.setItem(SESSION, JSON.stringify(s));

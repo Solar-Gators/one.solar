@@ -26,10 +26,10 @@
 .gwt-state b { font-weight: 600; }
 .gwt-state small { color: var(--muted); font-size: .7rem; font-weight: 400; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .gwt-state em, .gwt-menu em { font-style: normal; font-weight: 600; font-size: .72rem; padding: 1px 7px; border-radius: 99px; background: #c94f0c; color: #fff; }
-/* "Only in this browser" is a fact, not a call to action: the old Share button was orange. */
-:root .studio-shell button.save-state.gwt-state.sync-local { background: var(--panel-2); color: var(--ink); border-color: var(--line-strong); }
-:root .studio-shell button.save-state.gwt-state.sync-local::after { color: var(--muted); }
-:root .studio-shell button.save-state.gwt-state.sync-local i { background: var(--muted); }
+/* "Only in this browser" and "View only" are facts, not a call to action: the old Share button was orange. */
+:root .studio-shell button.save-state.gwt-state:is(.sync-local, .sync-readonly) { background: var(--panel-2); color: var(--ink); border-color: var(--line-strong); }
+:root .studio-shell button.save-state.gwt-state:is(.sync-local, .sync-readonly)::after { color: var(--muted); }
+:root .studio-shell button.save-state.gwt-state:is(.sync-local, .sync-readonly) i { background: var(--muted); }
 :root .studio-shell button.save-state.gwt-state.sync-synced i { background: var(--green); }
 :root .studio-shell button.save-state.gwt-state.sync-error { border-color: var(--red); }
 .studio-shell button:is(.gwt-car, .gwt-state):focus-visible { outline: 2px solid var(--uf-orange); outline-offset: 2px; }

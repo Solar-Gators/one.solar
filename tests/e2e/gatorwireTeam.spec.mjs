@@ -43,7 +43,7 @@ async function team(page, { car = true } = {}) {
   return problems;
 }
 
-test('without access: everything can be looked at, a change is stopped kindly, and asking once is enough', async ({ page }) => {
+test('without access: everything can be looked at, nothing invites a change, and asking once is enough', async ({ page }) => {
   const problems = await team(page);
   await become(page, 'vic@ufl.edu');
   await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
@@ -51,32 +51,53 @@ test('without access: everything can be looked at, a change is stopped kindly, a
   await shape(page, 'J-001').click();
   await expect(page.locator('.gw-side')).toBeVisible();
 
-  // Typing, a dropdown, and Edit drawing: nothing changes, and the box says why.
-  const maker = side(page, 'Maker');
-  await maker.click();
-  await page.keyboard.type('x');
-  await expect(box(page)).toContainText('Editing needs access');
-  await expect(box(page)).toContainText('Eli Electrical will see it.');
+  // Plain text, no boxes to fill in, and one line that says what to do about it.
+  const panel = page.locator('.gw-side');
+  await expect(panel.locator('.gw-reading')).toContainText('Connector typeNot filled in yet');
+  await expect(panel.locator('input, select, textarea')).toHaveCount(0);
+  await expect(panel).toContainText('You can look at the wiring, but not change it.');
+  await expect(page.getByRole('button', { name: 'Edit drawing' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'File' }).click();
+  await expect(page.locator('.gw-file .menu-popover')).toContainText('Save file');
+  await expect(page.locator('.gw-file .menu-popover')).not.toContainText(/Upload drawing|Clear all/);
   await page.keyboard.press('Escape');
-  await expect(maker).toHaveValue('');
-  await side(page, 'Pins or sockets').selectOption({ index: 1 });
-  await expect(box(page)).toContainText('Editing needs access');
-  await box(page).getByRole('button', { name: 'Not now' }).click();
-  await expect(side(page, 'Pins or sockets')).toHaveValue('');
-  await expect(page.locator('.gw-side')).not.toContainText('Saved');
 
-  await maker.click();
-  await page.keyboard.press('Backspace');
+  // The board: every pin and wire, none of the controls for changing them, by mouse or by keyboard.
+  await page.getByRole('button', { name: 'Open pins and wires' }).click();
+  await expect(page.locator('.ce-head-hint')).toHaveText('Click a wire to see where it goes.');
+  await expect(page.locator('.gw-main .ce-contact').first()).toBeVisible();
+  for (const control of ['.ce-grip', '.ce-node-title > button:not(.ce-node-name)', '.ce-drop-node', '.ce-place', '.ce-contact-add', '.ce-gap-insert', '.ce-extend', '.gw-card-facts.empty']) {
+    expect(await page.locator(`.gw-main ${control}`).evaluateAll((all) => all.filter((el) => el.checkVisibility()).length), control).toBe(0);
+  }
+  await page.locator('.gw-main .ce-contact').first().dispatchEvent('click');
+  await page.locator('.gw-main button.ce-node-name').first().dispatchEvent('click');
+  await expect(page.locator('.ce-hint, .ce-node-rename')).toHaveCount(0);
+  await page.locator('.ce-line-hit').first().dispatchEvent('click');
+  await expect(panel.locator('.gw-reading')).toContainText('GaugeNot filled in yet');
+  await page.getByRole('button', { name: 'Back to the drawing' }).click();
+
+  // The list, without tick boxes for changing several.
+  await page.getByRole('button', { name: /Parts & wires/ }).click();
+  await expect(page.locator('.gw-rows tbody tr')).toHaveCount(15);
+  await expect(page.locator('.gw-rows input')).toHaveCount(0);
+  await page.locator('.gw-table .gw-close').click();
+
+  await panel.getByRole('button', { name: 'Ask for access' }).click();
+  await expect(box(page)).toContainText('Eli Electrical will see it.');
   await box(page).getByLabel(/What do you want to change/).fill('Adding the horn');
   await box(page).getByRole('button', { name: 'Ask for access' }).click();
   await expect(box(page)).toContainText(/Asked on \w+ \d+\./);
   await expect(box(page).getByRole('button', { name: 'Ask for access' })).toHaveCount(0);
   await box(page).getByRole('button', { name: 'Keep looking' }).click();
+  await expect(panel).toContainText(/You asked to change it on \w+ \d+\./);
   await page.reload();   // …and it still knows next time
   await shape(page, 'J-001').click();
-  await side(page, 'Maker').click();
-  await page.keyboard.type('x');
-  await expect(box(page)).toContainText(/Asked on/);
+  await expect(panel).toContainText(/You asked to change it on/);
+  await expect(panel.getByRole('button', { name: 'Ask for access' })).toHaveCount(0);
+
+  // The database refuses too, whatever the page shows.
+  const id = (await sql(page, 'select id from gw_cars')).at(0).id;
+  await expect(by(page, 'vic@ufl.edu', 'gw_save', [id, 1, text((ds) => { ds.connectors[0].notes = 'sneaked in'; })])).rejects.toThrow(/access/i);
   expect((await sql(page, 'select count(*)::int as n from gw_requests')).at(0).n).toBe(1);
   expect((await stored(page)).connectors[0].overrides?.manufacturer).toBeUndefined();
   expect(problems).toEqual([]);
@@ -202,8 +223,8 @@ test('locking, unlocking, naming and bringing back an older version', async ({ p
   await box(page).getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('.gwt-car')).toContainText('Locked');
   await shape(page, 'J-001').click();
-  await side(page, 'Maker').click();
-  await page.keyboard.type('x');
+  await expect(page.locator('.gw-side')).toContainText('Eli Electrical locked Demo Car 5');
+  await page.locator('.gw-side').getByRole('button', { name: 'Unlock' }).click();
   await expect(page.locator('.ask-dialog')).toContainText('Demo Car 5 is locked');
   await page.locator('.ask-dialog [data-ask-ok]').click();   // Unlock
   await expect(page.locator('.gwt-car')).not.toContainText('Locked');

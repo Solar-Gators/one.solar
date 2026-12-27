@@ -21,6 +21,8 @@ import { Toolbar } from './toolbar.js';
 
 const remember = (key, value) => { try { localStorage.setItem(`gatorwire:${key}`, value); } catch { /* private window: just don't remember */ } };
 const recall = (key) => { try { return localStorage.getItem(`gatorwire:${key}`); } catch { return null; } };
+/** Can this person change the wiring? team.js knows. Whoever can only look gets plain text, and no controls for changing. */
+const useMay = () => globalThis.GatorWireTeam?.useMay() ?? true;
 const unitNow = () => (UNITS[recall('unit')] ? recall('unit') : 'mm');
 
 const NAMES = { components: ['Item', 'Items'], connectors: ['Connector', 'Connectors'], junctions: ['Splice', 'Splices'], segments: ['Wire', 'Wires'] };
@@ -33,11 +35,13 @@ const colourOf = (record, parts) => { const v = read(record, FACTS.segments[1], 
 
 /** The facts of one thing, or of several of the same kind at once. Every change is saved as it's made. */
 function Facts({ store, list, ids, choices, onChoose, named }) {
+  const may = useMay();
   const [saved, setSaved] = React.useState(false);
   const parts = store.model.partById;
   const records = store.ds[list].filter((r) => ids.includes(r.id));
   React.useEffect(() => setSaved(false), [list, ids.join()]);
   if (!records.length) return null;
+  if (!may) return h(Reading, { store, list, records, choices, onChoose, named });
 
   const set = (fact, next) => {
     store.batch((ds) => {
@@ -76,6 +80,32 @@ function Facts({ store, list, ids, choices, onChoose, named }) {
       h('small', { role: 'status' }, saved ? 'Saved.' : 'Saves as you go.'),
       saved && store.undo ? h('button', { type: 'button', onClick: () => { store.undo(); setSaved(false); } }, 'Undo') : null,
       one && list === 'segments' ? h('button', { type: 'button', className: 'gw-remove', onClick: () => removeWire(store, one.id) }, 'Remove wire') : null));
+}
+
+/** The same facts for someone who can only look: what's filled in, and what isn't yet. */
+function Reading({ store, list, records, choices, onChoose, named }) {
+  const context = { parts: store.model.partById, unit: unitNow(), harnesses: store.ds.harnesses };
+  const one = records.length === 1 ? records[0] : null;
+  const [single, many] = NAMES[list];
+  const lacks = new Set(records.flatMap((r) => missingOf(list, r, context.parts)));
+  const rows = FACTS[list].map((fact) => {
+    const said = [...new Set(records.map((r) => factText(r, fact, context) || (fact.type === 'pins' ? String(r.cavities.length) : '')))];
+    const text = said.length > 1 ? 'Different on each' : said[0];
+    if (!text && !lacks.has(fact.label.toLowerCase())) return null;
+    const link = fact.type === 'link' && one && safeLink(text);
+    const colour = fact.type === 'colour' && said.length === 1 ? colourOf(records[0], context.parts) : null;
+    return h('div', { key: fact.key }, h('dt', null, fact.label), h('dd', { className: text ? '' : 'gw-none' },
+      colour ? h('i', { className: 'gw-dot', style: { background: colour } }) : null, link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Open ↗') : text || 'Not filled in yet'));
+  });
+  return h('div', { className: 'gw-facts' },
+    named ? null : h('div', { className: 'gw-facts-head' },
+      h('span', null, one ? single : many),
+      h('strong', null, one ? one.name ?? one.id : `${records.length} wires`),
+      one && list === 'segments' ? h('small', null, wireEnds(store.ds, one)) : null),
+    choices?.length > 1 ? h('div', { className: 'gw-choices', role: 'group', 'aria-label': 'Wires to show' },
+      choices.map((id) => h('button', { key: id, type: 'button', 'aria-pressed': one?.id === id, onClick: () => onChoose([id]) }, id))) : null,
+    h('dl', { className: 'gw-reading' }, rows),
+    h(globalThis.GatorWireTeam.LookOnly));
 }
 
 function removeWire(store, id) {
@@ -221,6 +251,7 @@ function Pins({ store, record, label, value, text, hint, put, say }) {
 // ---- The window a click opens ----------------------------------------------------------------------
 
 function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrivedOn, ...rest }) {
+  const may = useMay();
   const drawing = React.useMemo(() => readDrawing(loaded.diagram, loaded.entityOf), [loaded.diagram]);
   const target = React.useMemo(() => (link
     ? { link: link.id, nodes: initialNodes, wires: linkWires(store.ds, link, { nodes: initialNodes, conductors: arrivedOn }) }
@@ -288,7 +319,7 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
   const back = target.node && chosen.ids[0] !== target.node ? h('button', { type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null;
   const details = (extra) => (sideIds.length
     ? h(Facts, { store, list: chosen.list, ids: sideIds, choices: chosen.list === 'segments' ? wires : null, onChoose: (ids) => setChosen({ list: 'segments', ids }), ...extra })
-    : h('p', { className: 'gw-empty' }, 'Click a pin on each side to join them with a wire. Its gauge, colour and length go here.'));
+    : h('p', { className: 'gw-empty' }, may ? 'Click a pin on each side to join them with a wire. Its gauge, colour and length go here.' : 'Click a wire to see where it goes.'));
 
   if (!full) {
     const open = (list) => { setAsList(list); setShown((s) => ({ ...s, turn: s.turn + 1 })); setFull(true); };
@@ -355,6 +386,7 @@ function WireButton({ store, wire, on, onWire }) {
 
 /** Everything connected to one thing, as a list: which pin, where it goes, through what, on which wires. */
 function Connections({ store, view, id, isItem, say, onShow, onWire, chosen }) {
+  const may = useMay();
   const node = view.ix.nodes.get(id);
   const used = new Set(view.groups.flatMap((g) => g.contacts));
   const spare = node.kind === 'junction' ? [] : node.contacts.filter((c) => !used.has(c));
@@ -380,7 +412,7 @@ function Connections({ store, view, id, isItem, say, onShow, onWire, chosen }) {
           h('td', null, run.arms.flatMap((a) => a.wires).map(wire)))))));
     }),
     isItem ? view.drawn.map((other) => h('section', { key: other }, h('header', null, h('strong', null, view.name(other)), h('em', null, 'drawn, no wire recorded'),
-      h('button', { type: 'button', onClick: () => onShow(undefined, [[id], [other]]) }, 'Join the pins')))) : null,
+      may ? h('button', { type: 'button', onClick: () => onShow(undefined, [[id], [other]]) }, 'Join the pins') : null))) : null,
     spare.length ? h('p', { className: 'gw-spare' }, `Nothing on ${spare.length === 1 ? 'pin' : 'pins'} ${spare.join(', ')}.`) : null);
 }
 
@@ -420,6 +452,7 @@ const COLUMNS = {
 };
 
 function Table({ store, start, onClose }) {
+  const may = useMay();
   const parts = store.model.partById;
   const [list, setList] = React.useState(start.list ?? 'segments');
   const [onlyMissing, setOnlyMissing] = React.useState(true);
@@ -452,15 +485,15 @@ function Table({ store, start, onClose }) {
           h('label', null, h('input', { type: 'checkbox', checked: onlyMissing, onChange: (e) => setOnlyMissing(e.target.checked) }), 'Only what’s missing something')),
         h('div', { className: 'gw-rows' }, rows.length ? h('table', null,
           h('thead', null, h('tr', null,
-            h('th', null, h('input', { type: 'checkbox', checked: every, 'aria-label': 'Choose all shown', onChange: () => setIds(every ? [] : shownIds) })),
+            may && h('th', null, h('input', { type: 'checkbox', checked: every, 'aria-label': 'Choose all shown', onChange: () => setIds(every ? [] : shownIds) })),
             h('th', null, NAMES[list][0]), COLUMNS[list].map(([name]) => h('th', { key: name }, name)), h('th', null, 'Missing'))),
           h('tbody', null, rows.map(({ r, cells }) => h('tr', { key: r.id, className: ids.includes(r.id) ? 'on' : '', onClick: () => setIds([r.id]) },
-            h('td', { onClick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ids.includes(r.id), 'aria-label': `Choose ${r.name ?? r.id}`, onChange: () => toggle(r.id) })),
+            may && h('td', { onClick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', checked: ids.includes(r.id), 'aria-label': `Choose ${r.name ?? r.id}`, onChange: () => toggle(r.id) })),
             h('td', null, h('button', { type: 'button', className: 'gw-name' }, r.name ?? r.id)),
             cells.map((c, i) => h('td', { key: i, className: c ? '' : 'gw-none' }, list === 'segments' && COLUMNS[list][i][1] === 'color' && colourOf(r, parts) ? h('i', { className: 'gw-dot', style: { background: colourOf(r, parts) } }) : null, c || '–')),
             h('td', { className: 'gw-lacks' }, missing.get(r.id).join(', ')))))) : h('p', { className: 'gw-empty' }, text ? 'Nothing matches that search.' : all.length ? 'Nothing is missing here. Untick the box above to see them all.' : `There are no ${NAMES[list][1].toLowerCase()} yet.`))),
       h('aside', { className: 'gw-side', 'aria-label': 'Details' }, chosen.length ? h(Facts, { store, list, ids: chosen })
-        : h('p', { className: 'gw-empty' }, 'Click a row to fill it in. Tick several to set the same thing on all of them.'))));
+        : h('p', { className: 'gw-empty' }, may ? 'Click a row to fill it in. Tick several to set the same thing on all of them.' : 'Click a row to see its details.'))));
 }
 
 /** Point at something on the drawing: what it is, which part, what it joins and what's missing. Nothing to click. */

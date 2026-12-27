@@ -17,6 +17,8 @@ const HOOKS = [
   ['uploading a drawing', '/*gwt-upload*/', '=async e=>{try{let t=await e.text();if(!t.includes(`<mxfile`))', '=async e=>{/*gwt-upload*/if(GatorWireTeam.blocked())return;try{let t=await e.text();if(!t.includes(`<mxfile`))'],
   ['the Upload drawing button', 'GatorWireTeam.blocked()||', 'onClick:()=>$a.current?.click(),children:[(0,$b.jsx)(`b`,{children:`↑`})', 'onClick:()=>GatorWireTeam.blocked()||$a.current?.click(),children:[(0,$b.jsx)(`b`,{children:`↑`})'],
   ['placing something on the drawing', '/*gwt-place*/', '=t=>{let r=$a(n.ds,t);if(r){if(!$b){', '=t=>{/*gwt-place*/if(GatorWireTeam.blocked())return;let r=$a(n.ds,t);if(r){if(!$b){'],
+  ['the hint over the board', 'Click a wire to see where it goes.`', 'children:`Use ＋ between columns to put a connector or splice in the run`', 'children:GatorWireTeam.may()?`Use ＋ between columns to put a connector or splice in the run`:`Click a wire to see where it goes.`'],
+  ['an end with nothing on it, without access', 'Not connected yet.`', 'children:`Not connected yet. Choose what this end goes to.`', 'children:GatorWireTeam.may()?`Not connected yet. Choose what this end goes to.`:`Not connected yet.`'],
   ['opening a file', 'GatorWireTeam.openFile(', 'let t=$a(await e.text());if($b.config){', 'let t=$a(await e.text());if(await GatorWireTeam.openFile(t))return;if($b.config){'],
   ['starting empty', 'GatorWireTeam.clearing(', '=()=>{let e=`Start an empty project?', '=()=>{if(GatorWireTeam.clearing())return;let e=`Start an empty project?'],
   ['the car picker', 'GatorWireTeam.CarPicker', '(0,$a.jsx)(`small`,{children:`Car 5: Blaze`})]}),', '(0,$a.jsx)(`small`,{children:`Car 5: Blaze`})]}),(0,$a.jsx)(GatorWireTeam.CarPicker,{}),'],

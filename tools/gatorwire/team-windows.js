@@ -110,7 +110,7 @@ export function askAccess() {
     const later = r?.state === 'declined' && Date.parse(r.again) > Date.now();
     const who = S.home.askable?.length ? names(S.home.askable) : 'An Admin';
     body.innerHTML = `
-      ${S.car.locked ? `<p>${esc(S.car.locked_by)} locked it on ${esc(day(S.car.locked))}, so nobody can change it for now.</p>` : `<p>You can look at everything in ${esc(S.car.name)}. To change something, ask for access. Nothing was changed.</p>`}
+      ${S.car.locked ? `<p>${esc(S.car.locked_by)} locked it on ${esc(day(S.car.locked))}, so nobody can change it for now.</p>` : `<p>You can look at everything in ${esc(S.car.name)}. To change something, ask for access.</p>`}
       ${waits ? `<p class="gwt-good"><b>Asked on ${esc(day(r.at))}.</b> ${esc(who)} will answer. You'll hear in your Inbox.</p>`
     : later ? `<p class="gwt-note"><b>${esc(r.by)} said not now</b> on ${esc(day(r.decided))}. You can ask again on ${esc(day(r.again))}.</p>`
       : `<div class="field"><label for="gwt-why">What do you want to change? <span class="gwt-quiet">(optional)</span></label><textarea id="gwt-why" rows="2" maxlength="300"></textarea></div>
