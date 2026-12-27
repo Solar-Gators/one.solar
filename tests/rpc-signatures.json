@@ -1274,6 +1274,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "pm_car_model": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_comment": {
   "args": "p_item uuid, p_body text, p_mentions uuid[]",
   "returns": "jsonb",

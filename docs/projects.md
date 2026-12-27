@@ -13,7 +13,7 @@ can set up a completely new kind of project without a developer.
 
 | Page | What it's for |
 | --- | --- |
-| **My work** | What's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; every list has the same columns (title, Space, what it's waiting on, due, status). **Select** shows tick boxes to change several. "Copy what I finished" gives a plain list for a self-evaluation or report. |
+| **My work** | The 3D car, with every Space you can see listed beside it: click a subsystem on the car, or its name, to open its Space (see The car below). Then what's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; every list has the same columns (title, Space, what it's waiting on, due, status). **Select** shows tick boxes to change several. "Copy what I finished" gives a plain list for a self-evaluation or report. |
 | **Projects** | Every project you can see, by car cycle, with how each is doing. **New project** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
 | **A project → Summary** | Progress three ways (each says how it's worked out), what's coming up, people, latest changes. |
 | **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. ⋯ → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
@@ -29,6 +29,19 @@ can set up a completely new kind of project without a developer.
 | **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team). Every number and bar opens the list of items it counts, with **← Back to Dashboards** (`#/projects/list?show=overdue&subsystem=…`, so the link can be sent); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload**; **Weekly review**. |
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
 | **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, and orders your items wait on that aren't coming (113). Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. |
+
+### The car (migration 133)
+
+The first page opens on the team's 3D model, if an Admin has added one in the PLM Vault (`docs/vault.md`). Point at it and the
+subsystem lights up with its name; one click or tap opens its Space. Only whole subsystems can be picked. The list beside it has the
+same Spaces as links, is there at once, and also has those that aren't on the car; pointing at a name shows it on the car.
+
+- Whose a part is: what a lead chose in the Vault, by the subsystem's id; otherwise the subsystem with the same name.
+- "No Space you can open" means it has none, or one this person may not see. The page can't tell which.
+- The model (about 4 MB) and the 3D library load after the page, only while the car is in sight. Without a model, or in a browser that
+  can't draw it, the list is there by itself.
+- Everyone accepted on the team can read that one file and which subsystem its parts belong to (`pm_car_model`). The rest of the Vault stays
+  as it was. **The file holds the names of its own parts and assemblies**, so don't add one with a name the team shouldn't see.
 
 ### Lists, numbers and Space updates (migration 101)
 
