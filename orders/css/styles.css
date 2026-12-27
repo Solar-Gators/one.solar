@@ -367,10 +367,16 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .role-chip.on { color: var(--navy); border-color: #b9c9e4; background: #e8eef8; }
 .role-chip:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--focus); }
 
-.roles-table .rename-row { display: flex; gap: 8px; align-items: center; }
-.roles-table .rename-row input { max-width: 240px; }
-.add-role { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-.add-role input { max-width: 280px; }
+#roles > h3 { margin: 0 0 6px; font-size: 14px; }
+#roles > h3 .muted { font-weight: 400; font-size: 13px; }
+.role-list { margin: 0 0 18px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-lg); }
+.role-list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 34px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 14px; border-bottom: 1px solid var(--border-soft); }
+.role-list li:last-child { border-bottom: 0; }
+.role-list strong { font-weight: 600; overflow-wrap: anywhere; }
+.role-list .muted { font-size: 13px; }
+.role-list .head-more > summary { min-height: 0; padding: 2px 9px; border-color: transparent; background: none; }
+.role-list .role-add { grid-column: 1 / -1; padding: 0; min-height: 34px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.role-list .role-add:hover { color: var(--blue); }
 #roles { margin-top: 16px; scroll-margin-top: 80px; }
 
 .list-card .sub-heading { font-size: 13px; color: var(--muted); margin: 16px 0 8px; }
@@ -617,8 +623,8 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .set-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: left .12s; }
 .set-switch:checked { background: var(--green); }
 .set-switch:checked::after { left: 19px; }
-.set-switch:disabled { background: var(--muted); opacity: .5; cursor: not-allowed; }
-.set-switch:disabled:checked { background: var(--green); }
+input.set-switch.set-switch.set-switch:disabled { background: var(--muted); opacity: .5; cursor: not-allowed; }
+input.set-switch.set-switch.set-switch:disabled:checked { background: var(--green); }
 .set-card > .form-actions { justify-content: flex-end; margin-top: 14px; }
 .set-section > .about, .set-preview { margin: 12px 0 0; }
 @media (max-width: 640px) {
@@ -845,8 +851,6 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 }
 
 /* Roles: a short table, not stretched across the page */
-@media (min-width: 641px) { .roles-table { width: auto; min-width: 460px; } .roles-table td.num { padding-left: 40px; } }
-@media (min-width: 641px) { .table-wrap:has(> .roles-table) { width: fit-content; max-width: 100%; } }
 @media (max-width: 640px) { .export-summary th, .export-summary td { padding: 8px 6px; } .export-summary th { letter-spacing: 0; } }
 
 /* ---- Finances: spreadsheet-like sheets ---------------------------------------------- */

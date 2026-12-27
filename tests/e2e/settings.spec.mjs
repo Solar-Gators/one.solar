@@ -144,3 +144,30 @@ test('settings pages as rows: "?" opens the longer explanation, switches and Sav
   await expect(page.getByRole('switch', { name: 'Blind counts' })).toBeChecked();
   expect(problems).toEqual([]);
 });
+
+test('roles read first: rename and delete from "⋯", add as the last row, built-in ones can\'t be deleted', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin']);
+  await open(page, '/admin/#/admin/roles', '.role-list');
+  await page.getByRole('button', { name: '+ Add role' }).click();
+  await page.locator('#ask-text').fill('Test Pilot');
+  await page.keyboard.press('Enter');
+  const row = page.locator('[data-role-row]', { hasText: 'Test Pilot' });
+  await expect(row).toContainText('Nobody');
+  await row.locator('summary').click();
+  await row.getByRole('button', { name: 'Rename' }).click();
+  await expect(page.locator('#ask-text')).toHaveValue('Test Pilot');
+  await page.locator('#ask-text').fill('Driver');
+  await page.keyboard.press('Enter');
+  const driver = page.locator('[data-role-row]', { hasText: 'Driver' });
+  await expect(driver).toBeVisible();
+  await driver.locator('summary').click();
+  await driver.getByRole('button', { name: 'Delete…' }).click();
+  await page.getByRole('button', { name: 'Delete role' }).click();
+  await expect(driver).toHaveCount(0);
+  const treasurer = page.locator('[data-role-row="treasurer"]');
+  await treasurer.locator('summary').click();
+  await expect(treasurer.getByRole('button', { name: 'Rename' })).toBeVisible();
+  await expect(treasurer.getByRole('button', { name: 'Delete…' })).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

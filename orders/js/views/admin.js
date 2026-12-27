@@ -313,41 +313,23 @@ async function renderPeople(el, { rerender, config }, part) {
           <td data-label="By">${esc(c.actor_name || (c.via === 'sign-up' ? 'Signed up' : 'Database (not through the site)'))}</td>
         </tr>`).join('')}</tbody>
       </table></div></div></details>` : ''}`;
+  const ownRoles = roles.filter((r) => !BUILT_IN.has(r.key));
+  const builtIn = roles.filter((r) => BUILT_IN.has(r.key));
+  const roleRow = (r) => `<li data-role-row="${esc(r.key)}"><strong>${esc(r.label)}</strong>
+    <span class="muted">${count(r.key) ? `${count(r.key)} ${count(r.key) === 1 ? 'person' : 'people'}` : 'Nobody'}</span>
+    ${canEditRoles ? moreMenu([`<button type="button" data-rename="${esc(r.key)}">Rename</button>`,
+      !BUILT_IN.has(r.key) && `<button type="button" class="danger-link" data-delete-role="${esc(r.key)}">Delete…</button>`], `Change the ${r.label} role`) : ''}</li>`;
   const rolesPart = `
     ${whoCanCard()}
     <section class="card" id="roles">
       <h2>Roles</h2>
-      <p class="muted small">Add roles like "Subsystem Lead" or "Faculty Advisor", then choose what they can do under Permissions.
-        Built-in roles can be renamed but not deleted.</p>
       ${canEditRoles ? '' : '<div class="alert alert-info">Only Admins change roles and what they can do. You can give people roles under <a href="#/admin/users">Users</a>.</div>'}
       <div id="role-errors"></div>
-      <div class="table-wrap flat">
-        <table class="table roles-table stack-mobile">
-          <thead><tr><th>Role</th><th class="num">People</th><th></th></tr></thead>
-          <tbody>${roles
-            .map(
-              (r) => `<tr data-role-row="${esc(r.key)}">
-                <td class="cell-primary" data-label=""><div class="rename-row">
-                  <input type="text" value="${esc(r.label)}" data-rename="${esc(r.key)}" aria-label="Name of the ${esc(r.label)} role" maxlength="40" ${canEditRoles ? '' : 'disabled'}>
-                  <button type="button" class="btn btn-sm" data-save-name="${esc(r.key)}" hidden>Rename</button>
-                </div></td>
-                <td class="num" data-label="People">${count(r.key)}</td>
-                <td class="center" data-label="">${
-                  BUILT_IN.has(r.key)
-                    ? '<span class="field-tag">Built-in</span>'
-                    : !canEditRoles ? ''
-                    : `<button type="button" class="btn btn-sm btn-danger" data-delete-role="${esc(r.key)}">Delete</button>`
-                }</td>
-              </tr>`
-            )
-            .join('')}</tbody>
-        </table>
-      </div>
-      <form class="add-role" id="add-role" novalidate ${canEditRoles ? '' : 'hidden'}>
-        <label for="new-role" class="sr-only">New role name</label>
-        <input id="new-role" type="text" placeholder="New role, e.g. Subsystem Lead" maxlength="40">
-        <button type="submit" class="btn">+ Add role</button>
-      </form>
+      <h3>Your team's roles <span class="muted">${ownRoles.length}</span></h3>
+      <ul class="role-list">${ownRoles.map(roleRow).join('') || (canEditRoles ? '' : '<li class="muted">None yet.</li>')}
+        ${canEditRoles ? '<li><button type="button" class="role-add" id="add-role">+ Add role</button></li>' : ''}</ul>
+      <h3>Built in <span class="muted">${builtIn.length}, can be renamed but not deleted</span></h3>
+      <ul class="role-list">${builtIn.map(roleRow).join('')}</ul>
     </section>
 
     <div id="permissions-section"></div>`;
@@ -604,23 +586,23 @@ async function renderPeople(el, { rerender, config }, part) {
     })
   );
 
-  // Rename: the button appears once the name changes.
-  el.querySelectorAll('input[data-rename]').forEach((input) => {
-    const button = el.querySelector(`[data-save-name="${input.dataset.rename}"]`);
-    input.addEventListener('input', () => (button.hidden = input.value.trim() === label(input.dataset.rename)));
-    input.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), button.click()));
-    button.addEventListener('click', async () => {
-      roleErrors.innerHTML = '';
-      try {
-        await api.renameRole(input.dataset.rename, input.value.trim());
-        await auth.refresh();
-        setFlash(`Renamed to "${input.value.trim()}".`);
-        await rerender();
-      } catch (err) {
-        roleErrors.innerHTML = errorBox(err);
-      }
-    });
-  });
+  /** A role's name, asked in a small window. What went wrong is said above the list. */
+  const saveRole = async (question, change, said) => {
+    const name = await askText({ label: 'Name', check: (t) => (t.length > 40 ? 'Keep it to 40 letters.' : ''), ...question });
+    if (!name || name === question.value) return;
+    roleErrors.innerHTML = '';
+    try {
+      await change(name);
+      await auth.refresh();
+      setFlash(said(name));
+      await rerender();
+    } catch (err) {
+      roleErrors.innerHTML = errorBox(err);
+    }
+  };
+  el.querySelectorAll('[data-rename]').forEach((button) => button.addEventListener('click', () =>
+    saveRole({ title: `Rename the ${label(button.dataset.rename)} role`, value: label(button.dataset.rename), ok: 'Rename' },
+      (name) => api.renameRole(button.dataset.rename, name), (name) => `Renamed to "${name}".`)));
 
   el.querySelectorAll('[data-delete-role]').forEach((button) =>
     button.addEventListener('click', async () => {
@@ -638,20 +620,9 @@ async function renderPeople(el, { rerender, config }, part) {
     })
   );
 
-  el.querySelector('#add-role')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = el.querySelector('#new-role').value.trim();
-    if (!name) return;
-    roleErrors.innerHTML = '';
-    try {
-      await api.createRole(name);
-      await auth.refresh();
-      setFlash(`Added the "${name}" role. Choose what it can do under Permissions.`);
-      await rerender();
-    } catch (err) {
-      roleErrors.innerHTML = errorBox(err);
-    }
-  });
+  el.querySelector('#add-role')?.addEventListener('click', () =>
+    saveRole({ title: 'Add a role', placeholder: 'e.g. Faculty Advisor', ok: 'Add role' },
+      (name) => api.createRole(name), (name) => `Added the "${name}" role. Choose what it can do under Permissions.`));
 
   if (part === 'roles') startWhoCan(el, people);   // fills in by itself: the tick boxes don't wait for it
   if (part === 'roles') await renderPermissions(el.querySelector('#permissions-section'), { rerender, canEditRoles });
