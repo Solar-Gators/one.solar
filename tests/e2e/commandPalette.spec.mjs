@@ -82,7 +82,7 @@ test('the same keys in every app: J / K pick a row and Enter opens it, C starts 
   await page.keyboard.press('c');
   await expect(page).toHaveURL(/#\/new$/);
   // Sponsors: C is "+ New sponsor"
-  await open(page, '/sponsors/', '#new-card');
+  await open(page, '/sponsors/', '.os-create.is-split');
   await page.keyboard.press('c');
   await expect(page.locator('dialog[open]')).toContainText('New sponsor');
   expect(problems).toEqual([]);

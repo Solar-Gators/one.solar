@@ -64,6 +64,8 @@ export const header = (title, subtitle = '', actions = '') => `<div class="page-
   <div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
   ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
 
+/** "+ New event" for the top bar (shared/main-action.js); on a phone it's in the + menu. Nothing for who may not make one. */
+export const newEventAction = () => (auth.can('events.create') ? '<a hidden href="#/events/new" data-main="New event" data-main-without="events/#/events/new">New event</a>' : '');
 export const eventHref = (id, tab = '') => `#/events/e/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
 export const pollHref = (id, tab = '') => `#/events/poll/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
 export const scheduleHref = (id, tab = '') => `#/events/s/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;

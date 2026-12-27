@@ -67,7 +67,7 @@ export async function renderOsInbox(el, { params }) {
           <h2>${esc(sel.title)}</h2>
           ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : `<p>${esc(sel.note || '')}</p>`}
           ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
-          <div class="form-actions"><a class="btn btn-primary" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
+          <div class="form-actions"><a class="btn" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
           <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
@@ -100,7 +100,7 @@ export async function renderOsInbox(el, { params }) {
       picked = Number(row.dataset.i);
       draw();
       // Phones show one column: open the item straight away.
-      if (matchMedia('(max-width: 760px)').matches) el.querySelector('.os-inbox-preview .btn-primary')?.click();
+      if (matchMedia('(max-width: 760px)').matches) el.querySelector('.os-inbox-preview [data-open-sel]')?.click();
       else el.querySelector('[data-i][tabindex="0"]')?.focus();
     }
   });
@@ -110,7 +110,7 @@ export async function renderOsInbox(el, { params }) {
     if (!n) return;
     if (['j', 'ArrowDown'].includes(e.key)) picked = Math.min(picked + 1, n - 1);
     else if (['k', 'ArrowUp'].includes(e.key)) picked = Math.max(picked - 1, 0);
-    else if (e.key === 'Enter' && e.target.closest('[data-i]')) return el.querySelector('.os-inbox-preview .btn-primary')?.click();
+    else if (e.key === 'Enter' && e.target.closest('[data-i]')) return el.querySelector('.os-inbox-preview [data-open-sel]')?.click();
     else return;
     e.preventDefault();
     draw();

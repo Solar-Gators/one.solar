@@ -65,8 +65,13 @@ export async function signOut(page) {
 
 /** "+ Create" in the top bar (shared/frame.js), then the item whose link ends with `hrefEnd` (e.g. '#/events/new'). */
 export async function createFromMenu(page, hrefEnd) {
+  // a page's own button may be in its place; the arrow beside it opens the menu then (shared/main-action.js)
+  const more = page.locator('.os-create-more');
+  await (await more.isVisible() ? more : page.locator('.os-create-btn')).click();
+  const entry = page.locator(`.os-create-pop a[href$="${hrefEnd}"]`);
+  if (await entry.isVisible()) return entry.click();
+  await page.keyboard.press('Escape');   // left out of the menu: the orange button itself does it here
   await page.click('.os-create-btn');
-  await page.click(`.os-create-pop a[href$="${hrefEnd}"]`);
 }
 
 /** Answer the next one.solar question (shared/ask.js) and return what it said. Call it after what opens the question, or keep the promise from before. */

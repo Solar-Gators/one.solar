@@ -2,7 +2,7 @@
  * Keyboard shortcuts, the same in Orders, Inventory, Events, Sponsors, Finances and Admin (Projects has its own
  * set, views/projects/command.js, with these same keys and more):
  *   Ctrl/⌘ K  search or jump anywhere (shared/command-palette.js)
- *   C         start something new on this page (the button marked data-shortcut="create"; else the top bar's)
+ *   C         start something new on this page (the button marked data-shortcut="create" or data-main; else the top bar's)
  *   /         search this page (its search box)
  *   J / K     next / previous row in the list; Enter opens it
  *   ?         this list
@@ -68,6 +68,7 @@ export function installShortcuts({ skip = () => false } = {}) {
     }
     if (k === 'c' || k === 'C') {
       const btn = [...document.querySelectorAll('#app [data-shortcut="create"]')].find(visible)
+        || document.querySelector('#app [data-main]')   // on a laptop it's in the top bar (shared/main-action.js)
         || [...document.querySelectorAll('.topbar .new-cta:not([data-nav="inv-scan"])')].find(visible)
         // With the sidebar (shared/frame.js) the app's own "+ New" button is folded into "+ Create" but still works.
         || (document.body.classList.contains('os-framed') && document.querySelector('.topbar a.new-cta[href^="#/new"], .topbar a.new-cta[href$="/new"]'));

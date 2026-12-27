@@ -18,7 +18,11 @@ app's stylesheet: dark mode only follows the variables.
 
 ## A page
 - **Header:** `.page-header`: the name on the left; on the right **one** main button, then `moreMenu([...])` ("⋯") with
-  the rest. One main (orange) button per page.
+  the rest.
+- **One orange button on the screen.** Mark the page's main button `data-main="New request"` and leave it a plain `.btn`: the
+  top bar shows it ([`main-action.js`](../../shared/main-action.js)), and on a phone it stays on the page in white. Draw it only
+  for people who may use it; everyone else gets "+ Create". A form's Save or Submit is `.btn-primary`, and then the top bar's
+  button turns white by itself. Buttons in rows and cards are plain.
 - **Explanations** go behind one "How this works" line: `howItWorks()` in [`shared/help.js`](../../shared/help.js).
 - **Tabs:** `.page-tabs`. Too many? The rest go in a "More ▾" tab, as in Workbench.
 - **Nothing here yet:** `.empty`, saying what to do next.

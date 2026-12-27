@@ -55,7 +55,7 @@ async function locationsTab(box, ctx, b) {
   const all = locationTree(b.locations, { includeArchived: true });
   const run = guard(box);
   box.innerHTML = `<section class="card"><div class="card-head"><h2>Locations</h2>
-      ${can.manage() ? '<button type="button" class="btn btn-primary btn-sm" data-add>Add a location</button>' : ''}
+      ${can.manage() ? '<button type="button" class="btn btn-sm" data-add data-main="Add a location">Add a location</button>' : ''}
       <button type="button" class="btn btn-sm" data-labels>Print all labels</button></div>
     <p class="muted small">Shop → room → cabinet → shelf → bin, as deep as you like. Codes go on labels (CAB-A, CAB-A-S2), so keep them short; they can't be reused.</p>
     ${all.length ? `<ul class="plain-list inv-tree">${all.map((l) => `<li style="--depth:${l.depth}" class="${l.archived_at ? 'is-archived' : ''}">
@@ -96,7 +96,7 @@ async function categoriesTab(box, ctx, b) {
   const cats = [...b.categories].sort((a, c) => a.name.localeCompare(c.name));
   const used = new Map();
   for (const i of b.items) used.set(i.category_id, (used.get(i.category_id) || 0) + 1);
-  box.innerHTML = `<section class="card"><div class="card-head"><h2>Categories</h2>${can.manage() ? '<button type="button" class="btn btn-primary btn-sm" data-add>Add a category</button>' : ''}</div>
+  box.innerHTML = `<section class="card"><div class="card-head"><h2>Categories</h2>${can.manage() ? '<button type="button" class="btn btn-sm" data-add data-main="Add a category">Add a category</button>' : ''}</div>
     ${cats.length ? `<ul class="plain-list">${cats.map((c) => `<li class="${c.archived_at ? 'is-archived' : ''}">${c.parent_id ? `<span class="muted">${esc(cats.find((p) => p.id === c.parent_id)?.name || '')} › </span>` : ''}<strong>${esc(c.name)}</strong>
       <span class="muted small">${used.get(c.id) || 0} item${used.get(c.id) === 1 ? '' : 's'}${c.archived_at ? ' · archived' : ''}</span>
       ${can.manage() ? `<button type="button" class="link-btn" data-edit="${esc(c.id)}">rename</button> <button type="button" class="link-btn" data-archive="${esc(c.id)}" data-on="${c.archived_at ? '' : '1'}">${c.archived_at ? 'restore' : 'archive'}</button>` : ''}</li>`).join('')}</ul>`
@@ -135,7 +135,7 @@ export async function renderOrgEditor(box, ctx, b = null) {
   const divisions = b.divisions;
   const subsOf = (id) => b.subsystems.filter((s) => s.division_id === id);
   box.innerHTML = `<section class="card"><div class="card-head"><h2>CE divisions & subsystems</h2>
-      ${edit ? `<button type="button" class="btn btn-primary btn-sm" data-add-div>Add a division</button>${divisions.length ? '' : '<button type="button" class="btn btn-sm" data-copy>Copy from Solar Evals</button>'}` : ''}</div>
+      ${edit ? `<button type="button" class="btn btn-sm" data-add-div data-main="Add a division">Add a division</button>${divisions.length ? '' : '<button type="button" class="btn btn-sm" data-copy>Copy from Solar Evals</button>'}` : ''}</div>
     <p class="muted small">What parts are used for: each Chief Engineer's division and its subsystems.</p>
     ${about('<p>Inventory asks for one when parts are taken out. Renaming keeps the history right; archiving hides it from new choices but keeps its history.</p>', 'How this works', 'inventory-divisions')}
     ${divisions.length ? divisions.map((d, i) => `<div class="inv-org ${d.archived_at ? 'is-archived' : ''}">

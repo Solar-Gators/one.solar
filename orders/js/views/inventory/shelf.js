@@ -74,12 +74,12 @@ export async function renderInvShelf(el, ctx) {
   let q = ctx.params.query?.get('q') || '';
 
   el.innerHTML = `${takeFlash()}<div data-made></div>${header('Inventory', 'Used one up? Tap "Used 1". That\'s all it takes.',
-    `${can.receive() ? '<button type="button" class="btn btn-primary" data-new data-shortcut="create">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
+    `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
     ${load.note()}
     ${orders.size ? `<div class="shelf-orders">${arrivedBox()}${comingBox()}</div>` : ''}
     ${!items.length && can.receive() ? `<section class="card shelf-start"><h2>Set up the inventory</h2>
       <p>The ${presetsLeft([]).length} things from last time are ready to go. Walk around with your phone and type how many there are of each.</p>
-      <a class="btn btn-primary btn-lg" href="#/inventory/first-count">Start with last time's list</a></section>` : ''}
+      <a class="btn btn-lg" href="#/inventory/first-count">Start with last time's list</a></section>` : ''}
     <div class="shelf-bar">
       <input type="search" data-q placeholder="Find something…" aria-label="Find something in inventory" value="${esc(q)}" autocomplete="off">
       <div class="shelf-tabs" role="group" aria-label="Show">
@@ -130,7 +130,7 @@ export async function renderInvShelf(el, ctx) {
     el.querySelectorAll('[data-view]').forEach((t) => t.setAttribute('aria-pressed', String(!q && t.dataset.view === view)));
     const toOrder = items.filter((i) => isLow(i) && !levelOf(i).coming);
     el.querySelector('[data-low-bar]').innerHTML = view === 'low' && !q && toOrder.length
-      ? `<div class="shelf-low-bar"><span>${toOrder.length} thing${toOrder.length === 1 ? '' : 's'} to order</span><button type="button" class="btn btn-primary" data-order-all>Start the order</button></div>` : '';
+      ? `<div class="shelf-low-bar"><span>${toOrder.length} thing${toOrder.length === 1 ? '' : 's'} to order</span><button type="button" class="btn" data-order-all>Start the order</button></div>` : '';
   };
   const draw = () => {
     const rows = shown();

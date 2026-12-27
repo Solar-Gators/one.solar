@@ -770,6 +770,7 @@ import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { moreMenu } from "../shared/more-menu.js";
+import { followMainAction } from "../shared/main-action.js";
 import { toast as sharedToast } from "../shared/toast.js";
 import { ask } from "../shared/ask.js";
 
@@ -1134,6 +1135,7 @@ async function boot(session){
       $("#tabs").hidden = false; drawAccount();
       // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
       mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true });
+      followMainAction($("#main"));   // the page's main button goes in the top bar
       route();
     } catch (e) { showSignIn(e.message || String(e)); }
     finally { booting = null; }
@@ -2525,7 +2527,7 @@ function inboxHTML(){
       <td>${esc([r.division, r.subsystem].filter(Boolean).join(" · "))}</td><td>${fmtDate(r.submitted_at)}</td>
       <td>${r.ce_eval_id ? statusBadge(r.ce_status) : '<span class="st draft">Not started</span>'}</td>
       <td>${r.meeting_at ? esc(fmtWhen(r.meeting_at)) : '<span class="savest">—</span>'}</td>
-      <td>${r.ce_eval_id ? `<a class="btn" href="#/evals/${esc(r.ce_eval_id)}" aria-label="${r.ce_status === "draft" ? "Continue" : "Open"} your eval of ${esc(r.member_name || "them")}">${r.ce_status === "draft" ? "Continue" : "Open"}</a>` : `<button class="btn btn-primary" data-act="evStart" data-id="${esc(r.self_id)}">Start your eval</button>`}</td></tr>`).join("")}
+      <td>${r.ce_eval_id ? `<a class="btn" href="#/evals/${esc(r.ce_eval_id)}" aria-label="${r.ce_status === "draft" ? "Continue" : "Open"} your eval of ${esc(r.member_name || "them")}">${r.ce_status === "draft" ? "Continue" : "Open"}</a>` : `<button class="btn" data-act="evStart" data-id="${esc(r.self_id)}">Start your eval</button>`}</td></tr>`).join("")}
     </tbody></table></div>${done ? `<p class="savest">${done} more ${done === 1 ? "is" : "are"} done: see the list below.</p>` : ""}</section>`;
 }
 
@@ -2541,15 +2543,15 @@ function renderList(){
     .filter(e => !(e.kind === "self" && evals.some(x => x.kind !== "self" && x.self_eval_id === e.id)));
   const hasSelf = e => e.kind !== "self" && e.self_eval_id && evals.some(x => x.id === e.self_eval_id);
   const who = "Evals you write, your own, ones you're asked to give input on, and the others your position lets you see.";
-  const acts = (subject ? `<button class="btn${writer ? "" : " btn-primary"}" data-act="newSelf">${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
-    + (writer ? `<button class="btn btn-primary" data-act="newEval">New evaluation</button>` : "");
+  const acts = (subject ? `<button class="btn" data-act="newSelf"${writer ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
+    + (writer ? `<button class="btn" data-act="newEval" data-main="New evaluation">New evaluation</button>` : "");
   let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)") + inboxHTML();
   if (!setupReady && can("evals.types")) h += `<div class="banner"><span class="bt">The database doesn't have the eval-types update yet (036_eval_types.sql), so only the Member eval works. Run it in Supabase.</span></div>`;
   if (!evals.length) {
     h += writer ? `<div class="empty"><h3>No evaluations yet</h3><p>Self-evals sent to you show up above. You can also start an eval yourself; it's a draft until you mark it finished.</p>
-        <div class="row"><button class="btn btn-primary" data-act="newEval">New evaluation</button></div></div>`
+        <div class="row"><button class="btn" data-act="newEval">New evaluation</button></div></div>`
       : subject ? `<div class="empty"><h3>Start with your self-evaluation</h3><p>Answer a few questions about your semester and submit them. Your evaluator writes their eval of you next, and you'll be told when it's ready.</p>
-        <div class="row"><button class="btn btn-primary" data-act="newSelf">Fill out my self-eval</button></div></div>`
+        <div class="row"><button class="btn" data-act="newSelf">Fill out my self-eval</button></div></div>`
       : `<div class="empty"><h3>Nothing here yet</h3><p>Evals you're allowed to see, or asked to give input on, will show up here.</p></div>`;
     m.innerHTML = h + deletedHTML(); bindDeleted(); return;
   }

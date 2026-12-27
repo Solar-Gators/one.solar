@@ -265,7 +265,7 @@ async function renderPeople(el, { rerender, config }, part) {
     ${guests.length ? `<section class="users-waiting"><h2 class="section-title">Waiting to join <span class="muted">${guests.length}</span></h2>
       <div class="table-wrap"><table class="table people-table"><thead><tr><th>Name</th><th>Email</th><th class="hide-mobile">Asked</th><th><span class="sr-only">Accept</span></th></tr></thead>
       <tbody>${guests.map((p) => `<tr data-guest="${esc(p.id)}"><td class="users-name"><strong>${esc(p.full_name || '—')}</strong>${rejoined(p)}</td><td class="users-email">${esc(p.email)}</td><td class="hide-mobile">${askedWhen(p.created_at)}</td>
-        <td class="users-act">${canAccept ? `<button type="button" class="btn btn-sm btn-primary" data-accept="${esc(p.id)}">Accept</button>` : '<span class="muted small">Needs someone who can accept people</span>'}${rowMenu(p)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+        <td class="users-act">${canAccept ? `<button type="button" class="btn btn-sm" data-accept="${esc(p.id)}">Accept</button>` : '<span class="muted small">Needs someone who can accept people</span>'}${rowMenu(p)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
     <h2 class="section-title">On the team <span class="muted">${team.length}</span></h2>
     <div class="toolbar">
       <input type="search" id="people-q" placeholder="Search name or email" aria-label="Search people">
@@ -862,7 +862,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
       <p>${tooSoon ? 'Its steps, with Undo, the money and the accounts to hand over, are on one page.'
         : `Once a year, seven steps on one page take the team from ${esc(general.season)} to <strong>${esc(nextSeason)}</strong>: who is coming back, last season's orders, the new leads, unfinished work, the change itself (with an undo), the money, and the accounts outside one.solar.`}</p>
       <p class="muted small">Solar Evals goes by semester, so it isn't affected.</p>
-      <div class="season-row"><a class="btn btn-primary" href="#/admin/new-season" id="open-new-season">Open New season</a></div>
+      <div class="season-row"><a class="btn" href="#/admin/new-season" id="open-new-season">Open New season</a></div>
     </section>`;
 
   el.innerHTML = `

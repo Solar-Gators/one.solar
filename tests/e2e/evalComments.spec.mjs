@@ -64,7 +64,7 @@ test.describe('evaluations: typing is saved where it was typed', () => {
     await sql(page, `update evals set member_comments = '', answers = '{}'`);
     await sql(page, `delete from eval_input_notes`);
     await page.goto('about:blank');
-    await open(page, '/evals/?fake#/evals', '[data-act="newEval"], #main .toolbar, #main table');
+    await open(page, '/evals/?fake#/evals', '#main .tb');
     await control(page);
     problems.length = 0;
   });

@@ -214,7 +214,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
         <p class="subtitle">${introText('sponsors', 'Sponsorships and donations, from first contact to thank-you. Every season stays here for the next team.')}</p>
       </div>
       <div class="card-actions">
-        ${canEdit() ? '<button type="button" class="btn btn-primary" id="new-card" data-shortcut="create">+ New sponsor</button>' : ''}
+        ${canEdit() ? '<button type="button" class="btn" id="new-card" data-shortcut="create" data-main="New sponsor">+ New sponsor</button>' : ''}
         ${moreMenu([canEdit() && hasCars(config) ? '<button type="button" id="sp-import">Import from spreadsheet…</button>' : '',
           canEdit() && outreach ? '<button type="button" id="sp-tags">Tags…</button>' : '',
           '<button type="button" id="sp-download" title="The sponsors shown (season, car and search filters apply)">Download .xlsx</button>',
