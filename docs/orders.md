@@ -216,6 +216,8 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 
 ### Admin
 
+Admin opens on **All settings**: everything you may change, in every app, in seven plain groups (`orders/js/views/adminFront.js`; the list itself is `shared/settings-list.js`). On top are the settings you used lately on this device and anything that needs a look, like people waiting to join. A group with more than five settings shows five and **Show all**. Someone who may only change a few things sees just those.
+
 **Admin** is its own app (`/one.solar/admin/`, the Admin card on the one.solar home screen). Its tabs are grouped by **where a setting applies**, and a line under the tabs says so:
 
 - **one.solar**: applies to every app (accounts, positions, the season, the logo, the banner, notifications, the home screen).

@@ -1308,6 +1308,9 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .os-go:hover, .os-go:focus-visible { color: var(--blue); text-decoration-style: solid; text-decoration-color: currentColor; }
 .is-late .os-go:not(:hover), .os-go.is-late { color: inherit; }
 .os-back { margin: 0 0 10px; font-size: 14px; }
+/* The setting someone searched for, on its page (shared/spot.js): marked until the next click or key press */
+.os-spot, .os-spot:focus, .os-spot:focus-visible { outline: 3px solid color-mix(in srgb, var(--orange) 55%, transparent); outline-offset: 3px; border-radius: var(--r-lg); }
+.head-more-pop .os-spot { outline-offset: -3px; }
 .os-linked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; }
 
 /* ---- A group and what's under it (a division and its subsystems): the group is bold on a tint, the rest hang from a line ---- */

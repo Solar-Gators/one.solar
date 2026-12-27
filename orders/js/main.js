@@ -9,6 +9,7 @@ import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
 import { showWayBack } from './wayBack.js';
+import { arriveAtSpot } from '../../shared/spot.js';
 import { registerAppCommands } from './commands.js';
 import { installShortcuts } from './shortcuts.js';
 
@@ -405,7 +406,7 @@ async function main() {
   adminSideNav(app);
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (showWayBack(), auth.signedIn && arriveAtSpot(app), closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

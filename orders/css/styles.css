@@ -570,6 +570,28 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .admin-side .admin-subnav a:hover { background: var(--surface-2); color: var(--navy); }
 .admin-side .admin-subnav a.active { background: var(--nav-active); color: var(--navy); }
 @media (max-width: 760px) { .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 0; } .admin-side { position: static; } }
+/* Admin's front page: every setting this person may change, in groups (adminFront.js) */
+.set-lately { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+.set-look { display: contents; }
+.set-look > span:not(:first-child), .set-lately > a + .set-look > span { margin-left: 8px; }
+.set-lately a { padding: 3px 11px; border: 1px solid var(--border); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font-weight: 500; text-decoration: none; }
+.set-lately a:hover { border-color: var(--muted); }
+.set-lately a.is-warn { background: var(--st-warning-bg); border-color: var(--st-warning-bd); color: var(--st-warning-fg); }
+.set-groups { columns: 3; column-gap: 14px; }
+.set-group { break-inside: avoid; margin: 0 0 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+.set-group h2 { display: flex; justify-content: space-between; margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); font-size: 14px; }
+.set-group h2 .muted { font-weight: 500; }
+.set-group a { display: block; padding: 6px 14px; color: var(--text); text-decoration: none; }
+.set-group a:last-child { padding-bottom: 9px; }
+.set-group a:hover { background: var(--surface-2); }
+.set-group :is(a, button):focus-visible { outline-offset: -2px; }
+.set-group b { font-weight: 600; color: var(--navy); }
+.set-group a span { display: block; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.set-group em { float: right; margin-left: 10px; padding-top: 1px; font-style: normal; font-size: 12px; font-weight: 500; color: var(--muted); }
+.set-group button { display: block; width: 100%; padding: 8px 14px; border: 0; border-top: 1px solid var(--border-soft); background: none; color: var(--blue); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.set-group button:hover { background: var(--surface-2); }
+@media (max-width: 1150px) { .set-groups { columns: 2; } }
+@media (max-width: 760px) { .set-groups { columns: 1; } .set-lately { font-size: 13px; } }
 /* Notifications → Who gets what: one heading row per app. */
 .events-table tr.group-row th { padding: 14px 12px 6px; font-size: 12px; color: var(--muted); background: none; border-bottom: 1px solid var(--border); text-align: left; }
 .events-table tr.group-row:first-child th { padding-top: 6px; }

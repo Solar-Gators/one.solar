@@ -89,14 +89,13 @@ export function adminHeader(active, intro = '', actions = '') {
   const items = ADMIN_TABS.filter(([, , perms, g, hidden]) => !hidden && (g === 'Orders') === orders && perms.some((p) => auth.can(p)));
   const groups = [...new Set(items.map((t) => t[3]))];
   const here = (on) => (on ? 'class="active" aria-current="page"' : '');
-  const tabs = orders ? '' : groups
-    .map((g) => `<a href="#/admin/${items.find((t) => t[3] === g)[0]}" ${here(g === group && page !== 'history')}>${esc(g)}</a>`)
-    .join('');
+  const tabs = orders ? '' : ['<a href="#/admin">All settings</a>', ...groups
+    .map((g) => `<a href="#/admin/${items.find((t) => t[3] === g)[0]}" ${here(g === group && page !== 'history')}>${esc(g)}</a>`)].join('');
   const siblings = items.filter((t) => t[3] === group);
   const subnav = siblings.length > 1 && page !== 'history'
     ? `<nav class="admin-subnav" aria-label="${esc(orders ? 'Orders settings' : group)}">${siblings.map(([key, label]) => `<a href="${base}${key}" ${here(key === page)}>${esc(label)}${key === 'diagnostics' ? ' <span class="nav-count" data-diag-count hidden title="New in the last 24 hours"></span>' : ''}</a>`).join('')}</nav>`
     : '';
-  const jump = `<label class="admin-jump"><span class="sr-only">${orders ? 'Settings page' : 'Admin page'}</span><select data-admin-jump="${base}">${page === 'history' ? '<option value="history" selected>History</option>' : ''}${groups
+  const jump = `<label class="admin-jump"><span class="sr-only">${orders ? 'Settings page' : 'Admin page'}</span><select data-admin-jump="${base}">${orders ? '' : '<option value="">All settings</option>'}${page === 'history' ? '<option value="history" selected>History</option>' : ''}${groups
     .map((g) => `<optgroup label="${esc(g)}">${items
       .filter((t) => t[3] === g)
       .map(([key, label]) => `<option value="${key}" ${key === page ? 'selected' : ''}>${esc(label)}</option>`)
