@@ -18,6 +18,7 @@ import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, renderRichText, askText, selfApprovedTag, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { toast } from '../../../shared/toast.js';
+import { setMainAction } from '../../../shared/frame.js';
 import { ask } from '../../../shared/ask.js';
 import { requestFields, fieldOptions } from '../formFields.js';
 import { workflowSettings, NEAR } from '../workflow.js';
@@ -31,6 +32,7 @@ import { drawPie } from './financePie.js';
 import { drawCashFlow } from './financeCashFlow.js';
 import { drawFunding } from './financeFunding.js';
 import { downloadOldSheets } from './financeOldSheets.js';
+import { addPurchase } from './financeAdd.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
 
 const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding'], ['overview', 'Overview']];
@@ -64,8 +66,7 @@ const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['status'
 // Kept while moving around the app.
 // when: a month ("2026-10") or "none" (no date). status: a step, or "@spent" / "@waiting" for every step that counts as bought / approved.
 const view = { tab: '', as: VIEWS.some(([k]) => k === stored(AS_KEY)) ? stored(AS_KEY) : 'glance', season: '', q: '', status: '', category: '', receipt: '', when: '', sort: 'newest' };
-let adding = false;   // "+ Add a purchase" is working: a second click waits for it
-let added = '';       // the blank purchase it made, until something is typed in it
+let adding = false;   // the "Add a purchase" form is open
 const NO_CATEGORY = '(no category)';
 const BUDGET_AS = 'onesolar.finances.budgetAs';   // the Budget tab as a table or a pie chart
 const readBudgetAs = () => {
@@ -130,6 +131,9 @@ function rememberFocus() {
 /** The dropdowns budgets can follow (Cost center, Subsystem…). */
 const budgetFields = (config) => requestFields(config).filter((f) => (f.type === 'select' || f.type === 'budget') && f.key !== 'priority' && !f.hidden);
 
+// another page of this app: its own button is not ours
+globalThis.addEventListener?.('hashchange', () => { if (!location.hash.startsWith('#/finances')) setMainAction(); });
+
 const clearFilters = () => Object.assign(view, { q: '', status: '', category: '', receipt: '', when: '', from: '' });
 
 export async function renderFinances(el, ctx) {
@@ -191,7 +195,7 @@ export async function renderFinances(el, ctx) {
   const budgets = thisSeason ? inUse : { ...inUse, ...(filed || {}), amounts: filed?.amounts || {}, field: inUse.field };
   const hasAmount = new Set(Object.keys(budgets.amounts || {}).map((k) => k.trim().toLowerCase()));
   const copyFrom = last && { season: last.season, count: Object.keys(last.budgets.amounts || {}).filter((k) => !hasAmount.has(k.trim().toLowerCase())).length };
-  // "+ Add a purchase" saves a blank row right away; one left untouched for an hour was
+  // "+ Add a purchase" used to save a blank row right away; one left untouched for an hour was
   // abandoned, so tidy it away instead of showing an empty line forever.
   // Not when the file counts didn't load: a row could hold nothing but its receipt.
   if (canEdit && purchaseFiles) {
@@ -241,7 +245,6 @@ export async function renderFinances(el, ctx) {
           : esc(season)} season${canEdit ? '' : ' · view only'}${introText('finances', '') ? ` · ${introText('finances', '')}` : ''}</p>
       </div>
       <div class="card-actions">
-        ${canEdit ? '<button type="button" class="btn btn-primary" id="ledger-add" data-shortcut="create">+ Add a purchase</button>' : ''}
         ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>',
           canEdit && Number(config.schemaVersion) >= 25 ? '<button type="button" id="edit-steps" title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
           oldSheets ? '<button type="button" id="fin-old-sheets">Download old custom sheets (.xlsx)</button>' : ''])}
@@ -296,23 +299,22 @@ export async function renderFinances(el, ctx) {
   el.querySelector('#fin-download').addEventListener('click', () => download({ season, lines, table, funds, funding, sponsors, seasonInfo, payments }).catch(showError));
   el.querySelector('#fin-old-sheets')?.addEventListener('click', () => downloadOldSheets(config).catch(showError));
   el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
-  el.querySelector('#ledger-add')?.addEventListener('click', async () => {
+  // the top bar's orange button, for people who change Finances; everyone else keeps the plain "+ Create"
+  setMainAction(canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
     if (adding) return;
     adding = true;
     try {
-      // the one added last is still blank: back to it
-      const id = lines.some((l) => l.purchaseId === added) ? added
-        : await api.savePurchase(null, { season, purchased_on: todayISO(), category: view.tab === 'purchases' ? view.category || '' : '' });
-      added = id;
-      Object.assign(view, { sort: 'newest', status: '', q: '', receipt: '', when: '', open: `p:${id}` });
+      const done = await addPurchase({ season, lines, categories, org, toAmount, category: view.tab === 'purchases' && view.category !== NO_CATEGORY ? view.category : '' });
+      if (!done) return;
+      setFlash(done.says, done.lost ? 'error' : undefined);
+      clearFilters();
       await openTab('purchases');
-      document.querySelector(`tr[data-purchase="${CSS.escape(id)}"] [data-f="description"]`)?.focus();
     } catch (err) {
       showError(err);
     } finally {
       adding = false;
     }
-  });
+  } } : null);
 
   // 133: names for a purchase's subsystem; if they don't load, that box is left out
   const orgName = (id) => org?.subsystems.find((x) => x.id === id)?.name || org?.divisions.find((x) => x.id === id)?.name || '';
@@ -643,7 +645,6 @@ function drawPurchases(box, s) {
     const f = t.dataset.f;
     const l = f && lineOf(t);
     if (!l) return;
-    if (l.purchaseId === added) added = '';
     if (f === 'dept_status' && t.value === 'goto') {
       location.hash = `#/requests/${l.number}`;
       return;
@@ -721,7 +722,6 @@ function drawPurchases(box, s) {
     if (btn.hasAttribute('data-open')) return openLine(l, true);
     if (btn.hasAttribute('data-files')) {
       if (l.kind === 'own' && !l.purchaseId) return;
-      if (l.purchaseId === added) added = '';
       openAttachmentsDialog({
         title: `Files · ${l.number || l.description || 'Purchase'}`,
         kind: l.kind === 'request' ? 'request' : 'purchase',

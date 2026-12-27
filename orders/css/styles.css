@@ -2055,3 +2055,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
   .ns-row > div { grid-column: 1; grid-row: auto; }
   .ns-pick { min-height: 38px; }
 }
+
+/* Finances → Add a purchase */
+.fin-add-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 480px) { .fin-add-form { grid-template-columns: minmax(0, 1fr); } .fin-add-form .span-2 { grid-column: auto; } }
