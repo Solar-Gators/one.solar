@@ -99,9 +99,9 @@ test('133: a member connects their own, with two levels to choose from; a guest 
   await open(page, '/admin/#/admin/ai', '.no-access');
   await expect(page.locator('#ai-on')).toHaveCount(0);
   await sql(page, `update profile_roles set role = 'guest' where user_id = (select id from profiles where email = $1)`, [MEM.email]);
-  await open(page, await asks(page), '.ai-consent');
+  await page.goto(await asks(page));
+  await expect(page.getByRole('heading', { name: /Almost in/ })).toBeVisible();   // a guest gets no further than this, on any page
   await expect(page.locator(FORM)).toHaveCount(0);
-  await expect(page.locator('.ai-consent')).toContainText('only for people on the team');
   expect(problems).toEqual([]);
 });
 
