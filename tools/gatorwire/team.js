@@ -133,7 +133,7 @@ async function opening(mine) {
   }
 }
 /** The car to open for someone who hasn't chosen one: this season's, or else the newest with something in it (not one just started). */
-const firstCar = (cars) => cars.find((c) => c.current) ?? cars.find((c) => Object.values(c.counts ?? {}).some((n) => n > 0)) ?? cars[0];
+export const firstCar = (cars) => cars.find((c) => c.current) ?? cars.find((c) => Object.values(c.counts ?? {}).some((n) => n > 0)) ?? cars[0];
 /** The database doesn't know the function yet. */
 const missing = (e) => ['PGRST202', '42883'].includes(e.code);
 /** While it's being updated: true once the team's wiring is there. */

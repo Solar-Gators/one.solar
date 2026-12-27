@@ -22,9 +22,9 @@ Behind the button at the top right: **Older versions** (every save of the last w
 An Admin chooses which divisions look after the wiring: **Who can edit** → **Choose the divisions**.
 
 ## Workflow
-1. **Upload drawing:** bring in a `.drawio` wiring diagram. GatorWire finds every shape and asks which are components and which are just zones.
+1. **Upload a drawing:** bring in a `.drawio` wiring diagram. GatorWire finds every shape and asks which are components and which are just zones.
 2. **Point at anything on the diagram** to see what it is, what it joins and what's still missing. **Click it** and its whole run lights up while the rest fades, with a panel beside the drawing for its runs, wires and details. Click empty space or press Escape to close it. In the panel:
-   - a **connector or splice** shows the whole run, from the item at one end to the item at the other, with everything on the way in between. If several runs go through it, buttons at the top show them one at a time. An end that isn't connected yet says so.
+   - a **connector or splice** shows where each pin goes, from the item at one end to the item at the other, with every wire on the way. If several runs go through it, a list beside the heading shows them one at a time. Type, part number and the rest are folded under **Details**. An end that isn't connected yet says so.
    - an **item** shows everything it's connected to. **Open the list** has it pin by pin.
    - **Open pins and wires** shows the board: every pin, and which wire goes where. A wire never passes over a box it isn't connected to, and pointing at one brings its whole run forward.
    - a **wire** shows the item at each end.
@@ -33,7 +33,11 @@ An Admin chooses which divisions look after the wiring: **Who can edit** → **C
 3. **Add connectors and splices** anywhere along a run, then place them on the drawing when prompted. **Edit drawing** opens Draw.io in the page whenever the diagram itself needs changing.
 4. **Export finalised:** one read-only `.html` of the finished diagram. It opens in any browser, still shows what every wire joins, and can't be edited.
 
-**Find a part, pin or wire** (in the toolbar) goes straight to it on the drawing. Everything about files, exports and **Clear all** is under **File**.
+**Find a part, pin or wire** (in the toolbar) goes straight to it on the drawing. Everything about files, exports and **Clear all** is under **File**; on a phone, that and **Edit drawing** are under **•••**.
+
+**How this works**, beside the zoom buttons, says what the shapes mean. The read-only page has it too.
+
+**With the keyboard:** Tab reaches the drawing, the arrow keys go from box to box, Enter opens one and Escape goes back to it. In **Parts & wires**, opening a row puts the cursor in its first empty box, and Enter in the last box goes on to the next row.
 
 ## Which part, which gauge, how long
 The panel on the right holds the details of whatever you clicked, and saves as you go (**Undo** is at the bottom, or Ctrl Z):
@@ -53,6 +57,8 @@ Nearly all of them use places the format already had: `overrides` (`gauge`, `col
 
 ## Where the wiring is kept
 In one.solar's database, in tables only its own functions can read or write ([migration 134](../supabase/migrations/134_team_wiring.sql), [reference](reference/schema/gatorwire.md)). A save says which version it replaces; if somebody saved in between, it's refused, and GatorWire merges and tries again. One person's saves within ten minutes are one line in the history, unless many things disappeared. A big car is about 400 KB, kept compressed at about 55 KB a version; 40 named versions, 3 MB for one project and 40 cars are the most it takes. It's in the nightly backup with everything else. Why it moved from GitHub: [decision 16](decisions/016-wiring-in-the-database.md).
+
+**While one.solar is being updated** the page can be a few minutes ahead of the database. It then says so, shows this browser's own copy, and offers the team's cars once they're there. An old GitHub token is deleted from the browser as soon as the new page is working; changes that were never sent are offered as a file.
 
 **Try it as different people:** `npm run gatorwire:practice`, then open http://localhost:5232/gatorwire/. A made-up car and a switch between a lead, someone who can't edit and someone with access; nothing there is real.
 

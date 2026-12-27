@@ -4,7 +4,7 @@
  * one.solar's look (team.css), with one.solar's own questions (shared/ask.js) and picker (projects/pick.js).
  */
 import { ask, askText } from '../../shared/ask.js';
-import { S, call, changed, emptyProject, isSame, lastSaved, may, own, parse, readyNow, statusWords, switchTo, textOf } from './team.js';
+import { S, call, changed, emptyProject, firstCar, isSame, lastSaved, may, own, parse, readyNow, statusWords, switchTo, textOf } from './team.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
@@ -190,11 +190,12 @@ export function carPanel() {
 }
 function ownPanel() {
   return windowFor('car', 'On my own', async (body, _, close) => {
-    const team = S.home?.cars.length;
-    body.innerHTML = `<p>This project is only in this browser. Nobody else sees it, and it isn't backed up: use <b>Save file</b> to keep a copy.</p>
+    const team = S.home?.cars?.length;
+    const outside = S.home?.member === false;   // a guest, or someone who was on the team before
+    body.innerHTML = `<p>This project is only in this browser. Nobody else sees it, and it isn't backed up: use <b>Save file</b> to keep a copy.</p>${outside ? '<p>The team\'s wiring is for people on the team. A new account sees it once someone on the team accepts it.</p>' : ''}
       <div class="form-actions">${!S.home && !S.notReady ? `<button type="button" class="btn btn-primary" data-sign>Sign in to see the team's wiring</button>` : team ? '<button type="button" class="btn btn-primary" data-team>Open the team\'s wiring</button>' : '<button type="button" class="btn" data-close>Close</button>'}</div>`;
     body.querySelector('[data-sign]')?.addEventListener('click', signIn);
-    body.querySelector('[data-team]')?.addEventListener('click', () => switchTo(S.home.cars[0].id));
+    body.querySelector('[data-team]')?.addEventListener('click', () => switchTo(firstCar(S.home.cars).id));
     body.querySelector('[data-close]')?.addEventListener('click', close);
   });
 }

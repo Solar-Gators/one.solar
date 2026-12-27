@@ -331,6 +331,12 @@ test('a guest doesn\'t get the team\'s wiring; a file opened in a car opens on y
   await become(page, 'gia@ufl.edu');
   await expect(page.locator('.gwt-car')).toContainText('On my own');
   await expect(shape(page, 'J-001')).toHaveCount(0);
+  await page.locator('.gwt-state').click();
+  await expect(box(page)).toContainText('The team\'s wiring is for people on the team');
+  await sql(page, `update profile_roles set role = 'alumni' where user_id = (select id from profiles where email = 'gia@ufl.edu')`);
+  await become(page, 'gia@ufl.edu');
+  await expect(page.locator('.gwt-car')).toContainText('On my own');
+  await expect(shape(page, 'J-001')).toHaveCount(0);
   await become(page, LEAD.email);
   await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
   await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(text((ds) => { ds.connectors[0].name = 'My own plug'; })) });
