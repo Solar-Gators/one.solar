@@ -2,6 +2,7 @@
 import { React, h, live, useAway } from './ui.js';
 import { contactOf, nodeOf, readDrawing } from './runs.js';
 import { shortFacts } from './facts.js';
+import { SHAPES } from './shapes.js';
 import { clickShape, placeOfWire, shapeOf } from './drawing.js';
 
 /**
@@ -30,6 +31,19 @@ export function Toolbar({ children, store, loaded }) {
     may && h('button', { type: 'button', className: 'danger', onClick: clear.props.onClick }, 'Clear all…'));
   live.more = h(React.Fragment, null, may && h('button', { type: 'button', onClick: edit.props.onClick }, 'Edit drawing'), files);
   return h('div', { className: 'topbar-actions gw-toolbar' }, h(FileMenu, null, files), may && edit, table, h(Find, { store, loaded }));
+}
+
+/** Beside the zoom buttons: what the shapes mean, and the two ways to find a wire. */
+export function How() {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  useAway(open, ref, () => setOpen(false));
+  return h('div', { className: 'gw-how', ref },
+    h('button', { type: 'button', 'aria-expanded': open, onClick: () => setOpen(!open) }, h('i', { 'aria-hidden': true }, 'i'), h('span', null, 'How this works')),
+    open ? h('section', { 'aria-label': 'How this works' },
+      h('h2', null, 'How this works'),
+      h('ul', null, SHAPES.map(([look, words]) => h('li', { key: words }, h('i', { ref: (el) => { if (el) el.style.cssText = look; } }), words))),
+      h('p', null, 'Click anything to see where its wires go, end to end. Or type its name, or the number on a wire, in the box at the top.')) : null);
 }
 
 /** In place of the drawing while there isn't one: what GatorWire needs, and the ways to begin. */

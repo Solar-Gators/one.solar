@@ -245,6 +245,19 @@ test('without a drawing there are buttons to begin with', async ({ page }) => {
   await expect(empty).toHaveCount(0);
 });
 
+test('"How this works" says what the shapes mean, also on a phone', async ({ page }) => {
+  await start(page);
+  const button = page.getByRole('button', { name: 'How this works' });
+  const card = page.getByRole('region', { name: 'How this works' });
+  await button.click();
+  for (const words of ['A part, such as the battery', 'A connector, where it unplugs', 'A splice, where wires join for good', 'One line can be several wires']) await expect(card).toContainText(words);
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await button.click();
+  await expect(card).toBeInViewport({ ratio: 1 });
+});
+
 test('files are under one button, and Clear all asks first', async ({ page }) => {
   await start(page);
   const asked = [];
@@ -451,6 +464,9 @@ test('the exports carry the facts, and the read-only page shows the same runs', 
   const html = await download(page, 'Read-only page');
   const viewer = await context.newPage();
   await viewer.setContent(html);
+  await viewer.getByText('How this works').click();
+  await expect(viewer.locator('.how')).toContainText('A splice, where wires join for good');
+  await viewer.getByText('How this works').click();
   await viewer.locator('g[data-cell-id="cell-J-001"]').click();
   const columns = () => viewer.locator('#board .col').evaluateAll((all) => all.map((c) => [...c.querySelectorAll('.title strong')].map((n) => n.textContent)));
   expect(await columns()).toEqual([['Battery'], ['Battery plug'], ['Bulkhead plug'], ['Motor controller', 'Dash']]);

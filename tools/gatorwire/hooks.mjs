@@ -5,12 +5,13 @@
  * Everything new is in those files; each hook below only changes a few characters of the minified build so it calls them.
  * A hook that's already in place is left alone, and one that can't find its spot stops the tool and says which.
  */
+import { SHAPES } from './shapes.js';
 import { LANE_CODE } from './lanes.js';
 
 // It goes inside a text in the build, where these would end it or change it.
 if (/[`\\]|\$\{/.test(LANE_CODE)) throw new Error('lanes.js: no backticks, backslashes or ${ inside its functions, comments included');
 
-export const ADDON_FILES = ['ui.js', 'runs.js', 'facts.js', 'lanes.js', 'board.js', 'drawing.js', 'toolbar.js', 'panel.js', 'panel.css'];
+export const ADDON_FILES = ['ui.js', 'shapes.js', 'runs.js', 'facts.js', 'lanes.js', 'board.js', 'drawing.js', 'toolbar.js', 'panel.js', 'panel.css'];
 
 const T = '`';
 const word = '([\\w$]+)';
@@ -75,7 +76,7 @@ const HOOKS = [
     'let n=$a===e.id,$b=$c.size>0&&!$c.has(e.id)&&!n,$d=$e?$e.has(e.id)?` hot`:` cold`:``,$f=$g.length>1?t/($g.length-1):.5,$h=$i(e.a,e.b),$j=e.way?e.way.d:$k($h),$l=e.way??$m($h,.3+.4*$f);'],
   ['the break in a wire another one crosses', 'className:`gw-halo`', '(0,$a.jsx)(`path`,{className:`ce-line-wire`,d:$b,stroke:e.colour})', '(0,$a.jsx)(`path`,{className:`gw-halo`,"data-wire":e.id,d:e.way?.over||`M 0 0`}),$&'],
   // Words.
-  ['the hint over the drawing', 'Point at anything to see what it is', 'Click a wire, component or connector to edit its connections', 'Point at anything to see what it is. Click it for its connections and details.'],
+  ['"How this works"', 'GatorWireAddon.How', '(0,$a.jsx)(`span`,{className:`mode-hint`,children:`Click a wire, component or connector to edit its connections`})', '(0,$a.jsx)(GatorWireAddon.How,{})'],
   ['an end that isn\'t connected', 'Not connected yet. Choose what this end goes to.', 'Pick what this end of the run lands on.', 'Not connected yet. Choose what this end goes to.'],
   ['taking a column off the board', 'take this off the board', 'remove this node from the run', 'take this off the board'],
   // The read-only page has its own small script (plain code inside the build).
@@ -123,6 +124,14 @@ const HOOKS = [
           '<path class="wire" d="' + d +`],
   ['how that looks in the read-only page', '.halo {', '.wire-hit {', '.card { flex:none; }\n.halo { fill:none; stroke:var(--bg); stroke-width:9; }\n.line text { paint-order:stroke; stroke:var(--bg); stroke-width:5px; }\n.wire-hit {'],
   ['an empty side in the read-only page', '<p class="none">not connected yet</p>', '<p class="none">nothing here</p>', '<p class="none">not connected yet</p>'],
+  ['"How this works" in the read-only page', 'class="how"', '<span>Click a wire, component or connector to see what it joins</span>',
+    `<details class="how"><summary>How this works</summary><div>${SHAPES.map(([look, words]) => `<p><i style="${look}"></i>${words}</p>`).join('')}<p>Click anything to see where its wires go, end to end.</p></div></details>`],
+  ['how that looks', '.how summary', '.bar span { margin-left:auto;', `.how { position:relative; margin-left:auto; font-size:.8rem; }
+.how summary { padding:6px 4px; color:var(--cyan); cursor:pointer; }
+.how > div { position:absolute; z-index:30; right:0; top:calc(100% + 8px); width:300px; max-width:calc(100vw - 24px); padding:12px 16px; border:1px solid var(--line); border-radius:8px; background:#071d39; box-shadow:0 14px 34px rgba(0,0,0,.45); }
+.how p { display:flex; align-items:center; gap:10px; margin:0; padding:5px 0; line-height:1.45; }
+.how i { flex:none; width:34px; height:20px; box-sizing:border-box; }
+.bar span { margin-left:auto;`],
   ['how facts look in the read-only page', '.facts { color', '.card.empty { align-content:center; }', '.card.empty { align-content:center; }\n.facts { color:var(--muted); font-size:.74rem; line-height:1.45; }\n.facts a { color:var(--cyan); }'],
 ];
 
