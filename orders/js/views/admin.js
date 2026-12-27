@@ -18,6 +18,7 @@ import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
+import { setGroup, setRow, setSwitch } from '../setRows.js';
 import { startWhoCan, whoCanCard } from './whoCanSearch.js';
 import { settingsSearch } from './settingsSearch.js';
 import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
@@ -769,56 +770,30 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
     .map((f) => ({ ...f, options: f.builtin && LIST_FIELDS[f.key] ? form[LIST_FIELDS[f.key]] || [] : f.options || [] }));
   const listBox = (f) => {
     const id = `dd-${f.kind}-${f.key}`;
-    return `<div class="field ${f.hidden ? 'is-hidden-field' : ''}">
-      <label for="${esc(id)}">${esc(f.label)} <span class="muted">(${esc(f.where)} · one per line)</span></label>
-      <textarea id="${esc(id)}" data-kind="${esc(f.kind)}" data-key="${esc(f.key)}" rows="${Math.min(10, Math.max(3, f.options.length + 1))}">${esc(f.options.join('\n'))}</textarea>
-      ${f.key === 'priority' && f.builtin ? `<label for="s-default-priority" class="sub-label">Default ${esc(f.label.toLowerCase())}</label>
-        <input id="s-default-priority" name="defaultPriority" type="text" value="${esc(form.defaultPriority || '')}">` : ''}
-    </div>`;
+    return setRow({ id, name: f.label, line: `${esc(f.where)}, one per line`, wide: true,
+      control: `<textarea id="${esc(id)}" data-kind="${esc(f.kind)}" data-key="${esc(f.key)}" rows="${Math.min(10, Math.max(3, f.options.length + 1))}" aria-describedby="${esc(id)}-line">${esc(f.options.join('\n'))}</textarea>` })
+      + (f.key === 'priority' && f.builtin ? setRow({ id: 's-default-priority', name: `Default ${f.label.toLowerCase()}`, line: 'Already picked on a new request',
+        control: `<input id="s-default-priority" name="defaultPriority" type="text" value="${esc(form.defaultPriority || '')}">` }) : '');
   };
   const visibleLists = dropdowns.filter((f) => !f.hidden);
   const hiddenLists = dropdowns.filter((f) => f.hidden);
 
+  const rule = (id, name, title, line, help) => setRow({ id, name: title, line, help, control: setSwitch({ id, name, on: form[name] !== false }) });
   const dropdownsPart = `
-    <form id="settings-form" novalidate>
-      <div class="two-col">
-        <section class="card" data-spot="dd-lists">
-          <h2>Dropdown lists</h2>
-          <p class="muted small">Every dropdown on the request form.</p>
-          ${about(`<p>To add a new dropdown, go to <a href="#/settings/fields">Request form</a>, add a field, and set its type to <strong>Dropdown</strong>. It then appears here.
-            Renaming an option doesn't change requests that already used the old one. Colors are under <a href="#/settings/appearance">Statuses &amp; colors</a>.</p>`)}
-          ${visibleLists.map(listBox).join('') || '<p class="muted">There are no dropdowns on the form.</p>'}
-          ${
-            hiddenLists.length
-              ? `<details class="hidden-lists"><summary>Hidden on the form (${hiddenLists.length})</summary>${hiddenLists.map(listBox).join('')}</details>`
-              : ''
-          }
-        </section>
-        <section class="card">
-          <h2>Request rules</h2>
-          <div class="field">
-            <label class="rule-toggle">
-              <input type="checkbox" id="s-one-vendor" name="oneVendorPerRequest" ${form.oneVendorPerRequest !== false ? 'checked' : ''}>
-              <span>One vendor per request
-                <span class="hint">Each request is a single purchase: the vendor is entered once and applies to every item. Items from another vendor go in a separate request.</span></span>
-            </label>
-          </div>
-          <div class="field">
-            <label class="rule-toggle">
-              <input type="checkbox" id="s-shipping" name="shippingPerRequest" ${form.shippingPerRequest !== false ? 'checked' : ''}>
-              <span>Shipping is one total per request
-                <span class="hint">Requesters enter the order's shipping once (as the vendor charges it), not on every item. Turn off to enter shipping per item.</span></span>
-            </label>
-          </div>
-          <div class="field">
-            <label class="rule-toggle">
-              <input type="checkbox" id="s-order-number" name="requireOrderNumber" ${form.requireOrderNumber !== false ? 'checked' : ''}>
-              <span>Ticket / Dept. order number is required
-                <span class="hint">The Treasurer must enter it when marking a request Ordered. Turn off if some orders don't get one.</span></span>
-            </label>
-          </div>
-        </section>
-      </div>
+    <form id="settings-form" novalidate><div class="card set-card">
+      ${setGroup('Rules for every request', [
+        rule('s-one-vendor', 'oneVendorPerRequest', 'One vendor per request', 'Items from another vendor go in a separate request',
+          'Each request is a single purchase: the vendor is entered once and applies to every item. Items from another vendor go in a separate request.'),
+        rule('s-shipping', 'shippingPerRequest', 'Shipping is one total per request', 'Off: shipping is entered for each item',
+          "Requesters enter the order's shipping once (as the vendor charges it), not on every item. Turn off to enter shipping per item."),
+        rule('s-order-number', 'requireOrderNumber', 'Ticket / Dept. order number is required', 'Asked when a request is marked Ordered',
+          "The Treasurer must enter it when marking a request Ordered. Turn off if some orders don't get one."),
+      ])}
+      ${setGroup('Choices in the lists', [visibleLists.map(listBox).join('') || '<p class="muted">There are no dropdowns on the form.</p>',
+        hiddenLists.length ? `<details class="hidden-lists"><summary>Hidden on the form (${hiddenLists.length})</summary>${hiddenLists.map(listBox).join('')}</details>` : '',
+        about(`<p>To add a new dropdown, go to <a href="#/settings/fields">Request form</a>, add a field, and set its type to <strong>Dropdown</strong>. It then appears here.
+            Renaming an option doesn't change requests that already used the old one. Colors are under <a href="#/settings/appearance">Statuses &amp; colors</a>.</p>`)],
+      { spot: 'dd-lists', about: 'Every dropdown on the request form.' })}</div>
       <div class="form-actions sticky-actions">
         <button type="submit" class="btn btn-primary">Save dropdowns &amp; rules</button>
       </div>
@@ -826,47 +801,46 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
 
   // 043: only an Admin changes who can sign up.
   const domainsLocked = Number(general.schemaVersion) >= 43 && !auth.hasRole('admin');
-  const teamCard = `
-    <form id="settings-form" class="card" novalidate>
-      <h2>Team</h2>
-      <div class="field"><label for="s-team">Team name</label>
-        <input id="s-team" name="teamName" type="text" value="${esc(general.teamName || '')}"></div>
-      <div class="field"><label>Current season</label>
-        <div class="readonly-value">${esc(general.season || '—')}
-          <span class="muted small">· new requests are numbered ${esc(currentPrefix)}-001, -002, …</span></div></div>
-      <div class="field"><label for="s-prefix">Request ID prefix <span class="muted">(Orders)</span></label>
-        <input id="s-prefix" name="requestIdPrefix" type="text" value="${esc(general.requestIdPrefix || '')}" maxlength="10">
-        <div class="hint">Each new season adds its year: ${esc(general.requestIdPrefix || 'SG')} → ${esc(nextPrefix)}-001 for ${esc(nextSeason)}.</div></div>
-      <div class="field"><label for="s-domains">Allowed sign-up email domains <span class="muted">(one per line)</span></label>
-        <textarea id="s-domains" name="allowedEmailDomains" rows="2" ${domainsLocked ? 'readonly aria-describedby="s-domains-lock"' : ''}>${esc((general.allowedEmailDomains || []).join('\n'))}</textarea>
-        <div class="hint">Who can make a one.solar account (one account for every app). Leave empty to allow any email address.</div>
-        ${domainsLocked ? '<div class="hint" id="s-domains-lock">Only an Admin can change this.</div>' : ''}</div>
-      ${Number(general.schemaVersion) >= 44 ? `<div class="field"><label class="rule-toggle"><input type="checkbox" id="s-former" name="formerMembersCanSignIn"
-          ${general.formerMembersCanSignIn ? 'checked' : ''} ${domainsLocked ? 'disabled' : ''}> Former members can still sign in</label>
-        <div class="hint">Off (recommended): deactivating someone also blocks their sign-in. On: they can sign in, but only see a page saying
-          their access has ended. Either way they see none of the team's data.${domainsLocked ? ' Only an Admin can change this.' : ''}
-          ${Number(general.schemaVersion) >= 52 ? ' Alumni (Users → Graduated, or approved on the alumni hub) can always sign in, to the alumni hub only.' : ''}</div></div>` : ''}
-      ${Number(general.schemaVersion) >= 52 ? `<div class="field"><label class="rule-toggle"><input type="checkbox" id="s-alumni" name="alumniCanSignUp"
-          ${general.alumniCanSignUp !== false ? 'checked' : ''} ${domainsLocked ? 'disabled' : ''}> Alumni can sign up with any email address</label>
-        <div class="hint">For the alumni hub (SGAA): graduates rarely have a UF address any more. They sign up from the hub's
-          <strong>Join as an alum</strong> page and see nothing until someone with "Approve alumni" approves them.
-          Other sign-ups still need an address from the list above.${domainsLocked ? ' Only an Admin can change this.' : ''}</div></div>` : ''}
-      <div class="form-actions"><button type="submit" class="btn btn-primary">Save team settings</button></div>
-    </form>`;
+  const adminOnly = domainsLocked ? ' Only an Admin can change this.' : '';
+  const teamRows = [
+    setRow({ id: 's-team', name: 'Team name', line: 'The name people see on one.solar',
+      control: `<input id="s-team" name="teamName" type="text" value="${esc(general.teamName || '')}">` }),
+    setRow({ id: 's-prefix', name: 'Request numbers', line: `New requests are ${esc(currentPrefix)}-001, ${esc(currentPrefix)}-002…`,
+      help: `The letters in front of every request's number in Orders. Each new season adds its year: ${esc(general.requestIdPrefix || 'SG')} becomes ${esc(nextPrefix)}-001 for ${esc(nextSeason)}.`,
+      control: `<input id="s-prefix" class="is-short" name="requestIdPrefix" type="text" value="${esc(general.requestIdPrefix || '')}" maxlength="10">` }),
+  ];
+  const signUpRows = [
+    setRow({ id: 's-domains', name: 'Email addresses ending in', line: `One per line. Leave empty to allow any address.${adminOnly}`,
+      help: 'Who can make a one.solar account (one account for every app).',
+      control: `<textarea id="s-domains" name="allowedEmailDomains" rows="${Math.min(6, Math.max(1, (general.allowedEmailDomains || []).length))}" ${domainsLocked ? 'readonly' : ''} aria-describedby="s-domains-line">${esc((general.allowedEmailDomains || []).join('\n'))}</textarea>` }),
+    Number(general.schemaVersion) >= 52 && setRow({ id: 's-alumni', name: 'Alumni can use any address', line: `They see nothing until someone approves them.${adminOnly}`,
+      help: `For the alumni hub (SGAA): graduates rarely have a UF address any more. They sign up from the hub's <strong>Join as an alum</strong> page and see
+        nothing until someone with "Approve alumni" approves them. Other sign-ups still need an address from the list above.`,
+      control: setSwitch({ id: 's-alumni', name: 'alumniCanSignUp', on: general.alumniCanSignUp !== false, off: domainsLocked }) }),
+    Number(general.schemaVersion) >= 44 && setRow({ id: 's-former', name: 'Former members can still sign in', line: `They only see that their access has ended.${adminOnly}`,
+      help: `Off (recommended): deactivating someone also blocks their sign-in. On: they can sign in, but only see a page saying their access has ended.
+        Either way they see none of the team's data.
+        ${Number(general.schemaVersion) >= 52 ? ' Alumni (Users → Graduated, or approved on the alumni hub) can always sign in, to the alumni hub only.' : ''}`,
+      control: setSwitch({ id: 's-former', name: 'formerMembersCanSignIn', on: general.formerMembersCanSignIn, off: domainsLocked }) }),
+  ];
 
   // 107: the change itself is the New season page (newSeason.js); this says where the team is
   const change = part === 'season' && auth.can('seasons.manage') ? await api.seasonChange().catch(() => null) : null;
   const begun = change?.last && change.last.to_season === general.season ? change.last : null;
   const tooSoon = !!begun && Date.now() - Date.parse(begun.started_at) < 180 * 864e5; // the page plans the next one after that
-  const seasonCard = `
-    <section class="card season-card" id="season-card">
-      <h2>${tooSoon ? 'This season' : 'Start a new season'}</h2>
-      ${begun ? `<p id="season-started"><strong>${esc(general.season)} has started.</strong> ${esc(begun.started_by_name || 'Someone')} started it on ${esc(fmtDate(begun.started_at))}.</p>` : ''}
-      <p>${tooSoon ? 'Its steps, with Undo, the money and the accounts to hand over, are on one page.'
-        : `Once a year, seven steps on one page take the team from ${esc(general.season)} to <strong>${esc(nextSeason)}</strong>: who is coming back, last season's orders, the new leads, unfinished work, the change itself (with an undo), the money, and the accounts outside one.solar.`}</p>
-      <p class="muted small">Solar Evals goes by semester, so it isn't affected.</p>
-      <div class="season-row"><a class="btn btn-primary" href="#/admin/new-season" id="open-new-season">Open New season</a></div>
-    </section>`;
+  const canTeam = auth.can('settings.edit');
+  const canSeason = auth.can('seasons.manage');
+  const seasonGroup = setGroup('Season', [setRow({
+    name: general.season || 'Not set yet',
+    line: `Orders, Finances and Sponsors follow it.${!canSeason ? '' : begun ? ` ${esc(begun.started_by_name || 'Someone')} started it on ${esc(fmtDate(begun.started_at))}.` : ''}${canSeason && !tooSoon ? ` Seven steps move the team to ${esc(nextSeason)}.` : ''}`,
+    help: `${!canSeason ? '' : tooSoon ? 'Its steps, with Undo, the money and the accounts to hand over, are on one page. '
+      : `Once a year, seven steps on one page take the team from ${esc(general.season)} to <strong>${esc(nextSeason)}</strong>: who is coming back, last season's orders, the new leads, unfinished work, the change itself (with an undo), the money, and the accounts outside one.solar. `}Solar Evals goes by semester, so it isn't affected.`,
+    control: canSeason ? `<a class="btn${canTeam ? '' : ' btn-primary'}" href="#/admin/new-season" id="open-new-season">${tooSoon ? "Open this season's steps" : 'Start a new season…'}</a>` : '',
+  })], { id: 'season-card' });
+  const seasonPart = canTeam ? `<form id="settings-form" class="card set-card" novalidate>
+      ${setGroup('Team', teamRows)}${seasonGroup}${setGroup('Who can sign up', signUpRows)}
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Save team settings</button></div></form>`
+    : `<section class="card set-card">${seasonGroup}</section>`;
 
   el.innerHTML = `
     ${takeFlash()}
@@ -876,7 +850,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
     <div id="settings-errors"></div>
     ${part === 'dropdowns'
       ? dropdownsPart
-      : `<div class="two-col">${auth.can('settings.edit') ? teamCard : ''}${auth.can('seasons.manage') ? seasonCard : ''}</div>`}`;
+      : seasonPart}`;
 
   el.querySelector('#settings-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

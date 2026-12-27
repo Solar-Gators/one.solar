@@ -4,6 +4,7 @@
  * and importing an existing spreadsheet: pick the file, match its columns, see every problem before anything is
  * saved, then import all or nothing (and undo the whole import later if needed).
  */
+import { setGroup, setRow, setSwitch } from '../../setRows.js';
 import { esc, fmtDateTime, takeFlash, setFlash, about } from '../../ui.js';
 import { loadExcelJS } from '../../excel.js';
 import { cellText } from '../../sheetImport.js';
@@ -217,16 +218,18 @@ async function settingsTab(box, ctx, b) {
   const dis = can.manage() ? '' : 'disabled';
   const suggestion = suggestClasses(b.items.filter((i) => i.status !== 'archived'));
   const changes = Object.entries(suggestion).filter(([id, c]) => b.itemById.get(id)?.count_class !== c);
-  box.innerHTML = `<form class="card" data-settings><h2>Counts</h2>
-      <div class="form-grid">${['A', 'B', 'C'].map((k) => `<div class="field"><label for="s-${k}">Count class ${k} every</label><div class="inv-amount-row"><input id="s-${k}" name="d${k}" type="number" min="1" max="730" required value="${esc(s.countDays[k])}" ${dis}><span>days</span></div></div>`).join('')}</div>
-      <p class="hint">A: the valuable or critical things; C: cheap bulk. "Suggest classes" below sorts them by value.</p>
-      <div class="form-grid">
-        <div class="field span-2"><label for="s-val">A count needs a manager's approval when a difference is worth more than</label><div class="inv-amount-row"><span>$</span><input id="s-val" name="approvalValue" type="number" min="0" step="any" required value="${esc(s.approvalValue)}" ${dis}></div></div>
-        <div class="field span-2"><label for="s-pct">or is more than</label><div class="inv-amount-row"><input id="s-pct" name="approvalPct" type="number" min="0" max="100" step="any" required value="${esc(s.approvalPct)}" ${dis}><span>% of what was expected</span></div><div class="hint">Differences on class A items always need approval.</div></div>
-      </div>
-      <label class="inline-check"><input type="checkbox" name="blind" ${s.blindCounts ? 'checked' : ''} ${dis}> Blind counts (counters don't see the expected quantity)</label>
-      <h2>Lots</h2>
-      <div class="field"><label for="s-exp">Warn about lots expiring within</label><div class="inv-amount-row"><input id="s-exp" name="expiry" type="number" min="0" max="999" required value="${esc(s.expiryWarnDays)}" ${dis}><span>days</span></div></div>
+  box.innerHTML = `<form class="card set-card" data-settings>
+      ${setGroup('How often to count', [['A', 'The valuable or critical things'], ['B', 'Everything in between'], ['C', 'Cheap bulk']].map(([k, line]) => setRow({ id: `s-${k}`, name: `Count class ${k} every`, line,
+        control: `<input id="s-${k}" name="d${k}" type="number" min="1" max="730" required value="${esc(s.countDays[k])}" ${dis}><span>days</span>` })), { about: '"Suggest count classes" below sorts the items by value.' })}
+      ${setGroup("When a count needs a manager's approval", [
+        setRow({ id: 's-val', name: 'A difference worth more than', line: 'Either of these two is enough', help: 'Differences on class A items always need approval.',
+          control: `<span>$</span><input id="s-val" name="approvalValue" type="number" min="0" step="any" required value="${esc(s.approvalValue)}" ${dis}>` }),
+        setRow({ id: 's-pct', name: 'Or more than', line: 'Of what was expected',
+          control: `<input id="s-pct" name="approvalPct" type="number" min="0" max="100" step="any" required value="${esc(s.approvalPct)}" ${dis}><span>%</span>` }),
+        setRow({ id: 's-blind', name: 'Blind counts', line: "Counters don't see the expected quantity", control: setSwitch({ id: 's-blind', name: 'blind', on: s.blindCounts, off: Boolean(dis) }) }),
+      ])}
+      ${setGroup('Lots', [setRow({ id: 's-exp', name: 'Warn before a lot expires', line: 'How long before',
+        control: `<input id="s-exp" name="expiry" type="number" min="0" max="999" required value="${esc(s.expiryWarnDays)}" ${dis}><span>days</span>` })])}
       ${can.manage() ? '<div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>' : ''}
     </form>
     <section class="card"><div class="card-head"><h2>Suggest count classes</h2>${can.manage() && changes.length ? `<button type="button" class="btn btn-sm" data-classes>Apply ${changes.length} change${changes.length === 1 ? '' : 's'}</button>` : ''}</div>

@@ -2,7 +2,8 @@
  * Admin → one.solar → AI access (130): whether people may connect their own AI, how far any of them may go, which apps are
  * left out, and who has connected one (how much, never what they asked). Needs site.admin; ai_save_team checks it.
  */
-import { esc, errorBox, fmtDateTime, about } from '../../ui.js';
+import { esc, errorBox, fmtDateTime } from '../../ui.js';
+import { setGroup, setRow, setSwitch } from '../../setRows.js';
 import { ask } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { adminHeader } from '../admin.js';
@@ -26,18 +27,19 @@ export async function renderAdminAi(el) {
   const team = { on: !!home.on, ceiling: home.ceiling, apps_off: home.apps_off || [] };
 
   el.innerHTML = `${head}
-    <section class="card"><h2>Connecting an AI</h2>
-      <div class="ai-switch"><input type="checkbox" id="ai-on" ${team.on ? 'checked' : ''} ${home.ready || team.on ? '' : 'disabled'} aria-describedby="ai-on-about">
-        <div><label for="ai-on"><strong>Let people connect their own AI</strong></label><p class="muted small" id="ai-on-about">Each person connects their own. Turning this off stops every connected AI at once.</p>
-        <p id="ai-yours" ${team.on ? '' : 'hidden'}><a href="../account/#/account/ai">Connect yours on Your AI</a></p></div></div>
-      ${home.ready ? '' : '<p class="alert alert-warning">This can\'t be turned on yet. The database still needs its check on every AI request. The steps are in docs/ai-access.md, for whoever looks after the site.</p>'}
-      ${about('<p>What an AI looks up is sent to the company that makes it, as that person. The limit and the left-out apps apply to everyone, Admins too, and at once.</p>')}</section>
-    <section class="card" data-spot="ai-limit"><h2 id="ai-limit-h">The most any AI may do</h2>
-      <p class="muted">People choose a level when they connect, up to this one.</p>
-      <div class="ai-choices" role="radiogroup" aria-labelledby="ai-limit-h">${levelChoices('ceiling', team.ceiling, { highest: home.highest })}</div></section>
-    <section class="card" data-spot="ai-apps"><h2 id="ai-apps-h">Apps an AI may use</h2>
-      <p class="muted">Untick an app to leave it out for everyone's AI.</p>
-      <div class="ai-apps" role="group" aria-labelledby="ai-apps-h">${AI_APPS.map(([key, label]) => `<label><input type="checkbox" data-app="${key}" ${team.apps_off.includes(key) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}</div></section>
+    <div class="card set-card">
+      ${setGroup('Connecting an AI', [
+        setRow({ id: 'ai-on', name: 'Let people connect their own AI', line: `Off stops every connected AI at once<span id="ai-yours" ${team.on ? '' : 'hidden'}> · <a href="../account/#/account/ai">Connect yours on Your AI</a></span>`,
+          help: 'Each person connects their own. What an AI looks up is sent to the company that makes it, as that person. The limit and the left-out apps apply to everyone, Admins too, and at once.',
+          control: setSwitch({ id: 'ai-on', on: team.on, off: !home.ready && !team.on }) }),
+        home.ready ? '' : '<p class="alert alert-warning">This can\'t be turned on yet. The database still needs its check on every AI request. The steps are in docs/ai-access.md, for whoever looks after the site.</p>',
+      ])}
+      ${setGroup('Limits', [
+        setRow({ name: 'The most any AI may do', line: 'People choose a level when they connect, up to this one', wide: true, spot: 'ai-limit',
+          control: `<div class="ai-choices" role="radiogroup" aria-label="The most any AI may do">${levelChoices('ceiling', team.ceiling, { highest: home.highest })}</div>` }),
+        setRow({ name: 'Apps an AI may use', line: "Untick an app to leave it out for everyone's AI", wide: true, spot: 'ai-apps',
+          control: `<div class="ai-apps" role="group" aria-label="Apps an AI may use">${AI_APPS.map(([key, label]) => `<label><input type="checkbox" data-app="${key}" ${team.apps_off.includes(key) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}</div>` }),
+      ])}</div>
     <div id="ai-errors"></div>
     <section class="card" data-spot="ai-who"><h2>Who has connected one</h2>
       ${peopleTable(log?.team)}</section>`;

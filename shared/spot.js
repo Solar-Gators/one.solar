@@ -43,7 +43,7 @@ export function markSpot(target) {
   unmark();
   for (let d = target.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
   // the whole row, card or line the control belongs to
-  const box = target.closest('[data-spot-box], .set-row') || (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) ? target.closest('.field, .rule-toggle, .ai-switch, label') : null) || target;
+  const box = target.closest('[data-spot-box], .set-row') || (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) ? target.closest('.field, .rule-toggle, label') : null) || target;
   box.classList.add('os-spot');
   const inMenu = target.closest('.head-more-pop');
   const show = () => box.scrollIntoView({ block: box.offsetHeight > innerHeight * 0.7 ? 'start' : 'center' });

@@ -86,7 +86,7 @@ test('every address on the list exists', () => {
 
 test('every spot on the list is really on a page', () => {
   for (const s of everywhere.filter((x) => x.spot && !x.spot.startsWith('tab-'))) {
-    assert.ok(new RegExp(`(id|data-spot)="${s.spot}"`).test(pages), `${s.name}: no id or data-spot "${s.spot}"`);
+    assert.ok(new RegExp(`(id|data-spot)="${s.spot}"|\\b(id: |spot: |rule\\()'${s.spot}'`).test(pages), `${s.name}: no id or data-spot "${s.spot}"`);
   }
   for (const s of everywhere.filter((x) => x.spot?.startsWith('tab-'))) assert.ok(pages.includes(`['${s.spot.slice(4)}'`), s.spot);
 });

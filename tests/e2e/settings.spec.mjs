@@ -109,3 +109,38 @@ test('Who can do this? answers in everyday words, for an ability, a person and a
   await expect(page.locator('#save-perms')).toBeAttached();
   expect(problems).toEqual([]);
 });
+
+test('settings pages as rows: "?" opens the longer explanation, switches and Save work', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin']);
+  await open(page, '/admin/#/admin/season', '#settings-form');
+  await expect(page.locator('.set-section h2')).toHaveText(['Team', 'Season', 'Who can sign up']);
+  const row = page.locator('.set-row', { hasText: 'Alumni can use any address' });
+  await expect(row.locator('.set-help')).toBeHidden();
+  await row.getByRole('button', { name: /More about/ }).click();
+  await expect(row.locator('.set-help')).toContainText('graduates rarely have a UF address');
+  await page.getByRole('switch', { name: 'Former members can still sign in' }).check();
+  await page.getByRole('button', { name: 'Save team settings' }).click();
+  await expect(page.getByText('Team settings saved.')).toBeVisible();
+  await expect(page.locator('#s-former')).toBeChecked();
+
+  await open(page, '/orders/#/settings/dropdowns', '#settings-form');
+  await page.locator('#s-order-number').uncheck();
+  await page.locator('[data-key="subsystem"]').fill('Battery\nAero');
+  await page.getByRole('button', { name: 'Save dropdowns & rules' }).click();
+  await expect(page.getByText('Dropdowns & rules saved.')).toBeVisible();
+  await expect(page.locator('#s-order-number')).not.toBeChecked();
+  await expect(page.locator('[data-key="subsystem"]')).toHaveValue('Battery\nAero');
+
+  await open(page, '/admin/#/admin/text', '#text-form');
+  await page.getByRole('textbox', { name: 'Banner message' }).fill('No orders this week');
+  await page.getByRole('button', { name: 'Save banner & messages' }).click();
+  await expect(page.getByText(/essages.* saved/).first()).toBeVisible();
+  await open(page, '/inventory/#/inventory/setup/settings', '[data-settings]');
+  await page.getByRole('switch', { name: 'Blind counts' }).check();
+  await page.getByLabel('Count class A every').fill('21');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByLabel('Count class A every')).toHaveValue('21');
+  await expect(page.getByRole('switch', { name: 'Blind counts' })).toBeChecked();
+  expect(problems).toEqual([]);
+});
