@@ -42,7 +42,7 @@ test('Ctrl+K finds a request by number and opens it; actions follow permissions;
   // the arrow keys and Enter run an action; Esc closes without doing anything
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('admin users');
-  await expect(pal(page).locator('.os-pal-row[aria-selected="true"]')).toContainText('Admin: Users');
+  await expect(pal(page).locator('.os-pal-row[aria-selected="true"]')).toContainText('People & accounts');
   await page.keyboard.press('Escape');
   await expect(pal(page)).toBeHidden();
   await page.keyboard.press('Control+k');
@@ -60,7 +60,10 @@ test('someone without Sponsors access finds requests but not sponsors', async ({
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('zephyr');
   await expect(pal(page).locator('.os-pal-none')).toContainText('Nothing matches');
-  await expect(pal(page).locator('.os-pal-row', { hasText: 'Admin:' })).toHaveCount(0);
+  for (const words of ['admin users', 'approval rules', 'stop emails']) {   // and no team settings, whatever they type
+    await pal(page).locator('input').fill(words);
+    await expect(pal(page).locator('.os-pal-group', { hasText: 'Settings you can change' })).toHaveCount(0);
+  }
 });
 
 test('the same keys in every app: J / K pick a row and Enter opens it, C starts something new, / searches, ? lists them', async ({ page }) => {

@@ -18,6 +18,7 @@ import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
+import { settingsSearch } from './settingsSearch.js';
 import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
@@ -106,7 +107,7 @@ export function adminHeader(active, intro = '', actions = '') {
     ? `<a href="${orders ? '../admin/' : ''}#/admin/history/${HISTORY_KEYS[active]}" title="Earlier versions of this page's settings">History</a>`
     : '';
   return `<div class="admin-top">
-    <div class="page-header admin-head"><div><h1>${orders ? 'Orders settings' : 'Admin'}</h1></div><div class="card-actions">${actions}${moreMenu([history])}</div></div>
+    <div class="page-header admin-head"><div><h1>${orders ? 'Orders settings' : 'Admin'}</h1></div>${orders ? '' : settingsSearch()}<div class="card-actions">${actions}${moreMenu([history])}</div></div>
     ${tabs ? `<nav class="tabs admin-tabs" aria-label="Admin">${tabs}</nav>` : ''}
     ${jump}${page !== 'history' && GROUP_SCOPE[group] ? `<p class="admin-scope" data-scope="${esc(group)}">${esc(GROUP_SCOPE[group])}</p>` : ''}${subnav}
     ${intro ? `<p class="admin-intro">${intro}</p>` : ''}

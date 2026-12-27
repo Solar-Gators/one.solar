@@ -46,12 +46,17 @@ export function markSpot(target) {
   const box = target.closest('[data-spot-box], .set-row') || (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) ? target.closest('.field, .rule-toggle, .ai-switch, label') : null) || target;
   box.classList.add('os-spot');
   const inMenu = target.closest('.head-more-pop');
-  if (!inMenu) box.scrollIntoView({ block: box.offsetHeight > innerHeight * 0.7 ? 'start' : 'center' });   // (scrolling closes a menu)
+  const show = () => box.scrollIntoView({ block: box.offsetHeight > innerHeight * 0.7 ? 'start' : 'center' });
+  if (!inMenu) show();   // (scrolling closes a menu)
   const focusable = target.matches('input, select, textarea, button, a[href], summary') ? target : box;
   if (focusable === box && !box.hasAttribute('tabindex') && !box.matches('input, select, textarea, button, a[href]')) box.tabIndex = -1;
   focusable.focus({ preventScroll: true });
   const stop = new AbortController();
   unmark = () => (stop.abort(), box.classList.remove('os-spot'), (unmark = () => {}));
+  // Parts above it can still be loading, so it's brought back into view, unless they started looking around themselves.
+  let theirs = false;
+  for (const type of ['wheel', 'touchmove']) document.addEventListener(type, () => (theirs = true), { signal: stop.signal, passive: true });
+  if (!inMenu) for (const ms of [250, 700, 1500]) setTimeout(() => !theirs && !stop.signal.aborted && show(), ms);
   setTimeout(() => {
     for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => unmark(), { signal: stop.signal, capture: true });
   }, 400);
@@ -68,7 +73,7 @@ export function arriveAtSpot(root = document) {
   history.replaceState(history.state, '', `${location.pathname}${location.search}#${path}${q.size ? `?${q}` : ''}`);
   const address = location.href;
   const started = Date.now();
-  (function look() {
+  const look = () => {
     if (location.href !== address) return;   // they've gone on
     const tab = spot.startsWith('tab-') && root.querySelector(`[data-tab="${CSS.escape(spot.slice(4))}"]`);
     const target = tab || byName(root, spot);
@@ -78,5 +83,6 @@ export function arriveAtSpot(root = document) {
       return markSpot(target.isConnected ? target : byName(root, spot) || target);
     }
     if (Date.now() - started < 5000) setTimeout(look, 120);   // parts of a page can load after it
-  }());
+  };
+  setTimeout(look);   // after the page's own finishing touches (Admin's menu moves to the side)
 }

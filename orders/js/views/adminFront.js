@@ -2,6 +2,7 @@
  * Admin's front page (#/admin): every setting this person may change, in every app, in seven plain groups. What's on it comes
  * from shared/settings-list.js. On top: the settings used lately (this browser) and anything that needs a look.
  */
+import { settingsSearch } from './settingsSearch.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, takeFlash } from '../ui.js';
@@ -45,6 +46,7 @@ export async function renderAdminFront(el) {
   const lately = latelyUsed(8).filter((s) => maySee(s, who())).slice(0, 3);
   el.innerHTML = `${takeFlash()}
     <div class="page-header"><div><h1>Admin</h1><p class="subtitle">Everything you can change on one.solar, in one place.</p></div></div>
+    ${settingsSearch({ big: true })}
     <div class="set-lately" ${lately.length ? '' : 'hidden'}>
       ${lately.length ? `<span>You used lately</span>${lately.map((s) => `<a href="${esc(appUrl(settingHref(s)))}">${esc(s.name)}</a>`).join('')}` : ''}
       <span class="set-look" role="status"></span></div>

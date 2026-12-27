@@ -60,9 +60,9 @@ const best = (typed, words) => words.reduce((m, w) => Math.max(m, wordMatch(type
 
 /**
  * The entries of `list` that fit, best first. `fields(item)` gives { name, words: [phrases people would type], line, also }.
- * Entries that fit every word come first; when there are none, those that fit at least half of them.
+ * Only entries that fit every word; when there are none (and `every` isn't asked for), those that fit at least half of them.
  */
-export function findIn(list, q, fields) {
+export function findIn(list, q, fields, { every = false } = {}) {
   const typed = queryWords(q);
   if (!typed.length) return [];
   const whole = wordsOf(q).join(' ');
@@ -90,7 +90,7 @@ export function findIn(list, q, fields) {
     return { item, order, found, score: score + Math.max(0, ...together) };
   });
   const full = scored.filter((s) => s.found === typed.length);
-  const use = full.length ? full : scored.filter((s) => s.found && s.found * 2 >= typed.length);
+  const use = full.length || every ? full : scored.filter((s) => s.found && s.found * 2 >= typed.length);
   return use.sort((a, b) => b.found - a.found || b.score - a.score || a.order - b.order).map(({ item, score }) => ({ item, score }));
 }
 

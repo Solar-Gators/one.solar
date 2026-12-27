@@ -8,6 +8,7 @@ import { APP, APPS, homePath } from './appMode.js';
 import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
+import { setAccess } from '../../shared/command-palette.js';
 import { showWayBack } from './wayBack.js';
 import { arriveAtSpot } from '../../shared/spot.js';
 import { registerAppCommands } from './commands.js';
@@ -124,6 +125,7 @@ function showRejoinedNotice() {
 
 /** Show/hide nav links by permission and fill in the account menu. */
 function updateChrome() {
+  if (!auth.signedIn) setAccess(null); // nobody's settings are offered any more
   registerAppCommands(); // what the Ctrl/⌘ + K palette offers this person
   document.querySelectorAll('.topbar [data-perm]').forEach((node) => {
     node.hidden = !auth.signedIn || !node.dataset.perm.split(' ').some((p) => auth.can(p));

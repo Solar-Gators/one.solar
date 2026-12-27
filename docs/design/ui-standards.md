@@ -77,6 +77,8 @@ The same three parts are ready for any app: watching ([`watch.js`](../../orders/
   spot on the page, who may change it, and the words people would type for it. New settings page, or a setting that moved?
   Change it there. `tests/settingsList.test.mjs` fails when a page is missing or an address or spot doesn't exist.
 - `shared/find-words.js` is the search over a short list: everyday words, beginnings of words, small typing mistakes, any order.
+- `orders/js/findBox.js` is the search box with suggestions under it. `shared/spot.js` marks the place an address ending in
+  `?spot=<id>` points at.
 
 ## Words
 Written for a student who joined last week. Short sentences, no database words, sentence case, buttons that say what they

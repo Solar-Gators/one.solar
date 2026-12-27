@@ -759,6 +759,8 @@ startRichText();   // long answers and notes get a formatting toolbar (textarea 
 import { startErrorReporter } from "../shared/error-reporter.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame } from "../shared/frame.js";
+import { showWayBack } from "../shared/way-back.js";
+import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { toast as sharedToast } from "../shared/toast.js";
 import { ask } from "../shared/ask.js";
@@ -1291,7 +1293,7 @@ let routeSeq = 0;
 async function route(){
   if (!me || me.guest) return;
   const seq = ++routeSeq;                       // if a newer navigation starts while this one waits, it wins
-  const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
+  const [a, b, c] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
   if (evalState && !(a === "evals" && b === evalState.row.id)) {
     const st = evalState, saved = await saveAll();
     if (seq !== routeSeq) return;
@@ -1319,6 +1321,7 @@ async function route(){
   else if (a === "setup" && can("evals.types")) { if (!(await openSetup(b || null, () => seq !== routeSeq))) return; section = "setup"; }
   else section = "evals";
   render();
+  showWayBack($("#main")); arriveAtSpot($("#main"));   // opened from a search for a setting
 }
 window.addEventListener("hashchange", route);
 function go(trackId, versionId=null, mode="view"){
@@ -3369,7 +3372,7 @@ function renderSetup(){
       </tbody></table></div>
       ${srow("“Also” is", ruleHTML("settings.visibility.extraWho", v.extraWho, {none:"Nobody"}), "e.g. the e-board position, or a group of advisors.")}
       <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles (evals.view). Subsystem leads are people in the Subsystem Lead position who are in the same subsystem (Admin → Divisions &amp; people, or the subsystem on the self-eval).</div></div>
-    <div class="card scard"><h3>Emails</h3><p class="sd">Sent only if notifications are on in Admin, and each person can still turn them off for themselves.</p>
+    <div class="card scard" data-spot="setup-emails"><h3>Emails</h3><p class="sd">Sent only if notifications are on in Admin, and each person can still turn them off for themselves.</p>
       ${NOTIFY.map(([k, l, hint]) => srow(l, chk(`settings.notify.${k}`, s.notify[k], hint))).join("")}</div>
   </div>`;
   m.innerHTML = h;

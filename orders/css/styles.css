@@ -570,6 +570,26 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .admin-side .admin-subnav a:hover { background: var(--surface-2); color: var(--navy); }
 .admin-side .admin-subnav a.active { background: var(--nav-active); color: var(--navy); }
 @media (max-width: 760px) { .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 0; } .admin-side { position: static; } }
+/* Find a setting in your own words (settingsSearch.js) */
+.set-find { position: relative; flex: 0 1 380px; min-width: 0; }
+.set-find.is-big { max-width: 720px; margin: 4px 0 12px; }
+.set-find svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.set-find input { width: 100%; padding-left: 36px; border-radius: var(--r-lg); background: var(--surface); }
+.set-find.is-big input { height: 44px; padding-left: 40px; font-size: 15px; }
+.set-results { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: max(100%, min(560px, 100vw - 32px)); max-height: min(70vh, 460px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 12px 32px rgba(11, 37, 69, .18); }
+.is-big .set-results { left: 0; width: 100%; }
+.set-results a[role="option"] { display: block; padding: 9px 14px; border-bottom: 1px solid var(--border-soft); color: var(--text); text-decoration: none; }
+.set-results a[role="option"]:last-child { border: 0; }
+.set-results a[aria-selected="true"] { background: var(--nav-active); }
+.set-results b { color: var(--navy); }
+.set-results span { display: block; font-size: 13px; color: var(--muted); }
+.set-results em { float: right; margin-left: 10px; font-style: normal; font-size: 12px; font-weight: 500; color: var(--muted); }
+.set-results p { margin: 0; padding: 12px 14px; color: var(--muted); }
+.set-results mark, .who-answer mark { padding: 0 2px; border-radius: 3px; background: var(--st-warning-bg); color: inherit; }
+.admin-head { align-items: center; }
+.admin-head > .set-find { margin-left: auto; }
+@media (max-width: 720px) { .admin-head > .set-find { order: 3; flex: 1 1 100%; } }
+
 /* Admin's front page: every setting this person may change, in groups (adminFront.js) */
 .set-lately { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 16px; font-size: 13px; color: var(--muted); }
 .set-look { display: contents; }

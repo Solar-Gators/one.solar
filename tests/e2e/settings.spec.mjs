@@ -1,0 +1,89 @@
+/**
+ * Finding and changing settings: Admin's front page, the search in Admin and in Ctrl/⌘ + K, and every address on the one list
+ * of settings (shared/settings-list.js) really opens at its spot. Runs on the fake backend.
+ */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp } from './helpers.mjs';
+import { SETTINGS, settingHref } from '../../shared/settings-list.js';
+
+const box = (page) => page.locator('[data-find-box="settings"] input');
+const results = (page) => page.locator('.set-results [role="option"]');
+
+test('Admin opens on every setting in groups; typing in your own words finds one, marks it, and offers the way back', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin']);
+  await open(page, '/admin/', '.set-groups');
+  await expect(page.locator('.set-group h2')).toHaveText([/^People/, /^Season & car/, /^Look & messages/, /^Orders/, /^Finances & sponsors/, /^Other apps/, /^Behind the scenes/]);
+  // a long group shows five, then all
+  const orders = page.locator('[data-group="orders"]');
+  await expect(orders.locator('a')).toHaveCount(5);
+  await orders.getByRole('button', { name: 'Show all 6' }).click();
+  await expect(orders.locator('a')).toHaveCount(6);
+
+  await box(page).fill('stop emials');   // with a typing mistake
+  await expect(results(page).first()).toContainText('Your own notifications');
+  await expect(results(page).nth(1)).toContainText('Notifications');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/admin\/#\/admin\/notifications$/);
+  await expect(page.locator('.os-spot')).toContainText('Send notifications');
+  await page.locator('[data-way-back]', { hasText: 'Back to results for “stop emials”' }).click();
+  await expect(box(page)).toHaveValue('stop emials');
+  await expect(results(page).first()).toBeVisible();
+
+  // used lately is on top now
+  await open(page, '/admin/', '.set-lately');
+  await expect(page.locator('.set-lately')).toContainText('Notifications');
+  expect(problems).toEqual([]);
+});
+
+test('Ctrl + K finds settings on every page; a Member finds only their own', async ({ page }) => {
+  await signUp(page, { name: 'Mo Member', email: 'mo@ufl.edu', password: 'practice-1' }, ['member']);
+  const rows = page.locator('.os-pal-row');
+  await open(page, '/orders/#/home', '#main-nav');
+  await page.keyboard.press('Control+k');
+  await page.locator('.os-pal input').fill('stop emails');
+  await expect(rows.first()).toContainText('Your own notifications');
+  await expect(page.locator('.os-pal-group', { hasText: 'Settings you can change' })).toHaveCount(0);
+  await page.locator('.os-pal input').fill('approval rules');
+  await expect(page.locator('.os-pal-none')).toBeVisible();
+  // opened from the palette: the way back opens it again
+  await page.locator('.os-pal input').fill('stop emails');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/account\/#\/account$/);
+  await expect(page.locator('.os-spot')).toContainText('Notifications');
+  await page.locator('[data-way-back]').click();
+  await expect(page.locator('.os-pal input')).toHaveValue('stop emails');
+  // Admin has nothing for them
+  await open(page, '/admin/', '.no-access');
+
+  await page.evaluate(() => window.fakeSql("insert into profile_roles (user_id, role) select id, 'admin' from profiles where email = 'mo@ufl.edu'"));
+  await open(page, '/orders/#/home', '#main-nav');
+  await page.reload();
+  await expect(page.locator('#main-nav')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await page.locator('.os-pal input').fill('approval rules');
+  await expect(rows.first()).toContainText('Approval rules');
+  await page.keyboard.press('Escape');
+  await open(page, '/scope-map/', '.brand');   // no sign-in of its own
+  await page.keyboard.press('Control+k');
+  await page.locator('.os-pal input').fill('approval rules');
+  await expect(rows.first()).toContainText('Approval rules');
+});
+
+test('every setting on the list opens at its spot', async ({ page }) => {
+  test.setTimeout(400_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin', 'president']);
+  const missing = [];
+  for (const s of SETTINGS.flatMap((x) => [x, ...(x.spots || []).map((p) => ({ ...x, ...p }))])) {
+    if (!s.spot) continue;
+    if (['role-changes', 'roles-card', 'org-card', 'sp-tags'].includes(s.spot)) continue;   // only there once there's something in them
+    await page.goto('about:blank');
+    await page.goto(`/${settingHref(s)}`);
+    const there = s.spot === 'board-settings' ? page.locator('#settings-box form, #settings-box .card') : page.locator('.os-spot');
+    if (!(await there.first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) missing.push(`${s.name} (${s.spot})`);
+  }
+  expect(missing).toEqual([]);
+  expect(problems).toEqual([]);
+});

@@ -81,9 +81,9 @@ export const SETTINGS = [
 
   // ---- Look & messages ----
   { id: 'notifications', name: 'Notifications', line: 'Which emails and Teams messages go out', group: 'look', app: 'Admin', href: 'admin/#/admin/notifications', need: ['site.admin'],
-    words: ['email', 'emails', 'stop emails', 'turn off emails for everyone', 'mail', 'teams', 'teams messages', 'messages', 'alerts', 'reminders'],
+    words: ['email', 'emails', 'mail', 'teams', 'teams messages', 'messages', 'alerts', 'reminders'],
     spots: [
-      { line: 'Turn all messages on or off', spot: 'n-enabled', words: ['stop all emails', 'turn off all', 'pause messages', 'silence'] },
+      { line: 'Turn all emails and Teams messages on or off', spot: 'n-enabled', words: ['stop emails', 'stop all emails', 'turn off emails for everyone', 'pause messages', 'silence'] },
       { line: 'How long to wait before "needs your approval"', spot: 'n-delay', words: ['delay', 'wait before sending', 'approval email late'] },
       { line: 'Which message goes out when, and how it is worded', spot: 'events', words: ['email wording', 'change the text of an email', 'message text', 'approved email', 'template'] },
       { line: 'Messages that were sent, and ones that failed', spot: 'log', words: ['email not sent', 'failed emails', 'did not get an email', 'sent messages', 'resend', 'retry'] },
@@ -145,7 +145,8 @@ export const SETTINGS = [
 
   // ---- Other apps ----
   { id: 'eval-types', name: 'Eval types', line: 'Who evaluates whom, and when', group: 'apps', app: 'Solar Evals', href: 'evals/#/setup', need: ['evals.types'],
-    words: ['evaluation', 'evals', 'eval settings', 'review', 'self eval', 'peer review', 'who sees an eval', 'feedback', 'eval groups', 'eval emails', 'email', 'performance review'] },
+    words: ['evaluation', 'evals', 'eval settings', 'review', 'self eval', 'peer review', 'who sees an eval', 'feedback', 'eval groups', 'performance review'],
+    spots: [{ line: 'The emails each kind of eval sends', spot: 'setup-emails', words: ['eval emails', 'email', 'emails', 'stop emails', 'eval reminders'] }] },
   { id: 'eval-forms', name: 'Eval forms', line: 'The questions and scores', group: 'apps', app: 'Solar Evals', href: 'evals/#/rubrics', need: ['evals.templates'],
     words: ['eval form', 'form', 'rubric', 'scores', 'rating', 'evaluation questions', 'grading'] },
   { id: 'events', name: 'Event categories', line: 'Town hall, workday, outreach…', group: 'apps', app: 'Events', href: 'events/#/events/setup', spot: 'ev-categories', need: ['events.create'],
@@ -211,10 +212,10 @@ export function mySettings(who) {
 
 /**
  * Settings that fit the words typed, best first: your own before the team's, and each page once (at the part of it that fits
- * best). Each: { id, name, line, app, group, href } with the full address, spot included.
+ * best). every: only what fits every word typed. Each: { id, name, line, app, group, href } with the full address, spot included.
  */
-export function findSettings(q, who, max = 8) {
-  const hits = findIn(mySettings(who), q, (s) => ({ name: s.name, words: s.words, line: s.line, also: `${s.app} settings` }));
+export function findSettings(q, who, max = 8, { every = false } = {}) {
+  const hits = findIn(mySettings(who), q, (s) => ({ name: s.name, words: s.words, line: s.line, also: `${s.app} settings` }), { every });
   const top = hits[0]?.score || 0;
   const once = new Set();
   const list = hits.filter(({ item }) => !once.has(item.id) && once.add(item.id));
