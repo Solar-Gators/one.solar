@@ -241,7 +241,7 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
 - **Home screen:** what's customized on the one.solar home screen (sections, added links, who sees which card), and a button that opens the home screen in **✎ Edit home screen**, where all of it is changed.
 
 **Orders** (only the Orders app)
-- **Request form:** change the request form without touching code.
+- **Request form:** change the request form without touching code. Each question is one line; open one to change it. Move it by dragging its handle, or with **Move up** and **Move down**.
   - Rename, reorder, hide, or require/unrequire fields.
   - Add your own fields: text, number, date, dropdown, yes/no, link, or a **section heading** to group fields.
   - **Rules** (per field):

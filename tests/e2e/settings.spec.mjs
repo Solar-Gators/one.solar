@@ -171,3 +171,54 @@ test('roles read first: rename and delete from "⋯", add as the last row, built
   await expect(treasurer.getByRole('button', { name: 'Delete…' })).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('request form settings: one question open at a time, moved by dragging or by button, saved in the new order', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin']);
+  await open(page, '/orders/#/settings/fields', '.ff');
+  const names = () => page.locator('[data-list="request"] .ff-name strong').allTextContents();
+  const row = (name) => page.locator('[data-list="request"] .ff', { has: page.locator('.ff-name strong', { hasText: new RegExp(`^${name}$`) }) });
+  const start = await names();
+  await row('Priority').locator('[data-open]').click();
+  await row('Subsystem').locator('[data-open]').click();
+  await expect(page.locator('.ff-body')).toHaveCount(1);
+  await expect(row('Subsystem').locator('[data-open]')).toBeFocused();
+  await expect(row('Subsystem').getByRole('link', { name: 'Edit options' })).toBeVisible();
+
+  // by button, with the focus kept on it
+  await row('Subsystem').getByRole('button', { name: 'Move down' }).click();
+  const at = start.indexOf('Subsystem');
+  expect((await names())[at + 1]).toBe('Subsystem');
+  await expect(row('Subsystem').getByRole('button', { name: 'Move down' })).toBeFocused();
+  // by dragging: the first one under the third
+  await row('Subsystem').locator('[data-open]').click();
+  const from = await page.locator('[data-list="request"] [data-grip]').nth(0).boundingBox();
+  const third = await page.locator('[data-list="request"] .ff').nth(2).boundingBox();
+  await page.mouse.move(from.x + 10, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, third.y + third.height - 4, { steps: 5 });
+  await expect(page.locator('.ff.lands-after')).toHaveCount(1);
+  await page.mouse.up();
+  expect((await names())[2]).toBe(start[0]);
+
+  // a new question opens by itself; its name shows on the line while it's typed
+  await page.locator('[data-add="request"]').click();
+  await page.keyboard.type('Test day');
+  await expect(row('Test day')).toBeVisible();
+  await row('Test day').getByLabel('Type').selectOption('yesno');
+  await expect(row('Test day').locator('[data-open]')).toContainText('Yes / No');
+  await row('Test day').getByRole('checkbox', { name: 'Required' }).check();
+  await expect(row('Test day').locator('[data-open]')).toContainText('Required');
+  await row('Test day').getByRole('button', { name: 'Rules' }).click();
+  await expect(page.locator('.rules-panel')).toBeVisible();
+  // a locked one can't be hidden
+  await page.locator('.ff', { hasText: 'Always on' }).first().locator('[data-open]').click();
+  await expect(page.locator('.ff-body [data-prop="shown"]')).toBeDisabled();
+  const now = await names();
+  await page.locator('#save-fields').click();
+  await expect(page.getByText('Form saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.ff').first()).toBeVisible();
+  expect(await names()).toEqual(now);
+  expect(problems).toEqual([]);
+});

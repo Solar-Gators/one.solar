@@ -901,16 +901,17 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
 export async function renderFormFields(el, { rerender, reloadConfig }) {
   const settings = await api.getSettings();
   const form = settings.form || {};
-  let uid = 0; // tracks which rows have their Rules panel open, even as rows move
+  let uid = 0; // tells which question is open, even as they move
   const lists = {
     request: requestFields(form).map((f) => ({ ...f, _uid: ++uid })),
     item: itemFields(form).map((f) => ({ ...f, _uid: ++uid })),
   };
-  const openRules = new Set();
+  let openField = null;   // one question open at a time
+  let rulesOpen = false;   // and its rules
   let dirty = false;
 
-  const typeSelect = (kind, f) =>
-    `<select data-prop="type" aria-label="Type of ${esc(f.label)}">${FIELD_TYPES.filter((t) => kind === 'request' || !t.requestOnly)
+  const typeSelect = (kind, f, id) =>
+    `<select data-prop="type" id="${id}">${FIELD_TYPES.filter((t) => kind === 'request' || !t.requestOnly)
       .map((t) => `<option value="${t.key}" ${t.key === f.type ? 'selected' : ''}>${esc(t.label)}</option>`)
       .join('')}</select>`;
 
@@ -1000,41 +1001,39 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
     </div>`;
   };
 
-  const optionsCell = (f) => {
-    // Saved dropdowns: options are edited in one place, Dropdowns & rules.
-    if ((f.builtin && LIST_FIELDS[f.key]) || (f.type === 'select' && !f._new)) return `<a href="#/settings/dropdowns" class="small">Edit options</a>`;
-    if (!f.builtin && f.type === 'select') {
-      return `<textarea data-prop="options" rows="2" placeholder="One option per line" aria-label="Options for ${esc(f.label)}">${esc(
-        (f.options || []).join('\n')
-      )}</textarea>`;
-    }
-    return '<span class="muted small opt-none">—</span>';
-  };
+  /** Saved dropdowns: their choices are edited in one place, Dropdowns & rules. */
+  const savedOptions = (f) => (f.builtin && LIST_FIELDS[f.key]) || (f.type === 'select' && !f._new);
 
   const row = (kind, f, idx, count) => {
     const locked = LOCKED.has(f.key);
     const summary = rulesSummary(kind, f);
-    const open = openRules.has(f._uid);
-    const rules = `<tr class="rules-row" data-kind="${kind}" data-index="${idx}"><td data-label=""></td><td colspan="8" data-label="">${rulesPanel(kind, f)}</td></tr>`;
-    return `<tr data-kind="${kind}" data-index="${idx}" class="${f.hidden ? 'is-hidden' : ''}${f.type === 'section' ? ' is-section' : ''}">
-      <td class="move" data-label="Order">
-        <button type="button" class="icon-btn" data-move="-1" title="Move up" aria-label="Move ${esc(f.label)} up" ${idx === 0 ? 'disabled' : ''}>↑</button>
-        <button type="button" class="icon-btn" data-move="1" title="Move down" aria-label="Move ${esc(f.label)} down" ${idx === count - 1 ? 'disabled' : ''}>↓</button>
-      </td>
-      <td class="cell-primary" data-label=""><input type="text" data-prop="label" value="${esc(f.label)}" aria-label="Label"></td>
-      <td data-label="Type">${f.builtin ? `<span class="muted">${esc(typeLabel(f.type))}</span>` : typeSelect(kind, f)}</td>
-      <td class="center" data-label="Required"><input type="checkbox" data-prop="required" ${f.required ? 'checked' : ''} ${locked || f.type === 'section' ? 'disabled' : ''} aria-label="Required"></td>
-      <td class="center" data-label="Shown"><input type="checkbox" data-prop="shown" ${f.hidden ? '' : 'checked'} ${locked ? 'disabled' : ''} aria-label="Shown"></td>
-      <td data-label="Options">${optionsCell(f)}</td>
-      <td data-label="Help text"><input type="text" data-prop="help" value="${esc(f.help || '')}" placeholder="${f.type === 'section' ? 'Optional description' : 'Optional hint'}" aria-label="Help text"></td>
-      <td class="rules-cell" data-label="Rules"><button type="button" class="btn btn-sm ${summary ? 'has-rules' : ''}" data-rules aria-expanded="${open}">${open ? 'Hide rules' : 'Rules'}</button>
-        ${summary ? `<div class="muted small rules-summary">${esc(summary)}</div>` : ''}</td>
-      <td class="center field-end" data-label="">${
-        f.builtin
-          ? `<span class="field-tag" title="${locked ? 'Always shown and required' : 'Built-in: can be hidden, not deleted'}">${locked ? 'Locked' : 'Built-in'}</span>`
-          : `<button type="button" class="icon-btn" data-delete title="Delete field" aria-label="Delete ${esc(f.label)}">&times;</button>`
-      }</td>
-    </tr>${open ? rules : ''}`;
+    const open = openField === f._uid;
+    const id = `ff-${f._uid}`;
+    const section = f.type === 'section';
+    const name = f.label.trim() || 'No name yet';
+    return `<li class="ff${open ? ' is-open' : ''}${f.hidden ? ' is-hidden' : ''}${section ? ' is-section' : ''}" data-kind="${kind}" data-index="${idx}" data-uid="${f._uid}">
+      <div class="ff-line"><span class="ff-grip" data-grip title="Drag to move" aria-hidden="true">⠿</span>
+        <button type="button" class="ff-open" data-open aria-expanded="${open}" ${open ? `aria-controls="${id}"` : ''}>
+          <span class="ff-name"><strong>${esc(name)}</strong>${summary ? `<small>${esc(summary)}</small>` : ''}</span>
+          <span>${esc(typeLabel(f.type).replace(/ \(.*/, ""))}</span><span>${section ? '' : f.required ? 'Required' : 'Optional'}</span><span>${locked ? 'Always on' : f.hidden ? 'Hidden' : 'Shown'}</span></button></div>
+      ${open ? `<div class="ff-body" id="${id}">
+        <div class="ff-two">
+          <div class="field"><label for="${id}-label">Name</label><input type="text" id="${id}-label" data-prop="label" value="${esc(f.label)}"></div>
+          <div class="field"><label for="${id}-help">Help text</label><input type="text" id="${id}-help" data-prop="help" value="${esc(f.help || '')}" placeholder="${section ? 'Optional description' : 'Optional hint'}"></div>
+          ${f.builtin ? '' : `<div class="field"><label for="${id}-type">Type</label>${typeSelect(kind, f, `${id}-type`)}</div>`}
+          ${!f.builtin && f.type === 'select' && !savedOptions(f) ? `<div class="field"><label for="${id}-options">Options, one per line</label><textarea id="${id}-options" data-prop="options" rows="3">${esc((f.options || []).join('\n'))}</textarea></div>` : ''}
+        </div>
+        <div class="ff-checks">
+          ${section ? '' : `<label><input type="checkbox" data-prop="required" ${f.required ? 'checked' : ''} ${locked ? 'disabled' : ''}> Required</label>`}
+          <label><input type="checkbox" data-prop="shown" ${f.hidden ? '' : 'checked'} ${locked ? 'disabled' : ''}> Shown</label>
+          ${locked ? '<span class="muted small">Always shown and required</span>' : ''}</div>
+        <div class="ff-acts">
+          ${savedOptions(f) ? '<a class="btn btn-sm" href="#/settings/dropdowns">Edit options</a>' : ''}
+          <button type="button" class="btn btn-sm" data-rules aria-expanded="${rulesOpen}">${rulesOpen ? 'Hide rules' : 'Rules'}</button>
+          <button type="button" class="btn btn-sm" data-move="-1" ${idx === 0 ? 'disabled' : ''}>Move up</button>
+          <button type="button" class="btn btn-sm" data-move="1" ${idx === count - 1 ? 'disabled' : ''}>Move down</button>
+          ${f.builtin ? '' : '<button type="button" class="btn btn-sm btn-danger" data-delete>Delete…</button>'}</div>
+        ${rulesOpen ? rulesPanel(kind, f) : ''}</div>` : ''}</li>`;
   };
 
   const section = (kind, title, blurb) => `
@@ -1043,15 +1042,7 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
         <div><h2>${title}</h2><p class="muted small">${blurb}</p></div>
         <button type="button" class="btn btn-sm" data-add="${kind}">+ Add field</button>
       </div>
-      <div class="table-wrap flat">
-        <table class="table fields-table stack-mobile" data-fit>
-          <thead><tr>
-            <th class="move">Order</th><th>Label</th><th>Type</th><th class="center">Required</th><th class="center">Shown</th>
-            <th>Options</th><th>Help text</th><th>Rules</th><th></th>
-          </tr></thead>
-          <tbody data-list="${kind}"></tbody>
-        </table>
-      </div>
+      <ul class="ff-list" data-list="${kind}"></ul>
     </section>`;
 
   el.innerHTML = `
@@ -1077,16 +1068,65 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
     el.querySelector('#discard').disabled = false;
     el.querySelector('#dirty-note').hidden = false;
   };
-  const draw = () => {
+  /** Draw both lists again, with the focus on the same control of the same question. `focus`: put it there instead. */
+  const draw = (focus = null) => {
+    const at = document.activeElement;
+    const uidAt = el.contains(at) && at.closest('.ff')?.dataset.uid;
+    const same = at?.id?.startsWith('ff-') ? `#${at.id}` : ['data-rule', 'data-prop', 'data-move', 'data-open', 'data-rules'].filter((a) => at?.hasAttribute?.(a))
+      .map((a) => `[${a}="${at.getAttribute(a)}"]${at.dataset.rule === 'cond-multi' ? `[value="${CSS.escape(at.value)}"]` : ''}`)[0];
     for (const kind of ['request', 'item']) {
       const list = lists[kind];
       el.querySelector(`[data-list="${kind}"]`).innerHTML = list.map((f, i) => row(kind, f, i, list.length)).join('');
     }
+    if (!focus && !uidAt) return;
+    const rowOf = rowFor(focus?.uid || uidAt);
+    const control = focus ? rowOf?.querySelector(focus.find) : same && rowOf?.querySelector(same);
+    // "Move up" on the first question is off now: its neighbour takes the focus
+    (control?.disabled ? rowOf.querySelector('[data-move]:not(:disabled)') : control)?.focus({ preventScroll: true });
   };
+  const rowFor = (id) => el.querySelector(`.ff[data-uid="${id}"]`);
   const target = (node) => {
-    const tr = node.closest('tr[data-kind]');
-    return tr && { list: lists[tr.dataset.kind], idx: Number(tr.dataset.index) };
+    const at = node.closest('.ff[data-kind]');
+    const list = at && lists[at.dataset.kind];
+    return at && { list, idx: Number(at.dataset.index), f: list[Number(at.dataset.index)] };
   };
+  const move = (list, from, to) => {
+    list.splice(to, 0, ...list.splice(from, 1));
+    markDirty();
+    draw();
+  };
+
+  // Drag by the handle, with a mouse or a finger: a line shows where it lands.
+  el.addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('[data-grip]');
+    if (!grip || e.button) return;
+    e.preventDefault();
+    const { list, idx } = target(grip);
+    const rows = [...grip.closest('.ff-list').children];
+    let to = idx;
+    const clear = () => rows.forEach((x) => x.classList.remove('is-dragged', 'lands-before', 'lands-after'));
+    const over = (ev) => {
+      to = rows.filter((x, i) => i !== idx && ev.clientY > x.getBoundingClientRect().top + x.offsetHeight / 2).length;
+      clear();
+      rows[idx].classList.add('is-dragged');
+      if (to !== idx) rows[to].classList.add(to < idx ? 'lands-before' : 'lands-after');
+      if (ev.clientY < 90) scrollBy(0, -12);
+      else if (ev.clientY > innerHeight - 90) scrollBy(0, 12);
+    };
+    const stop = (ev) => {
+      grip.removeEventListener('pointermove', over);
+      document.removeEventListener('keydown', esc_, true);
+      clear();
+      if (ev.type === 'pointerup' && to !== idx) move(list, idx, to);
+    };
+    const esc_ = (ev) => ev.key === 'Escape' && (ev.stopPropagation(), stop(ev));
+    grip.setPointerCapture(e.pointerId);
+    rows[idx].classList.add('is-dragged');
+    grip.addEventListener('pointermove', over);
+    grip.addEventListener('pointerup', stop, { once: true });
+    grip.addEventListener('pointercancel', stop, { once: true });
+    document.addEventListener('keydown', esc_, true);
+  });
 
   /** Apply a Rules-panel control to its field. Returns true if the panel should redraw. */
   const applyRule = (f, input) => {
@@ -1136,6 +1176,7 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
     const f = t.list[t.idx];
     if (prop === 'options') f.options = e.target.value.split('\n').map((o) => o.trim()).filter(Boolean);
     else f[prop] = e.target.value;
+    if (prop === 'label') e.target.closest('.ff').querySelector('.ff-name strong').textContent = f.label.trim() || 'No name yet';
     if (prop === 'label' && f._new) {
       // Until it's saved, a new field's key follows its label; rules pointing at it follow too.
       const old = f.key;
@@ -1163,22 +1204,25 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
       if (f.type === 'section') f.required = false;
     }
     markDirty();
-    if (prop !== 'required') draw(); // type changes the options cell; shown changes row styling
+    draw(); // the line says it too, and the type decides what else there is
   });
 
   el.addEventListener('click', async (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
     const t = target(btn);
-    if (btn.hasAttribute('data-rules') && t) {
-      const id = t.list[t.idx]._uid;
-      openRules.has(id) ? openRules.delete(id) : openRules.add(id);
+    if (btn.hasAttribute('data-open') && t) {
+      openField = openField === t.f._uid ? null : t.f._uid;
+      rulesOpen = false;
+      const y = btn.getBoundingClientRect().top;
+      draw();
+      // the one above closed: keep the line under the pointer
+      scrollBy({ top: rowFor(t.f._uid).getBoundingClientRect().top - (y - 1), behavior: 'instant' });
+    } else if (btn.hasAttribute('data-rules') && t) {
+      rulesOpen = !rulesOpen;
       draw();
     } else if (btn.dataset.move && t) {
-      const to = t.idx + Number(btn.dataset.move);
-      [t.list[t.idx], t.list[to]] = [t.list[to], t.list[t.idx]];
-      markDirty();
-      draw();
+      move(t.list, t.idx, t.idx + Number(btn.dataset.move));
     } else if (btn.hasAttribute('data-delete') && t) {
       const f = t.list[t.idx];
       if (!(await ask({ title: `Delete the field "${f.label}"?`, text: "Answers already saved stay in the database but won't be shown or exported.", ok: 'Delete field', danger: true }))) return;
@@ -1189,10 +1233,12 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
       // New fields get their key right away (from the label), so other fields'
       // "Show only when" rules can use them before saving.
       lists[btn.dataset.add].push({ label: 'New field', type: 'text', required: false, _uid: ++uid, _new: true, key: makeKey('New field', fieldKeys()) });
+      openField = uid;
+      rulesOpen = false;
       markDirty();
-      draw();
-      const inputs = el.querySelectorAll(`[data-list="${btn.dataset.add}"] input[data-prop="label"]`);
-      inputs[inputs.length - 1]?.select();
+      draw({ uid, find: '[data-prop="label"]' });
+      document.activeElement.select?.();
+      rowFor(uid).scrollIntoView({ block: 'center' });
     } else if (btn.id === 'discard') {
       dirty = false;
       rerender();
@@ -1204,9 +1250,11 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
   async function save(button) {
     errors.innerHTML = '';
     const problems = [];
+    let wrong = null;   // the first question with a problem: it opens
     const allKeys = new Set([...lists.request, ...lists.item].filter((f) => f.key).map((f) => f.key));
     const clean = (list) =>
       list.map((f) => {
+        const before = problems.length;
         const label = (f.label || '').trim();
         if (!label) problems.push('Every field needs a label.');
         if (!f.builtin && f.type === 'select' && !f.options?.length) problems.push(`Add at least one option to the dropdown "${label}".`);
@@ -1236,11 +1284,15 @@ export async function renderFormFields(el, { rerender, reloadConfig }) {
         }
         if (['text', 'textarea', 'url'].includes(f.type) && f.maxLength) out.maxLength = String(f.maxLength);
         if (f.type !== 'section' && f.default !== undefined && f.default !== '') out.default = String(f.default);
+        if (problems.length > before) wrong ??= f._uid;
         return out;
       });
     const next = { ...form, requestFields: clean(lists.request), itemFields: clean(lists.item) };
     if (problems.length) {
       errors.innerHTML = errorBox(Object.assign(new Error('Please fix the following:'), { details: [...new Set(problems)] }));
+      openField = wrong;
+      rulesOpen = problems[0].startsWith('"');
+      draw();
       errors.scrollIntoView({ behavior: 'smooth' });
       return;
     }
