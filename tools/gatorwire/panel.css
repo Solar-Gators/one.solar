@@ -170,6 +170,25 @@
 :root[data-gw-edit="no"] .gw-main :is(.ce-grip, .ce-node-title > button:not(.ce-node-name), .ce-drop-node, .ce-place, .ce-contact-add, .ce-gap-insert, .ce-extend, .ce-cable-hint, .ce-node.empty > :not(.ce-empty), .gw-card-facts.empty) { display: none; }
 :root[data-gw-edit="no"] .gw-main :is(.ce-node-name, .ce-contact) { cursor: default; pointer-events: none; }
 
+/* ---- Where each pin goes ---- */
+.gw-pins-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gw-pins-head h3 { flex: none; margin: 0; font-size: .88rem; }
+.gw-pins-head select { min-width: 0; flex: 0 1 170px; height: 32px; padding: 0 6px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font-size: .8rem; }
+.gw-pins dl { display: grid; grid-template-columns: minmax(24px, max-content) minmax(0, 1fr); column-gap: 10px; margin: 0; }
+.gw-pins dl > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.gw-pins dt { max-width: 84px; overflow: hidden; font-weight: 700; text-overflow: ellipsis; }
+.gw-pins dd { display: grid; gap: 3px; margin: 0; overflow-wrap: anywhere; }
+.gw-pins small { color: var(--muted); font-size: .8rem; }
+.gw-pins .gw-wire { gap: 4px; margin: 0; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--cyan); font: inherit; }
+.gw-pins .gw-wire:hover { text-decoration: underline; }
+.gw-pins .gw-spare { padding-top: 8px; font-size: .8rem; }
+.gw-fold { border-top: 1px solid var(--line); }
+.gw-fold > summary { display: flex; align-items: baseline; gap: 6px; padding: 12px 0; cursor: pointer; list-style: none; }
+.gw-fold > summary::-webkit-details-marker { display: none; }
+.gw-fold > summary b::after { content: " ▸"; font-size: .75rem; }
+.gw-fold[open] > summary b::after { content: " ▾"; }
+.gw-fold > summary span { margin-left: auto; color: var(--amber); font-size: .8rem; text-align: right; }
+
 /* ---- The list of connections ---- */
 .gw-list { display: grid; align-content: start; gap: 10px; min-height: 0; overflow: auto; padding: 12px 14px; }
 .gw-list section { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }

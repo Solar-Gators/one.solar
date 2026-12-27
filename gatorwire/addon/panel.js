@@ -34,14 +34,14 @@ const colourOf = (record, parts) => { const v = read(record, FACTS.segments[1], 
 // ---- The details panel -----------------------------------------------------------------------------
 
 /** The facts of one thing, or of several of the same kind at once. Every change is saved as it's made. */
-function Facts({ store, list, ids, choices, onChoose, named }) {
+function Facts({ store, list, ids, choices, onChoose, named, folded }) {
   const may = useMay();
   const [saved, setSaved] = React.useState(false);
   const parts = store.model.partById;
   const records = store.ds[list].filter((r) => ids.includes(r.id));
   React.useEffect(() => setSaved(false), [list, ids.join()]);
   if (!records.length) return null;
-  if (!may) return h(Reading, { store, list, records, choices, onChoose, named });
+  if (!may) return h(Reading, { store, list, records, choices, onChoose, named, folded });
 
   const set = (fact, next) => {
     store.batch((ds) => {
@@ -67,7 +67,7 @@ function Facts({ store, list, ids, choices, onChoose, named }) {
     choices?.length > 1 ? h('div', { className: 'gw-choices', role: 'group', 'aria-label': 'Wires to change' },
       choices.map((id) => h('button', { key: id, type: 'button', 'aria-pressed': ids.includes(id), onClick: () => onChoose(ids.includes(id) && ids.length > 1 ? ids.filter((x) => x !== id) : ids.includes(id) ? ids : [...ids, id]) }, id)),
       h('button', { type: 'button', className: 'gw-all', onClick: () => onChoose(ids.length === choices.length ? [choices[0]] : choices) }, ids.length === choices.length ? 'Just one' : `All ${choices.length}`)) : null,
-    missing.length ? h('p', { className: 'gw-missing' }, `Still missing: ${missing.join(', ')}`) : null,
+    missing.length && !folded ? h('p', { className: 'gw-missing' }, `Still missing: ${missing.join(', ')}`) : null,
     FACTS[list].map((fact) => {
       if (!one && fact.one) return null;
       const values = records.map((r) => read(r, fact, parts));
@@ -83,7 +83,7 @@ function Facts({ store, list, ids, choices, onChoose, named }) {
 }
 
 /** The same facts for someone who can only look: what's filled in, and what isn't yet. */
-function Reading({ store, list, records, choices, onChoose, named }) {
+function Reading({ store, list, records, choices, onChoose, named, folded }) {
   const context = { parts: store.model.partById, unit: unitNow(), harnesses: store.ds.harnesses };
   const one = records.length === 1 ? records[0] : null;
   const [single, many] = NAMES[list];
@@ -105,7 +105,14 @@ function Reading({ store, list, records, choices, onChoose, named }) {
     choices?.length > 1 ? h('div', { className: 'gw-choices', role: 'group', 'aria-label': 'Wires to show' },
       choices.map((id) => h('button', { key: id, type: 'button', 'aria-pressed': one?.id === id, onClick: () => onChoose([id]) }, id))) : null,
     h('dl', { className: 'gw-reading' }, rows),
-    h(globalThis.GatorWireTeam.LookOnly));
+    folded ? null : h(globalThis.GatorWireTeam.LookOnly));
+}
+
+/** The boxes to fill in, folded away under where the pins go. It says what's missing, and stays the way you left it. */
+function Folded({ store, list, id, children }) {
+  const missing = missingOf(list, store.ds[list].find((r) => r.id === id), store.model.partById).map((m) => m.replace('connector ', ''));
+  return h('details', { className: 'gw-fold', open: recall('details') === 'open', onToggle: (e) => remember('details', e.currentTarget.open ? 'open' : 'closed') },
+    h('summary', null, h('b', null, 'Details'), missing.length ? h('span', null, `${missing.join(' and ')} missing`) : null), children);
 }
 
 function removeWire(store, id) {
@@ -311,28 +318,33 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
   const alive = (ids) => ids.filter((id) => store.ds[chosen.list].some((r) => r.id === id));
   const sideIds = alive(chosen.ids);
   const oneWire = !full && wiresPicked;
-  const runs = now.groups.length > 1 ? h('div', { className: 'gw-runs', role: 'group', 'aria-label': 'Which run to show' },
+  const runs = now.groups.length > 1 ? h('div', { key: 'runs', className: 'gw-runs', role: 'group', 'aria-label': 'Which run to show' },
     h('button', { type: 'button', 'aria-pressed': !shown.only && !shown.pair && !oneWire, onClick: () => pick() }, 'Everything'),
     now.groups.map((g) => h('button', { key: g.key, type: 'button', 'aria-pressed': shown.only === g.key && !oneWire, onClick: () => pick(g.key) },
       words(g), h('small', null, `${plural(g.wires.length, 'wire')}${g.unfinished ? ', not finished' : ''}`)))) : null;
   const wires = [...new Set([...now.wires, ...(chosen.list === 'segments' ? sideIds : [])])].filter((id) => now.ix.wires.has(id));
-  const back = target.node && chosen.ids[0] !== target.node ? h('button', { type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null;
+  const back = target.node && chosen.ids[0] !== target.node ? h('button', { key: 'back', type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null;
   const details = (extra) => (sideIds.length
     ? h(Facts, { store, list: chosen.list, ids: sideIds, choices: chosen.list === 'segments' ? wires : null, onChoose: (ids) => setChosen({ list: 'segments', ids }), ...extra })
     : h('p', { className: 'gw-empty' }, may ? 'Click a pin on each side to join them with a wire. Its gauge, colour and length go here.' : 'Click a wire to see where it goes.'));
 
   if (!full) {
+    const onThing = target.node && chosen.ids[0] === target.node;   // not one of its wires
+    const runMenu = now.groups.length > 1 ? h('select', { 'aria-label': 'Which run to show', value: shown.only ?? '', onChange: (e) => pick(e.target.value || undefined) },
+      h('option', { value: '' }, 'Everything'), now.groups.map((g) => h('option', { key: g.key, value: g.key }, `${words(g)} (${plural(g.wires.length, 'wire')})`))) : null;
     const open = (list) => { setAsList(list); setShown((s) => ({ ...s, turn: s.turn + 1 })); setFull(true); };
     return h('aside', { className: 'gw-shell gw-dock', 'aria-label': `${what}: ${title}` },
       h('header', { className: 'gw-head' },
         h('div', { className: 'gw-title' }, h('span', null, what), h('strong', { title }, title)),
         h('button', { type: 'button', className: 'gw-close', 'aria-label': 'Close', onClick: rest.onClose }, '×')),
       h('div', { className: 'gw-side' },
-        runs, say.length ? h('div', { className: 'gw-say' }, say.map((s) => h('p', { key: s }, s))) : null,
+        onThing ? h(React.Fragment, null,
+          h('div', { className: 'gw-pins-head' }, h('h3', null, list === 'junctions' ? 'What it joins' : 'Where each pin goes'), runMenu),
+          h(PinList, { store, view: now, id: target.node, isItem, only: shown.only, onWire: (id) => setChosen({ list: 'segments', ids: [id] }) })) : [back, target.node ? null : runs],
+        (onThing || !target.node) && say.length ? h('div', { className: 'gw-say' }, say.map((s) => h('p', { key: s }, s))) : null,
+        onThing || !sideIds.length ? null : details(),
         h('div', { className: 'gw-open' }, h('button', { type: 'button', onClick: () => open(false) }, 'Open pins and wires'), isItem ? h('button', { type: 'button', onClick: () => open(true) }, 'Open the list') : null),
-        target.node && chosen.list !== 'segments' && wires.length ? h('div', { className: 'gw-on' }, h('span', { className: 'gw-label' }, shown.only ? 'Wires on this run' : 'Wires'),
-          h('div', null, wires.map((id) => h(WireButton, { key: id, store, wire: now.ix.wires.get(id), onWire: (w) => setChosen({ list: 'segments', ids: [w] }) })))) : null,
-        back, sideIds.length ? details({ named: target.node && chosen.ids[0] === target.node }) : null));
+        onThing ? h(React.Fragment, null, h(Folded, { key: target.node, store, list, id: target.node }, details({ named: true, folded: true })), may ? null : h(globalThis.GatorWireTeam.LookOnly)) : null));
   }
   return h('div', { className: 'gw-shell', role: 'dialog', 'aria-label': `${what}: ${title}` },
     // The card whose details are open is marked. The cards are GatorWire's own, so this is said in a style, not a class.
@@ -384,13 +396,50 @@ function WireButton({ store, wire, on, onWire }) {
     h('i', { style: { background: colourOf(wire, parts) ?? 'transparent' } }), wire.id, facts ? h('small', null, facts) : null);
 }
 
+/** Where one way out of a thing ends up. */
+const farEnd = (view, arm) => (!arm || arm.end.kind === 'open' ? 'not connected yet' : `${view.name(arm.end.node)}: ${arm.end.contact}${arm.end.kind === 'stops' ? ', not connected further' : ''}`);
+
+/** "Where does pin 1 go?": one line for each pin, from one end to the other, with the wire on each side of it. */
+function PinList({ store, view, id, isItem, only, onWire }) {
+  const node = view.ix.nodes.get(id);
+  const splice = node.kind === 'junction';
+  const rows = [];
+  const seen = new Set();
+  for (const g of view.groups) {
+    if (only && g.key !== only) continue;
+    for (const run of g.runs) {
+      // The way it's drawn, left to right.
+      const arms = run.arms.length > 1 && run.arms[0].nodes.at(-1) !== g.path[0] ? [run.arms[1], run.arms[0]] : run.arms;
+      if (!splice) { rows.push({ pin: run.contact, arms }); continue; }
+      for (const arm of arms) {   // everything on a splice is joined, so each port has one way to go
+        const key = `${arm.from} ${arm.wires.join()} ${arm.nodes.join()}`;
+        if (!seen.has(key)) { seen.add(key); rows.push({ pin: arm.from, arms: [arm] }); }
+      }
+    }
+  }
+  if (!rows.length) return null;
+  const order = new Map(node.contacts.map((c, i) => [c, i]));
+  rows.sort((a, b) => order.get(a.pin) - order.get(b.pin));
+  const used = new Set(rows.map((r) => r.pin));
+  const spare = only || splice ? [] : node.contacts.filter((c) => !used.has(c));
+  const link = (arm) => arm.wires[0] && h('button', { key: arm.wires[0], type: 'button', className: 'gw-wire', title: 'Show this wire', onClick: () => onWire(arm.wires[0]) },
+    colourOf(view.ix.wires.get(arm.wires[0]), store.model.partById) ? h('i', { style: { background: colourOf(view.ix.wires.get(arm.wires[0]), store.model.partById) } }) : null, arm.wires[0]);
+  return h('div', { className: 'gw-pins' },
+    h('dl', null, rows.map((row, i) => h('div', { key: i },
+      h('dt', { title: row.pin }, i && rows[i - 1].pin === row.pin ? '' : row.pin),
+      h('dd', null,
+        h('span', null, isItem || splice ? farEnd(view, row.arms[0]) : [farEnd(view, row.arms[0]), farEnd(view, row.arms[1])].join(' → ')),
+        h('small', null, row.arms.map((arm, n) => h(React.Fragment, { key: n }, n ? ', ' : null, link(arm), arm.wires[0] ? ` to ${arm.nodes[0] ? view.name(arm.nodes[0]) : 'nothing yet'}` : `plugs into ${view.name(arm.nodes[0])}`))))))),
+    spare.length ? h('p', { className: 'gw-spare' }, `Nothing on ${spare.length === 1 ? 'pin' : 'pins'} ${spare.join(', ')}.`) : null);
+}
+
 /** Everything connected to one thing, as a list: which pin, where it goes, through what, on which wires. */
 function Connections({ store, view, id, isItem, say, onShow, onWire, chosen }) {
   const may = useMay();
   const node = view.ix.nodes.get(id);
   const used = new Set(view.groups.flatMap((g) => g.contacts));
   const spare = node.kind === 'junction' ? [] : node.contacts.filter((c) => !used.has(c));
-  const far = (arm) => (arm.end.kind === 'open' ? 'not connected yet' : `${view.name(arm.end.node)}: ${arm.end.contact}${arm.end.kind === 'stops' ? ', not connected further' : ''}`);
+  const far = (arm) => farEnd(view, arm);
   const wire = (w) => h(WireButton, { key: w, store, wire: view.ix.wires.get(w), on: chosen.includes(w), onWire });
   return h('div', { className: 'gw-list' },
     say.map((s) => h('p', { key: s, className: 'gw-say-line' }, s)),

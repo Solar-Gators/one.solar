@@ -27,6 +27,7 @@ async function become(page, email, path = '/gatorwire/', landmark = '.studio-she
 /** Eli leads Telemetry in Electrical; Vic and Gia are members. `car` false: no car yet. */
 async function team(page, { car = true } = {}) {
   const problems = await watch(page);
+  await page.addInitScript(() => localStorage.setItem('gatorwire:details', 'open'));
   await signUp(page, LEAD, ['member']);
   await sql(page, `insert into org_divisions (id, name, sort) values ('10000000-0000-0000-0000-000000000001', 'Electrical', 1) on conflict do nothing`);
   await sql(page, `insert into org_subsystems (id, division_id, name, sort) values ('20000000-0000-0000-0000-000000000001', (select id from org_divisions where lower(name) = 'electrical' limit 1), 'Telemetry', 1) on conflict do nothing`);
@@ -54,7 +55,7 @@ test('without access: everything can be looked at, nothing invites a change, and
   // Plain text, no boxes to fill in, and one line that says what to do about it.
   const panel = page.locator('.gw-side');
   await expect(panel.locator('.gw-reading')).toContainText('Connector typeNot filled in yet');
-  await expect(panel.locator('input, select, textarea')).toHaveCount(0);
+  await expect(panel.locator('.gw-fold').locator('input, select, textarea')).toHaveCount(0);
   await expect(panel).toContainText('You can look at the wiring, but not change it.');
   await expect(page.getByRole('button', { name: 'Edit drawing' })).toHaveCount(0);
   await page.getByRole('button', { name: 'File' }).click();

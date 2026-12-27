@@ -52,6 +52,7 @@ async function openFile(page, project, name) {
 async function start(page, project = demoProject(), first = 'J-001') {
   const problems = await watch(page);
   page.on('dialog', (d) => d.accept());
+  await page.addInitScript(() => localStorage.setItem('gatorwire:details', 'open'));   // the boxes to fill in: unfolded
   await open(page, '/gatorwire/', '.studio-shell');
   await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
   await expect(shape(page, first)).toBeVisible();
@@ -120,12 +121,25 @@ test('the run lights up on the drawing, beside the panel; empty space closes it'
   const [beside, drawing] = [await panel.boundingBox(), await page.locator('.diagram-scroll').boundingBox()];
   expect(drawing.x + drawing.width).toBeLessThanOrEqual(beside.x + 1);
 
-  await panel.getByRole('button', { name: /^Battery → Motor controller/ }).click();
+  // Where each pin goes comes first, with the wire on each side of it.
+  await expect(panel.locator('.gw-pins dl > div')).toHaveCount(4);
+  await expect(panel.locator('.gw-pins dl > div').nth(2)).toHaveText('3Battery: CAN H → Dash: CAN HW-005 to Battery, W-006 to Bulkhead plug');
+  await panel.getByLabel('Which run to show').selectOption({ label: 'Battery → Motor controller (4 wires)' });
   expect((await lit(page)).lines).toEqual(['L-0001', 'L-0002']);
-  await panel.getByRole('button', { name: 'Everything' }).click();
-  await panel.locator('.gw-wire', { hasText: 'W-007' }).click(); // one wire: its own run, end to end
+  await expect(panel.locator('.gw-pins dl > div')).toHaveCount(2);
+  await panel.getByLabel('Which run to show').selectOption('');
+  await panel.locator('.gw-wire', { hasText: 'W-006' }).click(); // one wire: its own run, end to end
   await expect.poll(async () => (await lit(page)).lines).toEqual(['L-0001', 'L-0003', 'L-0004']);
-  await expect(panel.locator('.gw-facts-head')).toContainText('W-007');
+  await expect(panel.locator('.gw-facts-head')).toContainText('W-006');
+  await panel.getByRole('button', { name: '← Battery plug' }).click();
+  await expect(panel.locator('.gw-pins')).toBeVisible();
+  // The boxes to fill in are folded, with what's missing beside them, and stay the way they were left.
+  await expect(panel.locator('summary')).toHaveText('Detailstype and part number missing');
+  await panel.locator('summary').click();
+  await expect(side(page, 'Maker')).toBeHidden();
+  await click(page, 'J-004');
+  await expect(page.locator('.gw-pins')).toHaveText('1Horn: 1 → not connected yetW-015 to HornNothing on pin 2.');
+  await expect(side(page, 'Maker')).toBeHidden();
 
   await click(page, 'JX-001'); // straight to another thing
   await expect(page.getByRole('complementary', { name: 'Splice: Lights splice' })).toBeVisible();
