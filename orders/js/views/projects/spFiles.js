@@ -32,8 +32,8 @@ const ago = (iso) => {
   return fmtDate(iso);
 };
 /**
- * The naming tip: a file with the item's key in its name links to the item on its own. One line under
- * the item's files, and in the picker for next time.
+ * The naming tip: a file with the item's key in its name links to the item on its own. One line
+ * until the item has its first file, and in the picker for next time.
  */
 export async function copyKey(key) {
   try {
@@ -125,7 +125,6 @@ export async function renderItemFiles(card, ctx) {
   fileList(body, list, {
     canUnlink: mayLink,
     emptyHtml: lineTip(item.key, 'A SharePoint file with {key} in its name shows up here on its own.'),
-    after: lineTip(item.key, 'Name a file with {key} and it links here on its own.'),
     onUnlink: async (id) => (await attempt(() => pm.removeResourceLink(id), 'Unlinked. The file is still in SharePoint.')) && onChange(),
   });
   card.querySelector('[data-sp-link]')?.addEventListener('click', async () => {

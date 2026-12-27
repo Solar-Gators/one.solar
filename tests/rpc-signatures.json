@@ -1354,11 +1354,6 @@
   "returns": "jsonb",
   "anon": false
  },
- "pm_keep_comment": {
-  "args": "p_id uuid, p_on boolean",
-  "returns": "void",
-  "anon": false
- },
  "pm_kind_usage": {
   "args": "",
   "returns": "jsonb",
@@ -1402,6 +1397,11 @@
  "pm_parts_used": {
   "args": "p_item uuid",
   "returns": "jsonb",
+  "anon": false
+ },
+ "pm_pin_comment": {
+  "args": "p_id uuid, p_on boolean",
+  "returns": "void",
   "anon": false
  },
  "pm_post_space_update": {

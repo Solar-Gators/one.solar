@@ -81,7 +81,7 @@ export function appsHTML(url = appUrl) {
 
 /** 134: what people have, and where it goes in Workbench. */
 const WHERE = [
-  ['A test result or a decision', 'Write it as a comment, then press "Keep at top" under it. It stays in Results & decisions at the top of the item.'],
+  ['A test result or a decision', 'Write it as a comment, then press "Pin" under it. It stays under Pinned at the top of the item.'],
   ['A photo', 'Paste it or drop it anywhere on the item. On a phone: "Add a photo" next to Comment.'],
   ['A CAD folder on your computer or a shared drive', 'Paste its path (like C:\\Team\\Battery Pack) under Files & links. Others press "Copy path".'],
   ['A Teams or SharePoint file', 'Paste its link under Files & links, or put the item\'s key (like BAT-12) in the file\'s name and it shows up on its own.'],

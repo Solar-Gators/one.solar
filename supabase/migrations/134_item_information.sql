@@ -5,13 +5,13 @@ select public.migration_begin(134);
 --   * Search (Workbench's lists and boards, and the one.solar search) also looks in descriptions, "done means", what an item is
 --     waiting on, text fields, comments, checklist steps, and the names of its files, links and folders. It says where it found it.
 --     It looks only in Spaces the person can see, and never in a removed comment.
---   * A comment can be kept at the top of its item ("Results & decisions"): pm_comments.kept_at.
+--   * A comment can be pinned to the top of its item: pm_comments.pinned_at.
 --   * An item can hold a folder path (C:\...), kept as plain text next to its files: attachments.folder. Files can be renamed.
 --   * pm_search also gives each item's number of steps and comments, for its card.
 -- =============================================================================
 
-alter table public.pm_comments add column if not exists kept_at timestamptz;
-alter table public.pm_comments add column if not exists kept_by uuid references public.profiles(id) on delete set null;
+alter table public.pm_comments add column if not exists pinned_at timestamptz;
+alter table public.pm_comments add column if not exists pinned_by uuid references public.profiles(id) on delete set null;
 
 -- a file, a link or (new) a folder path: exactly one of them
 alter table public.attachments add column if not exists folder text;
@@ -73,7 +73,7 @@ begin
     union all select i.id, 3, f.name, i.custom ->> f.key, i.updated_at
       from pm_fields f join pm_items i on i.project_id = f.project_id
       where f.project_id = any(v_vis) and f.archived_at is null and f.type in ('text', 'longtext', 'richtext', 'url', 'select', 'multiselect', 'tags') and i.custom ->> f.key ilike v_q
-    union all select c.item_id, case when c.kept_at is null then 4 else 1 end, case when c.kept_at is null then 'a comment' else 'Results & decisions' end, c.body, c.created_at
+    union all select c.item_id, case when c.pinned_at is null then 4 else 1 end, case when c.pinned_at is null then 'a comment' else 'a pinned comment' end, c.body, c.created_at
       from pm_comments c where c.project_id = any(v_vis) and c.deleted_at is null and c.body ilike v_q
     union all select k.item_id, 5, 'the checklist', k.text, now() from pm_checklist k where k.project_id = any(v_vis) and k.text ilike v_q
     union all select a.pm_item_id, 6, case when a.folder is not null then 'a folder path' when a.url is not null then 'a link' else 'a file' end,
@@ -254,10 +254,10 @@ begin
 end;
 $$;
 
--- ---- 2. a comment kept at the top ---------------------------------------------------------------------------------
+-- ---- 2. pinned comments ---------------------------------------------------------------------------------
 
-/** Keep a comment at the top of its item, or take it down again. Whoever may change the item. */
-create or replace function public.pm_keep_comment(p_id uuid, p_on boolean)
+/** Pin a comment to the top of its item, or unpin it. Whoever may change the item. */
+create or replace function public.pm_pin_comment(p_id uuid, p_on boolean)
 returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
@@ -267,11 +267,11 @@ begin
   select * into c from pm_comments where id = p_id and project_id = any(pm_visible()) for update;
   if c.id is null or c.deleted_at is not null then raise exception 'That comment doesn''t exist.'; end if;
   select * into i from pm_items where id = c.item_id;
-  if not pmx_may_edit(i) then raise exception 'Only people who can change this item can keep a comment at the top.' using errcode = '42501'; end if;
+  if not pmx_may_edit(i) then raise exception 'Only people who can change this item can pin a comment.' using errcode = '42501'; end if;
   if i.archived_at is not null then raise exception 'This item is archived. Restore it first.'; end if;
-  if (c.kept_at is not null) = coalesce(p_on, false) then return; end if;
-  update pm_comments set kept_at = case when p_on then now() end, kept_by = case when p_on then auth.uid() end where id = p_id;
-  perform pmx_log(c.project_id, c.item_id, 'comment', case when p_on then 'Kept a comment at the top' else 'Took a comment down from the top' end, jsonb_build_object('comment', c.id));
+  if (c.pinned_at is not null) = coalesce(p_on, false) then return; end if;
+  update pm_comments set pinned_at = case when p_on then now() end, pinned_by = case when p_on then auth.uid() end where id = p_id;
+  perform pmx_log(c.project_id, c.item_id, 'comment', case when p_on then 'Pinned a comment' else 'Unpinned a comment' end, jsonb_build_object('comment', c.id));
 end;
 $$;
 
@@ -317,7 +317,7 @@ end;
 $$;
 
 revoke execute on function public.pmx_like(text), public.pmx_around(text, text) from public, anon, authenticated;
-revoke execute on function public.pm_find_text(text, uuid), public.pm_keep_comment(uuid, boolean), public.pm_add_path(uuid, text, text), public.pm_name_file(uuid, text) from public, anon;
-grant execute on function public.pm_find_text(text, uuid), public.pm_keep_comment(uuid, boolean), public.pm_add_path(uuid, text, text), public.pm_name_file(uuid, text) to authenticated;
+revoke execute on function public.pm_find_text(text, uuid), public.pm_pin_comment(uuid, boolean), public.pm_add_path(uuid, text, text), public.pm_name_file(uuid, text) from public, anon;
+grant execute on function public.pm_find_text(text, uuid), public.pm_pin_comment(uuid, boolean), public.pm_add_path(uuid, text, text), public.pm_name_file(uuid, text) to authenticated;
 
 select public.migration_done(134, '134_item_information.sql');

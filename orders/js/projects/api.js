@@ -192,8 +192,8 @@ export const pm = {
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
   comment: (itemId, body, mentions) => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }),
-  /** 134: keep a comment at the top of its item ("Results & decisions"), or take it down. */
-  keepComment: (id, on) => call('pm_keep_comment', { p_id: id, p_on: on }),
+  /** 134: pin a comment to the top of its item, or unpin it. */
+  pinComment: (id, on) => call('pm_pin_comment', { p_id: id, p_on: on }),
   /** 134: a folder path next to the item's files (text only), and a name for a file, link or path. */
   addPath: (itemId, path, label = '') => call('pm_add_path', { p_item: itemId, p_path: path, p_label: label }),
   nameFile: (id, label) => call('pm_name_file', { p_id: id, p_label: label }),

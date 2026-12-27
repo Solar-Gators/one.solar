@@ -35,7 +35,7 @@ id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, text t
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 
 ### pm_comments
-id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, author_id uuid → profiles, body text!, mentions uuid[]!, created_at timestamptz!, edited_at timestamptz, deleted_at timestamptz, kept_at timestamptz, kept_by uuid → profiles
+id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, author_id uuid → profiles, body text!, mentions uuid[]!, created_at timestamptz!, edited_at timestamptz, deleted_at timestamptz, pinned_at timestamptz, pinned_by uuid → profiles
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 Triggers: pmx_comment_mentions
@@ -221,7 +221,6 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_export_config(project uuid, items bool)` → jsonb · 051:1117 · needs `Space role: view`
 - `pm_find_text(q text, project uuid)` → TABLE(item_id uuid, place text, words text) · 134:58
 - `pm_hidden_refs(item uuid)` → jsonb · 099:280
-- `pm_keep_comment(id uuid, on bool)` → void · 134:260
 - `pm_kind_usage()` → jsonb · 063:241
 - `pm_latest_updates()` → jsonb · 101:507
 - `pm_link(p jsonb)` → jsonb · 051:2886 · needs `Space role: view` / `Space role: plan`
@@ -231,6 +230,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_name_file(id uuid, label text)` → void · 134:304
 - `pm_order_warnings(project uuid)` → jsonb · 099:204
 - `pm_parts_used(item uuid)` → jsonb · 122:43
+- `pm_pin_comment(id uuid, on bool)` → void · 134:260
 - `pm_post_space_update(project uuid, health text, body text)` → void · 101:490 · needs `Space role: configure`
 - `pm_project_spend(project uuid)` → jsonb · 060:27
 - `pm_remove_check(item uuid, step uuid)` → jsonb · 127:72

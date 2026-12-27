@@ -1,5 +1,4 @@
-// What people put in a work item, as they do it (134): found by what's written in it, a CAD path, a pasted photo, results kept at the
-// top, "Waiting on…", changing a comment, an empty item that stays short, and the phone's owner / due / priority.
+// What people put in a work item, as they do it (134): found by what's written in it, a CAD path, a pasted photo, pinned results, "Waiting on…", changing a comment, an empty item that stays short, and the phone's owner / due / priority.
 //
 //   PW_PORT=5180 npx playwright test itemInformation
 import { test, expect } from '@playwright/test';
@@ -53,6 +52,7 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await files.locator('[name="what"]').press('Enter');
   await expect(files.locator('.pm-path')).toHaveText('C:\\Team\\Car Five\\Battery Pack');
   await expect(files.locator('.pm-file a')).toHaveCount(0);
+  await expect(files.locator('.sp-tip-line')).toBeVisible();   // a path isn't a file yet
   await page.evaluate(() => { window.copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copied = t; } } }); });
   await files.getByRole('button', { name: 'Copy path' }).click();
   expect(await page.evaluate(() => window.copied)).toBe('C:\\Team\\Car Five\\Battery Pack');
@@ -62,6 +62,7 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await page.keyboard.type('Result: 52 C next to the main fuse');
   await paste(page, '[data-comment] .rt-area', { image: true });
   await expect(files.locator('.pm-photo')).toHaveCount(1);
+  await expect(files.locator('.sp-tip-line')).toBeHidden();   // the tip goes with the first file
   await expect(files.locator('.pm-photo .pm-file-name')).toHaveText(/^Photo .*\.png$/);
   await expect(page.locator('[data-comment] .rt-area')).toHaveText('Result: 52 C next to the main fuse');
   await paste(page, '[name="what"]', { image: true, text: 'a cell' });
@@ -71,7 +72,7 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await expect(files.locator('.pm-photo .pm-file-name')).toHaveText('Busbar after the run');
   await expect(files.locator('.pm-photo')).toHaveCount(1);
 
-  // ---- a comment: changed in place, then kept at the top, then taken down
+  // ---- a comment: changed in place, then pinned
   await page.locator('[data-comment] [type=submit]').click();
   await expect(page.locator('.pm-feed-comment')).toHaveCount(1);
   await page.locator('[data-edit-comment]').click();
@@ -80,9 +81,14 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await page.locator('[data-comment-body] [type=submit]').click();
   await expect(page.locator('.pm-feed-comment')).toContainText('main fuse, lid off');
   await expect(page.locator('.pm-feed-comment')).toContainText('edited');
-  await expect(page.locator('.pm-kept')).toHaveCount(0);
-  await page.locator('[data-keep]').click();
-  await expect(page.locator('.pm-kept')).toContainText('main fuse, lid off');
+  await expect(page.locator('.pm-pins')).toHaveCount(0);
+  await page.locator('[data-pin]').click();
+  await expect(page.locator('.pm-pins')).toContainText('main fuse, lid off');
+  await expect(page.locator('.pm-pins h2')).toHaveText('Pinned');
+  await page.locator('.pm-pins').getByRole('button', { name: 'Unpin' }).click();
+  await expect(page.locator('.pm-pins')).toHaveCount(0);
+  await page.locator('.pm-feed').getByRole('button', { name: 'Pin', exact: true }).click();
+  await expect(page.locator('.pm-pins')).toHaveCount(1);
 
   // ---- waiting on someone: said at the top, on the card, and in plain words in the history
   await page.locator('.pm-wait-btn').click();
@@ -94,7 +100,7 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await expect(page.locator('[data-feed]')).toContainText('Marked it as blocked');
   await expect(page.locator('[data-feed]')).toContainText('Waiting on: nothing → Alex, until Friday');
   await expect(page.locator('[data-feed]')).not.toContainText('blocked_reason');
-  await page.locator('.pm-kept [data-go-comment]').click();   // from the history back to the comment itself
+  await page.locator('.pm-pins [data-go-comment]').click();   // from the history back to the comment itself
   await expect(page.locator('.pm-feed-comment.is-found')).toBeVisible();
 
   // ---- the board: the card's reason and counts, and search in what's written
@@ -104,7 +110,7 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await expect(card).toContainText('💬 1');
   await page.locator('[data-f="q"]').fill('MAIN FUSE');
   await expect(page.locator('.kcard')).toHaveCount(1);
-  await expect(card.locator('.pm-found')).toContainText('In Results & decisions:');
+  await expect(card.locator('.pm-found')).toContainText('In a pinned comment:');
   await expect(card.locator('.pm-found mark')).toHaveText('main fuse');
   await page.locator('[data-f="q"]').fill('nothing like it');
   await expect(page.locator('.empty')).toContainText('Nothing on this board matches "nothing like it"');

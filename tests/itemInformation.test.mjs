@@ -1,6 +1,6 @@
 /**
  * What people write in a work item can be found again, only by people who may see it (migration 134): search in descriptions, comments,
- * steps, files and paths; comments kept at the top; folder paths; names for files; the counts on a card.
+ * steps, files and paths; pinned comments; folder paths; names for files; the counts on a card.
  *
  *   node tests/itemInformation.test.mjs
  */
@@ -121,8 +121,8 @@ await test('someone who can\'t open a Space gets no hit, no count and no words f
 await test('a removed comment, step, file or link is not found, nor an old "waiting on"', async () => {
   const x = await make(open, 'Things that go');
   const c = await comment(x, 'gonecomment here');
-  await by(ana, 'pm_keep_comment', c, true);
-  assert.equal((await by(ben, 'pm_search', { q: 'gonecomment' })).items[0].found.in, 'Results & decisions');
+  await by(ana, 'pm_pin_comment', c, true);
+  assert.equal((await by(ben, 'pm_search', { q: 'gonecomment' })).items[0].found.in, 'a pinned comment');
   await by(ana, 'pm_edit_comment', c, 'changed to othercomment');
   assert.equal((await by(ben, 'pm_search', { q: 'gonecomment' })).total, 0);
   await by(ana, 'pm_edit_comment', c, null);
@@ -182,28 +182,28 @@ await test('each item has its number of steps and comments, without removed ones
   assert.deepEqual([i.steps, i.steps_done, i.comments, i.children, i.found], [3, 1, 1, 0, null]);
 });
 
-await test('keeping a comment: people who can change the item; not outsiders, guests, or on removed comments and archived items', async () => {
-  const x = await make(open, 'Kept');
+await test('pinning a comment: people who can change the item; not outsiders, guests, or on removed comments and archived items', async () => {
+  const x = await make(open, 'With a pin');
   const c = await comment(x, 'We use nickel');
-  await refused(/Only people who can change/, out, 'pm_keep_comment', c, true);
-  await assert.rejects(by(guest, 'pm_keep_comment', c, true));
-  await assert.rejects(by(null, 'pm_keep_comment', c, true));
+  await refused(/Only people who can change/, out, 'pm_pin_comment', c, true);
+  await assert.rejects(by(guest, 'pm_pin_comment', c, true));
+  await assert.rejects(by(null, 'pm_pin_comment', c, true));
   const s = await comment(b, 'secret');
-  await refused(/doesn't exist/, ben, 'pm_keep_comment', s, true);
-  await by(ben, 'pm_keep_comment', c, true);
-  await by(ben, 'pm_keep_comment', c, true);   // twice is once
-  assert.equal((await one(`select kept_by from pm_comments where id = $1`, [c])).kept_by, ben);
-  assert.equal((await all(`select 1 from pm_events where item_id = $1 and summary = 'Kept a comment at the top'`, [x.id])).length, 1);
-  await by(ana, 'pm_edit_comment', c, 'We use nickel strip');   // changing it keeps it
-  assert.ok((await one(`select kept_at from pm_comments where id = $1`, [c])).kept_at);
-  await by(ana, 'pm_keep_comment', c, false);
-  assert.equal((await one(`select kept_at from pm_comments where id = $1`, [c])).kept_at, null);
+  await refused(/doesn't exist/, ben, 'pm_pin_comment', s, true);
+  await by(ben, 'pm_pin_comment', c, true);
+  await by(ben, 'pm_pin_comment', c, true);   // twice is once
+  assert.equal((await one(`select pinned_by from pm_comments where id = $1`, [c])).pinned_by, ben);
+  assert.equal((await all(`select 1 from pm_events where item_id = $1 and summary = 'Pinned a comment'`, [x.id])).length, 1);
+  await by(ana, 'pm_edit_comment', c, 'We use nickel strip');   // changing it leaves it pinned
+  assert.ok((await one(`select pinned_at from pm_comments where id = $1`, [c])).pinned_at);
+  await by(ana, 'pm_pin_comment', c, false);
+  assert.equal((await one(`select pinned_at from pm_comments where id = $1`, [c])).pinned_at, null);
   const r = await comment(x, 'removed');
   await by(ana, 'pm_edit_comment', r, null);
-  await refused(/doesn't exist/, ana, 'pm_keep_comment', r, true);
+  await refused(/doesn't exist/, ana, 'pm_pin_comment', r, true);
   await db.query(`update pm_items set archived_at = now() where id = $1`, [x.id]);
-  await refused(/archived|Only people/, ana, 'pm_keep_comment', c, true);
-  await assert.rejects(as(ana, () => db.query(`update pm_comments set kept_at = now() where id = $1`, [c])));
+  await refused(/archived|Only people/, ana, 'pm_pin_comment', c, true);
+  await assert.rejects(as(ana, () => db.query(`update pm_comments set pinned_at = now() where id = $1`, [c])));
 });
 
 await test('a folder path is saved as text, once; anything else, and anyone who can\'t change the item, is refused', async () => {
@@ -238,15 +238,15 @@ await test('a file can be named by whoever may change the item, and only on item
   assert.equal((await one(`select label from attachments where id = $1`, [f])).label, '');
 });
 
-await test('deleting an item and putting it back keeps its kept comments and paths', async () => {
+await test('deleting an item and putting it back keeps its pinned comments and paths', async () => {
   const x = await make(open, 'Comes back');
-  await by(ana, 'pm_keep_comment', await comment(x, 'backword'), true);
+  await by(ana, 'pm_pin_comment', await comment(x, 'backword'), true);
   await by(ana, 'pm_add_path', x.id, 'C:\\Back', '');
   await by(admin, 'pm_delete_item', x.id, false);
   assert.equal((await by(ana, 'pm_search', { q: 'backword' })).total, 0);
   const d = (await one(`select id from deleted_records order by deleted_at desc limit 1`)).id;
   await by(admin, 'restore_deleted_record', d);
-  assert.equal((await by(ana, 'pm_search', { q: 'backword' })).items[0].found.in, 'Results & decisions');
+  assert.equal((await by(ana, 'pm_search', { q: 'backword' })).items[0].found.in, 'a pinned comment');
   assert.equal((await one(`select folder from attachments where pm_item_id = (select id from pm_items where title = 'Comes back')`)).folder, 'C:\\Back');
 });
 

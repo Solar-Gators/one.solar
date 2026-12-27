@@ -384,8 +384,8 @@ original in Microsoft 365.
   folder paths. A result says where: *In a comment: …hottest next to the main fuse*. `pm_find_text` does the looking and keeps to
   `pm_visible()`; removed comments aren't searched. Records linked from other apps aren't either (who may see them is decided per
   record). The AI connection's `search` uses the same function, so it finds the same things. It starts at two letters.
-- **Results & decisions.** *Keep at top* under a comment (whoever may change the item) shows it at the top of the item:
-  `pm_comments.kept_at`, `pm_keep_comment`. Your own comments can be changed where they are.
+- **Pinned.** *Pin* under a comment (whoever may change the item) shows it under *Pinned* at the top of the item:
+  `pm_comments.pinned_at`, `pm_pin_comment`. Your own comments can be changed where they are.
 - **Files & links.** One box takes a link, a one.solar link (it becomes a linked record) or a folder path; files and photos are
   chosen, pasted, or dropped anywhere on the item. A folder path (`attachments.folder`, `pm_add_path`) is plain text with *Copy path*:
   the page never turns it into a link. Files, links and paths can be renamed (`pm_name_file`).

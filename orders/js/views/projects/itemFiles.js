@@ -54,6 +54,7 @@ export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, site
     const rest = files.filter((a) => !isImage(a));
     box.innerHTML = (photos.length ? `<ul class="pm-photos">${photos.map(photo).join('')}</ul>` : '')
       + (linked.length || rest.length ? `<ul class="pm-files">${linked.map(({ l, r }) => `<li class="pm-file"><span class="pm-file-text">${docLink(r)}</span>${tools('doc', l.id, r.title, { rename: mayName, remove: mayEdit })}</li>`).join('')}${rest.map(row).join('')}</ul>` : '');
+    card.classList.toggle('has-files', files.some((a) => a.path));   // the SharePoint tip is for an item without files
     onCount(files.length + linked.length);
   };
   const refresh = async () => {

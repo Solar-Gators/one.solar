@@ -983,7 +983,8 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .sp-scope button[aria-selected=true] { background: var(--navy); color: var(--surface); }
 .sp-paste { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .sp-when { flex: none; white-space: nowrap; }
-/* the file-naming tip: one line under the files, and in the picker */
+/* the file-naming tip: one line until the item has a file, and in the picker */
+.has-files .sp-tip-line { display: none; }
 .sp-key { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; background: var(--surface); border: 1px solid var(--st-info-bd); border-radius: 5px; padding: 0 5px; color: var(--text); white-space: nowrap; }
 .sp-tip-line { margin: 8px 0 0; font-size: 13px; color: var(--st-info-fg); }
 .sp-tip-copy { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
@@ -1066,12 +1067,12 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-facts dt { color: var(--muted); font-size: 12px; }
 .pm-facts dd { margin: 0; min-width: 0; }
 .pm-facts .pm-ie { min-height: 36px; margin-left: -6px; text-align: left; white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
-/* results & decisions */
-.pm-kept { border-left: 3px solid var(--orange); }
-.pm-kept ul { list-style: none; margin: 0; padding: 0; }
-.pm-kept > ul > li { padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
-.pm-kept > ul > li:last-child { border-bottom: 0; padding-bottom: 0; }
-.pm-kept .pm-rich ul { list-style: disc; padding-left: 20px; }
+/* pinned comments */
+.pm-pins { border-left: 3px solid var(--orange); }
+.pm-pins ul { list-style: none; margin: 0; padding: 0; }
+.pm-pins > ul > li { padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+.pm-pins > ul > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.pm-pins .pm-rich ul { list-style: disc; padding-left: 20px; }
 .pm-comment-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
 .pm-comment-tools button { border: 0; background: none; padding: 2px 0; font: inherit; color: var(--muted); cursor: pointer; }
 .pm-comment-tools button:hover { color: var(--text); text-decoration: underline; }

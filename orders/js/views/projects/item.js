@@ -29,7 +29,7 @@ import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
 
 const posting = new Set();   // items whose comment is being posted
 const opened = new Set();    // "<item id>:<card>": empty cards opened here, so they stay open while the page is drawn again
-const KEPT_SHOWN = 3;        // results & decisions before "Show all"
+const PINS_SHOWN = 3;        // pinned comments before "Show all"
 
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
@@ -203,7 +203,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const commentTools = (c) => {
     if (c.deleted_at) return '';
     const mine = c.author_id === b.me && may('comment');
-    const t = [mayEdit ? `<button type="button" data-keep="${esc(c.id)}" aria-pressed="${!!c.kept_at}" title="${c.kept_at ? 'Take it off Results &amp; decisions' : 'Keep it in Results &amp; decisions, at the top of this item'}">${c.kept_at ? '★ Kept at top' : 'Keep at top'}</button>` : c.kept_at ? '<span>★ Kept at top</span>' : '',
+    const t = [mayEdit ? `<button type="button" data-pin="${esc(c.id)}" aria-pressed="${!!c.pinned_at}" title="${c.pinned_at ? 'Unpin it' : 'Pin it to the top of this item'}">${c.pinned_at ? '📌 Pinned' : 'Pin'}</button>` : c.pinned_at ? '<span>📌 Pinned</span>' : '',
       mine && !item.archived_at ? `<button type="button" data-edit-comment="${esc(c.id)}">Edit</button>` : '',
       mine || may('delete') ? `<button type="button" data-del-comment="${esc(c.id)}">Remove</button>` : ''].filter(Boolean);
     return t.length ? `<div class="pm-comment-tools">${t.join('')}</div>` : '';
@@ -213,10 +213,10 @@ export async function renderItem(el, { config, params, rerender }) {
     <div class="pm-rich rt-text" data-comment-body="${esc(c.id)}">${rich(c.body)}</div>${commentTools(c)}</li>`;
   const liveComments = x.comments.filter((c) => !c.deleted_at);
   const newest = (list) => [...list].sort((a, z) => (a.created_at < z.created_at ? 1 : -1));
-  // 134: comments kept at the top, newest first: what was measured or decided, without reading the whole conversation
-  const kept = newest(liveComments.filter((c) => c.kept_at));
-  const keptRow = (c, n) => `<li${n >= KEPT_SHOWN ? ' data-kept-more hidden' : ''}><div class="pm-rich rt-text">${rich(c.body)}</div>
-      <div class="pm-comment-tools"><span>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}, ${esc(fmtDate(c.created_at))}</span><button type="button" data-go-comment="${esc(c.id)}">See comment</button>${mayEdit ? `<button type="button" data-keep="${esc(c.id)}">Take down</button>` : ''}</div></li>`;
+  // 134: pinned comments, newest first: what was measured or decided, without reading the whole conversation
+  const pins = newest(liveComments.filter((c) => c.pinned_at));
+  const pinRow = (c, n) => `<li${n >= PINS_SHOWN ? ' data-pin-more hidden' : ''}><div class="pm-rich rt-text">${rich(c.body)}</div>
+      <div class="pm-comment-tools"><span>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}, ${esc(fmtDate(c.created_at))}</span><button type="button" data-go-comment="${esc(c.id)}">See comment</button>${mayEdit ? `<button type="button" data-pin="${esc(c.id)}">Unpin</button>` : ''}</div></li>`;
   const feed = (tab) => {
     const rows = tab === 'comments' ? newest(x.comments).map(commentRow)
       : tab === 'history' ? newest(x.events).map(eventRow)
@@ -291,8 +291,8 @@ export async function renderItem(el, { config, params, rerender }) {
             ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
             : `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>`}</div>` : ''}</section>
 
-        ${kept.length ? `<section class="card pm-kept"><h2>Results &amp; decisions</h2><ul>${kept.map(keptRow).join('')}</ul>
-          ${kept.length > KEPT_SHOWN ? `<button type="button" class="btn btn-sm btn-ghost" data-kept-all>Show all ${kept.length}</button>` : ''}</section>` : ''}
+        ${pins.length ? `<section class="card pm-pins"><h2>Pinned</h2><ul>${pins.map(pinRow).join('')}</ul>
+          ${pins.length > PINS_SHOWN ? `<button type="button" class="btn btn-sm btn-ghost" data-pin-all>Show all ${pins.length}</button>` : ''}</section>` : ''}
 
         <section class="card" data-card="checklist" ${shows.checklist ? '' : 'hidden'}><h2>Checklist <span data-check-count>${checkCount(checks.steps())}</span></h2>
           <ul class="pm-checklist">${checks.steps().map(checkRow).join('')}</ul>
@@ -580,11 +580,11 @@ export async function renderItem(el, { config, params, rerender }) {
       return void showCard(d.openCard).querySelector('input:not([type=hidden])')?.focus();
     }
     if (d.editComment) return void editComment(liveComments.find((c) => c.id === d.editComment));
-    if (d.keep) {
-      const on = !liveComments.find((c) => c.id === d.keep).kept_at;
-      return void fresh(() => pm.keepComment(d.keep, on), on ? 'Kept in Results & decisions, at the top.' : 'Taken down. The comment is still in Activity.');
+    if (d.pin) {
+      const on = !liveComments.find((c) => c.id === d.pin).pinned_at;
+      return void fresh(() => pm.pinComment(d.pin, on), on ? 'Pinned to the top of this item.' : 'Unpinned. The comment is still in Activity.');
     }
-    if (d.keptAll !== undefined) return void (el.querySelectorAll('[data-kept-more]').forEach((q) => (q.hidden = false)), t.remove());
+    if (d.pinAll !== undefined) return void (el.querySelectorAll('[data-pin-more]').forEach((q) => (q.hidden = false)), t.remove());
     if (d.goComment) {
       if (activityTab === 'history') el.querySelector('[data-activity-tab="comments"]').click();
       const at = el.querySelector(`[data-comment-id="${CSS.escape(d.goComment)}"]`);
