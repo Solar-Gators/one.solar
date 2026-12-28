@@ -13,7 +13,6 @@
 
 :root {
   --navy: #0b2545;
-  --navy-2: #13315c;
   --orange: #f26b1d;
   --orange-dark: #d85a10;
   --bg: #f4f6f9;
@@ -430,7 +429,6 @@ button.account-link::after { content: "▾"; font-size: 12px; color: var(--muted
 :root[data-theme="dark"] {
   color-scheme: dark;
   --navy: #e3ebff;
-  --navy-2: #0d2b50;
   --orange: #fa4616;
   --orange-dark: #d63a10;
   --bg: #041327;
@@ -953,7 +951,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 }
 
 /* Collapsed (laptops): a strip of icons; hover any icon for its name. The button at the top, or "[", toggles it. */
-.os-side { --mini-w: 56px; }
 .os-brand { padding-right: 34px; position: relative; }
 .os-collapse {
   position: absolute; top: 14px; left: calc(var(--side-w) - 40px); z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;

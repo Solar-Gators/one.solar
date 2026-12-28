@@ -4,7 +4,6 @@
 .detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .export-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 
-.big-total { display: flex; flex-direction: column; align-items: flex-end; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px 20px; margin: 0; }
 .meta-grid dt { color: var(--muted); font-size: 12px; }
@@ -78,7 +77,6 @@
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .form-grid .span-2 { grid-column: auto; }
   .card { padding: 16px; }
-  .big-total { align-items: flex-start; }
   .form-actions .btn { flex: 1; }
 }
 
@@ -263,7 +261,6 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 .copy-btn.copied::after { content: "✓"; font-size: 13px; line-height: 14px; }
 .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn.copied { color: var(--green); border-color: #b8e8c9; }
-.big-total .copy-btn { opacity: .7; }
 @media (hover: none) { .copy-btn { opacity: .8; } } /* phones: always visible */
 @media (max-width: 640px) {
   .copy-btn:not(.copy-keep) { display: none; }
@@ -290,8 +287,6 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 .readonly-value { padding: 8px 10px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface-2); font-weight: 600; }
 #awaiting { scroll-margin-top: 80px; }
 .season-card { margin-top: 16px; scroll-margin-top: 80px; }
-.season-steps { padding-left: 20px; margin: 6px 0 10px; }
-.season-steps li { margin-bottom: 4px; }
 .season-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .season-row input { width: 160px; }
 .export-season { margin: 0; min-width: 190px; }
@@ -410,11 +405,6 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .rules-panel .rule .hint { flex-basis: 100%; margin: 0 0 0 138px; }
 .cond-multi { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 640px) { .rules-panel .rule .hint { margin-left: 0; } }
-
-/* Request page: sections in Details */
-.detail-section { border-top: 1px solid var(--border); padding-top: 12px; }
-.detail-section h3 { margin: 0; font-size: 14px; color: var(--navy); }
-.detail-section p { margin: 2px 0 0; }
 
 /* Admin → Request page */
 .layout-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -898,9 +888,7 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .kcard-move { display: none; margin-left: auto; width: auto; padding: 3px 6px; font-size: 12px; }
 .tag { display: inline-block; background: #eef4ff; color: #1e3a78; border-radius: 4px; padding: 0 6px; font-size: 12px; font-weight: 600; }
 .avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 10.5px; font-weight: 700; flex: none; }
-.watcher-list, .similar-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
-.watcher-list li { display: flex; align-items: center; gap: 8px; }
-.watcher-list .icon-btn { margin-left: auto; }
+.similar-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
 .similar-list li { line-height: 1.35; }
 .comment-form { display: grid; gap: 8px; justify-items: end; grid-template-columns: minmax(0, 1fr); margin-bottom: 16px; }
 .sponsor-timeline > .tl-comment::before { border-color: var(--blue); background: #e3edff; }
@@ -950,7 +938,6 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .segmented a:hover { color: var(--navy); border-color: #b9c9e4; }
 .segmented a[aria-current="page"] { color: var(--navy); background: #e8eef8; border-color: #b9c9e4; }
 .section-intro { margin: 0 0 14px; }
-.import-section { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--border); }
 
 /* The sections of "Lists, layout & Excel" read as tabs, not more buttons */
 nav.segmented { gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
@@ -980,7 +967,6 @@ nav.segmented a[aria-current="page"] { background: none; color: var(--text); bor
 .is-dropping .attachments { outline: 2px dashed var(--orange); outline-offset: 2px; }
 
 /* ---- Finances: the Treasurer's ledger, budget and funding (migration 018) ------------- */
-.inline-select { width: auto; display: inline-block; padding: 2px 6px; font-weight: 600; }
 /* Number tiles: one compact strip, the numbers side by side (Finances, Inventory, Sponsors) */
 .fin-tiles { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
 .fin-tile { flex: 1 1 140px; min-width: 0; border-right: 1px solid var(--border-soft); padding: 10px 14px; display: grid; gap: 1px; align-content: start; }
@@ -990,7 +976,6 @@ nav.segmented a[aria-current="page"] { background: none; color: var(--text); bor
 .fin-tile .muted.small { font-size: var(--fs-sm); }
 .fin-tile.is-bad strong { color: var(--red); }
 .fin-tabs { margin-bottom: 14px; }
-.toolbar-end { margin-left: auto; }
 
 /* Steps, in the old spreadsheet's legend colors */
 .step-chip, .step-select { border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
@@ -1037,9 +1022,6 @@ nav.segmented a[aria-current="page"] { background: none; color: var(--text); bor
 .budget-ledger tr.is-over td { color: var(--red); }
 .budget-input { width: 120px; text-align: right; padding: 5px 7px; }
 .budget-bar-row { display: flex; align-items: center; gap: 8px; flex: 1; width: 100%; min-width: 0; }
-.budget-bar-row .category-actions { display: inline-flex; gap: 2px; margin-left: auto; flex-shrink: 0; }
-.category-actions .icon-btn:not([data-delete-category]):hover:not(:disabled) { background: #e8eef7; color: var(--navy); }
-.budget-ledger tr.is-over .bar-spent { background: var(--red); }
 
 
 /* Finances → Budget, tidied (B1–B9): a ⋯ menu per row, folding groups, drag to move, quiet cells, typing new rows in */
@@ -1095,7 +1077,6 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 }
 #fin-notes { font-size: 14px; }
 @media (max-width: 640px) {
-  .toolbar-end { margin-left: 0; width: 100%; }
   .fin-tile strong { font-size: 17px; }
 }
 
@@ -1107,7 +1088,6 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 /* Short answers get short boxes */
 #s-prefix { max-width: 160px; }
 #cost-shipping { max-width: 180px; }
-#add-watcher { max-width: 320px; }
 
 /* Lists with a tick on phones: the tick in the corner */
 @media (max-width: 640px) {
@@ -1306,7 +1286,6 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 [data-theme="dark"] .btn-danger { background: #2e0f16; border-color: #7a2a33; color: #ff9d9d; }
 [data-theme="dark"] .btn-danger:hover { background: #3d141c; }
 [data-theme="dark"] .icon-btn:hover:not(:disabled) { background: #3d141c; }
-[data-theme="dark"] .category-actions .icon-btn:not([data-delete-category]):hover:not(:disabled) { background: var(--d-hover); }
 [data-theme="dark"] .copy-btn.copied { background: #0f3a26; border-color: #2c7a4d; }
 [data-theme="dark"] .btn.copied { border-color: #2c7a4d; }
 [data-theme="dark"] .sort-btn:hover { background: var(--d-hover); }
@@ -1541,9 +1520,6 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .no-access { max-width: 560px; margin: 32px auto; text-align: center; }
 .no-access h1 { font-size: 1.4rem; margin-bottom: 8px; }
 .no-access .form-actions { justify-content: center; }
-
-/* 040: someone waiting to be accepted into the team */
-.guest-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 
 /* Admin → Diagnostics (046) */
 .diag-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
