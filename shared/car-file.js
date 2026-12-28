@@ -5,7 +5,8 @@
  * One cache, one file: the model shown now, under the person it was fetched for. Its path never changes for a file, so a
  * new path is a new model and the older one goes. The caller asks the database for the path every time: someone without
  * access gets no path, so no file either. It's emptied when they sign out themselves and when anyone else signs in
- * (drafts.js). Whatever goes wrong here (a private window, a full disk), the file is simply downloaded.
+ * (drafts.js). The service worker (sw.js) leaves this cache alone. Whatever goes wrong here (a private window, a full
+ * disk), the file is simply downloaded.
  */
 const CACHE = 'onesolar-car';
 const at = (who, path) => new URL(`/__car/${encodeURIComponent(who)}/${encodeURIComponent(path)}`, location.origin).href;

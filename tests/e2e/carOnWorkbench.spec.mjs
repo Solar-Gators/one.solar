@@ -352,7 +352,7 @@ test('a browser that can\'t keep files still shows the car', async ({ page }) =>
   const problems = await watch(page);
   await setUp(page);
   await addCar(page);
-  await page.addInitScript(() => { CacheStorage.prototype.open = () => Promise.reject(new DOMException('No', 'SecurityError')); });
+  await page.addInitScript(() => { if (globalThis.CacheStorage) CacheStorage.prototype.open = () => Promise.reject(new DOMException('No', 'SecurityError')); });
   await page.goto('about:blank');
   await open(page, '/projects/#/projects', '[data-car]');
   await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
