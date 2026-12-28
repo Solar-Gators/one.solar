@@ -1,6 +1,6 @@
 /**
  * Finances → Purchases: the panel for the picked purchase. How far along it is and its next step, what's left in its category,
- * everything there is to change about it, and a place to drop its receipt. Under 1240 px it slides over the list.
+ * everything there is to change about it, and a place to drop its files. Under 1240 px it slides over the list.
  */
 import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO } from '../ui.js';
@@ -69,7 +69,7 @@ export function panelHTML(l, s) {
       ${line('Notes', canEdit ? `<textarea data-f="notes" rows="2" maxlength="2000" aria-label="Notes">${esc(l.notes || '')}</textarea>` : esc(l.notes))}
     </dl>
     ${files ? `<button type="button" class="btn btn-sm" data-files>📎 ${plural(files, 'file')}</button>` : ''}
-    ${mayAttach(l, s) ? `<div class="fin-drop" data-drop>📎 Drop ${files ? 'another file' : 'the receipt'} here, or <button type="button" class="link-btn" data-add-receipt>pick a file</button>${files ? '' : ' or <button type="button" class="link-btn" data-files>paste a link</button>'}</div>` : ''}
+    ${mayAttach(l, s) ? `<div class="fin-drop" data-drop>📎 Drop ${files ? 'another file' : 'a file'} here, or <button type="button" class="link-btn" data-add-receipt>pick a file</button>${files ? '' : ' or <button type="button" class="link-btn" data-files>paste a link</button>'}</div>` : ''}
     ${refunds || mine ? `<div class="ledger-panel-foot">${refunds ? '<button type="button" class="btn btn-sm" data-refund>Record a refund…</button>' : ''}${mine ? '<button type="button" class="btn btn-sm btn-ghost danger-link" data-delete>Delete</button>' : ''}</div>` : ''}
     ${canEdit ? `<datalist id="fin-depts">${DEPTS.map(([k, x]) => `<option value="${k}">${esc(x)}</option>`).join('')}</datalist>
       <datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist><datalist id="fin-vendors">${vendorsOf(s.lines).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
