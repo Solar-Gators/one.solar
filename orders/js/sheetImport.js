@@ -53,6 +53,14 @@ function findHeaderRow(ws) {
   return 1;
 }
 
+const TOTALS = /^(sub|grand|order|overall|sheet|page|season)?[\s-]*totals?(\s+(cost|price|amount|spent|paid|due|usd))?\s*(\([^)]*\))?\s*[:=]?$/i;
+const NUMBER_ONLY = /^[-$€£\s\d.,()]+$/;
+/** A line that adds up the ones above it: "Grand total: $120", or a "Subtotal" with nothing but numbers beside it. */
+export function isTotalsRow(cells) {
+  const filled = cells.filter(Boolean);
+  return TOTALS.test(filled[0] || '') || (filled.some((c) => TOTALS.test(c)) && filled.every((c) => TOTALS.test(c) || NUMBER_ONLY.test(c) && !isDate(c)));
+}
+
 /** One sheet → { name, headerRow, columns: [header…], rows: [{ row_number, values: {header: text} }] } */
 function readSheet(ws) {
   const headerRow = findHeaderRow(ws);
@@ -63,7 +71,7 @@ function readSheet(ws) {
     const cells = [];
     for (let c = 1; c <= width; c++) cells.push(cellText(row.getCell(c).value));
     const filled = cells.filter(Boolean);
-    if (filled.length < 2 || /^totals?:?$/i.test(filled[0])) return; // blank, notes, or a totals line
+    if (filled.length < 2 || isTotalsRow(cells)) return; // blank, notes, or a totals line
     raw.push({ row_number: n, cells });
   });
 
@@ -158,22 +166,91 @@ const toNumber = (text) => {
   const t = String(text ?? '').replace(/[$,\s]/g, '');
   return /^-?\d*\.?\d+$/.test(t) ? Number(t) : null;
 };
-const isDate = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t || '');
+/** A real day: 2026-02-30 isn't one. */
+const isDate = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t || '') && !Number.isNaN(Date.parse(t)) && new Date(t).toISOString().slice(0, 10) === t;
 
-/** "1 (Pack of 50)" → 1; nothing readable → null. */
+/** "1 (Pack of 50)" → 1; "1,000" → 1000; nothing readable → null. */
 const quantityIn = (text) => {
-  const m = String(text || '').match(/^\s*(\d*\.?\d+)/);
-  return m ? Number(m[1]) : null;
+  const m = String(text || '').match(/^\s*(\d{1,3}(?:,\d{3})+(?!\d)|\d*\.?\d+)/);
+  return m ? Number(m[1].replace(/,/g, '')) : null;
 };
-/** What a row cost: its own total, or else the price of one times how many. */
-function lineTotal(total, each, quantity) {
-  const one = toNumber(each);
-  return toNumber(total) ?? (one === null ? null : Math.round(one * (quantityIn(quantity) ?? 1) * 100) / 100);
+
+const cents = (n) => Math.round(n * 100) / 100;
+const near = (a, b, by = 0.011) => Math.abs(a - b) <= by;
+/** What a column's own name says it holds: 'one' (the price of one), 'all' (the whole row), or '' when it doesn't say. */
+const priceKind = (name) => (/unit|each|\bper\b|\//i.test(name) ? 'one' : /total|gross|\ball\b/i.test(name) ? 'all' : '');
+/** Whether a total has shipping in it: 'in', 'out', or '' when its name doesn't say. */
+const shippingKind = (name) => (/before|excl|without|w\/o|\bno\b|gross|\bsub/i.test(name) ? 'out' : /incl|with|after/i.test(name) ? 'in' : /total|amount/i.test(name) ? '' : 'out');
+/** The one thing every row that shows it agrees on. */
+const agreed = (list) => (list.length && list.every((x) => x === list[0]) ? list[0] : '');
+
+/**
+ * What each row costs, without its shipping. "Price" can be the price of one or of the whole row, and a total can have
+ * shipping in it. Where the sheet has both a price and a total, the numbers show which; where they don't, the person
+ * importing is asked (`answers`), never guessed for.
+ *   answers: { price: 'one' | 'all', differs: 'price' | 'total', shipping: 'in' | 'out' }
+ *   → { price, total: column names, kind, shipped, rows: Map(row → { goods, each, unsure, … }), ask: { price, differs, shipping: rows } }
+ */
+export function readMoney(sheet, m, answers = {}) {
+  const lonely = !m.unit_price && m.cost && /^cost/i.test(m.cost);   // a plain "Cost" says no more than a plain "Price"
+  const priceCol = lonely ? m.cost : m.unit_price, totalCol = lonely ? undefined : m.cost;
+  const named = priceCol ? priceKind(priceCol) : '';
+  const rows = sheet.rows.map((r) => {
+    const x = {
+      n: r.row_number, name: r.values[m.item] || '', qty: quantityIn(r.values[m.quantity]) || 1,
+      price: toNumber(r.values[priceCol]), total: toNumber(r.values[totalCol]), ship: toNumber(r.values[m.shipping]) || 0, kind: '', shipped: '',
+    };
+    if (x.price === null || x.total === null) return x;
+    const one = x.price * x.qty;
+    const rounding = 0.011 + (x.qty * 0.5) / 10 ** Math.max(2, (String(x.price).split('.')[1] || '').length);   // $0.33 × 3 is $1
+    if (near(one, x.total, rounding)) Object.assign(x, { kind: 'one', shipped: 'out' });
+    else if (x.ship && near(one + x.ship, x.total, rounding)) Object.assign(x, { kind: 'one', shipped: 'in' });
+    else if (named !== 'one' && near(x.price, x.total)) x.kind = 'all';
+    else if (named !== 'one' && x.ship && near(x.price + x.ship, x.total)) Object.assign(x, { kind: 'all', shipped: 'in' });
+    else x.kind = 'differs';
+    return x;
+  });
+  // known from a name or from the other rows; else as answered
+  const kindShown = named || agreed(rows.filter((x) => x.qty !== 1 && ['one', 'all'].includes(x.kind)).map((x) => x.kind));
+  const shipShown = (totalCol && shippingKind(totalCol)) || agreed(rows.filter((x) => x.ship && x.shipped).map((x) => x.shipped));
+  const kind = kindShown || answers.price || '', shipped = shipShown || answers.shipping || '';
+  const ask = {};
+  const wonder = (key, x) => (ask[key] ||= []).push(x);
+
+  for (const x of rows) {
+    const byPrice = () => (kind === 'all' ? x.price : x.price * x.qty);
+    const byTotal = () => {
+      if (!x.ship || x.ship > x.total) return x.total;
+      const has = x.shipped || shipped;
+      if (!x.shipped && !shipShown) wonder('shipping', x);
+      if (!has) x.unsure = true;
+      return has === 'in' ? x.total - x.ship : x.total;
+    };
+    if (x.price === null && x.total === null) x.goods = null;
+    else if (x.price === null) x.goods = byTotal();
+    else if (x.total === null) {
+      if (x.qty !== 1 && !kindShown) wonder('price', x);
+      if (x.qty !== 1 && !kind) x.unsure = true;
+      x.goods = byPrice();
+    } else if (x.kind === 'one') x.goods = x.price * x.qty;
+    else if (x.kind === 'all') x.goods = x.shipped === 'in' ? x.price : byTotal();
+    else {
+      wonder('differs', x);
+      x.byPrice = byPrice();
+      if (!answers.differs) x.unsure = true;
+      x.goods = answers.differs === 'total' ? byTotal() : x.byPrice;
+    }
+    // the price of one: as the sheet has it, or worked out
+    x.each = x.goods === null ? null : x.price !== null && near(x.price * x.qty, x.goods, 1e-9) ? x.price : Math.round((x.goods / x.qty) * 10000) / 10000;
+  }
+  return { price: priceCol, total: totalCol, kind, shipped, rows: new Map(rows.map((x, i) => [sheet.rows[i], x])), ask };
 }
 
 /** Archive rows: all original values plus a few common columns for search/filter. */
-export function toArchiveRows(sheet) {
+export function toArchiveRows(sheet, answers) {
   const m = detectColumns(sheet.columns);
+  const money = readMoney(sheet, m, answers).rows;
+  const cost = ({ total, goods }) => total ?? (goods === null ? null : cents(goods));   // a row's own total as it is
   const get = (r, col) => (col ? r.values[col] || '' : '');
   return sheet.rows.map((r) => ({
     row_number: r.row_number,
@@ -185,7 +262,7 @@ export function toArchiveRows(sheet) {
     status: get(r, m.status),
     approver: get(r, m.approver),
     ticket: get(r, m.ticket),
-    cost: lineTotal(get(r, m.cost), get(r, m.unit_price), get(r, m.quantity)),
+    cost: cost(money.get(r)),
   }));
 }
 
@@ -204,16 +281,27 @@ export function guessSubsystem(value, subsystems) {
   );
 }
 
-const NOT_YET = /\b(not|never|to be|needs? to(\s+be)?|waiting (for|on|to)|awaiting|pending|ready to)\s+(yet\s+|be(en)?\s+)*\w+/g;
-const NO_ANSWER = /^(no|n|none|false|n\/?a|-|pending|waiting\b.*|not\b.*)$/i;   // in the approval column: nobody approved it
+// "Not ordered yet", "To be ordered", "Waiting to order": what hasn't happened, taken out before looking for what has
+const NOT_YET = /\b(not|never|no|to be|to|will|should|can|must|needs?|waiting (for|on|to)|awaiting|pending|ready to)\s+((yet|to|be|been|being)\s+)*(?!(but|and|yet)\b)\w+/g;
+const NO_ANSWER = /^(no|n|none|false|n\/?a|[-?]+|tb[dac]|unapproved|maybe|undecided|(pending|waiting|awaiting|not|needs?|on hold|in review|under review)\b.*)$/i;   // in the approval column: nobody approved it
+const REFUSED = /^(denied|rejected|declined|disapproved|refused)\b|\bdo not\b(?!.*\byet\b)/i;
+const WAITS = /\b(not|never|no|to|will|should|can|must|needs?)\b.*\b(order|buy|bought|purchas|approv|plac|submit|review|start|sent|paid)|\bunordered|pending|wait|on hold|submitted|requested|in review|under review|^new$|^open$|^to ?-?do$|^tb[da]$/;
+/** "Haven't", "havent" and "haven’t" all say "not". */
+const plainNot = (text) => text.toLowerCase().replace(/\b(ha(ve|s|d)|is|are|wa?s|were|did|do|does|could|would|should|wo|ca)n['’]?t\b/g, (w) => (/^do(es)?n/.test(w) ? 'do not' : 'not'));
 
-function mapStatus(statusText, approverText) {
-  const said = statusText.toLowerCase();
-  const s = said.replace(NOT_YET, ' ');   // "Not ordered yet" isn't ordered
-  if (/cancel|reject|denied|declined/.test(s) || /do not/i.test(approverText)) return 'Rejected';
-  if (/receiv|deliver|arrived/.test(s)) return 'Received';
-  if (/order|shipped|on (the|its) way|in transit/.test(s) || /awaiting deliver|not (yet )?(been )?(receiv|deliver|arriv)/.test(said)) return 'Ordered';
-  return approverText || /approv/.test(s) ? 'Approved' : 'Submitted';
+/** What the status and approval columns say. `unknown`: words we don't know, which are never taken for ordered or approved. */
+function readStatus(statusText, approverText) {
+  const said = plainNot(statusText).trim();
+  const refused = REFUSED.test(plainNot(approverText));
+  const s = said.replace(/\bun(ordered|approved|delivered|received)\b/g, 'not $1').replace(NOT_YET, ' ');
+  const is = (status) => ({ status, refused, unknown: '' });
+  if (refused || /cancel|reject|denied|declined/.test(s) || /\bdo not (order|buy|purchase)\b(?!.*\byet\b)/.test(said)) return is('Rejected');
+  if (said.includes('?')) return { status: 'Submitted', refused, unknown: statusText };
+  if (/\brec(ei|ie)ved|\bdelivered|\barrived|picked up/.test(s)) return is('Received');
+  if (/ordered|order (placed|made|sent|confirmed)|on order|purchased|bought|shipped|on (the|its) way|in transit|out for delivery/.test(s) || /await\w* deliver|\bundelivered|\b(not|never) (yet )?(been )?(receiv|deliver|arriv)/.test(said)) return is('Ordered');
+  if (said && !/approv/.test(s) && !WAITS.test(said) && !/^(no|n|none|n\/?a|-|not yet)$/.test(said)) return { status: 'Submitted', refused, unknown: statusText };
+  if (/\bnot (yet )?(been )?approved|\bunapproved|\b(wait\w*|await\w*|pending|needs?)( for)? (\w+ )?approval/.test(said)) return is('Submitted');   // whoever is named under approval
+  return is(approverText || /approv/.test(s) ? 'Approved' : 'Submitted');
 }
 
 const SHORT_LINKS = { 'a.co': 'amazon.com', 'amzn.to': 'amazon.com', 'amzn.com': 'amazon.com' };
@@ -231,8 +319,9 @@ const hostOf = (text) => {
  * Columns without a built-in home become custom item fields so nothing is lost.
  * Returns { requests, newItemFields, subteams }.
  */
-export function toRequests(sheet, { config, itemFields, subsystemMap = {} }) {
+export function toRequests(sheet, { config, itemFields, subsystemMap = {}, answers }) {
   const m = detectColumns(sheet.columns);
+  const money = readMoney(sheet, m, answers);
   const mapped = new Set(Object.values(m).filter(Boolean));
   const get = (r, col) => (col ? r.values[col] || '' : '');
 
@@ -268,15 +357,15 @@ export function toRequests(sheet, { config, itemFields, subsystemMap = {} }) {
     const subteam = get(first, m.subteam);
     if (subteam) subteams.add(subteam);
     const statusText = get(first, m.status);
-    const approver = NO_ANSWER.test(get(first, m.approver)) ? '' : get(first, m.approver);
-    const status = mapStatus(statusText, approver);
+    const approver = NO_ANSWER.test(plainNot(get(first, m.approver)).trim()) ? '' : get(first, m.approver);
+    const { status, refused, unknown } = readStatus(statusText, approver);
+    // what the order itself won't show
+    const sheetSaid = [unknown && `Status in the sheet: ${unknown}`, approver && ['Submitted', refused && 'Rejected'].includes(status) && `Approval in the sheet: ${approver}`];
 
-    const items = rows.map((r) => {
+    const items = rows.map((r, i) => {
       const qtyText = get(r, m.quantity);
       const qty = quantityIn(qtyText) ?? 1;
-      const each = toNumber(get(r, m.unit_price));
-      const gross = toNumber(get(r, m.cost)); // the team's sheets record the line total
-      const price = each ?? (gross === null ? null : Math.round((gross / (qty || 1)) * 10000) / 10000);
+      const price = money.rows.get(r).each;
       const priceText = get(r, m.unit_price) || get(r, m.cost);
       const vendorText = get(r, m.vendor);
       const link = get(r, m.link) || vendorText;
@@ -295,7 +384,7 @@ export function toRequests(sheet, { config, itemFields, subsystemMap = {} }) {
         quantity: String(qty),
         unit_price: price === null ? '' : String(price),
         shipping_cost: ship === null ? '' : String(ship),
-        notes: [get(r, m.info), qtyText && qtyText !== String(qty) ? `Qty: ${qtyText}` : '', price === null && priceText ? `Cost: ${priceText}` : '', shipNote, dateText && !isDate(dateText) ? `Date in the sheet: ${dateText}` : '']
+        notes: [get(r, m.info), qtyText && qtyText !== String(qty) ? `Qty: ${qtyText}` : '', price === null && priceText ? `Cost: ${priceText}` : '', shipNote, dateText && !isDate(dateText) ? `Date in the sheet: ${dateText}` : '', ...(i ? [] : sheetSaid)]
           .filter(Boolean)
           .join(' · '),
         data,
@@ -313,14 +402,17 @@ export function toRequests(sheet, { config, itemFields, subsystemMap = {} }) {
       justification: descriptions.join('\n'),
       date: isDate(get(first, m.date)) ? get(first, m.date) : null,
       status,
-      approver: /do not/i.test(approver) ? '' : approver,
+      approver: refused || status === 'Submitted' ? '' : approver,   // a name here is an approval
+      unknownStatus: unknown,
       ticket: get(first, m.ticket),
       received_notes: status === 'Received' ? statusText : '',
       items,
+      row: first.row_number,
+      unsure: rows.some((r) => money.rows.get(r).unsure),   // what it costs depends on a question not answered yet
       undated: rows.filter((r) => !isDate(get(r, m.date))).map((r) => r.row_number),   // rows with no date, or one that can't be read
-      total: items.reduce((s, i) => s + (Number(i.unit_price) || 0) * (Number(i.quantity) || 0) + (Number(i.shipping_cost) || 0), 0),
+      total: cents(items.reduce((s, i) => s + (Number(i.unit_price) || 0) * (Number(i.quantity) || 0) + (Number(i.shipping_cost) || 0), 0)),
     };
   });
 
-  return { requests, newItemFields, subteams: [...subteams], columns: m, extra };
+  return { requests, newItemFields, subteams: [...subteams], columns: m, money, extra };
 }

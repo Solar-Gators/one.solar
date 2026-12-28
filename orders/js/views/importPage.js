@@ -7,27 +7,42 @@
 import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, statusBadge, errorBox, todayISO, setFlash, takeFlash } from '../ui.js';
 import { itemFields, requestFields, fieldOptions } from '../formFields.js';
-import { readWorkbook, pickSheet, guessSeason, toArchiveRows, toRequests, guessSubsystem, detectColumns, missingColumns } from '../sheetImport.js';
+import { readWorkbook, pickSheet, guessSeason, toArchiveRows, toRequests, guessSubsystem, detectColumns, missingColumns, readMoney } from '../sheetImport.js';
 import { auth } from '../auth.js';
 import { adminTop } from './admin.js';
 import { ask } from '../../../shared/ask.js';
 
 // Kept between re-renders of this page.
-const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {}, unfinished: null };
+const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {}, answers: {}, unfinished: null };
 
-/** Same person + same day + same total (or title) as a request already on the site. */
 const DECIDED = ['Approved', 'Ordered', 'Received'];   // 142: only an Admin brings these in as they are (the database decides)
 const nameKey = (s) => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
-const rowId = (r) => [r.date, nameKey(r.requester), r.title, r.total.toFixed(2)].join('|');
-function findExisting(r, existing) {
-  return existing.find(
-    (x) =>
-      nameKey(x.requester) === nameKey(r.requester) &&
-      // without a date, both the title and the total have to be the same
-      (r.date
-        ? (x.created_at || '').slice(0, 10) === r.date && (Math.abs(x.total - r.total) < 0.05 || x.title === r.title)
-        : Math.abs(x.total - r.total) < 0.05 && x.title === r.title)
-  );
+/**
+ * Which orders are on the site already. Sure: same person, same day, and the same total or title. Maybe: the same person
+ * and items under another day, as when an order came in without its date (it got that day's) and the date was added since.
+ * One order on the site stands for one in the sheet, so ordering the same thing again is still new.
+ */
+function findExisting(requests, existing) {
+  const own = (r) => existing.filter((x) => nameKey(x.requester) === nameKey(r.requester));
+  const taken = new Set();   // items on the site
+  const found = requests.map((r) => {
+    const dup = r.date && own(r).find((x) => (x.created_at || '').slice(0, 10) === r.date && (Math.abs(x.total - r.total) < 0.05 || x.title === r.title));
+    for (const i of dup?.items || []) taken.add(i);
+    return dup ? { dup } : {};
+  });
+  const same = (a, b) => (a.item_name || '').trim() === (b.item_name || '').trim() && Number(a.quantity) === Number(b.quantity) && Math.abs(Number(a.unit_price) - Number(b.unit_price)) < 0.005;
+  requests.forEach((r, n) => {
+    if (found[n].dup) return;
+    for (const x of own(r)) {
+      const items = [];
+      for (const i of r.items) items.push((x.items || []).find((o) => !taken.has(o) && !items.includes(o) && same(i, o)));
+      if (!items.every(Boolean)) continue;
+      items.forEach((i) => taken.add(i));
+      found[n] = { dup: x, maybe: true };
+      return;
+    }
+  });
+  return found;
 }
 
 /**
@@ -62,6 +77,51 @@ function warningsHTML(sheet, requests) {
       If the sheet has ${missing.length === 1 ? 'that column' : 'those columns'}, name ${missing.length === 1 ? 'it' : 'them'} ${listed(missing.map((k) => `“${{ price: 'Unit price', quantity: 'Quantity', requester: 'Requester' }[k]}”`))} there and choose the file again.</div>` : ''}
     ${undated.length ? `<div class="alert alert-warning" data-import-undated><strong>${undated.length === 1 ? `Row ${undated[0]} has no date we can read.` : `Rows ${listed(some)} have no date we can read.`}</strong>
       ${undated.length === 1 ? 'It gets' : 'They get'} today's date. ${undated.length === 1 ? 'To use the real one, add it' : 'To use the real ones, add them'} to the sheet and choose the file again.</div>` : ''}`;
+}
+
+const namedRows = (list) => `${list.length === 1 ? 'row' : 'rows'} ${listed(list.length > 12 ? [...list.slice(0, 12).map((x) => x.n), `${list.length - 12} more`] : list.map((x) => x.n))}`;
+/** What the sheet can't tell about its prices, asked before importing. `archive`: a row's own total is kept as it is. */
+function questionsOf(money, archive) {
+  const { price, total, ask: { price: vague, differs, shipping } } = money;
+  const q = (s) => `“${esc(s)}”`;
+  const times = (x) => `${x.qty} × ${fmtMoney(x.price)} = ${fmtMoney(x.price * x.qty)}`;
+  return [
+    vague && { key: 'price', title: `Is ${q(price)} the price of one, or of the whole row?`, text: `The sheet doesn't say, and it matters for ${namedRows(vague)}. For example ${vague[0].name ? q(vague[0].name) : `row ${vague[0].n}`}:`,
+      options: [['one', `The price of one: ${times(vague[0])}`], ['all', `The whole row: ${fmtMoney(vague[0].price)} for all ${vague[0].qty}`]] },
+    !archive && differs && { key: 'differs', title: `${q(price)} and ${q(total)} don't fit together in ${namedRows(differs)}.`, text: `Which one is right?${differs.length > 1 ? ` Row ${differs[0].n}, for example:` : ''}`,
+      options: [['price', `${q(price)}: ${near(differs[0].byPrice, differs[0].price * differs[0].qty) ? times(differs[0]) : fmtMoney(differs[0].byPrice)}`], ['total', `${q(total)}: ${fmtMoney(differs[0].total)}`]] },
+    !archive && shipping && { key: 'shipping', title: `Is shipping already in ${q(total)}?`, text: `${shipping.length > 1 ? `It matters for ${namedRows(shipping)}. ` : ''}Row ${shipping[0].n}${shipping.length > 1 ? ', for example,' : ''} has ${fmtMoney(shipping[0].ship)} shipping:`,
+      options: [['in', `Yes, the order comes to ${fmtMoney(shipping[0].total)}`], ['out', `No, the order comes to ${fmtMoney(shipping[0].total + shipping[0].ship)}`]] },
+  ].filter(Boolean);
+}
+const near = (a, b) => Math.abs(a - b) < 0.005;
+const questionsHTML = (questions) => questions.map(({ key, title, text, options }) => `<fieldset class="alert ${state.answers[key] ? 'alert-info' : 'alert-warning'} import-ask" data-import-ask="${key}">
+    <legend class="sr-only">${title}</legend><strong aria-hidden="true">${title}</strong> ${text}
+    <div class="radio-row">${options.map(([value, label]) => `<label><input type="radio" name="ask-${key}" value="${value}" ${state.answers[key] === value ? 'checked' : ''}> ${label}</label>`).join('')}</div>
+  </fieldset>`).join('');
+const askFirst = (questions) => { const n = questions.filter((q) => !state.answers[q.key]).length; return n ? `<span class="muted small" data-import-open>Answer the ${n === 1 ? 'question' : `${n} questions`} above first.</span>` : ''; };
+
+/** How the sheet's prices are read. */
+function pricesNote({ price, total, kind, shipped, rows, ask }) {
+  const all = [...rows.values()], b = (s) => `<strong>${esc(s)}</strong>`;
+  const whole = all.filter((x) => x.kind === 'all' && x.qty !== 1);
+  const ones = all.some((x) => x.kind === 'one' && x.qty !== 1);
+  const out = [];
+  if (whole.length && ones) out.push(`${b(price)} is the price of one, except in ${namedRows(whole)}: there it equals ${b(total)}, so it's the price of the whole row.`);
+  else if (price && kind === 'all') out.push(`${b(price)} is the price of the whole row, so unit price = ${esc(price)} ÷ quantity.`);
+  else if (price && (kind || !ask.price)) out.push(`${b(price)} is the price of one.`);
+  else if (!price && total) out.push(`${b(total)} is the line total, so unit price = cost ÷ quantity.`);
+  if (total && shipped === 'in' && all.some((x) => x.ship)) out.push(`Shipping is already in ${b(total)}, so it isn't added again.`);
+  return out.join(' ');
+}
+
+/** Status words we don't know: said, so nobody takes those orders for ordered or approved. */
+function unknownHTML(requests) {
+  const words = [...new Set(requests.map((r) => r.unknownStatus).filter(Boolean))];
+  if (!words.length) return '';
+  const n = requests.filter((r) => r.unknownStatus).length, shown = words.slice(0, 6).map((w) => `“${w.length > 40 ? `${w.slice(0, 38)}…` : w}”`);
+  return `<div class="alert alert-warning" data-import-unknown><strong>We don't know what ${esc(listed(words.length > 6 ? [...shown, `${words.length - 6} more`] : shown))} ${words.length === 1 ? 'means' : 'mean'} as a status.</strong>
+    ${n === 1 ? 'That order waits' : `Those ${n} orders wait`} for approval, with the sheet's words in the notes. If ${n === 1 ? 'it was' : 'they were'} ordered, write “Ordered” or “Received” in the sheet and choose the file again.</div>`;
 }
 
 export async function renderImport(el, { config, rerender, reloadConfig, embedded }) {
@@ -130,6 +190,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
       state.mode = state.season && state.season === config.season ? 'requests' : 'archive';
       state.subsystemMap = {};
       state.picked = {};
+      state.answers = {};
       state.existing = null;
       drawSetup();
     } catch (err) {
@@ -183,6 +244,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
       state.sheetName = e.target.value;
       state.subsystemMap = {};
       state.picked = {};
+      state.answers = {};
       state.existing = null;
       drawSetup();
     });
@@ -209,11 +271,22 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
       return;
     }
     if (state.mode === 'archive') drawArchivePreview(box, sheet);
-    else drawRequestsPreview(box, sheet).catch((err) => (box.innerHTML = errorBox(err)));
+    else return drawRequestsPreview(box, sheet).catch((err) => (box.innerHTML = errorBox(err)));
+  }
+
+  function onAnswers(box) {
+    box.querySelectorAll('[data-import-ask] input').forEach((i) => i.addEventListener('change', async () => {
+      const key = i.closest('[data-import-ask]').dataset.importAsk;
+      state.answers[key] = i.value;
+      await drawPreview();
+      box.querySelector(`[data-import-ask="${key}"] input:checked`)?.focus();
+    }));
   }
 
   function drawArchivePreview(box, sheet) {
-    const rows = toArchiveRows(sheet);
+    const rows = toArchiveRows(sheet, state.answers);
+    const questions = questionsOf(readMoney(sheet, detectColumns(sheet.columns), state.answers), true);
+    const open = askFirst(questions);
     const detected = detectColumns(sheet.columns);
     const dup = imports.find((i) => i.season === state.season && i.source_file === state.file.name);
     const total = rows.reduce((s, r) => s + (r.cost || 0), 0);
@@ -225,7 +298,8 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         <p class="muted small">Recognised for search and filters: ${Object.entries(detected)
           .filter(([, c]) => c)
           .map(([k]) => esc(k.replace('_', ' ')))
-          .join(', ')}. Gross cost total: ${fmtMoney(total)}.</p>
+          .join(', ')}.${open ? '' : ` Gross cost total: ${fmtMoney(total)}.`}</p>
+        ${questionsHTML(questions)}
         ${dup ? `<div class="alert alert-warning">${esc(state.file.name)} was already imported for ${esc(state.season)}. Importing again will add duplicate rows — delete the old import below first.</div>` : ''}
         <div class="table-wrap flat preview-table"><table class="table">
           <thead><tr><th>Row</th>${sheet.columns.map((c) => `<th title="${esc(c)}">${esc(c.length > 28 ? c.slice(0, 26) + '…' : c)}</th>`).join('')}</tr></thead>
@@ -235,11 +309,12 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
             .join('')}</tbody></table></div>
         ${rows.length > 8 ? `<p class="muted small">Showing the first 8 of ${rows.length} rows.</p>` : ''}
         <div class="form-actions">
-          <button type="button" class="btn btn-primary" id="do-import" ${state.season ? '' : 'disabled'}>
+          <button type="button" class="btn btn-primary" id="do-import" ${state.season && !open ? '' : 'disabled'}>
             Import ${rows.length} rows into ${esc(state.season || '…')}
-          </button>
+          </button>${open}
         </div>
       </section>`;
+    onAnswers(box);
 
     box.querySelector('#do-import').addEventListener('click', async (e) => {
       if (!/^\S.*$/.test(state.season)) return showError(new Error('Enter the season, e.g. 2024-2025.'));
@@ -271,12 +346,15 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     if (!targets.some((t) => t.key === state.target)) state.target = defaultTarget(config);
     const target = targets.find((t) => t.key === state.target) || { key: 'subsystem', label: 'Subsystem', builtin: true };
     const choices = target.key === 'subsystem' ? config.subsystems : fieldOptions(target, config);
-    const first = toRequests(sheet, { config, itemFields: fields });
+    const answers = state.answers;
+    const first = toRequests(sheet, { config, itemFields: fields, answers });
     // Default mapping for old subteam names: best guess, otherwise keep the name.
     for (const s of first.subteams) {
       if (!(s in state.subsystemMap)) state.subsystemMap[s] = guessSubsystem(s, choices) || s;
     }
-    const built = toRequests(sheet, { config, itemFields: fields, subsystemMap: state.subsystemMap });
+    const built = toRequests(sheet, { config, itemFields: fields, subsystemMap: state.subsystemMap, answers });
+    const questions = questionsOf(built.money);
+    const open = askFirst(questions);
     const { newItemFields } = built;
     // Subteam → the chosen field (custom fields live in the request's data).
     const requests = built.requests.map((r) =>
@@ -286,12 +364,16 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     const unknown = first.subteams.filter((s) => !choices.includes(s));
     const added = [...new Set(Object.values(state.subsystemMap).filter((v) => v && !choices.includes(v)))];
     const total = requests.reduce((s, r) => s + r.total, 0);
-    const counts = requests.reduce((c, r) => ((c[r.status] = (c[r.status] || 0) + 1), c), {});
-    // Which rows to import: everything new is ticked; anything already on the site isn't.
-    const rows = requests.map((r) => ({ r, id: rowId(r), dup: findExisting(r, state.existing) }));
-    for (const row of rows) if (!(row.id in state.picked)) state.picked[row.id] = !row.dup;
-    const chosen = () => rows.filter((row) => state.picked[row.id]).map((row) => row.r);
-    const dupCount = rows.filter((row) => row.dup).length;
+    const counts = requests.reduce((c, r) => (r.unknownStatus ? c : ((c[r.status] = (c[r.status] || 0) + 1), c)), {});
+    const strange = requests.filter((r) => r.unknownStatus).length;
+    const UNKNOWN = '<span class="badge tone-gray" data-status="unknown">Unknown</span>';
+    // Which rows to import: everything new is ticked; anything already on the site isn't. state.picked: what the person changed.
+    const there = findExisting(requests, state.existing);
+    const rows = requests.map((r, i) => ({ r, id: String(r.row), ...there[i] }));
+    const isPicked = (row) => state.picked[row.id] ?? !row.dup;
+    const chosen = () => rows.filter(isPicked).map((row) => row.r);
+    const maybes = rows.filter((row) => row.maybe).length;
+    const dupCount = rows.filter((row) => row.dup && !row.maybe).length;
     const asIs = auth.hasRole('admin');
     const waits = (r) => !asIs && DECIDED.includes(r.status);
     const waiting = requests.filter(waits).length;
@@ -304,19 +386,17 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
       <section class="card">
         <h2>2. Preview — ${sheet.rows.length} rows → ${requests.length} requests</h2>
         <p>Rows with the same requester, date, subteam, ticket #, and status become one request.
-          ${Object.entries(counts).map(([s, n]) => `${n} ${statusBadge(s)}`).join(' ')} · ${fmtMoney(total)} total.</p>
+          ${Object.entries(counts).map(([s, n]) => `${n} ${statusBadge(s)}`).join(' ')}${strange ? ` ${strange} ${UNKNOWN}` : ''}${open ? '' : ` · ${fmtMoney(total)} total`}.</p>
         ${waiting ? `<div class="alert alert-warning" data-import-waits><strong>${waiting === 1 ? '1 order' : `${waiting} orders`} marked Approved, Ordered or Received will wait for approval.</strong>
           Only an Admin can import orders as already approved. What the sheet says about them (status, approver, ticket, where it is) stays on each request.
           If they were really ordered already, ask an Admin to import this sheet.</div>` : ''}
+        ${questionsHTML(questions)}
+        ${unknownHTML(requests)}
         ${warningsHTML(sheet, requests)}
         <ul class="small import-notes">
           <li>Each request will say that you imported it${asIs ? '. As an Admin, you bring them in with the status in the sheet' : ''}.</li>
           ${asIs ? '<li><strong>CE Approval</strong> becomes the approval, <strong>Order Status</strong> and <strong>Ticket Number</strong> become the order history. The Treasurer can keep marking deliveries.</li>' : ''}
-          <li>${
-            built.columns.unit_price
-              ? `<strong>${esc(built.columns.unit_price)}</strong> is the price of one.`
-              : built.columns.cost ? `<strong>${esc(built.columns.cost)}</strong> is the line total, so unit price = cost ÷ quantity.` : ''
-          } Quantities like "1 (Pack of 50)" keep their original text in Notes.</li>
+          <li>${pricesNote(built.money)} Quantities like "1 (Pack of 50)" keep their original text in Notes.</li>
           ${newItemFields.length ? `<li>These columns will be added as item fields (edit them later in Admin → Request form): ${newItemFields.map((f) => `<span class="chip">${esc(f.label)}</span>`).join(' ')}</li>` : ''}
           <li>Imported requests are linked to people's accounts by the Requester name when it matches someone (leads can fix it on the request's page).</li>
         </ul>
@@ -347,24 +427,25 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         <p class="muted small">${
           dupCount
             ? `<strong>${dupCount} of ${rows.length}</strong> look like they're already on the site (same person, day and total) and are unticked, so importing an updated copy of the sheet only adds the new orders.`
-            : 'Untick any you don\'t want.'
-        }</p>
+            : maybes ? '' : 'Untick any you don\'t want.'
+        }${maybes ? ` <strong>${maybes === 1 ? '1 is' : `${maybes} are`} probably on the site already</strong>, under another day (same person, items and prices), and ${maybes === 1 ? 'is' : 'are'} unticked. Tick ${maybes === 1 ? 'it if it is a new order' : 'any that are new orders'}.` : ''}</p>
         <div class="table-wrap flat preview-table"><table class="table">
-          <thead><tr><th><input type="checkbox" id="pick-all" aria-label="Select all" ${rows.every((row) => state.picked[row.id]) ? 'checked' : ''}></th>
+          <thead><tr><th><input type="checkbox" id="pick-all" aria-label="Select all" ${rows.every(isPicked) ? 'checked' : ''}></th>
             <th>Date</th><th>Requester</th><th>${esc(target.label)}</th><th>Title</th><th class="num">Items</th><th class="num">Total</th><th>Status</th><th>Approver</th><th>Ticket</th></tr></thead>
           <tbody>${rows
             .map(
-              ({ r, id, dup }) => `<tr class="${state.picked[id] ? '' : 'is-off'}"><td><input type="checkbox" data-pick="${esc(id)}" aria-label="Import ${esc(r.title)}" ${state.picked[id] ? 'checked' : ''}></td>
-                <td class="nowrap">${r.date ? fmtDate(r.date) : `Today<div class="muted small">No date, row ${listed(r.undated)}</div>`}${dup ? ` <a class="field-tag" href="#/requests/${esc(dup.request_number)}" target="_blank" title="Already on the site">${esc(dup.request_number)}</a>` : ''}</td><td>${esc(r.requester)}</td><td>${esc(valueOf(r))}</td>
-                <td>${esc(r.title)}</td><td class="num">${r.items.length}</td><td class="num">${fmtMoney(r.total)}</td>
-                <td>${waits(r) ? `${statusBadge('Submitted')}<div class="muted small">Sheet: ${esc(r.status)}</div>` : statusBadge(r.status)}</td><td>${esc(r.approver || '—')}</td><td>${esc(r.ticket || '—')}</td></tr>`
+              ({ r, id, dup, maybe }) => `<tr class="${(state.picked[id] ?? !dup) ? '' : 'is-off'}"><td><input type="checkbox" data-pick="${esc(id)}" aria-label="Import ${esc(r.title)}" ${(state.picked[id] ?? !dup) ? 'checked' : ''}></td>
+                <td class="nowrap">${r.date ? fmtDate(r.date) : `Today<div class="muted small">No date, row ${listed(r.undated)}</div>`}${dup ? ` ${maybe ? '<div class="muted small">Maybe the same as</div>' : ''}<a class="field-tag" href="#/requests/${esc(dup.request_number)}" target="_blank" title="${maybe ? 'Probably already on the site, under another day' : 'Already on the site'}">${esc(dup.request_number)}</a>` : ''}</td><td>${esc(r.requester)}</td><td>${esc(valueOf(r))}</td>
+                <td>${esc(r.title)}</td><td class="num">${r.items.length}</td><td class="num">${r.unsure ? '<span class="muted">Not known yet</span>' : fmtMoney(r.total)}</td>
+                <td>${r.unknownStatus ? `${UNKNOWN}<div class="muted small">Sheet: ${esc(r.unknownStatus)}</div>` : waits(r) ? `${statusBadge('Submitted')}<div class="muted small">Sheet: ${esc(r.status)}</div>` : statusBadge(r.status)}</td><td>${esc(r.approver || '—')}</td><td>${esc(r.ticket || '—')}</td></tr>`
             )
             .join('')}</tbody></table></div>
         <div class="form-actions">
-          <button type="button" class="btn btn-primary" id="do-import" ${chosen().length ? '' : 'disabled'}>${esc(buttonText())}</button>
+          <button type="button" class="btn btn-primary" id="do-import" ${chosen().length && !open ? '' : 'disabled'}>${esc(buttonText())}</button>${open}
         </div>
       </section>`;
 
+    onAnswers(box);
     box.querySelector('#import-target').addEventListener('change', (e) => {
       state.target = e.target.value;
       state.subsystemMap = {}; // different list: guess the matches again
@@ -386,15 +467,15 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         c.closest('tr').classList.toggle('is-off', !c.checked);
       });
       button.textContent = buttonText();
-      button.disabled = !chosen().length;
+      button.disabled = !chosen().length || !!open;
     });
     box.querySelectorAll('[data-pick]').forEach((c) =>
       c.addEventListener('change', () => {
         state.picked[c.dataset.pick] = c.checked;
         c.closest('tr').classList.toggle('is-off', !c.checked);
-        box.querySelector('#pick-all').checked = rows.every((row) => state.picked[row.id]);
+        box.querySelector('#pick-all').checked = rows.every(isPicked);
         button.textContent = buttonText();
-        button.disabled = !chosen().length;
+        button.disabled = !chosen().length || !!open;
       })
     );
 
@@ -419,13 +500,13 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
           });
         };
         // One call, so the database imports all of them or none (no half-imported sheets).
-        const sheetRows = picked.map(({ total, subteam, mapped, undated, ...r }) => ({ ...r, date: r.date || todayISO() }));
+        const sheetRows = picked.map(({ total, subteam, mapped, undated, row, unsure, unknownStatus, ...r }) => ({ ...r, date: r.date || todayISO() }));
         const created = await api.importRequests(sheetRows, { sourceFile: state.file.name }).catch(async (err) => {
           if (err.repeat && (await ask({ title: 'Import again anyway?', text: err.message.replace(/\s*Import (it )?again( anyway)?\?$/i, ''), ok: 'Import again' }))) return api.importRequests(sheetRows, { sourceFile: state.file.name, allowRepeat: true });
           throw err;
         });
         const fileName = state.file.name;
-        Object.assign(state, { file: null, sheets: null, subsystemMap: {}, target: '', picked: {}, existing: null });
+        Object.assign(state, { file: null, sheets: null, subsystemMap: {}, target: '', picked: {}, answers: {}, existing: null });
         const adding = [...newItemFields.map((f) => f.label), ...added];
         if (adding.length) {
           try {

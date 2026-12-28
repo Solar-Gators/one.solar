@@ -71,3 +71,63 @@ test('what is missing is said before importing: columns, and rows with no date, 
   expect(await labels(page)).not.toContain('Qty');
   expect(problems).toEqual([]);
 });
+
+test('a price, a total or a status that can\'t be told is asked about or said; totals rows are left out', async ({ page }) => {
+  test.setTimeout(240000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia@ufl.edu', password: 'correct horse battery' }, ['member', 'treasurer']);
+  await open(page, '/orders/#/settings/import', '#file');
+  const row = (name) => page.locator('.preview-table tr', { hasText: name });
+  const HEADS = ['Requested by', 'Date', 'Subteam', 'Item', 'Qty', 'Price', 'Shipping', 'Order total', 'Status'];
+  await choose(page, HEADS, [
+    ['Sam', '2026-09-08', 'Battery', 'Cells', 10, 100, '', 100, 'To order'],
+    ['Dana', '2026-09-09', 'Battery', 'Tube', 2, '', 8, 108, 'Ask Lee'],
+    ['Lee', '2026-09-10', 'Battery', 'Wire', 10, 10, '', 107, 'Haven\'t ordered'],
+    ['', '', '', 'Subtotal', '', '', '', 315, ''], ['Grand Total:', '', '', '', '', '', '', 315, '']], 3);
+  await expect(row('Cells')).toContainText('$100.00');
+  await expect(row('Subtotal')).toHaveCount(0);
+  await expect(row('Tube')).toContainText('Unknown');
+  await expect(row('Tube')).toContainText('Sheet: Ask Lee');
+  await expect(page.locator('[data-import-unknown]')).toContainText('“Ask Lee”');
+  await expect(page.locator('#do-import')).toBeDisabled();
+  await expect(row('Tube')).toContainText('Not known yet');
+  await expect(page.locator('[data-import-ask=differs]')).toContainText('row 4');
+  await page.locator('[data-import-ask=differs] input[value=total]').check();
+  await expect(row('Wire')).toContainText('$107.00');
+  await expect(page.locator('#do-import')).toBeDisabled();
+  await page.locator('[data-import-ask=shipping] input[value=in]').check();
+  await expect(page.locator('[data-import-ask=shipping] input[value=in]')).toBeFocused();
+  await expect(row('Tube')).toContainText('$108.00');
+  // another file asks again; a plain price has to be chosen, in the Archive too
+  await choose(page, ['Requested by', 'Date', 'Subteam', 'Item', 'Qty', 'Price'], [['Sam', '2026-09-08', 'Battery', 'Cells', 10, 100]], 1, 'Prices.xlsx');
+  await page.check('[name=mode][value=archive]');
+  await page.fill('#season', '2024-2025');
+  await expect(page.locator('#do-import')).toBeDisabled();
+  await page.locator('[data-import-ask=price] input[value=all]').check();
+  await expect(page.locator('#do-import')).toBeEnabled();
+  await page.check('[name=mode][value=requests]');
+  await expect(row('Cells')).toContainText('$100.00');
+  await press(page);
+  await expect.poll(() => sql(page, `select i.quantity::int q, i.unit_price::float p, r.status from requests r join request_items i on i.request_id = r.id`)).toEqual([{ q: 10, p: 10, status: 'Submitted' }]);
+  expect(problems).toEqual([]);
+});
+
+test('an undated order chosen again with its date is probably the same: unticked', async ({ page }) => {
+  test.setTimeout(240000);
+  await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia@ufl.edu', password: 'correct horse battery' }, ['member', 'treasurer']);
+  await open(page, '/orders/#/settings/import', '#file');
+  const head = ['Requested by', 'Date', 'Subteam', 'Item', 'Qty', 'Unit price'];
+  await choose(page, head, [['Sam', '', 'Battery', 'Fuse', 4, 2.5], ['Sam', '', 'Battery', 'Tube', 1, 9]], 1);
+  await press(page);
+  await expect.poll(async () => (await orders(page)).length).toBe(1);
+  await page.waitForURL(/#\/requests/);
+  await open(page, '/orders/#/settings/import', '#file');
+  await choose(page, head, [['Sam', '2026-09-08', 'Battery', 'Fuse', 4, 2.5], ['Sam', '2026-09-09', 'Battery', 'Tube', 1, 9], ['Sam', '2026-09-10', 'Battery', 'Fuse', 4, 2.5]], 1, 'Orders with dates.xlsx');
+  const row = (day) => page.locator('.preview-table tr', { hasText: day });
+  for (const day of ['Sep 8', 'Sep 9']) {
+    await expect(row(day)).toContainText('Maybe the same as');
+    await expect(row(day).locator('[data-pick]')).not.toBeChecked();
+  }
+  await expect(row('Sep 10').locator('[data-pick]')).toBeChecked();   // one more like it is a new order
+});
