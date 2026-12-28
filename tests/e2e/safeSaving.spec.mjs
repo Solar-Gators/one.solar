@@ -184,3 +184,55 @@ test('a purchase, a comment and a sponsor note tried again are saved once', asyn
   await expect(page.locator('#comment-form .rt-area')).toHaveText('');
   expect(await bodies('sponsor_activity', `kind = 'comment'`)).toEqual(['Called Jane']);
 });
+
+test('an evaluation: words that were not saved come back after a reload or an ended sign-in, only for whoever typed them', async ({ page }) => {
+  test.setTimeout(120000);
+  const id = '00000000-0000-4000-8000-00000000c005';
+  const other = { name: 'Ola Other', email: 'ola@ufl.edu', password };
+  const mo = { name: 'Mo Member', email: 'mo@ufl.edu', password };
+  await signUp(page, other, ['member', 'admin']);
+  await page.evaluate(async () => (await import('/orders/js/supabase.js')).supabase.auth.signOut());
+  await signUp(page, mo, ['member', 'ce']);
+  await sql(page, `with t as (select id, label, rubric from eval_templates where track_id = 'master' order by created_at desc limit 1), s as (select settings s from eval_types where id = 'member')
+    insert into evals (id, template_id, template_label, rubric, member_name, semester, evaluator_id, input_ids, status, kind, type_id, type_settings)
+    select $1::uuid, t.id, t.label, t.rubric, 'Eve Three', 'Fall 2026', (select id from profiles where email = 'mo@ufl.edu'), '{}', 'draft', 'ce', 'member', s.s from t, s`, [id]);
+  const area = page.locator('.sheets textarea[data-box]').first();
+  const kept = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('onesolar:draft:') && k.includes(':eval:')).length);
+  const inDatabase = async (word) => JSON.stringify(await sql(page, `select answers from evals where id = $1`, [id])).includes(word);
+  const signIn = async (who) => { await page.fill('#siEmail', who.email); await page.fill('#siPass', password); await page.click('#siGo'); };
+  await page.goto('about:blank');
+  await open(page, `/evals/?fake#/evals/${id}`, '.sheets textarea[data-box]');
+
+  await net(page, { eval_save: 'drop' });
+  await area.click();
+  await page.keyboard.type('Alpha');
+  await expect(page.locator('#saveState')).toContainText('No answer from one.solar. Trying again');
+  await page.reload();
+  await expect(area).toHaveValue('Alpha');
+  await expect(page.locator('#saveState')).toHaveText('· All changes saved');
+  expect(await inDatabase('Alpha')).toBe(true);
+  expect(await kept()).toBe(0);   // gone once it's saved
+
+  const expire = () => page.evaluate(async () => (await import('/orders/js/supabase.js')).supabase.auth.signOut());
+  await net(page, { eval_save: 'drop' });
+  await area.press('End');
+  await page.keyboard.type(' Bravo');
+  await expect(page.locator('#saveState')).toContainText('No answer');
+  await expire();
+  await signIn(mo);
+  await expect(area).toHaveValue('Alpha Bravo');
+  await net(page, {});
+  await expect.poll(() => inDatabase('Bravo'), { timeout: 15000 }).toBe(true);
+  await expect.poll(kept).toBe(0);
+
+  // someone else signs in here: they never see it, and it's gone
+  await net(page, { eval_save: 'drop' });
+  await area.press('End');
+  await page.keyboard.type(' Charlie');
+  await expect.poll(kept).toBe(1);
+  await expire();
+  await signIn(other);
+  await expect(page.locator('#tabs')).toBeVisible();
+  expect(await kept()).toBe(0);
+  await expect(page.locator('body')).not.toContainText('Charlie');
+});

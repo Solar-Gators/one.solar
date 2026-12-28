@@ -762,6 +762,7 @@ import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { toast as sharedToast } from "../shared/toast.js";
 import { ask } from "../shared/ask.js";
+import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js";
 
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
@@ -1137,6 +1138,7 @@ async function boot(session){
   booting = (async () => {
     try {
       dropUnsaved(evalState); evalState = null;
+      draftsFor(session.user.id);   // what they typed before the sign-in ended; anyone else's goes
       await loadMe(session);
       if (me.guest) { showGuest(); return; }
       await Promise.all([loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
@@ -1191,7 +1193,7 @@ async function showGuest(){
 function drawAccount(who = me){
   renderAccount($("#acct"), { user: who && { email: who.email }, name: who?.name, role: who?.roleLabel, signIn: false,
     onSignOut: async () => {
-      if (!(await saveAll()) && !leaveUnsaved("Sign out")) return;
+      if (!(await saveAll()) && !leaveUnsaved("Sign out")) { draftsFor(me.id); keepTyped(evalState); return; }   // staying: the menu had already let go of what was kept
       dropUnsaved(evalState);
       await sb.auth.signOut();
     } });
@@ -1325,7 +1327,7 @@ async function route(){
     const st = evalState, saved = await saveAll();
     if (seq !== routeSeq) return;
     if (!saved && !leaveUnsaved("Leave")) { history.replaceState(null, "", "#/evals/" + st.row.id); return; }   // still on it, with the text
-    dropUnsaved(st); evalState = null;
+    dropUnsaved(st); dropDraft(typedKey(st)); evalState = null;
   }
   if (a === "rubrics") {
     section = "rubrics";
@@ -2828,6 +2830,7 @@ async function openEval(id){
   else if (row?.self_eval_id) other = (await rows(sb.from("evals").select("*").eq("id", row.self_eval_id)))[0] || null;
   if (row && row.kind !== "self" && S(row).input?.notes) notes = await rows(sb.from("eval_input_notes").select("*").eq("eval_id", id).order("updated_at")).catch(e => (fail("Couldn't load the notes on this eval", e), []));
   evalState = row ? {row, other, notes, dirty:false, saving:false, err:"", timer:null} : {row:{id, missing:true}};
+  if (row) { evalState.was = [typedOn(evalState)]; restoreTyped(); }
 }
 const evalLive = () => {
   const r = evalState?.row;
@@ -3628,20 +3631,22 @@ function setRating(critId, v){
   const no = $(".nob", tr); if (no) { no.classList.toggle("on", next === "NO"); no.setAttribute("aria-pressed", next === "NO"); }
   markDirty();
 }
-function markDirty(){ const st = evalState; if (st.row.preview) { showSaveState(); return; } st.dirty = true; st.told = false; showSaveState(); clearTimeout(st.timer); st.timer = setTimeout(flushEval, 900); }
+function markDirty(){ const st = evalState; if (st.row.preview) { showSaveState(); return; } st.dirty = true; st.told = false; keepTyped(st); showSaveState(); clearTimeout(st.timer); st.timer = setTimeout(flushEval, 900); }
 async function flushEval(){
   const st = evalState; if (!st || st.row.missing || st.row.preview) return;
   if (st.saving) { await st.saving; return flushEval(); }   // also when nothing new was typed: it may still fail
   if (!st.dirty) return;
   clearTimeout(st.timer); st.dirty = false;
+  const sent = typedOn(st);
+  st.was.push(sent);   // it may arrive though the answer doesn't
   const r = st.row, ins = setupReady ? {input_ids:r.input_ids || []} : {lead_id:(r.input_ids || [])[0] || ""};
   st.saving = (r.kind === "self"
     ? call("eval_self_save", {p_id:r.id, p:{semester:r.semester, division:r.division || "", subsystem:r.subsystem, ce_id:r.ce_id || "", ...ins, answers:r.answers}})
     : call("eval_save", {p_id:r.id, p:{member_name:r.member_name, member_email:r.member_email, semester:r.semester, division:r.division,
         subsystem:r.subsystem, ...ins, review_date:r.review_date || "", fields:r.fields, ratings:r.ratings, answers:r.answers}}))
-    .then(() => { st.err = ""; r.updated_at = new Date().toISOString(); r.lead_id = (r.input_ids || [])[0] || null; })
+    .then(() => { savedTyped(st, sent, EVAL_PARTS); st.err = ""; r.updated_at = new Date().toISOString(); r.lead_id = (r.input_ids || [])[0] || null; })
     .catch(e => {
-      st.err = e.message;
+      st.err = noAnswer(e);
       // A refused list of input-givers would block every later save: put it back as it was.
       if (/input|pick up to|can't be picked|picks the/i.test(e.message)) { r.input_ids = st.savedInputs || []; st.err = ""; toast(e.message, 0, "bad"); st.dirty = true; st.timer = setTimeout(flushEval, 300); rerenderEval(); return; }
       st.dirty = true; st.timer = setTimeout(flushEval, 8000);
@@ -3655,7 +3660,7 @@ function showSaveState(){
   if (!st.savedInputs && st.row && !st.dirty) st.savedInputs = [...(st.row.input_ids || [])];
   el.className = "savest" + (st.err ? " bad" : "");
   if (st.row?.preview) { el.textContent = "· Preview: nothing is saved"; return; }
-  el.textContent = !evalLive() ? "" : st.err ? `· Not saved: ${st.err} (retrying)` : st.saving || st.dirty ? "· Saving…" : "· All changes saved";
+  el.textContent = !evalLive() ? "" : st.err ? `· ${errText(st.err)}` : st.saving || st.dirty ? "· Saving…" : "· All changes saved";
 }
 window.addEventListener("beforeunload", e => {
   if (qDirty || setupView.dirty) { e.preventDefault(); e.returnValue = ""; return; }
@@ -3673,6 +3678,7 @@ function asideTyped(kind, text){
   a.text = text; a.dirty = true; st.told = false;
   if (kind === "comment") st.row.member_comments = text;   // so drawing the page again keeps it
   else { const n = st.notes.find(x => x.author_id === me.id); if (n) n.body = text; else st.notes.push({author_id:me.id, body:text}); }
+  keepTyped(st);
   showAsides();
   clearTimeout(a.timer); a.timer = setTimeout(() => flushAside(st, kind), 900);
 }
@@ -3682,11 +3688,13 @@ async function flushAside(st, kind){
   if (a.saving) { await a.saving; return a.err ? undefined : flushAside(st, kind); }
   if (!a.dirty) return;
   clearTimeout(a.timer); a.dirty = false;
+  const sent = typedOn(st);
+  st.was.push(sent);
   a.saving = ASIDES[kind].save(st.row.id, a.text)
-    .then(() => { a.err = ""; })
+    .then(() => { savedTyped(st, sent, [kind]); a.err = ""; })
     .catch(e => {
       if (evalState !== st) return;   // signed out meanwhile: nothing left to try again
-      a.err = e.message || String(e); a.dirty = true; clearTimeout(a.timer); a.timer = setTimeout(() => flushAside(st, kind), 8000);
+      a.err = noAnswer(e); a.dirty = true; clearTimeout(a.timer); a.timer = setTimeout(() => flushAside(st, kind), 8000);
     })
     .finally(() => { a.saving = null; showAsides(); });
   showAsides();
@@ -3695,8 +3703,67 @@ async function flushAside(st, kind){
 function showAsides(){
   for (const [kind, a] of Object.entries(evalState?.asides || {})) {
     const el = $(ASIDES[kind].el); if (!el) continue;
-    el.textContent = a.err ? `Not saved: ${a.err} (retrying)` : a.dirty || a.saving ? "Saving…" : "Saved";
+    el.textContent = a.err ? errText(a.err) : a.dirty || a.saving ? "Saving…" : "Saved";
   }
+}
+
+/* What isn't saved yet is also kept in this browser tab (shared/drafts.js: only for the person who typed it, gone once it's
+   saved, when they sign out or someone else signs in), so a sign-in that ends or a reload doesn't lose it. Kept part by
+   part: { "answers.<id>": {now, was:[what may be saved there]} }, so only what was typed comes back. */
+const EVAL_PARTS = ["member_name", "member_email", "semester", "division", "subsystem", "review_date", "ce_id", "fields", "ratings", "answers"];
+const typedKey = st => "eval:" + st.row.id;
+const noAnswer = e => { const m = String(e?.message || e); return /failed to fetch|networkerror|load failed|network request failed/i.test(m) ? NO_ANSWER : m; };
+const NO_ANSWER = "one.solar didn't answer";
+/** How a save that failed reads next to the words: without an answer nobody knows if it arrived. */
+const errText = err => err === NO_ANSWER ? "No answer from one.solar. Trying again; your words are kept here." : `Not saved: ${err} (retrying)`;
+/** Everything on this eval that can be typed or picked, flat. */
+function typedOn(st){
+  const out = {comment:st.row.member_comments || "", note:(st.notes || []).find(n => n.author_id === me?.id)?.body || ""};
+  for (const k of EVAL_PARTS) {
+    if (["fields", "ratings", "answers"].includes(k)) for (const [id, v] of Object.entries(st.row[k] || {})) out[k + "." + id] = v;
+    else out[k] = st.row[k] ?? "";
+  }
+  return out;
+}
+function keepTyped(st){
+  if (!st?.was || !me) return;
+  const now = typedOn(st), kept = {};
+  for (const k of new Set([...Object.keys(now), ...st.was.flatMap(Object.keys)])) {
+    const was = [...new Set(st.was.map(w => w[k] ?? null))];
+    if (was.some(w => (w ?? "") !== (now[k] ?? ""))) kept[k] = {now:now[k] ?? null, was};
+  }
+  if (Object.keys(kept).length) keepDraft(typedKey(st), kept); else dropDraft(typedKey(st));
+}
+/** `sent` arrived: for those parts it's what's saved now. */
+function savedTyped(st, sent, parts){
+  const of = k => parts.includes(k.split(".")[0]);
+  const rest = w => Object.fromEntries(Object.entries(w).filter(([k]) => !of(k)));
+  const saved = Object.fromEntries(Object.entries(sent).filter(([k]) => of(k)));
+  const seen = new Set();
+  st.was = st.was.map(w => ({...rest(w), ...saved})).filter(w => { const s = JSON.stringify(w); return !seen.has(s) && seen.add(s); });
+  if (evalState === st) keepTyped(st);
+}
+/** Put back what was typed on this eval before the sign-in ended or the page was reloaded, and save it. */
+function restoreTyped(){
+  const st = evalState, kept = st?.was && readDraft(typedKey(st))?.value;
+  if (!kept) return;
+  const saved = typedOn(st), r = st.row, live = evalLive(), back = new Set();
+  const mayNote = r.status === "draft" && (r.input_ids || []).includes(me.id) && S(r).input?.notes;
+  for (const [k, {now, was}] of Object.entries(kept)) {
+    const [part, ...rest] = k.split("."), id = rest.join("."), there = saved[k] ?? null;
+    if ((there ?? "") === (now ?? "")) continue;
+    if (part === "comment" ? !iCanComment(r) : part === "note" ? !mayNote : !live) continue;
+    let v = now;
+    if (!was.some(w => (w ?? "") === (there ?? ""))) {   // changed since, in another tab: that stays, with these words under it
+      if (typeof now !== "string" || typeof there !== "string" || !now.trim() || part !== "answers" && part !== "comment" && part !== "note") continue;
+      v = there + "\n\n" + now;
+    }
+    if (part === "comment" || part === "note") { asideTyped(part, v ?? ""); back.add(part); continue; }
+    if (id) { r[part] = {...r[part], [id]:v}; if (v === null) delete r[part][id]; } else r[part] = v;
+    back.add("eval");
+  }
+  if (back.has("eval")) markDirty();
+  if (back.size) toast("What you typed here before is back, and is being saved now."); else dropDraft(typedKey(st));
 }
 
 const asidesOf = st => Object.values(st?.asides || {});
@@ -3710,6 +3777,7 @@ async function saveAll(){
   }
   return !isUnsaved(st);
 }
+const notSaved = st => unsavedWhy(st) === NO_ANSWER ? "may not be saved yet" : "isn't saved";
 /** Why something on this eval isn't saved. */
 const unsavedWhy = st => (st.err || asidesOf(st).find(a => a.err)?.err || "it's still saving").replace(/\.$/, "");
 /** Leaving the open eval though something couldn't be saved: the first time it says so and stays (false), the second time it goes. */
@@ -3717,7 +3785,7 @@ function leaveUnsaved(what){
   const st = evalState;
   if (!st || st.told) return true;
   st.told = true;
-  toast(`What you typed isn't saved: ${unsavedWhy(st)}. It's still here. ${what} again to go without saving it.`, 0, "bad");
+  toast(`What you typed ${notSaved(st)}: ${unsavedWhy(st)}. It's still here. ${what} again to go without saving it.`, 0, "bad");
   return false;
 }
 /** Before changing the open eval's stage or meeting, which loads it again: only with everything saved. */
@@ -3725,7 +3793,7 @@ async function savedFirst(){
   const st = evalState, saved = await saveAll();
   if (!st || evalState !== st) return false;   // they went to another page while it saved
   if (saved) return true;
-  toast(`What you typed isn't saved: ${unsavedWhy(st)}. Nothing else was changed. Try again in a moment.`, 0, "bad");
+  toast(`What you typed ${notSaved(st)}: ${unsavedWhy(st)}. Nothing else was changed. Try again in a moment.`, 0, "bad");
   return false;
 }
 /** Forget what couldn't be saved: nothing tries again after the eval is closed. */
@@ -3782,7 +3850,7 @@ async function shareEval(){
 }
 async function reloadEval(){
   const id = evalState.row.id;
-  if (!(await saveAll())) toast(`What you typed last wasn't saved: ${unsavedWhy(evalState)}.`, 0, "bad");
+  if (!(await saveAll())) toast(`What you typed last ${notSaved(evalState)}: ${unsavedWhy(evalState)}.`, 0, "bad");
   const st = evalState; dropUnsaved(st); evalState = null;
   $("#main").inert = true;   // until the new page is drawn, nothing typed on the old one could be saved
   try { await Promise.all([openEval(id), loadEvals()]); }
@@ -3794,7 +3862,7 @@ async function deleteEval(){
   const r = evalState.row;
   if (!(await ask({title:r.kind === "self" ? "Delete your self-eval draft?" : `Delete the draft for ${r.member_name || "them"}?`, text:"This can't be undone.", ok:"Delete draft", danger:true}))) return;
   const st = evalState, had = st.dirty;
-  try { dropUnsaved(st); await call("eval_delete", {p_id:r.id}); evalState = null; await loadEvals(); location.hash = "#/evals"; toast("Draft deleted."); }
+  try { dropUnsaved(st); await call("eval_delete", {p_id:r.id}); dropDraft(typedKey(st)); evalState = null; await loadEvals(); location.hash = "#/evals"; toast("Draft deleted."); }
   catch (e) { fail("Couldn't delete it", e); if (had && evalState === st) markDirty(); }
 }
 function printEval(){
