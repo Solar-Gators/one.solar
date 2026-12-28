@@ -5,7 +5,7 @@
  * their lamps reach, pit-look.js what it's all made of, pit-signs.js the names painted on the boards. The track, sky and weather are world.js; light() takes the
  * same look from sky.js.
  */
-import { REACH } from './pit-make.js';
+import { PAVE, REACH } from './pit-make.js';
 import { boardOf, fitName, paintSign } from './pit-signs.js';
 import { PRINTS, pictures, spots, material, ROOMS } from './pit-look.js';
 
@@ -13,7 +13,7 @@ import { PRINTS, pictures, spots, material, ROOMS } from './pit-look.js';
 const HINTS = [['inspection', /vdr|scrut|inspect|regulation|safety/i], ['printing', /print|build/i], ['bodywork', /aero|body|composite|structure|chassis/i], ['battery', /power|batter|motor|solar/i], ['screens', /electr|telemetry|firmware|software|strategy|data/i], ['workshop', /tool|dynamic|suspension|brake|steer|mechanic/i]];
 export const kindOf = (name, inside = []) => HINTS.map(([kind, re]) => [kind, (re.test(name) ? 2.5 : 0) + inside.filter((n) => re.test(n)).length]).reduce((a, b) => (b[1] > a[1] ? b : a), ['workshop', 0])[0];
 
-const BIG = { w: 6.2, h: 2.7, d: 5 }, SMALL = { w: 3.3, h: 2.4, d: 3.4 }, GAP = 1.3, FRONT = -7.4, SIGN = 0.1;
+const BIG = { w: 6.2, h: 2.7, d: 5 }, SMALL = { w: 3.3, h: 2.4, d: 3.4 }, GAP = 1.3, FRONT = -4.4 - PAVE, SIGN = 0.1;
 
 /** Work the buildings out in a worker; where there can't be one, here. */
 const work = (asked) => new Promise((ok, no) => {
@@ -106,9 +106,9 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     if (mine.under) mine.under.scale.y = -1;
     mine.over = piece(d.floors, all, 4);
     piece(d.rest, all, 5);
-    const past = new T.Mesh(new T.PlaneGeometry(d.to - d.from, REACH - 3), spill), uv = past.geometry.attributes.uv;
+    const past = new T.Mesh(new T.PlaneGeometry(d.to - d.from, REACH - PAVE), spill), uv = past.geometry.attributes.uv;
     for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) ? d.past[2] : d.past[0], uv.getY(i) ? d.past[3] : d.past[1]);
-    past.rotation.x = -Math.PI / 2; past.position.set((d.from + d.to) / 2, 0.02, FRONT + (3 + REACH) / 2); past.renderOrder = 61;
+    past.rotation.x = -Math.PI / 2; past.position.set((d.from + d.to) / 2, 0.02, FRONT + (PAVE + REACH) / 2); past.renderOrder = 61;
     mine.new.push(past.geometry); all2.add(past);
     const stand = () => { if (gone || made !== mine.now) return mine.new.forEach((x) => x.dispose()); swap(mine); };
     renderer.compileAsync(all2, camera, root.parent).then(stand, stand);
@@ -141,36 +141,27 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     shine();
   }
 
-  /** Where the camera stands and what it looks at: the car with every garage behind it. */
+  /**
+   * Where the camera stands and what it looks at; it sets how wide the camera sees too. The car is the main thing: a set part of the
+   * picture's width, low in it, with the garages standing back behind it, all of them in the picture and none of their signs covered.
+   */
   function placed() {
-    const pts = [], add = (xs, ys, z) => { for (const x of xs) for (const y of ys) pts.push(new T.Vector3(x, floor + y, z)); };
-    const look = new T.Vector3(...(shape === 'row' ? [0.13, 0.12, 1] : [0.12, 0.2, 1])).normalize(), to = new T.Vector3(0, floor + 2, bays.length ? FRONT * 0.6 : 0);
-    add([-reach.x / 2, reach.x / 2], [0, reach.y], reach.z / 2);
-    if (bays.length) add(spread(), [0, Math.max(...bays.map((b) => b.y + b.s.h + b.s.top + 0.3))], FRONT);
-    const eye = camera.clone(), v = new T.Vector3();
-    Object.assign(eye, { near: 0.1, far: 1000 });
-    eye.updateProjectionMatrix();
-    const ends = (far) => {
-      eye.position.copy(to).addScaledVector(look, far);
-      eye.lookAt(to);
-      eye.updateMatrixWorld();
-      const p = pts.map((q) => v.copy(q).project(eye).clone());
-      if (p.some((q) => q.z > 1)) return null;
-      return [Math.min(...p.map((q) => q.x)), Math.max(...p.map((q) => q.x)), Math.min(...p.map((q) => q.y)), Math.max(...p.map((q) => q.y))];
-    };
-    let far = 10;
-    for (let round = 0; round < 5; round++) {
-      let a = 1, b = 120;
-      for (let i = 0; i < 18; i++) { far = (a + b) / 2; const e = ends(far); if (e && e[1] - e[0] < 1.96 && e[3] - e[2] < 1.86) b = far; else a = far; }
-      far = b;
-      const e = ends(far), k = far * Math.tan((camera.fov * Math.PI) / 360);
-      to.x += ((e[0] + e[1]) / 2) * k * camera.aspect;
-      to.y += ((e[2] + e[3]) / 2) * k;
+    const [a, b] = bays.length ? spread() : [-6, 6], aspect = camera.aspect, tower = shape === 'slim' || shape === 'tower';
+    const [car, all] = { slim: [0.72, 0.9], tower: [0.6, 0.66], roof: [0.52, 0.68], row: [0.42, 0.8] }[shape];
+    const near = reach.x / car, wide = Math.max((b - a) / all, near * 1.2), front = reach.z / 2;   // metres across the picture, at the car's side and at the doors
+    const d = front + (front - FRONT) / (wide / near - 1), high = (tower ? 1.2 : 1) + 0.2 * d, top = bays.length ? Math.max(...bays.map((q) => q.y + q.s.h + q.s.top)) + 0.3 : 5;
+    const up = Math.atan((top - high) / (d - FRONT)), down = Math.atan(-high / (d - front)), LOW = 0.78, HIGH = 0.93;
+    let half = near / 2 / (d - front) / aspect, tilt = 0;
+    for (let i = 0; i < 60; i++, half *= 1.02) {   // half: how far up and down it sees, as a tangent; more, if the building doesn't fit
+      let lo = -0.7, hi = 0.7;
+      const spare = () => HIGH - Math.tan(up - tilt) / half;
+      for (let k = 0; k < 20; k++) { tilt = (lo + hi) / 2; if (Math.tan(down - tilt) / half < -LOW + 0.12 * Math.max(0, spare())) hi = tilt; else lo = tilt; }
+      if (spare() >= 0) break;
     }
-    // never under the road
-    const from = to.clone().addScaledVector(look, far);
-    from.y = Math.max(from.y, floor + 0.5);
-    return [from, to];
+    camera.fov = (360 / Math.PI) * Math.atan(half);
+    camera.updateProjectionMatrix();
+    const side = tower ? 0.04 : 0.08, x = (-FRONT / 2) * side;   // a little from the right, with the car and the garages either side of the middle
+    return [new T.Vector3(x + side * d, floor + high, d), new T.Vector3(x, floor + high + d * Math.tan(tilt), 0)];
   }
 
   const v = new T.Vector3();

@@ -61,7 +61,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   controls.maxDistance = size * 4;
   controls.minDistance = size / 20;
   if (page) {
-    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !matchMedia('(prefers-reduced-motion: reduce)').matches, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1, minPolarAngle: 0.95, maxPolarAngle: 1.52, minDistance: 0.2 });
+    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !matchMedia('(prefers-reduced-motion: reduce)').matches, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1, minPolarAngle: 0.95, maxPolarAngle: 1.66, minDistance: 0.2 });
     controls.maxDistance = size * 12;   // back to where every garage is in the picture
     el.style.touchAction = 'pan-y';   // a swipe up or down is the page's; sideways turns the car, two fingers zoom
   }
@@ -362,7 +362,6 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     renderer.setSize(w, h, false);
     const all = whole();
     camera.aspect = w / h;
-    if (page) camera.fov = Math.min(56, Math.max(28, (360 / Math.PI) * Math.atan(1.3 / camera.aspect)));   // about as wide on any shape of page, so the car stays large
     camera.updateProjectionMatrix();
     if (pit) pit.layout(w, h);
     if (!touched || all) home(!!glide); else if (page) homeAt = placed();

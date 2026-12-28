@@ -3,7 +3,7 @@
  * Tested by tests/carOnWorkbench.test.mjs.
  */
 /** How high the wall over the doors is, the board on it (wide, high) and the letters: on a phone larger, to read and to tap. */
-export const boardOf = (small, phone) => (small ? { top: phone ? 1.6 : 1.25, w: 3.1, h: phone ? 1.1 : 0.76, letters: phone ? 0.6 : 0.46 }
+export const boardOf = (small, phone) => (small ? { top: phone ? 1.8 : 1.25, w: 3.1, h: phone ? 1.3 : 0.76, letters: phone ? 0.6 : 0.46 }
   : phone ? { top: 1.85, w: 6, h: 1.35, letters: 0.72 } : { top: 1.35, w: 5.5, h: 0.86, letters: 0.56 });
 
 let pen = null;

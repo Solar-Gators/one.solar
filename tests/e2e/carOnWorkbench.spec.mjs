@@ -294,7 +294,7 @@ test('the picture fills the window down to a strip of My work, and zooms within 
   for (let i = 0; i < 25; i++) await page.mouse.wheel(0, -300);
   await page.keyboard.up('Control');
   await page.waitForTimeout(400);
-  expect((await page.evaluate(() => document.querySelector('[data-car]').car.eye))[0][2]).toBeGreaterThan(-6);
+  expect((await page.evaluate(() => document.querySelector('[data-car]').car.eye))[0][2], 'in front of the doors').toBeGreaterThan(-12.6);
   await whole.focus();
   await page.keyboard.press('Enter');
   await expect(whole).toBeHidden();

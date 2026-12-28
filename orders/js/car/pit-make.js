@@ -6,7 +6,9 @@ import { builder, M } from './pit-build.js';
 import { fill, cone } from './pit-things.js';
 import { lampsOf, lightAt, spillAt } from './pit-light.js';
 
-export const REACH = 7;   // how far out of the doors their light is worked out
+/** How deep the paving in front of the doors is. */
+export const PAVE = 9.6;
+export const REACH = PAVE + 2;   // how far out of the doors their light is worked out
 
 /** The building of one garage, x and y from its middle and foot. */
 function shell(k, s, n, first, last) {
@@ -96,7 +98,7 @@ export function make({ stand, a, b, coarse, prints }) {
   const { lit, out, road } = bake(k, rooms, from, to, coarse), first = k.count();
   // the concrete in front of the doors and between the buildings, a piece to each garage
   const cut = [from, ...low.slice(1).map((q, i) => (q.x - q.s.w / 2 + low[i].x + low[i].s.w / 2) / 2), to], mapX = (x) => road[0] + (road[2] - road[0]) * (x - from) / (to - from), mapZ = (z) => road[1] + (road[3] - road[1]) * (z - 0.03) / REACH;
-  low.forEach((q, i) => { k.zone(q.n, false); k.flat([cut[i], 0.014, 3], [cut[i + 1] - cut[i], 0, 0], [0, 0, -3], M.apron, [mapX(cut[i]), mapZ(3), mapX(cut[i + 1]), mapZ(0)]); });
+  low.forEach((q, i) => { k.zone(q.n, false); k.flat([cut[i], 0.014, PAVE], [cut[i + 1] - cut[i], 0, 0], [0, 0, -PAVE], M.apron, [mapX(cut[i]), mapZ(PAVE), mapX(cut[i + 1]), mapZ(0)]); });
   k.zone(0, false); k.flat([from, 0.01, 0], [to - from, 0, 0], [0, 0, -6.5], M.apron, [mapX(from), mapZ(0.2), mapX(to), mapZ(0.1)]);
   const n = k.count(), light = new Uint8Array(n * 4).fill(255);
   light.set(out);
@@ -109,5 +111,5 @@ export function make({ stand, a, b, coarse, prints }) {
     if (z >= 32 && pos[v * 3 + 1] - stand[z - 32].y < 1.5) put(1, i);
   }
   const [floors, mirrored, rest] = lists.map((a, l) => a.slice(0, size[l]));
-  return { ...k.arrays(), light, lit, floors, mirrored, rest, from, to, past: [road[0], mapZ(REACH), road[2], mapZ(3)] };
+  return { ...k.arrays(), light, lit, floors, mirrored, rest, from, to, past: [road[0], mapZ(REACH), road[2], mapZ(PAVE)] };
 }
