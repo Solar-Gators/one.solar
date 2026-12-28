@@ -118,7 +118,7 @@ function Find({ store, loaded }) {
   };
   const key = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((n) => (found.length ? (n + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length : 0)); }
-    if (e.key === 'Enter' && found[at]) go(found[at]);
+    if (e.key === 'Enter' && found[at]) { e.preventDefault(); go(found[at]); }   // the panel it opens doesn't get this Enter too
   };
   const shown = open && typed.trim();
   return h('div', { className: 'gw-find', ref },

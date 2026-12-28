@@ -11,6 +11,7 @@ import { arrangeLanes, crossingPath, labelSpots, placeLanes } from '../tools/gat
 import { findable, search } from '../tools/gatorwire/toolbar.js';
 import { FACTS, combineFacts, exportWith, keepFacts, linkWires, missingOf, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write } from '../tools/gatorwire/facts.js';
 import { ADDON_FILES, addHooks } from '../tools/gatorwire/hooks.mjs';
+import { TEAM_FILES } from '../tools/gatorwire/team-hooks.mjs';
 import { autoLegend, changeRow, cleanLegend, combineLegends, drawnLegend, hexOf, legendHtml, legendRows, lookWords, moveRow, removeRow, shownRows } from '../tools/gatorwire/legend.js';
 import { busyProject, colorProject, demoProject } from './support/gatorwire-demo.mjs';
 
@@ -385,7 +386,7 @@ test('every hook is in place, and gatorwire/addon/ is the same as tools/gatorwir
   assert.equal(addHooks(html, fail).added, 0, 'run: npm run gatorwire');
   assert.ok(html.indexOf('src="addon/panel.js"') < html.indexOf('<script type="module">'), 'the add-on must load before the build');
   const lf = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  for (const f of ADDON_FILES) assert.equal(lf(`../gatorwire/addon/${f}`), lf(`../tools/gatorwire/${f}`), `${f} differs: npm run gatorwire`);
+  for (const f of [...ADDON_FILES, ...TEAM_FILES]) assert.equal(lf(`../gatorwire/addon/${f}`), lf(`../tools/gatorwire/${f}`), `${f} differs: npm run gatorwire`);
 });
 
 test('a build it does not recognise stops the tool, saying what it could not find', () => {

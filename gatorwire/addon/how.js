@@ -55,7 +55,7 @@ function Card({ rows, may, edited, edit }) {
     h('ul', null,
       shown.map((r) => h('li', { key: r.id }, h(Swatch, r), h('span', null, h('span', { className: 'gw-sr' }, `${lookWords(r.look)}: `), r.words))),
       nameless.map((r) => h('li', { key: r.id, className: 'gw-nameless' }, h(Swatch, r), h('span', null, `${lookWords(r.look)}: no name yet. Only people who can edit see this.`)))),
-    h('p', null, 'One line can be several wires. Click anything to see where its wires go, end to end. Double click a wire to open its pins and wires. Or type a name, or the number on a wire, in the box at the top.'),
+    h('p', null, 'One line can be several wires. Click anything to see where its wires go, end to end. Double click a wire or a box to open its pins and wires. Or type a name, or the number on a wire, in the box at the top.'),
     may && rows.length ? h('button', { type: 'button', className: 'gw-plain', ref: again, onClick: edit }, 'Edit legend') : null);
 }
 

@@ -12,7 +12,7 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
  *   loaded            the drawing that's open
  *   store             the project that's open, and the way to change it
  *   want, take()          what the search box asked the panel to show
- *   wantBoard, toBoard()  the line that was double clicked: its panel opens as the board (wire-click.js)
+ *   wantBoard, toBoard()  the line or box that was double clicked: its panel opens as the board (wire-click.js)
  */
 export const live = { pick: null, node: null, table: null, want: null, take: null, files: null, more: null, loaded: null, store: null, wantBoard: null, toBoard: null };
 
