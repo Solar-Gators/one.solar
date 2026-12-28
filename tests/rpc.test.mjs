@@ -112,6 +112,7 @@ await test(`(c) all ${calls.length} calls in the website match a callable functi
   assert.ok(calls.length > 50, `only ${calls.length} calls found: is the pattern still right?`);
 });
 
+const OLD_SHEETS = 'Finances\' custom sheets, taken off the site (only their download is left); checks "Edit finances". Waits for a clean-up the owner approves';
 /** Callable on purpose although no page calls them. Each one checks the caller itself. */
 const CALLABLE_ANYWAY = {
   save_season_step: 'pages opened before 128, which adds save_season_step_seen',
@@ -123,6 +124,13 @@ const CALLABLE_ANYWAY = {
   sharepoint_sync_sweep: 'the SharePoint sync job; needs its key',
   ai_check_request: 'runs before every API request (PostgREST pre-request, 130); refuses an AI\'s sign-in outside its two functions',
   ai_client: 'read by the storage rule that refuses an AI\'s sign-in (130)',
+  add_finance_rows: OLD_SHEETS,
+  delete_finance_rows: OLD_SHEETS,
+  delete_finance_sheet: OLD_SHEETS,
+  move_finance_row: OLD_SHEETS,
+  save_finance_sheet: OLD_SHEETS,
+  set_finance_cell: OLD_SHEETS,
+  set_finance_cell_checked: OLD_SHEETS,
   ai_tools: 'the AI server (supabase/functions/ai); only answers a connected AI',
   ai_run: 'the AI server (supabase/functions/ai); only answers a connected AI',
 };

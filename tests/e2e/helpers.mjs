@@ -65,7 +65,9 @@ export async function signOut(page) {
 
 /** "+ Create" in the top bar (shared/frame.js), then the item whose link ends with `hrefEnd` (e.g. '#/events/new'). */
 export async function createFromMenu(page, hrefEnd) {
-  await page.click('.os-create-btn');
+  const more = page.locator('.os-create-more');   // Workbench: the arrow beside its own button
+  await page.locator('.os-create-btn').waitFor();
+  await ((await more.isVisible()) ? more : page.locator('.os-create-btn')).click();
   await page.click(`.os-create-pop a[href$="${hrefEnd}"]`);
 }
 

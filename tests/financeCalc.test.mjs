@@ -3,7 +3,7 @@
  * request details, math and running totals.   node tests/financeCalc.test.mjs
  */
 import assert from 'node:assert/strict';
-import { computeRows, runningTotals, explain, checkColumns, toNumber, requestDetails } from '../orders/js/financeCalc.js';
+import { computeRows, runningTotals, explain, tabName, toNumber, requestDetails } from '../orders/js/financeCalc.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -102,26 +102,10 @@ test('request details and running totals (in the order shown)', () => {
   assert.deepEqual([run.get('r2').bal, run.get('r1').bal, run.get('r3').bal], [100, 500, 500]);
 });
 
-test('setups that would break are explained before saving', () => {
-  const sheets = new Map([['inc', income]]);
-  assert.deepEqual(checkColumns(budgetSheet, sheets, ctx.budgets), []);
-  const bad = checkColumns([
-    { key: 'm', label: 'Loop', type: 'math', terms: [{ op: '+', col: 'm2' }] },
-    { key: 'm2', label: 'Other math', type: 'math', terms: [{ op: '+', col: 'm' }] },
-    { key: 'l', label: 'Lookup', type: 'lookup', sheet: 'inc', col: 'from' },
-    { key: 'g', label: 'Gone', type: 'lookup', sheet: 'deleted', col: 'amt' },
-    { key: 'r', label: 'Run', type: 'running', of: 'r' },
-    { key: 'b', label: 'Budget', type: 'budget', by: 'nope' },
-    { key: 'q', label: 'Info', type: 'reqinfo', req: 'm' },
-  ], sheets);
-  assert.ok(bad.some((p) => /Loop.*can only use/.test(p)), 'math cannot use math');
-  assert.ok(bad.some((p) => /Lookup.*Money or Number/.test(p)));
-  assert.ok(bad.some((p) => /Gone.*choose a sheet/.test(p)));
-  assert.ok(bad.some((p) => /Run.*amount column/.test(p)));
-  assert.ok(bad.some((p) => /Budget.*Cost center/.test(p)));
-  assert.ok(bad.some((p) => /Info.*Request column/.test(p)));
-  const wrongField = checkColumns([{ key: 's', label: 'Sub', type: 'select', source: 'form:subsystem' }, { key: 'b', label: 'Budget', type: 'budget', by: 's' }], sheets, ctx.budgets);
-  assert.ok(wrongField.some((p) => /budgets are set per another field/.test(p)));
+test('the download: tab names Excel accepts, each one once', () => {
+  const taken = new Set();
+  assert.deepEqual(['Income', 'income', 'A/B: [x]', '', 'A very long name for a sheet, twice', 'A very long name for a sheet, twice'].map((n) => tabName(n, taken)),
+    ['Income', 'income (2)', 'A B   x', 'Sheet', 'A very long name for a sheet, t', 'A very long name for a shee (2)']);
 });
 
 test('amounts: $, commas, accounting negatives, blanks', () => {

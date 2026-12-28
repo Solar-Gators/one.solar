@@ -41,7 +41,8 @@ async function item(page) {
     return it.key;
   });
   await page.goto('about:blank');
-  await open(page, `/projects/#/projects/item/${key}`, '[data-check-add]');
+  await open(page, `/projects/#/projects/item/${key}`, '[data-open-card="checklist"]');
+  await page.locator('[data-open-card="checklist"]').click();   // an empty checklist is a button until it's opened
   return key;
 }
 

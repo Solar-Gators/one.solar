@@ -254,6 +254,24 @@ await test('search finds exactly what each person finds: orders, sponsors, items
   assert.ok(![...found.mem].some((t) => /private plan/.test(t)) && [...found.admin].some((t) => /private plan/.test(t)));
 });
 
+await test('139: words in a comment or a folder path are found too, only by people who can open that Space, and never in a removed comment', async () => {
+  for (const [item, where] of [[shown, 'open'], [secret, 'hidden']]) {
+    await by(admin, 'pm_comment', item.id, `Quokka torque in the ${where} one`, []);
+    await by(admin, 'pm_add_path', item.id, `C:\\Team\\Wombat ${where}`, '');
+  }
+  await by(admin, 'pm_comment', shown.id, 'Numbat said once', []);
+  await by(admin, 'pm_edit_comment', (await one(`select id from pm_comments where body like 'Numbat%'`)).id, null);
+  for (const [name, uid] of Object.entries(everyone)) {
+    const want = name === 'admin' ? [secret.key, shown.key].sort() : [shown.key];
+    for (const q of ['quokka', 'quokka torque', 'wombat']) {
+      const got = (await good(uid, 'search', { q })).results.filter((r) => r.kind === 'item');
+      assert.deepEqual(got.map((r) => r.id).sort(), want, `${name} ${q}`);
+      if (name !== 'admin') assert.ok(!JSON.stringify(got).includes('hidden'), name);
+    }
+    assert.deepEqual((await good(uid, 'search', { q: 'numbat' })).results, [], name);
+  }
+});
+
 await test('the other read tools return what each person\'s own website session sees', async () => {
   for (const [name, uid] of Object.entries(everyone)) {
     const same = async (tool, args, list, key, sql, params = []) => assert.deepEqual((await good(uid, tool, args))[list].map((r) => r[key]).sort(), (await sees(uid, sql, params)).map((r) => r.x).sort(), `${name} ${tool}`);
@@ -305,6 +323,43 @@ await test('132: spending is added up, and purchases from Finances only count fo
   await team({ apps_off: ['orders'] });
   await refused('app_off', null, treas, 'spending');
   await team();
+});
+
+await clearLog();
+await test('137: one store however it is written, and what a Finances purchase says it was for', async () => {
+  const key = async (x) => (await one('select ai_vendor_key($1) as k', [x])).k;
+  for (const same of [['Amazon', 'amazon.com', ' https://www.amazon.com/dp/B01 ', 'AMAZON'], ['McMaster-Carr', 'mcmaster.com', 'McMaster', 'McMaster Carr'], ["Lowe's", 'Lowes', 'lowes.com'], ['Race Parts', 'raceparts.com', 'Race Parts, Inc.'], ['Digi-Key', 'digikey.com', 'DigiKey Electronics']])
+    assert.equal(new Set(await Promise.all(same.map(key))).size, 1, same.join(' / '));
+  for (const [a, b] of [['Race Parts', 'Summit Racing'], ['FiberGlass Coatings, LLC.', 'fibreglast.com'], ['Boltco', 'Bolt'], ['Home Depot', 'Office Depot']]) assert.notEqual(await key(a), await key(b), `${a} / ${b}`);
+  const buy = async (amount, f) => (await by(treas, 'save_purchase', null, { season, description: `Buy ${amount}`, amount: String(amount), category: 'Extraneous', dept_status: 'paid', ...f }));
+  const div = (await one('select division_id from org_subsystems where id = $1', [pack])).division_id;
+  const before = await good(treas, 'spending', { by: 'subsystem' }), packBefore = Number((await good(treas, 'spending', { subsystem: 'Z Pack' })).spent);
+  const id = await buy(11, { vendor: ' amazon.com ', subsystem_id: pack });
+  await buy(13, { vendor: 'https://www.amazon.com/x', division_id: div });
+  await buy(17, { category: 'Z Pack' });                                  // says nothing: goes by its category, as before
+  const saved = await one('select vendor, division_id, subsystem_id from finance_purchases where id = $1', [id]);
+  assert.deepEqual(saved, { vendor: 'amazon.com', division_id: div, subsystem_id: pack });
+  const v = (await good(treas, 'spending', { by: 'vendor' })).rows.filter((r) => /amazon/i.test(r.name));
+  assert.deepEqual(v.map((r) => [r.name, Number(r.spent)]), [['Amazon', 164]]);
+  for (const vendor of ['amazon', 'Amazon.com']) assert.equal(Number((await good(treas, 'spending', { vendor })).spent), 164, vendor);
+  const spent = (r, name) => Number(r.rows.find((x) => x.name === name)?.spent || 0), after = await good(treas, 'spending', { by: 'subsystem' });
+  assert.equal(spent(after, 'Z Pack') - spent(before, 'Z Pack'), 11);
+  assert.equal(Number((await good(treas, 'spending', { subsystem: 'Z Pack' })).spent) - packBefore, 28);
+  assert.equal(Number(after.spent) - Number(before.spent), 41);
+  assert.equal(Number((await good(mem, 'spending', { vendor: 'amazon' })).spent), 140, 'Finances purchases stay with Finances people');
+  // changing something else keeps them; blank clears them; nobody else can set them; a made-up subsystem is refused
+  await by(treas, 'save_purchase', id, { notes: 'x' });
+  assert.equal((await one('select subsystem_id from finance_purchases where id = $1', [id])).subsystem_id, pack);
+  await by(treas, 'save_purchase', id, { subsystem_id: '', division_id: '', vendor: '' });
+  assert.deepEqual(await one('select vendor, division_id, subsystem_id from finance_purchases where id = $1', [id]), { vendor: '', division_id: null, subsystem_id: null });
+  await assert.rejects(by(mem, 'save_purchase', id, { vendor: 'x' }), /does not allow/);
+  await assert.rejects(by(treas, 'save_purchase', id, { subsystem_id: other }), /isn't there any more/);
+  // a purchase deleted before 137 comes back (its copy has no vendor)
+  await by(treas, 'delete_purchase', id);
+  await db.query(`update deleted_records set snapshot = snapshot - 'vendor' - 'division_id' - 'subsystem_id' where record_id = $1`, [id]);
+  await by(treas, 'restore_deleted_record', (await one('select id from deleted_records where record_id = $1', [id])).id);
+  await good(treas, 'spending', { by: 'vendor' });
+  await db.query(`delete from finance_purchases where description like 'Buy %'`);
 });
 
 await clearLog();

@@ -120,7 +120,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_checkin_code(event uuid)` → jsonb · 064:532
 - `ev_checkin_info(event uuid)` → jsonb · 064:547
 - `ev_clear_proposals(schedule uuid)` → int · 075:1524
-- `ev_copy_schedule(schedule uuid, start date, title text, template bool)` → jsonb · 137:188
+- `ev_copy_schedule(schedule uuid, start date, title text, template bool)` → jsonb · 141:188
 - `ev_decide_poll(poll uuid, event uuid)` → jsonb · 075:713
 - `ev_decide_signup(id uuid, yes bool)` → jsonb · 075:1569
 - `ev_delete_event(id uuid)` → void · 083:116
@@ -152,7 +152,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_save_poll(id uuid, p jsonb)` → jsonb · 076:190
 - `ev_save_roles(event uuid, roles jsonb)` → jsonb · 075:989
 - `ev_save_schedule(id uuid, p jsonb)` → jsonb · 076:199
-- `ev_save_series(id uuid, p jsonb, from date)` → jsonb · 137:123
+- `ev_save_series(id uuid, p jsonb, from date)` → jsonb · 141:123
 - `ev_save_shift(id uuid, p jsonb)` → jsonb · 075:936
 - `ev_save_template(id uuid, p jsonb)` → jsonb · 064:714 · needs `events.create`
 - `ev_schedule_conflicts(schedule uuid)` → jsonb · 075:1742
@@ -180,13 +180,13 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_apply_roles(event uuid, roles jsonb, replace bool)` → void · 075:864
 - `evx_check_place(role ev_shift_roles, user uuid, for_self bool)` → void · 075:1285
 - `evx_clean_invite(p jsonb, lists bool)` → jsonb · 076:51
-- `evx_clock(local timestamp without time zone, tz text)` → timestamptz · 137:10
+- `evx_clock(local timestamp without time zone, tz text)` → timestamptz · 141:10
 - `evx_code(event uuid, window bigint)` → text · 064:512
 - `evx_conflicts(user uuid, start timestamptz, end timestamptz, except uuid)` → jsonb · 075:1236
 - `evx_delete_event_064(id uuid)` → void · 064:476
 - `evx_delete_event_075(id uuid)` → void · 075:1956
 - `evx_eligible(eligible jsonb, user uuid)` → bool · 075:403
-- `evx_generate_series(series uuid, from date, was jsonb)` → int · 137:27
+- `evx_generate_series(series uuid, from date, was jsonb)` → int · 141:27
 - `evx_keep_joined(p jsonb, old jsonb)` → jsonb · 076:71
 - `evx_log(event uuid, action text, user uuid, details jsonb)` → void · 064:224
 - `evx_log_about(event uuid, poll uuid, schedule uuid, action text, user uuid, details jsonb)` → void · 075:377

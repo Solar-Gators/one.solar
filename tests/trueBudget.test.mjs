@@ -77,11 +77,15 @@ const waiting = await request('Cells', 10, 'Submitted');   // 21
 await request('Cells', 400, 'Draft');
 await request('Cells', 400, 'Rejected');
 await request('Cells', 400, 'Cancelled');
+await db.query(`select set_config('onesolar.season_fix', 'on', false)`);   // from before seasons were closed (138)
 await request('Cells', 400, 'Approved', '2019-2020');
+await db.query(`select set_config('onesolar.season_fix', '', false)`);
 await purchase('cells ', 200);
 await purchase('Travel', 444.44);
 await purchase('Travel', 900, 'cancelled');
+await db.query(`select set_config('onesolar.season_fix', 'on', false)`);   // from before seasons were closed (138)
 await purchase('Travel', 900, 'received', '2019-2020');
+await db.query(`select set_config('onesolar.season_fix', '', false)`);
 await purchase('Snacks', 12);
 
 await test('purchases the Treasurer entered count, categories under a budget included, the same for everyone who sees Finances', async () => {

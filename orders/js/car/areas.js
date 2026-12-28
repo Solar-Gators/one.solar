@@ -48,3 +48,34 @@ export function findAreas(parts, root, split = new Set()) {
   const list = [...areas.values()].sort((a, b) => (a.path.length < 2) - (b.path.length < 2) || (a.path[0] === b.path[0] && last(a) - last(b)) || a.path.join('\0').localeCompare(b.path.join('\0')));
   return { list, of: (p) => byPart.get(p) || null };
 }
+
+/**
+ * Whole subsystems only, for Workbench: every part of a subsystem is one thing to pick, its boxes and projects included.
+ * subOf({ key, path }): { id, name, quiet? } for a subsystem's parts, or null for parts no one picks. The keys become those ids.
+ */
+export function bySubsystem({ list, of }, subOf) {
+  const subs = new Map(), at = new Map();
+  for (const a of list) {
+    const path = a.path.slice(0, 2), sub = subOf({ key: keyOf(path), path });
+    if (!sub) continue;
+    if (!subs.has(sub.id)) subs.set(sub.id, { key: sub.id, name: sub.name, quiet: !!sub.quiet, path, parts: [], of: '' });
+    const one = subs.get(sub.id);
+    one.parts = [...new Set([...one.parts, ...a.parts])];
+    at.set(a, one);
+  }
+  return { list: [...subs.values()], of: (p) => at.get(of(p)) || null };
+}
+
+/**
+ * Whose parts these are. links: [{ part, sub }] a lead chose, by the subsystem's id; without one, the subsystem called the same
+ * (and in the same division, if two are). Null: no subsystem of ours.
+ */
+export function subsystemOf({ key, path }, { links, subsystems, divisions }) {
+  const link = links.find((l) => l.part === key);
+  if (link) return subsystems.find((s) => s.id === link.sub) || null;
+  if (path.length < 2) return null;
+  const called = subsystems.filter((s) => !s.archived_at && same(s.name, path[1]));
+  if (called.length < 2) return called[0] || null;
+  const near = called.filter((s) => same(divisions.find((d) => d.id === s.division_id)?.name || '', path[0]));
+  return near.length === 1 ? near[0] : null;
+}

@@ -634,6 +634,7 @@ dialog::backdrop { background: #0b254566; }
 .peek-body { flex: 1; overflow: auto; padding: 16px 18px 40px; }
 .peek-body .back-link, .peek-body .page-tabs { display: none; }
 .peek-loading { padding: 20px 0; }
+.pm-comment-form .os-enter-hint, .pm-desc-form .os-enter-hint { margin-right: auto; align-self: center; }
 .table tr.is-peeked td { background: var(--row-selected, var(--surface-2)); }
 .table tr.is-peeked td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
 @keyframes peek-in { from { transform: translateX(24px); opacity: 0; } }
@@ -720,10 +721,20 @@ body.os-framed .topbar .brand-logo, body.os-framed .topbar .brand-divider, body.
 body.os-framed .topbar .menu-btn, body.os-framed .topbar .os-switch, body.os-framed .topbar .new-cta { display: none !important; }
 body.os-framed .topbar .brand { pointer-events: none; }
 body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
+a.brand-app { text-decoration: none; }
+body.os-framed .topbar a.brand-app { padding: 5px 8px; margin: 0 -8px; border-radius: var(--r); font-weight: 600; }
+body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-decoration: underline; }
 .os-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .os-menu { display: none; width: 36px; height: 36px; place-items: center; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); cursor: pointer; padding: 0; }
 .os-create { position: relative; }
 .os-create-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* A page's own button (setMainAction): the button, a gap you can see, then the arrow for everything else */
+.os-create.is-split { display: flex; gap: 2px; }
+.os-create.is-split .os-create-btn { border-radius: var(--r) 0 0 var(--r); }
+.os-create-more { width: 34px; padding: 0; display: inline-grid; place-items: center; border-radius: 0 var(--r) var(--r) 0; }
+.os-create-more[hidden], .os-create-pop [hidden] { display: none !important; }
+.os-create-note { margin: 4px 10px 8px; font-size: 13px; color: var(--muted); }
+.os-create-main { display: none !important; }
 .os-create-pop {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 80; width: 280px; padding: 6px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
@@ -773,7 +784,9 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
   .os-menu, body.os-framed .topbar .os-bell { display: none; }
   body.os-framed .os-tools { order: 9; margin-left: auto; }   /* search, at the right edge */
   .os-create-pop { position: fixed; top: auto; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 8px); left: 12px; right: 12px; width: auto; }
-  body.os-framed .topbar .os-create-btn { display: none; }
+  body.os-framed .topbar .os-create-btn, body.os-framed .topbar .os-create-more { display: none; }
+  .os-create-main:not([hidden]) { display: flex !important; }
+  .os-create-main .os-create-label { font-weight: 700; }
 }
 @media print { .os-side, .os-tabs, .os-tools { display: none !important; } body.os-framed { padding: 0; } }
 /* Before the frame mounts (html.os-boot, set by shared/theme.js): its empty outline, not the old top bar */
@@ -998,6 +1011,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-crumbs .os-crumb-id { font: 600 13px var(--font-mono, monospace); }
 .os-crumb-sep { color: var(--border-strong, #9aa8b8); }
 @media (max-width: 760px) { .os-crumbs { display: none; } }
+/* a narrow window: the logo, where you are, then the buttons */
+@media (min-width: 761px) and (max-width: 1023px) {
+  body.os-framed .topbar .brand { order: 0; flex: none; }
+  body.os-framed .topbar .os-crumbs { order: 0; flex: 1; }
+}
+@media (min-width: 1024px) { body.os-framed .topbar .brand:has(+ a.brand-app) { display: none; } }   /* only its name shows here, and that's a link of its own */
 
 /* ---- Record pages (approved record layout): the record down the middle, Properties and the rest on the side ---- */
 .os-record { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr; gap: 0; align-items: start;

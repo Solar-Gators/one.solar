@@ -1,5 +1,5 @@
 /**
- * Shifts keep their Florida clock times over both clock changes (migration 137): repeats, one-off shifts in a copied
+ * Shifts keep their Florida clock times over both clock changes (migration 141): repeats, one-off shifts in a copied
  * schedule, and edits that aren't about the time. 2027: the clocks go forward on March 14 and back on November 7.
  *
  *   node tests/eventTimes.test.mjs
@@ -19,7 +19,7 @@ async function test(name, fn) {
   }
 }
 
-console.log('Shift times over the clock changes (137)');
+console.log('Shift times over the clock changes (141)');
 const db = await freshDb();
 async function person(n, email, name, role) {
   const id = `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
