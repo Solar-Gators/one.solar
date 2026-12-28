@@ -4,7 +4,7 @@
  * transition) dialog, the create dialog and the filter bar are the same on every page, and every one of them is
  * built from the project's configuration, never from a list in the code.
  */
-import { EXPIRED_TEXT } from '../../messages.js';
+import { EXPIRED_TEXT, OFFLINE_TEXT, RETRY_TEXT } from '../../messages.js';
 import { whenShown } from '../../../../shared/filter-sheet.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
@@ -180,7 +180,7 @@ import { toast } from '../../../../shared/toast.js';
 /** An error in plain words: what happened and what to do, without database codes. */
 export function friendly(err, item = null) {
   const m = String(err?.message || err || '');
-  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return "Couldn't reach one.solar. Check your connection and try again; nothing was changed.";
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return err?.safeToRetry ? RETRY_TEXT : OFFLINE_TEXT;
   if (/jwt expired|invalid jwt|refresh token/i.test(m)) return EXPIRED_TEXT;
   if (/^permission denied|row-level security/i.test(m)) return `You can't change that${item ? ` on ${item.key}` : ''} with your role in this space. Ask its space lead.`;
   return m || 'Something went wrong. Try again.';
@@ -544,7 +544,7 @@ export async function runMove(b, cfg, item, tr) {
     try {
       return finish(await send());
     } catch (err) {
-      if (!err.needs) return toast(err.message, 'bad'), null;
+      if (!err.needs) return toast(friendly(err, item), 'bad'), null;
       needs.keys = err.needs.filter((k) => k !== 'comment');
       needs.required = new Set(needs.keys);
       needs.comment = err.needs.includes('comment');

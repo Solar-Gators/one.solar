@@ -22,6 +22,7 @@ export const tooBig = (file) => (file?.size > MAX_FILE ? 'That file is over 10 M
 /** Only for this season: what comes late for one that ended is added there (financeSeason.js). Resolves to { id, says } once it's saved, or null when it was closed. */
 export function addPurchase({ season, lines, categories, org, toAmount, category = '' }) {
   const opts = (list) => list.map((x) => `<option value="${esc(x)}">`).join('');
+  const once = {};   // this window's own purchase (api.addPurchaseOnce)
   const maybe = '<span class="muted">(optional)</span>';
   return pickDialog({ title: 'Add a purchase', ok: 'Add it',
     body: `<div class="form-grid fin-add-form">
@@ -40,7 +41,7 @@ export function addPurchase({ season, lines, categories, org, toAmount, category
       if (!amount) throw new Error(`"${f.cost.value}" isn't an amount. Type it like 25 or 25.50.`);
       const file = f.receipt.files[0];
       if (tooBig(file)) throw new Error(tooBig(file));
-      const id = await api.savePurchase(null, { season, description: what, amount, category: f.category.value.trim(), purchased_on: f.date.value,
+      const id = await api.addPurchaseOnce(once, { season, description: what, amount, category: f.category.value.trim(), purchased_on: f.date.value,
         ...(org ? { vendor: f.vendor.value.trim(), ...orgFields(f.org.value) } : {}) });
       let lost = '';
       if (file) await api.uploadAttachment('purchase', id, file).catch((err) => { lost = err.message; });   // it's saved already: don't add it twice
