@@ -105,3 +105,28 @@ jobs:
             echo "::error::Not every test passed."
             exit 1
           fi
+
+  # Only after "Tests" passed: a note that these exact files were tested, so the deploy needn't do it again
+  # (tools/already-tested.mjs says when it counts). Nothing waits for it, and without it the deploy runs every test.
+  remember:
+    name: Remember what was tested
+    needs: test
+    if: ${{ success() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the note names main's commit just before this change
+
+      - id: note
+        run: |
+          echo "name=$(node tools/already-tested.mjs name)" >> "$GITHUB_OUTPUT"
+          echo "All tests passed." > tested.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.note.outputs.name }}
+          path: tested.txt
+          retention-days: 3
+          overwrite: true

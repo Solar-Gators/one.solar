@@ -1,5 +1,6 @@
 # Publishes the site to GitHub Pages, only after every test passes.
 #
+#   already → were exactly these files tested in their pull request (tools/already-tested.mjs)? If not, or in doubt:
 #   test   → the CI workflow (ci.yml). If it fails, nothing below runs.
 #   build  → copies just the site (tools/build-site.mjs: index.html, hub/, orders/, finances/, sponsors/, inventory/, projects/,
 #            events/, admin/, evals/, gatorwire/, scope-map/, shared/) plus version.json (this commit).
@@ -30,14 +31,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  already:
+    name: Tested already?
+    if: ${{ github.event_name == 'push' }}   # started by hand: always test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the merge and the two commits it joins
+
+      - id: check
+        run: node tools/already-tested.mjs check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # Runs unless the answer was a clear yes: also when the job above failed or was skipped.
   test:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.tested != 'true' }}
     uses: ./.github/workflows/ci.yml
     with:
       simulate_test_failure: ${{ inputs.simulate_test_failure == true }}
 
   build:
-    needs: test
-    if: ${{ success() }}
+    needs: [already, test]
+    # Spelled out, because success() is false once anything before was skipped.
+    if: ${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.already.outputs.tested == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -55,8 +77,8 @@ jobs:
           path: _site
 
   deploy:
-    needs: [test, build]
-    if: ${{ success() && vars.PAGES_FROM_ACTIONS == 'true' }}
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && vars.PAGES_FROM_ACTIONS == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

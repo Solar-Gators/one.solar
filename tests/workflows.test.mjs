@@ -2,12 +2,12 @@
  * The GitHub Actions workflows keep their safety properties:
  *   - every pull request runs npm test and all of the browser smoke tests (split across machines), and the
  *     "Tests" check pull requests wait for fails unless every part passed;
- *   - the deploy publishes only after the tests pass (a failed or skipped test job stops it), and only once
+ *   - the deploy publishes only after the tests pass, or passed already on exactly the same files (tools/already-tested.mjs), and only once
  *     the repository variable PAGES_FROM_ACTIONS is "true";
  *   - nothing is allowed to keep going after a failure (no continue-on-error; the one always() is the "Tests"
  *     check, which is there to fail when a part failed).
  *
- * The last test replays GitHub's documented rule ("a default status check of success() is applied unless
+ * One test replays GitHub's documented rule ("a default status check of success() is applied unless
  * you include one of these functions"; a job runs only when the jobs it needs succeeded) over these files.
  * It is a model of GitHub, not GitHub: docs/RELEASING.md has the one-time live check.
  *
@@ -18,6 +18,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pick, ranSomething } from './run-all.mjs';
 import { shares, TIMES } from './run-browser.mjs';
+import { alreadyTested, noteName } from '../tools/already-tested.mjs';
 import { secondsIn, middle } from '../tools/test-times.mjs';
 
 const require = createRequire(import.meta.url);
@@ -93,7 +94,7 @@ test('"npm test" runs every test file: none has to be added to a list', () => {
 test('the "Tests" check fails unless every part passed, and is never skipped', () => {
   const gate = ci.jobs.test;
   assert.equal(gate.name, 'Tests');
-  const parts = Object.keys(ci.jobs).filter((id) => id !== 'test').sort();
+  const parts = Object.keys(ci.jobs).filter((id) => id !== 'test' && id !== 'remember').sort();   // remember comes after it, and tests nothing
   assert.deepEqual(needsOf(gate).sort(), parts, 'it waits for every other job');
   // A required check that is skipped (as a job is when something it needs failed) counts as passed on GitHub.
   assert.equal(String(gate.if).replace(/\s+/g, ''), '${{always()}}');
@@ -117,15 +118,15 @@ test('nothing continues after a failure (no continue-on-error, no always()/failu
     }
   }
   for (const id of ['build', 'deploy']) {
-    assert.doesNotMatch(String(deploy.jobs[id].if || ''), /always\(\)|failure\(\)|cancelled\(\)/, `deploy.yml ${id} could run after a failure`);
+    assert.doesNotMatch(String(deploy.jobs[id].if || ''), /always\(\)|failure\(\)|(?<!!)cancelled\(\)/, `deploy.yml ${id} could run after a failure`);
   }
 });
 
 test('the deploy is test → build → deploy, from main only, one at a time', () => {
   assert.deepEqual(deploy.on.push.branches, ['main']);
   assert.equal(deploy.jobs.test.uses, './.github/workflows/ci.yml');
-  assert.deepEqual(needsOf(deploy.jobs.build), ['test']);
-  assert.deepEqual(needsOf(deploy.jobs.deploy).sort(), ['build', 'test']);
+  assert.deepEqual(needsOf(deploy.jobs.build), ['already', 'test']);
+  assert.deepEqual(needsOf(deploy.jobs.deploy), ['build']);
   assert.equal(deploy.concurrency['cancel-in-progress'], false);
   assert.deepEqual(deploy.permissions, { contents: 'read' });
   assert.deepEqual(deploy.jobs.deploy.permissions, { pages: 'write', 'id-token': 'write' });
@@ -143,38 +144,81 @@ test('publishing waits for the switch (PAGES_FROM_ACTIONS), so merging this chan
 });
 
 /**
- * Which jobs would run, by GitHub's rules: a job runs when every job it needs succeeded and its `if`
- * (with success() implied when it has no status function) is true. Only the expressions these files use
- * are understood; anything else fails the test so the model can't silently drift.
+ * Which deploy jobs would run, by GitHub's rules: a job runs when its `if` is true, and without a status function in it only
+ * when everything it needs succeeded. Only the expressions this file uses are understood; anything else fails the test, so the
+ * model can't silently drift. `already`: what became of "Tested already?", and its answer. `tests`: how the tests would end.
  */
-function simulate(wf, { testResult, vars = {}, inputs = {} }) {
+function simulate({ event = 'push', already = 'success', tested = '', tests = 'success', vars = { PAGES_FROM_ACTIONS: 'true' } }) {
   const result = {};
-  const evalIf = (expr, needsOk) => {
-    if (expr === undefined) return needsOk;
-    let e = String(expr).replace(/^\$\{\{\s*|\s*\}\}$/g, '').trim();
-    const hasStatus = /\b(success|failure|always|cancelled)\(\)/.test(e);
-    e = e
-      .replace(/success\(\)/g, String(needsOk))
-      .replace(/vars\.(\w+)\s*==\s*'([^']*)'/g, (_, k, v) => String(vars[k] === v))
-      .replace(/inputs\.(\w+)/g, (_, k) => String(!!inputs[k]));
-    assert.match(e, /^[\s()!&|truefals]+$/, `the simulator doesn't understand: ${expr}`);
-    const value = Function(`return (${e});`)();
-    return hasStatus ? value : needsOk && value;
+  const run = (id, ends) => {
+    const job = deploy.jobs[id];
+    const e = String(job.if).replace(/^\$\{\{\s*|\s*\}\}$/g, '')
+      .replace(/!cancelled\(\)/g, 'true')
+      .replace(/needs\.(\w+)\.result == '(\w+)'/g, (_, n, v) => (assert.ok(needsOf(job).includes(n), `${id} asks about ${n} without needing it`), String(result[n] === v)))
+      .replace(/needs\.already\.outputs\.tested (==|!=) 'true'/g, (_, op) => (assert.ok(needsOf(job).includes('already')), String((tested === 'true') === (op === '=='))))
+      .replace(/github\.event_name == 'push'/g, String(event === 'push'))
+      .replace(/vars\.(\w+) == '([^']*)'/g, (_, k, v) => String(vars[k] === v));
+    assert.match(e, /^[\s()&|truefals]+$/, `the simulator doesn't understand: ${job.if}`);
+    if (needsOf(job).length) assert.match(String(job.if), /!cancelled\(\)/, `${id}: without a status function GitHub skips it after any skipped job`);
+    result[id] = Function(`return (${e});`)() ? ends : 'skipped';
   };
-  for (const [id, job] of Object.entries(wf.jobs)) {
-    if (id === 'test') { result.test = testResult; continue; }
-    const needsOk = needsOf(job).every((n) => result[n] === 'success');
-    result[id] = evalIf(job.if, needsOk) ? 'success' : 'skipped';
-  }
+  run('already', already);
+  if (result.already === 'skipped') tested = '';
+  run('test', tests);
+  run('build', 'success');
+  run('deploy', 'success');
   return result;
 }
 
-test('by GitHub\'s rules: failed tests deploy nothing; passing tests deploy only after the switch', () => {
-  const on = { PAGES_FROM_ACTIONS: 'true' };
-  assert.deepEqual(simulate(deploy, { testResult: 'failure', vars: on }), { test: 'failure', build: 'skipped', deploy: 'skipped' });
-  assert.deepEqual(simulate(deploy, { testResult: 'cancelled', vars: on }), { test: 'cancelled', build: 'skipped', deploy: 'skipped' });
-  assert.deepEqual(simulate(deploy, { testResult: 'success', vars: {} }), { test: 'success', build: 'success', deploy: 'skipped' });
-  assert.deepEqual(simulate(deploy, { testResult: 'success', vars: on }), { test: 'success', build: 'success', deploy: 'success' });
+test("by GitHub's rules: nothing is published unless the tests passed, now or already on the same files", () => {
+  const ends = ['success', 'failure', 'cancelled', 'skipped'];
+  for (const event of ['push', 'workflow_dispatch']) for (const already of ['success', 'failure']) for (const tested of ['true', 'false', '']) for (const tests of ends) {
+    const r = simulate({ event, already, tested, tests });
+    const reused = event === 'push' && tested === 'true';
+    assert.equal(r.test === 'skipped' && tests !== 'skipped', reused && tests !== 'skipped', `${event} ${tested}: every test runs unless the answer was yes`);
+    const published = reused || tests === 'success' ? 'success' : 'skipped';
+    assert.deepEqual([r.build, r.deploy], [published, published], JSON.stringify({ event, already, tested, tests, r }));
+  }
+  assert.equal(simulate({ vars: {} }).deploy, 'skipped', 'publishing waits for the switch');
+});
+
+const REPO = 'team/site';
+const MERGE = { tree: 'tree1', parents: ['main1', 'head1'] };
+const RUN = { id: 7, event: 'pull_request', path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success', head_sha: 'head1', repository: { full_name: REPO }, head_repository: { full_name: REPO } };
+const NOTE = { name: 'tested-tree1-main1', expired: false };
+const ask = async ({ merge = MERGE, runs = [RUN], notes = [NOTE], later } = {}) => {
+  let asked = 0;
+  const get = async (path) => (/artifacts/.test(path) ? { artifacts: notes } : { workflow_runs: asked++ && later ? later : runs });
+  return (await alreadyTested(merge, REPO, get, async () => {})).tested;
+};
+const answers = {
+  same: await ask(),
+  waits: await ask({ runs: [{ ...RUN, status: 'in_progress', conclusion: null }], later: [RUN] }),
+  never: await ask({ runs: [{ ...RUN, status: 'in_progress', conclusion: null }] }),
+};
+const no = {
+  'no run': { runs: [] }, 'no note': { notes: [] }, 'other files': { notes: [{ ...NOTE, name: 'tested-tree2-main1' }] },
+  'main moved on': { merge: { ...MERGE, parents: ['main2', 'head1'] } }, 'an old note': { notes: [{ ...NOTE, expired: true }] },
+  'not a merge': { merge: { ...MERGE, parents: ['main1'] } }, 'three parents': { merge: { ...MERGE, parents: ['main1', 'head1', 'x'] } },
+  'a failed run': { runs: [{ ...RUN, conclusion: 'failure' }] }, 'a cancelled run': { runs: [{ ...RUN, conclusion: 'cancelled' }] },
+  'another commit': { runs: [{ ...RUN, head_sha: 'head2' }] }, 'another workflow': { runs: [{ ...RUN, path: '.github/workflows/other.yml' }] },
+  'a fork': { runs: [{ ...RUN, head_repository: { full_name: 'someone/site' } }] }, 'a deleted fork': { runs: [{ ...RUN, head_repository: null }] },
+  'a push': { runs: [{ ...RUN, event: 'push' }] },
+};
+for (const [k, v] of Object.entries(no)) answers[k] = await ask(v);
+test('"tested already" is a yes only for the same files, on the same main, in a passed run of our own', () => {
+  const yes = Object.keys(answers).filter((k) => answers[k]);
+  assert.deepEqual(yes, ['same', 'waits']);
+  assert.equal(noteName({ tree: 'tree1', base: 'main1' }), NOTE.name);
+});
+
+test('the note is left by pull requests only, after "Tests" passed, on the merge being tested', () => {
+  const { remember } = ci.jobs;
+  assert.deepEqual(needsOf(remember), ['test']);
+  assert.equal(remember.if, "${{ success() && github.event_name == 'pull_request' }}");
+  assert.equal(remember.steps[0].with['fetch-depth'], 2);
+  assert.equal(remember.steps.at(-1).with['retention-days'], 3);
+  assert.deepEqual(ci.permissions, { contents: 'read' });
 });
 
 console.log(`\n${passed} passed`);

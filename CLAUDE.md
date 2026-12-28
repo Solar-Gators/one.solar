@@ -56,7 +56,8 @@ A typo or an obvious bug goes straight to the fix, then `finish-change`. Why thi
 - Branch, pull request, then `gh pr merge --auto --merge` once the person has agreed to the change: it merges itself when
   **Tests** passes. `main` accepts nothing else. Commit or push only when asked.
 - At the merge, Supabase runs any new migration on the live database and redeploys the functions in
-  `supabase/config.toml`. The site follows about 15 minutes later, after the tests pass again.
+  `supabase/config.toml`. The site follows 2 minutes later if the pull request tested exactly those
+  files, otherwise about 15, after the tests pass again.
 
 ## Before saying something is done
 - Run the tests for what you touched ([tests/CLAUDE.md](tests/CLAUDE.md)); GitHub runs all of them.

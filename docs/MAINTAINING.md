@@ -6,7 +6,7 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 - **Website:** plain HTML/CSS/JavaScript on **GitHub Pages**. No server; the deploy only copies the site's files after the tests pass (see [RELEASING.md](RELEASING.md)).
 - **Accounts + database:** [Supabase](https://supabase.com) (free tier). It handles sign-in, stores the data, and enforces every permission.
 - **Live site:** https://one.ufsolargators.org/ (Orders at `/orders/`). The old `solar-gators.github.io/one.solar/` addresses redirect there.
-- **Changing the site:** open a pull request; it can merge once its **Tests** check passes. The **Deploy site** workflow then runs every test again and publishes, about 15 minutes after the merge; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
+- **Changing the site:** open a pull request; it can merge once its **Tests** check passes. The **Deploy site** workflow then runs every test again (unless the pull request tested exactly the same files) and publishes, 2 to 15 minutes after the merge; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
 - **When something breaks for someone:** Admin → one.solar → **Diagnostics** (needs **Run one.solar: notifications & diagnostics**, 077) lists errors pages hit and **Report a problem** messages (046), whether the website and database versions match, and failed notifications.
 - **Deleted by mistake:** [RECOVERY.md](RECOVERY.md#before-reaching-for-a-backup).
 

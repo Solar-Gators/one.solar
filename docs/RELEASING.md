@@ -8,11 +8,13 @@ links redirect there. Publishing has gone through the tested deploy below since 
 ## How a change reaches the live site
 
 ```
-pull request ──► Tests ──► merge ──► Deploy site: tests again ──► build ──► deploy ──► live ~15 minutes later
+pull request ──► Tests ──► merge ──► Deploy site: tests* ──► build ──► deploy ──► live 2 to 15 minutes later
                    │         │                       │
       red = can't merge      │            red = nothing is published; the site stays on the last good version
                              └─► new files in supabase/migrations/ run on the live database at once
 ```
+
+\* Skipped when the pull request tested exactly the same files on exactly the same `main`: then the site is live in about 2 minutes.
 
 `main` is protected by a ruleset: every change goes through a pull request, and **Tests** must pass before it can merge.
 No approval from a second person is needed, so the tests are what protects the site: never weaken one to get a change in.
@@ -33,6 +35,7 @@ No approval from a second person is needed, so the tests are what protects the s
     - the database security and workflow tests.
   - `npm run test:smoke` (`tests/e2e/`): every app opens in Chromium on the fake backend with no JavaScript errors (Content-Security-Policy violations count as errors), signed out and as an Admin; the app switcher and tabs work; and the everyday workflows: submit → approve → order → Finances, a Finances purchase, a sponsor card, Recently deleted, an eval draft, and what a Guest or a new member sees.
 - **`deploy.yml` ("Deploy site")** runs on every push to `main`. It runs the same tests first; **if they fail, nothing is built or published.**
+  - **Tested already?** When a pull request's tests all pass, CI leaves a note: an empty artifact whose name is the fingerprint of every file plus the commit on `main` it was tested on. The deploy skips the tests only if it finds that note for the merge it is publishing, from a passed run of our own `ci.yml` for that very commit (`tools/already-tested.mjs`). If `main` moved on in between, the note is over 3 days old, GitHub doesn't answer, or the deploy was started by hand, every test runs.
   - **Build:** `tools/build-site.mjs` copies only the site: the home page, one folder per app, `hub/` and `shared/` (the list is `SITE_PATHS` in that file). It adds `version.json` (the commit) so you can tell what's live.
   - **Not published:** `docs/`, `supabase/`, `tools/`, `tests/`, `README.md` and the package files. They stay readable on GitHub.
   - **Deploy:** publishes to GitHub Pages, only once the switch below is done.
@@ -68,7 +71,7 @@ Direct pushes to `main` are refused: push a branch, open a pull request, and mer
 1. Run `npm test`.
 2. Run `npm run test:smoke`. (Run `npx playwright install chromium` once on a new computer.)
 3. Push a branch, open a pull request, and merge it when **Tests** is green (`gh pr merge --auto` merges it by itself then).
-4. **Deploy site** runs: tests, build, deploy (about 15 minutes).
+4. **Deploy site** runs: tests (unless the pull request tested exactly these files), build, deploy: 2 to 15 minutes.
 5. **Check it's live:**
    - Actions → Deploy site → the run is green, and the **deploy** job shows the page URL. A red **test** job means nothing was published: open it, expand the failed step, and fix the test or the code.
    - `https://one.ufsolargators.org/version.json` shows the commit.
@@ -86,7 +89,7 @@ Direct pushes to `main` are refused: push a branch, open a pull request, and mer
 
 ## Reverting a front-end change
 
-**Normal (about 30 minutes: the tests run on the pull request, then again before publishing):**
+**Normal (15 to 30 minutes: the tests run on the pull request, and again before publishing if `main` moved on):**
 
 ```bash
 git revert <commit>
