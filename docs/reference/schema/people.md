@@ -41,13 +41,13 @@ Read: `( SELECT is_member() AS is_member)`
 user_id uuid pk → profiles, role text pk → roles
 
 Read: `((user_id = auth.uid()) OR ( SELECT is_member() AS is_member))`
-Triggers: ai_person_left, approver_stays, guest_role_alone, link_on_team_role, log_unlogged_role_change, person_lead_settle, sgaa_alum_rejoined
+Triggers: ai_person_left, approver_stays, deleted_person_stays, guest_role_alone, link_on_team_role, log_unlogged_role_change, person_lead_settle, sgaa_alum_rejoined
 
 ### profiles
-id uuid pk → users, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!
+id uuid pk, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!, deleted_at timestamptz
 
 Read: `((id = auth.uid()) OR ( SELECT is_member() AS is_member))`
-Triggers: eval_assignments_cleanup
+Triggers: deleted_person_stays, eval_assignments_cleanup
 
 ### removed_people
 id bigint pk, email text!, full_name text!, roles text[]!, kind text!, note text!, removed_at timestamptz!, removed_by uuid → profiles, removed_by_name text!, cleared_at timestamptz, cleared_by_name text
@@ -104,7 +104,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_save_subsystem(id uuid, division uuid, name text, sort int)` → uuid · 050:915 · needs `inventory.manage` / `settings.edit`
 - `person_org_fill_from_evals()` → int · 057:76 · needs `users.manage`
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
-- `remove_person(user_id uuid, note text)` → void · 044:400 · needs `users.manage`
+- `remove_person(user_id uuid, note text)` → void · 134:305 · needs `users.manage` · Same as 044, except: only once.
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
 - `restore_settings_version(id bigint)` → void · 008:275 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 115:267
@@ -117,7 +117,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
-- `update_my_profile(full_name text)` → void · 134:98 · 001, and 134: the limits, and the history.
+- `update_my_profile(full_name text)` → void · 134:350 · 001, and 134: the limits, and the history.
 - `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
@@ -127,7 +127,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
-- `clean_person_name(name text)` → text · 134:89
+- `clean_person_name(name text)` → text · 134:341
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
 - `former_members_blocked()` → bool · 044:111
 - `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 115:487
@@ -171,17 +171,19 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `validate_ledger_settings(value jsonb)` → void · 025:51
 - `validate_onesolar_settings(value jsonb)` → void · 029:15
 
-## Trigger functions (14)
+## Trigger functions (16)
 
+- `deleted_person_stays` · 134:277
 - `guard_sign_up_domains` · 044:135 · Only an Admin changes who can sign up (043) or whether former members can sign in.
 - `guest_no_permissions` · 044:68
 - `guest_role_alone` · 044:41 · Guest and Former member are each only ever on their own: a team role replaces either; Former member replaces…
 - `guest_role_kept` · 044:57 · The Guest role can't be deleted or given permissions. New roles can accept people (anyone on the team can).
-- `handle_new_user` · 134:133 · 052, and 134: a name is cut to 80 letters.
+- `handle_new_user` · 134:385 · 052, and 134: a name is cut to 80 letters.
 - `link_after_profile_change` · 012:123 · Someone signs up or fixes their name: pick up their old requests.
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110
 - `org_subsystem_renamed` · 099:573
+- `person_account_deleted` · 134:207
 - `person_lead_settle` · 128:21
 - `record_settings_version` · 008:228
 - `require_member_write` · 044:80 · Writes by someone not on the team: say which of the two they are.

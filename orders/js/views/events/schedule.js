@@ -142,7 +142,7 @@ export async function renderScheduleForm(el, ctx) {
     try {
       const saved = await ev.saveSchedule(editing || null, p);
       releaseGuard();
-      setFlash(editing ? 'Saved.' : `Made "${saved.title}". Add its shifts, then publish it.`);
+      setFlash((editing ? 'Saved.' : `Made "${saved.title}". Add its shifts, then publish it.`) + ev.heldNote(saved));
       location.hash = scheduleHref(saved.id);
     } catch (e2) {
       btn.disabled = false;

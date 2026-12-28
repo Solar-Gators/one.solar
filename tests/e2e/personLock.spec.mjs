@@ -50,5 +50,23 @@ test('the first person\'s page is cleared and saves nothing; reloading opens it 
     await expect(page.locator('.os-lock'), path).toBeVisible();
     expect(await page.evaluate(() => document.body.innerText), path).not.toContain('Ana');
   }
+
+  // The alumni hub: signed out in another tab, nothing of the person stays on it
+  await elsewhere(tab, ana);
+  await page.goto('about:blank');
+  await open(page, '/sgaa/', '#sgaa-nav');
+  await expect(page.locator('#account')).toContainText('Ana');
+  await elsewhere(tab, null);
+  await expect(page.locator('#account')).not.toContainText('Ana');
+  // Home, signed out on the page itself: nobody's, so the next person's sign-in in another tab doesn't lock it
+  await elsewhere(tab, ana);
+  await page.goto('about:blank');
+  await open(page, '/', '#account .account-link');
+  await page.click('#account .account-link');
+  await page.locator('#account').getByText('Sign out').click();
+  await expect(page.locator('body')).not.toContainText('Ana First');
+  await elsewhere(tab, ben);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.os-lock')).toHaveCount(0);
   expect(problems).toEqual([]);
 });

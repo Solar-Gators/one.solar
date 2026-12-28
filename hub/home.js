@@ -1027,6 +1027,7 @@ addEventListener('beforeunload', (e) => {
 async function signOut() {
   await sb.auth.signOut();
   await loadMe();
+  pageFor(me.user?.id);   // nobody's now: whoever signs in next, in any tab, may have it
   editing = false;
   draw();
 }

@@ -5,6 +5,7 @@
  *   pageFor(uid)          the page now shows this person's things (null: nobody's, it was drawn signed out)
  *   stillFor(uid)         may the page go on with this person signed in? If not, it locks itself.
  *   personFetch           the Supabase clients' fetch: never sends the first person's page with the second one's sign-in
+ *   signedOutElsewhere(fn)  the page's person signed out in another tab
  *   signingInHere(fn)     a sign-in made on this very page, which then draws itself again for whoever it is
  */
 import { SUPABASE_URL } from './config.js';
@@ -43,14 +44,20 @@ export function stillFor(uid) {
   return !locked;
 }
 
+export function signedOutElsewhere(then) {
+  globalThis.addEventListener('storage', (e) => KEYS.includes(e.key) && !personKept(e.newValue) && person && !locked && then());
+}
+
 export async function signingInHere(signIn) {
   const was = person;
   person = null;
+  let done = false;
   try {
-    return await signIn();
-  } catch (err) {
-    person ??= was;
-    throw err;
+    const answer = await signIn();
+    done = !answer?.error;   // Supabase answers { error } for a wrong password or a used link
+    return answer;
+  } finally {
+    if (!done) person ??= was;
   }
 }
 
@@ -83,7 +90,9 @@ function lock() {
 /** The tab was asleep, or came back with the Back button: did somebody else sign in meanwhile? */
 function look() {
   try {
-    for (const key of KEYS) stillFor(personKept(localStorage.getItem(key)));
+    // (On a developer's computer both can be there; the page uses one of them, and that one holds its person.)
+    const kept = KEYS.map((key) => personKept(localStorage.getItem(key))).filter(Boolean);
+    if (kept.length && !kept.includes(person)) stillFor(kept[0]);
   } catch { /* storage blocked: then there's no shared sign-in either */ }
 }
 

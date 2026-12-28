@@ -1814,6 +1814,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "send_held_notifications": {
+  "args": "p_only_count boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "set_budgets": {
   "args": "p_budgets jsonb",
   "returns": "void",

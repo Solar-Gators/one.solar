@@ -1073,6 +1073,10 @@ export const api = {
     unwrap(await supabase.rpc('retry_notification_anyway', { p_id: id }));
   },
   /** Every failed or waiting-to-try-again message from the last week: { retried, left_out } (124). onlyCount: how many it would be. */
+  /** 134: messages over someone's daily limit: { sent, left_out }. onlyCount: how many would go, sending nothing. */
+  async sendHeldMessages({ onlyCount = false } = {}) {
+    return unwrap(await supabase.rpc('send_held_notifications', { p_only_count: onlyCount }));
+  },
   async retryFailedNotifications({ onlyCount = false } = {}) {
     return unwrap(await supabase.rpc('retry_failed_notifications', { p_only_count: onlyCount }));
   },

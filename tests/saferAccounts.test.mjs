@@ -83,7 +83,9 @@ await test('inviting the whole team goes out, also a few times a day; one person
   assert.equal(await box('not held'), 300);
   assert.equal((await one(`select count(*)::int n from ev_events`)).n, 12, 'the events are all saved');
   assert.equal((await one(`select count(distinct event_id)::int n from ev_invitees`)).n, 12, 'and everybody is invited on the site');
-  assert.ok(await box('held') <= 300, 'and the log doesn\'t fill up');
+  assert.equal(await box('held'), team * 12 - 300, 'the rest waits');
+  for (let i = 12; i < 26; i++) await invite(lead, i);
+  assert.equal(await box('held'), 1000, 'and the log doesn\'t fill up');
   assert.match((await one(`select error from notification_outbox where held limit 1`)).error, /Liam Lead had already caused 300/);
 });
 
@@ -123,6 +125,55 @@ await test('the limit is a day\'s: tomorrow the person can send again', async ()
   assert.equal(await box('held'), held);
 });
 
+const change = (who, id, p) => by(who, 'ev_save_event', id, p);
+const cancels = (where) => box(`payload ->> 'what' like 'Cancelled: %' and ${where}`);
+
+await test('the planner is told how many invitations wait; a cancellation never waits behind invitations', async () => {
+  await on();
+  const first = await invite(lead, 0);
+  assert.deepEqual([first.email_held, first.email_dropped], [0, 0]);
+  const team = await box();
+  const made = [first];
+  for (let i = 1; i < 6; i++) made.push(await invite(lead, i));
+  assert.equal(made.reduce((n, e) => n + e.email_held, 0), await box('held'), 'each save says its own');
+  assert.equal(made[5].email_held, team);
+  await change(lead, first.id, { cancelled: true, cancel_note: 'Rain' });
+  assert.equal(await cancels('not held'), team, 'everyone hears it');
+  for (const e of made.slice(1, 4)) await change(lead, e.id, { cancelled: true });
+  assert.equal(await cancels('not held'), 150, 'they have a limit of their own');
+  assert.ok(await cancels('held') > 0);
+  // other people's titles can't pass for one
+  const e = await change(lead, null, { title: 'Cancelled: x', starts_at: new Date(Date.now() + 864e5).toISOString(), invite: { all: true }, notify: true });
+  assert.equal(e.email_held, team);
+});
+
+await test('an Admin sends everything held that is still in date, once, as the event is now', async () => {
+  await on();
+  const made = [];
+  for (let i = 0; i < 9; i++) made.push(await invite(lead, i));
+  const team = (await one(`select count(*)::int n from ev_invitees where event_id = $1`, [made[8].id])).n - 1;   // not the planner
+  const [moved, off, started, uninvited] = [made[8], made[7], made[6], made[5]];
+  await change(lead, moved.id, { title: 'Moved meeting', location: 'Weil 270' });
+  await change(lead, off.id, { cancelled: true });
+  await db.query(`update ev_events set starts_at = now() - interval '1 hour' where id = $1`, [started.id]);
+  await change(lead, uninvited.id, { invite: { people: [felix] } });
+  for (const who of [lead, coord, felix, gus, jonah, null]) await refused(who, /./, 'send_held_notifications', false);
+  const count = await by(admin, 'send_held_notifications', true);
+  assert.equal(await box(`status = 'pending'`), 300 + team, 'counting sends nothing (300, and one cancellation for everyone)');
+  const r = await by(admin, 'send_held_notifications', false);
+  assert.deepEqual(r, count);
+  assert.equal(await box(`payload ->> 'app_path' like '%${moved.id}' and status = 'pending'`), team);
+  assert.equal(await box(`payload ->> 'app_path' like '%${off.id}' and status = 'pending' and payload ->> 'what' like 'You%'`), 0);
+  assert.equal(await box(`payload ->> 'app_path' like '%${started.id}' and status = 'pending'`), 0);
+  assert.equal(await box(`payload ->> 'app_path' like '%${uninvited.id}' and status = 'pending' and held is false and retried_at is not null`), 1, 'only who is still invited');
+  const { payload } = await one(`select payload from notification_outbox where payload ->> 'app_path' like '%${moved.id}' limit 1`);
+  assert.equal(payload.what, 'You\'re invited: Moved meeting');
+  assert.match(payload.details, /^Liam Lead invited you to Moved meeting on .* at Weil 270\. Let them know/);
+  assert.equal((await by(admin, 'send_held_notifications', false)).sent, 0, 'a second press sends nothing');
+  assert.equal((await one(`select max(n)::int n from (select count(*) n from notification_outbox where status = 'pending' group by recipient_id, payload ->> 'app_path', payload ->> 'what') x`)).n, 1, 'nobody gets one twice');
+  assert.equal(r.left_out, await box(`held and status = 'failed'`));
+});
+
 // ---- 2. deleting an account -----------------------------------------------------------------------------------------
 console.log('Deleting an account');
 async function item(over = {}) {
@@ -143,10 +194,98 @@ await test('someone with Workbench history can be deleted: work, comments and hi
   await refused(coord, /./, 'remove_person', dante, 'x');
   await by(admin, 'remove_person', dante, 'Asked to be removed');
   await db.exec('set constraints all immediate');
-  assert.equal(await one(`select 1 from profiles where id = $1`, [dante]), undefined);
+  const left = await one(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [dante]);
+  assert.deepEqual(left, { full_name: 'Dante Diaz', email: `deleted:${dante}`, gone: true });
+  assert.equal(await one(`select 1 from auth.users where id = $1`, [dante]), undefined);
   assert.deepEqual(await all(`select id, actor_name, summary, data from pm_events where id = any($1) order by id`, [history.map((h) => h.id)]), history);
-  assert.equal((await one(`select count(*)::int n from pm_comments where body = 'Cut it on Friday'`)).n, 1);
-  assert.equal((await one(`select owner_id from pm_items where id = $1`, [it.id])).owner_id, null);
+  assert.equal((await one(`select author_id from pm_comments where body = 'Cut it on Friday'`)).author_id, dante);
+  assert.equal((await one(`select owner_id from pm_items where id = $1`, [it.id])).owner_id, dante);
+});
+
+/** Every table's rows, as text. */
+async function everything() {
+  const out = {};
+  for (const { t } of await all(`select relname t from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`)) {
+    out[t] = (await all(`select to_jsonb(x)::text r from public."${t}" x order by 1`)).map((x) => x.r);
+  }
+  return out;
+}
+const ONLY_THEIRS = ['ai_connections', 'ai_log', 'ai_requests', 'inventory_prefs', 'notification_outbox', 'os_mentions', 'os_notices', 'pm_members', 'pm_notifications',
+  'pm_prefs', 'pm_views', 'request_watchers', 'sgaa_alumni', 'sgaa_contacts', 'sponsor_watchers', 'vault_prefs'];
+
+await test('someone who used everything is deleted: every table that points at a person, before and after', async () => {
+  const links = await all(`select conrelid::regclass::text t, a.attname c from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+    where k.contype = 'f' and k.confrelid = 'public.profiles'::regclass and k.connamespace = 'public'::regnamespace`);
+  assert.equal((await one(`select count(*)::int n from pg_constraint where contype = 'f' and confrelid = 'auth.users'::regclass`)).n, 0, 'nothing hangs on the login itself');
+  const tables = [...new Set(links.map((l) => l.t))];
+  assert.ok(tables.length > 80, `${tables.length} tables`);
+  // One row in each, with this person in every place a person goes. (Its other values don't matter, so what checks them is off.)
+  await by(admin, 'deactivate_person', dante, 'Left');
+  await db.exec(`set session_replication_role = replica`);
+  for (const t of tables.filter((x) => x !== 'profile_roles')) {
+    for (const { c } of await all(`select conname c from pg_constraint where conrelid = $1::regclass and contype = 'c'`, [t])) await db.exec(`alter table ${t} drop constraint "${c}"`);
+    const cols = await all(`select a.attname c, format_type(a.atttypid, null) ty, a.attnotnull nn, a.attidentity <> '' or a.attgenerated <> '' auto, a.atthasdef d
+      from pg_attribute a where a.attrelid = $1::regclass and a.attnum > 0 and not a.attisdropped`, [t]);
+    const people = links.filter((l) => l.t === t).map((l) => l.c);
+    const set = cols.filter((x) => !x.auto && (people.includes(x.c) || (x.nn && !x.d))).map((x) => [x.c, people.includes(x.c) ? `'${dante}'`
+      : x.ty === 'uuid' ? 'gen_random_uuid()' : /\[\]$/.test(x.ty) ? `'{}'` : /^json/.test(x.ty) ? `'{}'` : /^(timestamp|date)/.test(x.ty) ? 'now()'
+        : /^(int|big|small|num|double|real)/.test(x.ty) ? '7' : x.ty === 'boolean' ? 'false' : /^time/.test(x.ty) ? `'09:00'` : `'x'`]);
+    await db.exec(`insert into ${t} (${set.map(([c]) => `"${c}"`).join(', ')}) values (${set.map(([, v]) => v).join(', ')})`);
+  }
+  await db.exec(`set session_replication_role = origin`);
+  await db.query(`update pm_views set sharing = 'private', name = 'Mine' where owner_id = $1`, [dante]);
+  await db.query(`insert into pm_views (owner_id, kind, name, sharing) values ($1, 'board', 'Everyone''s', 'team')`, [dante]);
+
+  const before = await everything();
+  await by(admin, 'remove_person', dante, '');
+  await db.exec('set constraints all immediate');
+  const after = await everything();
+  const changed = Object.keys(before).filter((t) => JSON.stringify(before[t]) !== JSON.stringify(after[t]));
+  assert.deepEqual(changed, [...ONLY_THEIRS, 'profiles', 'removed_people', 'role_changes'].sort());
+  for (const t of ONLY_THEIRS.filter((x) => x !== 'pm_views')) {
+    assert.deepEqual(after[t], before[t].filter((r) => !r.includes(dante)), `${t}: only their own rows go`);
+  }
+  assert.equal(after.profiles.length, before.profiles.length);
+  assert.equal(after.removed_people.length, before.removed_people.length + 1);
+  assert.equal(after.role_changes.length, before.role_changes.length + 1);
+  assert.deepEqual((await all(`select name, owner_id from pm_views`)), [{ name: 'Everyone\'s', owner_id: admin }]);
+});
+
+await test('shared boards go to someone who may manage them already; private ones go', async () => {
+  const { space } = await item();
+  const role = async (cap) => (await one(`select id from pm_roles where project_id = $1 and ('boards' = any(caps)) = $2 order by sort limit 1`, [space.id, cap])).id;
+  for (const [who, cap] of [[dante, true], [felix, false], [lead, true]]) await db.query(`insert into pm_members (project_id, user_id, role_id) values ($1, $2, $3)`, [space.id, who, await role(cap)]);
+  const view = (name, sharing, more = {}) => by(dante, 'pm_save_view', null, { kind: 'board', name, sharing, project_id: space.id, config: {}, ...more });
+  await view('For the Space', 'project');
+  await view('For the team', 'team');
+  await view('For two', 'people', { shared_with: [felix, lead] });
+  await view('For nobody', 'people', { shared_with: [] });
+  await view('Mine', 'private');
+  await by(admin, 'deactivate_person', dante, '');
+  await by(admin, 'remove_person', dante, '');
+  const owners = Object.fromEntries((await all(`select name, owner_id from pm_views`)).map((v) => [v.name, v.owner_id]));
+  assert.deepEqual(Object.keys(owners).sort(), ['For the Space', 'For the team', 'For two']);
+  assert.ok([felix, lead].includes(owners['For two']), 'one of the people who could see it');
+  for (const v of ['For the Space', 'For the team']) {
+    assert.ok((await one(`select 'boards' = any(pmx_caps_for($1, $2)) ok`, [space.id, owners[v]])).ok);
+    assert.notEqual(owners[v], felix);
+  }
+});
+
+await test('a deleted account stays as it is, frees the name, and a guest who never joined goes completely', async () => {
+  await by(admin, 'remove_person', jonah, '');
+  for (const [fn, ...args] of [['reactivate_person', jonah, ['member']], ['sgaa_set_alum', jonah, true]]) await refused(admin, /./, fn, ...args);
+  await refused(jonah, /deleted/, 'update_my_profile', 'Ada Boss');   // a page still open with the old sign-in
+  assert.equal((await one(`select is_member($1) m`, [jonah])).m, false);
+  await assert.rejects(by(admin, 'remove_person', jonah, ''), /already deleted/);
+  await by(gus, 'update_my_profile', 'Jonah Former');
+  const back = await person('Jonah Former', ['member'], 'jonah.former@ufl.edu');
+  assert.notEqual(back, jonah);
+  await by(admin, 'decline_guest', gus, '');
+  assert.equal(await one(`select 1 from profiles where id = $1`, [gus]), undefined);
+  // deleted in Supabase itself while on the team: out, with the name kept
+  await db.query(`delete from auth.users where id = $1`, [felix]);
+  assert.deepEqual((await one(`select full_name, roles_of(id) r, deleted_at is not null gone from profiles where id = $1`, [felix])), { full_name: 'Felix Member', r: ['alumni'], gone: true });
 });
 
 await test('the history still can\'t be changed: not the name, not the words, not the link of somebody who is here', async () => {
@@ -287,6 +426,25 @@ await test('50 open drafts each; sending or deleting one makes room', async () =
   await by(dante, 'save_request', id, { title: 'Still editable', data: {} }, JSON.stringify([ITEM]), 'draft');
   await db.query(`update requests set status = 'Submitted' where id = $1`, [id]);
   await draft(dante);
+});
+
+await test('a draft over a limit can still be saved, as long as it doesn\'t grow', async () => {
+  const items = (n, notes = 5) => Array.from({ length: n }, (_, i) => ({ item_name: `Bolt ${i}`, vendor: 'McMaster', quantity: 1, unit_price: 1, notes: 'n'.repeat(notes) }));
+  const number = await by(dante, 'save_request', null, { title: 'Bolts' }, items(3), 'draft');
+  const { id } = await one(`select id from requests where request_number = $1`, [number]);
+  await db.exec(`set session_replication_role = replica`);
+  await db.query(`update requests set title = $2, justification = $3 where id = $1`, [id, 't'.repeat(300), 'j'.repeat(6000)]);
+  await db.query(`update request_items set notes = $2 where request_id = $1 and position = 0`, [id, 'n'.repeat(7000)]);
+  await db.query(`insert into request_items (request_id, position, item_name, vendor, quantity) select $1, g, 'Nut', 'McMaster', 1 from generate_series(3, 219) g`, [id]);
+  await db.exec(`set session_replication_role = origin`);
+  const save = (title, just, list) => [dante, 'save_request', id, { title, justification: just }, list, 'draft'];
+  await by(...save('Shorter title', 'j'.repeat(6000), items(220, 7000)));
+  await by(...save('Shorter title', 'j'.repeat(5900), items(210)));
+  await refused(dante, /200 items/, ...save('Shorter title', '', items(211)).slice(1));
+  await refused(dante, /too long/, ...save('Shorter title', 'j'.repeat(5901), items(3)).slice(1));
+  await refused(dante, /too much text/, ...save('Shorter title', '', items(3, 5001)).slice(1));
+  // what one order had doesn't make room in another
+  await refused(dante, /200 items/, 'save_request', null, { title: 'New' }, items(201), 'draft');
 });
 
 await test('an older order over a limit can still move on', async () => {

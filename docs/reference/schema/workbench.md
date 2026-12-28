@@ -86,6 +86,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 project_id uuid pk → pm_projects, user_id uuid pk → profiles, role_id uuid! → pm_roles, added_by uuid → profiles, added_at timestamptz!
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
+Triggers: deleted_person_stays
 
 ### pm_notifications
 id bigint pk, user_id uuid! → profiles, project_id uuid → pm_projects, item_id uuid → pm_items, kind text!, title text!, body text!, actor_name text!, created_at timestamptz!, read_at timestamptz
@@ -336,7 +337,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_item_car` · 074:22
 - `pmx_item_mentions` · 093:48
 - `pmx_part_use_undone` · 122:181
-- `pmx_permanent` · 134:73 · 051, and 134: the link to a deleted account may go (that's the database's own "on delete set null"), nothing…
+- `pmx_permanent` · 051:668
 - `pmx_project_kinds` · 063:135
 - `pmx_space_for_subsystem` · 072:64
 - `pmx_type_kind` · 063:110

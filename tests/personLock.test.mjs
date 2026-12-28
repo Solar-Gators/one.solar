@@ -32,7 +32,7 @@ async function page() {
   globalThis.addEventListener = (type, fn) => (on[type] ||= []).push(fn);
   const m = await import(`../shared/person-lock.js?page=${++n}`);
   const key = `sb-${new URL((await import('../shared/config.js')).SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
-  return { ...m, save: (sub, headers = { Authorization: `Bearer ${token(sub)}` }) => m.personFetch('/rest/v1/rpc/save_request', { method: 'POST', headers }),
+  return { ...m, key, wake: () => on.pageshow.forEach((f) => f({ persisted: true })), save: (sub, headers = { Authorization: `Bearer ${token(sub)}` }) => m.personFetch('/rest/v1/rpc/save_request', { method: 'POST', headers }),
     otherTab: (value, k = key) => on.storage.forEach((f) => f({ key: k, newValue: value === null ? null : JSON.stringify(value) })) };
 }
 
@@ -69,6 +69,42 @@ await test('a page drawn signed out, or a sign-in on the page itself, takes whoe
   p.pageFor('ana');
   await assert.rejects(p.signingInHere(async () => { throw new Error('wrong password'); }), /wrong password/);
   assert.ok(!p.stillFor('ben'), 'a failed sign-in changes nothing');
+});
+
+await test('a refused sign-in or email link leaves the page with its person', async () => {
+  const p = await page();
+  p.pageFor('ana');
+  assert.deepEqual(await p.signingInHere(async () => ({ data: {}, error: { message: 'Email link is invalid or has expired' } })), { data: {}, error: { message: 'Email link is invalid or has expired' } });
+  p.otherTab({ user: { id: 'ben' } });
+  assert.ok(p.isLocked());
+});
+
+await test('signing out in another tab is passed on, only while the page is somebody\'s', async () => {
+  const p = await page();
+  let told = 0;
+  p.signedOutElsewhere(() => told++);
+  p.otherTab(null);
+  assert.equal(told, 0, 'drawn signed out');
+  p.pageFor('ana');
+  p.otherTab({ user: { id: 'ana' } });
+  p.otherTab(null, 'sb-something-else');
+  assert.equal(told, 0);
+  p.otherTab(null);
+  assert.equal(told, 1);
+});
+
+await test('back to a sleeping tab: another person locks it; a second, unused sign-in kept beside the page\'s own does not', async () => {
+  const kept = {};
+  globalThis.localStorage = { getItem: (k) => kept[k] ?? null };
+  const p = await page();
+  const real = p.key;
+  p.pageFor('ana');
+  Object.assign(kept, { [real]: JSON.stringify({ user: { id: 'ben' } }), 'sg-orders-fake-session': JSON.stringify({ user: { id: 'ana' } }) });
+  p.wake();
+  assert.ok(!p.isLocked());
+  delete kept['sg-orders-fake-session'];
+  p.wake();
+  assert.ok(p.isLocked());
 });
 
 await test('requests without a person (the public key, files, other sites) go out as before', async () => {

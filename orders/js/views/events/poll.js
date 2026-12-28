@@ -224,7 +224,7 @@ export async function renderPollForm(el, ctx) {
     try {
       const saved = await ev.savePoll(editing || null, body);
       releaseGuard();
-      setFlash(editing ? 'Saved.' : `Sent "${saved.title}".`);
+      setFlash((editing ? 'Saved.' : `Sent "${saved.title}".`) + ev.heldNote(saved));
       location.hash = pollHref(saved.id);
     } catch (e2) {
       btn.disabled = false;

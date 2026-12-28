@@ -351,7 +351,7 @@ export async function renderPerson(el, { params, config, rerender }) {
           </div>
         </div>
         <div class="os-phead-actions">
-          ${p.me ? `<a class="btn btn-secondary" href="${esc(appUrl('account/'))}">My account</a>` : `<a class="btn btn-secondary" href="${esc(teams)}" target="_blank" rel="noopener">Message on Teams</a>
+          ${p.me ? `<a class="btn btn-secondary" href="${esc(appUrl('account/'))}">My account</a>` : /^deleted:/.test(p.profile.email) ? '<span class="muted small">Their account was deleted</span>' : `<a class="btn btn-secondary" href="${esc(teams)}" target="_blank" rel="noopener">Message on Teams</a>
           <a class="btn btn-secondary" href="mailto:${esc(p.profile.email)}">Email</a>`}
         </div>
       </header>

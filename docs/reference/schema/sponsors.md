@@ -26,7 +26,7 @@ Triggers: require_member_write
 card_id uuid pk → sponsor_cards, user_id uuid pk → profiles
 
 Read: `(( SELECT has_permission('sponsors.view'::text) AS has_permission) OR ( SELECT has_permission('sponsors.edit'::text) AS has_permission))`
-Triggers: require_member_write
+Triggers: deleted_person_stays, require_member_write
 
 ## Functions the website calls (17)
 

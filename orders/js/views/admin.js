@@ -164,7 +164,7 @@ async function renderPeople(el, { rerender, config }, part) {
   const v52 = Number(config?.schemaVersion) >= 52;
   const load = softReads();
   const [people, removed, problems, changes, alums, org, needed] = await Promise.all([
-    api.listProfiles(),
+    api.listProfiles().then((all) => all.filter((p) => !p.deleted_at)),   // 134: only the name is left of a deleted account
     part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
     showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
@@ -449,7 +449,9 @@ async function renderPeople(el, { rerender, config }, part) {
           title: `Delete ${name}'s account for good?`,
           label: `Type their email (${person.email}) to confirm`,
           placeholder: person.email,
-          hint: 'Their login is deleted and can\'t be brought back. Their requests, approvals, evals and eval notes keep their name. If they sign up again, they\'re flagged here.',
+          hint: `This can't be undone. ${isFormer(person)
+            ? 'Deleted: their login, settings, notifications, Space memberships, private Workbench views, AI connections and alumni hub details. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them.'
+            : 'They never joined the team, so their account goes with everything in it.'} If they sign up again, they're flagged here.`,
           ok: 'Delete permanently',
           danger: true,
         });

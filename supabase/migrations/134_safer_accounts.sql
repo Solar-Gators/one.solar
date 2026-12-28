@@ -5,11 +5,13 @@ select public.migration_begin(134);
 -- =============================================================================
 --
 --   1. One person can cause at most 300 emails (and 300 Teams messages) in 24 hours; inviting the whole team is about 60.
---      What's over it isn't sent: it shows as failed in the notification log, which tells the Admins (113), and "Retry all
---      failed" leaves it out. What the person did is saved, and still shows in people's Inbox. Admins have no limit, nor
---      have messages the site sends by itself.
---   2. remove_person() works for people with Workbench history: the history keeps its text and name, and only the link to
---      the deleted account goes.
+--      Cancelled, moved and back-on messages have 150 of their own, so invitations never hold them up.
+--      What's over it is held: it shows as failed in the notification log, which tells the Admins (113), who can send what
+--      is still in date with one button. The planner is told. What the person did is saved, and still shows in people's
+--      Inbox. Admins have no limit, nor have messages the site sends by itself.
+--   2. Deleting an account deletes the login and what was only theirs. The profile stays with just the name on it, so
+--      everything that points at it (comments, evaluations, orders, attendance…) keeps the name, for exactly the people who
+--      could see it before. Boards and views they shared go to somebody who may manage them.
 --   3. A name has at most 80 letters and can't be one somebody else on the team (or formerly on it) has. A change is kept
 --      in the role history, at most 5 a day.
 --   4. Sharing Workbench work with alumni needs to be able to see it. From a private Space only somebody who can edit there
@@ -17,7 +19,7 @@ select public.migration_begin(134);
 --   5. Signed-out errors: one that's already in the list is still counted during a flood, what's left out is counted, at most
 --      2,000 are kept, and old ones go by themselves.
 --   6. Limits on what an order holds (far above any real one), 50 open drafts per person, and no links that run code.
---      Orders over a limit already keep what they have.
+--      Orders over a limit already can still be saved, as long as they don't grow.
 --
 --   No function's arguments change, so pages opened before this keep working.
 -- =============================================================================
@@ -28,26 +30,42 @@ alter table public.notification_outbox
   add column if not exists held boolean not null default false;  -- over the day's limit: not sent
 create index if not exists notification_outbox_caused_idx on public.notification_outbox (caused_by, channel, created_at) where caused_by is not null;
 
+/** News about something people already count on: cancelled, moved, back on. (These words are the site's own: 075, 103.) */
+create or replace function public.notification_is_change(p_event text, p_payload jsonb)
+returns boolean
+language sql immutable set search_path = pg_catalog
+as $$
+  select p_event in ('event_invite', 'event_schedule')
+    and coalesce(p_payload ->> 'what', '') ~ '^(Cancelled|Back on|Shift cancelled|Shift moved|Shift changed|Taken off a shift): ';
+$$;
+
 create or replace function public.notification_sender_limit()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
-  c_limit constant int := 300;   -- Gmail stops at about 500 a day, for the whole team
-  v_sent  int;
-  v_held  int;
+  -- Gmail stops at about 500 a day, for the whole team
+  v_change boolean := notification_is_change(new.event, new.payload);
+  v_limit  int := case when v_change then 150 else 300 end;
+  v_sent   int;
+  v_held   int;
 begin
   new.caused_by := auth.uid();
   if new.caused_by is null or new.status <> 'pending' or is_admin() then return new; end if;
   perform pg_advisory_xact_lock(hashtext('team_message_limit'), hashtext(new.caused_by::text));   -- two pages at once count each other's
   select count(*) filter (where not held), count(*) filter (where held) into v_sent, v_held from notification_outbox
-  where caused_by = new.caused_by and channel = new.channel and created_at > now() - interval '24 hours';
-  if v_sent < c_limit then return new; end if;
-  if v_held >= c_limit then return null; end if;   -- the log shows the first ones; the rest would only fill it
+  where caused_by = new.caused_by and channel = new.channel and created_at > now() - interval '24 hours'
+    and notification_is_change(event, payload) = v_change;
+  if v_sent < v_limit then return new; end if;
+  if v_held >= 1000 then   -- far past any real day: the log would only fill up
+    perform set_config('onesolar.mail_dropped', (coalesce(nullif(current_setting('onesolar.mail_dropped', true), ''), '0')::int + 1)::text, true);
+    return null;
+  end if;
+  perform set_config('onesolar.mail_held', (coalesce(nullif(current_setting('onesolar.mail_held', true), ''), '0')::int + 1)::text, true);
   new.status := 'failed';
   new.held := true;
   new.failed_at := now();
-  new.error := format('Not sent: %s had already caused %s of these in 24 hours, the most one person can.', coalesce(nullif(my_display_name(), ''), 'this person'), c_limit);
+  new.error := format('Held: %s had already caused %s of these in 24 hours, the most one person can.', coalesce(nullif(my_display_name(), ''), 'this person'), v_limit);
   return new;
 end;
 $$;
@@ -68,19 +86,253 @@ as $$
     nullif(notification_outdated(m.event, m.request_id, m.payload), ''));
 $$;
 
--- ---- 2. deleting an account keeps the Workbench's history -----------------------------------------------------------
--- 051, and 134: the link to a deleted account may go (that's the database's own "on delete set null"), nothing else.
-create or replace function public.pmx_permanent()
-returns trigger language plpgsql security definer set search_path = public, pg_temp
+/** Why a held message shouldn't go out any more ('' if it still should). */
+create or replace function public.notification_held_outdated(m public.notification_outbox)
+returns text
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_path text := coalesce(m.payload ->> 'app_path', '');
+  v_id   uuid := substring(v_path from '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')::uuid;
+  v_why  text := notification_outdated(m.event, m.request_id, m.payload);
+begin
+  if v_why <> '' then return v_why; end if;
+  if m.recipient_id is not null and is_former_member(m.recipient_id) then return 'This person left the team.'; end if;
+  if m.maybe_arrived then return 'It may have arrived already.'; end if;
+  if m.event = 'event_invite' and v_id is not null
+     and not exists (select 1 from ev_invitees where event_id = v_id and user_id = m.recipient_id and not excused) then
+    return 'They aren''t invited any more.';
+  end if;
+  if m.event = 'event_schedule' and v_id is not null then
+    if v_path like '%/poll/%' and not exists (select 1 from ev_polls where id = v_id and closed_at is null and (deadline is null or deadline > now())) then
+      return 'The poll is over.';
+    elsif v_path like '%/s/%' and not exists (select 1 from ev_schedules where id = v_id and status = 'published') then
+      return 'The schedule is closed.';
+    elsif v_path like '%/e/%' and not exists (select 1 from ev_events where id = v_id and cancelled_at is null and starts_at > now()) then
+      return 'The event is over or cancelled.';
+    end if;
+  end if;
+  return '';
+end;
+$$;
+
+/**
+ * Admin → Notifications → "Send held messages": everything held in the last 7 days that's still in date, each once.
+ * An invitation goes out with the event's time and place as they are now.
+ */
+create or replace function public.send_held_notifications(p_only_count boolean default false)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_ids  bigint[];
+  v_left int;
+begin
+  perform require_permission('site.admin');
+  perform pg_advisory_xact_lock(hashtext('send_held_notifications'));
+  with waiting as (
+    select o.id, o.recipient_id, o.channel, o.event, o.request_id, o.payload ->> 'app_path' as path, o.payload ->> 'what' as what,
+           row_number() over (partition by o.recipient_id, o.channel, o.event, o.request_id, o.payload ->> 'app_path', o.payload ->> 'what',
+                              case when o.payload ->> 'app_path' = 'events/#/events' then o.payload ->> 'details' end order by o.id desc) as n
+    from notification_outbox o
+    where o.held and o.status = 'failed' and o.due_at >= now() - interval '7 days' and notification_held_outdated(o) = '')
+  select coalesce(array_agg(w.id), '{}') into v_ids from waiting w
+  where w.n = 1 and not exists (   -- the same one went out since
+    select 1 from notification_outbox x where x.id > w.id and x.recipient_id = w.recipient_id and x.channel = w.channel and x.event = w.event
+      and x.status in ('pending', 'sending', 'sent') and x.request_id is not distinct from w.request_id
+      and x.payload ->> 'app_path' = w.path and x.payload ->> 'what' = w.what and w.path <> 'events/#/events');
+  select count(*) into v_left from notification_outbox
+  where held and status = 'failed' and due_at >= now() - interval '7 days' and id <> all (v_ids);
+  if not p_only_count then
+    update notification_outbox o set status = 'pending', held = false, attempts = 0, error = '', failed_at = null, send_after = now(), retried_at = now(),
+      payload = coalesce((
+        select o.payload || jsonb_build_object('what', 'You''re invited: ' || e.title,
+          'details', coalesce(nullif(o.payload ->> 'actor', ''), 'Someone') || ' invited you to ' || e.title || ' on ' || evx_when(e.starts_at)
+                     || case when e.location <> '' then ' at ' || e.location else '' end || '.'
+                     || case when e.ask_rsvp then ' Let them know if you can make it.' else '' end)
+        from ev_events e where o.event = 'event_invite' and o.payload ->> 'what' like 'You''re invited: %'
+          and o.payload ->> 'app_path' = 'events/#/events/e/' || e.id), o.payload)
+    where o.id = any (v_ids) and o.held and o.status = 'failed';
+  end if;
+  return jsonb_build_object('sent', cardinality(v_ids), 'left_out', v_left);
+end;
+$$;
+
+/** Tells the planner's page how much of the email this save caused waits for an Admin (email_held), or won't go (email_dropped). */
+create or replace function public.evx_with_held(p_saved jsonb)
+returns jsonb
+language sql stable set search_path = pg_catalog
+as $$
+  select p_saved || jsonb_build_object('email_held', coalesce(nullif(current_setting('onesolar.mail_held', true), ''), '0')::int,
+                                       'email_dropped', coalesce(nullif(current_setting('onesolar.mail_dropped', true), ''), '0')::int);
+$$;
+
+-- Same as 076, plus what's held.
+create or replace function public.ev_save_event(p_id uuid, p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  -- pm_move_item takes an item's history with it to the other project (only the project changes)
-  if tg_op = 'UPDATE' and coalesce(current_setting('pm.move', true), '') = '1' then return new; end if;
-  if tg_op = 'UPDATE' and old.actor_id is not null and new.actor_id is null and to_jsonb(new) - 'actor_id' = to_jsonb(old) - 'actor_id'
-     and not exists (select 1 from profiles where id = old.actor_id) then return new; end if;
-  if tg_op = 'DELETE' and not exists (select 1 from pm_projects where id = old.project_id) then return old; end if;
-  if tg_op = 'DELETE' and old.item_id is not null and not exists (select 1 from pm_items where id = old.item_id) then return old; end if;
-  raise exception 'Project history is permanent: it can''t be changed or deleted.';
+  perform set_config('onesolar.mail_held', '', true), set_config('onesolar.mail_dropped', '', true);
+  if p_id is not null then perform evx_not_a_shift(p_id); end if;
+  return evx_with_held(evx_save_event_064(p_id, evx_keep_joined(coalesce(p, '{}'), (select invite from ev_events where id = p_id))));
+end;
+$$;
+
+create or replace function public.ev_save_poll(p_id uuid, p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  perform set_config('onesolar.mail_held', '', true), set_config('onesolar.mail_dropped', '', true);
+  return evx_with_held(evx_save_poll_075(p_id, evx_keep_joined(coalesce(p, '{}'), (select invite from ev_polls where id = p_id))));
+end;
+$$;
+
+create or replace function public.ev_save_schedule(p_id uuid, p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  perform set_config('onesolar.mail_held', '', true), set_config('onesolar.mail_dropped', '', true);
+  return evx_with_held(evx_save_schedule_075(p_id, evx_keep_joined(coalesce(p, '{}'), (select invite from ev_schedules where id = p_id))));
+end;
+$$;
+
+-- ---- 2. deleting an account keeps the name on the work --------------------------------------------------------------
+-- The profile outlives the login, as a nameplate: nothing that points at it changes, and nobody sees more than before.
+alter table public.profiles add column if not exists deleted_at timestamptz;   -- the login is gone; only the name is left
+alter table public.profiles drop constraint if exists profiles_id_fkey;        -- (was: on delete cascade; person_account_deleted() below)
+alter table public.ev_links drop constraint if exists ev_links_created_by_fkey;
+alter table public.ev_links add constraint ev_links_created_by_fkey foreign key (created_by) references public.profiles (id) on delete set null;
+
+/** A login was deleted (remove_person, decline_guest, or in Supabase itself). Someone who never joined goes completely. */
+create or replace function public.person_account_deleted()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_p     profiles;
+  v_old   text[];
+  v_was   text := coalesce(current_setting('onesolar.roles_logged', true), '');
+  v       pm_views;
+  v_to    uuid;
+begin
+  select * into v_p from profiles where id = old.id for update;
+  if not found then return null; end if;
+  if v_p.accepted_at is null and not is_member(old.id) and not is_former_member(old.id) then
+    delete from profiles where id = old.id;
+    return null;
+  end if;
+
+  if not is_former_member(old.id) then   -- deleted in Supabase while still on the team
+    v_old := roles_of(old.id);
+    perform set_config('onesolar.roles_logged', 'on', true);
+    insert into profile_roles (user_id, role) values (old.id, 'alumni');   -- replaces every other role
+    if v_was <> 'on' then perform log_role_change(old.id, v_old, roles_of(old.id), 'deactivate_person', 'The account was deleted.'); end if;
+    perform set_config('onesolar.roles_logged', v_was, true);
+  end if;
+
+  -- Boards and views others use go on: to the Space's lead, somebody else who may manage its boards, or an Admin.
+  -- One shared with some people goes to one of them who can open it. Private ones go with the account.
+  for v in select * from pm_views where owner_id = old.id and sharing <> 'private' loop
+    if v.sharing = 'people' then
+      select s.u into v_to from unnest(v.shared_with) with ordinality s(u, n)
+      where s.u <> old.id and is_member(s.u) and (v.project_id is null or 'view' = any (pmx_caps_for(v.project_id, s.u))) order by s.n limit 1;
+    else
+      select c.u into v_to from (
+        select lead_id as u, 1 as n, null::timestamptz as since from pm_projects where id = v.project_id
+        union all select user_id, 2, added_at from pm_members where project_id = v.project_id
+        union all select user_id, case when user_id = auth.uid() then 3 else 4 end, null from profile_roles where role = 'admin') c
+      where c.u <> old.id and is_member(c.u) and (v.project_id is null or 'boards' = any (pmx_caps_for(v.project_id, c.u)))
+      order by c.n, c.since, c.u limit 1;
+    end if;
+    if v_to is not null then update pm_views set owner_id = v_to, shared_with = array_remove(shared_with, v_to) where id = v.id; end if;
+  end loop;
+
+  -- What was only theirs.
+  delete from pm_views where owner_id = old.id;
+  delete from pm_members where user_id = old.id;
+  delete from pm_prefs where user_id = old.id;
+  delete from pm_notifications where user_id = old.id;
+  delete from os_notices where user_id = old.id;
+  delete from os_mentions where user_id = old.id;
+  delete from notification_outbox where recipient_id = old.id;
+  delete from request_watchers where user_id = old.id;
+  delete from sponsor_watchers where user_id = old.id;
+  delete from inventory_prefs where user_id = old.id;
+  delete from vault_prefs where user_id = old.id;
+  delete from ai_requests where user_id = old.id;
+  delete from ai_log where user_id = old.id;
+  delete from ai_connections where user_id = old.id;
+  delete from sgaa_contacts where user_id = old.id;
+  delete from sgaa_alumni where user_id = old.id;
+
+  update profiles set full_name = coalesce(nullif(btrim(full_name), ''), 'A former member'), email = 'deleted:' || id,
+    notify_email = false, notify_teams = false, notify_events = '{}', deleted_at = now() where id = old.id;
+  return null;
+end;
+$$;
+drop trigger if exists on_auth_user_deleted on auth.users;
+create trigger on_auth_user_deleted after delete on auth.users for each row execute function public.person_account_deleted();
+
+/** A deleted account's name and "Former member" stay as they are: no new role, no alumni page, no other name. */
+create or replace function public.deleted_person_stays()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  if exists (select 1 from profiles where deleted_at is not null
+             and id = case when tg_table_name = 'profiles' then (to_jsonb(old) ->> 'id')::uuid
+                           else (coalesce(to_jsonb(new), to_jsonb(old)) ->> 'user_id')::uuid end) then
+    if tg_table_name in ('request_watchers', 'sponsor_watchers', 'pm_members') then return null; end if;   -- put back with something that was deleted: without them
+    raise exception 'This account was deleted, so it can''t be changed. If they come back, they sign up again.';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+drop trigger if exists deleted_person_stays on public.profiles;
+create trigger deleted_person_stays before update on public.profiles for each row when (old.deleted_at is not null) execute function public.deleted_person_stays();
+drop trigger if exists deleted_person_stays on public.profile_roles;
+create trigger deleted_person_stays before insert or update or delete on public.profile_roles for each row execute function public.deleted_person_stays();
+drop trigger if exists deleted_person_stays on public.request_watchers;
+create trigger deleted_person_stays before insert on public.request_watchers for each row execute function public.deleted_person_stays();
+drop trigger if exists deleted_person_stays on public.sponsor_watchers;
+create trigger deleted_person_stays before insert on public.sponsor_watchers for each row execute function public.deleted_person_stays();
+drop trigger if exists deleted_person_stays on public.pm_members;
+create trigger deleted_person_stays before insert on public.pm_members for each row execute function public.deleted_person_stays();
+drop trigger if exists deleted_person_stays on public.sgaa_alumni;
+create trigger deleted_person_stays before insert on public.sgaa_alumni for each row execute function public.deleted_person_stays();
+
+-- Same as 044, except: only once.
+create or replace function public.remove_person(p_user_id uuid, p_note text default '')
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_p profiles;
+begin
+  perform require_permission('users.manage');
+  if not is_admin() then raise exception 'Only an Admin can delete an account. Deactivate them instead: that keeps their history.'; end if;
+  select * into v_p from profiles where id = p_user_id;
+  if not found then raise exception 'User not found.'; end if;
+  if v_p.deleted_at is not null then raise exception 'This account was already deleted.'; end if;
+  if p_user_id = auth.uid() then raise exception 'You can''t delete your own account here.'; end if;
+  if is_member(p_user_id) then raise exception 'Deactivate them first. Deleting is only for former members and guests.'; end if;
+
+  -- What they had on the team: for a former member, the roles they had before they were deactivated.
+  insert into removed_people (email, full_name, roles, note, removed_by, removed_by_name)
+  values (v_p.email, coalesce(v_p.full_name, ''),
+          case when is_former_member(p_user_id)
+               then coalesce((select old_roles from role_changes where target_id = p_user_id and via = 'deactivate_person'
+                              order by id desc limit 1), '{}')
+               else roles_of(p_user_id) end,
+          trim(coalesce(p_note, '')), auth.uid(), coalesce(my_display_name(), ''));
+  perform log_role_change(p_user_id, roles_of(p_user_id), '{}', 'remove_person', trim(coalesce(p_note, '')));
+
+  perform set_config('onesolar.roles_logged', 'on', true);
+  perform set_config('onesolar.removed_name', coalesce(v_p.full_name, ''), true);
+  delete from auth.users where id = p_user_id;   -- person_account_deleted() above keeps the name and removes the rest
+  perform set_config('onesolar.removed_name', '', true);
+  perform set_config('onesolar.roles_logged', 'off', true);
+  perform assert_someone_can_manage_users();
 end;
 $$;
 
@@ -114,7 +366,7 @@ begin
   if v_old is not distinct from v_name then return; end if;
   -- (their own name in other capitals is fine, also for two people who already share one)
   if lower(clean_person_name(v_old)) <> lower(v_name) and exists (
-    select 1 from profiles p where p.id <> v_uid and lower(clean_person_name(p.full_name)) = lower(v_name)
+    select 1 from profiles p where p.id <> v_uid and p.deleted_at is null and lower(clean_person_name(p.full_name)) = lower(v_name)
       and (is_member(p.id) or is_former_member(p.id))
   ) then
     raise exception 'Someone else on the team already has that name. Add a middle initial or your subsystem, so people can tell you apart.';
@@ -328,22 +580,24 @@ end;
 $$;
 
 -- ---- 6. what an order holds -----------------------------------------------------------------------------------------
--- Checked on what's new or changed only, so an older order over a limit can still be approved, ordered and received.
+-- An older order over a limit can still be saved and moved on; it just can't grow.
 create or replace function public.request_limits()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
+declare v_was requests;
 begin
-  if length(new.title) > 200 and (tg_op = 'INSERT' or new.title is distinct from old.title) then
+  if tg_op = 'UPDATE' then v_was := old; end if;
+  if length(new.title) > greatest(200, length(v_was.title)) then
     raise exception 'The title is too long: 200 letters at most.';
   end if;
-  if length(new.justification) > 5000 and (tg_op = 'INSERT' or new.justification is distinct from old.justification) then
+  if length(new.justification) > greatest(5000, length(v_was.justification)) then
     raise exception 'The reason is too long: 5,000 letters at most. Attach a file for the rest.';
   end if;
-  if length(new.requester) > 200 and (tg_op = 'INSERT' or new.requester is distinct from old.requester) then
+  if length(new.requester) > greatest(200, length(v_was.requester)) then
     raise exception 'The requester''s name is too long: 200 letters at most.';
   end if;
-  if length(new.data::text) > 50000 and (tg_op = 'INSERT' or new.data is distinct from old.data) then
+  if length(new.data::text) > greatest(50000, length(v_was.data::text)) then
     raise exception 'There''s too much text in this request''s extra fields. Attach a file instead.';
   end if;
   if tg_op = 'INSERT' and new.status = 'Draft' and new.created_by is not null then
@@ -359,24 +613,46 @@ drop trigger if exists request_limits on public.requests;
 create trigger request_limits before insert or update of title, justification, requester, data on public.requests
   for each row execute function public.request_limits();
 
-create or replace function public.request_item_limits()
+-- Saving a draft takes its items out and puts them in again, so what was taken out is remembered until the save ends.
+create or replace function public.request_items_were()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  if greatest(length(new.item_name), length(new.vendor), length(new.part_number)) > 1000 or length(new.product_link) > 5000
-     or length(new.notes) > 5000 or length(new.data::text) > 50000 then
-    if tg_op = 'INSERT' or (new.item_name, new.vendor, new.part_number, new.product_link, new.notes, new.data)
-                           is distinct from (old.item_name, old.vendor, old.part_number, old.product_link, old.notes, old.data) then
-      raise exception 'One item has too much text ("%…"). Notes hold 5,000 letters; attach a file for the rest.', left(new.item_name, 40);
-    end if;
+  perform set_config('onesolar.items_were', coalesce((select jsonb_object_agg(request_id, w) from (
+    select request_id, jsonb_build_object('n', count(*), 'text', max(greatest(length(item_name), length(vendor), length(part_number))),
+      'link', max(length(product_link)), 'notes', max(length(notes)), 'data', max(length(data::text))) as w
+    from gone group by request_id) x), '{}')::text, true);
+  return null;
+end;
+$$;
+drop trigger if exists request_items_were on public.request_items;
+create trigger request_items_were after delete on public.request_items referencing old table as gone
+  for each statement execute function public.request_items_were();
+
+create or replace function public.request_item_limits()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_old request_items;
+  v_was jsonb := '{}';
+begin
+  if tg_op = 'UPDATE' then v_old := old;
+  else v_was := coalesce(nullif(current_setting('onesolar.items_were', true), '')::jsonb -> new.request_id::text, '{}'); end if;
+  if greatest(length(new.item_name), length(new.vendor), length(new.part_number))
+       > greatest(1000, (v_was ->> 'text')::int, length(v_old.item_name), length(v_old.vendor), length(v_old.part_number))
+     or length(new.product_link) > greatest(5000, (v_was ->> 'link')::int, length(v_old.product_link))
+     or length(new.notes) > greatest(5000, (v_was ->> 'notes')::int, length(v_old.notes))
+     or length(new.data::text) > greatest(50000, (v_was ->> 'data')::int, length(v_old.data::text)) then
+    raise exception 'One item has too much text ("%…"). Notes hold 5,000 letters; attach a file for the rest.', left(new.item_name, 40);
   end if;
   -- "amazon.com/…" and "N/A" stay fine; a browser skips spaces and control characters before "javascript:"
   if regexp_replace(new.product_link, '[[:space:][:cntrl:]]', '', 'g') ~* '^(javascript|data|vbscript|file|blob):'
      and (tg_op = 'INSERT' or new.product_link is distinct from old.product_link) then
     raise exception 'The link for "%" isn''t a web address. It should start with https://.', left(new.item_name, 40);
   end if;
-  if tg_op = 'INSERT' and (select count(*) from request_items where request_id = new.request_id) >= 200 then
+  if tg_op = 'INSERT' and (select count(*) from request_items where request_id = new.request_id) >= greatest(200, (v_was ->> 'n')::int) then
     raise exception 'A request holds 200 items at most. Split it into two.';
   end if;
   return new;
@@ -386,7 +662,11 @@ drop trigger if exists request_item_limits on public.request_items;
 create trigger request_item_limits before insert or update of item_name, vendor, part_number, product_link, notes, data on public.request_items
   for each row execute function public.request_item_limits();
 
-revoke execute on function public.notification_sender_limit(), public.clean_person_name(text), public.request_limits(), public.request_item_limits()
+revoke execute on function public.notification_sender_limit(), public.notification_is_change(text, jsonb), public.notification_held_outdated(public.notification_outbox),
+  public.evx_with_held(jsonb), public.person_account_deleted(), public.deleted_person_stays(), public.clean_person_name(text), public.request_limits(),
+  public.request_items_were(), public.request_item_limits()
   from public, anon, authenticated;
+revoke execute on function public.send_held_notifications(boolean) from public, anon;
+grant execute on function public.send_held_notifications(boolean) to authenticated;
 
 select public.migration_done(134, '134_safer_accounts.sql');

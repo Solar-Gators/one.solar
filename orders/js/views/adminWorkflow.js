@@ -296,6 +296,9 @@ const STATUS_TONE = { sent: 'tone-green', pending: 'tone-amber', sending: 'tone-
 /** Failed, or waiting for its next try: what "Retry all failed" sends again. */
 const needsRetry = (m) => m.event !== 'test' && ((m.status === 'failed' && !m.maybe_arrived) || (m.status === 'pending' && m.attempts > 0));
 
+/** 134: over the sender's daily limit, so it waits for an Admin. */
+const isHeld = (m) => m.status === 'failed' && /^Held: /.test(m.error || '');
+
 /** A message's status in words. Teams only tells us it took the message, not that it arrived. */
 function statusText(m) {
   if (m.status === 'sent' && m.channel === 'teams') return 'handed to Teams';
@@ -400,7 +403,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   };
   const drawLog = () => {
     el.querySelector('#log').innerHTML = logTable();
-    el.querySelector('#retry-all').hidden = !log.some(needsRetry);
+    el.querySelector('#retry-all').hidden = !log.some((m) => needsRetry(m) && !isHeld(m));
+    el.querySelector('#send-held').hidden = !log.some(isHeld);
   };
 
   el.innerHTML = `
@@ -444,6 +448,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
     <section class="card">
       <div class="card-head"><h2>Recent messages</h2><div class="card-actions"><button type="button" class="btn btn-sm" id="retry-all" hidden>Retry all failed</button>
+        <button type="button" class="btn btn-sm" id="send-held" hidden>Send held messages</button>
         <button type="button" class="btn btn-sm" id="send-now">Send waiting messages now</button></div></div>
       <div id="send-result"></div>
       <div id="log"></div>
@@ -527,6 +532,21 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     } else if (btn.id === 'send-now') {
       btn.disabled = true;
       await sendNow(el.querySelector('#send-result'));
+      btn.disabled = false;
+    } else if (btn.id === 'send-held') {
+      btn.disabled = true;
+      const box = el.querySelector('#send-result');
+      try {
+        const { sent: n, left_out: left } = await api.sendHeldMessages({ onlyCount: true });
+        const note = left ? `<p class="muted small">${left} left out: the event started or was cancelled, or the person isn't invited any more or already got it.</p>` : '';
+        if (!n) box.innerHTML = `<div class="alert alert-info">None of the held messages are still in date, so there is nothing to send.</div>${note}`;
+        else if (await ask({ title: `Send ${n} held message${n === 1 ? '' : 's'}?`, text: 'They waited because one person had reached the daily limit. Invitations go out with the event\'s time and place as they are now. Gmail sends about 500 emails a day for the whole team.', ok: n === 1 ? 'Send it' : 'Send them' })) {
+          await api.sendHeldMessages();
+          await sendNow(box, note);
+        }
+      } catch (err) {
+        box.innerHTML = errorBox(err);
+      }
       btn.disabled = false;
     } else if (btn.id === 'retry-all') {
       btn.disabled = true;

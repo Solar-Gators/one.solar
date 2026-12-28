@@ -2418,9 +2418,9 @@ console.log('People: roles except Admin, removing someone (035)');
     await as(boss, () => rpc('deactivate_person', [leaver, 'Graduated']));
     await as(boss, () => rpc('remove_person', [leaver, 'Graduated in May']));
     assert.equal((await db.query(`select count(*)::int n from auth.users where id = $1`, [leaver])).rows[0].n, 0);
-    assert.equal((await db.query(`select count(*)::int n from profiles where id = $1`, [leaver])).rows[0].n, 0);
+    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 134
     const req = (await db.query(`select requester, created_by from requests where request_number = $1`, [num])).rows[0];
-    assert.deepEqual(req, { requester: 'Lee Leaver', created_by: null });
+    assert.deepEqual(req, { requester: 'Lee Leaver', created_by: leaver });
     const rec = (await db.query(`select email, full_name, roles, note, removed_by_name, cleared_at from removed_people where email = 'leaver@ufl.edu'`)).rows[0];
     assert.deepEqual(rec, { email: 'leaver@ufl.edu', full_name: 'Lee Leaver', roles: ['treasurer'], note: 'Graduated in May', removed_by_name: 'Bo Boss', cleared_at: null }); // the roles they had before
   });
@@ -2760,14 +2760,14 @@ console.log('Former members: deactivate instead of delete (044)');
     await as(admin, () => rpc('update_settings', ['general', general]));
   });
 
-  await test('deleting a former member (Admins only) keeps their eval notes and archives their questions', async () => {
+  await test('deleting a former member (Admins only) keeps their eval notes and questions', async () => {
     await as(mgr, () => rejects(rpc('remove_person', [leaving, '']), /Only an Admin can delete/));
     await as(admin, () => rejects(rpc('remove_person', [member, '']), /Deactivate them first/));
     await as(admin, () => rpc('remove_person', [leaving, 'Left in 2026']));
     const note = (await db.query(`select author_id, author_name, body from eval_input_notes where eval_id = $1`, [otherEval])).rows;
-    assert.deepEqual(note, [{ author_id: null, author_name: 'Lou Leaving', body: 'Solid work.' }]);
-    const arch = (await db.query(`select former_owner_name, questions from eval_questions_archive where former_owner_id = $1`, [leaving])).rows;
-    assert.deepEqual(arch, [{ former_owner_name: 'Lou Leaving', questions: [{ id: 'q1', text: 'What went well?' }] }]);
+    assert.deepEqual(note, [{ author_id: leaving, author_name: 'Lou Leaving', body: 'Solid work.' }]);
+    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 134: the name stays, so they stay where they are
+    assert.deepEqual(own, [{ questions: [{ id: 'q1', text: 'What went well?' }] }]);
     const rec = (await db.query(`select roles from removed_people where email = 'd.leaving@ufl.edu' order by removed_at desc limit 1`)).rows[0];
     assert.deepEqual(rec.roles, ['member']); // what they had before they were deactivated
     // The evaluator keeps reading the note (it's on their eval).

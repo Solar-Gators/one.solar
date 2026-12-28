@@ -36,7 +36,7 @@ event_id uuid pk → ev_events, user_id uuid pk → profiles, excused bool!, exc
 Read: `((user_id = auth.uid()) OR ( SELECT ev_sees_all() AS ev_sees_all) OR ev_runs(event_id))`
 
 ### ev_links
-token text pk, event_id uuid → ev_events, poll_id uuid → ev_polls, schedule_id uuid → ev_schedules, created_by uuid → users, created_at timestamptz!
+token text pk, event_id uuid → ev_events, poll_id uuid → ev_polls, schedule_id uuid → ev_schedules, created_by uuid → profiles, created_at timestamptz!
 
 Read: only through functions
 
@@ -146,12 +146,12 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_runs_schedule(schedule uuid)` → bool · 075:248
 - `ev_save_availability(poll uuid, marks jsonb, note text)` → jsonb · 075:642
 - `ev_save_category(id uuid, p jsonb)` → jsonb · 064:686 · needs `events.create`
-- `ev_save_event(id uuid, p jsonb)` → jsonb · 076:180
+- `ev_save_event(id uuid, p jsonb)` → jsonb · 134:171 · Same as 076, plus what's held.
 - `ev_save_lesson(event uuid, text text, was text)` → jsonb · 121:18
 - `ev_save_list(id uuid, p jsonb)` → jsonb · 075:1830
-- `ev_save_poll(id uuid, p jsonb)` → jsonb · 076:190
+- `ev_save_poll(id uuid, p jsonb)` → jsonb · 134:181
 - `ev_save_roles(event uuid, roles jsonb)` → jsonb · 075:989
-- `ev_save_schedule(id uuid, p jsonb)` → jsonb · 076:199
+- `ev_save_schedule(id uuid, p jsonb)` → jsonb · 134:190
 - `ev_save_series(id uuid, p jsonb, from date)` → jsonb · 075:1148
 - `ev_save_shift(id uuid, p jsonb)` → jsonb · 075:936
 - `ev_save_template(id uuid, p jsonb)` → jsonb · 064:714 · needs `events.create`
@@ -169,7 +169,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_withdraw_swap(swap uuid)` → void · 075:1728
 - `search_events_extra(q text, limit int)` → jsonb · 075:2002 · Search: events (not each shift), schedules and polls.
 
-## Helpers, only used inside the database (39)
+## Helpers, only used inside the database (40)
 
 - `ev_invite_people(invite jsonb)` → SETOF uuid · 076:30
 - `ev_run_scheduled(force bool)` → int · 075:1863
@@ -208,5 +208,6 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_sync_schedule_invitees(schedule uuid)` → uuid[] · 075:474
 - `evx_tell_invited(event uuid, cancelled bool)` → void · 103:17
 - `evx_when(at timestamptz, tz text)` → text · 075:437
+- `evx_with_held(saved jsonb)` → jsonb · 134:162
 - `schedules_link_describe(ids uuid[])` → SETOF os_link_row · 075:1977
 - `schedules_link_search(q text, limit int)` → SETOF os_link_row · 075:1985
