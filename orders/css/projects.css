@@ -1237,6 +1237,11 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
 .pm-car-stage { position: relative; height: var(--car-h); overflow: hidden; text-align: center; background: var(--surface-2); }
 .pm-car-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .pm-car-wait { margin: 0; padding: 14% 16px 12px; color: var(--muted); }
+/* the picture from last time, until the car itself is ready */
+.pm-car-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: opacity .4s; }
+.pm-car-still.is-gone { opacity: 0; }
+.pm-car-stage:has(> .pm-car-still) > .pm-car-wait { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 12px; border-radius: 99px; background: #14294acc; color: #fff; font-size: var(--fs-sm); }
+@media (prefers-reduced-motion: reduce) { .pm-car-still { transition: none; } }
 .pm-car.is-off .pm-car-wait { padding-top: 24px; }
 .pm-car-how { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--car-h) - 36px); width: max-content; max-width: calc(100% - 120px); margin: 0 auto; padding: 4px 12px; border-radius: 99px; background: #14294acc; color: #fff; font-size: var(--fs-sm); text-align: center; pointer-events: none; }
 .pm-car.is-off .pm-car-how, .pm-car:has(.pm-car-wait) .pm-car-how, .pm-car.is-off .pm-car-all > summary { display: none; }
