@@ -332,9 +332,6 @@ export function splitCategory(rows, name) {
 
 // ---- What each purchase needs next ----------------------------------------------------------
 
-/** Bought, and nothing attached that shows it. */
-export const needsReceipt = (l, files) => SPENT.has(l.status) && l.amount > 0 && !files;
-
 const VERBS = { sent: 'Mark sent', dept_approved: 'Mark approved', ordered: 'Mark ordered', received: 'Mark received' };
 const stepVerb = (key) => (STANDARD_STEPS.find((x) => x.key === key)?.label === stepOf(key).label && VERBS[key]) || `Mark "${stepOf(key).label}"`;
 /**
@@ -359,13 +356,13 @@ export function stepForAll(lines) {
 }
 
 /** Purchases by what they wait for. Every line is in exactly one group. */
-export const GROUPS = [['to_submit', 'To submit'], ['dept', 'With the department'], ['way', 'On the way'], ['receipt', 'Receipt missing'], ['done', 'Done'], ['cancelled', 'Cancelled']];
-export function groupOf(l, files) {
+export const GROUPS = [['to_submit', 'To submit'], ['dept', 'With the department'], ['way', 'On the way'], ['done', 'Done'], ['cancelled', 'Cancelled']];
+export function groupOf(l) {
   if (l.status === 'cancelled') return 'cancelled';
   if (l.status === 'to_submit') return 'to_submit';
   if (COMMITTED.has(l.status)) return 'dept';
   if (l.status === 'ordered') return 'way';
-  return needsReceipt(l, files) ? 'receipt' : 'done';
+  return 'done';
 }
 
 /**

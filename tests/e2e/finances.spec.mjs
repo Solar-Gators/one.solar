@@ -67,7 +67,7 @@ test('Budget tab: two amounts in a row, someone else\'s change, and Move money',
   expect(problems.filter((p) => !/status of 4\d\d/.test(p))).toEqual([]);
 });
 
-test('097: a new season starts without amounts, copies last year\'s, and last year still shows its own; cash, donated parts, refunds, receipts', async ({ page }) => {
+test('097: a new season starts without amounts, copies last year\'s, and last year still shows its own; cash, donated parts, refunds', async ({ page }) => {
   test.setTimeout(240_000);   // many pages, one after another
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia2@ufl.edu', password }, ['member', 'treasurer', 'coordinator']);
@@ -89,8 +89,8 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await expect(say).toContainText('$2,150 is still on hand.');
   await page.locator('[data-tab="purchases"]').click();
 
-  // Missing a receipt: what was bought with no file (not the cancelled one). A refund gives the money back.
-  await page.getByRole('button', { name: 'No receipt 1' }).click();
+  // What was bought (not the cancelled one). A refund gives the money back.
+  await page.fill('#ledger-q', 'Cell order');
   await expect(page.locator('#ledger-body tr[data-line]')).toHaveCount(1);
   await expect(page.locator('[data-list-count]')).toContainText('$850.00');   // what's shown, added up
   await expect(page.locator('#ledger-panel')).toBeHidden();                 // nothing picked
@@ -109,6 +109,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await page.locator('[data-tab="budget"]').click();
   await expect(page.locator('.fin-pie')).toContainText('$800 spent');
   await page.locator('[data-tab="purchases"]').click();
+  await page.fill('#ledger-q', '');
 
   // A request's category is its budget line: changing it here moves it (it did nothing before)
   await q(`insert into requests (request_number, title, status, season, requester, data) values ('SG27-991', 'Tape', 'Approved', $1, 'x', '{"budget_line": "Aero"}')`, [season]);
@@ -333,13 +334,16 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
   await page.fill('#ledger-q', 'nothing like it');
   await expect(rows).toHaveCount(0);
   const quick = page.getByRole('group', { name: 'Quick lists' });
-  await quick.getByRole('button', { name: 'No receipt 2' }).click();
-  await expect(rows).toHaveCount(2);
+  await quick.getByRole('button', { name: 'On the way 1' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('main')).not.toContainText(/receipt/i);   // the team doesn't track receipts
   await expect(page.locator('#ledger-q')).toHaveValue('');
   await quick.getByRole('button', { name: 'To submit 1' }).click();
   await expect(rows).toHaveCount(1);
   await expect(quick.getByRole('button', { name: 'To submit 1' })).toHaveAttribute('aria-pressed', 'true');
   await quick.getByRole('button', { name: 'All 3' }).click();
+  await expect(rows).toHaveCount(2);   // what's received is folded under Done
+  await page.locator('[data-fold="done"]').click();
   await expect(rows).toHaveCount(3);
 
   // The browser's Back goes to the tab before; from the purchases behind a number it also takes their filters off
