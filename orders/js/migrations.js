@@ -145,4 +145,5 @@ export const MIGRATIONS = [
   '143_same_numbers.sql',
   '144_refunds_of_orders.sql',
   '145_safe_saving.sql',
+  '146_people_and_org.sql',
 ];

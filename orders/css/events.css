@@ -127,6 +127,21 @@
 .ev-cat-filter > span { font-size: var(--fs-sm); color: var(--muted); flex-basis: 100%; }
 .ev-table-tools { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-bottom: 8px; }
 .ev-table-tools > span { margin-right: auto; }
+.ev-table-tools .list-filter-pop { min-width: 250px; }
+.ev-table-tools .pm-check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+/* Stats: "came" as a quiet bar with its numbers, so a column of people can be compared at a glance */
+.ev-share { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ev-share-bar { flex: 1 1 60px; min-width: 40px; height: 6px; border-radius: 9px; background: var(--border-soft); overflow: hidden; }
+.ev-share-bar > span { display: block; height: 100%; border-radius: 9px; background: var(--st-info-fg); opacity: .55; }
+.ev-share > .muted { min-width: 36px; text-align: right; font-size: 13px; }
+.ev-stats-table td.is-zero { color: var(--muted); }
+.ev-stats-table:not(.os-tree) td a { color: var(--text); font-weight: 600; text-decoration: none; }
+.ev-stats-table:not(.os-tree) td a:hover { color: var(--blue); text-decoration: underline; }
+@media (min-width: 761px) {
+  .ev-stats-table td { white-space: nowrap; }
+  .ev-stats-table td:has(> .ev-share) { width: 24%; min-width: 190px; }
+  .ev-stats-table td:not(:has(> .ev-share)) { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+}
 .ev-note { margin: 0 0 8px; }
 
 /* Set-up */
@@ -385,7 +400,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
   .ev-role .ev-role-n { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
   /* Stats have many numbers: three to a line so a person's card stays short */
   .table.request-cards.ev-stats-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; }
-  .table.request-cards.ev-stats-table td[data-label="Division / subsystem"] { grid-column: span 2; }
+  .table.request-cards.ev-stats-table td:is([data-label="Subsystem"], :has(> .ev-share)) { grid-column: span 2; }
 }
 
 /* Stats → attendance by month */

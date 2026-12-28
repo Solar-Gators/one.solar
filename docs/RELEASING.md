@@ -88,7 +88,7 @@ Direct pushes to `main` are refused: push a branch, open a pull request, and mer
 6. **Smoke checklist** (about 5 minutes, on a computer and on a phone):
    1. Signed out: the home screen and the sign-in page load.
    2. Sign in. The home screen shows your apps. Orders Home and Requests open, and one request opens.
-   3. As a lead: Queue, Finances, Sponsors and Admin → Users open.
+   3. As a lead: Queue, Finances, Sponsors and People open.
    4. Solar Evals opens and lists evals.
    5. GatorWire and the CE Scope Map open.
    6. The ⊞ app switcher jumps between apps.

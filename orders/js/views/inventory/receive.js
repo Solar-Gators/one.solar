@@ -66,7 +66,7 @@ export async function renderInvReceive(el, ctx) {
             : l.suggest?.length ? `<span class="muted small">Same part number:</span> ${l.suggest.map((s) => `<button type="button" class="btn btn-sm" data-use-suggest="${esc(l.line_id)}" data-item="${esc(s.item_id)}" data-per="${esc(s.pack_qty)}">${esc(s.name)} (${esc(s.sku)})</button>`).join(' ')}
               <button type="button" class="link-btn small" data-link="${esc(l.line_id)}">another</button>`
             : `<button type="button" class="btn btn-sm" data-link="${esc(l.line_id)}">Link to an item</button>`}</td>
-          <td class="nowrap">${!done && receivable(l) ? `<button type="button" class="btn btn-sm btn-primary" data-receive="${esc(l.line_id)}">Receive</button>` : ''}</td></tr>`;
+          <td class="nowrap">${!done && receivable(l) ? `<button type="button" class="btn btn-sm" data-receive="${esc(l.line_id)}">Receive</button>` : ''}</td></tr>`;
       }).join('')}</tbody></table></div></section>`).join('')
     : `<p class="empty">${request ? 'This request has no lines.' : 'Nothing ordered is waiting to be received.'} ${request ? '' : 'Requests show up here once the Treasurer marks them Ordered.'}</p>`}`;
 

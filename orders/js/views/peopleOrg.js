@@ -1,9 +1,7 @@
 /**
- * Who is in which CE division and subsystem (migration 056). One editor, used in three places:
- *   * Admin → Divisions & people: everyone (people managers change anyone; people who can "Change people's
- *     subsystems (own divisions)" change the divisions they're in themselves);
- *   * My account: your own;
- *   * Admin → Users shows it under each name.
+ * Who is in which CE division and subsystem (migration 056). Your own is changed in My account (the editor here);
+ * other people's in People → Edit (personEdit.js): people managers change anyone, and people who can "Change people's
+ * subsystems (own divisions)" change the divisions they're in themselves.
  * The database (set_person_org) decides who may change what; this page only offers what it would allow.
  */
 import { supabase } from '../supabase.js';
@@ -47,8 +45,8 @@ export function placeLabel(org, r) {
 /** The key of the Subsystem Lead role (eval_seed_key in the database). */
 export const leadRole = () => (auth.roles.find((r) => r.key === 'subsystem_lead') || auth.roles.find((r) => (r.label || '').trim().toLowerCase() === 'subsystem lead'))?.key;
 
-/** One line for lists: "Electrical · BMS, Mechanical · Suspension", main first. */
-export const orgText = (org, uid) => (org?.byUser.get(uid) || []).map((r) => placeLabel(org, r)).join(', ');
+/** The key of the Chief Engineer role, found the same way. */
+export const ceRole = () => (auth.roles.find((r) => r.key === 'ce') || auth.roles.find((r) => (r.label || '').trim().toLowerCase() === 'chief engineer'))?.key;
 
 /** Which divisions the signed-in person may change for this person: 'all', or a Set of division ids. */
 export function editableFor(org, uid) {
@@ -84,7 +82,7 @@ export function orgEditorHTML(org, uid, { compact = false } = {}) {
 }
 
 /** Save someone's places, and read back what they are now. */
-async function saveOrg(org, uid, list) {
+export async function saveOrg(org, uid, list) {
   ok(await supabase.rpc('set_person_org', { p_user: uid, p_items: list.map((r) => (r.subsystem_id ? { subsystem_id: r.subsystem_id, main: !!r.main, ...(r.says ? { leads: !!r.leads } : {}) } : { division_id: r.division_id, main: !!r.main })) }));
   const fresh = ok(await supabase.from('person_org').select('*').eq('user_id', uid));
   if (fresh.length) org.byUser.set(uid, sortPlaces(org, fresh)); else org.byUser.delete(uid);
@@ -134,7 +132,7 @@ export async function accountOrgSection(el, config) {
   try {
     const org = await loadOrg();
     if (!org.divs.some((d) => !d.archived_at)) {
-      box.innerHTML = '<h2>Division & subsystems</h2><p class="muted small">Your team hasn\'t listed its divisions and subsystems yet (Admin → CE divisions & subsystems).</p>';
+      box.innerHTML = '<h2>Division & subsystems</h2><p class="muted small">Your team hasn\'t listed its divisions and subsystems yet (Admin → Divisions & subsystems).</p>';
       return;
     }
     box.innerHTML = `<h2>Division & subsystems</h2>
@@ -144,95 +142,4 @@ export async function accountOrgSection(el, config) {
   } catch (e) {
     box.innerHTML = `<h2>Division & subsystems</h2>${errorBox(e)}`;
   }
-}
-
-/** Admin → Divisions & people. */
-export async function renderPeopleOrg(el, { config, params }, { adminHeader, listProfiles }) {
-  const intro = 'Who is in which CE division and subsystem. People set their own in My account; people managers change anyone, and whoever can “Change people\'s subsystems (own divisions)” (Chief Engineers by default) changes the divisions they\'re in.';
-  if (Number(config?.schemaVersion) < 56) {
-    el.innerHTML = `${adminHeader('people')}<p class="alert alert-warning">This needs the database update 056_people_subsystems.sql.</p>`;
-    return;
-  }
-  const [people, org] = await Promise.all([listProfiles(), loadOrg()]);
-  const team = people.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
-  org.leadRole = new Set(team.filter((p) => p.roles.includes(leadRole())).map((p) => p.id));
-  const scope = auth.can('users.manage') ? null : editableFor(org, '');
-  const view = { division: params?.query?.get('show') === 'none' ? 'none' : '', q: '' };
-  el.innerHTML = `${adminHeader('people', intro)}
-    ${scope && !scope.size ? '<p class="alert alert-info">Put yourself in your division first (My account): then you can move people within it.</p>' : ''}
-    ${!org.divs.some((d) => !d.archived_at) ? '<p class="alert alert-warning">There are no divisions yet. Add them in Admin → CE divisions & subsystems.</p>' : ''}
-    <div data-org-check></div>
-    <div class="toolbar org-toolbar">
-      <label>Division <select data-org-filter><option value="">Everyone</option><option value="none" ${view.division === 'none' ? 'selected' : ''}>Not in any yet</option>${org.divs.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></label>
-      <label>Search <input type="search" data-org-q placeholder="Name or email"></label>
-      <span class="muted small" data-org-count></span>
-      ${auth.can('users.manage') && Number(config?.schemaVersion) >= 57 ? '<button type="button" class="btn btn-sm btn-ghost" data-org-fill title="Everyone with no division or subsystem yet gets the one their latest Solar Evals eval names. Nobody who has one is changed.">Fill in from Solar Evals</button>' : ''}
-    </div>
-    <div class="table-wrap" data-org-compact><table class="table stack-mobile org-table">
-      <thead><tr><th>Name</th><th>Positions</th><th>Divisions & subsystems</th></tr></thead>
-      <tbody data-org-rows></tbody></table></div>`;
-  const roleLabel = (k) => auth.roles.find((r) => r.key === k)?.label || k;
-  /** 115: leads to look at: several subsystems nobody confirmed (before 115 a lead led every one they were in), or none at all. */
-  const drawCheck = () => {
-    const box = el.querySelector('[data-org-check]');
-    if (Number(config?.schemaVersion) < 115 || scope) return void (box.innerHTML = '');
-    const led = (p) => (org.byUser.get(p.id) || []).filter((r) => r.leads);
-    const several = team.filter((p) => led(p).length > 1 && led(p).some((r) => !r.leads_by_name) && (p.id !== auth.user?.id || auth.hasRole('admin')));
-    const none = team.filter((p) => org.leadRole.has(p.id) && !led(p).length);
-    box.innerHTML = `${several.length ? `<div class="alert alert-warning"><strong>Check who leads what.</strong> A lead manages that subsystem's Space and reads its self-evaluations. Until now that was every subsystem they were in.
-      <ul>${several.map((p) => `<li>${esc(p.full_name || p.email)} leads ${esc(led(p).map((r) => org.subById.get(r.subsystem_id)?.name || 'a removed subsystem').join(', '))} <button type="button" class="btn btn-sm" data-org-right="${esc(p.id)}">That's right</button></li>`).join('')}</ul>
-      Not right? Press <em>Lead</em> next to a subsystem below to change it.</div>` : ''}
-      ${none.length ? `<div class="alert alert-info">${esc(none.map((p) => p.full_name || p.email).join(', '))} ${none.length === 1 ? 'is' : 'are'} Subsystem Lead, but of no subsystem yet. Press <em>Lead</em> next to the subsystem below, or add it first.</div>` : ''}`;
-  };
-  el.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-org-right]');
-    if (!btn) return;
-    btn.disabled = true;
-    try {
-      await saveOrg(org, btn.dataset.orgRight, org.byUser.get(btn.dataset.orgRight).map((r) => ({ ...r, says: true })));
-      drawCheck();
-    } catch (err) {
-      btn.disabled = false;
-      btn.insertAdjacentHTML('afterend', `<span class="org-err">${errorBox(err)}</span>`);
-    }
-  });
-  const draw = () => {
-    drawCheck();
-    const q = view.q.toLowerCase();
-    const shown = team.filter((p) => {
-      const mine = org.byUser.get(p.id) || [];
-      if (view.division === 'none' && mine.length) return false;
-      if (view.division && view.division !== 'none' && !mine.some((r) => r.division_id === view.division)) return false;
-      return !q || `${p.full_name || ''} ${p.email || ''}`.toLowerCase().includes(q);
-    });
-    el.querySelector('[data-org-rows]').innerHTML = shown.map((p) => `<tr>
-        <td class="cell-primary" data-label=""><strong>${esc(p.full_name || p.email)}</strong><div class="muted small">${esc(p.email)}</div></td>
-        <td data-label="Positions">${esc((p.roles || []).filter((r) => r !== 'member').map(roleLabel).join(', ') || 'Member')}</td>
-        <td data-label="Divisions & subsystems">${orgEditorHTML(org, p.id, { compact: true })}</td></tr>`).join('')
-      || '<tr><td colspan="3" class="empty">Nobody matches.</td></tr>';
-    const none = team.filter((p) => !(org.byUser.get(p.id) || []).length).length;
-    el.querySelector('[data-org-count]').textContent = `${shown.length} of ${team.length} people · ${none} not in any division yet`;
-  };
-  el.querySelector('[data-org-filter]').addEventListener('change', (e) => { view.division = e.target.value; draw(); });
-  el.querySelector('[data-org-q]').addEventListener('input', (e) => { view.q = e.target.value; draw(); });
-  el.querySelector('[data-org-fill]')?.addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    try {
-      const n = ok(await supabase.rpc('person_org_fill_from_evals'));
-      const fresh = await loadOrg();
-      org.byUser = fresh.byUser;
-      draw();
-      btn.textContent = n ? `Filled in ${n} ${n === 1 ? 'person' : 'people'} ✓` : 'Nobody new to fill in';
-    } catch (err) {
-      btn.disabled = false;
-      btn.insertAdjacentHTML('afterend', `<span class="org-err">${errorBox(err)}</span>`);
-    }
-  });
-  bindOrgEditors(el, org, () => {
-    drawCheck();
-    const none = team.filter((p) => !(org.byUser.get(p.id) || []).length).length;
-    el.querySelector('[data-org-count]').textContent = el.querySelector('[data-org-count]').textContent.replace(/\d+ not in any/, `${none} not in any`);
-  });
-  draw();
 }

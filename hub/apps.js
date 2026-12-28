@@ -144,7 +144,7 @@ export const APPS = [
     icon: '⚙️',
     access: ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit', 'site.admin'],
     links: [
-      { label: 'Users', href: 'admin/#/admin/users', access: ['users.manage'] },
+      { label: 'People', href: 'people/#/people', access: ['users.manage'] },
       { label: 'Roles & permissions', href: 'admin/#/admin/roles', access: ['users.manage'] },
       { label: 'Notifications', href: 'admin/#/admin/notifications', access: ['site.admin'] },
     ],

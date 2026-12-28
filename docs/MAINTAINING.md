@@ -14,8 +14,8 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 - **Changing what a role can do:** use **Admin → one.solar → Roles & permissions** on the site. The Table Editor works too.
 - **Lockout protection:** the database refuses any change (to a role or to the grid) that would leave nobody with `users.manage`. The Admin role always keeps `roles.edit`, and the last Admin can't drop the Admin role or be removed.
 - **Admin is special (035):** only Admins can give or take the Admin role, change an Admin's roles, or remove an Admin. Everyone else with `users.manage` can do the rest.
-- **Someone who left (044):** Admin → Users → **Deactivate…** makes them a **Former member**: their roles go (recorded in `role_changes`), they see none of the team's data (evals included), they can't sign in (unless an Admin turns on *Former members can sign in* under Team & season), and everything they did keeps their name. Right after, you're offered to hand their open Workbench items to other people, a Space at a time (also on their page in People: **Hand over this work…**). **Reactivate** brings them back. Only an Admin can **Delete permanently…** an account, and only a former member's or a guest's (type their email to confirm). That deletes the login and what was only theirs (settings, private views, alumni hub details, their place in past seasons' team lists); the row in `profiles` stays with just the name (`deleted_at`, 142), so everything they did keeps it. Boards they shared go to someone who can manage them. Deleting a user in Supabase itself does the same. Deleted accounts are also in `removed_people`; if the same email signs up again, people managers see a flag until someone clicks **Let them back in**.
-- **Roles (042):** only an Admin changes their own roles, or gives or takes Admin, CE, Treasurer or any role that can manage people, edit roles or change the workflow. Others who manage people can give or take only roles whose abilities they have themselves. Every change is in `role_changes` (Admin → Users → Role changes).
+- **Someone who left (044):** People → **Edit** → **Deactivate…** makes them a **Former member**: their roles go (recorded in `role_changes`), they see none of the team's data (evals included), they can't sign in (unless an Admin turns on *Former members can sign in* under Team & season), and everything they did keeps their name. Right after, you're offered to hand their open Workbench items to other people, a Space at a time (also on their page in People: **Hand over this work…**). **Reactivate** brings them back. Only an Admin can **Delete permanently…** an account, and only a former member's or a guest's (type their email to confirm); their eval notes are kept and their saved eval questions are archived. Deleted accounts are kept in `removed_people`; if the same email signs up again, people managers see a flag until someone clicks **Let them back in**. Only an Admin can **Delete permanently…** an account, and only a former member's or a guest's (type their email to confirm). That deletes the login and what was only theirs (settings, private views, alumni hub details, their place in past seasons' team lists); the row in `profiles` stays with just the name (`deleted_at`, 142), so everything they did keeps it. Boards they shared go to someone who can manage them. Deleting a user in Supabase itself does the same. Deleted accounts are also in `removed_people`; if the same email signs up again, people managers see a flag until someone clicks **Let them back in**.
+- **Roles (042):** only an Admin changes their own roles, or gives or takes Admin, CE, Treasurer or any role that can manage people, edit roles or change the workflow. Others who manage people can give or take only roles whose abilities they have themselves. Every change is in `role_changes` (People → ⋯ → Role changes).
 - **Accepting people (043):** only Admin, CE and E-board can ("Accept new people"), and only once the person has confirmed their email. **Not on the team…** on the home screen turns someone away. Only an Admin changes the allowed sign-up email domains.
 - **Solar Evals is set up on its own page (036):** kinds of eval, groups, forms and questionnaires are rows in the database edited in Solar Evals → Setup / Forms / Questionnaires (`evals.types`, `evals.templates`). Each eval keeps a copy of its type's settings (`evals.type_settings`), and the row security reads that copy, so changing a type never changes who can see an eval already written until someone clicks **Apply to evals in progress**.
 - **Roles:** a person can hold several roles (`profile_roles` table); their permissions combine. Everyone on the team can do what **Member** can, whatever other roles they have (096; `has_permission` in the database, `auth.js` on the page), so giving someone a role never takes Inventory or Workbench away. Built-in roles are Member, Chief Engineer, Treasurer and Admin. More can be created on the site.
@@ -59,7 +59,7 @@ select id, 'admin' from public.profiles where email = 'you@ufl.edu'
 on conflict do nothing;
 ```
 
-Refresh the page. From now on, roles are assigned from **Admin → one.solar → Users**.
+Refresh the page. From now on, roles are assigned in **People** (**Edit** on a line).
 
 ### 5. Publish on GitHub Pages
 Push this folder to a GitHub repository, then follow [RELEASING.md → One-time setup](RELEASING.md#one-time-setup-a-repo-admin-in-github-done-2026-11-14): Pages source **GitHub Actions** and the `PAGES_FROM_ACTIONS` variable. Only the website's own files are published, after the tests pass.
@@ -72,6 +72,7 @@ Install and start it as in [README → Run a practice copy](../README.md#1-run-a
 
 - **`npm run workbench:practice "C:\path\to\car.glb"`**: Workbench with a made-up team and its work at http://localhost:5233/projects/, and a switch at the top to be a member, a lead, an Admin or a guest. The path is the 3D car for the first page; it's read from there, never copied (leave it out for a page without the car).
 - **`npm run dev:fake`** (fake mode, the practice copy): every page uses an in-browser Postgres ([PGlite](https://pglite.dev)) running the same migrations, so permissions behave the same. Data stays in your browser, no emails are sent, and signing up logs you in at once. `/?fake=admin` shows the home screen with made-up cards for one position (the others are listed in `hub/fake.js`).
+- To click through the site as somebody else, with a made-up team of 60 and a year of their work: `npm run clearer:practice`, then <http://localhost:5236/>. The switch at the top is Member, Lead, Treasurer, Admin or Guest. The first start makes the team (about two minutes). It can't reach the real database, and every start is the same team again.
 - **`npm run dev`** uses the **real** database, the one in `shared/config.js`.
 
 ### Tests
@@ -97,6 +98,8 @@ shared/                  What every app shares:
   onesolar.css           colours (light + dark), sizes (type, corners, control heights), status colours, top bar,
                          account menu, buttons, forms, cards, tables, alerts
   nav-more.js            top bar links stay on one line: what doesn't fit goes into "More ▾"
+  main-action.js         one orange button: a page's main button (data-main) goes in the top bar
+  more-menu.js           the "⋯" menu in page headers and at the end of rows
   app-switcher.js        ⊞ next to the logo: every app; mounts the command palette
   command-palette.js     Ctrl/⌘ + K: pages, apps, actions, and search_everything (066) results
   theme.js               light / dark before the page draws
@@ -163,10 +166,10 @@ Ask for the **address** of the page and what they expected to see. Go down this 
 
 | Check | Where | Fix |
 | --- | --- | --- |
-| **Guest?** They see "Almost in!" | Admin → Users | **Accept.** If their email isn't confirmed yet: **Resend email**, in the waiting list on the home screen |
-| **Former member?** | Admin → Users → Show → Former members | **Reactivate** |
-| **Two accounts?** (UF and personal email) | Search their name in Admin → Users | Use the one with their history |
-| **Role doesn't allow it?** | Their roles in Admin → Users, then the grid in Roles & permissions | Give them a role, or change what the role can do (for everyone who has it) |
+| **Guest?** They see "Almost in!" | People | **Accept.** If their email isn't confirmed yet: **Resend email**, in the waiting list on the home screen |
+| **Former member?** | People → On the team ▾ → Former members | **Reactivate** |
+| **Two accounts?** (UF and personal email) | Search their name in People | Use the one with their history |
+| **Role doesn't allow it?** | Their roles in People, then the grid in Roles & permissions | Give them a role, or change what the role can do (for everyone who has it) |
 | **A filter, or last season?** Often it's this | The chips above the list; lists remember filters | × on the chip, or look in the Archive |
 | **Only the home card is missing?** | Home → ✎ Edit home screen → the card | Choose who sees it. The page itself may open from its address |
 

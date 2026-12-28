@@ -27,7 +27,8 @@ import { pageCode, reloadFresh } from './pageCode.js';
 
 // The pages. Each file is fetched when its page is opened (pageCode.js); only sign-in comes with every app.
 const { renderAccount, renderResetPassword } = pageCode(() => import('./views/account.js'));
-const { renderUsers, renderDivisionsPeople, renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders } = pageCode(() => import('./views/admin.js'));
+const { renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders } = pageCode(() => import('./views/admin.js'));
+const { renderAdminFront } = pageCode(() => import('./views/adminFront.js'));
 const { renderAppearance, renderBrand, renderHistory } = pageCode(() => import('./views/adminSetup.js'));
 const { renderDisplay, renderTextBanner, renderIntros } = pageCode(() => import('./views/adminPages.js'));
 const { renderHomeScreen, renderOtherApps } = pageCode(() => import('./views/adminApps.js'));
@@ -42,7 +43,8 @@ const { renderOsInbox } = pageCode(() => import('./views/osInbox.js'));
 const { renderOsDeleted } = pageCode(() => import('./views/osDeleted.js'));
 const { renderOsSeason } = pageCode(() => import('./views/osSeason.js'));
 const { renderNewSeason } = pageCode(() => import('./views/newSeason.js'));
-const { renderPeople, renderPerson } = pageCode(() => import('./views/people.js'));
+const { renderPeople } = pageCode(() => import('./views/peopleList.js'));
+const { renderPerson } = pageCode(() => import('./views/people.js'));
 const { renderHome } = pageCode(() => import('./views/home.js'));
 const { renderRequestForm } = pageCode(() => import('./views/requestForm.js'));
 const { renderRequestList } = pageCode(() => import('./views/requestList.js'));
@@ -66,7 +68,8 @@ const { renderInvReceive } = pageCode(() => import('./views/inventory/receive.js
 const { renderInvActivity } = pageCode(() => import('./views/inventory/activity.js'));
 const { renderInvCounts, renderInvCount } = pageCode(() => import('./views/inventory/counts.js'));
 const { renderInvReports } = pageCode(() => import('./views/inventory/reports.js'));
-const { renderInvSetup, renderAdminOrg } = pageCode(() => import('./views/inventory/setup.js'));
+const { renderInvSetup } = pageCode(() => import('./views/inventory/setup.js'));
+const { renderOrgPage } = pageCode(() => import('./views/orgPage.js'));
 const { renderInvLabels } = pageCode(() => import('./views/inventory/labels.js'));
 const { renderInvScan } = pageCode(() => import('./views/inventory/scan.js'));
 const { renderMyWork } = pageCode(() => import('./views/projects/myWork.js'));
@@ -255,8 +258,8 @@ const ROUTES = [
   { pattern: /^\/events\/s\/([^/]+)(?:\/(sheet|people|log))?$/, nav: 'ev-mine', view: renderSchedule },
   { pattern: /^\/events\/setup$/, nav: 'ev-setup', view: renderEventSetup, perm: ['events.create'] },
   { pattern: /^\/export$/, nav: 'requests', view: renderExport },
-  { pattern: /^\/admin\/users$/, nav: 'admin', view: renderUsers, perm: tabPerms('users') },
-  { pattern: /^\/admin\/people$/, nav: 'admin', view: renderDivisionsPeople, perm: tabPerms('people') },
+  // Users and Divisions & people were pages here until 2026-12; People does both now.
+  { pattern: /^\/admin\/(?:users|people)$/, view: async (el, { params }) => location.replace(`${appUrl('people/')}#/people${params.query?.size ? `?${params.query}` : ''}`) },
   { pattern: /^\/settings\/fields$/, nav: 'settings', view: renderFormFields, perm: tabPerms('fields') },
   { pattern: /^\/admin\/roles$/, nav: 'admin', view: renderRoles, perm: tabPerms('roles') },
   { pattern: /^\/settings\/dropdowns$/, nav: 'settings', view: renderDropdowns, perm: tabPerms('dropdowns') },
@@ -276,7 +279,7 @@ const ROUTES = [
   { pattern: /^\/admin\/brand$/, nav: 'admin', view: renderBrand, perm: tabPerms('brand') },
   { pattern: /^\/admin\/intros$/, nav: 'admin', view: renderIntros, perm: tabPerms('intros') },
   { pattern: /^\/admin\/home$/, nav: 'admin', view: renderHomeScreen, perm: tabPerms('home') },
-  { pattern: /^\/admin\/org$/, nav: 'admin', view: renderAdminOrg, perm: tabPerms('org') },
+  { pattern: /^\/admin\/org$/, nav: 'admin', view: renderOrgPage, perm: tabPerms('org') },
   { pattern: /^\/admin\/apps$/, nav: 'admin', view: renderOtherApps, perm: tabPerms('apps') },
   { pattern: /^\/admin\/text$/, nav: 'admin', view: renderTextBanner, perm: tabPerms('text') },
   { pattern: /^\/settings\/workflow$/, nav: 'settings', view: renderWorkflow, perm: tabPerms('workflow') },
@@ -291,8 +294,8 @@ const ROUTES = [
   { pattern: /^\/people$/, nav: 'people', view: renderPeople },
   { pattern: /^\/people\/([0-9a-fA-F-]{36})$/, nav: 'people', view: renderPerson },
   { pattern: /^\/admin\/history(?:\/([\w,]+))?$/, nav: 'admin', view: renderHistory, perm: tabPerms('history') },
-  // "Admin" opens the first tab this person can use.
-  { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, group, hidden]) => !hidden && group !== 'Orders' && perms.some((p) => auth.can(p))) || ['users'])[0]}` },
+  // "Admin" opens on every setting this person can change (find-01).
+  { pattern: /^\/admin\/?$/, nav: 'admin', view: renderAdminFront },
   { pattern: /^\/account$/, nav: 'account', view: renderAccount },
   // Your AI (130): connect your own AI, and approve what it asks for.
   { pattern: /^\/account\/ai$/, nav: 'account', view: renderYourAi },

@@ -8,7 +8,10 @@ import { APP, APPS, homePath } from './appMode.js';
 import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
+import { followMainAction } from '../../shared/main-action.js';
+import { setAccess } from '../../shared/command-palette.js';
 import { showWayBack } from './wayBack.js';
+import { arriveAtSpot } from '../../shared/spot.js';
 import { registerAppCommands } from './commands.js';
 import { installShortcuts } from './shortcuts.js';
 
@@ -104,7 +107,7 @@ function updateAnnouncement() {
 
 /**
  * People who manage people: a line under the top bar when someone who was removed
- * (035) has signed up again. Checked once per page load; Admin → Users has the details.
+ * (035) has signed up again. Checked once per page load; People has the details.
  */
 let rejoined = null;
 function showRejoinedNotice() {
@@ -116,7 +119,7 @@ function showRejoinedNotice() {
     .catch(() => []);
   rejoined.then((list) => {
     box = document.getElementById('people-flag');
-    if (!list.length || /^#\/admin\/users/.test(location.hash)) return box?.remove();
+    if (!list.length || /^#\/people\?.*show=again/.test(location.hash)) return box?.remove();
     if (!box) {
       box = document.createElement('div');
       box.id = 'people-flag';
@@ -126,12 +129,13 @@ function showRejoinedNotice() {
     }
     const names = list.map((p) => esc(p.full_name || p.email)).join(', ');
     box.innerHTML = `<div class="container">⚠ ${list.length === 1 ? 'Someone who was removed has' : `${list.length} people who were removed have`} signed up again: ${names}.
-      <a href="${esc(appUrl('admin/#/admin/users'))}">Review in Admin → Users</a></div>`;
+      <a href="${esc(appUrl('people/#/people?show=again'))}">Review in People</a></div>`;
   });
 }
 
 /** Show/hide nav links by permission and fill in the account menu. */
 function updateChrome() {
+  if (!auth.signedIn) setAccess(null); // nobody's settings are offered any more
   registerAppCommands(); // what the Ctrl/⌘ + K palette offers this person
   document.querySelectorAll('.topbar [data-perm]').forEach((node) => {
     node.hidden = !auth.signedIn || !node.dataset.perm.split(' ').some((p) => auth.can(p));
@@ -419,9 +423,10 @@ async function main() {
   updateChrome();
   fitTables(app);
   adminSideNav(app);
+  followMainAction(app);   // the page's main button goes in the top bar
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), closeMenus(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();
