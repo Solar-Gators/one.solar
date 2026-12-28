@@ -61,7 +61,7 @@ export async function renderOsInbox(el, { params }) {
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
-              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event is cancelled, when an order is rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
+              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event is cancelled, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
           <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
