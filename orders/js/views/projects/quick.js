@@ -7,7 +7,7 @@
 import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { newId } from '../../projects/core.js';
-import { loadConfig, smartDefaults, unclaimed, createItemDialog, toast, friendly, can, itemHref } from './kit.js';
+import { loadConfig, smartDefaults, unclaimed, createItemDialog, toast, friendly, can } from './kit.js';
 
 /**
  * The one-line form. ctx: what the new item gets from where it's added ({ project_id, status_id, parent_id,
@@ -141,9 +141,6 @@ export function bindQuickAdd(root, { b, done }) {
     if (more) add(more.closest('.pm-qa'), true);
   });
 }
-
-/** For a link in a notice: the item's page. */
-export const openHref = (item) => itemHref(item.key);
 
 /**
  * V8a: a "+" on a row that adds an item under it, right there (the parent is set). Shown only when this person can

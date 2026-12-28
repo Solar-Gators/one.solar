@@ -8,7 +8,7 @@
  */
 import { setGroup, setRow } from '../setRows.js';
 import { api } from '../api.js';
-import { esc, errorBox, setFlash, takeFlash, statusLabel, renderRichText, about } from '../ui.js';
+import { esc, errorBox, setFlash, takeFlash, statusLabel, renderRichText } from '../ui.js';
 import { COPY_MODES, pageLayout, detailCandidates, itemCandidates } from '../pageLayout.js';
 import { exportCatalog, exportTemplates } from '../excel.js';
 import { adminHeader, adminTop } from './admin.js';

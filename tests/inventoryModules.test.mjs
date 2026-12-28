@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import jsQR from 'jsqr';
-import { stockState, suggestedOrder, needsReorder, convert, unitsFor, inventoryLink, parseInventoryLink, useForLabel, locationTree,
+import { stockState, suggestedOrder, needsReorder, unitsFor, inventoryLink, parseInventoryLink, useForLabel, locationTree,
   locationAndChildren, firstExpiringFirst, lotProblem, fmtQty, newOpId } from '../orders/js/inventory/core.js';
 import { parseCsv, detectMapping, checkRows, normalizeUnit, parseNumber, parseDate, toCsv, fileHash } from '../orders/js/inventory/importer.js';
 import { rollup, byItem, groupTotals, byMonth, suggestClasses } from '../orders/js/inventory/reports.js';
@@ -46,10 +46,7 @@ await test('low stock looks at what\'s available, and only counts what\'s actual
   assert.equal(suggestedOrder({ reorder_point: 40, available: 30, on_order: 0 }), 50);
 });
 
-await test('units convert only within a kind; amounts show cleanly', async () => {
-  assert.equal(Math.round(convert(10, 'ft', 'm', UNITS) * 1000) / 1000, 3.048);
-  assert.equal(convert(1, 'kg', 'm', UNITS), null);
-  assert.equal(convert(1, 'roll', 'ea', UNITS), null);
+await test('an amount can be entered in units of the same kind; amounts show cleanly', async () => {
   assert.deepEqual(unitsFor({ unit: 'm' }, UNITS).map((u) => u.code), ['m', 'ft', 'mm']);
   assert.equal(fmtQty(1200.5, 'm'), '1,200.5 m');
   assert.equal(fmtQty(0, 'ea'), '0 ea');

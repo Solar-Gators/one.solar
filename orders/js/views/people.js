@@ -50,12 +50,6 @@ async function loadOrg() {
 
 export const personHref = (id) => `${appUrl('people/')}#/people/${encodeURIComponent(id)}`;
 
-/** A person's name as a link to their page (a plain name when there's no id). */
-export function personLink(id, name) {
-  const chip = `<span class="os-avatar" aria-hidden="true">${esc(initials(name))}</span><span>${esc(name)}</span>`;
-  return id ? `<a class="os-person" href="${esc(personHref(id))}">${chip}</a>` : `<span class="os-person">${chip}</span>`;
-}
-
 // ---- One person ---------------------------------------------------------------------------------------------
 
 const TABS = [

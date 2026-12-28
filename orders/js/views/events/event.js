@@ -13,7 +13,7 @@ import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
 import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
-  placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate, scheduleHref } from './kit.js';
+  placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { lessonCard } from './lessons.js';
