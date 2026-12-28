@@ -4,13 +4,15 @@ What exists now: [docs/reference/schema/](../docs/reference/schema/README.md) (t
 current version is). Don't piece it together from `migrations/`: that's the history, and most functions were replaced later.
 
 ## A new migration
-1. `migrations/NNN_short_name.sql`: the next free number, lowercase and underscores. Check open pull requests for the same number.
-2. First statement `select public.migration_begin(N);`, last `select public.migration_done(N, 'NNN_short_name.sql');`.
+1. `migrations/draft_short_name.sql` (lowercase, underscores), without a number: `npm run migration` gives it one.
+2. First statement `select public.migration_begin(NNN);`, last `select public.migration_done(NNN, 'draft_short_name.sql');`.
 3. No `begin` / `commit`, and nothing that can't run in a transaction (`create index concurrently`, `vacuum`). Write it so
    it can be run again after a failure (`create or replace`, `if not exists`, `on conflict do nothing`).
-4. Register it: `REQUIRED_SCHEMA_VERSION` and `MIGRATIONS` in `orders/js/main.js`, `MIGRATIONS` in
-   `tools/fake-supabase.js`, `SCHEMA_VERSION` in `shared/version.js`.
-5. `npm run schema`. Added or changed a function the site calls? Also `node tests/rpc.test.mjs --update`, and read that diff.
+4. `npm run migration`: gives it the next free number and fills in every list and the reference. Never write a number in
+   those lists by hand. **Run it again just before the release, after merging main:** if the number was taken meanwhile,
+   yours moves on, and it says which other lines to look at. A clash in `orders/js/migrations.js` or `shared/version.js`
+   while merging: take either side, then run it.
+5. Changed the file again? `npm run schema`. Added or changed a function the site calls? Also `node tests/rpc.test.mjs --update`, and read that diff.
 6. Add `tests/<feature>.test.mjs`, then run `node tests/run-all.mjs migration rpc schemaDocs tableProtection teamDate <feature>`.
 
 It runs on the live database the moment the pull request merges, before the new pages are live. So the pages people have

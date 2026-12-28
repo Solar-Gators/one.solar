@@ -25,7 +25,7 @@ console.log('Version check');
 
 test('SCHEMA_VERSION is the newest migration', () => {
   const newest = readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((f) => /^\d{3}_.*\.sql$/.test(f)).sort().at(-1);
-  assert.equal(SCHEMA_VERSION, Number(newest.slice(0, 3)), 'bump SCHEMA_VERSION in shared/version.js');
+  assert.equal(SCHEMA_VERSION, Number(newest.slice(0, 3)), 'run: npm run migration');
 });
 
 const live = { version: 'abc123', expected: 43 };

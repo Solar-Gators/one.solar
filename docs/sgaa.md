@@ -132,7 +132,7 @@ No new secrets or GitHub settings.
   `sgaa_alum_rejoined`, `guard_alumni_sign_up`, `sync_profile_email` and `sgaa_item_changed`, the `sgaa_*` tables and
   functions, `graduate_person`; put back `handle_new_user` from 040 and `waiting_people` from 044; remove the `sgaa` bucket and
   its policies, the `sgaa.*` permissions and grants, the `sgaa` setting and `sgaa_message` from the `notifications`
-  setting; delete 052 from the migration ledger (041); set `REQUIRED_SCHEMA_VERSION` back to 51. Test it on a copy first.
+  setting; delete 052 from the migration ledger (041); set `SCHEMA_VERSION` (`shared/version.js`) back to 51. Test it on a copy first.
 
 ## Known limits
 

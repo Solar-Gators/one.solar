@@ -1,6 +1,6 @@
 /**
  * Migrations and the ledger (041):
- *   - the migration lists in the app and the fake backend match supabase/migrations/;
+ *   - the migration list in the app matches supabase/migrations/, and new ones get the right number;
  *   - the baseline check and 041's expected hash are up to date with migrations 001–040;
  *   - 041 refuses a database that differs from the repo, and records 001–040 as "baseline" (not verified);
  *   - every later migration starts with migration_begin(N) and ends with migration_done(N, file), so a
@@ -15,6 +15,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { freshDb, migrationFiles, migrationNumber, MIGRATIONS_DIR, FINGERPRINT_SQL, strictHash } from './support/supabase-stub.mjs';
 import { baselineAt40, CHECK_FILE } from '../tools/baseline.mjs';
+import { plan, renumbered } from '../tools/number-migrations.mjs';
+import { MIGRATIONS } from '../orders/js/migrations.js';
 
 let passed = 0;
 async function test(name, fn) {
@@ -51,13 +53,27 @@ await test('the migrations are numbered 001, 002, … with no gaps', () => {
   files.forEach((f, i) => assert.equal(migrationNumber(f), i + 1, `${f} is out of sequence`));
 });
 
-await test('Orders and the fake backend list exactly these migrations, and the app requires the latest', () => {
-  const fake = read('tools/fake-supabase.js').match(/const MIGRATIONS = \[([^\]]*)\]/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
-  assert.deepEqual(fake, files, 'tools/fake-supabase.js MIGRATIONS');
-  const main = read('orders/js/main.js');
-  assert.equal(Number(main.match(/REQUIRED_SCHEMA_VERSION = (\d+)/)[1]), latest, 'REQUIRED_SCHEMA_VERSION in orders/js/main.js');
-  const map = Object.fromEntries([...main.match(/const MIGRATIONS = \{([^}]*)\}/)[1].matchAll(/(\d+): '([^']+)'/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual(Object.values(map), files.slice(1), 'MIGRATIONS in orders/js/main.js (002 on)');
+await test('the list in Orders is exactly these migrations', () => {
+  assert.deepEqual(MIGRATIONS, files, 'orders/js/migrations.js: run npm run migration');   // (the practice database reads the folder)
+});
+
+await test('npm run migration: new updates get the numbers after main\'s, in order, and main\'s are never touched', () => {
+  const main = ['001_a.sql', '002_b.sql'];
+  assert.deepEqual(plan([...main, 'draft_z.sql', 'draft_c.sql'], main).map((m) => m.to), ['003_c.sql', '004_z.sql']);
+  assert.deepEqual(plan([...main, '002_mine.sql', '003_next.sql'], main).map((m) => m.to), ['003_mine.sql', '004_next.sql'], 'taken meanwhile: both move on');
+  assert.deepEqual(plan([...main, '003_mine.sql'], main).map((m) => m.to), ['003_mine.sql'], 'running it again changes nothing');
+  assert.deepEqual(plan(main, main), []);
+  assert.throws(() => plan(['001_a.sql'], main), /merge main first/);
+  assert.throws(() => plan([...main, 'Draft C.sql'], main), /draft_short_name/);
+});
+
+await test('npm run migration: only the first and the last statement change', () => {
+  const move = { from: 'draft_c.sql', to: '003_c.sql', n: 3 };
+  const sql = "select public.migration_begin(NNN);\nselect 142;\nselect public.migration_done(NNN, 'draft_c.sql');\n";
+  const done = "select public.migration_begin(3);\nselect 142;\nselect public.migration_done(3, '003_c.sql');\n";
+  assert.equal(renumbered(sql, move), done);
+  assert.equal(renumbered(done.replaceAll('3', '9'), move), done);
+  assert.throws(() => renumbered('select 1;', move), /migration_begin/);
 });
 
 await test("041's schema_fingerprint() is exactly supabase/checks/fingerprint.sql", () => {
