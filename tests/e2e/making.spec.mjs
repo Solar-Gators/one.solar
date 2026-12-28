@@ -249,9 +249,7 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   const step = async (now, name) => {
     await expect(page.locator('.pm-status-btn')).toContainText(now);
     await expect(async () => {   // the page may still be drawing itself again after the last move
-      const there = page.locator('.pm-pick-opt', { hasText: name });
-      if (!(await there.count()) && (await page.locator('.pm-pick-opt').count())) await page.keyboard.press('Escape');   // opened just before the last move was in: its list is the old one
-      if (!(await there.count())) await page.locator('.pm-status-btn [data-ie="status"]').first().click({ timeout: 3000 });
+      if (!(await page.locator('.pm-pick-opt').count())) await page.locator('.pm-status-btn [data-ie="status"]').first().click({ timeout: 3000 });
       await page.locator('.pm-pick-opt', { hasText: name }).first().click({ timeout: 3000 });
     }).toPass({ timeout: 40_000 });
   };

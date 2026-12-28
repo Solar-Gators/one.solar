@@ -176,9 +176,39 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await expect(page.locator('.pm-status-btn')).toContainText('To Do');
   // a file does the same, on another item
   await open(page, `/projects/#/projects/item/${keys['Print the cell holders'].key}`, '.pm-status-btn');
+  const options = page.locator('.pm-pick-opt');
+  await page.locator('.pm-status-btn [data-ie="status"]').click();
+  await expect(options.filter({ hasText: 'In Progress' })).toHaveCount(1);   // open while the file starts the item: see below
   await page.locator('[data-file-pick]').setInputFiles({ name: 'holder.txt', mimeType: 'text/plain', buffer: Buffer.from('made up') });
   await expect(page.locator('.os-toast')).toContainText('Moved to In Progress, because you added a file.');
   expect(await status('Print the cell holders')).toBe('In Progress');
+  await expect(options.filter({ hasText: 'To Do' })).toHaveCount(1);   // the open list now has the moves from In Progress
+  await expect(options.filter({ hasText: 'In Progress' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(options).toHaveCount(0);
+  // a status list asked for while a slow move is on its way, on a page drawn before it was in: never the old choices
+  await page.evaluate(async () => {
+    const { pm } = await import('/orders/js/projects/api.js');
+    const real = pm.transition;
+    pm.transition = async (...a) => { pm.transition = real; await new Promise((r) => (window.letItMove = r)); return real(...a); };
+  });
+  await page.locator('.pm-status-btn [data-ie="status"]').click();
+  await options.filter({ hasText: 'To Do' }).click();
+  await page.waitForFunction(() => window.letItMove);
+  const here = await page.evaluate(() => location.hash);
+  await page.evaluate(() => (location.hash = '#/projects/all'));
+  await expect(page.locator('.pm-status-btn')).toHaveCount(0);
+  await page.evaluate((h) => (location.hash = h), here);
+  await expect(page.locator('.pm-status-btn')).toContainText('In Progress');
+  await page.locator('.pm-status-btn [data-ie="status"]').click();
+  await page.waitForTimeout(500);
+  await expect(options).toHaveCount(0);
+  await page.evaluate(() => window.letItMove());
+  await expect(options.filter({ hasText: 'In Progress' })).toHaveCount(1);
+  await expect(options.filter({ hasText: 'To Do' })).toHaveCount(0);
+  await expect(page.locator('.pm-status-btn')).toContainText('To Do');
+  await options.filter({ hasText: 'In Progress' }).click();   // back to where the rest of this test wants it
+  await expect.poll(() => status('Print the cell holders')).toBe('In Progress');
 
   // ---- upd-05: who is waiting
   await open(page, '/projects/#/projects', 'tr[data-item]');
