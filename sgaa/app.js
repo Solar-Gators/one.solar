@@ -36,6 +36,7 @@ const main = $('#main');
 
 // ---- state ------------------------------------------------------------------------------------------
 let user = null;      // the signed-in Supabase user, or null
+let myName = '';
 let hub = null;       // sgaa_hub(): { viewer, canEdit, settings, needs, contacts, updates, events }
 let flash = null;     // { kind, text } shown once at the top of the next page
 
@@ -75,7 +76,7 @@ async function renderTop() {
   let name = '', role = '';
   if (user) {
     const { data: p } = await sb.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
-    name = p?.full_name || user.email;
+    name = myName = p?.full_name || user.email;
     role = { team: 'Team', alum: 'Alum', pending: 'Alum (pending)', former: 'Former member', guest: 'Guest' }[hub?.viewer] || '';
   }
   renderAccount($('#account'), {
@@ -595,8 +596,19 @@ async function renderProfile() {
     </div>
     <label class="check"><input type="checkbox" name="listed"${me.listed ? ' checked' : ''}> Show me in the alumni directory</label>
     <div class="alert alert-error form-error" hidden></div>
+    <div class="alert alert-success" data-saved role="status" hidden></div>
     <div class="form-actions"><button class="btn btn-primary" type="submit">Save my card</button></div>
   </form></div>`;
+}
+
+/** They stay on the card. An alum who is listed gets a link to it in the directory. */
+function showSaved(form, listed) {
+  const box = form.querySelector('[data-saved]');
+  form.querySelector('.form-error').hidden = true;
+  box.innerHTML = `Your card is saved.${hub.viewer === 'alum' && listed ? ` <a href="#/directory?q=${encodeURIComponent(myName)}">See it in the directory</a>` : ''}`;
+  box.hidden = false;
+  box.scrollIntoView({ block: 'nearest' });
+  form.addEventListener('input', () => (box.hidden = true), { once: true });
 }
 
 async function saveProfile(f) {
@@ -1065,8 +1077,7 @@ async function onSubmit(form) {
         return;
       case 'profile':
         await saveProfile(f);
-        say('success', 'Your card is saved.');
-        location.hash = hub.viewer === 'pending' ? '#/' : '#/directory';
+        showSaved(form, f.get('listed') === 'on');
         return;
       case 'join-request':
         await requestAlum(Object.fromEntries(f));
