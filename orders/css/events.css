@@ -378,7 +378,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
   .table.stack-mobile.ev-sortable thead tr { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 8px 14px; }
   .table.stack-mobile.ev-sortable thead th { display: block; padding: 0; border: 0; background: none; }
   .table.stack-mobile.ev-sortable thead th:has(.visually-hidden) { display: none; }
-  .table.stack-mobile.ev-sortable .ev-sort { border: 1px solid var(--border); border-radius: var(--r-pill, 999px); padding: 3px 10px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .table.stack-mobile.ev-sortable .ev-sort { border: 1px solid var(--border); border-radius: var(--r-pill, 999px); min-height: 36px; padding: 3px 12px; font-size: 12px; text-transform: none; letter-spacing: 0; }
   .table.stack-mobile.ev-sortable th[aria-sort="ascending"] .ev-sort, .table.stack-mobile.ev-sortable th[aria-sort="descending"] .ev-sort { border-color: var(--navy); color: var(--navy); font-weight: 600; }
 
   /* Number tiles: one compact strip instead of a screenful of big boxes */
