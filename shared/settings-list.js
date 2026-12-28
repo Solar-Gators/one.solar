@@ -144,7 +144,7 @@ export const SETTINGS = [
   // ---- Finances & sponsors ----
   { id: 'budget', name: 'Budget', line: 'Budget lines and their amounts', group: 'money', app: 'Finances', href: 'finances/#/finances/edit-budgets', need: ['finances.edit'], and: ['request.order', 'workflow.edit'],
     words: ['budget', 'budget lines', 'money', 'amount for a subsystem', 'budget category', 'how much can we spend', 'limit', 'funds', 'move money'] },
-  { id: 'steps', name: 'Purchasing steps', line: "The department's steps, from sent to paid", group: 'money', app: 'Finances', href: 'finances/#/finances', spot: 'edit-steps', need: ['finances.edit'],
+  { id: 'steps', name: 'Purchasing steps', line: "The department's steps, from sent to paid", group: 'money', app: 'Finances', href: 'finances/#/finances/purchases', spot: 'edit-steps', need: ['finances.edit'],
     words: ['purchase steps', 'department steps', 'paid', 'submitted', 'stage', 'treasurer steps', 'status of a purchase', 'reimbursement'] },
   { id: 'sponsor-stages', name: 'Sponsor board settings', line: 'Stages, sponsor types, where money goes', group: 'money', app: 'Sponsors', href: 'sponsors/#/sponsors', spot: 'board-settings', need: ['sponsors.edit'],
     shows: [{ name: 'Sponsor board', href: 'sponsors/#/sponsors' }, { name: 'Funding in Finances', href: 'finances/#/finances/funding', need: ['finances.view', 'finances.edit'] }],
