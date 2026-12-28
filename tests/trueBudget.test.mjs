@@ -101,35 +101,16 @@ await test('everyone else: refused, and still no purchase', async () => {
   await assert.rejects(by(member, 'budget_over_by', 'Cells', 1, season, null, false), /permission denied/);
 });
 
-await test('they are told by how much a request would go over, and nothing when it fits', async () => {
-  // Cells 300: 241 used, 21 waiting. Electrical 1000: 342 used, 21 waiting.
-  for (const who of Object.values(dont)) {
-    assert.deepEqual(await by(who, 'budget_over_if', 'cells', 178, null), { name: 'Cells', over: 140 });
-    assert.equal(await by(who, 'budget_over_if', 'Cells', 38, null), null);
-    assert.equal(await by(who, 'budget_over_if', 'Snacks', 9999, null), null);   // no budget: nothing to say
-    assert.equal(await by(who, 'budget_over_if', 'Cells', 0, null), null);
+await test('nobody can ask whether something would go over (136)', async () => {
+  for (const who of [...Object.values(see), ...Object.values(dont), guest, former]) {
+    await assert.rejects(by(who, 'budget_over', [waiting]), /does not exist/);
+    await assert.rejects(by(who, 'budget_over_if', 'Cells', 900, null), /does not exist/);
+    await assert.rejects(by(who, 'budget_problem', waiting), /permission denied/);
   }
-  const under = await request('Electrical', 400, 'Submitted');   // 801: its own budget
-  assert.deepEqual(await by(approver, 'budget_over', [waiting, under]), [{ id: under, name: 'Electrical', over: 143 }]);
-  await db.query(`update app_settings set value = jsonb_set(value, '{budgets,amounts,Cells}', '"5000"') where key = 'workflow'`);
-  assert.deepEqual(await by(member, 'budget_over_if', 'Cells', 1000, under), { name: 'Electrical (which Cells is under)', over: 363 });
-  await db.query(`update app_settings set value = jsonb_set(value, '{budgets,amounts,Cells}', '"300"') where key = 'workflow'`);
-  await db.query('delete from requests where id = $1', [under]);
-  // someone else's draft isn't answered; guests and former members get nothing
-  const draft = await request('Cells', 900, 'Draft');
-  assert.deepEqual(await by(coordinator, 'budget_over', [draft]), []);
-  assert.equal((await by(member, 'budget_over', [draft])).length, 1);   // their own
-  await db.query('delete from requests where id = $1', [draft]);
-  for (const who of [guest, former]) {
-    await assert.rejects(by(who, 'budget_over', [waiting]), /Only team members/);
-    await assert.rejects(by(who, 'budget_over_if', 'Cells', 900, null), /Only team members/);
-  }
-  await assert.rejects(by(null, 'budget_over_if', 'Cells', 900, null), /permission denied/);
 });
 
 await test('the request being edited is left out', async () => {
   assert.equal((await use(treasurer, waiting)).Cells.pending, 0);
-  assert.deepEqual(await by(member, 'budget_over_if', 'Cells', 60, waiting), { name: 'Cells', over: 1 });
 });
 
 await test('a category the Treasurer chose for a request moves it, as in the approval check', async () => {
@@ -141,19 +122,21 @@ await test('a category the Treasurer chose for a request moves it, as in the app
   assert.equal(now.Cells.used, 252);
 });
 
-await test('every message about going over says only by how much, to everyone', async () => {
+await test('messages about going over: by how much with Finances, without any amount to everyone else (136)', async () => {
   const id = await request('Cells', 30, 'Submitted');   // 61, and 252 + 61 > 300
   const says = 'This would put Cells $13.00 over budget.';
   assert.equal((await one('select budget_problem($1) as p', [id])).p, says);
   const message = (p) => p.then(() => 'no error', (e) => e.message);
-  for (const who of [approver, ce]) assert.equal(await message(by(who, 'review_request', id, 'approve', '')), `${says} To approve it anyway, add a note saying why.`);
+  for (const [who, what] of [[ce, says], [approver, 'This goes over its budget.']]) {
+    assert.equal(await message(by(who, 'review_request', id, 'approve', '')), `${what} To approve it anyway, add a note saying why.`);
+  }
   await by(approver, 'review_request', id, 'approve', 'Needed for the race');
   assert.equal((await one(`select comment from approvals where request_id = $1`, [id])).comment, 'Approved over budget: Needed for the race');
   const item = await one('select id from request_items where request_id = $1', [id]);
-  assert.equal(await message(by(buyer, 'update_item_costs', id, JSON.stringify([{ id: item.id, unit_price: '40' }]), '')), 'This would put Cells $33.00 over budget. Say why under Reason to save it anyway.');
+  assert.equal(await message(by(buyer, 'update_item_costs', id, JSON.stringify([{ id: item.id, unit_price: '40' }]), '')), 'This goes over its budget. Say why under Reason to save it anyway.');
   await db.query(`update requests set status = 'Ordered' where id = $1`, [id]);
   const edited = await message(by(buyer, 'edit_request_items', id, JSON.stringify([{ id: item.id, item_name: 'Part', quantity: '2', unit_price: '90', shipping_cost: '1' }]), 'Dearer'));
-  assert.match(edited, /needs approval again \(This would put Cells \$133\.00 over budget\.\)/);
+  assert.match(edited, /needs approval again \(This goes over its budget\.\)/);
   assert.doesNotMatch(edited, /300|252/);
   await db.query('delete from requests where id = $1', [id]);
 });
@@ -162,7 +145,6 @@ await test('an earlier season\'s request is checked against that season\'s budge
   await db.query(`insert into season_budgets (season, budgets) values ('2019-2020', '{"amounts": {"Cells": "87654.32"}, "parents": {}}')`);
   const id = await request('Cells', 50000, 'Submitted', '2019-2020');   // 100001, and 801 used
   assert.equal((await one('select budget_problem($1) as p', [id])).p, 'This would put Cells $13,147.68 over budget.');
-  assert.deepEqual(await by(approver, 'budget_over', [id]), []);   // the pages only speak of this season
   await db.query('delete from requests where id = $1', [id]);
 });
 
@@ -255,7 +237,6 @@ await test('more than 1,000 purchases: none is left out', async () => {
 await test('no budgets set: an empty list', async () => {
   await db.query(`update app_settings set value = value || '{"budgets": {"field": "", "amounts": {}}}' where key = 'workflow'`);
   assert.deepEqual(await by(ce, 'budget_use', null), []);
-  assert.equal(await by(member, 'budget_over_if', 'Cells', 9999, null), null);
 });
 
 console.log(`${passed} passed`);
