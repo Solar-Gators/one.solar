@@ -145,7 +145,7 @@ export const OPTIONAL_TABS = [['timeline', 'Timeline'], ['calendar', 'Calendar']
 export const spaceTab = (tab) => ({ '': 'board', summary: 'overview', documents: 'docs' })[tab] ?? tab;
 export const sprintsOn = (project, cfg) => !!project.settings?.sprints || !!cfg?.sprints.some((s) => s.status !== 'closed');
 /** The page a tab's neighbours share a switch with: List (the table, or the plan's order) and Files (SharePoint, or links). */
-const PAIRS = { list: [['list', 'Table'], ['backlog', 'Plan order']], files: [['files', 'SharePoint files'], ['docs', 'Links']] };
+const PAIRS = { list: [['list', 'Table'], ['backlog', 'Backlog']], files: [['files', 'SharePoint files'], ['docs', 'Links']] };
 /**
  * A Space's top: name, key, and its tabs, all of them in view (on a phone too). Settings is the gear, for people who can change
  * something there. A tab the Space leaves out still opens from a link, and shows while it's open.

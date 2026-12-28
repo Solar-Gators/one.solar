@@ -18,7 +18,7 @@ import { quickOf, quickFilter, quickCounts, recount, quickBar, quickEmpty, bindQ
 
 const PAGE = 50;
 const states = new Map();
-const SORTS = [['rank', 'Plan order'], ['due', 'Due date'], ['updated', 'Last changed'], ['created', 'Created'], ['priority', 'Priority'], ['status', 'Status'], ['title', 'Title'], ['owner', 'Owner']];
+const SORTS = [['rank', 'Backlog order'], ['due', 'Due date'], ['updated', 'Last changed'], ['created', 'Created'], ['priority', 'Priority'], ['status', 'Status'], ['title', 'Title'], ['owner', 'Owner']];
 const stateOf = (key) => states.get(key) || states.set(key, { f: { q: '', owner: '', category: 'open', priority: '', type: '', more: null }, sort: 'rank', dir: 'asc', page: 0, columns: null, view: undefined, dirty: false, tree: true }).get(key);
 // W5: which items' children are folded away in the tree, on this device
 const CLOSED_KEY = 'pm.listClosed';
@@ -161,7 +161,7 @@ export async function renderList(el, scope) {
     ${linked}
     <p class="muted small pm-list-count" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
       ${page.items.length && (project ? can(b, project.id, 'edit') : b.projects.some((p) => can(b, p.id, 'edit'))) ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
-      ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Plan order shows items under their parents.</span>' : ''}
+      ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}
       ${doneToo}
       ${canBulk && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Done' : 'Select'}</button>` : ''}</p>
     ${itemTable(b, shown, scope.cfgOf, { columns, cls: 'pm-rows', due: matchMedia('(max-width: 760px)').matches ? 'days' : 'short', select: canBulk, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),

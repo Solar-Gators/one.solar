@@ -27,7 +27,8 @@ function peekItems(body, ctx, base) {
   };
   const opts = { ctx: { config: ctx.config, rerender: ctx.rerender }, share };
   bindPeekLinks(body, opts);
-  const key = ctx.params.query?.get('item');
+  // the address as it is now: an item may have been opened or closed while this was being drawn
+  const key = new URLSearchParams(location.hash.split('?')[1]).get('item');
   if (key) openPeek(body, itemHref(key), opts);
 }
 

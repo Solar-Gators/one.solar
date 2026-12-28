@@ -23,6 +23,8 @@ import { renderItemFiles, isSpDoc } from './spFiles.js';
 import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems } from '../../related.js';
 import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
+import { closeAfter } from '../../peek.js';
+import { api } from '../../api.js';
 import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
@@ -303,7 +305,7 @@ export async function renderItem(el, { config, params, rerender }) {
           <h3>Under it ${x.children.length ? `<span class="muted">${x.children.filter((c) => c.category === 'done').length}/${x.children.length} done</span>` : ''}</h3>
           ${x.children.length ? `<ul class="pm-mini">${x.children.map((c) => `<li>${typeBadge(cfg.typeById.get(c.type_id))} <a href="${itemHref(c.key)}">${esc(c.key)} · ${esc(c.title)}</a> ${statusChip(cfg.statusById.get(c.status_id))} ${avatar(b, c.owner_id)}</li>`).join('')}</ul>` : ''}
           ${may('create') && !item.archived_at ? quickAdd(b, { project_id: project.id, parent_id: item.id, parent_type_id: item.type_id, division_id: item.division_id || undefined, subsystem_id: item.subsystem_id || undefined },
-            { placeholder: '+ Add an item under this (Enter to add)' }) : x.children.length ? '' : '<p class="muted">Nothing under it.</p>'}
+            { placeholder: '+ Add an item under this (Enter to add)', typing: `~item:${item.id}:under` }) : x.children.length ? '' : '<p class="muted">Nothing under it.</p>'}
           ${x.depsIn.length ? `<h3>Waits on</h3><ul class="pm-mini">${x.depsIn.map((d) => depRow(d, d.from_item, true)).join('')}</ul>` : ''}
           ${x.depsOut.length ? `<h3>Waiting on this</h3><ul class="pm-mini">${x.depsOut.map((d) => depRow(d, d.to_item, false)).join('')}</ul>` : ''}
           <p class="pm-related-foot">${x.depsIn.length || x.depsOut.length ? '' : '<span class="muted small">No dependencies.</span> '}${may('plan') && !item.archived_at ? '<button type="button" class="btn btn-sm btn-ghost" data-add-dep>+ Dependency</button>' : ''}</p></section>
@@ -339,9 +341,9 @@ export async function renderItem(el, { config, params, rerender }) {
         <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p></section>
         <div class="card pm-side-card" data-watch-panel></div>${alumniCard}</aside>
     </div>`;
-  bindAlumniShare(el, { projectId: project.id, itemId: item.id, done: () => rerender() });
+  bindAlumniShare(el, { projectId: project.id, itemId: item.id, done: () => again() });
   // 081: the Watching panel every record page has; the 👁 count in the header follows it
-  watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => rerender() });
+  watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => again() });
   // 134: files, links and folder paths, filled in after the page shows; SharePoint's (named with the key, or linked) under them
   const filesCard = el.querySelector('[data-card="files"]');
   const showCard = (k) => {
@@ -354,7 +356,7 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   const someFiles = (n) => n && filesCard.hidden && showCard('files');
   const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles });
-  renderItemFiles(filesCard, { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => rerender() }).then(someFiles);
+  renderItemFiles(filesCard, { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => again() }).then(someFiles);
   // a photo or file pasted or dropped anywhere on the item goes in Files & links (a drop would otherwise leave the page)
   const body = el.querySelector('.pm-item');
   const take = (e, data) => {
@@ -378,8 +380,10 @@ export async function renderItem(el, { config, params, rerender }) {
   let place = null;
   el.addEventListener('focusin', (e) => (place = placeOf(e.target)));
   const again = async () => {
+    const stay = holdPlace();
     await rerender();
     backTo(place);
+    stay();
   };
   const fresh = async (fn, done) => (await attempt(fn, done)) && again();
   // the checklist: each tick or step is saved on its own, and only its own rows are drawn again, so nothing being typed is lost
@@ -425,7 +429,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (!save || !title || title === item.title) return void input.replaceWith(node);
       node.textContent = title;
       input.replaceWith(node);
-      if (!(await saveField({ b, item, cfg, root: el }, { title }))) node.textContent = item.title;
+      if (!(await saveField({ b, item, cfg, root: el, after: () => again() }, { title }))) node.textContent = item.title;
     };
     input.addEventListener('keydown', (e) => (e.key === 'Enter' ? (e.preventDefault(), finish(true)) : e.key === 'Escape' ? finish(false) : null));
     input.addEventListener('blur', () => finish(true));
@@ -611,7 +615,7 @@ export async function renderItem(el, { config, params, rerender }) {
     if (d.hideEmpty !== undefined) return void (setItemPrefs({ ...itemPrefs(), hideEmpty: !itemPrefs().hideEmpty }), again());
     if (d.copyItem !== undefined) {
       const made = await copyDialog(b, cfg, item, checks.steps());
-      if (made) ((location.hash = itemHref(made.key)), toast(`Made ${made.key}, a copy of ${item.key}.`));
+      if (made) toast(`Made ${made.key}, a copy of ${item.key}.`, 'ok', { undoLabel: 'Open it', undo: () => (location.hash = itemHref(made.key)) });
       return;
     }
     if (d.editDesc !== undefined) editDescription();
@@ -625,8 +629,11 @@ export async function renderItem(el, { config, params, rerender }) {
           <p class="muted">You (and anyone who can delete in this Space) can put it back from <a href="${esc(appUrl('inbox/#/deleted'))}">Recently deleted</a> for 90 days. To keep it but get it out of the way, use Archive instead.</p>`,
         onSubmit: () => pm.deleteItem(item.id) });
       if (!ok) return;
-      setFlash(`Deleted ${item.key}${under ? ` and ${under} item${under === 1 ? '' : 's'} under it` : ''}.`);
-      location.hash = projectHref(project.key, 'list');
+      if (el.closest('.peek')) closeAfter();   // back to the board or list it was opened from
+      else location.hash = lastAt(projectHref(project.key));
+      toast(`Deleted ${item.key}${under ? ` and ${under} item${under === 1 ? '' : 's'} under it` : ''}.`, 'ok', { undo: async () => {
+        if (await attempt(() => api.undoDelete('work_item', item.id).then(() => true), `${item.key} is back.`)) location.hash = itemHref(item.key);
+      } });
     } else if (d.archive !== undefined) (await ask(item.archived_at ? { title: `Restore ${item.key}?`, ok: 'Restore' } : { title: `Archive ${item.key} and everything under it?`, text: 'It can be restored.', ok: 'Archive' })) && fresh(() => pm.archiveItem(item.id, !item.archived_at));
     else if (d.approve || d.reject) {
       const note = d.reject ? await askText({ title: 'Send it back', label: 'Why isn\'t it approved?', ok: 'Send back', multiline: true }) : '';
@@ -717,6 +724,35 @@ function itemChecks(itemId) {
 // A checklist change still on its way when the tab closes: the browser asks first.
 window.addEventListener('beforeunload', (e) => { if (checklistsUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
+/** Where the item shows: in the panel beside a board or list, or as its own page. */
+const itemRoot = () => document.querySelector('.peek-page') || document.getElementById('app');
+/**
+ * Before the item is drawn again: remembers the card being used (or the first one in sight) and where it is on the screen.
+ * Call the answer after: that card is back there, also when files or pictures above it come in later, until the person moves.
+ */
+function holdPlace() {
+  const CARDS = '[data-card], [data-desc-card], [data-activity], .pm-side-card, .page-header';
+  const nameOf = (n) => (n.dataset.card ? `[data-card="${n.dataset.card}"]` : ['[data-desc-card]', '[data-activity]', '.pm-side-card', '.page-header'].find((s) => n.matches(s)));
+  const box = itemRoot().closest('.peek-body'), cards = [...itemRoot().querySelectorAll(CARDS)].filter((n) => n.offsetParent);
+  const top = box ? box.getBoundingClientRect().top : 0;
+  const card = document.activeElement?.closest?.(CARDS) || cards.find((n) => n.getBoundingClientRect().bottom > top + 40);
+  if (!card || !itemRoot().contains(card)) return () => {};
+  const name = nameOf(card), was = card.getBoundingClientRect().top;
+  return () => {
+    const root = itemRoot();
+    const fix = () => {
+      const now = root.querySelector(name), by = now?.offsetParent ? now.getBoundingClientRect().top - was : 0;
+      if (Math.abs(by) > 1) (box || window).scrollBy({ top: by, behavior: 'instant' });
+    };
+    const grows = new ResizeObserver(fix), moves = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    const stop = () => { grows.disconnect(); moves.forEach((k) => window.removeEventListener(k, stop, true)); };
+    fix();
+    grows.observe(root);
+    moves.forEach((k) => window.addEventListener(k, stop, { capture: true, passive: true }));
+    setTimeout(stop, 2000);
+  };
+}
+
 /** A way to find this control again once the page has been drawn again. */
 function placeOf(node) {
   if (node.closest('[data-comment]')) return '[data-comment] textarea';
@@ -728,7 +764,7 @@ function placeOf(node) {
 function backTo(place) {
   if (!place || document.activeElement !== document.body || document.querySelector('dialog[open], .pm-pick')) return;
   if (place.startsWith('[data-comment]') && !matchMedia('(pointer: fine)').matches) return;   // don't bring up a phone's keyboard
-  [...document.querySelectorAll(place)].find((n) => n.offsetParent !== null)?.focus({ preventScroll: true });
+  [...itemRoot().querySelectorAll(place)].find((n) => n.offsetParent !== null)?.focus({ preventScroll: true });
 }
 
 /** Find another item (any project I can see) and say which way the dependency goes. */

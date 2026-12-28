@@ -1094,7 +1094,7 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-pieces td:first-child { padding-left: 0; }
 .pm-latest > summary { cursor: pointer; }
 .pm-latest[open] > summary { margin-bottom: 8px; }
-/* Plan order on a phone: the title first, then what can be changed, then where it goes */
+/* The Backlog on a phone: the title first, then what can be changed, then where it goes */
 @media (max-width: 640px) {
   .pm-bl-row { gap: 4px 10px; padding: 10px 0; }
   .pm-bl-grip, .pm-bl-row .pm-keylink { display: none; }

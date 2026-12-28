@@ -39,7 +39,7 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
     await q(`insert into pm_notifications (user_id, project_id, item_id, kind, title, body) values ($1, $2, $3, 'comment', 'Sam commented on the pack', 'Two are **missing**'), ($1, $2, $3, 'status', 'Pack moved', '')`, [me, p.id, pack]);
   }, [day(-4), day(3)]);
 
-  // ---- the List: counts, and the choice is kept
+  // ---- the List: counts; the choice holds on the Space's pages and starts fresh each time
   await open(page, '/projects/#/projects/p/VDR/list', '.pm-table');
   const quick = page.locator('.pm-quick [data-quick]');
   await expect(quick).toHaveText([/Mine\s*2/, /Due this week\s*1/, /Late\s*1/, /Blocked\s*1/, /No owner\s*1/]);
@@ -51,11 +51,20 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
   await expect(page.locator('.pm-table')).toContainText('Report template');
   await page.reload();
-  await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveText(/No owner/);
+  await expect(page.locator('.pm-table tbody tr')).toHaveCount(3);
+  await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveCount(0);
+  await quick.nth(4).click();
+  await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
+  await page.evaluate(() => { location.hash = '#/projects/all'; });
+  await expect(page.locator('#app h1')).toHaveText(/Spaces/);
+  await page.evaluate(() => { location.hash = '#/projects/p/VDR/list'; });
+  await expect(page.locator('.pm-table tbody tr')).toHaveCount(3);
+  await quick.nth(4).click();
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/list-noowner.png' });
   // the same choice on the Board, where a Space opens; Show everything ends it on both
-  await open(page, '/projects/#/projects/p/VDR', '.kanban');
+  await page.evaluate(() => { location.hash = '#/projects/p/VDR'; });
+  await expect(page.locator('.kanban')).toBeVisible();
   await expect(page.locator('.pm-tabs-row [aria-current="page"]')).toHaveText('Board');
   await expect(page.locator('.kcard')).toHaveCount(1);
   await expect(page.locator('.kcard')).toContainText('Report template');

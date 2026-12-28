@@ -1,5 +1,5 @@
 /**
- * Projects → List → Plan order (a Backlog tab of its own where sprints are on): unfinished work in priority order. Drag rows (or use the arrows / "Move to" menu) to
+ * Projects → List → Backlog (a tab of its own where sprints are on): unfinished work in priority order. Drag rows (or use the arrows / "Move to" menu) to
  * reorder; estimate and assign in place. Sprints are optional: a project that works as a continuous board never
  * needs them; one that plans in cycles turns them on here and moves items from the backlog into a sprint.
  */

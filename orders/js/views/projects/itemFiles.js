@@ -6,6 +6,7 @@
  *             record; any other link a document. Files and photos are chosen, pasted or dropped anywhere on the item.
  *   Photos show as pictures. Everything can be renamed, because "IMG_2231.jpg" says nothing a month later.
  */
+import { liveBox } from '../../keepTyping.js';
 import { esc, fmtDate, askText } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { api } from '../../api.js';
@@ -23,7 +24,7 @@ const tools = (kind, id, name, { rename = true, remove = true } = {}) => `<span 
 
 /** The add box: one place to paste, and buttons for what can't be pasted. */
 export const addBox = ({ mayEdit, records }) => `<form class="pm-file-add" data-file-add>
-    <div class="pm-file-paste"><input type="text" name="what" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="${mayEdit ? 'Paste a link or a folder path (C:\\…)' : 'Paste a link'}" aria-label="${mayEdit ? 'Paste a link or a folder path' : 'Paste a link'}">
+    <div class="pm-file-paste"><input type="text" name="what" data-typing="~item:what" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="${mayEdit ? 'Paste a link or a folder path (C:\\…)' : 'Paste a link'}" aria-label="${mayEdit ? 'Paste a link or a folder path' : 'Paste a link'}">
       <button type="submit" class="btn btn-sm">Add</button></div>
     <p class="field-error" data-file-error role="alert" hidden></p>
     <div class="pm-file-more">${mayEdit ? '<label class="btn btn-sm btn-ghost pm-file-pick">Choose a file or photo<input type="file" multiple data-file-pick></label>' : ''}
@@ -106,6 +107,8 @@ export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, site
     try {
       await addPasted(input.value);
       input.value = '';
+      const now = liveBox('~item:what');   // (the item was drawn again meanwhile)
+      if (now) now.value = '';
     } catch (err) {
       problem(err.message);
     }

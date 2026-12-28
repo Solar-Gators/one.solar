@@ -19,7 +19,7 @@ can set up a completely new kind of project without a developer.
 | **Overview** | How it stands, in sentences that open the items they count: done, late, blocked, no owner, due in 7 days. Then what's coming up, what's finished under each epic or subsystem, people, orders and budget, and what changed lately. |
 | **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. ⋯ → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
 | **Board** | A kanban. Columns are a saved mapping of statuses (several statuses can share a column, each column can have a limit); **Group by** puts the cards in rows. Drag a card, or press **Move** on it. **+ Owner** on a card gives it to someone. |
-| **List → Plan order** | Unfinished work with what to do first at the top: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional (Settings → Tabs and planning); a Space that uses them has this as a **Backlog** tab of its own. |
+| **List → Backlog** | Unfinished work with what to do first at the top: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional (Settings → Tabs and planning); a Space that uses them has this as a **Backlog** tab of its own. |
 | **Timeline** | A Gantt chart like the team's roadmap slides: drag to plan (with Undo), click for details, draw dependencies, present or export. The forecast, baseline, critical path and what-ifs are under Plan. |
 | **Calendar** | Deadlines, milestones, starts and project events, by month, week or agenda. Drag a deadline to another day. |
 | **Files → Links** | Links to the Space's documents anywhere (Teams / SharePoint / OneDrive / GitHub / CAD…). |
@@ -34,6 +34,12 @@ can set up a completely new kind of project without a developer.
 **Getting back here.** "Workbench" at the top left, and in the side menu, open the front page from anywhere in it. In a narrow window or on
 a phone, "‹ Workbench" stands above a page's name and "‹ Battery Pack" above an item's. Those links and the browser's Back return to where
 you were on the page (`orders/js/wayBack.js`).
+
+**An open item stays open.** Whatever someone does on an item (a comment, a field, a file, undo), it stays where it is, in
+the panel beside a board or list and on its own page: same place, same focus, and half-typed words elsewhere on it are kept
+(`peek.js`, `keepTyping.js`, `holdPlace` in `item.js`). The board behind the panel draws itself again after each save. Esc
+closes what's open in the item first, then leaves the box being written in, and only then closes the panel. Deleting closes
+it, says so and offers Undo; a copy is offered with *Open it*.
 
 ### The car (migration 135)
 
@@ -64,8 +70,8 @@ open as buttons and the boards only name the divisions.
 ### Lists, numbers and Space updates (migration 101)
 
 - **Quick buttons above Board, Calendar and List:** Mine, Due this week (the next 7 days), Late, Blocked and No owner,
-  each with how many items it finds. One is on at a time; press it again, or *Show everything*, to turn it off. A Space's
-  choice is kept on the device and is the same on all three. `…/list?quick=late` opens with one on, so it can be sent.
+  each with how many items it finds. One is on at a time; press it again, or *Show everything*, to turn it off. The choice
+  is the same on all three, and starts fresh each time: leaving the Space or reloading turns it off. `…/list?quick=late` opens with one on, so it can be sent.
   "No owner" also counts items whose owner has left the team, and leaves out epics.
   The older `…/list?show=overdue` addresses still work.
 - **Under each title:** its Orders requests with where they are now, and how many files are linked. Orders you can't open

@@ -1,12 +1,11 @@
 /**
  * The quick buttons above a Space's Board, Calendar and List: Mine, Due this week, Late, Blocked, No owner, each with how
- * many unfinished items it finds. One at a time; it's added to whatever the filter bar says, holds on all three pages, and is
- * remembered for that Space on this device. …/list?quick=late (any of the three) opens with one on.
+ * many unfinished items it finds. One at a time; it's added to whatever the filter bar says, holds on all three pages, and
+ * starts fresh each time: leaving the Space (its own items aside) turns it off. …/list?quick=late (any of the three) opens with one on.
  */
 import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 
-const KEY = 'pm.quick';
 const OPEN = { f: 'category', op: 'ne', v: 'done' };
 /** key, label, what's in it (the tooltip), "Nothing …" when it finds none, and how it reads in a sentence. */
 export const QUICKS = [
@@ -17,19 +16,13 @@ export const QUICKS = [
   ['noowner', 'No owner', 'Nobody has taken these yet', 'Everything has an owner.', 'without an owner'],
 ];
 const known = (k) => QUICKS.some(([x]) => x === k);
-const read = () => {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) || '{}');
-  } catch {
-    return {};
-  }
-};
 const slot = (scope) => scope.project?.id || 'all';
+const homeOf = (hash) => (hash.match(/^#\/projects\/p\/[^/?]+/) || hash.match(/^#\/projects\/(?=(list|boards|calendar)\b)/) || [''])[0];
+let chosen = { slot: '', k: '', home: '' };
 export function setQuick(scope, k) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ ...read(), [slot(scope)]: k || undefined }));
-  } catch { /* private window: it just isn't remembered */ }
+  chosen = { slot: slot(scope), k, home: homeOf(scope.base) };
 }
+window.addEventListener('hashchange', () => { if (homeOf(location.hash) !== chosen.home && !location.hash.startsWith('#/projects/item/')) chosen.k = ''; });
 /** The one that's on ('' for none). An address with ?quick= turns that one on, then goes back to the page's plain address. */
 export function quickOf(scope) {
   const asked = scope.params?.query?.get?.('quick');
@@ -39,8 +32,7 @@ export function quickOf(scope) {
     const rest = scope.params.query.toString();
     history.replaceState(history.state, '', `${scope.base}${rest ? `?${rest}` : ''}`);
   }
-  const k = read()[slot(scope)];
-  return known(k) ? k : '';
+  return chosen.slot === slot(scope) ? chosen.k : '';
 }
 /** Its condition for pm_search, or null. Epics are headings, not work to hand out, so "No owner" leaves them out. */
 export function quickFilter(k, types = []) {
