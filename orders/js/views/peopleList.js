@@ -151,7 +151,7 @@ export async function renderPeople(el, ctx) {
       <div class="ppl-name"><a class="os-people-name" href="#/people/${esc(p.id)}" title="${esc(p.email)}">${esc(nameOf(p))}</a>${p.id === auth.user.id ? ' <span class="muted small">(you)</span>' : ''}${isGuest(p) ? `<span class="ppl-mail muted small">${esc(p.email)}</span>` : ''}</div>
       <div class="os-people-org">${where}</div>
       <div class="os-people-roles">${tags(p, grouped && here?.leads)}</div>
-      <div class="ppl-joined">${isGuest(p) ? `Asked ${esc(askedWhen(p.created_at))}` : esc(monthYear(p.accepted_at || p.created_at))}</div>
+      <div class="ppl-joined">${isGuest(p) ? `Asked <span>${esc(askedWhen(p.created_at))}</span>` : esc(monthYear(p.accepted_at || p.created_at))}</div>
       <div class="ppl-act">${actionsHTML(p)}</div>${flagHTML(p)}</li>`;
   };
   const head = `<div class="ppl-head" aria-hidden="true"><span></span><span>Name</span><span>Subsystem</span><span>Roles</span><span>Joined</span><span></span></div>`;

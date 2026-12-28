@@ -86,6 +86,8 @@ button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-col
 .ppl-act:empty { visibility: hidden; }
 .ppl-mail { display: block; overflow: hidden; text-overflow: ellipsis; }
 .ppl-joined { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.ppl-joined > span { display: inline-block; }
+.ppl-joined:has(> span) { white-space: normal; }   /* "Asked Dec 20, 2026": the date goes under it instead of behind Accept */
 .os-people-row .os-people-roles { justify-content: flex-start; }
 .ppl-lead { color: var(--blue); font-size: 12px; }
 .os-people-group .os-people-row > * { order: 4; }
