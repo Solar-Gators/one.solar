@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { freshDb } from './support/supabase-stub.mjs';
-import { seasonNumbers, unfinished } from '../orders/js/seasonMath.js';
+import { seasonNumbers, unfinished, compareSeasons, endedSeason, sameDay } from '../orders/js/seasonMath.js';
 
 const db = await freshDb();
 let passed = 0;
@@ -254,6 +254,34 @@ await test('a season that ended before this has no copy; it can be read, and onl
   await by(theo, 'record_late_money', old, 'refund', { description: 'Old refund', amount: '5', on: `${Y1}-09-01` }, false);
   const k = await by(theo, 'finished_season', old);
   assert.deepEqual([k.kept, k.late.length], [null, 1]);
+});
+
+await test('Compare: the same day, renamed, combined, new and dropped categories, and both sides add up', async () => {
+  const p = (season, category, amount, purchased_on, dept_status = 'received') => ({ id: `${season}${category}${amount}`, season, category, amount, purchased_on, dept_status, created_at: `${season.slice(0, 4)}-08-01` });
+  const then = seasonNumbers({ season: '2026-2027', purchases: [p('2026-2027', 'Shell', 100, '2026-10-01'), p('2026-2027', 'Shell', 50, '2027-03-01'), p('2026-2027', 'Bolts', 10, null), p('2026-2027', 'Mechanical', 30, '2026-11-15'), p('2026-2027', 'Trips', 70, '2026-09-01'), p('2026-2027', 'Trips', 999, '2026-09-01', 'to_submit')],
+    budgets: { amounts: { Shell: '500', Bolts: '20', Mechanical: '80', Trips: '90' } } });
+  const now = seasonNumbers({ season: '2027-2028', purchases: [p('2027-2028', 'Aero', 25, '2027-10-10'), p('2027-2028', 'Solar', 5, '2027-10-10')], budgets: { amounts: { Aero: '600', Mechanical: '100', Solar: '9' } } });
+  const renames = [{ id: 1, season: '2027-2028', from_name: 'shell', to_name: 'Aero' }, { id: 2, season: '2027-2028', from_name: 'Bolts', to_name: 'Mechanical' }, { id: 3, season: '2028-2029', from_name: 'Aero', to_name: 'Body' }];
+  const c = compareSeasons({ now: { season: '2027-2028', ...now }, then: { season: '2026-2027', ...then }, renames, today: '2027-11-15' });
+  const row = (n) => c.rows.find((r) => r.category === n);
+  assert.equal(c.day, '2026-11-15');
+  assert.deepEqual([row('Aero').now, row('Aero').then, row('Aero').was], [{ spent: 25, budget: 600 }, { byDay: 100, spent: 150, budget: 500 }, ['Shell']]);
+  assert.deepEqual([row('Mechanical').then, row('Mechanical').was], [{ byDay: 30, spent: 40, budget: 100 }, ['Mechanical', 'Bolts']]);
+  assert.deepEqual([row('Solar').isNew, row('Solar').then, row('Trips').gone, row('Trips').now], [true, null, true, null]);
+  assert.deepEqual(c.total, { now: { spent: 30, budget: 709 }, then: { byDay: 200, spent: 260, budget: 690 } });
+  assert.deepEqual(c.undated, { count: 1, amount: 10 });
+  assert.equal(sameDay('2027-02-03', '2026-2027', '2024-2025'), '2025-02-03');
+  assert.equal(compareSeasons({ now: { season: '2027-2028', ...now }, then: { season: '2026-2027', ...then }, renames, known: ['Trips'] }).rows.find((r) => r.category === 'Trips').gone, false, 'a category without a budget yet is still there');
+});
+
+await test('a finished season is shown under its own names, and an order that arrived or was deleted since still counts', async () => {
+  const k = (await kept()).kept;
+  const requests = (await all(REQUESTS, [FIRST])).filter((r) => r.id !== R.bolts).map((r) => ({ ...r, subsystem: 'Renamed since' }));
+  const e = endedSeason({ kept: k, cards: [] }, { season: FIRST, requests, purchases: await all(`select * from finance_purchases`), funds: k.funds, stages: [], budgets: {} });
+  assert.ok(e.requests.some((r) => r.id === R.bolts));
+  assert.ok(e.requests.every((r) => r.subsystem === 'Mechanical PS'));
+  assert.equal(e.orgNames.get(P.tube), 'Chassis PS');
+  assert.equal(seasonNumbers(e).table.total.spent, seasonNumbers({ season: FIRST, ...k }).table.total.spent);
 });
 
 console.log(`\n${passed} passed`);

@@ -477,7 +477,7 @@ export async function moveCategory(name, mode, { lines, categories, budgets, sea
     dialog.querySelector('#move-hint').textContent = [
       into && !deleting ? `Combines "${name}" into "${into}"${budgets.amounts && Object.keys(budgets.amounts).some((k) => key(k) === key(name)) ? '; their budgets are added up' : ''}.` : '',
       deleting ? `Its budget is removed.` : '',
-      all ? `Purchases in every season move, not just ${season}.` : '',
+      Number(config.schemaVersion) >= 138 ? 'Seasons that ended keep the names they had.' : all ? `Purchases in every season move, not just ${season}.` : '',
       'Requests keep their own answer; only the category they count toward on Finances changes.',
     ].filter(Boolean).join(' ');
   };

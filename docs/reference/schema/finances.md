@@ -50,16 +50,16 @@ season text pk, budgets jsonb!, saved_at timestamptz!
 
 Read: `( SELECT sees_finances() AS sees_finances)`
 
-## Functions the website calls (30)
+## Functions the website calls (31)
 
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
-- `add_receipt_to_several(owners jsonb, path text, file_name text, size bigint, mime text)` → uuid[] · 134:62 · The file is uploaded once, to the first one's folder (add_attachment checks that); the others list the same f…
+- `add_receipt_to_several(owners jsonb, path text, file_name text, size bigint, mime text)` → uuid[] · 137:420 · The file is uploaded once, to the first one's folder (add_attachment checks that); the others list the same f…
 - `budget_over(requests uuid[])` → jsonb · 125:201 · needs `request.review` / `request.order`
 - `budget_over_if(line text, total numeric, except uuid)` → jsonb · 125:220
 - `budget_rename_parents(from text, to text, deleting bool)` → void · 079:348 · needs `request.order` / `workflow.edit`
 - `budget_use(except uuid)` → jsonb · 125:138
-- `copy_season_budgets(from text)` → int · 125:318 · needs `request.order` / `workflow.edit`
+- `copy_season_budgets(from text)` → int · 097:59 · needs `request.order` / `workflow.edit`
 - `delete_finance_rows(ids uuid[])` → void · 047:106 · needs `finances.edit`
 - `delete_finance_sheet(id uuid)` → void · 047:88 · needs `finances.edit`
 - `delete_fund(id uuid)` → void · 104:106 · needs `finances.edit`
@@ -68,22 +68,23 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `move_budget(from text, to text, amount numeric, note text)` → void · 125:251 · needs `request.order` / `workflow.edit`
 - `move_finance_row(row uuid, position float8)` → void · 014:162 · needs `finances.edit`
 - `old_pages_still_open()` → bool · 125:31
-- `record_late_money(season text, kind text, fields jsonb, carry bool)` → jsonb · 135:320
+- `record_late_money(season text, kind text, fields jsonb, carry bool)` → jsonb · 138:304
 - `save_finance_season(season text, fields jsonb)` → void · 018:201 · needs `finances.edit`
 - `save_finance_sheet(id uuid, name text, columns jsonb, position int)` → uuid · 014:74 · needs `finances.edit`
 - `save_fund(id uuid, fields jsonb)` → uuid · 104:86
 - `save_fund_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:184
-- `save_purchase(id uuid, fields jsonb)` → uuid · 133:12 · needs `finances.edit` / `request.order` · 025, plus the vendor and the subsystem
+- `save_purchase(id uuid, fields jsonb)` → uuid · 137:19 · needs `finances.edit` / `request.order` · 025, plus the vendor and the subsystem
 - `save_purchase_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:169
-- `save_purchases(changes jsonb)` → jsonb · 134:9 · needs `finances.edit` / `request.order` · p_changes: [{ id | request_id, fields, expected }] as save_purchase_checked takes them, or for a request whos…
+- `save_purchases(changes jsonb)` → jsonb · 137:367 · needs `finances.edit` / `request.order` · p_changes: [{ id | request_id, fields, expected }] as save_purchase_checked takes them, or for a request whos…
 - `sees_finances()` → bool · 125:25 · needs `finances.view` / `finances.edit`
 - `set_budgets(budgets jsonb)` → void · 095:41 · needs `request.order` / `workflow.edit` · Same as 058, plus: it passes the page's `rev` on to the check above.
 - `set_finance_cell(row uuid, key text, value text)` → void · 014:146 · needs `finances.edit`
 - `set_finance_cell_checked(row uuid, key text, value text, expected text)` → void · 045:72 · needs `finances.edit`
-- `set_request_budget_line(request_id uuid, line text, note text)` → text · 135:499 · needs `request.order` / `finances.edit`
-- `take_off_receipts(ids uuid[])` → text · 134:91 · Takes them off again together. Returns the file's path when nothing lists it any more, so the page can delete…
+- `set_request_budget_line(request_id uuid, line text, note text)` → text · 138:380 · needs `request.order` / `finances.edit`
+- `take_back_late_money(id bigint)` → void · 138:354 · needs `finances.edit`
+- `take_off_receipts(ids uuid[])` → text · 137:449 · Takes them off again together. Returns the file's path when nothing lists it any more, so the page can delete…
 
-## Helpers, only used inside the database (14)
+## Helpers, only used inside the database (15)
 
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
@@ -92,11 +93,12 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `budget_given(amounts jsonb, parents jsonb, name text)` → numeric · 095:105
 - `budget_over_by(line text, total numeric, season text, except uuid, waiting bool)` → jsonb · 125:161
 - `budget_problem(request_id uuid)` → text · 125:233 · 097's check for approving, adding up with budget_counted. It says only by how much: the message reaches appro…
+- `budgets_named_now(budgets jsonb, season text)` → jsonb · 138:394
 - `ledger_step_kind(key text)` → text · 025:35
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
 - `season_budgets_rename(from text, to text)` → void · 097:99
-- `season_finances(season text, budgets jsonb)` → jsonb · 135:88
+- `season_finances(season text, budgets jsonb)` → jsonb · 138:89
 - `set_request_budget_line_079(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
 - `workflow_without_amounts(value jsonb)` → jsonb · 125:46
 

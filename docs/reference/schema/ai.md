@@ -46,25 +46,26 @@ Read: only through functions
 - `ai_page(key text, rows jsonb)` → jsonb · 132:64
 - `ai_person(who text)` → uuid · 130:317
 - `ai_plain_key(p text)` → text · 132:19
-- `ai_read(tool text, a jsonb)` → jsonb · 133:157 · 132, except how list_orders matches a vendor
+- `ai_read(tool text, a jsonb)` → jsonb · 137:164 · 132, except how list_orders matches a vendor
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
 - `ai_rows(key text, rows jsonb)` → jsonb · 130:366
 - `ai_run(tool text, args jsonb)` → jsonb · 130:767
-- `ai_same_vendor(p text, asked text)` → bool · 133:115
+- `ai_same_vendor(p text, asked text)` → bool · 137:122
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_space(space text)` → uuid · 130:352
-- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 133:120 · 132, plus both of the above
-- `ai_tools()` → jsonb · 130:755
-- `ai_vendor_key(p text)` → text · 133:107
+- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 137:127 · 132, plus both of the above
+- `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
+- `ai_vendor_key(p text)` → text · 137:114
 - `ai_words(p text)` → text[] · 132:7
 
-## Helpers, only used inside the database (15)
+## Helpers, only used inside the database (16)
 
 - `ai_args_problem(p jsonb, args jsonb)` → text · 130:172
 - `ai_catalog()` → jsonb · 132:109 · 130, with the new tools and what they take
 - `ai_do(action text, a jsonb, basis jsonb)` → void · 130:640
 - `ai_gate_ready()` → bool · 130:96
+- `ai_highest()` → text · 133:11
 - `ai_live(user uuid, client text)` → jsonb · 130:229
 - `ai_plain(p text)` → text · 130:621
 - `ai_rank(level text)` → int · 130:125
@@ -72,10 +73,10 @@ Read: only through functions
 - `ai_roles_allow(roles text[])` → jsonb · 130:630
 - `ai_schema(p jsonb)` → jsonb · 130:158
 - `ai_shown(p jsonb)` → text · 130:635
-- `ai_team()` → jsonb · 130:219
+- `ai_team()` → jsonb · 133:17 · 130, with the ceiling never over ai_highest, and that level for the pages
 - `ai_website()` → void · 130:790
 - `ai_website_open()` → void · 130:801
-- `ai_who_may(user uuid)` → bool · 130:215
+- `ai_who_may(user uuid)` → bool · 133:6 · 130 said Admins. Guests and former members still can't: is_member is false for them.
 
 ## Trigger functions (1)
 
