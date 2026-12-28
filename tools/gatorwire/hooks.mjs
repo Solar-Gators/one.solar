@@ -5,13 +5,12 @@
  * Everything new is in those files; each hook below only changes a few characters of the minified build so it calls them.
  * A hook that's already in place is left alone, and one that can't find its spot stops the tool and says which.
  */
-import { SHAPES } from './shapes.js';
 import { LANE_CODE } from './lanes.js';
 
 // It goes inside a text in the build, where these would end it or change it.
 if (/[`\\]|\$\{/.test(LANE_CODE)) throw new Error('lanes.js: no backticks, backslashes or ${ inside its functions, comments included');
 
-export const ADDON_FILES = ['ui.js', 'shapes.js', 'runs.js', 'facts.js', 'lanes.js', 'board.js', 'drawing.js', 'toolbar.js', 'panel.js', 'panel.css'];
+export const ADDON_FILES = ['ui.js', 'legend.js', 'how.js', 'wire-click.js', 'runs.js', 'facts.js', 'lanes.js', 'board.js', 'drawing.js', 'toolbar.js', 'panel.js', 'panel.css'];
 
 const T = '`';
 const word = '([\\w$]+)';
@@ -78,7 +77,10 @@ const HOOKS = [
   ['drawing it that way', '.way?e.way.d:', 'let n=$a===e.id,$b=$c.size>0&&!$c.has(e.id)&&!n,$d=$e?$e.has(e.id)?` hot`:` cold`:``,$f=$g.length>1?t/($g.length-1):.5,$h=$i(e.a,e.b),$j=$k($h),$l=$m($h,.3+.4*$f);',
     'let n=$a===e.id,$b=$c.size>0&&!$c.has(e.id)&&!n,$d=$e?$e.has(e.id)?` hot`:` cold`:``,$f=$g.length>1?t/($g.length-1):.5,$h=$i(e.a,e.b),$j=e.way?e.way.d:$k($h),$l=e.way??$m($h,.3+.4*$f);'],
   ['the break in a wire another one crosses', 'className:`gw-halo`', '(0,$a.jsx)(`path`,{className:`ce-line-wire`,d:$b,stroke:e.colour})', '(0,$a.jsx)(`path`,{className:`gw-halo`,"data-wire":e.id,d:e.way?.over||`M 0 0`}),$&'],
+  // Lines of the drawing (wire-click.js).
+  ['a click or double click on a line', 'GatorWireAddon.lineClick(', 'onLinkClick:$a,onHardwareClick:$b,onUnadoptedLine:()=>', 'onLinkClick:GatorWireAddon.lineClick($a),onHardwareClick:$b,onUnadoptedLine:()=>'],
   // Words.
+  ['two people changing the legend', 'GatorWireAddon.clashWords(', 'let{mine:t,theirs:n}=e;if(t===void 0)return`You deleted it; a teammate changed it.`;', 'let gwSaid=GatorWireAddon.clashWords(e);if(gwSaid)return gwSaid;$&'],
   ['"How this works"', 'GatorWireAddon.How', '(0,$a.jsx)(`span`,{className:`mode-hint`,children:`Click a wire, component or connector to edit its connections`})', '(0,$a.jsx)(GatorWireAddon.How,{})'],
   ['an end that isn\'t connected', 'Not connected yet. Choose what this end goes to.', 'Pick what this end of the run lands on.', 'Not connected yet. Choose what this end goes to.'],
   ['taking a column off the board', 'take this off the board', 'remove this node from the run', 'take this off the board'],
@@ -127,13 +129,14 @@ const HOOKS = [
           '<path class="wire" d="' + d +`],
   ['how that looks in the read-only page', '.halo {', '.wire-hit {', '.card { flex:none; }\n.halo { fill:none; stroke:var(--bg); stroke-width:9; }\n.line text { paint-order:stroke; stroke:var(--bg); stroke-width:5px; }\n.wire-hit {'],
   ['an empty side in the read-only page', '<p class="none">not connected yet</p>', '<p class="none">nothing here</p>', '<p class="none">not connected yet</p>'],
-  ['"How this works" in the read-only page', 'class="how"', '<span>Click a wire, component or connector to see what it joins</span>',
-    `<details class="how"><summary>How this works</summary><div>${SHAPES.map(([look, words]) => `<p><i style="${look}"></i>${words}</p>`).join('')}<p>Click anything to see where its wires go, end to end.</p></div></details>`],
-  ['how that looks', '.how summary', '.bar span { margin-left:auto;', `.how { position:relative; margin-left:auto; font-size:.8rem; }
+  ['"How this works" in the read-only page', 'GatorWireAddon.legendHtml(', '<span>Click a wire, component or connector to see what it joins</span>',
+    '<details class="how"><summary>How this works</summary><div>${GatorWireAddon.legendHtml(e)}<p>One line can be several wires. Click anything to see where its wires go, end to end.</p></div></details>'],
+  ['how that looks', '.how svg', '.bar span { margin-left:auto;', `.how { position:relative; margin-left:auto; font-size:.8rem; }
 .how summary { padding:6px 4px; color:var(--cyan); cursor:pointer; }
-.how > div { position:absolute; z-index:30; right:0; top:calc(100% + 8px); width:300px; max-width:calc(100vw - 24px); padding:12px 16px; border:1px solid var(--line); border-radius:8px; background:#071d39; box-shadow:0 14px 34px rgba(0,0,0,.45); }
+.how > div { position:absolute; z-index:30; right:0; top:calc(100% + 8px); width:300px; max-width:calc(100vw - 24px); max-height:calc(100vh - 130px); overflow:auto; padding:12px 16px; border:1px solid var(--line); border-radius:8px; background:#071d39; box-shadow:0 14px 34px rgba(0,0,0,.45); }
 .how p { display:flex; align-items:center; gap:10px; margin:0; padding:5px 0; line-height:1.45; }
-.how i { flex:none; width:34px; height:20px; box-sizing:border-box; }
+.how svg { flex:none; width:44px; height:28px; }
+.bar .how span { margin:0; min-width:0; overflow-wrap:anywhere; }
 .bar span { margin-left:auto;`],
   ['how facts look in the read-only page', '.facts { color', '.card.empty { align-content:center; }', '.card.empty { align-content:center; }\n.facts { color:var(--muted); font-size:.74rem; line-height:1.45; }\n.facts a { color:var(--cyan); }'],
 ];
