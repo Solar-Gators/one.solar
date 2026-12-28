@@ -13,11 +13,11 @@ import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
 import { carryTyping, clearSent, liveBox, restoreTyping } from './keepTyping.js';
 import { ask } from '../../shared/ask.js';
-import { draftOwner } from '../../shared/drafts.js';
+import { draftOwner, dropDraft, keepDraft } from '../../shared/drafts.js';
 import { toast } from '../../shared/toast.js';
 
 function unwrap({ data, error }) {
-  if (error) throw new Error(error.message || 'Something went wrong.');
+  if (error) throw Object.assign(new Error(error.message || 'Something went wrong.'), { refused: !!error.code });   // a code: the database itself said no
   return data;
 }
 
@@ -108,6 +108,29 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
   };
   draw();
 
+  /** Posts it. No answer: it may have arrived all the same, so look before saying it didn't. Not posted: the words go back. */
+  const post = async (body, sent) => {
+    const had = new Set((feed.comments || []).map((c) => c.id));
+    try {
+      await addComment(kind, id, body);
+    } catch (err) {
+      const arrived = !err.refused && await listComments(kind, id).then((l) => l.some((c) => !had.has(c.id) && c.author_id === me && c.body.trim() === body), () => false);
+      if (arrived) return;
+      const now = liveBox(name), after = now?.value || '';
+      if (now) {
+        now.value = after ? `${sent}\n${after}` : sent;
+        now.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (err.refused) {
+        if (!now) keepDraft(name, sent, '');
+        throw err;
+      }
+      // it can still turn up, so it isn't kept over a reload
+      if (now && after) keepDraft(name, after, '');
+      else if (now) dropDraft(name);
+      throw new Error('one.solar didn\'t answer, so your comment may or may not be posted. Look for it here before you post it again.');
+    }
+  };
   const send = async (form) => {
     const sent = form.querySelector('textarea').value, body = sent.trim();
     if (!body || sending.has(name)) return;   // Enter twice posts it once
@@ -115,15 +138,18 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
     const btn = form.querySelector('[type="submit"]');
     btn.disabled = true;
     form.querySelector('.os-comment-error').textContent = '';
+    // It leaves the box, and what's kept in this tab, as it's sent: a reload before the answer comes can't bring back
+    // words that were posted. What's typed after it stays.
+    clearSent(name, sent);
     try {
-      await addComment(kind, id, body);
-      clearSent(name, sent);   // posted; what was typed after it stays
+      await post(body, sent);
       await feeds.get(name).refresh();   // (the page may have been drawn again meanwhile)
       const on = document.activeElement, now = liveBox(name);
       if (now && (on === document.body || now.form.contains(on))) now.focus();
     } catch (err) {
-      const now = liveBox(name)?.form || form;
-      now.querySelector('.os-comment-error').textContent = err.message;
+      const now = liveBox(name)?.form;
+      if (now) now.querySelector('.os-comment-error').textContent = err.message;
+      else toast(err.message, 'bad');   // they went to another page
     } finally {
       sending.delete(name);
       btn.disabled = false;

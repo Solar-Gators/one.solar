@@ -300,6 +300,68 @@ test('A half-written comment stays when something else is saved: a request, an e
   expect(problems).toEqual([]);
 });
 
+test('A comment is never brought back once it may be posted: a reload while it is sent, a refusal, no answer', async ({ page }) => {
+  test.setTimeout(180000);
+  await signUp(page, { name: 'Lee Lead', email: 'stay-sent@ufl.edu', password }, ['admin']);
+  await request(page, 'SG27-911', 'Bolts');
+  const said = page.locator('.os-comment'), error = page.locator('.os-comment-error');
+  const show = () => open(page, '/orders/#/requests/SG27-911', '[data-comment-form] .rt-area');
+  /** What the next comment gets back. `arrives`: the database has it, whatever the page is told. */
+  const next = (arrives, answer) => page.evaluate(async ([real, says]) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const rpc = supabase.rpc.bind(supabase);
+    supabase.rpc = async (fn, args) => {
+      if (fn !== 'os_add_comment') return rpc(fn, args);
+      supabase.rpc = rpc;
+      if (real) await rpc(fn, args);
+      return says || new Promise(() => {});
+    };
+  }, [arrives, answer]);
+  const lost = { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
+  const inDatabase = async () => (await sql(page, 'select count(*)::int n from os_comments'))[0].n;
+  const reload = async () => {
+    await page.reload();
+    await expect(page.locator('[data-comment-form] .rt-area')).toBeVisible();
+    await settled(page);
+  };
+
+  // posted, and the page is loaded again before the answer
+  await show();
+  await next(true, null);
+  await comment(page, 'One');
+  await page.keyboard.press('Enter');
+  await expect.poll(inDatabase).toBe(1);
+  await reload();
+  await expect(said).toHaveCount(1);
+  await expect(written(page)).toHaveValue('');
+
+  // refused: the words are back, also after a reload
+  await next(false, { data: null, error: { message: 'Not allowed here.', code: '42501' } });
+  await comment(page, 'Two');
+  await page.keyboard.press('Enter');
+  await expect(error).toHaveText('Not allowed here.');
+  await expect(written(page)).toHaveValue('Two');
+  await reload();
+  await expect(written(page)).toHaveValue('Two');
+
+  // no answer, but it arrived: it shows, and the box is empty
+  await next(true, lost);
+  await page.locator('[data-comment-form] [type="submit"]').click();
+  await expect(said).toHaveCount(2);
+  await expect(written(page)).toHaveValue('');
+  await expect(error).toHaveText('');
+
+  // no answer and not there: back in the box to try again, but not after a reload
+  await next(false, lost);
+  await comment(page, 'Three');
+  await page.keyboard.press('Enter');
+  await expect(error).toContainText('may or may not be posted');
+  await expect(written(page)).toHaveValue('Three');
+  await reload();
+  await expect(written(page)).toHaveValue('');
+  expect(await inDatabase()).toBe(2);
+});
+
 test('Solar Evals: an evaluation opens at its top, and Back returns to the same place in the list', async ({ page }) => {
   const problems = await watch(page);
   await page.setViewportSize({ width: 1280, height: 620 });
