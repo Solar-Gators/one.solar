@@ -493,7 +493,7 @@ grant execute on function public.hand_over_undo(uuid) to authenticated;
 -- ---- The line in the Inbox --------------------------------------------------------------------------
 alter table public.os_notices drop constraint if exists os_notices_kind_check;
 alter table public.os_notices add constraint os_notices_kind_check
-  check (kind in ('eval_shared', 'event_cancelled', 'role', 'order', 'sponsor_lead', 'joined', 'wiring', 'handover'));
+  check (kind in ('eval_shared', 'event_cancelled', 'role', 'order', 'sponsor_lead', 'joined', 'wiring', 'paid_back', 'handover'));   -- (paid_back: 151's)
 
 /* What came to me in one hand-over: which records, never their names. */
 create or replace function public.hand_over_mine(p_id uuid)
@@ -504,13 +504,15 @@ $$;
 revoke execute on function public.hand_over_mine(uuid) from public, anon;
 grant execute on function public.hand_over_mine(uuid) to authenticated;
 
-/* 134's, with hand-overs. Each name is read with the person's own access. */
+/* What was there, with hand-overs. Each name is read with the person's own access. */
+do $$ begin
+  if to_regprocedure('public.my_notice_updates_151()') is null then alter function public.my_notice_updates() rename to my_notice_updates_151; end if;
+end $$;
 create or replace function public.my_notice_updates()
 returns jsonb language sql stable set search_path = public, pg_temp as $$
-  select my_notice_updates_118() || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'gatorwire', 'kind', 'wiring', 'title', s.title, 'note', s.body,
-      'href', 'gatorwire/', 'at', s.created_at, 'unread', s.read_at is null)) from os_notices s where s.user_id = auth.uid() and s.kind = 'wiring'), '[]')
+  select my_notice_updates_151()
     || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'people', 'kind', 'handover', 'title', s.title, 'note', s.body,
-      'href', coalesce(case when jsonb_array_length(t.list) = 1 then t.list -> 0 ->> 'href' end, 'inbox/#/mine'), 'at', s.created_at, 'unread', s.read_at is null,
+      'href', coalesce(case when jsonb_array_length(t.list) = 1 then t.list -> 0 ->> 'href' end, 'inbox/#/inbox/updates'), 'at', s.created_at, 'unread', s.read_at is null,
       'list', case when jsonb_array_length(t.list) > 1 then t.list end))
       from (select * from os_notices where user_id = auth.uid() and kind = 'handover' order by read_at is null desc, created_at desc limit 20) s
       cross join lateral (select coalesce(jsonb_agg(jsonb_build_object('title', r.title, 'href', r.href) order by r.o, r.title), '[]') as list from hand_over_mine(s.ref_id) m cross join lateral (
@@ -524,5 +526,7 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
         union all select 8, v.title, 'events/#/events/s/' || v.id from ev_schedules v where m.kind = 'schedule' and v.id = m.id
         union all select 9, v.title, 'events/#/events/poll/' || v.id from ev_polls v where m.kind = 'poll' and v.id = m.id) r) t), '[]');
 $$;
+revoke execute on function public.my_notice_updates() from public, anon;
+grant execute on function public.my_notice_updates() to authenticated;
 
 select public.migration_done(152, '152_hand_over.sql');

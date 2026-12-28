@@ -1239,6 +1239,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_notice_updates_151": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_positions": {
   "args": "",
   "returns": "jsonb",
