@@ -1,5 +1,5 @@
 /**
- * Calculated columns for the Finances sheets. Pure functions (no page, no database),
+ * Calculated columns of the old Finances custom sheets, for their download (views/financeOldSheets.js). Pure functions (no page, no database),
  * so they're tested in Node (tests/financeCalc.test.mjs).
  *
  * Column types that are calculated (read-only, except Budget):
@@ -18,7 +18,7 @@
  * plain Money / Number columns. So nothing can depend on itself.
  */
 
-export const ORDER_METRICS = [
+const ORDER_METRICS = [
   ['spent', 'Spent (ordered + received)', ['Ordered', 'Received']],
   ['to_order', 'Approved, not ordered yet', ['Approved']],
   ['in_review', 'Waiting for approval', ['Submitted']],
@@ -52,10 +52,8 @@ export function requestDetails(formFields = []) {
   ];
 }
 
-export const PLAIN_NUMERIC = new Set(['money', 'number']);
+const PLAIN_NUMERIC = new Set(['money', 'number']);
 const CALC_TYPES = new Set(['budget', 'orders', 'lookup', 'reqinfo', 'math', 'running']);
-/** Columns Math may use, and Running totals may add up (besides Math). */
-const MATH_OPERANDS = new Set(['money', 'number', 'budget', 'orders', 'lookup', 'reqinfo']);
 
 const MONEY_DETAILS = new Set(REQUEST_DETAILS.filter((d) => d[3]).map((d) => d[0]));
 /** Does this column hold amounts (shown as $, can be totaled)? */
@@ -64,7 +62,7 @@ export function isNumeric(c) {
   return c.type === 'reqinfo' && MONEY_DETAILS.has(c.detail);
 }
 export const isMoney = (c) => isNumeric(c) && c.type !== 'number';
-export const isCalc = (c) => CALC_TYPES.has(c.type);
+const isCalc = (c) => CALC_TYPES.has(c.type);
 
 /** '$1,234.50' → 1234.5; accounting-style '(12.50)' → -12.5; blanks and text → 0. */
 export function toNumber(v) {
@@ -175,50 +173,11 @@ export function explain(c, row, values, ctx) {
   return { value: row.data?.[c.key] ?? '', text: '', items: [] };
 }
 
-/**
- * Problems with a sheet's columns, in plain words (empty = fine). `sheets` is a
- * Map(id → { sheet }) of every sheet, for lookups.
- */
-export function checkColumns(columns, sheets = new Map(), budgets = {}) {
-  const problems = [];
-  const byKey = new Map(columns.map((c) => [c.key, c]));
-  for (const c of columns) {
-    const name = `"${c.label || 'A column'}"`;
-    if (!c.label?.trim()) problems.push('Every column needs a name.');
-    if (c.type === 'budget') {
-      if (!byKey.has(c.by)) problems.push(`${name}: choose which column holds the Cost center (or whatever budgets are set by).`);
-    }
-    if (c.type === 'orders') {
-      if (c.by && !byKey.has(c.by)) problems.push(`${name}: the column it matches on was deleted.`);
-      if (c.by && !c.field) problems.push(`${name}: choose which form field it matches.`);
-    }
-    if (c.type === 'lookup') {
-      const target = sheets.get(c.sheet);
-      const theirs = new Map((target?.sheet.columns || []).map((x) => [x.key, x]));
-      if (!target) problems.push(`${name}: choose a sheet to add up.`);
-      else if (!PLAIN_NUMERIC.has(theirs.get(c.col)?.type)) problems.push(`${name}: choose a Money or Number column of "${target.sheet.name}" to add up.`);
-      if (c.match?.theirs && (!theirs.has(c.match.theirs) || !byKey.has(c.match.mine))) problems.push(`${name}: choose both columns to match.`);
-      if (c.where?.col && !theirs.has(c.where.col)) problems.push(`${name}: the "only where" column was deleted.`);
-    }
-    if (c.type === 'reqinfo' && byKey.get(c.req)?.type !== 'request') problems.push(`${name}: choose a Request column in this sheet.`);
-    if (c.type === 'math') {
-      if (!(c.terms || []).length) problems.push(`${name}: add at least one column to the calculation.`);
-      for (const t of c.terms || []) {
-        const x = byKey.get(t.col);
-        if (!x || !MATH_OPERANDS.has(x.type) || !isNumeric(x)) problems.push(`${name}: it can only use money, number, budget, order, lookup or request-total columns.`);
-      }
-    }
-    if (c.type === 'running') {
-      const x = byKey.get(c.of);
-      if (!x || x.type === 'running' || !isNumeric(x)) problems.push(`${name}: choose which amount column it adds up.`);
-    }
-  }
-  if (budgets?.field) {
-    // Budget columns use the site's budgets, which are set per one form field.
-    for (const c of columns.filter((x) => x.type === 'budget')) {
-      const by = byKey.get(c.by);
-      if (by?.source && by.source !== `form:${budgets.field}`) problems.push(`"${c.label}": the site's budgets are set per another field. Match it on a column that uses that field's list.`);
-    }
-  }
-  return [...new Set(problems)];
+/** A name Excel accepts for a tab: 31 characters, no \ / * ? : [ ], and not one that's there already. */
+export function tabName(name, taken) {
+  const base = String(name || '').replace(/[\\/*?:[\]]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'Sheet';
+  let out = base.slice(0, 31);
+  for (let n = 2; taken.has(out.toLowerCase()); n++) out = `${base.slice(0, 31 - ` (${n})`.length)} (${n})`;
+  taken.add(out.toLowerCase());
+  return out;
 }

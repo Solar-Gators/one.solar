@@ -1,7 +1,7 @@
-select public.migration_begin(138);
+select public.migration_begin(139);
 
 -- =============================================================================
--- 138: safer accounts
+-- 139: safer accounts
 -- =============================================================================
 --
 --   1. Deleting an account deletes the login and what was only theirs. The profile stays with just the name on it, so
@@ -155,7 +155,7 @@ begin
       from jsonb_array_elements(v_rows) x
       where not (c.attnotnull and x ->> c.attname is not null and not exists (select 1 from profiles p where p.id = (x ->> c.attname)::uuid));
     end loop;
-    if t::text in ('notification_outbox', 'pm_notifications', 'pm_people') then   -- 138: what was only a deleted person's own went with the account
+    if t::text in ('notification_outbox', 'pm_notifications', 'pm_people') then   -- 139: what was only a deleted person's own went with the account
       select coalesce(jsonb_agg(x), '[]') into v_rows from jsonb_array_elements(v_rows) x
       where (t::text = 'pm_people' and x ->> 'kind' <> 'watch')
         or not exists (select 1 from profiles p where p.deleted_at is not null and p.id::text = coalesce(x ->> 'user_id', x ->> 'recipient_id'));
@@ -211,7 +211,7 @@ as $$
                               U&'[[:space:][:cntrl:]\00A0\2000-\200A\202F\205F\3000]+', ' ', 'g'));
 $$;
 
--- 001, and 138: the limits, and the history.
+-- 001, and 139: the limits, and the history.
 create or replace function public.update_my_profile(p_full_name text)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -246,7 +246,7 @@ begin
 end;
 $$;
 
--- 052, and 138: a name is cut to 80 letters.
+-- 052, and 139: a name is cut to 80 letters.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
@@ -280,7 +280,7 @@ end;
 $$;
 
 -- ---- 3. private work on the alumni page -----------------------------------------------------------------------------
--- 052, and 138: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
+-- 052, and 139: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
 create or replace function public.sgaa_share_from_projects(p_project uuid, p_item uuid, p_on boolean)
 returns uuid
 language plpgsql security definer set search_path = public, pg_temp
@@ -291,7 +291,7 @@ declare
   v_need    sgaa_needs;
   v_editor  boolean := sgaa_can('sgaa.edit');
   v_edits   boolean;   -- may edit it in the Workbench
-  v_public  boolean;   -- 138: goes straight onto the public page
+  v_public  boolean;   -- 139: goes straight onto the public page
 begin
   if auth.uid() is null then raise exception 'You must be signed in.' using errcode = '42501'; end if;
   if p_item is not null then
@@ -528,7 +528,7 @@ begin
   update role_changes c set target_email = ''
   where c.target_email <> '' and c.changed_at < c_before and case
     when exists (select 1 from profiles where id = c.target_id) then exists (select 1 from profiles where id = c.target_id and deleted_at < c_before)
-    -- a guest who never joined, or someone deleted before 138: no profile, so the last thing known about them counts
+    -- a guest who never joined, or someone deleted before 139: no profile, so the last thing known about them counts
     else not exists (select 1 from role_changes l where l.target_id = c.target_id and l.changed_at >= c_before)
       and not exists (select 1 from removed_people r where lower(r.email) = lower(c.target_email) and r.removed_at >= c_before) end;
 
@@ -601,7 +601,7 @@ create trigger request_item_link before insert or update of product_link on publ
   for each row execute function public.request_item_link();
 
 -- ---- 7. signed-out errors -------------------------------------------------------------------------------------------
--- 046, and 138: for signed-out pages, what's known is counted before the limit, the rest is counted as left out, and old ones go.
+-- 046, and 139: for signed-out pages, what's known is counted before the limit, the rest is counted as left out, and old ones go.
 create or replace function public.log_client_error(p jsonb)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -834,4 +834,4 @@ $$;
 revoke execute on function public.person_account_deleted(), public.deleted_person_stays(), public.clean_person_name(text),
   public.person_details_expire(), public.request_item_link() from public, anon, authenticated;
 
-select public.migration_done(138, '138_safer_accounts.sql');
+select public.migration_done(139, '139_safer_accounts.sql');

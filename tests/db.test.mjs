@@ -427,7 +427,7 @@ await test('import this season\'s sheet as requests with history', async () => {
     { title: 'Waiting', requester: 'Zach', subsystem: 'Battery', date: '2026-09-10', status: 'Submitted', items: [{ item_name: 'Cells', quantity: '2', unit_price: '5' }] },
   ];
   await as(member, () => rejects(rpc('import_requests', [sheet]), /does not allow/));
-  await db.query(`insert into profile_roles (user_id, role) values ($1, 'admin')`, [ce]);   // 138: only an Admin brings them in as already approved (tests/saferAccounts.test.mjs: the others)
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'admin')`, [ce]);   // 139: only an Admin brings them in as already approved (tests/saferAccounts.test.mjs: the others)
   const { rows } = await as(ce, () => rpc('import_requests', [sheet]));
   await db.query(`delete from profile_roles where user_id = $1 and role = 'admin'`, [ce]);
   assert.equal(rows[0].result, 3);
@@ -1001,7 +1001,7 @@ await test('budgets can block the approval that would go over', async () => {
   const first = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
   await review(ce, first, 'approve');
   const second = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
-  await rejects(review(ce, second, 'approve'), /would put Aero \$20\.00 over budget\./);
+  await rejects(review(ce, second, 'approve'), /This goes over its budget\. To approve it anyway/); // this CE can't see Finances here (136)
   assert.equal(await statusOf(second), 'Submitted');
   await review(ce, second, 'reject', 'Over budget'); // rejecting is always allowed
   // Without "block" it's only shown on the website.
@@ -1224,7 +1224,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
   assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [], rev: 1 });   // 095: rev goes up with each change
   assert.ok(Array.isArray(wf.rules)); // the rules are left alone
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], unit_price: 400 }]));
-  await rejects(review(ce, number, 'approve'), /would put Aero \$470\.00 over budget\..*add a note saying why/);
+  await rejects(review(ce, number, 'approve'), /This goes over its budget\..*add a note saying why/);
   await review(ce, number, 'approve', 'Competition is next week');
   assert.equal(await statusOf(number), 'Approved');
   const { rows } = await db.query(`select comment from approvals a join requests r on r.id = a.request_id where r.request_number = $1`, [number]);
@@ -1585,9 +1585,13 @@ await test('Budget categories: rename, combine (budgets add up), delete, and kee
   const cat = async (description) => (await db.query(`select category from finance_purchases where description = $1`, [description])).rows[0].category;
   await as(treasurer, () => rpc('set_budgets', [{ field: 'subsystem', amounts: { 'Old A': '100', 'Old B': '50', Suspension: '10' }, block: false, order: ['Suspension', 'Old A', 'Old B', ' '] }]));
   assert.deepEqual((await budgetsNow()).order, ['Suspension', 'Old A', 'Old B']);
-  for (const [description, category, season] of [['Seat foam', 'old a', thisSeason], ['Old harness', 'Old A', '2020-2021'], ['Visor', 'Old B', thisSeason]]) {
+  for (const [description, category, season] of [['Seat foam', 'old a', thisSeason], ['Visor', 'Old B', thisSeason]]) {
     await as(treasurer, () => rpc('save_purchase', [null, { description, amount: '5', category, season }]));
   }
+  await as(treasurer, () => rejects(rpc('save_purchase', [null, { description: 'Old harness', amount: '5', category: 'Old A', season: '2020-2021' }]), /2020-2021 has ended/));   // 138
+  await db.query(`select set_config('onesolar.season_fix', 'on', false)`);   // one from back then
+  await db.query(`insert into finance_purchases (season, description, amount, category) values ('2020-2021', 'Old harness', 5, 'Old A')`);
+  await db.query(`select set_config('onesolar.season_fix', '', false)`);
   // A request answering Suspension, moved to Old A by the Treasurer.
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Suspension' }));
   await review(ce, number, 'approve');
@@ -1597,9 +1601,9 @@ await test('Budget categories: rename, combine (budgets add up), delete, and kee
 
   await as(member, () => rejects(rpc('rename_category', ['Old A', 'X', false]), /Only the Treasurer/));
   await as(treasurer, () => rejects(rpc('rename_category', ['Old A', '  ', false]), /Give the category a name/));
-  // Rename: every season, the request's line too; the budget and its place go along.
-  assert.equal((await as(treasurer, () => rpc('rename_category', ['Old A', 'Cost center 1', false]))).rows[0].result, 3);
-  assert.deepEqual([await cat('Seat foam'), await cat('Old harness'), await linked()], ['Cost center 1', 'Cost center 1', 'Cost center 1']);
+  // Rename: this season's, the request's line too; the budget and its place go along. A season that ended keeps its names (138).
+  assert.equal((await as(treasurer, () => rpc('rename_category', ['Old A', 'Cost center 1', false]))).rows[0].result, 2);
+  assert.deepEqual([await cat('Seat foam'), await cat('Old harness'), await linked()], ['Cost center 1', 'Old A', 'Cost center 1']);
   let b = await budgetsNow();
   assert.deepEqual([b.amounts, b.order], [{ Suspension: '10', 'Old B': '50', 'Cost center 1': '100.00' }, ['Suspension', 'Cost center 1', 'Old B']]);
   // Combine: budgets add up.
@@ -2420,7 +2424,7 @@ console.log('People: roles except Admin, removing someone (035)');
     await as(boss, () => rpc('deactivate_person', [leaver, 'Graduated']));
     await as(boss, () => rpc('remove_person', [leaver, 'Graduated in May']));
     assert.equal((await db.query(`select count(*)::int n from auth.users where id = $1`, [leaver])).rows[0].n, 0);
-    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 138
+    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 139
     const req = (await db.query(`select requester, created_by from requests where request_number = $1`, [num])).rows[0];
     assert.deepEqual(req, { requester: 'Lee Leaver', created_by: leaver });
     const rec = (await db.query(`select email, full_name, roles, note, removed_by_name, cleared_at from removed_people where email = 'leaver@ufl.edu'`)).rows[0];
@@ -2768,7 +2772,7 @@ console.log('Former members: deactivate instead of delete (044)');
     await as(admin, () => rpc('remove_person', [leaving, 'Left in 2026']));
     const note = (await db.query(`select author_id, author_name, body from eval_input_notes where eval_id = $1`, [otherEval])).rows;
     assert.deepEqual(note, [{ author_id: leaving, author_name: 'Lou Leaving', body: 'Solid work.' }]);
-    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 138: the name stays, so they stay where they are
+    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 139: the name stays, so they stay where they are
     assert.deepEqual(own, [{ questions: [{ id: 'q1', text: 'What went well?' }] }]);
     const rec = (await db.query(`select roles from removed_people where email = 'd.leaving@ufl.edu' order by removed_at desc limit 1`)).rows[0];
     assert.deepEqual(rec.roles, ['member']); // what they had before they were deactivated
@@ -2896,7 +2900,7 @@ console.log('Diagnostics: errors and problem reports (046)');
     for (let i = 0; i < 15; i++) await log(ce, { kind: 'error', message: `CE error ${i}` });
     assert.equal((await rows(`user_id = '${ce}'`)).length, 10);
     for (let i = 0; i < 40; i++) await log(null, { kind: 'error', message: `Anon error ${i}` });
-    // 138: 30, and one line that counts the ones left out (11: an earlier test logged one too)
+    // 139: 30, and one line that counts the ones left out (11: an earlier test logged one too)
     assert.equal((await rows(`user_id is null`)).length, 31);
     assert.deepEqual((await rows(`user_id is null and message like 'More signed-out%'`)).map((r) => r.count), [11]);
   });

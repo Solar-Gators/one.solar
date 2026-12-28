@@ -16,7 +16,7 @@ import { ask } from '../../../shared/ask.js';
 const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {} };
 
 /** Same person + same day + same total (or title) as a request already on the site. */
-const DECIDED = ['Approved', 'Ordered', 'Received'];   // 138: only an Admin brings these in as they are (the database decides)
+const DECIDED = ['Approved', 'Ordered', 'Received'];   // 139: only an Admin brings these in as they are (the database decides)
 const nameKey = (s) => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const rowId = (r) => [r.date, nameKey(r.requester), r.title, r.total.toFixed(2)].join('|');
 function findExisting(r, existing) {

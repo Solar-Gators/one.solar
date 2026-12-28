@@ -733,6 +733,13 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
 .os-menu { display: none; width: 36px; height: 36px; place-items: center; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); cursor: pointer; padding: 0; }
 .os-create { position: relative; }
 .os-create-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* A page's own button (setMainAction): the button, a gap you can see, then the arrow for everything else */
+.os-create.is-split { display: flex; gap: 2px; }
+.os-create.is-split .os-create-btn { border-radius: var(--r) 0 0 var(--r); }
+.os-create-more { width: 34px; padding: 0; display: inline-grid; place-items: center; border-radius: 0 var(--r) var(--r) 0; }
+.os-create-more[hidden], .os-create-pop [hidden] { display: none !important; }
+.os-create-note { margin: 4px 10px 8px; font-size: 13px; color: var(--muted); }
+.os-create-main { display: none !important; }
 .os-create-pop {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 80; width: 280px; padding: 6px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
@@ -780,7 +787,9 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
   .os-menu, body.os-framed .topbar .os-bell { display: none; }
   body.os-framed .os-tools { order: 9; margin-left: auto; }   /* search, at the right edge */
   .os-create-pop { position: fixed; top: auto; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 8px); left: 12px; right: 12px; width: auto; }
-  body.os-framed .topbar .os-create-btn { display: none; }
+  body.os-framed .topbar .os-create-btn, body.os-framed .topbar .os-create-more { display: none; }
+  .os-create-main:not([hidden]) { display: flex !important; }
+  .os-create-main .os-create-label { font-weight: 700; }
 }
 @media print { .os-side, .os-tabs, .os-tools { display: none !important; } body.os-framed { padding: 0; } }
 /* Before the frame mounts (html.os-boot, set by shared/theme.js): its empty outline, not the old top bar */
