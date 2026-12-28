@@ -90,7 +90,7 @@ test('Sponsors: Enter posts the note, Shift+Enter starts a new line; a touch key
   const go = async (p) => {
     const problems = await watch(p);
     await signUp(p, { name: 'Tess Treasurer', email: 'typed-tess@ufl.edu', password }, ['admin']);
-    await sql(p, `insert into sponsor_cards (name, stage, season) values ('Acme Volts', 'todo', (select value ->> 'season' from app_settings where key = 'general'))`);
+    await sql(p, `insert into sponsor_cards (name, stage, season) values ('Acme Volts', 'contacted', current_season())`);
     const [{ id }] = await sql(p, `select id from sponsor_cards`);
     await open(p, `/sponsors/#/sponsors/${id}`, '#comment-form .rt-area');
     return problems;
@@ -182,4 +182,79 @@ test('Solar Evals: "New evaluation" and a self-eval stay open with every choice 
   await answer(page);
   await expect(self).toBeHidden();
   expect(problems.filter((p) => !p.includes('No connection.'))).toEqual([]);
+});
+
+test('Leaving a half-filled inventory item or alumni form asks first; an untouched or saved one just goes', async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Cory Coordinator', email: 'typed-cory@ufl.edu', password }, ['admin', 'coordinator']);
+  const question = page.locator('.ask-dialog');
+  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  /** On this form's page: untouched it goes; typed in, "Stay" keeps every word and the address, "Leave" goes. */
+  const asks = async (form, away, box, landmark) => {
+    await go(form);
+    await expect(page.locator(box)).toBeVisible();
+    await go(away);
+    await expect(page.locator(box)).toHaveCount(0);
+    await expect(question).toHaveCount(0);
+    await go(form);
+    await page.locator(box).fill('Half a thought');
+    await go(away);
+    await expect(question).toContainText('Leave this page without saving?');
+    await answer(page, false);
+    await expect(page.locator(box)).toHaveValue('Half a thought');
+    await expect(page).toHaveURL(new RegExp(`${form}$`));
+    await page.evaluate(() => history.back());
+    await answer(page);
+    await expect(page.locator(box)).toHaveCount(0);
+    await go(away);
+    await expect(page.locator(landmark).first()).toBeVisible();
+  };
+  await open(page, '/inventory/#/inventory/items', '#app h1');
+  await asks('#/inventory/items/new', '#/inventory/items', '[data-form] [name="name"]', '#app h1');
+  // saved: it goes to the item without asking
+  await go('#/inventory/items/new');
+  await expect(page.locator('[data-form]')).toBeVisible();
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });   // as wide as a phone: a question in the middle of it is on the screen
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize(size);
+  await page.locator('[data-form] [name="name"]').fill('Kapton tape');
+  await page.locator('[data-form] [type="submit"]').click();
+  await expect(page.locator('#app h1')).toContainText('Kapton tape');
+  await expect(question).toHaveCount(0);
+
+  await open(page, '/sgaa/?fake#/manage/needs', '#main .toolbar');
+  await asks('#/manage/needs/new', '#/manage/needs', '#n-title', '#main .toolbar');
+  await asks('#/manage/updates/new', '#/manage/updates', '#u-title', '#main .toolbar');
+  await asks('#/manage/events/new', '#/manage/events', '#e-title', '#main .toolbar');
+  await go('#/manage/events/new');
+  await page.fill('#e-title', 'Alumni night');
+  await page.fill('#e-start', '2099-03-14T18:00');
+  await page.check('form[data-form="event"] [name=published]');
+  await page.click('form[data-form="event"] [type=submit]');
+  await expect(page.locator('.alert-success')).toContainText('Saved');
+  await expect(question).toHaveCount(0);
+
+  // the RSVP pop-up there: Back closes it, not the page, and asks when it's half filled in
+  await go('#/events');
+  const rsvp = page.locator('#dlg');
+  await page.click('.event [data-act=rsvp]');
+  await page.evaluate(() => history.back());
+  await expect(rsvp).toBeHidden();
+  await expect(page).toHaveURL(/#\/events$/);
+  await page.click('.event [data-act=rsvp]');
+  await page.fill('#r-note', 'No nuts');
+  await page.evaluate(() => history.back());
+  await answer(page, false);
+  await expect(page.locator('#r-note')).toHaveValue('No nuts');
+  await page.evaluate(() => history.back());
+  await expect(question).toBeVisible();
+  await page.evaluate(() => history.back());   // takes only the question away
+  await expect(question).toHaveCount(0);
+  await expect(page.locator('#r-note')).toHaveValue('No nuts');
+  await expect(page).toHaveURL(/#\/events$/);
+  await page.click('form[data-form="rsvp"] [type=submit]');
+  await expect(page.locator('.event')).toContainText("You're going");
+  expect(problems).toEqual([]);
 });

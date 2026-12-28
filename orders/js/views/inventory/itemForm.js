@@ -4,6 +4,7 @@
  * unless "this is a different item" is ticked (OS412).
  */
 import { esc, setFlash } from '../../ui.js';
+import { guardLeaving, changedSince, releaseGuard } from '../../leaveGuard.js';
 import { inv } from '../../inventory/api.js';
 import { HAZARDS } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, itemHref, locationOptions } from './kit.js';
@@ -107,6 +108,7 @@ export async function renderInvItemForm(el, ctx) {
   };
   ['name', 'mpn', 'supplier_pn'].forEach((n) => form[n]?.addEventListener('input', lookup));
   if (!id && (it.name || it.mpn)) lookup();
+  guardLeaving(form, changedSince(form));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -133,6 +135,7 @@ export async function renderInvItemForm(el, ctx) {
     try {
       const saved = await inv.saveItem(id || null, p);
       invalidate();
+      releaseGuard();
       setFlash(id ? 'Item saved.' : `Added. ${can.receive() ? 'Use Receive to put stock in.' : ''}`);
       location.hash = itemHref(saved);
     } catch (ex) {
