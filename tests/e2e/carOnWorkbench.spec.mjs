@@ -302,6 +302,66 @@ test('the picture fills the window down to a strip of My work, and zooms within 
   expect(problems).toEqual([]);
 });
 
+test('the car\'s file is downloaded once and kept; a new model replaces it, a broken one is fetched again, and signing out empties it', async ({ page }) => {
+  test.setTimeout(240000);
+  const problems = await watch(page);
+  await setUp(page);
+  await addCar(page);
+  const file = (path, bytes) => page.evaluate(([p, b64]) => new Promise((ok, bad) => {   // null: gone from the server
+    const r = indexedDB.open('sg-fake-files', 1);
+    r.onsuccess = () => {
+      const s = r.result.transaction('files', 'readwrite').objectStore('files'), key = `vault-models/${p}`;
+      const q = b64 ? s.put(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]), key) : s.delete(key);
+      q.onsuccess = () => (r.result.close(), ok()); q.onerror = () => bad(q.error);
+    };
+  }), [path, bytes && bytes.toString('base64')]);
+  const kept = () => page.evaluate(async () => ((await caches.has('onesolar-car')) ? (await (await caches.open('onesolar-car')).keys()).map((k) => decodeURIComponent(k.url.split('/').pop())) : []));
+  const again = async () => { await page.goto('about:blank'); await open(page, '/projects/#/projects', '[data-car]'); await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 }); };
+  await again();
+  await expect.poll(kept).toEqual([PATH]);
+  // a new page load, and the server hasn't got it any more: it comes from here
+  await file(PATH, null);
+  await again();
+  // a new model is fetched, and the older one goes
+  const NEW = `${uuid('d0')}.glb`, car = boxCar([['CW Power', 'CW Seat']]);
+  await file(NEW, car);
+  await sql(page, `insert into vault_models (path, name, created_at) values ($1, 'y', now() + interval '1 minute')`, [NEW]);
+  await again();
+  await expect.poll(kept).toEqual([NEW]);
+  // half a file, and one that is whole but can't be read, are thrown away and fetched once more
+  const odd = Buffer.from(car);
+  odd.write('????', 20);
+  for (const bad of [car.subarray(0, 200), odd]) {
+    await page.evaluate(async (b64) => { const box = await caches.open('onesolar-car'), [k] = await box.keys(); await box.put(k, new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))); }, bad.toString('base64'));
+    await again();
+    await expect.poll(() => page.evaluate(async () => { const box = await caches.open('onesolar-car'), [k] = await box.keys(); if (!k) return ''; const f = await (await box.match(k)).blob(); return (await f.slice(20, 24).text()) + f.size; })).toBe(`{"as${car.length}`);
+  }
+  // someone else signs in: it goes; the same person: it stays
+  await page.evaluate(async () => { const d = await import('/shared/drafts.js'); d.draftsFor(d.draftOwner()); });
+  await page.waitForTimeout(300);
+  expect(await kept()).toEqual([NEW]);
+  await page.evaluate(async () => (await import('/shared/drafts.js')).draftsFor('a-third-person'));
+  await expect.poll(kept).toEqual([]);
+  // signing out themselves empties it
+  await again();
+  await expect.poll(kept).toEqual([NEW]);
+  await page.evaluate(async () => (await import('/orders/js/auth.js')).auth.signOut());
+  await expect.poll(() => page.evaluate(() => caches.has('onesolar-car'))).toBe(false);
+  expect(problems).toEqual([]);
+});
+
+test('a browser that can\'t keep files still shows the car', async ({ page }) => {
+  test.setTimeout(120000);
+  const problems = await watch(page);
+  await setUp(page);
+  await addCar(page);
+  await page.addInitScript(() => { if (globalThis.CacheStorage) CacheStorage.prototype.open = () => Promise.reject(new DOMException('No', 'SecurityError')); });
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects', '[data-car]');
+  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
+  expect(problems).toEqual([]);
+});
+
 test('no model, no WebGL, or one that fails: the Spaces and the rest of the page are there', async ({ page }) => {
   test.setTimeout(150000);
   const problems = await watch(page);

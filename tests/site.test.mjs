@@ -136,5 +136,15 @@ test('GatorWire cleans drawings, and its policy allows only its own script', () 
     lf(readFileSync(new URL('../node_modules/dompurify/dist/purify.min.js', import.meta.url), 'utf8')), 'purify.min.js differs from the dompurify package: npm run gatorwire');
 });
 
+test('a new service worker clears old copies, not the 3D car\'s file (shared/car-file.js)', () => {
+  const kept = readFileSync(join(out, 'shared/car-file.js'), 'utf8').match(/const CACHE = '([^']+)'/)[1], gone = [];
+  let start;
+  const self = { addEventListener: (type, f) => { if (type === 'activate') start = f; }, skipWaiting() {}, clients: { claim() {} } };
+  const now = (v) => ({ then: (f) => now(f(v)) });   // a promise that's ready at once
+  new Function('self', 'caches', 'Promise', readFileSync(join(out, 'sw.js'), 'utf8'))(self, { keys: () => now(['onesolar-v0', kept, 'sg-orders-3']), delete: (k) => gone.push(k) }, { all: (x) => x });
+  start({ waitUntil() {} });
+  assert.deepEqual(gone, ['onesolar-v0', 'sg-orders-3']);
+});
+
 rmSync(out, { recursive: true, force: true });
 console.log(`\n${passed} passed`);
