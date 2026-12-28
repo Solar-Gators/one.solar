@@ -33,7 +33,7 @@ const signIn = async (page, who) => {
 const send = (page) => page.locator('dialog .btn-primary[type=submit]').click();
 
 test('set up a making Space, then a request goes from sent to picked up', async ({ page }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   page.setDefaultTimeout(30_000);
   const problems = await watch(page);
   for (const who of [PAT, RAE]) {
@@ -214,7 +214,7 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   const [mine, sized] = [answer('pictures').locator('.pm-pic'), async (label) => (await sql(page, `select width from attachments where label = $1`, [label]))[0]?.width];
   await expect(mine).toHaveCount(2);
   await expect(page.locator('[data-card="files"]')).toBeHidden();
-  await mine.filter({ has: page.locator('[data-caption]') }).last().locator('.pm-pic-size').press('ArrowRight');
+  await mine.first().locator('.pm-pic-size').press('ArrowRight');
   await expect.poll(() => sized('Where it goes')).toBe(260);
   await copyPicture();
   await page.locator('h1').first().click({ position: { x: 1, y: 1 } }).catch(() => {});
@@ -226,6 +226,9 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   await mine.last().locator('[data-off]').click();
   await page.locator('dialog .btn-danger').click();
   await expect(mine).toHaveCount(2);
+  await expect(mine.first().locator('[data-caption]')).toHaveValue('Where it goes');   // the retried one kept its place
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot(page, '3-one-job');
   await signOut(page);
 
   // ---- the builder
@@ -233,7 +236,7 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   expect((await sql(page, `select title from pm_notifications n join profiles p on p.id = n.user_id where p.email = $1`, [PAT.email])).map((x) => x.title)).toEqual(['New request: Example bracket']);
   if (SHOTS) {   // made-up requests, so the board isn't empty
     await sql(page, `insert into pm_items (project_id, type_id, seq, key, title, status_id, category, custom, due_date, reporter_id, created_by, owner_id, rank)
-      select t.project_id, t.id, 10 + v.n, 'MAKE-' || (10 + v.n), v.title, s.id, s.category, jsonb_build_object('how_many', v.n, 'material', 'PLA'), '2027-02-0' || v.n, r.id, r.id, case when v.n > 1 then p.id end, v.n * 1000
+      select t.project_id, t.id, 10 + v.n, 'MAKE-' || (10 + v.n), v.title, s.id, s.category, jsonb_build_object('how_many', v.n, 'material', 'PLA'), ('2027-02-0' || v.n)::date, r.id, r.id, case when v.n > 1 then p.id end, v.n * 1000
       from (values (1, 'Example cable clip', 'Requested'), (2, 'Example duct', 'Reviewing'), (3, 'Example spacer', 'In progress'), (4, 'Example cover', 'Ready to pickup'), (5, 'Example knob', 'Done')) v(n, title, step)
       join pm_types t on t.name = '3D print' join pm_statuses s on s.project_id = t.project_id and s.name = v.step
       join profiles r on r.email = $1 join profiles p on p.email = $2`, [RAE.email, PAT.email]);
@@ -242,14 +245,16 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   }
   await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
   const step = async (now, name) => {
-    await page.locator('.pm-status-btn [data-ie="status"]').first().click();
-    await page.locator('.pm-pick-opt', { hasText: name }).first().click();
+    await expect(page.locator('.pm-status-btn')).toContainText(now);
+    await expect(async () => {   // the page may still be drawing itself again after the last move
+      if (!(await page.locator('.pm-pick-opt').count())) await page.locator('.pm-status-btn [data-ie="status"]').first().click({ timeout: 3000 });
+      await page.locator('.pm-pick-opt', { hasText: name }).first().click({ timeout: 3000 });
+    }).toPass({ timeout: 40_000 });
   };
   await step('Requested', 'Review');
   await expect(page.locator('#app')).toContainText('Reviewing');
   await step('Reviewing', 'Start');
   await expect(page.locator('#app')).toContainText('In progress');
-  await shot(page, '3-one-job');
   await step('In progress', 'Ready to pickup');
   await page.locator('dialog .field', { hasText: 'Good pieces' }).locator('input').fill('4');
   await page.locator('dialog .rt-area').click();

@@ -90,6 +90,7 @@ export function answerBox(el, f, { item = null, saved = [], mayEdit = true, onCh
         e.id = await api.uploadAttachment('item', item.id, e.file, was.label, (path) => pm.addFile(item.id, f.key, path, e.file, was.label, was.width));
         e.was = was;
         going.list = going.list.filter((q) => q !== e);
+        if (had) number();   // the others went ahead of it
       }
       for (let turn = 0; turn < 20; turn++) {
         const { label, width, place } = e;
@@ -103,7 +104,9 @@ export function answerBox(el, f, { item = null, saved = [], mayEdit = true, onCh
     e.busy = e.waiting = false;
     if (isNew || had || e.error) going.draw();
     if (isNew || had) onChange();
+    if (isNew && had && !e.error) await line(list.filter((q) => q.id));
   }
+  const number = () => list.forEach((q, n) => (q.place = (n + 1) * 1000));
   const line = async (some) => {
     for (const e of some) await save(e);   // in order, so they stay in order
   };
@@ -145,7 +148,7 @@ export function answerBox(el, f, { item = null, saved = [], mayEdit = true, onCh
     if (t.dataset.move) {
       const [i, j] = [list.indexOf(e), list.indexOf(e) + Number(t.dataset.move)];
       [list[i], list[j]] = [list[j], list[i]];
-      if (item) list.forEach((q, n) => (q.place = (n + 1) * 1000));
+      if (item) number();
       draw();
       el.querySelector(`[data-k="${CSS.escape(e.k)}"] [data-move="${t.dataset.move}"]:not(:disabled), [data-k="${CSS.escape(e.k)}"] [data-move]:not(:disabled)`)?.focus();
       return void line(list.filter((q) => q.id));

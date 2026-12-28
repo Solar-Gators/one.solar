@@ -387,10 +387,10 @@ export async function renderItem(el, { config, params, rerender }) {
     const rest = mayEdit ? giveFiles(boxes, list, e.target) : list;
     if (rest.length) files.upload(rest);
   };
-  // also when nothing on the page has the focus
+  // anywhere on the page, also when nothing has the focus
   document.addEventListener('paste', function paste(e) {
     if (!body.isConnected) document.removeEventListener('paste', paste, true);
-    else if (e.target === document.body || body.contains(e.target)) take(e, e.clipboardData);
+    else if (e.target === document.body || el.contains(e.target)) take(e, e.clipboardData);
   }, true);
   body.addEventListener('dragover', (e) => e.dataTransfer?.types?.includes('Files') && (e.preventDefault(), body.classList.add('is-dropping')), true);
   body.addEventListener('dragleave', (e) => !body.contains(e.relatedTarget) && body.classList.remove('is-dropping'));
