@@ -667,6 +667,7 @@ export function cancelNotes(facts) {
   const names = here.length > 3 ? `${here.slice(0, 3).join(', ')} and ${here.length - 3} more` : here.join(', ');
   return [
     ...(back > 0 ? [back < total ? `${fmtMoney(back)} of its ${fmtMoney(total)} was refunded already, so cancelling takes the other ${fmtMoney(total - back)} off the budget.`
+      : back > total ? `${fmtMoney(back)} was refunded already, ${fmtMoney(back - total)} more than the ${fmtMoney(total)} it cost. Cancelling stops counting that ${fmtMoney(back - total)} too.`
       : `Its ${fmtMoney(total)} was refunded already, so cancelling changes nothing in the budget.`] : []),
     ...(here.length ? [`Already here: ${names}. Cancelling takes ${here.length === 1 ? 'its' : 'their'} cost off the budget too. To keep counting what came, don't cancel: use Edit items on the order to take off what isn't coming.`] : [])];
 }

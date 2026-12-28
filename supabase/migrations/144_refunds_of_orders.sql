@@ -10,26 +10,40 @@ select public.migration_begin(144);
 -- right a season that ended, where an order was refunded and then cancelled.
 
 alter table public.finance_purchases add column if not exists refund_of uuid;   -- no foreign key: an order can be deleted, its refund stays
-comment on column public.finance_purchases.refund_of is 'The request this line is a refund of (144). Empty on older refunds: refund_orders() finds those by the number in their description.';
+comment on column public.finance_purchases.refund_of is 'The request this line is a refund of (144). Empty on older refunds: refund_orders() finds those by the number in their text.';
 create index if not exists finance_purchases_refund_of_idx on public.finance_purchases (refund_of) where refund_of is not null;
 
--- Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). An older line counts as one
--- when its text names exactly one order, by the number it has or had (106).
+-- Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). Lines from before, and late
+-- refunds of a season that ended, have only the order's number in their text, the one it has or had (106), also of an order that
+-- was deleted (025). Which lines are refunds: those whose text starts with "Refund", and the late refunds. Any other minus line
+-- that names an order (money moved, a credit) is left alone. Which order: the page always wrote "Refund: <number> <title>", and a
+-- title can name another order, so after "Refund: " only the number right behind it counts; other texts have to name exactly one.
 create or replace function public.refund_orders()
 returns table (id uuid, request_id uuid, request_number text, status text)
 language sql stable security definer set search_path = public, pg_temp
 as $$
+  with orders as (
+    select r.id, r.request_number as number, r.former_numbers as had, r.status, true as here from requests r
+    union all
+    select (d.snapshot -> 'request' ->> 'id')::uuid, d.request_number,
+      array(select jsonb_array_elements_text(case when jsonb_typeof(d.snapshot -> 'request' -> 'former_numbers') = 'array' then d.snapshot -> 'request' -> 'former_numbers' else '[]' end)), 'gone', false
+    from deleted_requests d where not exists (select 1 from requests r where r.id::text = d.snapshot -> 'request' ->> 'id')
+  ), named as (
+    select p.id, upper(m[1]) as number
+    from finance_purchases p cross join lateral regexp_matches(p.description,
+      case when p.description ~* '^\s*refund: ' then '^\s*refund:\s+' else '' end || '([[:alnum:]]+(?:-[[:alnum:]]+)*-[0-9]+)(?![[:alnum:]])', 'gi') m
+    where p.request_id is null and p.refund_of is null and p.amount < 0
+      and (p.description ~* '^\s*refund' or exists (select 1 from season_late l where l.row_id = p.id and l.kind = 'refund'))
+  ), found as (   -- the number an order has now goes before one it had, and an order that is there before a deleted one
+    select n.id as line, o.*, rank() over (partition by n.id, n.number order by o.here desc, upper(o.number) = n.number desc) as best
+    from named n join orders o on upper(o.number) = n.number or n.number = any(o.had)
+  )
   select p.id, p.refund_of, coalesce(r.request_number, ''), coalesce(r.status, 'gone')
   from finance_purchases p left join requests r on r.id = p.refund_of
   where p.request_id is null and p.refund_of is not null and p.amount < 0
   union all
-  select p.id, q.request_id, q.request_number, q.status
-  from finance_purchases p cross join lateral (
-    select (array_agg(r.id))[1] as request_id, min(r.request_number) as request_number, min(r.status) as status
-    from (select distinct upper(m[1]) as number from regexp_matches(p.description, '([[:alnum:]]+(?:-[[:alnum:]]+)*-[0-9]+)', 'g') m) t
-    join requests r on upper(r.request_number) = t.number or (t.number = any(r.former_numbers) and not exists (select 1 from requests n where upper(n.request_number) = t.number))
-    having count(distinct r.id) = 1) q
-  where p.request_id is null and p.refund_of is null and p.amount < 0;
+  select f.line, (array_agg(f.id))[1], min(f.number), min(f.status)
+  from found f where f.best = 1 group by f.line having count(distinct f.id) = 1;
 $$;
 revoke execute on function public.refund_orders() from public, anon, authenticated;
 

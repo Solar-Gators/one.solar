@@ -63,7 +63,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `delete_fund(id uuid)` → void · 104:106 · needs `finances.edit`
 - `delete_fund_payment(id uuid)` → void · 104:65 · needs `finances.edit`
 - `delete_purchase(id uuid)` → void · 047:122 · needs `finances.edit`
-- `finance_refunds()` → jsonb · 144:37 · The same for Finances (and what an AI reads for someone who sees Finances): [{ id, request_id, number, status…
+- `finance_refunds()` → jsonb · 144:51 · The same for Finances (and what an AI reads for someone who sees Finances): [{ id, request_id, number, status…
 - `move_budget(from text, to text, amount numeric, note text)` → void · 125:251 · needs `request.order` / `workflow.edit`
 - `move_finance_row(row uuid, position float8)` → void · 014:162 · needs `finances.edit`
 - `old_pages_still_open()` → bool · 125:31
@@ -72,7 +72,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `save_finance_sheet(id uuid, name text, columns jsonb, position int)` → uuid · 014:74 · needs `finances.edit`
 - `save_fund(id uuid, fields jsonb)` → uuid · 104:86
 - `save_fund_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:184
-- `save_purchase(id uuid, fields jsonb)` → uuid · 144:61 · needs `finances.edit` / `request.order` · A line of its own can say which order it's a refund of (refund_of); the rest is as in 137.
+- `save_purchase(id uuid, fields jsonb)` → uuid · 144:75 · needs `finances.edit` / `request.order` · A line of its own can say which order it's a refund of (refund_of); the rest is as in 137.
 - `save_purchase_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:169
 - `save_purchases(changes jsonb)` → jsonb · 137:367 · needs `finances.edit` / `request.order` · p_changes: [{ id | request_id, fields, expected }] as save_purchase_checked takes them, or for a request whos…
 - `sees_finances()` → bool · 125:25 · needs `finances.view` / `finances.edit`
@@ -88,13 +88,13 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
 - `budget_category_names()` → TABLE(lower_name text, name text) · 079:217
-- `budget_counted(field text, season text, except uuid)` → TABLE(line text, used numeric, pending numeric) · 144:155 · A refund counts only while its order does.
+- `budget_counted(field text, season text, except uuid)` → TABLE(line text, used numeric, pending numeric) · 144:169 · A refund counts only while its order does.
 - `budget_given(amounts jsonb, parents jsonb, name text)` → numeric · 095:105
 - `budget_over_by(line text, total numeric, season text, except uuid, waiting bool)` → jsonb · 125:161
 - `budget_problem(request_id uuid)` → text · 136:11 · 097's check for approving, adding up with budget_counted. It says only by how much: the message reaches appro…
 - `budgets_named_now(budgets jsonb, season text)` → jsonb · 138:394
 - `ledger_step_kind(key text)` → text · 025:35
-- `refund_orders()` → TABLE(id uuid, request_id uuid, request_number text, status… · 144:18 · Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). An ol…
+- `refund_orders()` → TABLE(id uuid, request_id uuid, request_number text, status… · 144:21 · Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). Lines…
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
 - `season_budgets_rename(from text, to text)` → void · 097:99

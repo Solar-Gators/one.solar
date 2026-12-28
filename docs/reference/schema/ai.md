@@ -55,7 +55,7 @@ Read: only through functions
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_space(space text)` → uuid · 130:352
-- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 144:175 · The same for what an AI is told.
+- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 144:189 · The same for what an AI is told.
 - `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
 - `ai_vendor_key(p text)` → text · 137:114
 - `ai_words(p text)` → text[] · 132:7

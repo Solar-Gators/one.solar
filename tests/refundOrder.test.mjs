@@ -123,12 +123,61 @@ await test("a refund from before, with only the order's number in its text, is r
   await by(tia, 'cancel_request', dashed.id, 'gone');
   assert.equal(await spent(), 40);
   // two orders, none, part of a longer number, or not a refund: it keeps counting
-  const loose = [await refund(o, 1, { link: false, text: 'Refund: SG27-005 and SG27-006' }), await refund(o, 2, { link: false, text: 'Refund: foam' }), await refund(o, 4, { link: false, text: 'Refund: SG27-0051' })];
+  const loose = [await refund(o, 1, { link: false, text: 'Refund for SG27-005 and SG27-006' }), await refund(o, 2, { link: false, text: 'Refund: foam' }), await refund(o, 4, { link: false, text: 'Refund: SG27-0051' })];
   assert.equal(await spent(), 33);
   const bill = await by(tia, 'save_purchase', null, { season: SEASON, description: 'Extra shipping for SG27-005', amount: '7', category: 'Shell', dept_status: 'paid' });
   assert.equal(await spent(), 40);
   await db.query(`delete from finance_purchases where id = any($1)`, [[...loose, bill, old]]);
   await db.query(`delete from requests where id = $1`, [other.id]);
+});
+
+await test("an order deleted later: a refund that only has its number in the text stops counting too", async () => {
+  const start = await spent();
+  const o = await order(100, { number: 'SG27-040' });
+  await refund(o, 100, { link: false });
+  await by(tia, 'cancel_request', o.id, 'gone');
+  assert.equal(await spent(), start);
+  await by(tia, 'purge_request', o.id, 'A duplicate');
+  assert.equal(await spent(), start);
+  const p = await order(80, { number: 'SG27-041' });   // deleted without being cancelled first, and found by a number it had
+  await db.query(`update requests set former_numbers = '{SG26-041}' where id = $1`, [p.id]);
+  await refund(p, 30, { link: false, text: 'Refund: SG26-041 Foam' });
+  assert.equal(await spent(), start + 50);
+  await by(tia, 'purge_request', p.id, 'A duplicate');
+  assert.equal(await spent(), start);
+  // an order there is now goes before a deleted one with the same number
+  const again = await order(20, { number: 'SG27-040' });
+  assert.equal(await spent(), start + 20 - 100);
+  await db.query(`delete from requests where id = $1`, [again.id]);
+  assert.ok((await by(tia, 'finance_refunds')).filter((x) => /SG27-04/.test(x.number)).every((x) => x.status === 'gone'));
+  await db.query(`delete from finance_purchases where description ~ 'SG2[67]-04'`);
+  await db.query(`delete from deleted_requests`);
+});
+
+await test("the order's title names another order: the number right after \"Refund: \" is the one", async () => {
+  const start = await spent();
+  const [o, other] = [await order(100, { number: 'SG27-050' }), await order(15, { number: 'SG27-051' })];
+  await refund(o, 100, { link: false, text: 'Refund: SG27-050 Again, instead of SG27-051' });
+  await by(tia, 'cancel_request', o.id, 'gone');
+  assert.equal(await spent(), start + 15);
+  // a purchase of its own that names an order isn't that order: the page wrote no number after "Refund: "
+  await refund(o, 3, { link: false, text: 'Refund: glue for SG27-050' });
+  assert.equal(await spent(), start + 12);
+  await db.query(`delete from requests where id = any($1)`, [[o.id, other.id]]);
+  await db.query(`delete from finance_purchases where description ~ 'SG27-05'`);
+});
+
+await test('a minus line that only mentions an order is not its refund; one that says it is a refund is', async () => {
+  const start = await spent();
+  const o = await order(90, { number: 'SG27-060' });
+  await refund(o, 10, { link: false, text: 'Moved from Motor, see SG27-060' });
+  await refund(o, 5, { link: false, text: 'SG27-060 credit' });
+  await by(tia, 'cancel_request', o.id, 'gone');
+  assert.equal(await spent(), start - 15, 'both keep counting');
+  await refund(o, 20, { link: false, text: 'Refund for SG27-060' });
+  assert.equal(await spent(), start - 15);
+  await db.query(`delete from requests where id = $1`, [o.id]);
+  await db.query(`delete from finance_purchases where description ~ 'SG27-06'`);
 });
 
 await test('a renamed or changed category: both sides still cancel out', async () => {
@@ -171,6 +220,7 @@ await test('what the cancel box says', () => {
   assert.deepEqual(says({ total: 10, refunded: null, here: [] }), []);
   assert.match(says({ total: 210, refunded: 50, here: [] })[0], /\$50\.00 of its \$210\.00 was refunded already, so cancelling takes the other \$160\.00/);
   assert.match(says({ total: 210, refunded: 210, here: [] })[0], /changes nothing/);
+  assert.match(says({ total: 66.67, refunded: 100, here: [] })[0], /\$100\.00 was refunded already, \$33\.33 more than the \$66\.67 it cost\. Cancelling stops counting that \$33\.33 too\./);
   assert.match(says({ total: 1, refunded: 0, here: ['Nut'] })[0], /Already here: "Nut"\..*its cost/);
   assert.match(says({ total: 1, refunded: null, here: ['A', 'B', 'C', 'D', 'E'] })[0], /"A", "B", "C" and 2 more\..*Edit items/);
 });
