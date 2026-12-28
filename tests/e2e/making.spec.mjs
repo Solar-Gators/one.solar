@@ -117,7 +117,7 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   }
   await open(page, '/projects/#/projects/item/SHOP-1', '[data-feed]');
   const step = async (now, name) => {
-    await page.locator('.pm-status-btn, [data-ie="status"], [data-pick-move]').first().click();
+    await page.locator('.pm-status-btn [data-ie="status"]').first().click();
     await page.locator('.pm-pick-opt', { hasText: name }).first().click();
   };
   await step('Requested', 'Review');
