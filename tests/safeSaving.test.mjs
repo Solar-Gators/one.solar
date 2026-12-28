@@ -149,6 +149,23 @@ await test('an id is one person\'s: someone else using it saves their own, and n
   assert.equal(theirs.again, false);
   await assert.rejects(as(tia, () => db.query('select * from os_saved_once')), /permission denied/);
 });
+await test('the timed work clears what is older than 30 days, except for a request that is still a draft', async () => {
+  await db.exec('delete from os_saved_once');
+  const [old, fresh, draft, sent] = [uuid(), uuid(), uuid(), uuid()];
+  await by(tia, 'os_save_once', old, 'purchase', purchase('Long ago', '5'));
+  await by(mel, 'save_request_once', draft, order('Old draft'), items(1), 'draft');
+  await by(mel, 'save_request_once', sent, order('Old order'), items(1), 'submit');
+  await db.exec(`update os_saved_once set saved_at = now() - interval '31 days'`);
+  await by(tia, 'os_save_once', fresh, 'purchase', purchase('Just now', '5'));
+  assert.equal(await count('os_saved_once'), 4, 'a save clears nothing itself');
+  await db.exec(`update pm_schedule_state set last_run = now() - interval '1 day'`);
+  await by(mel, 'pm_run_scheduled');
+  const left = (await db.query('select once_id from os_saved_once')).rows.map((r) => r.once_id).sort();
+  assert.deepEqual(left, [fresh, draft].sort());
+  // an order whose row is gone still says it was submitted instead of dropping changes without a word
+  await assert.rejects(by(mel, 'save_request_once', sent, order('Old order'), items(9), 'submit'), (e) => e.code === 'OS409' && /already submitted on an earlier try/.test(e.message));
+  assert.equal(await count(`requests where title = 'Old order'`), 1);
+});
 await test('pages opened before the update still save without an id', async () => {
   const p = await by(tia, 'save_purchase_checked', null, { description: 'Old page', amount: '3' }, null);
   assert.ok(p.id);

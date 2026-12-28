@@ -84,8 +84,10 @@ begin
   select * into r from requests where client_token = p_client_token and created_by = auth.uid() for update;
   if found then
     select * into v_first from os_saved_once where user_id = auth.uid() and once_id = p_client_token and what = 'request';
-    if not found then   -- first saved before 144: what was sent isn't known
-      if r.status <> 'Draft' or p_action <> 'submit' then return r.request_number; end if;
+    if not found then   -- first saved before 144, or long ago (the list is tidied): what was sent isn't known
+      if r.status <> 'Draft' then
+        raise exception '% was already submitted on an earlier try.', r.request_number using errcode = 'OS409', detail = r.request_number;
+      elsif p_action <> 'submit' then return r.request_number; end if;
     elsif v_first.sent = v_sent and (r.status <> 'Draft' or p_action <> 'submit') then
       return r.request_number;
     elsif r.status <> 'Draft' then
@@ -109,8 +111,29 @@ begin
   insert into os_saved_once (user_id, once_id, what, sent, result)
   select auth.uid(), p_client_token, 'request', v_sent, jsonb_build_object('updated_at', q.updated_at)
   from requests q where q.request_number = v_number
-  on conflict (user_id, once_id) do update set sent = excluded.sent, result = excluded.result;
+  on conflict (user_id, once_id) do update set sent = excluded.sent, result = excluded.result, saved_at = now();
   return v_number;
+end;
+$$;
+
+/**
+ * 061, and 144: the timed work (supabase/ops/cron_projects.sql, or whoever opens the Workbench, at most every 30 minutes)
+ * also tidies the list above, so no save has to. A try is never repeated after 30 days: what the pages keep lasts 12 hours,
+ * an unfinished request 30 days. A draft's row stays while it's a draft: it tells whether the draft was changed since.
+ */
+create or replace function public.pm_run_scheduled()
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare v jsonb := pmx_run_scheduled_base(); v_n int;
+begin
+  if coalesce((v ->> 'ran')::boolean, false) is false then return v; end if;
+  perform set_config('pm.system', '1', true);
+  v_n := pmx_order_alerts();
+  perform set_config('pm.system', '', true);
+  delete from os_saved_once s where s.saved_at < now() - interval '30 days'
+    and not (s.what = 'request' and exists (select 1 from requests r where r.client_token = s.once_id and r.status = 'Draft'));
+  return v || jsonb_build_object('order_alerts', v_n);
 end;
 $$;
 
