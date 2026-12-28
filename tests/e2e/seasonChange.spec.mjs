@@ -312,7 +312,7 @@ test('the only Treasurer: a warning before Graduated, Deactivate and taking the 
   await menu('[data-graduate]');
   await expect(page.locator('.ask-dialog .alert-warning')).toContainText('the only Treasurer');
   await page.click('.ask-dialog button[type="submit"]');
-  await expect(page.locator('.pm-dialog')).toContainText('Theo Tran still owns 1 open item');   // 106: like Deactivate
+  await expect(page.locator('.pm-dialog')).toContainText('Theo still holds 1 thing');   // 106: like Deactivate; 152: everything they hold
   await page.click('.pm-dialog [data-cancel]');
   expect(problems).toEqual([]);
 });

@@ -249,8 +249,9 @@ begin
     if not g.may then
       v_others := v_others || jsonb_build_object('kind', g.kind, 'n', g.n,
         'space', (select name from pm_projects where id = g.space),
-        'lead', (select jsonb_build_object('name', p.full_name, 'of', q.name) from pm_projects q join profiles p on p.id = q.lead_id
-                 where q.id = g.space and q.lead_id not in (p_user, me) and is_member(q.lead_id)),
+        'lead', (select jsonb_build_object('name', p.full_name, 'of', q.name) from pm_projects q
+                 join profiles p on p.id = q.lead_id or p.id = any(subsystem_leads(q.subsystem_id))
+                 where q.id = g.space and p.id not in (p_user, me) and is_member(p.id) order by p.id is distinct from q.lead_id, p.full_name limit 1),
         'here', (select count(*) from jsonb_array_elements(g.lines) l where l ->> 'stays' = 'here'));
       continue;
     end if;

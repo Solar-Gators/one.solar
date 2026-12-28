@@ -101,11 +101,11 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `delete_role(key text)` → void · 035:134 · needs `roles.edit` · Built-in roles can't be deleted. People left with no role become Members.
 - `finish_season_people()` → text[] · 107:408 · needs `seasons.manage`
 - `hand_over_list(user uuid)` → jsonb · 152:216 · needs `users.manage`
-- `hand_over_mine(id uuid)` → TABLE(kind text, id uuid) · 152:499
+- `hand_over_mine(id uuid)` → TABLE(kind text, id uuid) · 152:500
 - `hand_over_role(role text, sub uuid, to uuid)` → void · 108:228
 - `hand_over_role_now(role text, sub uuid, to uuid)` → void · 116:228
-- `hand_over_save(id uuid, user uuid, lines jsonb)` → jsonb · 152:315 · needs `sponsors.edit`
-- `hand_over_undo(id uuid)` → jsonb · 152:409
+- `hand_over_save(id uuid, user uuid, lines jsonb)` → jsonb · 152:316 · needs `sponsors.edit`
+- `hand_over_undo(id uuid)` → jsonb · 152:410
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
 - `my_role_notes()` → jsonb · 116:130
@@ -147,10 +147,10 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `hand_over_eval_words(e evals)` → bool · 152:117
 - `hand_over_lines(user uuid)` → TABLE(kind text, id uuid, space uuid, code text, title text… · 152:128 · needs `sponsors.edit` / `evals.assign` / `request.review` / `request.order` / `settings.edit`
 - `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 115:487
-- `hand_over_stamp(kind text, id uuid)` → text · 152:286
+- `hand_over_stamp(kind text, id uuid)` → text · 152:287
 - `hand_over_suggest(user uuid, kind text, space uuid, sub uuid)` → jsonb · 152:198
 - `hand_over_takes(kind text, space uuid, to uuid)` → bool · 152:186
-- `hand_over_words(kinds text[])` → text · 152:304
+- `hand_over_words(kinds text[])` → text · 152:305
 - `is_admin(user uuid)` → bool · 035:36
 - `is_former_member(user uuid)` → bool · 044:32
 - `leave_led_subsystem(user uuid, sub uuid)` → jsonb · 115:468

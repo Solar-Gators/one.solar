@@ -2192,6 +2192,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .lv { display: grid; gap: 14px; }
 .lv p { margin: 0; }
 .lv .lv-note { margin-top: 6px; color: var(--muted); font-size: 13.5px; }
+.lv-none { margin-bottom: 14px; }
 .lv-gs { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
 .lv-g + .lv-g { border-top: 1px solid var(--border-soft); }
 .lv-h { display: grid; grid-template-columns: 20px minmax(0, 1fr) 250px; gap: 4px 10px; align-items: center; padding: 10px 14px; }

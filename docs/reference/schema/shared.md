@@ -72,7 +72,7 @@ Read: only through functions
 - `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 152:511
+- `my_notice_updates()` → jsonb · 152:512
 - `my_notice_updates_113()` → jsonb · 113:105
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_notice_updates_151()` → jsonb · 134:577

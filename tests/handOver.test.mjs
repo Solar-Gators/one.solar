@@ -149,6 +149,13 @@ await test('what each person sees: names only of what they may move, numbers and
   assert.ok(!JSON.stringify((await list(kay)).groups).includes('Weld the frame'), 'another lead: only their own Space');
 });
 
+await test('the leaver is told which lead can hand over the rest, also when only the subsystem has one', async () => {
+  const says = async () => (await list(gabe)).others.find((g) => g.kind === 'item').lead.name;
+  assert.equal(await says(), await name(kay));
+  await db.query('update pm_projects set lead_id = null where id = $1', [SUSP]);
+  assert.equal(await says(), await name(kay));
+});
+
 await test('members, guests and people who aren\'t signed in can\'t look or save', async () => {
   for (const who of [mia, gus, null]) {
     await refused(who, /./, 'hand_over_list', gabe);
