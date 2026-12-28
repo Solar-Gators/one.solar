@@ -9,9 +9,10 @@ import { readFileSync } from 'node:fs';
 import { onDrawing, openView } from '../tools/gatorwire/runs.js';
 import { arrangeLanes, crossingPath, labelSpots, placeLanes } from '../tools/gatorwire/lanes.js';
 import { findable, search } from '../tools/gatorwire/toolbar.js';
-import { FACTS, combineFacts, exportWith, keepFacts, missingOf, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write } from '../tools/gatorwire/facts.js';
+import { FACTS, combineFacts, exportWith, keepFacts, linkWires, missingOf, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write } from '../tools/gatorwire/facts.js';
 import { ADDON_FILES, addHooks } from '../tools/gatorwire/hooks.mjs';
-import { busyProject, demoProject } from './support/gatorwire-demo.mjs';
+import { autoLegend, changeRow, cleanLegend, combineLegends, drawnLegend, hexOf, legendHtml, legendRows, lookWords, moveRow, removeRow, shownRows } from '../tools/gatorwire/legend.js';
+import { busyProject, colorProject, demoProject } from './support/gatorwire-demo.mjs';
 
 let passed = 0;
 function test(name, fn) {
@@ -272,6 +273,105 @@ test('the search box finds items, connectors, pins and wires, best match first',
   assert.deepEqual(find('w-009'), ['Wire W-009']);
   assert.ok(find('can h').every((f) => !f.includes('CAN L')));
   assert.deepEqual(find('   '), []);
+});
+
+console.log('The legend');
+
+/** What the page would hand the legend, read from a made-up project. */
+function legendFrom(project) {
+  const text = (s) => s?.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const byCellId = new Map(), entityOf = new Map();
+  let around = null;
+  for (const [, tag, rest] of project.diagram.drawio.matchAll(/<(object|mxCell)\b([^>]*)>/g)) {
+    const a = Object.fromEntries([...rest.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], text(m[2])]));
+    if (tag === 'object') { around = a; continue; }
+    const cellId = a.id ?? around.id;
+    byCellId.set(cellId, { cellId, label: a.value ?? around?.label ?? '', style: a.style ?? '', kind: a.edge ? 'edge' : a.vertex ? 'vertex' : 'other', source: a.source, target: a.target });
+    if (!a.id) entityOf.set(cellId, around.entity_id);
+    around = null;
+  }
+  return { dataset: project.dataset, diagram: { byCellId }, svg: project.diagram.svg, entityOf };
+}
+const says = (project) => autoLegend(legendFrom(project)).map((r) => [lookWords(r.look), r.words]);
+
+test('it has what is on the drawing and nothing else, as it looks there, in the words of the drawing\'s own legend', () => {
+  assert.match(says(colorProject())[0].join(), /^White box, dark grey edge,A part, such as \w+/);
+  assert.deepEqual(says(colorProject()).slice(1), [
+    ['White circle, dark grey edge', 'Also a part: Horn'],
+    ['Light grey box, dotted blue edge', 'A connector, where it unplugs'],
+    ['Light yellow box, thick yellow edge', 'A box with parts inside: Rear box'],
+    ['Green line', 'Green: Control <5 V'],                       // the drawing's legend, not the color rules
+    ['Light blue line', 'Light Blue: CAN'],
+    ['Dark grey line', 'Black: HV−, or Dark Grey: Ground (the same color on this drawing)'],
+    ['Purple line', 'Purple: Lights'],                          // only the color rules name it
+    ['Pink line', null],
+  ]);
+  assert.ok(says(colorProject(undefined, { splice: true })).some(([, words]) => words === 'A splice, where wires join for good'));
+  const empty = legendFrom(demoProject());
+  assert.deepEqual(autoLegend({ ...empty, diagram: null, svg: '' }), []);
+});
+
+test('colors and legends in the ways draw.io writes them', () => {
+  assert.equal(hexOf('light-dark(#59C562,#1B7823)'), '#59c562');
+  assert.equal(hexOf('rgb(153, 0, 0)'), '#990000');
+  assert.equal(hexOf('#abc'), '#aabbcc');
+  assert.equal(hexOf('url(#x)'), null);
+  assert.deepEqual(drawnLegend('Just a <b>note</b><br>on two lines'), []);
+});
+
+test('changing a row keeps only the change; back to the drawing\'s words leaves nothing behind', () => {
+  const auto = autoLegend(legendFrom(colorProject()));
+  let l = changeRow(null, 'connector', { words: 'A plug' });
+  assert.deepEqual(l, { rows: [{ id: 'connector', words: 'A plug' }] });
+  l = changeRow(l, 'part', { hidden: true });
+  l = changeRow(l, 'own-1', { words: 'Spare', look: { shape: 'line', fill: 'none', stroke: '#123456', width: 2, dash: '' } });
+  l = moveRow(l, legendRows(l, auto), 'own-1', -1);
+  const words = shownRows(legendRows(l, auto)).map((r) => r.words);
+  assert.ok(words.includes('A plug') && !words.some((w) => w.startsWith('A part')));
+  assert.equal(legendRows(l, auto).at(-2).id, 'own-1');
+  // Something drawn later turns up where the drawing would have it, although the rows were put in an order.
+  const later = [...auto.slice(0, 3), { id: 'splice', look: auto[0].look, words: 'New' }, ...auto.slice(3)];
+  assert.equal(legendRows(l, later)[3].id, 'splice');
+  l = removeRow(l, 'own-1');
+  l = changeRow(changeRow(l, 'part', { hidden: false }), 'connector', { words: '' });
+  assert.equal(cleanLegend({ rows: l?.rows }), null);
+});
+
+test('a file can\'t put anything in it but words and colors', () => {
+  const bad = { rows: [
+    { id: 'own-a', words: '<img src=x onerror=alert(1)>', look: { shape: 'line', fill: 'none', stroke: '#112233', width: 99, dash: 'x"/><script>' } },
+    { id: 'own-b', words: 'x', look: { shape: 'line', fill: 'none', stroke: 'url(javascript:1)' } },
+    { id: 'part"><b>', words: 'x' }, { id: 'connector', words: `a\u202e${'y'.repeat(500)}` }, null, 5,
+  ], order: ['own-a', { x: 1 }] };
+  const clean = cleanLegend(bad);
+  assert.deepEqual(clean.rows.map((r) => r.id), ['own-a', 'connector']);
+  assert.equal(clean.rows[0].look.width, 8);
+  assert.equal(clean.rows[0].look.dash, '');
+  assert.equal(clean.rows[1].words.length, 120);
+  const html = legendHtml(legendFrom(colorProject((ds) => { ds.project.legend = bad; })));
+  assert.ok(html.includes('&lt;img src=x') && !/<img|<script/.test(html));
+  for (const junk of [undefined, null, 'x', [], { rows: 'x' }, { rows: [], order: 7 }]) assert.equal(cleanLegend(junk), null);
+});
+
+test('two people: different rows are combined, also with another change to the project; the same row is asked about', () => {
+  const project = (legend, more = {}) => ({ id: 'demo', schema_version: '1.0.0', name: 'Demo', ...more, ...(legend && { legend }) });
+  const row = (id, words) => ({ rows: [{ id, words }] });
+  const both = combineFacts(project(), project(row('part', 'Mine')), project(row('connector', 'Theirs'), { name: 'Renamed' }));
+  assert.equal(both.name, 'Renamed');
+  assert.deepEqual(new Set(both.legend.rows.map((r) => r.words)), new Set(['Mine', 'Theirs']));
+  assert.equal(combineFacts(project(), project(row('part', 'Mine')), project(row('part', 'Theirs'))), null);
+  assert.equal(combineFacts(project(), project(null, { name: 'A' }), project(null, { name: 'B' })), null);
+  // One goes back to the automatic legend while the other hides something: the hidden row stays hidden, the rest is automatic.
+  assert.deepEqual(combineLegends(row('part', 'x'), null, { rows: [{ id: 'part', words: 'x' }, { id: 'box', hidden: true }] }), { rows: [{ id: 'box', hidden: true }] });
+  assert.equal('legend' in combineFacts(project(row('part', 'x')), project(null), project(row('part', 'x'), { name: 'B' })), false);
+});
+
+test('a line carries every wire straight between its two ends, also the ones not recorded on it', () => {
+  const { dataset: ds } = demoProject((d) => { d.links[0].conductor_ids = ['W-001']; });
+  const lines = [{ id: 'L-0001', a: 'C-001', b: 'J-001' }];
+  assert.deepEqual(linkWires(ds, ds.links[0], { nodes: ['C-001', 'J-001'] }, lines), ['W-001', 'W-003', 'W-005', 'W-008']);
+  ds.links.push({ id: 'L-0099', conductor_ids: ['W-005'] });   // drawn as a line of its own beside it
+  assert.deepEqual(linkWires(ds, ds.links[0], { nodes: ['C-001', 'J-001'] }, [...lines, { id: 'L-0099', a: 'J-001', b: 'C-001' }]), ['W-001', 'W-003', 'W-008']);
 });
 
 console.log('Joined to the build');

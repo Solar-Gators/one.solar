@@ -57,11 +57,15 @@
 /* What's lit up on the drawing. Lines keep their own colour, with an orange band behind them. */
 .architecture-svg .diagram-cell > :not([data-cell-id]) { transition: opacity .14s ease; }
 .gw-off > :not([data-cell-id]) { opacity: .2; }
-.gw-line .diagram-hit { stroke: #f26b1d !important; stroke-opacity: .55 !important; stroke-width: 11px !important; }
+.gw-band { fill: none; stroke: #f26b1d; stroke-opacity: .55; stroke-width: 11px; pointer-events: none; }
+/* Lines can be hit from a little way off however far out it's zoomed (drawing.js picks the closest one), and tapping twice doesn't zoom the page. */
+.diagram-hit { vector-effect: non-scaling-stroke; stroke-width: 14px !important; }
+@media (pointer: coarse) { .diagram-hit { stroke-width: 26px !important; } }
+.diagram-scroll { touch-action: manipulation; }
 .gw-picked:not(.gw-line) > :not([data-cell-id]):first-child { filter: drop-shadow(0 0 2px #f26b1d) drop-shadow(0 0 5px #f26b1d); }
 /* A zone doesn't glow under the pointer while something in it is lit up. */
 .diagram-cell.gw-zone:hover { filter: none; }
-.gw-picked.gw-line .diagram-hit { stroke-opacity: .85 !important; }
+.gw-picked.gw-line .gw-band { stroke-opacity: .85; }
 
 /* ---- The drawing gets the room: no bar above it, the zoom buttons float in its corner ---- */
 .diagram-stage { position: relative; grid-template-rows: minmax(0, 1fr); }
@@ -73,10 +77,44 @@
 .gw-how > button i { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 .68rem/1 system-ui, sans-serif; }
 .gw-how section { position: absolute; right: 0; bottom: 54px; width: 340px; max-width: calc(100vw - 24px); padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: .86rem; }
 .gw-how h2 { margin: 0 0 10px; font-size: .95rem; }
-.gw-how ul { display: grid; gap: 11px; margin: 0 0 14px; padding: 0; list-style: none; }
-.gw-how li { display: flex; align-items: center; gap: 10px; }
-.gw-how li i { flex: none; box-sizing: border-box; width: 34px; height: 20px; }
+.gw-how :is(ul, ol) { display: grid; gap: 7px; margin: 0 0 14px; padding: 0; list-style: none; }
+.gw-how li { display: flex; align-items: center; gap: 10px; line-height: 1.35; }
+.gw-how li > span { min-width: 0; overflow-wrap: anywhere; }
 .gw-how p { margin: 0; line-height: 1.5; }
+.gw-swatch { flex: none; width: 44px; height: 28px; }
+.gw-nameless { color: var(--muted); font-size: .8rem; }
+.gw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A long legend scrolls, and never reaches the top bar or the zoom buttons. */
+.gw-how section { box-sizing: border-box; max-height: min(620px, calc(100dvh - 210px)); overflow: auto; overscroll-behavior: contain; }
+.gw-how section.gw-editing { width: 480px; }
+.gw-how section :is(button, input, select) { border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: .82rem; }
+.gw-how section button { min-height: 32px; padding: 5px 10px; }
+.gw-how section button:hover { border-color: var(--uf-orange); }
+.gw-how section :focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.gw-legend-edit:focus { outline: none; }
+.gw-legend-edit > p { margin: 0 0 12px; color: var(--muted); font-size: .8rem; }
+.gw-plain { margin-top: 12px; font-weight: 600; }
+.gw-legend-edit > .gw-plain { margin: 0; }
+.gw-legend-edit li > input { flex: 1; min-width: 0; height: 34px; padding: 0 9px; }
+.gw-row-does { display: flex; flex: none; gap: 4px; }
+.gw-row-does button { min-width: 32px; padding: 5px 7px; }
+.gw-row-does button:last-child { min-width: 62px; }
+.gw-row-does [aria-disabled="true"] { opacity: .4; cursor: default; }
+.gw-hidden :is(.gw-swatch, input) { opacity: .45; }
+.gw-legend-add { display: grid; gap: 10px; margin-top: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.gw-legend-add label { display: grid; gap: 4px; font-size: .8rem; font-weight: 600; }
+.gw-legend-add label input { height: 34px; padding: 0 9px; font-weight: 400; }
+.gw-looks { display: flex; flex-wrap: wrap; gap: 5px; }
+.gw-legend-add button:has(> .gw-swatch) { display: grid; padding: 2px; }
+.gw-legend-add button[aria-pressed="true"]:has(> .gw-swatch) { border-color: var(--uf-orange); box-shadow: 0 0 0 1px var(--uf-orange); }
+.gw-any { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; }
+.gw-any select { height: 34px; padding: 0 6px; }
+.gw-any input[type="color"] { width: 46px; height: 34px; padding: 3px; }
+.gw-legend-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.gw-legend-add .gw-legend-foot { margin: 0; }
+.gw-legend-foot small { margin-right: auto; color: var(--muted); }
+.gw-how section .gw-main-button { border-color: #c94f0c; background: #c94f0c; color: #fff; font-weight: 600; }
+.gw-how section .gw-main-button:hover { background: #a8420a; }
 :root .zoom-controls { display: flex; align-items: center; gap: 4px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); box-shadow: 0 4px 14px rgba(11, 37, 69, .16); }
 :root .zoom-controls button { min-width: 34px; height: 34px; border-radius: 6px; background: var(--panel); }
 .zoom-controls span { min-width: 42px; text-align: center; }
@@ -303,13 +341,23 @@
   .gw-how > button { width: 46px; justify-content: center; padding: 0; }
   .gw-how > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .gw-how { position: static; }
+  .gw-how section { max-height: calc(100dvh - 150px); }
+  .gw-how section.gw-editing { width: calc(100vw - 24px); }
+  .gw-how section :is(input, select) { font-size: 16px; }   /* smaller, and an iPhone zooms in */
+  .gw-how section button { min-height: 40px; }
+  .gw-legend-edit li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .gw-legend-edit li > input { height: 40px; }
+  .gw-row-does { grid-column: 2; }
+  .gw-row-does button { min-width: 44px; }
   .studio-shell:has(.gw-dock) .diagram-toolbar { right: 332px; }
+  .studio-shell:has(.gw-dock) .gw-how section { max-width: calc(100vw - 344px); }
 }
 @media (max-width: 640px) {
   .ce-overlay:has(> .gw-dock) { inset: auto 0 0; width: auto; height: 52dvh; animation: gw-up .2s ease-out; }
   .studio-shell:has(.gw-dock) { padding-bottom: 52dvh; }
   .studio-shell:has(.gw-dock) > .workbench { height: 48dvh; margin-right: 0; }
   .studio-shell:has(.gw-dock) .diagram-toolbar { right: 12px; bottom: calc(52dvh + 12px); }
+  .studio-shell:has(.gw-dock) .gw-how section { max-width: calc(100vw - 24px); max-height: calc(48dvh - 76px); }
   .gw-dock { border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(11, 37, 69, .18); }
   .topbar-actions.gw-toolbar { display: flex; gap: 8px; }
   .gw-toolbar > :is(.gw-file, button:not(.gw-table-button)) { display: none; }

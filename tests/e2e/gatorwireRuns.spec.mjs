@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { open, watch } from './helpers.mjs';
-import { busyProject, demoProject } from '../support/gatorwire-demo.mjs';
+import { busyProject, colorProject, demoProject } from '../support/gatorwire-demo.mjs';
 
 const value = (v) => ({ state: 'VALUE', value: v });
 const shape = (page, id) => page.locator(`.diagram-paper g[data-cell-id="cell-${id}"]`);
@@ -245,17 +245,175 @@ test('without a drawing there are buttons to begin with', async ({ page }) => {
   await expect(empty).toHaveCount(0);
 });
 
-test('"How this works" says what the shapes mean, also on a phone', async ({ page }) => {
-  await start(page);
-  const button = page.getByRole('button', { name: 'How this works' });
-  const card = page.getByRole('region', { name: 'How this works' });
-  await button.click();
-  for (const words of ['A part, such as the battery', 'A connector, where it unplugs', 'A splice, where wires join for good', 'One line can be several wires']) await expect(card).toContainText(words);
+const how = (page) => page.getByRole('button', { name: 'How this works' });
+const card = (page) => page.getByRole('region', { name: 'How this works' });
+/** The words of each row in the card, without the ones for screen readers. */
+const legend = (page) => card(page).locator('li').evaluateAll((all) => all.map((li) => li.querySelector('.gw-sr')?.nextSibling.textContent ?? li.textContent));
+
+test('"How this works" shows the legend of the drawing that is open, also on a phone, and never covers the zoom buttons', async ({ page }) => {
+  await start(page, colorProject());
+  await how(page).click();
+  const words = await legend(page);
+  expect(words[0]).toMatch(/^A part, such as/);
+  expect(words.slice(1)).toEqual(['Also a part: Horn', 'A connector, where it unplugs', 'A box with parts inside: Rear box', 'Green: Control <5 V', 'Light Blue: CAN',
+    'Black: HV−, or Dark Grey: Ground (the same color on this drawing)', 'Purple: Lights', 'Pink line: no name yet. Only people who can edit see this.']);
+  await expect(card(page)).toContainText('Double click a wire to open its pins and wires');
+  // Drawn as on the drawing: the dotted edge of a connector, the thick one of a box.
+  await expect(card(page).locator('li', { hasText: 'A connector' }).locator('rect').last()).toHaveAttribute('stroke-dasharray', '2 4');
+  await expect(card(page).locator('li', { hasText: 'A box with' }).locator('rect').last()).toHaveAttribute('stroke-width', '4');
   await page.keyboard.press('Escape');
-  await expect(card).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 780 });
-  await button.click();
-  await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(card(page)).toHaveCount(0);
+  for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 780 }, { width: 700, height: 420 }]) {
+    await page.setViewportSize(size);
+    await how(page).click();
+    await expect(card(page)).toBeInViewport({ ratio: 1 });
+    const [c, z] = [await card(page).boundingBox(), await page.locator('.zoom-controls').boundingBox()];
+    expect(c.y + c.height).toBeLessThanOrEqual(z.y);
+    await page.keyboard.press('Escape');
+  }
+  // Another drawing, another legend: this one has a splice, and no colors.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openFile(page, demoProject(), 'Lights splice');
+  await how(page).click();
+  await expect(card(page)).toContainText('A splice, where wires join for good');
+  await expect(card(page)).not.toContainText('CAN');
+});
+
+test('the legend can be edited: words, hiding, order, a new row, undo, and back to automatic; it is saved with the project', async ({ page }) => {
+  const problems = await start(page, colorProject());
+  await how(page).click();
+  await card(page).getByRole('button', { name: 'Edit legend' }).click();
+  const saved = async () => (await draft(page)).project.legend;
+  await card(page).getByLabel('Words for: Pink line').fill('Brake <b>light</b>');
+  await page.keyboard.press('Enter');
+  await expect.poll(saved).toEqual({ rows: [{ id: 'line-ff00aa', words: 'Brake <b>light</b>' }] });
+  await card(page).getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(saved).toBeUndefined();
+  await card(page).getByLabel('Words for: Pink line').fill('Brake <b>light</b>');
+  await card(page).getByRole('button', { name: 'Hide: Purple: Lights' }).click();
+  // With the keyboard: the cursor goes along with the row, and stays at the end.
+  const up = card(page).getByRole('button', { name: 'Move up: Brake' });
+  await up.focus();
+  for (let i = 0; i < 9; i++) { await page.keyboard.press('Enter'); await expect(up).toBeFocused(); }
+  await expect(card(page).locator('ol li').first().locator('input')).toHaveValue('Brake <b>light</b>');
+  await expect(card(page).getByRole('status')).toHaveText('Moved up. Now 1 of 9.');
+  // Escape puts back what's being typed; once more leaves the editor, once more the card.
+  await card(page).getByLabel('Words for: Green line').fill('oops');
+  await page.keyboard.press('Escape');
+  await expect(card(page).getByLabel('Words for: Green line')).toHaveValue('Green: Control <5 V');
+
+  await card(page).getByRole('button', { name: 'Add a row' }).click();
+  await expect(card(page).getByLabel('What it means')).toBeFocused();
+  await page.keyboard.type('Spare wire');
+  await card(page).getByLabel('Color', { exact: true }).fill('#7a5a10');
+  await card(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(card(page).getByRole('button', { name: 'Add a row' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card(page).getByRole('button', { name: 'Edit legend' })).toBeFocused();
+  const now = await legend(page);
+  expect(now[0]).toBe('Brake <b>light</b>');
+  expect(now.at(-1)).toBe('Spare wire');
+  expect(now).not.toContain('Purple: Lights');
+  await page.keyboard.press('Escape');
+  await expect(how(page)).toBeFocused();
+
+  // It goes with the file, and comes back after opening the page again. The read-only page has the same.
+  await page.getByRole('button', { name: 'File' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
+  expect(JSON.parse(readFileSync(await file.path(), 'utf8')).dataset.project.legend.rows).toHaveLength(3);
+  await page.keyboard.press('Escape');
+  const html = await download(page, 'Read-only page');
+  expect(html).toContain('Brake &lt;b&gt;light');
+  expect(html).not.toContain('Purple: Lights');
+  await page.reload();
+  await how(page).click();
+  expect(await legend(page)).toEqual(now);
+  await card(page).getByRole('button', { name: 'Edit legend' }).click();
+  await card(page).getByRole('button', { name: 'Back to the automatic legend' }).click();
+  await expect.poll(saved).toBeUndefined();
+  await expect(card(page).getByLabel('Words for: Pink line')).toHaveValue('');
+  expect(problems).toEqual([]);
+});
+
+/** Part of the way along a line of the drawing, on the screen. */
+const onLine = (page, id, part = 0.5) => shape(page, id).locator('.diagram-hit').evaluate((el, t) => {
+  const p = el.getPointAtLength(el.getTotalLength() * t).matrixTransform(el.getScreenCTM());
+  return [p.x, p.y];
+}, part);
+const view = (page) => page.evaluate(() => { const s = document.querySelector('.diagram-scroll'); return [Math.round(s.scrollLeft), Math.round(s.scrollTop), document.querySelector('.zoom-controls span').textContent, Math.round(scrollY)]; });
+const full = (page) => page.locator('.gw-shell:not(.gw-dock):not(.gw-table)');
+
+test('a double click on a wire opens its pins and wires at once, with every wire on that line, and closing it changes nothing on the drawing', async ({ page }) => {
+  const problems = await start(page);
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.locator('.diagram-scroll').evaluate((s) => { s.scrollLeft = 120; s.scrollTop = 40; });
+  const before = await view(page);
+  await page.evaluate(() => { window.__docks = 0; new MutationObserver(() => { if (document.querySelector('.gw-dock')) window.__docks++; }).observe(document.body, { childList: true, subtree: true }); });
+
+  const at = await onLine(page, 'L-0001', 0.6);
+  await page.mouse.dblclick(at[0], at[1] + 4);   // a little beside the thin line
+  await expect(full(page)).toBeVisible();
+  expect(await page.evaluate(() => window.__docks)).toBe(0);   // the panel never flashed up
+  await expect(page.locator('.gw-number')).not.toHaveCount(0);
+  const numbers = await page.locator('.gw-number').evaluateAll((all) => all.map((t) => t.dataset.wire));
+  for (const wire of ['W-001', 'W-003', 'W-005', 'W-008']) expect(numbers).toContain(wire);
+  const picked = await page.locator('.gw-choices button[aria-pressed="true"]').allTextContents();   // each with the rest of its run
+  for (const wire of ['W-001', 'W-003', 'W-005', 'W-008']) expect(picked).toContain(wire);
+  await expect(page.locator('.gw-number[data-wire="W-001"]')).toBeInViewport();
+  await page.getByRole('button', { name: 'Back to the drawing' }).click();
+  await expect(page.locator('.gw-shell')).toHaveCount(0);
+  await expect.poll(() => view(page)).toEqual(before);
+
+  // One wire on the line, two slow clicks (the panel is already there), and Escape: the same.
+  const [x, y] = await onLine(page, 'L-0008');
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(330);
+  await page.mouse.click(x, y);
+  await expect(full(page)).toBeVisible();
+  await expect(page.locator('.gw-facts-head')).toContainText('W-014');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.gw-shell')).toHaveCount(0);
+  await expect.poll(() => view(page)).toEqual(before);
+
+  // A single click still opens the panel, and Enter then does what the double click does.
+  await page.waitForTimeout(600);
+  await page.mouse.click(x, y);
+  await expect(page.locator('.gw-line').first()).toBeAttached();   // lit up before the panel comes
+  await expect(page.locator('.gw-dock')).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(full(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(full(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.gw-dock')).toBeVisible();
+  // Two clicks on two different things are two clicks.
+  const [bx, by] = await onLine(page, 'L-0001', 0.6);
+  await page.mouse.click(bx, by);
+  await shape(page, 'C-001').click();
+  await page.waitForTimeout(500);
+  await expect(page.locator('.gw-dock .gw-title strong')).toHaveText('Battery');
+  expect(problems).toEqual([]);
+});
+
+test.describe('by touch', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  test('a double tap on a wire opens its pins and wires without zooming the page; a single tap opens the panel', async ({ page }) => {
+    await start(page);
+    const before = await view(page);
+    const at = await onLine(page, 'L-0002');
+    await page.touchscreen.tap(at[0] + 3, at[1] + 6);
+    await page.touchscreen.tap(at[0] - 3, at[1] + 4);
+    await expect(full(page)).toBeVisible();
+    await expect(page.locator('.gw-number[data-wire="W-002"]')).toBeInViewport();
+    expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
+    expect(await page.locator('.diagram-scroll').evaluate((el) => getComputedStyle(el).touchAction)).toBe('manipulation');
+    await page.getByRole('button', { name: 'Back to the drawing' }).tap();
+    await expect(page.locator('.gw-shell')).toHaveCount(0);
+    await expect.poll(() => view(page)).toEqual(before);
+    await page.waitForTimeout(600);
+    await page.touchscreen.tap(...await onLine(page, 'L-0002'));
+    await expect(page.locator('.gw-dock')).toBeVisible();
+  });
 });
 
 test('the keyboard: boxes on the drawing, the search box, and Tab stays inside Parts & wires', async ({ page }) => {
