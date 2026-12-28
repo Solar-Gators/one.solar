@@ -31,7 +31,7 @@ function noteThisPage(path, spot) {
   const at = `${location.pathname}#${path}`;
   const here = SETTINGS.filter((s) => at.endsWith(`/${s.href}`) || [].concat(s.spots || []).some((p) => p.href && at.endsWith(`/${p.href}`)));
   const s = here.find((x) => spot && (x.spot === spot || x.spots?.some((p) => p.spot === spot)))
-    || (/\/(admin|settings|setup|kinds|templates|rubrics|questions|assign)(\/|$)/.test(path) && here.find((x) => !x.spot));
+    || (/\/(admin|settings|setup|kinds|templates|rubrics|questions|assign|edit-budgets)(\/|$)/.test(path) && here.find((x) => !x.spot));
   if (s) noteSetting(s.id);
 }
 

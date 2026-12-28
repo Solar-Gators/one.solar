@@ -230,7 +230,7 @@ export async function renderFinances(el, ctx) {
       <div class="card-actions">
         ${over && mayEdit && schema >= 138 ? '<button type="button" class="btn" id="fin-late">+ Late money or refund</button>' : ''}
         ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>',
-          canEdit && schema >= 25 ? '<button type="button" id="edit-steps" title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
+          canEdit && schema >= 25 ? '<button type="button" id="edit-steps" data-spot-press title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
           oldSheets ? '<button type="button" id="fin-old-sheets">Download old custom sheets (.xlsx)</button>' : ''])}
       </div>
     </div>
