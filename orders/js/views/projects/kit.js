@@ -16,7 +16,6 @@ import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
 
-export const PM_PERMS = ['projects.view', 'projects.create', 'projects.manage'];
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
 export const canEditKinds = () => auth.can('projects.kinds') || auth.can('projects.manage');

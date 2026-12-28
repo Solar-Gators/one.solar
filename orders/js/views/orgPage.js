@@ -9,7 +9,7 @@
 import { supabase } from '../supabase.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, initials, about, errorBox, moreMenu, softReads, takeFlash, askText } from '../ui.js';
+import { esc, isDeleted, initials, about, errorBox, moreMenu, softReads, takeFlash, askText } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { inv } from '../inventory/api.js';
@@ -36,7 +36,7 @@ export async function renderOrgPage(el, ctx) {
     load = softReads();
     [org, people, spaces] = await Promise.all([
       loadOrg(),
-      load(api.listProfiles(), [], 'who leads each one'),
+      load(api.listProfiles().then((all) => all.filter((p) => !isDeleted(p))), [], 'who leads each one'),
       load(supabase.from('pm_projects').select('key, subsystem_id, archived_at').is('archived_at', null).then(({ data, error }) => {
         if (error) throw error;
         return data;

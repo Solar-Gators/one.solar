@@ -7,8 +7,7 @@
 import { auth } from './auth.js';
 import { appUrl } from '../../shared/onesolar.js';
 import { registerCommands } from '../../shared/command-palette.js';
-import { INV_PERMS } from './views/inventory/kit.js';
-import { PM_PERMS } from './views/projects/kit.js';
+import { INV_PERMS, PM_PERMS } from './access.js';
 
 let unregister = null;
 

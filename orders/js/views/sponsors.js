@@ -318,11 +318,20 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   };
   const byOrder = (a, b) => (view.sort === 'priority' ? (a.priority ?? 9) - (b.priority ?? 9) : 0) || a.position - b.position;
 
+  /** A season nobody has added a sponsor to yet: where last season's went, and how to start from them. */
+  const freshSeason = () => {
+    if (cards.some((c) => c.season === view.season)) return '';
+    const before = cards.filter((c) => c.season !== view.season).length;
+    return `<div class="empty"><p><strong>No sponsors on the ${esc(view.season)} board yet.</strong></p>
+      ${before ? `<p>The ${before === 1 ? 'one' : before} from other seasons ${before === 1 ? 'is' : 'are'} still here.${canEdit() && outreach ? ' "Ask again" lists them, so you can pick who to ask this season.' : ''}</p>` : ''}
+      <p>${before && outreach && canEdit() ? '<button type="button" class="btn" data-mode="again">Ask again</button> ' : ''}${before && outreach ? '<button type="button" class="btn btn-ghost" data-mode="sponsors">See past sponsors</button>' : ''}</p></div>`;
+  };
   const drawBoard = () => {
     const shown = cards.filter(matches);
     const sums = stats(shown);
     el.querySelector('[data-list-count]').innerHTML = sums.money;
-    body.innerHTML = `${funnel(shown)}${outreach ? sums.counts : ''}<div class="kanban sp-kanban">${stages
+    const fresh = freshSeason();
+    body.innerHTML = `${fresh}${funnel(shown)}${outreach && !fresh ? sums.counts : ''}<div class="kanban sp-kanban">${stages
       .map((s) => {
         const list = shown.filter((c) => c.stage === s.key).sort(byOrder);
         const total = list.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);

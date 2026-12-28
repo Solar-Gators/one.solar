@@ -18,6 +18,18 @@
       s.setProperty('--orange', a); s.setProperty('--orange-dark', d); s.setProperty('--focus', a + '55'); s.setProperty('--uf-orange', a);
     }
   } catch (e) {}
+  // An app's page says "Loading…" until its code is here (<p class="first-load">). On a slow connection say so, and
+  // offer Reload; straight away if the code can't be fetched at all.
+  var failed = false;
+  function slow() {
+    var p = document.querySelector('.first-load');
+    if (!p) return;
+    p.innerHTML = (failed ? 'one.solar didn’t finish loading. Check your connection, then reload.' : 'Still loading. Your connection looks slow.')
+      + ' <button type="button" class="btn btn-sm">Reload</button>';
+    p.querySelector('button').onclick = function () { location.reload(); };
+  }
+  setTimeout(slow, 8000);
+  addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') { failed = true; slow(); } }, true);
   // The sidebar frame (shared/frame.js) only mounts once sign-in is checked. If this device was signed in last time
   // (localStorage "onesolar:framed", set by mountFrame), draw its outline now so pages don't flash the old top bar.
   // osBootDone() takes it away: frame.js calls it when the real sidebar is up, the router when you turn out signed out.

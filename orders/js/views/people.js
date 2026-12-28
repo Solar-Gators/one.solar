@@ -11,7 +11,7 @@
 import { handOver, mayHandOver } from './handOver.js';
 import { supabase } from '../supabase.js';
 import { auth } from '../auth.js';
-import { esc, fmtDate, fmtMoney, initials, statusBadge, round2, STATUS } from '../ui.js';
+import { esc, isDeleted, fmtDate, fmtMoney, initials, statusBadge, round2, STATUS } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { describeLinks } from '../related.js';
 
@@ -274,7 +274,7 @@ export async function renderPerson(el, { params, config, rerender }) {
           </div>
         </div>
         <div class="os-phead-actions">
-          ${p.me ? `<a class="btn btn-secondary" href="${esc(appUrl('account/'))}">My account</a>` : `<a class="btn btn-secondary" href="${esc(teams)}" target="_blank" rel="noopener">Message on Teams</a>
+          ${p.me ? `<a class="btn btn-secondary" href="${esc(appUrl('account/'))}">My account</a>` : isDeleted(p.profile) ? '<span class="muted small">Their account was deleted</span>' : `<a class="btn btn-secondary" href="${esc(teams)}" target="_blank" rel="noopener">Message on Teams</a>
           <a class="btn btn-secondary" href="mailto:${esc(p.profile.email)}">Email</a>`}
         </div>
       </header>

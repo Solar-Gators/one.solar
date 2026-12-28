@@ -114,7 +114,7 @@ async function linkDialog(b, line, { itemId = '', per = '' } = {}) {
   return formDialog({
     title: `Link "${esc(line.item_name)}"`,
     wide: true,
-    body: `<p class="muted small">${esc(line.vendor || '')}${line.part_number ? ` · part number <span class="mono">${esc(line.part_number)}</span>` : ''}${line.product_link ? ` · <a href="${esc(line.product_link)}" target="_blank" rel="noopener">product page</a>` : ''}</p>
+    body: `<p class="muted small">${esc(line.vendor || '')}${line.part_number ? ` · part number <span class="mono">${esc(line.part_number)}</span>` : ''}${/^https?:\/\//i.test(line.product_link || '') ? ` · <a href="${esc(line.product_link)}" target="_blank" rel="noopener">product page</a>` : ''}</p>
       <div class="field"><label for="k-q">Find the catalog item</label><input id="k-q" type="search" data-q placeholder="Name, SKU, part number" autocomplete="off" value="${esc(itemId ? '' : line.part_number || '')}"></div>
       <div class="field"><label for="k-item">Item</label><select id="k-item" name="item" required size="6" data-items></select>
         <div class="hint">Not in the catalog? <a href="#/inventory/items/new?name=${encodeURIComponent(line.item_name || '')}&mpn=${encodeURIComponent(line.part_number || '')}" target="_blank" rel="noopener">Add it</a> (opens a new tab), then search again.</div></div>

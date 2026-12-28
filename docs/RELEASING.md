@@ -36,7 +36,7 @@ No approval from a second person is needed, so the tests are what protects the s
   - **Not published:** `docs/`, `supabase/`, `tools/`, `tests/`, `README.md` and the package files. They stay readable on GitHub.
   - **Deploy:** publishes to GitHub Pages, only once the switch below is done.
 
-**After a deploy, open pages notice:** `shared/version-check.js` compares the page's commit with `version.json` (on load and when a tab regains focus), and shows "one.solar was updated. Reload." If the database is behind the page (a migration not run yet) the banner says so instead.
+**After a deploy, open pages notice:** `shared/version-check.js` compares the page's commit with `version.json` (on load and when a tab regains focus), and shows "one.solar was updated. Reload." If the database is behind the page (a migration not run yet) the banner says so instead. Each page's code is fetched when it is opened (`orders/js/pageCode.js`), so an open tab also checks right then: if a newer version is live it asks to reload instead of mixing old and new files.
 
 ## One-time setup (a repo admin, in GitHub): done 2026-11-14
 

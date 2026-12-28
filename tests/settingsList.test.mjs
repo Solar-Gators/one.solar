@@ -28,7 +28,7 @@ const evals = read('evals/index.html');
 const sgaa = read('sgaa/app.js');
 const pages = `${all('orders/js')}\n${evals}\n${sgaa}\n${read('account/index.html')}`;
 const ROUTES = [...router.matchAll(/pattern: (\/.+?\/)(?=, (?:nav|view|redirect))/g)].map((m) => new RegExp(m[1].slice(1, -1)));
-const TABS = [...read('orders/js/views/admin.js').match(/export const ADMIN_TABS = \[([\s\S]*?)\n\];/)[1].matchAll(/\['(\w+)', '([^']+)', (\[[^\]]*\]|\w+), '([^']+)'(, true)?\]/g)]
+const TABS = [...read('orders/js/access.js').match(/export const ADMIN_TABS = \[([\s\S]*?)\n\];/)[1].matchAll(/\['(\w+)', '([^']+)', (\[[^\]]*\]|\w+), '([^']+)'(, true)?\]/g)]
   .map(([, key, label, perms, group, hidden]) => ({ key, label, group, hidden: Boolean(hidden), perms: perms.startsWith('[') ? [...perms.matchAll(/'([\w.]+)'/g)].map((m) => m[1]) : null }));
 const PERMISSIONS = new Set([...readdirSync(new URL('../supabase/migrations/', import.meta.url))].filter((f) => f.endsWith('.sql'))
   .flatMap((f) => [...read(`supabase/migrations/${f}`).matchAll(/'([a-z]+\.[a-z]+)'/g)].map((m) => m[1])));

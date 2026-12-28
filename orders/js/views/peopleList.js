@@ -11,11 +11,12 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { supabase } from '../supabase.js';
-import { about, esc, errorBox, fmtDate, initials, moreMenu, setFlash, softReads, takeFlash } from '../ui.js';
+import { about, esc, errorBox, fmtDate, initials, isDeleted, moreMenu, setFlash, softReads, takeFlash } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
 import { ceRole, editableFor, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
-import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, rejoinedFlag, roleLabel } from './personEdit.js';
+import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel } from './personEdit.js';
+import { rejoinedFlag } from '../access.js';
 
 const PAGE = 50;           // A to Z shows this many at a time
 const SETTLED_DAYS = 14;   // after this, someone with no subsystem has probably been missed
@@ -42,7 +43,7 @@ export async function renderPeople(el, ctx) {
   const iAmAdmin = auth.hasRole('admin');
   const load = softReads();
   const [all, org, removed, changes, alums, problems, needed] = await Promise.all([
-    api.listProfiles(),
+    api.listProfiles().then((everyone) => everyone.filter((p) => !isDeleted(p))),   // 142: only the name is left of a deleted account
     load(loadOrg(), { divs: [], subs: [], byUser: new Map(), divById: new Map(), subById: new Map() }, 'divisions and subsystems'),
     manage ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     manage ? load(api.listRoleChanges(), [], 'the role changes') : [],
@@ -198,7 +199,7 @@ export async function renderPeople(el, ctx) {
       ${leadless.length ? `<p>${esc(leadless.map(nameOf).join(', '))} ${leadless.length === 1 ? 'is' : 'are'} ${esc(roleLabel(lead))}, but of no subsystem yet. Press Edit and tick the one they lead.</p>` : ''}<p>${back}</p>`,
   };
   const removedHTML = () => `<h2 class="section-title">Removed people</h2><p>${back}</p>${removed.length ? table(['Name', 'Email', 'Had', 'Removed'], removed.map((r) => `<tr>
-      <td class="cell-primary" data-label="">${esc(r.full_name || '—')}</td><td data-label="Email">${esc(r.email)}</td>
+      <td class="cell-primary" data-label="">${esc(r.full_name || '—')}</td><td data-label="Email">${r.email ? esc(r.email) : '<span class="muted">Cleared after a year</span>'}</td>
       <td data-label="Had">${esc((r.roles || []).map(roleLabel).join(', ') || 'Member')}</td>
       <td data-label="Removed">${esc(removedWhen(r))}${r.cleared_at ? `<div class="muted small">Signed up again; let back in by ${esc(r.cleared_by_name || 'someone')} ${fmtDate(r.cleared_at)}</div>` : ''}</td></tr>`)) : '<div class="empty">Nobody has been removed.</div>'}`;
   const changesHTML = () => `<h2 class="section-title">Role changes${changes.length === 200 ? ' <span class="muted">latest 200</span>' : ''}</h2><p>${back}</p>${changes.length ? `<div id="role-changes">${table(['When', 'Person', 'Change', 'By'], changes.map((c) => `<tr>

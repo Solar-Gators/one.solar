@@ -164,7 +164,7 @@ Shifts: **+ Add shifts** makes them from a repeat (once / daily / weekly on chos
 start time and length, optionally split into shorter shifts, skipping the team's breaks from Workbench key dates)
 with a preview of how many; **+ One shift** adds one. Each shift has **roles** (Helper, Machinist, Driver…) with at
 least / at most, and who may take them (anyone asked, a list, a division, a subsystem or a position). Repeats keep
-wall-clock time (6 pm stays 6 pm when the clocks change). Changing a repeat changes all its shifts still to come,
+wall-clock time, start and end (6 pm stays 6 pm, and 10 pm to 6 am still ends at 6 am, when the clocks change). Changing a repeat changes all its shifts still to come (their times only if you change its start, length or split),
 or only from a date on; a shift changed by itself leaves the repeat. People on a shift that moves are asked to
 confirm again; on one that's cancelled, they're told.
 

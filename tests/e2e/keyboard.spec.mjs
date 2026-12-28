@@ -1,7 +1,7 @@
 /**
  * Using one.solar without a mouse, and what a finger can hit: the side preview takes the keyboard and gives it back
  * (orders/js/peek.js), the closed menu on phones can't be reached and "Skip to the page" passes it by (shared/frame.js),
- * white text on the orange button can be read, and small buttons are big enough on a touch screen.
+ * white text on the orange button can be read in light mode, and small buttons are big enough on a touch screen.
  */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';
@@ -110,9 +110,9 @@ test.describe('on a phone', () => {
   });
 });
 
-test('white text on the orange button can be read', async ({ page }) => {
+test('white text on the orange button can be read in light mode', async ({ page }) => {
   await signUp(page, { name: 'Cole Contrast', email: 'cole-contrast@ufl.edu', password: 'fake-only-keyboard-pass-5' }, ['admin']);
-  await page.emulateMedia({ colorScheme: 'light' });   // dark mode keeps its brighter orange, as the team chose
+  await page.emulateMedia({ colorScheme: 'light' });
   await open(page, '/orders/#/new', 'main .btn-primary');
   const ratio = await page.locator('main .btn-primary').first().evaluate((b) => {
     const lum = (c) => { const [r, g, bl] = c.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };

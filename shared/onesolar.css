@@ -229,6 +229,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
 .icon-btn:hover:not(:disabled) { background: #fde4e2; color: var(--red); }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
 
+/* ---- Someone else signed in in another tab: the page is cleared (shared/person-lock.js) ---- */
+
+.os-locked body { display: block; padding: 0; }
+.os-locked body > :not(.os-lock) { display: none !important; }
+.os-lock { position: fixed; inset: 0; overflow: auto; display: grid; place-items: center; margin: 0; padding: 16px; box-sizing: border-box; max-width: none; width: auto; }
+.os-lock-card { max-width: 440px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); color: var(--text); }
+.os-lock-card h1 { margin: 0 0 8px; font-size: 20px; }
+.os-lock-card p { margin: 0 0 16px; }
+
 /* ---- Toast: "Saved", "Deleted · Undo" at the bottom of the screen (shared/toast.js) ---- */
 
 .os-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; display: flex; gap: 12px; align-items: center;
@@ -804,8 +813,8 @@ html.os-boot .topbar .brand-logo, html.os-boot .topbar .brand-divider, html.os-b
 html.os-boot .topbar .menu-btn, html.os-boot .topbar .os-switch, html.os-boot .topbar .nav, html.os-boot .topbar .account-menu,
 html.os-boot .topbar .new-cta, html.os-boot .topbar .new-menu, html.os-boot .topbar .topbar-end { display: none !important; }
 html.os-boot .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
-html.os-boot #app:empty::before { content: ""; display: block; height: 22px; width: 220px; max-width: 60%; margin: 8px 0 24px; border-radius: 6px; background: var(--surface-2, #eef1f5); }
-html.os-boot #app:empty::after { content: ""; display: block; height: 320px; border-radius: var(--r-lg, 8px);
+html.os-boot .first-load::before { content: ""; display: block; height: 22px; width: 220px; max-width: 60%; margin: 8px 0 24px; border-radius: 6px; background: var(--surface-2, #eef1f5); }
+html.os-boot .first-load::after { content: ""; display: block; height: 320px; border-radius: var(--r-lg, 8px);
   background: repeating-linear-gradient(to bottom, var(--surface-2, #eef1f5) 0 12px, transparent 12px 40px); opacity: .8; }
 @media (max-width: 1023px) {
   html.os-boot body { padding-left: 0; }

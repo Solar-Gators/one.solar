@@ -55,6 +55,11 @@ problem from Projects reaches them.
 
 - People who can **edit** it in Projects share it as a **draft**; someone with *Edit the alumni hub* checks the
   wording in Manage → Needs and makes it public. People with *Edit the alumni hub* share it as public right away.
+- You can only share what you can see. From a **private Space** only someone who can edit there can share, and it always
+  starts as a draft. The public page never names a private Space.
+  Only someone who can open that Space can publish the draft.
+- When a Space becomes private, an entry for the **whole Space** goes back to a draft, because its title is the Space's name.
+  Someone in the Space can publish it again in other words. Entries for single work items stay, without the Space's name.
 - The need links back to Projects ("Shared from Projects: KEY · title") for team members, and shows a "From
   Projects" tag in Manage → Needs.
 - When the shared work item is **done**, the need shows as **met**; reopened, it's open again.

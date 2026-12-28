@@ -520,6 +520,9 @@ export function takeFlash() {
   return '';
 }
 
+/** 142: a deleted account: only the name is left, for what they did. Never somebody to pick. */
+export const isDeleted = (p) => /^deleted:/.test(p?.email || '');
+
 // ---- Copy to clipboard (Treasurer: paste into purchasing forms) ------------
 
 /**

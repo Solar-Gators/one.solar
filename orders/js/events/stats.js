@@ -10,6 +10,10 @@
  * Nothing here weighs one event over another: the team decides what the numbers mean.
  */
 import { semesterOf, hasStarted, standing } from './core.js';
+import { teamDay } from './slots.js';
+
+/** From and To are days in Florida, both included. */
+const inDates = (e, f) => (!f.from || teamDay(e.starts_at) >= f.from) && (!f.to || teamDay(e.starts_at) <= f.to);
 
 const key = (e, u) => `${e}|${u}`;
 
@@ -36,8 +40,7 @@ export function countedEvents(data, f = {}) {
   return (data.events || []).filter((e) => !e.cancelled_at && hasStarted(e, now) && kindCounts(e, f.kinds)
     && (!f.categories?.length || f.categories.includes(e.category_id))
     && (!f.semester || semesterOf(e.starts_at) === f.semester)
-    && (!f.from || e.starts_at.slice(0, 10) >= f.from)
-    && (!f.to || e.starts_at.slice(0, 10) <= f.to))
+    && inDates(e, f))
     .sort((a, z) => (a.starts_at < z.starts_at ? -1 : 1));
 }
 
@@ -105,7 +108,7 @@ export function personHistory(data, personId, f = {}) {
   const opts = { now: f.now || new Date(), noIsExcused: f.noIsExcused !== false };
   return (data.events || []).filter((e) => recs.has(key(e.id, personId)))
     .filter((e) => kindCounts(e, f.kinds) && (!f.categories?.length || f.categories.includes(e.category_id)) && (!f.semester || semesterOf(e.starts_at) === f.semester)
-      && (!f.from || e.starts_at.slice(0, 10) >= f.from) && (!f.to || e.starts_at.slice(0, 10) <= f.to))
+      && inDates(e, f))
     .sort((a, z) => (a.starts_at < z.starts_at ? 1 : -1))
     .map((e) => ({ event: e, rec: recs.get(key(e.id, personId)), standing: standing(e, recs.get(key(e.id, personId)), opts) }));
 }
@@ -200,7 +203,7 @@ export function groupStats(data, f = {}, by = 'division', threshold = 0.5) {
 
 /** Attendance by month: [{ month: '2026-09', from, to, rates: Map(division id → average rate) }], oldest first, at most 12. */
 export function byMonth(data, f = {}) {
-  const months = [...new Set(countedEvents(data, f).map((e) => e.starts_at.slice(0, 7)))].slice(-12);
+  const months = [...new Set(countedEvents(data, f).map((e) => teamDay(e.starts_at).slice(0, 7)))].slice(-12);
   return months.map((month) => {
     const first = `${month}-01`;
     const last = `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`;

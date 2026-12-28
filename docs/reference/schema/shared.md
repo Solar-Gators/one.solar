@@ -15,7 +15,7 @@ id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot j
 Read: `(( SELECT is_member() AS is_member) AND (((kind = 'sponsor_card'::text) AND ( SELECT has_permission('sponsors.edit'::text) AS has_permission)) OR ((kind = ANY…`
 
 ### notification_outbox
-id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!
+id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!, details_cleared_at timestamptz
 
 Read: `( SELECT has_permission('site.admin'::text) AS has_permission)`
 Triggers: delay_approval_messages, skip_former_member_notifications
@@ -67,7 +67,7 @@ Read: only through functions
 
 ## Functions the website calls (38)
 
-- `log_client_error(p jsonb)` → void · 046:53 · signed-out too
+- `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
@@ -96,7 +96,7 @@ Read: only through functions
 - `restore_deleted_record(id bigint)` → jsonb · 111:198
 - `retry_failed_notifications(only_count bool)` → jsonb · 124:200 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 124:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
-- `retry_notification_anyway(id bigint)` → void · 124:186 · needs `site.admin` · The Admin was told what the doubt is, and wants it sent.
+- `retry_notification_anyway(id bigint)` → void · 142:647 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
 - `search_everything(q text, limit int)` → jsonb · 139:152 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
@@ -127,7 +127,7 @@ Read: only through functions
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
 - `os_name_key(p text)` → text · 143:69
-- `os_put_back(parts jsonb)` → void · 083:84
+- `os_put_back(parts jsonb)` → void · 142:136 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 096:263 · needs `Space role: delete`

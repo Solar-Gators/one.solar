@@ -144,3 +144,16 @@ test('on a phone: one Filter button opens the filters from the bottom, in all th
   await expect(page.locator('.filters #fQ')).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('Today on a phone: what is waiting keeps its whole title and reason, with the app named under it', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tess Today', email: 'tess-today@ufl.edu', password: 'fake-only-phone-pass-4' }, ['admin', 'treasurer']);
+  const season = `(select value ->> 'season' from app_settings where key = 'general')`;
+  await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-971', 'Fuse holders', 'Approved', ${season}, 'Tess Today')`);
+  await open(page, '/', '#inbox .today-wait');
+  const cut = await page.locator('#inbox .today-wait').evaluateAll((rows) => rows.flatMap((r) => ['.today-app', '.today-title', '.today-meta'].map((c) => r.querySelector(c))).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+  expect(cut).toEqual([]);
+  const [title, app] = await Promise.all(['.today-title', '.today-app'].map((c) => page.locator(`#inbox .today-wait ${c}`).first().boundingBox()));
+  expect(app.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(problems).toEqual([]);
+});

@@ -129,14 +129,75 @@ test.describe('scheduling', () => {
     await expect(page.locator('.ev-head')).toContainText('Published');
   });
 
+  test('a night shift over the March clock change ends when it says, and changing only a label moves nothing', async () => {
+    await open(page, `/events/${scheduleUrl}`, '.ev-head');
+    // The Saturday before the second Sunday of next March: the clocks go forward that night.
+    const sat = await page.evaluate(() => { const y = new Date().getFullYear() + 1; const d = new Date(Date.UTC(y, 2, 1)); return new Date(Date.UTC(y, 2, 1 + ((7 - d.getUTCDay()) % 7) + 7 - 1)).toISOString().slice(0, 10); });
+    const add = async (date, start, end, label) => {
+      await page.click('[data-add-shift]');
+      const dlg = page.locator('dialog');
+      await dlg.locator('[name=date]').fill(date);
+      await dlg.locator('[name=start]').selectOption(String(start));
+      await dlg.locator('[name=end]').selectOption(String(end));
+      await dlg.locator('[name=label]').fill(label);
+      await dlg.locator('[data-submit]').click();
+      await expect(dlg).toHaveCount(0);
+    };
+    await page.click('[data-show="all"]');
+    await add(sat, 22 * 60, 6 * 60, 'Charging');
+    await add(sat, 21 * 60, 1440, 'Late');
+    const relabel = async (was, now, end) => {
+      const shift = page.locator('.ev-shift').filter({ hasText: was });
+      await expect(shift).toContainText(end);
+      await shift.locator('summary').first().click();
+      await shift.locator('[data-edit-shift]').click();
+      const dlg = page.locator('dialog');
+      await dlg.locator('[name=label]').fill(now);
+      await dlg.locator('[data-submit]').click();
+      await expect(dlg).toHaveCount(0);
+      await expect(page.locator('.ev-shift').filter({ hasText: now })).toContainText(end);
+    };
+    await relabel('Charging', 'Battery', '10:00 PM – 6:00 AM');
+    await relabel('Late', 'Molds', '9:00 PM – 12:00 AM');
+    expect(problems).toEqual([]);
+  });
+
+  test('duplicating an event over a clock change, from the form to saved, keeps 6:30 PM', async () => {
+    // The Wednesdays before the clocks change next March and November.
+    const weds = await page.evaluate(() => { const y = new Date().getFullYear() + 1; const sunday = (m, nth) => 1 + ((7 - new Date(Date.UTC(y, m, 1)).getUTCDay()) % 7) + 7 * (nth - 1);
+      return [[2, sunday(2, 2)], [10, sunday(10, 1)]].map(([m, d]) => [-4, 3].map((n) => new Date(Date.UTC(y, m, d + n)).toISOString().slice(0, 10))); });
+    for (const [day, next] of weds) {
+      await open(page, '/events/#/events/new', '.ev-form');
+      await page.fill('#ev-title', `Meeting ${day}`);
+      await page.fill('#ev-start', `${day}T18:30`);
+      await page.fill('#ev-end', `${day}T20:00`);
+      await page.click('[data-submit]');
+      await expect(page.locator('.ev-head h1')).toHaveText(`Meeting ${day}`);
+      await page.locator('.ev-head .ev-more summary').click();
+      await page.getByRole('link', { name: 'Duplicate' }).click();
+      await expect(page.locator('.ev-head h1')).toHaveText(`Duplicate Meeting ${day}`);
+      await expect(page.locator('#ev-start')).toHaveValue(`${next}T18:30`);
+      await expect(page.locator('#ev-end')).toHaveValue(`${next}T20:00`);
+      await page.fill('#ev-title', `Copy ${next}`);
+      await page.click('[data-submit]');
+      await expect(page.locator('.ev-head h1')).toHaveText(`Copy ${next}`);
+      await expect(page.locator('main')).toContainText('6:30 PM – 8:00 PM');
+      const saved = await page.evaluate((t) => window.fakeSql(`select to_char(starts_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as s,
+        to_char(ends_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as e from ev_events where title = $1`, [t]), `Copy ${next}`);
+      expect(saved.rows ?? saved).toEqual([{ s: `${next} 18:30`, e: `${next} 20:00` }]);
+    }
+    expect(problems).toEqual([]);
+  });
+
   test('a member signs up, then offers the shift to anyone', async () => {
     await signIn(page, ANA);
     await open(page, '/events/#/events', '.ev-head');
     await page.locator('.ev-plain li').filter({ hasText: 'Shop nights' }).getByRole('link', { name: 'Sign up' }).click();
     const card = page.locator('.ev-sheet-card').first();
-    await card.locator('[data-sign-up]').click();
+    await card.locator('[data-sign-up]').dblclick();   // a double click signs up once, with no red message
     await expect(page.locator('.ev-sheet-card.is-mine')).toHaveCount(1);
     await expect(page.locator('.ev-sheet-card.is-mine')).toContainText('Confirmed');
+    await expect(page.getByText('already on this shift')).toHaveCount(0);
     await page.locator('.ev-sheet-card.is-mine [data-give]').click();
     await page.locator('dialog [data-submit]').click();
     await expect(page.locator('.ev-sheet-card.is-mine')).toContainText('Offered to anyone');

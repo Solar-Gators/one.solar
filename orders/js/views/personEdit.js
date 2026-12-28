@@ -23,11 +23,6 @@ export const isGuest = (p) => p.roles.length > 0 && p.roles.every((r) => r === '
 export const givenRoles = () => auth.roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key));
 export const roleLabel = (key) => auth.roles.find((r) => r.key === key)?.label || key;
 
-/** Not cleared yet, and the account was made after the removal: they signed up again. */
-export const rejoinedFlag = (person, removed) =>
-  removed.find((r) => !r.cleared_at && r.email.toLowerCase() === (person.email || '').toLowerCase()
-    && new Date(r.removed_at) <= new Date(person.created_at)) || null;
-
 /** "Added Treasurer; removed CE", "Accepted", "Removed from the site: note", from a role_changes row (042). */
 export function describeRoleChange(c, roles) {
   const label = (k) => roles.find((r) => r.key === k)?.label || k;
@@ -36,6 +31,7 @@ export function describeRoleChange(c, roles) {
   if (c.via === 'sign-up') return 'Signed up (Guest)';
   if (c.via === 'accept_member') return 'Accepted as Member';
   if (c.via === 'remove_person') return `Removed from the site${c.note ? `: ${c.note}` : ''}`;
+  if (c.via === 'rename') return `Changed their name: ${c.note}`;
   if (c.via === 'sgaa_review_alum') return 'Approved as an alum (alumni hub)';
   if (c.via === 'sgaa_set_alum') return 'Marked as an alum';
   const one = c.via === 'database' && /^(added|removed) (.+)$/.exec(c.note || ''); // one role row, changed outside the site
@@ -98,7 +94,9 @@ export function personActions({ people, done, failed }) {
         title: `Delete ${nameOf(p)}'s account for good?`,
         label: `Type their email (${p.email}) to confirm`,
         placeholder: p.email,
-        hint: 'Their login is deleted and can\'t be brought back. Their requests, approvals, evals and eval notes keep their name. If they sign up again, they\'re flagged here.',
+        hint: `This can't be undone. ${isFormer(p)
+          ? 'Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections, alumni hub details and place in past seasons\' team lists. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'
+          : 'They never joined the team, so their account goes with everything in it. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'} If they sign up again with that address within the year, they're flagged here.`,
         ok: 'Delete permanently',
         danger: true,
       });

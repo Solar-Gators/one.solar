@@ -6,6 +6,7 @@
  */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './site-config.js';
+import { personFetch } from '../../shared/person-lock.js';
 
 export const isConfigured = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_ANON_KEY.startsWith('YOUR-');
 
@@ -18,6 +19,7 @@ export const supabase = isConfigured
         detectSessionInUrl: true,
         persistSession: true,
       },
+      global: { fetch: personFetch }, // never saves one person's page as somebody else
     })
   : null;
 

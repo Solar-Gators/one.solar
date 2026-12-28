@@ -9,11 +9,12 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
+import { esc, isDeleted, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { ADMIN_TABS } from '../access.js';
 import { renderImport } from './importPage.js';
 import { bindSubsystemChoices, loadLinks, readChoices, subsystemChoicesHTML } from './orgChoices.js';
 import { loadOrg } from './peopleOrg.js';
@@ -24,42 +25,6 @@ import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
 
-const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit', 'site.admin'];
-
-/**
- * Admin pages, each shown only with its permission, grouped by where they apply:
- *   one.solar    — every app: accounts and positions, the team and season, logo, banner, notifications, home screen
- *   Orders      — only the Orders app: the request form, approvals, how requests are shown
- *   Other apps  — Sponsors, Finances and Solar Evals keep their settings inside each app; one page links there
- * Also used by the router. [key, label, permissions, group, hidden]
- * Hidden pages are reached from another page: Request page / Request lists / Excel
- * templates are sections of "Lists, layout & Excel", and History opens from the "History" link on each page.
- */
-export const ADMIN_TABS = [
-  ['users', 'People', ['users.manage', 'people.subsystems'], 'one.solar'],   // opens the People app
-  ['org', 'Divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
-  ['roles', 'Roles & permissions', ['users.manage', 'roles.edit'], 'one.solar'],
-  ['season', 'Team & season', ['settings.edit', 'seasons.manage'], 'one.solar'],
-  ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
-  ['text', 'Banner & messages', ['site.customize'], 'one.solar'],
-  ['intros', 'Page intros', ['site.customize'], 'one.solar'],
-  ['notifications', 'Notifications', ['site.admin'], 'one.solar'],
-  ['diagnostics', 'Diagnostics', ['site.admin'], 'one.solar'],
-  ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
-  ['ai', 'AI access', ['site.admin'], 'one.solar'],
-  ['home', 'Home screen', ['site.customize'], 'one.solar'],
-  ['fields', 'Request form', ['settings.edit'], 'Orders'],
-  ['dropdowns', 'Dropdowns & rules', ['settings.edit'], 'Orders'],
-  ['workflow', 'Approval rules', ['workflow.edit'], 'Orders'],
-  ['display', 'Lists, layout & Excel', ['site.customize'], 'Orders'],
-  ['appearance', 'Statuses & colors', ['site.customize'], 'Orders'],
-  ['import', 'Import old orders', ['seasons.manage'], 'Orders'],
-  ['apps', 'Sponsors, Finances & Evals', ANY_ADMIN, 'Other apps'],
-  ['lists', 'Request lists', ['site.customize'], 'Orders', true],
-  ['page', 'Request page', ['site.customize'], 'Orders', true],
-  ['exports', 'Excel templates', ['site.customize'], 'Orders', true],
-  ['history', 'History', ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'], 'one.solar', true],
-];
 /** One line under the tabs: where this group's settings apply. */
 const GROUP_SCOPE = {
   'one.solar': 'Applies to every one.solar app.',
@@ -128,7 +93,7 @@ export { about };
 
 export async function renderRoles(el, { rerender }) {
   const roles = auth.roles;
-  const people = await api.listProfiles();
+  const people = (await api.listProfiles()).filter((p) => !isDeleted(p));   // 142: only the name is left of a deleted account
   // 035: only "Edit roles & permissions" changes roles themselves.
   const canEditRoles = auth.can('roles.edit');
   const BUILT_IN = new Set(['member', 'ce', 'treasurer', 'admin', 'guest', 'alumni']);

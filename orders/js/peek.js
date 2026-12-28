@@ -82,7 +82,7 @@ function onKey(e) {
     const t = e.target, menu = panel.body.querySelector('details[open].pm-more, details[open].head-more');
     if (menu) menu.open = false;
     else if (document.querySelector('.pm-pick, .rt-link:not([hidden])') || t.closest?.('.pm-ief')) return;   // it closes itself
-    else if (typing(t)) return void setTimeout(() => document.activeElement === t && !e.defaultPrevented && t.blur());   // out of the box; the next Esc closes the panel
+    else if (typing(t)) return void setTimeout(() => document.activeElement === t && !e.defaultPrevented && panel?.el.focus({ preventScroll: true }));   // out of the box; the next Esc closes the panel
     else close();
     e.preventDefault();
     return e.stopPropagation();
@@ -163,12 +163,12 @@ async function show(list, row, ctx, share = null, takeKeyboard = false) {
       target.innerHTML = errorBox(err);
     }
     if (panel !== p || p.seq !== seq) return;   // closed, or another row was picked meanwhile
-    const typeOn = again && carryTyping(p.body, target, who);
     keep(() => {
+      const typeOn = again && carryTyping(p.body, target, who);
       p.body.replaceChildren(target);
-      if (typeOn) typeOn();
-      restoreTyping(target);
+      if (typeOn) typeOn();   // what was being typed in gets the keyboard back
     });
+    restoreTyping(target);
   };
   keep(() => (p.body.innerHTML = `<p class="muted peek-loading">Loading ${esc(found.kind.label.toLowerCase())}…</p>`));
   await draw();
