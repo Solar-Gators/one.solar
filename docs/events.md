@@ -88,7 +88,9 @@ remembered in this browser.
 
 Filters (remembered in this browser): semester (Spring = January–April, Summer = May–July, Fall = August–December),
 from / to dates, categories, division, subsystem, position, and whether **"Can't make it" counts as excused** (on by
-default). Every table sorts by any column and downloads as CSV or Excel.
+default). Every table sorts by any column and downloads as CSV or Excel. The page shows what answers "who comes?": how much they
+came (a bar, "9 of 15", 60%), late, excused, missed, last time. The rest is behind **Columns**, remembered in this
+browser. The files always have every column.
 
 - **People:** invited, came (walk-ins included), late, walk-ins, excused, missed, **rate**, last time they came, and
   how many of each category they came to. Click a name for every event they were invited to.

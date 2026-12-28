@@ -120,8 +120,8 @@ test.describe('workflows', () => {
   });
 
   test('Sponsors: add a sponsor and comment on its card', async () => {
-    await open(page, '/sponsors/', '#new-card');
-    await page.locator('#new-card').click();
+    await open(page, '/sponsors/', '.os-create.is-split');
+    await page.locator('.os-create-btn', { hasText: 'New sponsor' }).click();
     const ask = page.locator('dialog[open]');
     await ask.locator('#ask-text').fill('Flow Test Energy');
     await ask.getByRole('button', { name: 'Add sponsor' }).click();
@@ -132,7 +132,7 @@ test.describe('workflows', () => {
     await page.locator('#comment-form').getByRole('button', { name: 'Add note' }).click();
     await expect(page.locator('.sponsor-timeline')).toContainText('Emailed their outreach team.');   // saved, not just in the box
 
-    await open(page, '/sponsors/', '#new-card');
+    await open(page, '/sponsors/', '.os-create.is-split');
     await expect(page.locator('#app')).toContainText('Flow Test Energy');
   });
 
@@ -172,7 +172,7 @@ test.describe('workflows', () => {
 
   test('Solar Evals: starting an evaluation saves it as a draft', async () => {
     await open(page, '/evals/?fake', '#tabs');
-    await page.locator('[data-act="newEval"]').first().click();
+    await page.locator('.os-create-btn', { hasText: 'New evaluation' }).click();
     const dlg = page.locator('#dNew');
     await expect(dlg).toBeVisible();
     if (await dlg.locator('#nSubject').isVisible()) await dlg.locator('#nSubject').selectOption({ index: 0 });

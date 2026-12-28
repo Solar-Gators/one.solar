@@ -278,7 +278,7 @@ function drawWaiting() {
       <span class="waiting-actions">${w.email_confirmed === false
         ? `<span class="field-tag" title="They need to click the link in the email one.solar sent them before they can be accepted">Email not confirmed yet</span>
           <button type="button" class="btn btn-sm btn-ghost" data-resend="${esc(w.id)}" title="Send the confirm-your-email message again (it may be in their Junk folder)">Resend email</button>`
-        : `<button type="button" class="btn btn-sm btn-primary" data-accept="${esc(w.id)}">Accept as Member</button>`}
+        : `<button type="button" class="btn btn-sm" data-accept="${esc(w.id)}">Accept as Member</button>`}
       ${'email_confirmed' in w ? `<button type="button" class="btn btn-sm btn-ghost danger-link" data-decline="${esc(w.id)}">Not on the team…</button>` : ''}</span></li>`).join('')}</ul>
     <p class="alert alert-error" id="waiting-error" role="alert" hidden></p>`;
 }

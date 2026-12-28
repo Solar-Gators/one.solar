@@ -7,7 +7,7 @@ import { listBar, bindListBar, rememberedFilters, setListCount } from '../../lis
 import { ev } from '../../events/api.js';
 import { phase, whenText } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
-import { loadBase, needsDatabase, header, eventHref, categoryChip, phaseChip, personName, remember } from './kit.js';
+import { loadBase, needsDatabase, header, eventHref, categoryChip, phaseChip, personName, remember, newEventAction } from './kit.js';
 
 const TABS = [['events', 'Events'], ['polls', 'Find a time'], ['schedules', 'Shift schedules']];
 const tabsNav = (tab) => `<nav class="page-tabs" aria-label="Show">${TABS.map(([k, l]) => `<a href="#/events/all${k === 'events' ? '' : `?tab=${k}`}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</nav>`;
@@ -26,7 +26,7 @@ export async function renderEventList(el, ctx) {
   const seg = `<div class="pm-seg" role="group" aria-label="When">${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'Everything']]
     .map(([k, l]) => `<button type="button" data-when="${k}" class="${state.when === k ? 'is-on' : ''}" aria-pressed="${state.when === k}">${l}</button>`).join('')}</div>`;
 
-  el.innerHTML = `${takeFlash()}${header('All events', 'Every event you can see, with who came.')}
+  el.innerHTML = `${takeFlash()}${newEventAction()}${header('All events', 'Every event you can see, with who came.')}
     ${tabsNav('events')}
     ${listBar({ placeholder: 'Find an event…', filters, values, extra: seg })}
     <section class="card" data-list></section>`;
