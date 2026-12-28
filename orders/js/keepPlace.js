@@ -55,24 +55,26 @@ export function startPlaces() {
   let back = arrive();
   let moving = true;   // on the way to another page: what scrolls now isn't the person
   let sameAddress = 0;
-  const stayed = () => (moving = false);
+  let away = false;     // …and that page isn't drawn yet
+  const stayed = () => (moving = away = false);
   addEventListener('scroll', () => {
     if (!moving) spots[key] = Math.round(window.scrollY);
   }, { passive: true });
   addEventListener('pagehide', save);
-  let step = null;   // Back or Forward stayed on this page: { placed: its address is right }
+  // Back or Forward stayed on this page: { placed: its address is right }. Two quick ones can both come before the first hashchange.
+  let step = null;
   addEventListener('popstate', () => {   // just before the hashchange (there's none for a link to this same address)
     const was = key;
-    moving = true;
     back = arrive();
-    step = stepper && was === key ? { placed: stepper(history.state) } : null;
-    if (step) moving = false;
-    sameAddress = setTimeout(() => (stayed(), (step = null)));
+    away ||= was !== key;
+    step = stepper && !away ? { placed: stepper(history.state) } : null;
+    moving = !step;
+    clearTimeout(sameAddress);
+    if (!step) sameAddress = setTimeout(stayed, 100);
   });
   addEventListener('hashchange', (e) => {   // before anyone else hears it: this page isn't left, and keeps the filters it has now
-    if (!step) return;
+    if (!step || history.state?.place !== key) return;
     if (!step.placed) history.replaceState(history.state, '', e.oldURL);
-    step = null;
     e.stopImmediatePropagation();
   }, true);
   return {
@@ -90,7 +92,7 @@ export function startPlaces() {
         if (y) room(y + window.innerHeight);
         window.scrollTo(0, y);
       }
-      moving = false;
+      moving = away = false;
       drawn?.();
     },
   };

@@ -173,6 +173,70 @@ test('Workbench: Back closes the item beside the board; a sent link to it still 
   expect(problems).toEqual([]);
 });
 
+test('With a dialog open, Back closes only that, and never what was typed in it without asking', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'back-dialog@ufl.edu', password }, ['member', 'admin']);
+  await open(page, '/projects/#/projects', '#app h1');
+  const keys = await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const call = async (f, a) => { const { data, error } = await supabase.rpc(f, a); if (error) throw new Error(error.message); return data; };
+    const space = await call('pm_save_project', { p_id: null, p: { key: 'BCK', name: 'Back' } });
+    const [{ id }] = await window.fakeSql(`select id from pm_types where project_id = $1 and name = 'Task'`, [space.id]);
+    const make = async (title) => (await call('pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: space.id, type_id: id, title } })).key;
+    return [await make('First plate'), await make('Second plate')];
+  });
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/p/BCK/board', '.kcard');
+  await page.locator(`.kcard a[href="#/projects/item/${keys[0]}"]`).first().click();
+  await expect(peek(page).locator('h1')).toContainText('First plate');
+  const back = () => page.evaluate(() => history.back());
+  const dialog = page.locator('dialog.pm-dialog'), question = page.locator('.ask-dialog');
+  const add = async () => {
+    await peek(page).locator('[data-open-card="dependency"]:visible, [data-add-dep]:visible').first().click();
+    await expect(dialog.locator('#dep-q')).toBeVisible();
+  };
+  const still = async () => {
+    await page.waitForTimeout(400);
+    await expect(peek(page).locator('h1')).toContainText('First plate');
+    await expect(page).toHaveURL(new RegExp(`board\\?item=${keys[0]}$`));
+  };
+
+  // nothing typed: it closes, the panel stays
+  await add();
+  await back();
+  await expect(dialog).toHaveCount(0);
+  await still();
+
+  // typed: it asks; "Stay" and another Back both keep the words
+  await add();
+  await dialog.locator('#dep-q').fill('Second');
+  await back();
+  await expect(question).toContainText('without saving');
+  await still();
+  await question.locator('[data-ask-cancel]').click();
+  await expect(question).toHaveCount(0);
+  await expect(dialog.locator('#dep-q')).toHaveValue('Second');
+  await back();
+  await expect(question).toBeVisible();
+  await still();
+  await back();
+  await expect(question).toHaveCount(0);
+  await expect(dialog.locator('#dep-q')).toHaveValue('Second');
+  await still();
+  await back();
+  await question.locator('[data-ask-ok]').click();
+  await expect(dialog).toHaveCount(0);
+  await still();
+
+  // and then the panel
+  await back();
+  await expect(peek(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/projects\/p\/BCK\/board$/);
+  await expect(page.locator('.kcard').first()).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test('Someone else signed in in another tab: the page stays locked on Back and Forward, and the panel isn\'t opened for them', async ({ page, context }) => {
   test.setTimeout(240_000);
   await signUp(page, { name: 'Ben Second', email: 'back-ben@ufl.edu', password }, ['admin']);
