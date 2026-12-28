@@ -16,7 +16,7 @@ import { auth } from '../auth.js';
 import { STATUS, DECISION_LABELS, esc, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
-import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, overSentence, NEAR } from '../workflow.js';
+import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
@@ -494,17 +494,14 @@ function approvalNote(r, names) {
 }
 
 /** Would approving it go over its budget? (Submitted; an approved one counts already.) */
-const goesOver = (r, budget) => !!budget && (budget.name ? true : budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0) > budget.amount);
+const goesOver = (r, budget) => !!budget && budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0) > budget.amount;
 
-/** Budget for this request's cost center / subsystem (leads only). 125: without "See finances", only by how much it goes over. */
+/** Budget for this request's cost center / subsystem (only for people who see Finances, 125). */
 function budgetNote(r, config, budget) {
   if (!budget) return '';
   if (budget.unknown) return '<div class="budget-note is-near" data-missed>Couldn\'t check the budget. Reload the page before you decide.</div>';
   const over = goesOver(r, budget);
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
-  if (budget.name) {
-    return `<div class="budget-note is-over">${overSentence(budget, r.status !== STATUS.SUBMITTED)}${blocks ? ' To approve it anyway, add a note below saying why.' : ''}</div>`;
-  }
   const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
   const near = !over && budget.amount > 0 && after >= budget.amount * NEAR;
   return `<div class="budget-note ${over ? 'is-over' : near ? 'is-near' : ''}">
@@ -798,12 +795,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   const load = softReads();
   const [people, summary, purchase] = await Promise.all([
     isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
-    isLead() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
-      ? (seesBudgets() ? api.budgetUse() : api.budgetOver([r.id])).catch((err) => (console.error(err), null))
+    isLead() && seesBudgets() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
+      ? api.budgetUse().catch((err) => (console.error(err), null))
       : [],
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
   ]);
-  const budget = !summary ? { unknown: true } : seesBudgets() ? budgetFor(config, r, summary) : summary[0] || null;   // unknown: it couldn't be worked out, and the page says so
+  const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
   const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
   const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;

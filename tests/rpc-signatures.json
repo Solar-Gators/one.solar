@@ -234,16 +234,6 @@
   "returns": "uuid",
   "anon": true
  },
- "budget_over": {
-  "args": "p_requests uuid[]",
-  "returns": "jsonb",
-  "anon": false
- },
- "budget_over_if": {
-  "args": "p_line text, p_total numeric, p_except uuid",
-  "returns": "jsonb",
-  "anon": false
- },
  "budget_rename_parents": {
   "args": "p_from text, p_to text, p_deleting boolean",
   "returns": "void",
