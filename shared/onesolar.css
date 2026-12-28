@@ -1071,14 +1071,14 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   .os-record { display: flex; flex-direction: column; }
   .os-record-head { order: 0; padding: 18px 16px 0; }
   .os-record-side { display: contents; }
-  .os-record-side > .action-card { order: 1; margin: 16px 16px 0; }
+  .os-record-side > .action-card { order: 1; align-self: stretch; margin: 16px 16px 0; }
   .os-record-main { order: 2; padding: 18px 16px 20px; }
   .os-record-side > .card:not(.action-card), .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
 }
 .peek .os-record { display: flex; flex-direction: column; border: 0; }
 .peek .os-record-head { order: 0; padding: 4px 4px 0; }
 .peek .os-record-side { display: contents; }
-.peek .os-record-side > .action-card { order: 1; margin: 16px 4px 0; }
+.peek .os-record-side > .action-card { order: 1; align-self: stretch; margin: 16px 4px 0; }
 .peek .os-record-main { order: 2; padding: 18px 4px 20px; }
 .peek .os-record-side > :not(.action-card) { order: 3; margin: 0 4px 20px; }
 
