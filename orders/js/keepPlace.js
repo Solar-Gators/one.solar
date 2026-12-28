@@ -3,20 +3,28 @@
  *   - drawn again after a save, it keeps its scroll, the sections they opened or closed, and the button that had the
  *     keyboard (keepSections here; half-typed text: keepTyping.js);
  *   - Back and Forward return to the same spot on a page, also from another app; a link opens a page at its top.
+ *   - Back with a pop-up open closes only that (asking first if it's half filled in: shared/half-filled.js).
  * Each entry in the browser's history gets a key in history.state; how far down it was is kept per key, in this tab.
  */
+import { closeAsking, topDialog } from '../../shared/half-filled.js';
+import { isLocked } from '../../shared/person-lock.js';
+
 const STORE = 'onesolar:places';
 const MENUS = '.head-more, .ev-more, .new-menu, .list-filter, .list-display, .pm-pop, .pm-more, .pm-add-menu, .pm-multi, .pm-create-more';
 const newKey = () => Math.random().toString(36).slice(2, 10);
 
 let spots = {};
 let key = null;
+let made = 0;
 let release = 0;
 let stepper = null, drawn = null;
 
 /** `fn(state)`: Back or Forward between two entries of the same page (the panel beside a list open, or not: peek.js). True if it set the
  *  address itself. `shown()`: a page was just drawn. */
 export const onStep = (fn, shown) => ([stepper, drawn] = [fn, shown]);
+
+/** A pop-up is open on this page (a question by itself isn't one: Back takes that away with the page). */
+const poppedUp = () => !isLocked() && !!document.querySelector('dialog[open]:not(.ask-dialog)');
 
 const save = () => {
   try {
@@ -27,9 +35,10 @@ const save = () => {
 /** The history entry on screen now. True: they've been here before (Back, Forward, a reload). */
 function arrive() {
   const known = history.state?.place;
+  made = history.state?.made || Date.now();   // later in the history is made later: that's which way Back went
   if (known) return (key = known), true;
   key = newKey();
-  history.replaceState({ ...history.state, place: key }, '');
+  history.replaceState({ ...history.state, place: key, made }, '');
   return false;
 }
 
@@ -63,17 +72,29 @@ export function startPlaces() {
   addEventListener('pagehide', save);
   // Back or Forward stayed on this page: { placed: its address is right }. Two quick ones can both come before the first hashchange.
   let step = null;
+  let home = null;      // a pop-up was open: on the way back to the page it's on, { key, made }
   addEventListener('popstate', () => {   // just before the hashchange (there's none for a link to this same address)
-    const was = key;
+    const was = { key, made };
     back = arrive();
-    away ||= was !== key;
+    if (back && !away && (home || (was.key !== key && poppedUp()))) {
+      const first = !home;
+      home ||= was;
+      step = { placed: true };
+      moving = false;
+      if (key === home.key) home = null;
+      else history.go(home.made > made ? 1 : -1);
+      if (first) closeAsking(topDialog());
+      return;
+    }
+    home = null;
+    away ||= was.key !== key;
     step = stepper && !away ? { placed: stepper(history.state) } : null;
     moving = !step;
     clearTimeout(sameAddress);
     if (!step) sameAddress = setTimeout(stayed, 100);
   });
   addEventListener('hashchange', (e) => {   // before anyone else hears it: this page isn't left, and keeps the filters it has now
-    if (!step || history.state?.place !== key) return;
+    if (!step || !e.isTrusted || history.state?.place !== key) return;
     if (!step.placed) history.replaceState(history.state, '', e.oldURL);
     e.stopImmediatePropagation();
   }, true);

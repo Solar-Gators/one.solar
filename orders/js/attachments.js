@@ -8,6 +8,7 @@
 import { api } from './api.js';
 import { esc, fmtDate, errorBox } from './ui.js';
 import { ask } from '../../shared/ask.js';
+import { kept } from '../../shared/half-filled.js';
 
 const MAX_SIZE = 10 * 1024 * 1024;
 const ALLOWED = /^(image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
@@ -115,6 +116,7 @@ export async function renderAttachments(box, { kind, ownerId, canEdit, hint = 'A
   };
 
   const refresh = async () => {
+    kept(box.closest('dialog'));   // (in a pop-up: it's added, so there's nothing left to lose)
     list = (await api.listAttachments(kind, ownerId)) || [];
     draw();
     onChange?.(list.length);
@@ -146,6 +148,7 @@ export async function renderAttachments(box, { kind, ownerId, canEdit, hint = 'A
       box.querySelector('.attach-file')?.focus();
     } else if (t.classList.contains('attach-close')) {
       adding = false;
+      kept(box.closest('dialog'));
       draw();
     } else if (t.classList.contains('attach-add-link')) {
       const url = box.querySelector('.attach-url').value.trim();

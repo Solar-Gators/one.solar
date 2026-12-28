@@ -8,7 +8,7 @@
  *   - Drawn again after a save, it keeps its place, the focus and what was being typed (keepTyping.js). Anything changed
  *     in it shows in the list behind it: at once where the address says which record is open (share), else when it closes.
  *   - The open panel is one step in the browser's history: Back closes it (the list stays as it is), Forward opens it
- *     again. With a dialog open, Back closes only that, and asks first if something was typed in it. The next record takes the same step. history.state: { panel: its record, over: a step of its own, who }.
+ *     again. With a dialog open, Back closes only that, and asks first if it's half filled in (shared/half-filled.js). The next record takes the same step. history.state: { panel: its record, over: a step of its own, who }.
  *   - Opened from the keyboard, the panel takes the keyboard; closing it goes back to the row.
  *
  *   bindPeek(listContainer, { ctx: { config, rerender } });        // rows: <tr data-href="#/requests/SG27-104">
@@ -19,11 +19,11 @@
 import { esc, errorBox } from './ui.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
 import { keepSections, onStep } from './keepPlace.js';
-import { askLeave } from './leaveGuard.js';
 import { closePicker } from './views/projects/pick.js';
 import { toast } from '../../shared/toast.js';
 import { draftOwner } from '../../shared/drafts.js';
 import { isLocked } from '../../shared/person-lock.js';
+import { closeAsking, topDialog } from '../../shared/half-filled.js';
 
 // Which pages can be peeked, by their address: the record's id from the address, and how to draw its page.
 const KINDS = [
@@ -83,21 +83,15 @@ function openMarked() {
   return !!at && openPeek(at, href, bound.get(at)) && !!bound.get(at).share;
 }
 
-const typedIn = new WeakSet();   // dialogs something was typed or picked in
-document.addEventListener('input', (e) => { const d = e.target.closest?.('dialog'); if (d) typedIn.add(d); }, true);
-async function closeDialog(dialog) {
-  if (!typedIn.has(dialog) || await askLeave()) dialog.close();
-}
-
 onStep((state) => {
   if (isLocked()) return true;
   const { share } = closing?.p || panel || {};
   if (closing) share && history.replaceState(state, '', share(null));
   else if (panel && !state?.panel) {
-    const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+    const dialog = topDialog();
     if (dialog) {   // Back closes that first: the panel stays, and so does its step
       history.forward();
-      closeDialog(dialog);
+      closeAsking(dialog);
     } else {
       closePicker();
       close({ stepped: true });

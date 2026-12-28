@@ -613,7 +613,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <label class="fl" for="sNote">What changed, and why</label>
   <textarea class="fi" id="sNote" rows="3" maxlength="600" placeholder="So the next CE knows what you changed and why."></textarea>
   <ul class="savewarn" id="sWarn" hidden></ul>
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Save version</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Save version</button></div>
 </form></dialog>
 
 <!-- Rubric history -->
@@ -632,7 +632,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <input class="fi" id="tName" required maxlength="50" placeholder="e.g. CE eval, or Strategy CE" autocomplete="off">
   <label class="fl" for="tColor">Colour</label>
   <input class="fi" id="tColor" type="color" value="#5d6d7e" style="height:42px;padding:4px">
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Save</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Save</button></div>
 </form></dialog>
 
 <!-- 059: change who an eval's evaluator is (Assign evaluators) -->
@@ -644,7 +644,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <label class="fl" for="evNote">Why (kept with the change)</label>
   <input class="fi" id="evNote" maxlength="500" placeholder="e.g. Picked the wrong CE">
   <p class="fh" id="evHint"></p>
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Change it</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Change it</button></div>
 </form></dialog>
 
 <dialog id="dRemove"><form class="dlg" method="dialog">
@@ -654,7 +654,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <label class="fl" for="rmNote">Why (kept with it)</label>
   <input class="fi" id="rmNote" maxlength="500" placeholder="e.g. Made with the wrong type, a duplicate">
   <p class="fh">It's gone for everyone, at any stage. A copy is kept under "Deleted evals" at the bottom of Evaluations, where it can be put back.</p>
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-danger" value="ok">Delete it</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-danger" value="ok">Delete it</button></div>
 </form></dialog>
 
 <!-- Start a rubric version from another one -->
@@ -663,7 +663,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <p class="lead">Your new version begins as a copy of the one you pick. The one you copy is not changed.</p>
   <label class="fl" for="pSel">Copy</label>
   <select class="fi" id="pSel"></select>
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
 </form></dialog>
 
 <!-- New evaluation -->
@@ -685,7 +685,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <div class="fh">Needed only if they should read the finished eval. They'll read it by signing in to one.solar with this email.</div></div>
   <label class="fl" for="nSem">Semester</label>
   <input class="fi" id="nSem" required maxlength="40" autocomplete="off">
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
 </form></dialog>
 
 <!-- New self-evaluation (any member) -->
@@ -706,7 +706,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <div class="fh" id="sfCeH">You answer their questions. They're emailed when you submit, and fill out their own eval of you.</div>
   <div id="sfLeadRow"><label class="fl" for="sfLead" id="sfLeadL">Your subsystem lead (optional)</label>
   <select class="fi" id="sfLead"></select></div>
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
 </form></dialog>
 
 <!-- Schedule the eval meeting (CE) -->
@@ -717,8 +717,8 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <input class="fi" id="mAt" type="datetime-local" required>
   <label class="fl" for="mPlace">Where (optional)</label>
   <input class="fi" id="mPlace" maxlength="200" autocomplete="off" placeholder="e.g. MAE-B lab, or a Teams link">
-  <div class="dlg-a"><button class="btn btn-danger" value="clear" formnovalidate id="mClear">Remove meeting</button><span style="flex:1"></span>
-    <button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Save and email them</button></div>
+  <div class="dlg-a"><button type="button" class="btn btn-danger" id="mClear">Remove meeting</button><span style="flex:1"></span>
+    <button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Save and email them</button></div>
 </form></dialog>
 
 <!-- Save an eval type (Setup) -->
@@ -727,7 +727,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <p class="lead" id="tsLead">New evals of this type use these settings. Evals already started keep theirs until you use “Apply to evals in progress”.</p>
   <label class="fl" for="tsNote">What changed, and why (optional)</label>
   <textarea class="fi" id="tsNote" rows="3" maxlength="600" placeholder="So whoever sets this up next knows why."></textarea>
-  <div class="dlg-a"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Save</button></div>
+  <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Save</button></div>
 </form></dialog>
 
 <!-- An eval type's history (Setup) -->
@@ -776,6 +776,7 @@ import { moreMenu } from "../shared/more-menu.js";
 import { followMainAction } from "../shared/main-action.js";
 import { toast as sharedToast } from "../shared/toast.js";
 import { ask } from "../shared/ask.js";
+import { touched } from "../shared/half-filled.js";
 import { startPlaces } from "../orders/js/keepPlace.js";
 import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js";
 
@@ -814,7 +815,9 @@ const PLAIN = (() => { const d = document.createElement("div"); d.contentEditabl
 // The notice at the bottom of the screen is the one every app uses (shared/toast.js); errors stay longer.
 function toast(msg, _ms = 0, kind = "ok"){ sharedToast(msg, kind); }   // the old 2nd argument (how long) is worked out from the length now
 function openDlg(sel){ const d = $(sel); d.returnValue = ""; d.showModal(); }
-$$("dialog [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+$$("dialog [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));   // (asks first if it's half filled in: shared/half-filled.js)
+$("#mClear").addEventListener("click", () => $("#dMeet").close("clear"));
+$("#rmNote").addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });   // deleting takes the button, not Enter
 
 async function call(fn, args){
   const { data, error } = await sb.rpc(fn, args);
@@ -2289,7 +2292,7 @@ $("#dSave").addEventListener("close", async () => {
     go(t.id, null, "view");
     toast(`Saved ${t.name} ${label}. New evals on it use this version.`);
     return id;
-  } catch (e) { fail("Couldn't save the version", e); openDlg("#dSave"); $("#sLabel").value = label; $("#sNote").value = note; }
+  } catch (e) { fail("Couldn't save the version", e); openDlg("#dSave"); $("#sLabel").value = label; $("#sNote").value = note; touched($("#dSave")); }
 });
 
 /* ---------- comparing rubric versions ---------- */

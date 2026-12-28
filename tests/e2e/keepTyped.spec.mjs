@@ -1,0 +1,86 @@
+/**
+ * What someone filled in isn't lost by a slip: a pop-up asks before it's closed, a form before it's left, and saving one
+ * thing leaves the rest as it was.
+ */
+import { test, expect } from '@playwright/test';
+import { watch, open, signUp, answer } from './helpers.mjs';
+
+const password = 'fake-only-typed-pass-1';
+
+test('A half-filled pop-up asks before Esc, Cancel or Back closes it; an untouched one closes at once', async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'typed-ada@ufl.edu', password }, ['admin']);
+  await open(page, '/inventory/#/inventory/items', '#app h1');
+  await page.evaluate(() => (location.hash = '#/inventory'));
+  await expect(page.locator('#app h1')).toHaveText('Inventory');
+  const add = page.getByRole('button', { name: 'Add item' }), dialog = page.locator('.inv-dialog'), question = page.locator('.ask-dialog');
+  const name = dialog.locator('#x-name');
+  const back = () => page.evaluate(() => history.back());
+  const reopen = async () => (await add.click(), await expect(name).toBeFocused());
+  const here = () => expect(page).toHaveURL(/#\/inventory$/);
+  const keep = async () => {
+    await expect(question).toContainText('Close without saving?');
+    await question.locator('[data-ask-cancel]').click();
+    await expect(question).toHaveCount(0);
+    await expect(name).toHaveValue('Acetone');
+  };
+
+  // untouched, or typed and taken out again: gone at once
+  for (const close of [() => page.keyboard.press('Escape'), () => dialog.locator('[data-cancel]').click(), back]) {
+    await reopen();
+    await close();
+    await expect(dialog).toHaveCount(0);
+    await expect(question).toHaveCount(0);
+    await here();
+  }
+  await reopen();
+  await name.pressSequentially('Ace');
+  for (let n = 0; n < 3; n++) await page.keyboard.press('Backspace');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  // half filled in: each way asks, more than once in a row
+  await reopen();
+  await name.fill('Acetone');
+  await page.keyboard.press('Escape');
+  await keep();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');   // on the question itself: no
+  await expect(question).toHaveCount(0);
+  await expect(name).toHaveValue('Acetone');
+  await dialog.locator('[data-cancel]').click();
+  await keep();
+  await back();
+  await keep();
+  await here();
+  await back();
+  await expect(question).toBeVisible();
+  await back();   // takes the question away, nothing else
+  await expect(question).toHaveCount(0);
+  await expect(name).toHaveValue('Acetone');
+  await here();
+  await dialog.locator('[data-cancel]').click();
+  await answer(page);
+  await expect(dialog).toHaveCount(0);
+
+  // with nothing open, Back leaves the page as ever
+  await here();
+  await back();
+  await expect(page).toHaveURL(/#\/inventory\/items$/);
+
+  // the same everywhere: here a form that isn't Inventory's, and one that's saved is just closed
+  await page.locator('#account-btn').click();
+  await page.locator('#menu-report').click();
+  const report = page.locator('.os-report-dialog');
+  await report.locator('textarea').fill('The label printer is stuck');
+  await page.keyboard.press('Escape');
+  await answer(page, false);
+  await report.getByRole('button', { name: 'Send' }).click();
+  await expect(report).toContainText('Thanks');
+  await report.locator('[data-report-cancel]').click();
+  await expect(report).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

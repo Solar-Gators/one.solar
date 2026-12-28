@@ -18,6 +18,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { toast } from '../shared/toast.js';
 import { ask, askText } from '../shared/ask.js';
+import { closeAsking } from '../shared/half-filled.js';
 import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, fileSlug, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
@@ -764,7 +765,7 @@ function openRsvp(id) {
       ${left !== '' ? `<div class="hint">${left} spot${left === 1 ? '' : 's'} left (you and your guests count).</div>` : ''}</div>
     <div class="field"><label for="r-note">Note for the organizers</label><input id="r-note" name="note" maxlength="300" value="${esc(e.mine?.note || '')}" placeholder="Optional"></div>
     <div class="alert alert-error form-error" hidden></div>
-    <div class="form-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" type="submit">${e.mine ? 'Save' : 'I\'m going'}</button></div>
+    <div class="form-actions"><button type="button" class="btn" data-act="close" data-cancel>Cancel</button><button class="btn btn-primary" type="submit">${e.mine ? 'Save' : 'I\'m going'}</button></div>
   </form>`;
   dlg.showModal();
 }
@@ -1137,6 +1138,8 @@ async function onAct(el) {
     switch (el.dataset.act) {
       case 'rsvp':
         return openRsvp(id);
+      case 'close':
+        return el.closest('dialog').close();
       case 'unrsvp':
         await rpc('sgaa_rsvp', { p_event: id, p_going: false, p_guests: 0, p_note: '' });
         say('info', 'Your RSVP is taken back.');
@@ -1220,7 +1223,6 @@ async function onFile(input) {
 document.addEventListener('submit', (e) => {
   const form = e.target.closest('form[data-form]');
   if (!form) return;
-  if (e.submitter?.value === 'cancel') return;   // a dialog's Cancel
   e.preventDefault();
   onSubmit(form);
 });
@@ -1238,7 +1240,16 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'd-mentors') filterDirectory();
   if (e.target.matches('input[type=file][data-upload]')) onFile(e.target);
 });
-window.addEventListener('hashchange', route);
+let staying = false;   // the address is being put back
+window.addEventListener('hashchange', (e) => {
+  if (staying) return void (staying = false);
+  if ($('#dlg').open) {   // Back closes the pop-up, not the page
+    staying = true;
+    location.hash = new URL(e.oldURL).hash;
+    return void closeAsking($('#dlg'));
+  }
+  route();
+});
 // Signed out in another tab: this page was still showing that person's things. (Somebody else instead: person-lock.js.)
 signedOutElsewhere(() => location.reload());
 
