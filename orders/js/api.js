@@ -8,6 +8,7 @@
 import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
 import { budgetRows } from './workflow.js';
+import { saveOnce, postOnce, onceId, onceDone } from './once.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
 // cost_changes arrives with migration 004. Until a database has it, fall back to
@@ -454,6 +455,29 @@ export const api = {
     return out.id;
   },
   /**
+   * Add a purchase, once: `form` is any object that lives as long as the form it's typed in. Sent again after a lost
+   * connection it's the same purchase, with what was changed in that form since. A form opened later with something else
+   * in it is another purchase.
+   */
+  async addPurchaseOnce(form, fields) {
+    const send = () => {
+      const before = form.tried;
+      form.tried = onceId('purchase');
+      return saveOnce('purchase', 'purchase', { fields }, async () => ({ id: await this.savePurchase(null, fields) }))
+        .then((r) => ({ ...r, ours: before === form.tried }));
+    };
+    let r = await send();
+    if (!r.same && !r.ours) {
+      onceDone('purchase');
+      r = await send();
+    }
+    const { id, updated_at } = r.result;
+    if (updated_at) seen.set(`purchase:${id}`, updated_at);
+    if (!r.same) await this.savePurchase(id, fields);
+    onceDone('purchase');
+    return id;
+  },
+  /**
    * 137: several at once, all or none, each with the checks savePurchase has: [{ id | request_id, fields }], or for a request
    * that follows its Budget line { request_id, line, was }. Returns [{ id }] in the same order (null for a Budget line).
    */
@@ -619,7 +643,7 @@ export const api = {
     unwrap(await supabase.rpc('move_sponsor_card', { p_id: id, p_stage: stage, p_position: position }));
   },
   async addSponsorComment(id, body) {
-    unwrap(await supabase.rpc('add_sponsor_comment', { p_id: id, p_body: body }));
+    await postOnce(`sponsor:${id}:comment`, 'sponsor_note', { id, body }, async () => unwrap(await supabase.rpc('add_sponsor_comment', { p_id: id, p_body: body })));
   },
   async setSponsorWatch(id, userId, on) {
     unwrap(await supabase.rpc('set_sponsor_watch', { p_id: id, p_user: userId, p_on: on }));
@@ -664,7 +688,7 @@ export const api = {
     unwrap(await supabase.rpc('claim_sponsor_card', { p_id: id, p_on: on }));
   },
   async logSponsorContact(id, date, note) {
-    unwrap(await supabase.rpc('log_sponsor_contact', { p_id: id, p_date: date || null, p_note: note }));
+    await postOnce(`sponsor:${id}:contact`, 'sponsor_contact', { id, date: date || '', note }, async () => unwrap(await supabase.rpc('log_sponsor_contact', { p_id: id, p_date: date || null, p_note: note })));
   },
   /** Rename (or merge, or with '' remove) a tag on every card. Returns how many cards changed. */
   async renameSponsorTag(from, to) {

@@ -690,8 +690,10 @@ export async function renderItem(el, { config, params, rerender }) {
       if (!body || posting.has(item.id)) return;   // a double tap posts it once, also when the page is drawn again meanwhile
       posting.add(item.id);
       const sent = e.target.querySelector('textarea').value;
-      const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)));
+      let first = false;
+      const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)).catch((err) => { first = !!err.firstTry; throw err; }));
       posting.delete(item.id);   // if it wasn't saved, what they wrote is still there to send again
+      if (first) return void again();   // an earlier try is posted: show it, and keep what's in the box now
       if (!ok) return;
       clearSent(`item:${item.id}:comment`, sent);
       await again();

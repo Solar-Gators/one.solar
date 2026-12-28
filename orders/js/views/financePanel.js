@@ -92,6 +92,7 @@ function refundFor(l, s) {
   return { vendor: vendorOf(l), ...(l.org ? { division_id: division ? l.org : '', subsystem_id: division ? '' : l.org } : l.request?.subsystem_id ? { subsystem_id: l.request.subsystem_id } : {}) };
 }
 async function refund(l, s) {
+  const once = {};
   const done = await pickDialog({ title: `Refund for ${l.number || `"${l.description}"`}`, ok: 'Record it',
     body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(l.amount.toFixed(2))}"></div>
         <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayISO()}"></div>
@@ -101,7 +102,7 @@ async function refund(l, s) {
       const amount = toAmount(f.elements.amount.value);
       if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
       if (Number(amount) > l.amount) throw new Error(`That's more than the ${fmtMoney(l.amount)} it cost.`);
-      await api.savePurchase(null, { season: s.season, description: `Refund: ${l.number ? `${l.number} ` : ''}${l.description}`.slice(0, 200), amount: `-${amount}`, category: l.category,
+      await api.addPurchaseOnce(once, { season: s.season, description: `Refund: ${l.number ? `${l.number} ` : ''}${l.description}`.slice(0, 200), amount: `-${amount}`, category: l.category,
         dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim() });
       return `Refund of ${fmtMoney(Number(amount))} recorded.`;
     } });

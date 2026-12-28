@@ -80,3 +80,107 @@ test('orders: Submit after a lost answer submits, with the changes, once; also a
   await expect(page.locator('h1')).toContainText('Changed too late');
   expect(await orders(page, 'Changed too late')).toEqual([{ status: 'Submitted', total: 20 }]);
 });
+
+test('a purchase, a comment and a sponsor note tried again are saved once', async ({ page }) => {
+  test.setTimeout(150000);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia@ufl.edu', password }, ['member', 'treasurer', 'admin']);
+  const bodies = async (table, where = 'true') => (await sql(page, `select body from ${table} where ${where} order by created_at`)).map((r) => r.body);
+
+  // a purchase, with its cost put right before the second try
+  await open(page, '/finances/', '.fin-tabs');
+  const dialog = page.locator('dialog[open]');
+  const buy = async (what, cost) => {
+    await expect(async () => {   // (the page is drawn again after a save)
+      if (!(await page.locator('#ap-what').count())) await page.locator('.os-create-btn').click({ timeout: 2000 });
+      await expect(page.locator('#ap-what')).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.fill('#ap-what', what); await page.fill('#ap-cost', cost);
+  };
+  const bought = () => sql(page, `select description, amount::float8 as amount from finance_purchases order by created_at`);
+  await buy('Battery wire', '25');
+  await lost(page, 'save_purchase_checked');
+  await dialog.locator('[type="submit"]').click();
+  await expect(dialog.locator('.alert-error')).toContainText("won't be saved twice");
+  await expect(dialog.locator('.alert-error')).not.toContainText(NEVER);
+  await net(page, {});
+  await page.fill('#ap-cost', '26');
+  await dialog.locator('[type="submit"]').click();
+  await expect(dialog).toHaveCount(0);
+  expect(await bought()).toEqual([{ description: 'Battery wire', amount: 26 }]);
+  // closed after a lost answer: something else typed in a new window is another purchase
+  await buy('Glue', '5');
+  await lost(page, 'save_purchase_checked');
+  await dialog.locator('[type="submit"]').click();
+  await expect(dialog.locator('.alert-error')).toBeVisible();
+  await dialog.locator('[data-pick-cancel]').click();
+  await net(page, {});
+  await buy('Tape', '7');
+  await dialog.locator('[type="submit"]').click();
+  await expect(dialog).toHaveCount(0);
+  expect((await bought()).map((p) => p.description)).toEqual(['Battery wire', 'Glue', 'Tape']);
+
+  // a Workbench comment: tried again, and posted after a reload while it was on its way
+  const key = await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const c = async (f, a) => { const { data, error } = await supabase.rpc(f, a); if (error) throw new Error(error.message); return data; };
+    const { id } = await c('pm_save_project', { p_id: null, p: { key: 'TYP', name: 'Chassis' } });
+    const [{ id: type }] = await window.fakeSql(`select id from pm_types where project_id = $1 and level = 1 order by sort limit 1`, [id]);
+    return (await c('pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: id, type_id: type, title: 'Weld' } })).key;
+  });
+  await page.goto('about:blank');
+  await open(page, `/projects/#/projects/item/${key}`, '[data-comment] .rt-area');
+  const write = async (form, text) => { await page.locator(`${form} .rt-area`).click(); await page.keyboard.type(text); };
+  const post = (form) => page.locator(`${form} [type="submit"]`).click();
+  await write('[data-comment]', 'one');
+  await lost(page, 'pm_comment');
+  await post('[data-comment]');
+  await expect(page.locator('.os-toast')).toContainText("won't be saved twice");
+  await net(page, {});
+  await post('[data-comment]');
+  await expect(page.locator('[data-comment] .rt-area')).toHaveText('');
+  await write('[data-comment]', 'two');
+  await lost(page, 'pm_comment');
+  await post('[data-comment]');
+  await expect(page.locator('.os-toast')).toContainText("won't be saved twice");
+  await page.reload();
+  await expect(page.locator('[data-comment] .rt-area')).toHaveText('two');
+  await post('[data-comment]');
+  await expect(page.locator('[data-comment] .rt-area')).toHaveText('');
+  expect(await bodies('pm_comments')).toEqual(['one', 'two']);
+  // changed before the second try: the first is posted, and what's in the box now stays there and is said not to be
+  await write('[data-comment]', 'three');
+  await lost(page, 'pm_comment');
+  await post('[data-comment]');
+  await expect(page.locator('.os-toast')).toContainText("won't be saved twice");
+  await net(page, {});
+  await write('[data-comment]', ' and more');
+  await post('[data-comment]');
+  await expect(page.locator('.os-toast')).toContainText('Your first try was saved after all');
+  await expect(page.locator('[data-comment] .rt-area')).toContainText('and more');
+  expect(await bodies('pm_comments')).toEqual(['one', 'two', 'three']);
+
+  // a comment on a request, and a sponsor note
+  const [{ request_number: number }] = await sql(page, `insert into requests (title, status, season, request_number, requester, subsystem, priority) values ('Bolts', 'Submitted', current_season(), 'SG-900', 'x', '', '') returning request_number`);
+  await page.goto('about:blank');
+  await open(page, `/orders/#/requests/${number}`, '[data-comment-form] .rt-area');
+  await write('[data-comment-form]', 'Which size?');
+  await lost(page, 'os_add_comment');
+  await post('[data-comment-form]');
+  await expect(page.locator('.os-comment-error')).toContainText("won't be saved twice");
+  await net(page, {});
+  await post('[data-comment-form]');
+  await expect(page.locator('[data-comment-form] .rt-area')).toHaveText('');
+  expect(await bodies('os_comments')).toEqual(['Which size?']);
+
+  const [{ id }] = await sql(page, `insert into sponsor_cards (name, stage, season) values ('Ford', 'contacted', current_season()) returning id`);
+  await page.goto('about:blank');
+  await open(page, `/sponsors/#/sponsors/${id}`, '#comment-form .rt-area');
+  await write('#comment-form', 'Called Jane');
+  await lost(page, 'add_sponsor_comment');
+  await post('#comment-form');
+  await expect(page.locator('#card-errors')).toContainText("won't be saved twice");
+  await net(page, {});
+  await post('#comment-form');
+  await expect(page.locator('#comment-form .rt-area')).toHaveText('');
+  expect(await bodies('sponsor_activity', `kind = 'comment'`)).toEqual(['Called Jane']);
+});

@@ -13,6 +13,8 @@ import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
 import { ask } from '../../shared/ask.js';
 import { toast } from '../../shared/toast.js';
+import { postOnce } from './once.js';
+import { friendlyMessage } from './messages.js';
 
 function unwrap({ data, error }) {
   if (error) throw new Error(error.message || 'Something went wrong.');
@@ -21,7 +23,9 @@ function unwrap({ data, error }) {
 
 export const listComments = async (kind, id) =>
   unwrap(await supabase.from('os_comments').select('id, author_id, author_name, body, created_at, deleted_at').eq('kind', kind).eq('ref_id', id).order('created_at'));
-export const addComment = async (kind, id, body) => unwrap(await supabase.rpc('os_add_comment', { p_kind: kind, p_id: id, p_body: body }));
+/** Sent again after a lost connection it's still posted once (once.js). */
+export const addComment = (kind, id, body) => postOnce(`${kind}:${id}:comment`, 'comment', { kind, id, body },
+  async () => unwrap(await supabase.rpc('os_add_comment', { p_kind: kind, p_id: id, p_body: body })));
 export const deleteComment = async (id) => unwrap(await supabase.rpc('os_delete_comment', { p_id: id }));
 
 let peopleCache = null;
@@ -105,7 +109,12 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
       box.querySelector('textarea')?.focus();
     } catch (err) {
       btn.disabled = false;
-      form.querySelector('.os-comment-error').textContent = err.message;
+      if (err.firstTry) {   // an earlier try is posted: show it
+        comments = await listComments(kind, id).catch(() => comments);
+        draw(ta.value);
+      }
+      const error = box.querySelector('.os-comment-error');
+      if (error) error.textContent = friendlyMessage(err);
     }
   };
   box.addEventListener('submit', (e) => {

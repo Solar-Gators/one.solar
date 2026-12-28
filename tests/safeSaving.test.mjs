@@ -95,6 +95,66 @@ await test('a refused order leaves nothing behind, and goes through once it is p
   assert.ok(await by(mel, 'save_request_once', token, order(), items(10), 'submit'));
 });
 
+const purchase = (what, amount) => ({ fields: { description: what, amount } });
+await test('a purchase, comment, item comment, sponsor note and logged contact sent twice are saved once', async () => {
+  const request = (await saved(await by(mel, 'save_request', null, order('Commented'), items(1), 'submit'))).id;
+  const card = (await one(`insert into sponsor_cards (name, stage, season) values ('Ford', 'contacted', current_season()) returning id`)).id;
+  const space = await by(admin, 'pm_save_project', null, { key: 'TYP', name: 'Chassis' });
+  const type = (await one(`select id from pm_types where project_id = $1 and level = 1 order by sort limit 1`, [space.id])).id;
+  const item = await by(admin, 'pm_create_item', uuid(), { project_id: space.id, type_id: type, title: 'Weld' });
+  const twice = async (who, what, p, table, args = []) => {
+    const id = uuid();
+    const was = await count(table, args);
+    const a = await by(who, 'os_save_once', id, what, p);
+    const b = await by(who, 'os_save_once', id, what, p);
+    assert.equal(a.again, false);
+    assert.deepEqual(b, { result: a.result, again: true, same: true }, what);
+    assert.equal(await count(table, args), was + 1, what);
+    return a.result;
+  };
+  const bought = await twice(tia, 'purchase', purchase('Battery wire', '25'), 'finance_purchases');
+  assert.ok(bought.id && bought.updated_at);
+  await twice(sam, 'comment', { kind: 'request', id: request, body: 'Ping @Mel Member' }, 'os_comments where ref_id = $1', [request]);
+  assert.equal(await count('os_mentions where user_id = $1', [mel]), 1);
+  await twice(admin, 'item_comment', { item: item.id, body: 'Looks good', mentions: [admin] }, 'pm_comments where item_id = $1', [item.id]);
+  await twice(admin, 'sponsor_note', { id: card, body: 'Called' }, `sponsor_activity where card_id = $1 and kind = 'comment'`, [card]);
+  await twice(admin, 'sponsor_contact', { id: card, date: '', note: 'Emailed' }, `sponsor_activity where card_id = $1 and kind = 'contacted'`, [card]);
+});
+await test('something else sent with the same id says so, and saves nothing', async () => {
+  const id = uuid();
+  const a = await by(tia, 'os_save_once', id, 'purchase', purchase('Glue', '5'));
+  const b = await by(tia, 'os_save_once', id, 'purchase', purchase('Glue', '50'));
+  assert.deepEqual(b, { result: a.result, again: true, same: false });
+  assert.equal(await count(`finance_purchases where description = 'Glue'`), 1);
+  await assert.rejects(by(tia, 'os_save_once', id, 'comment', {}), /used for something else/);
+});
+await test('each save is still refused to whoever could not do it, and the id stays free', async () => {
+  const id = uuid();
+  const request = (await one(`select id from requests limit 1`)).id;
+  const card = (await one(`select id from sponsor_cards limit 1`)).id;
+  const item = (await one(`select id from pm_items limit 1`)).id;
+  await assert.rejects(by(mel, 'os_save_once', id, 'purchase', purchase('Mine', '1')), /does not allow/);
+  await assert.rejects(by(mel, 'os_save_once', id, 'sponsor_note', { id: card, body: 'x' }), /does not allow/);
+  await assert.rejects(by(mel, 'os_save_once', id, 'sponsor_contact', { id: card, date: '', note: 'x' }), /Only whoever/);
+  await assert.rejects(by(guest, 'os_save_once', id, 'comment', { kind: 'request', id: request, body: 'x' }), /can't comment/);
+  await assert.rejects(by(guest, 'os_save_once', id, 'item_comment', { item, body: 'x' }));
+  await assert.rejects(by(admin, 'os_save_once', id, 'delete_everything', {}), /Unknown kind/);
+  await assert.rejects(by(null, 'os_save_once', id, 'purchase', {}), /permission denied/);
+  assert.equal(await count('os_saved_once where once_id = $1', [id]), 0);
+});
+await test('an id is one person\'s: someone else using it saves their own, and nobody can read the list', async () => {
+  const id = uuid();
+  await by(tia, 'os_save_once', id, 'purchase', purchase('Tia\'s', '5'));
+  const theirs = await by(admin, 'os_save_once', id, 'purchase', purchase('Ada\'s', '6'));
+  assert.equal(theirs.again, false);
+  await assert.rejects(as(tia, () => db.query('select * from os_saved_once')), /permission denied/);
+});
+await test('pages opened before the update still save without an id', async () => {
+  const p = await by(tia, 'save_purchase_checked', null, { description: 'Old page', amount: '3' }, null);
+  assert.ok(p.id);
+  assert.ok(await by(mel, 'save_request_once', null, order(), items(1), 'draft'));
+});
+
 await test('no answer: the message never says it was not saved', () => {
   const err = { message: 'TypeError: Failed to fetch', code: '' };
   assert.ok(isNoAnswer(err));
