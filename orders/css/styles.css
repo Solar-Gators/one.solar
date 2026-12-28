@@ -766,6 +766,7 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .task-list a:hover, .recent-list a:hover { border-color: #b9c9e4; background: #f7f9fd; }
 .task-text, .recent-title { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .task-count { flex: none; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--orange-strong); color: #fff; font-weight: 700; display: grid; place-items: center; }
+[data-theme="dark"] .task-count { background: var(--orange); }
 .task-go { color: var(--muted); font-size: 18px; }
 .all-clear { margin: 0; }
 .steps { list-style: none; counter-reset: step; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }

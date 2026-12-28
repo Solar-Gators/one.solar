@@ -824,13 +824,11 @@ body.os-framed .topbar .new-menu { display: none !important; }
   --font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* White text on the brand orange (#f26b1d) is hard to read (2.9:1); buttons and badges use this deeper one (4.6:1). */
   --orange-strong: #c94f0c;
-  --orange-text: #c94f0c;     /* orange words on a card */
   --orange-strong-hover: #a8430a;
 }
 :root[data-theme="dark"] {
-  --orange-strong: #cc4a12;   /* white text on it: 4.6:1 */
-  --orange-text: #f0662c;     /* words on a dark card need the lighter one */
-  --orange-strong-hover: #b83f0d;
+  --orange-strong: #e0541a;
+  --orange-strong-hover: #f0662c;
   /* Calmer dark mode: a little less blue, a little more contrast between surfaces. */
   --bg: #07142a;
   --surface: #0b1d38;
@@ -935,7 +933,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 16px; color: var(--green); }
 .os-inbox-preview { position: sticky; top: 68px; }
 .os-inbox-preview h2 { font-size: 20px; color: var(--navy); margin: 0 0 8px; }
-.os-urgent { color: var(--orange-text); }
+.os-urgent { color: var(--orange-strong); }
 @media (max-width: 760px) {
   .os-inbox { grid-template-columns: 1fr; }
   .os-inbox-preview { display: none; }
