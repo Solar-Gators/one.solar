@@ -21,6 +21,12 @@ async function yearOn(page) {
   return { last, now, y };
 }
 const band = (page) => page.locator('.season-band:not(.is-small)');
+/** Open a page of Finances and wait until it is drawn itself: until then the page before it is still there. */
+async function openPlace(page, place) {
+  await page.evaluate(() => document.getElementById('fin-tab')?.setAttribute('data-before', ''));
+  await page.goto(`/finances/#/finances/${place}`);
+  await expect(page.locator('#fin-tab:not([data-before])'), `${place} is drawn`).toHaveCount(1);
+}
 
 test('A season that ended says so on every page, stays there on reload and Back, and only late money changes it', async ({ page }) => {
   test.setTimeout(240_000);   // many pages, one after another
@@ -40,7 +46,7 @@ test('A season that ended says so on every page, stays there on reload and Back,
 
   // every page of it, opened by its address
   for (const place of ['purchases', 'budget', 'budget/Shell', 'funding', 'funding/University', 'sources', 'compare', 'edit-budgets']) {
-    await page.goto(`/finances/#/finances/${last}/${place}`);
+    await openPlace(page, `${last}/${place}`);
     await expect(band(page), place).toContainText(text);
     await expect(page.locator('#fin-tab > *').first(), place).toBeVisible();
     await expect(page.locator('#fin-tab :is(input:not([type="search"], #ledger-q, [data-subs]), textarea, [data-money-in], [data-edit-fund], [data-delete-fund], [data-edit-budget], [data-budget], [data-next], [data-tick])'), place).toHaveCount(0);
@@ -62,7 +68,8 @@ test('A season that ended says so on every page, stays there on reload and Back,
     await page.setViewportSize(size);
     await page.evaluate(() => scrollTo(0, 500));
     await expect(band(page)).toBeInViewport({ ratio: 0.95 });
-    expect(await page.evaluate(() => { const r = document.querySelector('.season-band').getBoundingClientRect(); return document.querySelector('.season-band').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
+    // nothing covers it, once the side menu has finished sliding away on a narrower window (.18s)
+    await expect.poll(() => page.evaluate(() => { const r = document.querySelector('.season-band').getBoundingClientRect(); return document.querySelector('.season-band').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), { timeout: 5000 }).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -156,7 +163,7 @@ test('Compare: nothing yet, then the same day last season, all of it, renamed, n
   await page.reload();
   await expect(page.locator('.fin-tabs')).toBeVisible();
   for (const place of ['purchases', 'budget', 'funding', 'compare']) {
-    await page.goto(`/finances/#/finances/${last}/${place}`);
+    await openPlace(page, `${last}/${place}`);
     await expect(band(page), place).toContainText(last);
     await expect(page.locator('#fin-tab > *').first(), place).toBeVisible();
     await expect(page.locator('#fin-late, #fin-tab [data-next], [data-edit-budgets], [data-edit-fund]'), place).toHaveCount(0);
@@ -174,8 +181,8 @@ test('Who sees an ended season: whoever sees Finances, without the late money bu
     const [{ v }] = await q(page, `select exists (select 1 from role_permissions where role = any($1) and permission = 'finances.view') v`, [roles]);
     expect(v, who).toBe(sees);
     for (const place of ['budget', 'compare', 'funding']) {
-      await page.goto(`/finances/#/finances/${last}/${place}`);
-      await page.waitForTimeout(700);
+      if (sees) await openPlace(page, `${last}/${place}`);
+      else await page.goto(`/finances/#/finances/${last}/${place}`), await page.waitForTimeout(700);
       if (sees) await expect(band(page), `${who} ${place}`).toContainText(last);
       else await expect(page.locator('#fin-tab'), `${who} ${place}`).toHaveCount(0);
       await expect(page.locator('#fin-late, [data-take-back]'), who).toHaveCount(0);
