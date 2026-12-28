@@ -141,7 +141,6 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   // The next season: blank, then last year's amounts; last year's page keeps its own
   await q(`update app_settings set value = value || '{"season": "2031-2032"}' where key = 'general'`);
   await open(page, '/finances/', '.fin-tabs');
-  await page.selectOption('#fin-season', '2031-2032').catch(() => {});
   await page.goto('/finances/#/finances/edit-budgets');
   await expect(page.locator('[data-copy-last]')).toContainText(`Copy ${season}'s amounts`);
   await shot('finances-new-season');
@@ -150,8 +149,9 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await page.locator('[data-budget="Electrical"]').fill('1200');
   await page.locator('[data-budget="Electrical"]').press('Enter');
   await expect.poll(async () => (await budgets(page)).amounts.Electrical).toBe('1200.00');
-  await page.selectOption('#fin-season', season);
-  await expect(page.getByText(`${season}'s budgets, as they were when that season ended.`)).toBeVisible();
+  await page.goto(`/finances/#/finances/${season}/budget`);
+  await expect(page.locator('.season-band')).toContainText(`You're looking at ${season}, which has ended.`);
+  await expect(page.getByText('The names and amounts are the ones the season ended with.')).toBeVisible();
   await expect(page.locator('[data-item="Electrical"]')).toContainText('$1,000');
   await expect(page.locator('[data-edit-budgets]')).toHaveCount(0);
   await expect(page.locator('[data-budget]')).toHaveCount(0);

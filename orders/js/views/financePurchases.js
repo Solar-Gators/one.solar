@@ -1,7 +1,7 @@
 /**
  * Finances → Purchases: a line for each purchase, in groups by what it needs next (To submit, With the department, On the
  * way, Receipt missing, Done), with a button that does it. "Newest first" and the other sorts are plain lists; people who may
- * only look, and seasons that are over, always get those, without the buttons. Pick a purchase for everything else about it
+ * only look, and seasons that are over, always get those, without the buttons. What came after a season ended is a group of its own on top. Pick a purchase for everything else about it
  * (financePanel.js), tick several to change them together (financeSeveral.js). The rows are also used on a category's page
  * (financeCategory.js).
  */
@@ -12,7 +12,7 @@ import { toast } from '../../../shared/toast.js';
 import { STEPS, COMMITTED, SPENT, NO_CATEGORY, GROUPS, groupOf, moneyOf, linesIn, nextStep, stepForAll, needsReceipt, stepOf } from '../ledger.js';
 import { seasonYears, monthsOf, monthIn } from '../financeMath.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
-import { view, clearFilters, track, saving, showBoxError, stepChip } from './financeState.js';
+import { view, at, clearFilters, track, saving, showBoxError, stepChip } from './financeState.js';
 import { monthName, plural } from './financeParts.js';
 import { tooBig } from './financeAdd.js';
 import { panelHTML, bindPanel } from './financePanel.js';
@@ -24,7 +24,7 @@ const picked = new Set();   // the ticked lines (their keys)
 
 export const lineName = (l) => l.description || (l.number ? `Request ${l.number}` : 'New purchase');
 /** Files on a request need request.order or request.review; on a purchase, finances.edit. The database checks it too. */
-export const mayAttach = (l) => (l.kind === 'request' ? auth.can('request.order') || auth.can('request.review') : auth.can('finances.edit') && !!l.purchaseId);
+export const mayAttach = (l, s) => !s.over && (l.kind === 'request' ? auth.can('request.order') || auth.can('request.review') : auth.can('finances.edit') && !!l.purchaseId);
 const daysSince = (date, today) => Math.round((Date.parse(today) - Date.parse(date)) / 864e5);
 const forWhom = (l) => (l.kind === 'request' ? l.request.subsystem : l.orgName) || '';
 export const vendorOf = (l) => (l.kind === 'request' ? (l.request.vendors || []).join(', ') : l.vendor) || '';
@@ -103,7 +103,7 @@ export function nextButton(l, s) {
   const step = nextStep(l);
   if (step?.onRequest) return `<a class="btn btn-sm" href="#/requests/${esc(l.number)}" title="Done on the request itself: it records the ${step.key === 'ordered' ? 'date and order number' : 'date and where it is'}">${esc(step.label)} ↗</a>`;
   if (step) return `<button type="button" class="btn btn-sm" data-next="${esc(step.key)}" aria-label="${esc(`${step.label}: ${lineName(l)}`)}">${esc(step.label)}</button>`;
-  return s.receiptsKnown && needsReceipt(l, s.fileCount(l)) && mayAttach(l) ? `<button type="button" class="btn btn-sm" data-add-receipt aria-label="${esc(`Add receipt: ${lineName(l)}`)}">Add receipt</button>` : '';
+  return s.receiptsKnown && needsReceipt(l, s.fileCount(l)) && mayAttach(l, s) ? `<button type="button" class="btn btn-sm" data-add-receipt aria-label="${esc(`Add receipt: ${lineName(l)}`)}">Add receipt</button>` : '';
 }
 /**
  * cols: which columns, in order: pick, name, category, status, since, date, receipt, cost, next. chip: false where the group
@@ -117,8 +117,8 @@ export function purchaseRow(l, s, { cols, chip = true, on = false }) {
   const cell = {
     pick: () => `<td class="fp-pick"><input type="checkbox" data-tick ${picked.has(l.key) ? 'checked' : ''} aria-label="Pick ${esc(lineName(l))}"></td>`,
     name: () => `<td class="fp-name"><button type="button" data-open title="${esc(lineName(l))}">${esc(lineName(l))}</button><span>${esc(about) || '&nbsp;'}</span></td>`,
-    category: () => `<td class="fp-cat"><a href="#/finances/budget/${encodeURIComponent(l.category || NO_CATEGORY)}" data-go-category="${esc(l.category)}">${esc(l.category || 'No category')}</a></td>`,
-    status: () => `<td class="fp-status">${chip ? stepChip(l.status) : ''}</td>`,
+    category: () => `<td class="fp-cat"><a href="${at(`budget/${encodeURIComponent(l.category || NO_CATEGORY)}`)}" data-go-category="${esc(l.category)}">${esc(l.category || 'No category')}</a></td>`,
+    status: () => `<td class="fp-status">${s.over && l.amount < 0 ? '<span class="step-chip step-lightgreen">Refund</span>' : chip ? stepChip(l.status) : ''}</td>`,
     since: () => `<td class="fp-since">${days >= 0 && l.status !== 'cancelled' ? `<span class="${l.status === 'ordered' && days >= LATE ? late : 'muted'}" title="Since ${esc(fmtDate(l.date))}">${days ? plural(days, 'day') : 'Today'}</span>` : ''}</td>`,
     date: () => `<td class="fp-date muted">${l.date ? fmtDate(l.date) : 'No date'}</td>`,
     receipt: () => `<td class="fp-receipt">${files ? `<span class="muted" title="${plural(files, 'file')}">📎 ${files}</span>` : s.receiptsKnown && needsReceipt(l, files) ? `<span class="${late}">Missing</span>` : ''}</td>`,
@@ -146,14 +146,14 @@ export function rowClick(e, l, s) {
 export function drawPurchases(box, s) {
   const { canEdit, categories, lines } = s;
   const asks = canEdit && !s.over;   // says what's next
-  const several = canEdit && s.schema >= 134;   // changing several is one database call (134)
+  const several = canEdit && s.schema >= 137;   // changing several is one database call (137)
   const sorts = asks ? SORTS : SORTS.slice(1);
   const sort = sorts.some(([k]) => k === view.sort) ? view.sort : sorts[0][0];
   const group = (l) => groupOf(l, s.receiptsKnown ? s.fileCount(l) : 1);
   for (const k of picked) if (!lines.some((l) => l.key === k)) picked.delete(k);
   if (!several) picked.clear();
   const isDept = (l) => group(l) === 'dept';
-  const statusIs = (l, st) => (st === '@spent' ? SPENT.has(l.status) : st === '@waiting' ? COMMITTED.has(l.status) : st === '@dept' ? isDept(l) : l.status === st);
+  const statusIs = (l, st) => (st === '@spent' ? SPENT.has(l.status) : st === '@waiting' ? COMMITTED.has(l.status) : st === '@dept' ? isDept(l) : st === '@never' ? !SPENT.has(l.status) : l.status === st);
   const bare = (l) => s.receiptsKnown && needsReceipt(l, s.fileCount(l));
 
   const shown = () => {
@@ -175,11 +175,17 @@ export function drawPurchases(box, s) {
   const sum = (list) => { const m = moneyOf(list); return `${m.count} · <span class="num">${fmtMoney(m.total)}</span>`; };
   const heading = (inside, cls = '') => `<tr class="fp-group${cls}"><td colspan="${cols.length}"><div>${inside}</div></td></tr>`;
   const rows = (list, chip = true) => list.map((l) => purchaseRow(l, s, { cols, chip, on: isOpen(l) })).join('');
-  const months = (list) => [...new Set(list.map((l) => l.date.slice(0, 7)))].map((k) => {
+  const byMonth = (list) => [...new Set(list.map((l) => l.date.slice(0, 7)))].map((k) => {
     const of = list.filter((l) => l.date.slice(0, 7) === k);
     const m = moneyOf(of);
     return heading(`<span><strong>${k ? monthName(k) : 'No date'}</strong> ${plural(m.count, 'purchase')}</span><span class="num">${fmtMoney(m.total)}</span>`, ' is-month') + rows(of);
   }).join('');
+  const months = (list) => {
+    const after = s.over ? list.filter(s.isAfter) : [];
+    if (!after.length) return byMonth(list);
+    const m = moneyOf(after);
+    return heading(`<span><strong>After it ended</strong> ${plural(m.count, 'purchase')}</span><span class="num">${fmtMoney(m.total)}</span>`) + rows(after) + byMonth(list.filter((l) => !s.isAfter(l)));
+  };
   const grouped = (list) => GROUPS.map(([key, label]) => {
     const of = list.filter((l) => group(l) === key);
     if (!of.length) return '';
@@ -195,8 +201,8 @@ export function drawPurchases(box, s) {
   const quick = [
     { label: 'All', status: '', receipt: '', n: lines.length },
     ...(asks ? [{ label: 'To submit', status: 'to_submit', receipt: '', n: lines.filter((l) => l.status === 'to_submit').length }, { label: 'With the dept', status: '@dept', receipt: '', n: lines.filter(isDept).length }] : []),
-    ...(s.over ? [] : [{ label: 'On the way', status: 'ordered', receipt: '', n: lines.filter((l) => l.status === 'ordered').length }]),
-    ...(canEdit && s.receiptsKnown ? [{ label: 'No receipt', status: '', receipt: 'missing', n: lines.filter(bare).length }] : []),
+    ...(s.over ? [{ label: 'Never bought', status: '@never', receipt: '', n: lines.filter((l) => !SPENT.has(l.status)).length }] : [{ label: 'On the way', status: 'ordered', receipt: '', n: lines.filter((l) => l.status === 'ordered').length }]),
+    ...(s.mayEdit && s.receiptsKnown ? [{ label: 'No receipt', status: '', receipt: 'missing', n: lines.filter(bare).length }] : []),
   ];
   const isOn = (x) => view.status === x.status && (view.receipt || '') === x.receipt && !view.q && !view.category && !view.when;
   const drawQuick = () => {
@@ -217,7 +223,7 @@ export function drawPurchases(box, s) {
     const at = had && [had.closest('[data-line]')?.dataset.line, ['open', 'tick', 'next'].find((k) => k in had.dataset)];
     table.innerHTML = list.length
       ? `${purchaseHead(cols)}<tbody id="ledger-body">${sort === 'next' ? grouped(list) : ['newest', 'oldest'].includes(sort) ? months(list) : rows(list)}</tbody>`
-      : `<tbody id="ledger-body"><tr><td class="muted sheet-empty">${lines.length ? 'Nothing matches.' : 'No purchases yet this season. Approved requests show up here on their own.'}</td></tr></tbody>`;
+      : `<tbody id="ledger-body"><tr><td class="muted sheet-empty">${lines.length ? 'Nothing matches.' : s.over ? `Nothing was bought in ${esc(s.season)}.` : 'No purchases yet this season. Approved requests show up here on their own.'}</td></tr></tbody>`;
     if (at?.[0] && at[1]) table.querySelector(`[data-line="${CSS.escape(at[0])}"] [data-${at[1]}]`)?.focus();
     const count = box.querySelector('[data-list-count]');
     count.textContent = `${list.length === lines.length ? lines.length : `${list.length} of ${lines.length}`} · ${fmtMoney(moneyOf(list).total)}`;
@@ -244,7 +250,7 @@ export function drawPurchases(box, s) {
 
   const count = (test) => lines.filter(test).length;
   const filters = [
-    { key: 'status', label: 'Step', all: 'Any step', options: [['@waiting', `Approved, not ordered (${count((l) => COMMITTED.has(l.status))})`], ['@dept', `With the department (${count(isDept)})`], ['@spent', `Bought (${count((l) => SPENT.has(l.status))})`],
+    { key: 'status', label: 'Step', all: 'Any step', options: [...(s.over ? [['@never', `Never bought (${count((l) => !SPENT.has(l.status))})`]] : []), ['@waiting', `Approved, not ordered (${count((l) => COMMITTED.has(l.status))})`], ['@dept', `With the department (${count(isDept)})`], ['@spent', `Bought (${count((l) => SPENT.has(l.status))})`],
       ...STEPS.filter((x) => !x.hidden || lines.some((l) => l.status === x.key)).map((x) => [x.key, `${x.label} (${count((l) => l.status === x.key)})`])] },
     { key: 'category', label: 'Category', all: 'All categories', options: [...categories.map((c) => [c, c]), ...(lines.some((l) => !l.category) ? [[NO_CATEGORY, 'No category']] : [])] },
     ...(seasonYears(s.season) ? [{ key: 'when', label: 'Month', all: 'All season', options: [...monthsOf(s.season).map((m) => [m, monthName(m)]), ['none', 'No date']] }] : []),
@@ -252,14 +258,14 @@ export function drawPurchases(box, s) {
   if (!view.remembered) Object.assign(view, rememberedFilters('finances-purchases', filters), { remembered: true });
   box.innerHTML = `
     <div class="fin-tools"><div class="list-views" role="group" aria-label="Quick lists" data-quick></div>
-      ${listBar({ q: view.q, placeholder: 'Search', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
+      ${listBar({ q: view.q, placeholder: s.over ? `Search ${s.season}` : 'Search', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
         extra: `<select id="ledger-sort" class="list-bar-select" aria-label="Sort">${sorts.map(([k, l]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` })}</div>
     <div class="ledger-split fp-split">
       <div class="card fp-card"><table class="fp-table"></table></div>
       <aside class="card ledger-panel fin-panel" id="ledger-panel" aria-label="The picked purchase" hidden></aside>
     </div>
     <div data-several-host></div>
-    <p class="hint">Requests show up here once they're approved. "Add a purchase" is for anything bought outside the site.</p>`;
+    ${s.over ? '' : '<p class="hint">Requests show up here once they\'re approved. "Add a purchase" is for anything bought outside the site.</p>'}`;
 
   bindListBar(box, { id: 'finances-purchases', filters, values: view, onChange: drawList });
   const lineOf = (node) => lines.find((l) => l.key === node.closest('[data-line]')?.dataset.line);

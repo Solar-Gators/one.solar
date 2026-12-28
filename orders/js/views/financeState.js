@@ -8,11 +8,13 @@ import { requestFields } from '../formFields.js';
 import { stepOf } from '../ledger.js';
 
 /**
- * tab: purchases, budget or funding. edit: Budget's or Funding's table for changing things. category: a category's own page.
+ * season: the one showing; now: the one that's going on. tab: purchases, budget or funding. edit: Budget's or Funding's table for changing things. category: a category's own page.
  * source: the funding source to show in the table. when: a month ("2026-10") or "none" (no date). status: a step, or "@spent" /
  * "@waiting" / "@dept" for several. sort: '' is the usual one ("What's next" for whoever edits, else newest first).
  */
-export const view = { tab: '', edit: false, page: '', source: '', season: '', q: '', status: '', category: '', receipt: '', when: '', sort: '', open: '', folded: { done: true, cancelled: true }, remembered: false };
+export const view = { tab: '', edit: false, page: '', source: '', season: '', now: '', q: '', status: '', category: '', receipt: '', when: '', sort: '', open: '', folded: { done: true, cancelled: true }, remembered: false };
+/** The address of a place in Finances, in the season that's showing: at('budget/Aero'). This season's say no season. */
+export const at = (place, season = view.season) => `#/finances/${season && season !== view.now ? `${season}/` : ''}${place}`;
 export const clearFilters = () => Object.assign(view, { q: '', status: '', category: '', receipt: '', when: '' });
 /** Where the page came from, for "← Back to …": [{ name, hash, filters }], the last one is the page before. */
 export const trail = [];

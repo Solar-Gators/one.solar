@@ -26,7 +26,7 @@ export function drawSource(box, s) {
   const stat = (label, value, note = '', title = '') => `<div data-stat="${esc(label)}"><span class="muted small">${label}</span><strong${title ? ` title="${esc(title)}"` : ''}>${value}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
   const sum = (list) => list.reduce((t, x) => t + Number(x.amount || 0), 0);
   const payRows = [
-    ...paid.map((p) => `<tr><td>${fmtDate(p.received_on)}</td><td class="fo-note">${esc(p.note || '')}</td><td class="num">${fmtMoney(Number(p.amount))}</td>${canEdit ? `<td class="fo-off"><button type="button" class="icon-btn" data-take-off="${esc(p.id)}" aria-label="Take off the ${esc(fmtMoney(Number(p.amount)))} payment of ${esc(fmtDate(p.received_on))}" title="Take it off">&times;</button></td>` : ''}</tr>`),
+    ...paid.map((p) => `<tr><td>${fmtDate(p.received_on)}</td><td class="fo-note">${esc(p.note || '')}${s.ended && p.received_on > s.ended ? `${p.note ? ' · ' : ''}<span class="muted">came after ${esc(s.season)} ended</span>` : ''}</td><td class="num">${fmtMoney(Number(p.amount))}</td>${canEdit ? `<td class="fo-off"><button type="button" class="icon-btn" data-take-off="${esc(p.id)}" aria-label="Take off the ${esc(fmtMoney(Number(p.amount)))} payment of ${esc(fmtDate(p.received_on))}" title="Take it off">&times;</button></td>` : ''}</tr>`),
     ...(old ? [`<tr><td>${f.received_on ? fmtDate(f.received_on) : 'No date'}</td><td class="fo-note muted">${paid.length ? 'Before the payments listed' : ''}</td><td class="num">${fmtMoney(old)}</td>${canEdit ? '<td></td>' : ''}</tr>`] : []),
   ];
   const table = (rows) => `<table class="fo-table">${rows.join('')}</table>`;

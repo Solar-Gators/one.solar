@@ -9,22 +9,25 @@
  *                season's notes (financeMonths.js), #/finances/funding; a source's own page (financeSource.js), #/finances/funding/ECE;
  *                and a line for each source (financeSources.js), #/finances/sources, or with one of them open, #/finances/sources/ECE.
  * Under ⋯: what's used once a season, and the download of the old custom sheets, if there are any (financeOldSheets.js).
+ *   Compare    — a season next to an earlier one (financeCompare.js), #/finances/compare.
+ * An earlier season has its name in front, #/finances/2026-2027/budget/Aero. It opens as it ended, says so on every page, and
+ * nothing in it can be changed; late money or a refund is the one thing that can be added (financeSeason.js, 138).
  * Someone who edits Finances starts on Purchases, someone who only looks starts on Budget.
  * Every total comes from js/ledger.js and js/financeMath.js. Viewing needs finances.view; changing, finances.edit.
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, errorBox, softReads, setFlash, takeFlash, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { setMainAction } from '../../../shared/frame.js';
 import { ask } from '../../../shared/ask.js';
 import { fieldOptions } from '../formFields.js';
-import { workflowSettings } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
-import { STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory } from '../ledger.js';
+import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory } from '../ledger.js';
 import { seasonYears, moneyDue, findSource } from '../financeMath.js';
-import { seasonFunding } from '../seasonMath.js';
-import { view, trail, clearFilters, toAmount, saving, changes, typingIn, typedIn, rememberFocus, refocus, SAVED_BOXES, boxError, noBoxError, budgetFields } from './financeState.js';
+import { seasonFunding, endedSeason, seasonNumbers, settled, namesNow } from '../seasonMath.js';
+import { seasonButton, bindSeasonMenu, endedBand } from '../seasonMenu.js';
+import { view, at as placeAt, trail, clearFilters, toAmount, saving, changes, typingIn, typedIn, rememberFocus, refocus, SAVED_BOXES, boxError, noBoxError, budgetFields } from './financeState.js';
 import { drawPurchases } from './financePurchases.js';
 import { drawBudget } from './financeBudget.js';
 import { drawCategory } from './financeCategory.js';
@@ -34,11 +37,12 @@ import { drawSources } from './financeSources.js';
 import { drawSource } from './financeSource.js';
 import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
-import { sponsorIncome } from './financeSeason.js';
+import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack, dayOf } from './financeSeason.js';
+import { drawCompare } from './financeCompare.js';
 
 const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding']];
 /** The first part of an address → its tab, and whether it's the table for changing things. */
-const PLACES = { purchases: ['purchases'], budget: ['budget'], 'edit-budgets': ['budget', true], funding: ['funding'], sources: ['funding', true],
+const PLACES = { purchases: ['purchases'], budget: ['budget'], 'edit-budgets': ['budget', true], funding: ['funding'], sources: ['funding', true], compare: ['budget'],
   overview: ['funding'], cash: ['funding'], notes: ['funding'] };   // pages there used to be: where their content is now
 const TAB_KEY = 'onesolar.finances.tab';   // a reload stays on the tab it was on (this browser tab only)
 const stored = (key) => {
@@ -52,29 +56,49 @@ const store = (key, value) => {
   try { sessionStorage.setItem(key, value); } catch { /* private window: a reload starts afresh */ }
 };
 /** The address of what's in `view`. */
-const hashOf = (v) => `#/finances/${v.tab === 'budget' ? (v.edit ? 'edit-budgets' : 'budget') : v.tab === 'funding' ? (v.edit ? 'sources' : 'funding') : 'purchases'}${
-  v.page ? `/${encodeURIComponent(v.page)}` : v.source ? `/${encodeURIComponent(v.source)}` : ''}`;
+const hashOf = (v) => placeAt(`${v.tab === 'budget' ? (v.compare ? 'compare' : v.edit ? 'edit-budgets' : 'budget') : v.tab === 'funding' ? (v.edit ? 'sources' : 'funding') : 'purchases'}${
+  v.compare ? (v.with ? `/${v.with}` : '') : v.page ? `/${encodeURIComponent(v.page)}` : v.source ? `/${encodeURIComponent(v.source)}` : ''}`);
 /** What it's called in "← Back to …". */
-const nameOf = (v) => (v.page ? (v.page === NO_CATEGORY ? 'No category' : v.page) : v.edit && v.tab === 'budget' ? 'Edit budgets' : v.edit ? 'Sources' : v.source ? v.sourceName || v.source : TABS.find(([k]) => k === v.tab)?.[1] || 'Budget');
+const nameOf = (v) => (v.compare ? 'Compare' : v.page ? (v.page === NO_CATEGORY ? 'No category' : v.page) : v.edit && v.tab === 'budget' ? 'Edit budgets' : v.edit ? 'Sources' : v.source ? v.sourceName || v.source : TABS.find(([k]) => k === v.tab)?.[1] || 'Budget');
 let adding = false;   // the "Add a purchase" form is open
 
 // another page of this app: its own button is not ours
-globalThis.addEventListener?.('hashchange', () => { if (!location.hash.startsWith('#/finances')) setMainAction(); });
+let stepsNow = null;
+globalThis.addEventListener?.('hashchange', () => {
+  if (location.hash.startsWith('#/finances')) return;
+  setMainAction();
+  if (stepsNow) setLedgerSettings(stepsNow);   // an earlier season may have had other steps
+});
+const summaries = new Map();   // the season menu's lines, until the page is drawn again
 
 export async function renderFinances(el, ctx) {
   const { config, reloadConfig } = ctx;
-  const canEdit = auth.can('finances.edit');
-  const [asked = '', name = ''] = ctx.params?.parts || [];
+  const mayEdit = auth.can('finances.edit');
+  const [inSeason = '', asked = '', name = ''] = ctx.params?.parts || [];
+  // the season is part of the address, so a reload, Back and a link stay in it; without one it's this season
+  const season = inSeason && inSeason < config.season ? inSeason : config.season;
+  const over = season !== config.season;
+  const canEdit = mayEdit && !over;   // nothing in a season that ended is changed here
+  view.now = config.season;
+  if (view.season !== season) {
+    if (view.season) Object.assign(view, { open: '', folded: { done: true, cancelled: true }, sort: '' }), clearFilters();
+    trail.length = 0;
+    view.season = season;
+  }
+  stepsNow = config.ledger || {};
+  setLedgerSettings(stepsNow);
+  summaries.clear();
   if (PLACES[asked]) {
     const [tab, edit = false] = PLACES[asked];
     if (trail.length && trail.at(-1).hash === location.hash) {   // back where we came from (the link, or the browser's Back)
       Object.assign(view, trail.pop().filters);
       view.open = '';
     }
-    Object.assign(view, { tab, edit, page: tab === 'budget' && !edit ? name : '', source: tab === 'funding' ? name : '' });
+    const compare = asked === 'compare';
+    Object.assign(view, { tab, edit, compare, with: compare && /^\d{4}-\d{4}$/.test(name) && name < season ? name : '', page: tab === 'budget' && !edit && !compare ? name : '', source: tab === 'funding' ? name : '' });
   } else {
-    const [tab] = PLACES[view.tab] || PLACES[stored(TAB_KEY)] || [canEdit ? 'purchases' : 'budget'];
-    Object.assign(view, { tab, edit: false, page: '', source: '' });
+    const [tab] = PLACES[view.tab] || PLACES[stored(TAB_KEY)] || [mayEdit ? 'purchases' : 'budget'];
+    Object.assign(view, { tab, edit: false, compare: false, with: '', page: '', source: '' });
   }
   store(TAB_KEY, view.tab);
   const canBudget = canEdit && (auth.can('request.order') || auth.can('workflow.edit'));
@@ -85,8 +109,6 @@ export async function renderFinances(el, ctx) {
   const at = location.hash;
   const changesBefore = changes;
   const purchases = await api.listPurchases();
-  if (!view.season) view.season = config.season;
-  const season = view.season;
 
   if (purchases === null) {
     el.innerHTML = `${takeFlash()}<div class="page-header"><div><h1>Finances</h1></div></div>
@@ -95,13 +117,12 @@ export async function renderFinances(el, ctx) {
   }
 
   // 097: the budgets in use are this season's; an earlier season shows the ones it ended with (or none, if none were kept)
-  const thisSeason = season === config.season || Number(config.schemaVersion) < 97;
-  const inUse = workflowSettings(config).budgets;
+  const thisSeason = !over;
   const load = softReads();
   const schema = Number(config.schemaVersion);
   const years = seasonYears(season);
   const lastSeason = years ? `${years[0] - 1}-${years[0]}` : '';
-  const [requests, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsors, filed, last, payments, lastRequests, org, oldSheets] = await Promise.all([
+  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -109,12 +130,14 @@ export async function renderFinances(el, ctx) {
     load(api.attachmentCounts('purchase'), null, 'which purchases have files'),
     load(api.attachmentCounts('request'), null, 'which requests have files'),
     sponsorIncome(config, season),
-    thisSeason ? null : api.seasonBudgets(season),
+    thisSeason || schema < 97 ? null : api.seasonBudgets(season),
     thisSeason && canBudget && Number(config.schemaVersion) >= 97 ? api.lastSeasonBudgets(season) : null,
     schema >= 104 ? api.listFundPayments() : [],
     lastSeason ? load(api.listRequests(['Approved', 'Ordered', 'Received'], { season: lastSeason }), [], "last season's purchases") : [],
-    schema >= 133 ? load(api.orgTree(), null, 'the list of subsystems') : null,
-    canEdit ? load(api.hasOldSheets(), false, 'whether there are old custom sheets to download') : false,
+    schema >= 137 ? load(api.orgTree(), null, 'the list of subsystems') : null,
+    mayEdit ? load(api.hasOldSheets(), false, 'whether there are old custom sheets to download') : false,
+    over && schema >= 138 ? api.finishedSeason(season) : null,
+    schema >= 138 ? load(api.categoryRenames(), [], 'which categories were renamed') : [],
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -126,9 +149,14 @@ export async function renderFinances(el, ctx) {
     return renderFinances(el, ctx);
   }
   rememberFocus();
-  const budgets = thisSeason ? inUse : { ...inUse, ...(filed || {}), amounts: filed?.amounts || {}, field: inUse.field };
+  // 138: an earlier season is shown with everything named as it was when it ended
+  const then = over ? endedSeason(past, { season, requests: requestsNow, purchases, funds, stages: config.sponsors?.stages, budgets: budgetsOf(config, season, filed) }) : null;
+  const sponsors = past ? { received: 0, pledged: 0, cards: then.counted } : sponsorsNow;
+  const requests = then?.requests || requestsNow;
+  if (then?.ledger) setLedgerSettings(then.ledger);
+  const budgets = then?.budgets || budgetsOf(config, season);
   const hasAmount = new Set(Object.keys(budgets.amounts || {}).map((k) => k.trim().toLowerCase()));
-  const copyFrom = last && { season: last.season, count: Object.keys(last.budgets.amounts || {}).filter((k) => !hasAmount.has(k.trim().toLowerCase())).length };
+  const copyFrom = last && { season: last.season, count: Object.keys(last.budgets.amounts || {}).map(namesNow(renames, last.season, season)).filter((k) => !hasAmount.has(k.trim().toLowerCase())).length };
   // "+ Add a purchase" used to save a blank row right away; one left untouched for an hour was
   // abandoned, so tidy it away instead of showing an empty line forever.
   // Not when the file counts didn't load: a row could hold nothing but its receipt.
@@ -142,13 +170,16 @@ export async function renderFinances(el, ctx) {
       api.deletePurchase(p.id).catch(() => {});
     }
   }
-  const lines = ledgerLines({ requests, purchases, field: budgets.field, season });
+  const lines = ledgerLines({ requests, purchases: then?.purchases || purchases, field: budgets.field, season });
   const table = budgetTable(lines, budgets.amounts, budgets.order, schema >= 58 ? budgets.parents : {});
+  if (over) Object.assign(table, { rows: table.rows.map(settled), total: settled(table.total) });
   const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason }) : [];
+  const nowCalled = namesNow(renames, lastSeason, season);   // renamed since: the same category
+  if (renames.length) for (const l of lastLines) l.category = l.category && nowCalled(l.category);
 
   const funding = seasonFunding(funds, sponsors);
   funding.onHand = funding.received - table.total.spent;
-  const seasonList = [...new Set([config.season, ...seasons, ...purchases.map((p) => p.season)])].filter(Boolean).sort().reverse();
+  const seasonList = [...new Set([config.season, season, ...seasons, ...purchases.map((p) => p.season)])].filter((x) => x && x <= config.season).sort().reverse();
   const field = budgetFields(config).find((f) => f.key === budgets.field);
   const categories = [...new Set([
     ...Object.keys(budgets.amounts || {}),
@@ -158,7 +189,6 @@ export async function renderFinances(el, ctx) {
   const fileCount = (l) => (l.kind === 'request' ? requestFiles?.[l.request.id] : purchaseFiles?.[l.purchaseId]) || 0;
 
   const today = todayISO();
-  const over = season !== config.season;   // another season than this one: nothing there is waiting, late, or asked for
   const due = moneyDue(funds, sponsors.pledged, over ? '' : today);
   const thisBudget = canBudget && thisSeason;
   // a category nobody has: Budget, and say so (renamed since the link was sent, or another season's)
@@ -182,29 +212,30 @@ export async function renderFinances(el, ctx) {
   const count = (list, says) => (list.length ? [list.length, says] : null);
   const marks = {
     purchases: canEdit && !over && count(lines.filter((l) => l.status === 'to_submit'), 'to submit'),
-    budget: count(table.rows.filter((r) => r.left !== null && r.left < 0), 'over'),
+    budget: !over && count(table.rows.filter((r) => r.left !== null && r.left < 0), 'over'),
     funding: count(due.filter((d) => d.late), 'late'),
   };
-  const tabLink = ([k, label]) => `<a href="#/finances/${k}" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
+  const tabLink = ([k, label]) => `<a href="${placeAt(k)}" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
     marks[k] ? ` <span class="fin-tab-n">${marks[k][0]}<span> ${marks[k][1]}</span></span>` : ''}</a>`;
-  const back = trail.at(-1) || (view.page && { name: 'Budget', hash: '#/finances/budget' }) || (view.source && !view.edit && { name: 'Funding', hash: '#/finances/funding' });
+  const back = trail.at(-1) || (view.page && { name: 'Budget', hash: placeAt('budget') }) || (view.source && !view.edit && { name: 'Funding', hash: placeAt('funding') });
   el.innerHTML = `
     ${takeFlash()}
     ${load.note('Receipts may show as missing when they aren\'t.')}
     <div class="page-header">
       <div>
-        <h1>Finances</h1>
-        <p class="subtitle">${seasonList.length > 1
-          ? `<select id="fin-season" aria-label="Season" class="inline-select">${seasonList.map((s) => `<option ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`
-          : esc(season)} season${canEdit ? '' : ' · view only'}${introText('finances', '') ? ` · ${introText('finances', '')}` : ''}</p>
+        <div class="season-title"><h1>Finances</h1>${seasonButton({ season, now: config.season })}</div>
+        ${mayEdit && !introText('finances', '') ? '' : `<p class="subtitle">${[mayEdit ? '' : 'View only', introText('finances', '')].filter(Boolean).join(' · ')}</p>`}
       </div>
       <div class="card-actions">
+        ${over && mayEdit && schema >= 138 ? '<button type="button" class="btn" id="fin-late">+ Late money or refund</button>' : ''}
         ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>',
           canEdit && schema >= 25 ? '<button type="button" id="edit-steps" title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
           oldSheets ? '<button type="button" id="fin-old-sheets">Download old custom sheets (.xlsx)</button>' : ''])}
       </div>
     </div>
 
+    ${over ? endedBand({ season, now: config.season, href: `#/finances/${view.tab}` }) : ''}
+    ${over && !view.page && !view.source && !view.edit && !view.compare ? '<div id="fin-ended"></div>' : ''}
     <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}</nav>
     <div id="fin-errors">${boxError}</div>
     ${unknown ? `<div class="alert alert-info" role="status">There's no ${view.tab === 'funding' ? 'funding source' : 'budget category'} called "${esc(unknown)}" in ${esc(season)}. It may have been renamed. Here is ${view.tab === 'funding' ? 'all of Funding' : 'the whole budget'}.</div>` : ''}
@@ -213,7 +244,7 @@ export async function renderFinances(el, ctx) {
     ${canEdit ? '<div id="fin-deleted"></div>' : ''}`;
 
   const errors = el.querySelector('#fin-errors');
-  mountRecentlyDeleted(el.querySelector('#fin-deleted'), ['purchase', 'fund', 'finance_sheet', 'finance_row'], { onRestored: () => rerender() });
+  if (canEdit) mountRecentlyDeleted(el.querySelector('#fin-deleted'), ['purchase', 'fund', 'finance_sheet', 'finance_row'], { onRestored: () => rerender() });
   const showError = (err) => (errors.innerHTML = errorBox(err));
   const box = el.querySelector('#fin-tab');
   box.addEventListener('change', (e) => {
@@ -225,7 +256,7 @@ export async function renderFinances(el, ctx) {
   /** Another place in Finances, at its own address (so the browser's Back works). from: keep the way back to this one. */
   const go = async (to, { from = false } = {}) => {
     const here = { name: nameOf(view), hash: hashOf(view), filters: { q: view.q, status: view.status, category: view.category, receipt: view.receipt, when: view.when } };
-    const next = { tab: view.tab, edit: false, page: '', source: '', ...to };
+    const next = { tab: view.tab, edit: false, compare: false, with: '', page: '', source: '', ...to };
     if (hashOf(next) !== here.hash) {
       if (from) trail.push(here);
       else trail.length = 0;
@@ -248,8 +279,15 @@ export async function renderFinances(el, ctx) {
   };
   el.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // (a new window: its address opens the same place)
-    const a = e.target.closest('a[data-tab], a[data-go-category], a[data-go-source], a[data-back]');
+    const a = e.target.closest('a[data-tab], a[data-go-category], a[data-go-source], a[data-back], a[data-season], a[data-this-season]');
     if (!a) return;
+    if (a.dataset.season || a.hasAttribute('data-this-season')) {   // the address opens it; meanwhile never one season's money under another's name
+      if (a.dataset.season === season) return void e.preventDefault();
+      noBoxError();
+      el.querySelectorAll('.fin-tab-n, .fin-back, #fin-ended').forEach((x) => x.remove());
+      box.innerHTML = '<p class="muted" role="status">Loading…</p>';
+      return;
+    }
     e.preventDefault();
     if (a.dataset.goCategory !== undefined) return void openCategory(a.dataset.goCategory);
     if (a.dataset.goSource !== undefined) return void go({ tab: 'funding', source: a.dataset.goSource }, { from: true });
@@ -258,14 +296,17 @@ export async function renderFinances(el, ctx) {
     noBoxError();
     rerender().then(() => scrollTo(0, 0));
   });
-  el.querySelector('#fin-season')?.addEventListener('change', (e) => {
-    view.season = e.target.value;
-    noBoxError();
-    el.querySelectorAll('.fin-tab-n, .fin-back').forEach((x) => x.remove());   // never one season's money under another's name
-    box.innerHTML = '<p class="muted" role="status">Loading…</p>';
-    rerender();
-  });
-  el.querySelector('#fin-download').addEventListener('click', () => download({ season, lines, table, funds, funding, sponsors, seasonInfo, payments }).catch(showError));
+  const ended = dayOf(past?.ended);
+  bindSeasonMenu(el, { seasons: seasonList, season, now: config.season,
+    href: (s) => placeAt(view.tab, s),
+    about: async (s) => {
+      if (s === season) summaries.set(s, { season, table, funding, ended });
+      if (!summaries.has(s)) summaries.set(s, await loadSeason(config, s));
+      const before = seasonList[1];   // this season began when the one before it ended
+      const since = s === config.season && before && schema >= 138 ? dayOf((await api.finishedSeason(before))?.ended) : '';
+      return menuLines(summaries.get(s), config.season, since);
+    } });
+  el.querySelector('#fin-download').addEventListener('click', () => download({ season, over, ended, late: past?.late || [], lines, table, funds, funding, sponsors, seasonInfo, payments }).catch(showError));
   el.querySelector('#fin-old-sheets')?.addEventListener('click', () => downloadOldSheets(config).catch(showError));
   el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
   // the top bar's orange button, for people who change Finances; everyone else keeps the plain "+ Create"
@@ -274,7 +315,7 @@ export async function renderFinances(el, ctx) {
     adding = true;
     try {
       const category = view.page || (view.tab === 'purchases' ? view.category : '');
-      const done = await addPurchase({ season, now: config.season, lines, categories, org, toAmount, category: over || category === NO_CATEGORY ? '' : category });
+      const done = await addPurchase({ season, lines, categories, org, toAmount, category: category === NO_CATEGORY ? '' : category });
       if (!done) return;
       setFlash(done.says, done.lost ? 'error' : undefined);
       if (view.page) return void await rerender();   // it stays on the category it was added to
@@ -287,12 +328,24 @@ export async function renderFinances(el, ctx) {
     }
   } } : null);
 
-  // 133: names for a purchase's subsystem; if they don't load, that box is left out
+  // 137: names for a purchase's subsystem; if they don't load, that box is left out
   const orgName = (id) => org?.subsystems.find((x) => x.id === id)?.name || org?.divisions.find((x) => x.id === id)?.name || '';
-  for (const l of lines) if (l.kind === 'own') l.orgName = orgName(l.org);
-  const shared = { ...ctx, org, rerender, view, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
+  for (const l of lines) if (l.kind === 'own') l.orgName = then?.orgNames.get(l.purchaseId) || orgName(l.org);
+  const late = past?.late || [];
+  // what came after the day it ended is shown apart from the season itself
+  const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
+  const closing = past?.kept ? seasonNumbers({ season, ...past.kept }) : null;
+  const shared = { ...ctx, org, mayEdit, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
     source, due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
+  const endedBox = el.querySelector('#fin-ended');
+  if (endedBox) endedBox.innerHTML = closingCard(shared);
+  endedBox?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-take-back]');
+    if (b) takeBack(Number(b.dataset.takeBack), shared);
+  });
+  el.querySelector('#fin-late')?.addEventListener('click', () => lateMoney(shared).catch(showError));
   if (view.tab === 'purchases') drawPurchases(box, shared);
+  else if (view.compare) drawCompare(box, shared);
   else if (view.tab === 'budget') (view.page ? drawCategory : view.edit ? drawEditBudgets : drawBudget)(box, shared);
   else (view.edit ? drawSources : source ? drawSource : drawMonths)(box, shared);
 }
@@ -301,7 +354,7 @@ export async function renderFinances(el, ctx) {
 
 const FILLS = { gray: 'FFEEF1F4', pink: 'FFFFAAA4', lightgreen: 'FFC6E0B4', green: 'FF00B050', teal: 'FFB3E2E8', red: 'FFFF8A80', blue: 'FFC9DAFC', amber: 'FFF7DF9F', orange: 'FFFBCFB3', purple: 'FFD6CAFB' };
 
-async function download({ season, lines, table, funds, funding, sponsors, seasonInfo, payments }) {
+async function download({ season, over, ended, late, lines, table, funds, funding, sponsors, seasonInfo, payments }) {
   const ExcelJS = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const head = (ws) => {
@@ -312,8 +365,15 @@ async function download({ season, lines, table, funds, funding, sponsors, season
     ws.views = [{ state: 'frozen', ySplit: 1 }];
   };
   const money = '"$"#,##0.00';
+  const sheet = (name) => wb.addWorksheet(over ? `${name} ${season}` : name, { headerFooter: { oddHeader: `&LFinances ${season}${over ? ', a season that has ended' : ''}&R&A` } });
+  if (over) {   // first, so nobody takes it for this season's
+    const about = sheet('Ended');
+    about.getColumn(1).width = 100;
+    about.addRow([`${season} has ended${ended ? ` (${fmtDate(ended)})` : ''}. These are its numbers, not this season's.`]).font = { bold: true, size: 14 };
+    for (const x of late) about.addRow([`After it ended, ${fmtDate(x.on)}: ${x.kind === 'in' ? 'money in from' : x.kind === 'refund' ? 'refund for' : 'late bill for'} ${x.what}, ${fmtMoney(Number(x.amount))}`]);
+  }
 
-  const ws = wb.addWorksheet('Purchases');
+  const ws = sheet('Purchases');
   ws.columns = [
     { header: 'Status', key: 'status', width: 16 }, { header: 'Item Description', key: 'description', width: 48 },
     { header: 'Cost', key: 'amount', width: 12 }, { header: 'M/E', key: 'dept', width: 6 }, { header: 'Category', key: 'category', width: 18 },
@@ -322,7 +382,7 @@ async function download({ season, lines, table, funds, funding, sponsors, season
   ];
   const byDate = [...lines].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const cancelled = byDate.filter((l) => l.status === 'cancelled');
-  const wsC = cancelled.length ? wb.addWorksheet('Cancelled') : null;   // kept apart, so adding up Purchases is right
+  const wsC = cancelled.length ? sheet('Cancelled') : null;   // kept apart, so adding up Purchases is right
   if (wsC) wsC.columns = ws.columns.map(({ header, key, width }) => ({ header, key, width }));
   for (const l of byDate) {
     const row = (l.status === 'cancelled' ? wsC : ws).addRow({
@@ -341,7 +401,7 @@ async function download({ season, lines, table, funds, funding, sponsors, season
   const last = ws.rowCount;
   if (last > 1) ws.addRow({ status: 'Total', amount: { formula: `SUM(C2:C${last})`, result: byDate.filter((l) => l.status !== 'cancelled').reduce((t, l) => t + (l.amount || 0), 0) } }).font = { bold: true };
 
-  const wsB = wb.addWorksheet('Budget');
+  const wsB = sheet('Budget');
   wsB.columns = [{ header: 'Category', key: 'c', width: 22 }, { header: 'Budget', key: 'b', width: 14 }, { header: 'Spent', key: 's', width: 14 },
     { header: 'In the pipeline', key: 'p', width: 16 }, { header: 'Left', key: 'l', width: 14 }];
   for (const r of table.rows) wsB.addRow({ c: r.category, b: r.budget, s: r.spent, p: r.pipeline, l: r.left });
@@ -350,7 +410,7 @@ async function download({ season, lines, table, funds, funding, sponsors, season
   ['b', 's', 'p', 'l'].forEach((k) => (wsB.getColumn(k).numFmt = money));
   head(wsB);
 
-  const wsF = wb.addWorksheet('Funding');
+  const wsF = sheet('Funding');
   wsF.columns = [{ header: 'Source', key: 'n', width: 28 }, { header: 'Type', key: 'k', width: 20 }, { header: 'Expected', key: 'e', width: 14 },
     { header: 'Received', key: 'r', width: 14 }, { header: 'Expected by', key: 'eo', width: 13 }, { header: 'Received on', key: 'ro', width: 13 }, { header: 'Notes', key: 'x', width: 40 }];
   for (const f of funds) {
@@ -366,14 +426,14 @@ async function download({ season, lines, table, funds, funding, sponsors, season
   head(wsF);
   const paid = payments.filter((p) => funds.some((f) => f.id === p.fund_id)).sort((a, b) => a.received_on.localeCompare(b.received_on));
   if (paid.length) {
-    const wsP = wb.addWorksheet('Payments in');
+    const wsP = sheet('Payments in');
     wsP.columns = [{ header: 'Date', key: 'd', width: 13 }, { header: 'Source', key: 'n', width: 28 }, { header: 'Amount', key: 'a', width: 14 }, { header: 'Note', key: 'x', width: 40 }];
     for (const p of paid) wsP.addRow({ d: p.received_on, n: funds.find((f) => f.id === p.fund_id).name, a: Number(p.amount), x: p.note });
     wsP.getColumn('a').numFmt = money;
     head(wsP);
   }
   if (seasonInfo.notes) {
-    const wsN = wb.addWorksheet('Notes');
+    const wsN = sheet('Notes');
     wsN.getColumn(1).width = 100;
     for (const line of seasonInfo.notes.split('\n')) wsN.addRow([line]);
   }

@@ -8,9 +8,10 @@ import { toast } from '../../../shared/toast.js';
 import { STEPS, COMMITTED, SPENT, DEPTS, findCategory, countsIn, stepChoices, STANDARD_STEPS } from '../ledger.js';
 import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
-import { track, showBoxError, stepChip, rowMenu, toAmount } from './financeState.js';
+import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeState.js';
 import { whole, useBar, plural } from './financeParts.js';
 import { orgOptions, orgFields, vendorsOf } from './financeAdd.js';
+import { endedBand } from '../seasonMenu.js';
 import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName } from './financePurchases.js';
 
 const SHORT = { sent: 'Sent', dept_approved: 'Approved' };
@@ -28,10 +29,10 @@ function progress(l) {
 /** What it does to its category's budget. */
 function effect(l, s) {
   const r = l.category && findCategory(s.table.rows, l.category);
-  const says = l.status === 'cancelled' ? "It's cancelled, so it isn't counted." : l.amount === null ? "It's counted once it has a cost." : 'This purchase is already counted.';
+  const says = l.status === 'cancelled' ? "It's cancelled, so it isn't counted." : l.amount === null ? "It's counted once it has a cost." : s.over ? `It counts in ${esc(s.season)}.` : 'This purchase is already counted.';
   if (!r) return `<div class="fin-effect"><span class="muted">${l.category ? says : 'No category yet, so no budget counts it.'}</span></div>`;
-  return `<div class="fin-effect"><div class="fin-row"><a href="#/finances/budget/${encodeURIComponent(r.category)}" data-go-category="${esc(r.category)}"><strong>${esc(r.category)} ›</strong></a><span>${
-    r.left === null ? '<span class="muted">No budget</span>' : `<strong class="${r.left < 0 ? 'is-bad' : ''}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} left`}</strong> <span class="muted">of ${whole(r.budget)}</span>`}</span></div>
+  return `<div class="fin-effect"><div class="fin-row"><a href="${at(`budget/${encodeURIComponent(r.category)}`)}" data-go-category="${esc(r.category)}"><strong>${esc(r.category)} ›</strong></a><span>${
+    r.left === null ? '<span class="muted">No budget</span>' : `<strong class="${r.left < 0 ? 'is-bad' : ''}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${s.over ? 'not used' : 'left'}`}</strong> <span class="muted">of ${whole(r.budget)}</span>`}</span></div>
     ${useBar(r)}<span class="muted">${says}</span></div>`;
 }
 
@@ -49,7 +50,7 @@ export function panelHTML(l, s) {
   const refunds = canEdit && countsIn(l) === 'spent' && l.amount > 0;
   const org = !s.org || !(mine || l.orgName) ? '' : mine
     ? `<select data-f="org" aria-label="Subsystem"><option value="">Not said</option>${orgOptions(s.org, l.org)}${l.org && !l.orgName ? `<option value="x:${esc(l.org)}" selected>One that was removed</option>` : ''}</select>` : esc(l.orgName);
-  return `<div class="ledger-panel-head"><div>${mine
+  return `${s.over ? endedBand({ season: s.season, now: s.now, small: true }) : ''}<div class="ledger-panel-head"><div>${mine
     ? `${input('description', l.description, 'class="fin-panel-name" maxlength="300" placeholder="What was bought" aria-label="What was bought"')}${input('amount', l.amount === null ? '' : fmtMoney(l.amount), 'class="fin-panel-cost" inputmode="decimal" placeholder="$0.00" aria-label="Cost"')}`
     : `<h2>${esc(lineName(l))}</h2><p class="fin-panel-cost">${l.amount === null ? 'No cost yet' : fmtMoney(l.amount)}</p>`}</div>
       <button type="button" class="icon-btn" data-panel-close aria-label="Close">&times;</button></div>
@@ -60,7 +61,7 @@ export function panelHTML(l, s) {
     <dl>
       ${line('Category', category)}
       ${line('For', own ? org : esc(l.request.subsystem || ''))}
-      ${line('Vendor', mine && schema >= 133 ? input('vendor', l.vendor, 'list="fin-vendors" maxlength="120" placeholder="Who sold it" aria-label="Vendor"') : esc(vendorOf(l)))}
+      ${line('Vendor', mine && schema >= 137 ? input('vendor', l.vendor, 'list="fin-vendors" maxlength="120" placeholder="Who sold it" aria-label="Vendor"') : esc(vendorOf(l)))}
       ${own ? '' : line('Asked by', esc(l.request.requester || ''))}
       ${line('Date', mine ? input('purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : 'None')}
       ${line('Order #', mine ? input('order_number', l.orderNumber, `aria-label="Order #" maxlength="60"${countsIn(l) === 'pipeline' ? ' placeholder="Comes when it\'s ordered"' : ''}`) : esc(l.orderNumber))}
@@ -68,7 +69,7 @@ export function panelHTML(l, s) {
       ${line('Notes', canEdit ? `<textarea data-f="notes" rows="2" maxlength="2000" aria-label="Notes">${esc(l.notes || '')}</textarea>` : esc(l.notes))}
     </dl>
     ${files ? `<button type="button" class="btn btn-sm" data-files>📎 ${plural(files, 'file')}</button>` : ''}
-    ${mayAttach(l) ? `<div class="fin-drop" data-drop>📎 Drop ${files ? 'another file' : 'the receipt'} here, or <button type="button" class="link-btn" data-add-receipt>pick a file</button>${files ? '' : ' or <button type="button" class="link-btn" data-files>paste a link</button>'}</div>` : ''}
+    ${mayAttach(l, s) ? `<div class="fin-drop" data-drop>📎 Drop ${files ? 'another file' : 'the receipt'} here, or <button type="button" class="link-btn" data-add-receipt>pick a file</button>${files ? '' : ' or <button type="button" class="link-btn" data-files>paste a link</button>'}</div>` : ''}
     ${refunds || mine ? `<div class="ledger-panel-foot">${refunds ? '<button type="button" class="btn btn-sm" data-refund>Record a refund…</button>' : ''}${mine ? '<button type="button" class="btn btn-sm btn-ghost danger-link" data-delete>Delete</button>' : ''}</div>` : ''}
     ${canEdit ? `<datalist id="fin-depts">${DEPTS.map(([k, x]) => `<option value="${k}">${esc(x)}</option>`).join('')}</datalist>
       <datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist><datalist id="fin-vendors">${vendorsOf(s.lines).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
@@ -86,7 +87,7 @@ function otherSteps(l, s) {
 
 /** A refund comes from the same store, for the same subsystem. */
 function refundFor(l, s) {
-  if (s.schema < 133) return {};
+  if (s.schema < 137) return {};
   const division = s.org?.divisions.some((d) => d.id === l.org);
   return { vendor: vendorOf(l), ...(l.org ? { division_id: division ? l.org : '', subsystem_id: division ? '' : l.org } : l.request?.subsystem_id ? { subsystem_id: l.request.subsystem_id } : {}) };
 }
@@ -95,7 +96,7 @@ async function refund(l, s) {
     body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(l.amount.toFixed(2))}"></div>
         <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayISO()}"></div>
         <div class="field span-2"><label for="rf-note">Why</label><input id="rf-note" name="note" maxlength="300" placeholder="e.g. Two cells arrived damaged"></div></div>
-      <p class="hint">Adds a line of its own with a minus amount${l.category ? `, so ${esc(l.category)} gets it back` : ''}. The original purchase stays as it was.${s.over ? ` It goes into ${esc(s.season)}, like the purchase.` : ''}</p>`,
+      <p class="hint">Adds a line of its own with a minus amount${l.category ? `, so ${esc(l.category)} gets it back` : ''}. The original purchase stays as it was.</p>`,
     read: async (f) => {
       const amount = toAmount(f.elements.amount.value);
       if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
@@ -175,7 +176,7 @@ export function bindPanel(box, s, { lineOf, redraw, close }) {
     if (b.hasAttribute('data-files')) {
       const request = l.kind === 'request';
       let changed = false;
-      openAttachmentsDialog({ title: `Files · ${l.number || lineName(l)}`, kind: request ? 'request' : 'purchase', ownerId: request ? l.request.id : l.purchaseId, canEdit: mayAttach(l),
+      openAttachmentsDialog({ title: `Files · ${l.number || lineName(l)}`, kind: request ? 'request' : 'purchase', ownerId: request ? l.request.id : l.purchaseId, canEdit: mayAttach(l, s),
         onChange: () => { changed = true; }, onClose: () => changed && s.rerender() });
     } else if (b.hasAttribute('data-delete')) {
       try {

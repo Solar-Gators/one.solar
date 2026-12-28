@@ -1,5 +1,5 @@
 /**
- * Several purchases changed at once on Finances (134): the same checks as changing one, all of them or none, an Undo that puts
+ * Several purchases changed at once on Finances (137): the same checks as changing one, all of them or none, an Undo that puts
  * everything back, and one receipt for several. Runs against PGlite with every migration loaded.
  *
  *   node tests/severalPurchases.test.mjs
@@ -53,7 +53,7 @@ const ask = async (num, status) => (await one(`insert into requests (request_num
 const [approved, ordered] = [await ask('SG27-901', 'Approved'), await ask('SG27-902', 'Ordered')];
 const sent = (list) => list.map((id) => ({ id, fields: { dept_status: 'sent' } }));
 
-console.log('Several purchases at once (134)');
+console.log('Several purchases at once (137)');
 
 await test('the Treasurer marks several sent, a site request included, and Undo puts each one back', async () => {
   const out = await save('treasurer', [...sent([a, b]), { request_id: approved, fields: { dept_status: 'sent' } }]);

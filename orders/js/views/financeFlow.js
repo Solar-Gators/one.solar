@@ -8,6 +8,7 @@
 import { esc, fmtMoney, fmtDate } from '../ui.js';
 import { moneyFlow } from '../financeMath.js';
 import { NO_CATEGORY } from '../ledger.js';
+import { at } from './financeState.js';
 import { whole, showSubs, subsSwitch } from './financeParts.js';
 
 const MID = 10;    // how wide the middle and the ends are
@@ -17,7 +18,7 @@ const KID = 19;    // a subcategory: one line
 const TURN = 700;  // narrower than this, it's turned
 
 /** The address of a source's own page. */
-export const sourceHref = (key) => `#/finances/funding/${encodeURIComponent(key)}`;
+export const sourceHref = (key) => at(`funding/${encodeURIComponent(key)}`);
 export const sourceLink = (key, label = key) => `<a href="${esc(sourceHref(key))}" data-go-source="${esc(key)}">${esc(label)}</a>`;
 
 let pen = null;
@@ -53,7 +54,7 @@ export function drawFlow(box, s) {
     const label = words[kind](x);
     const goes = kind === 'left' ? 'href="#" role="button" data-left aria-expanded="' + explained + '"'
       : (kind === 'in' && !x.refund) || x.owed ? `href="${esc(sourceHref(x.key))}" data-go-source="${esc(x.key)}"`
-        : `href="#/finances/budget/${encodeURIComponent(x.key)}" data-go-category="${esc(x.key === NO_CATEGORY ? '' : x.key)}"`;
+        : `href="${at(`budget/${encodeURIComponent(x.key)}`)}" data-go-category="${esc(x.key === NO_CATEGORY ? '' : x.key)}"`;
     return `<a ${goes} aria-label="${esc(label)}" data-says="${esc(label)}">${inside}</a>`;
   };
   const tone = (x) => (x.owed ? 'is-owed' : `pie-${x.tone}`);
@@ -226,7 +227,7 @@ export function drawFlow(box, s) {
       <dl>${line('Came in', received)}${line('Spent', -spent)}${line(net < 0 ? 'Short' : 'Left now', net, 'is-sum')}
         ${flow.coming ? line('Still to come', flow.coming) + line('Left once it\'s all in', net + flow.coming, 'is-sum') : ''}
         ${pipeline ? line('Approved, not ordered yet', -pipeline) + line(flow.coming ? 'Left after those too' : 'Left after those', net + flow.coming - pipeline, 'is-sum') : ''}</dl>
-      <p class="muted small">This is money in the season. What's left of the budget is on <a href="#/finances/budget" data-tab="budget">Budget</a>.</p></div>`;
+      <p class="muted small">This is money in the season. What's left of the budget is on <a href="${at('budget')}" data-tab="budget">Budget</a>.</p></div>`;
   };
 
   const draw = () => {

@@ -715,7 +715,7 @@ await test('no roles means Member; unknown roles are refused', async () => {
 
 await test('Admin has every permission, including the new ones', async () => {
   const perms = (await db.query(`select string_agg(permission, ',' order by permission) as p from role_permissions where role = 'admin'`)).rows[0].p;
-  assert.equal(perms, 'evals.all,evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.admin,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
+  assert.equal(perms, 'evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.admin,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
 });
 
 await test('custom roles: create, rename, grant, and delete', async () => {

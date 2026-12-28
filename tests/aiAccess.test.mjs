@@ -308,7 +308,7 @@ await test('132: spending is added up, and purchases from Finances only count fo
 });
 
 await clearLog();
-await test('133: one store however it is written, and what a Finances purchase says it was for', async () => {
+await test('137: one store however it is written, and what a Finances purchase says it was for', async () => {
   const key = async (x) => (await one('select ai_vendor_key($1) as k', [x])).k;
   for (const same of [['Amazon', 'amazon.com', ' https://www.amazon.com/dp/B01 ', 'AMAZON'], ['McMaster-Carr', 'mcmaster.com', 'McMaster', 'McMaster Carr'], ["Lowe's", 'Lowes', 'lowes.com'], ['Race Parts', 'raceparts.com', 'Race Parts, Inc.'], ['Digi-Key', 'digikey.com', 'DigiKey Electronics']])
     assert.equal(new Set(await Promise.all(same.map(key))).size, 1, same.join(' / '));
@@ -336,7 +336,7 @@ await test('133: one store however it is written, and what a Finances purchase s
   assert.deepEqual(await one('select vendor, division_id, subsystem_id from finance_purchases where id = $1', [id]), { vendor: '', division_id: null, subsystem_id: null });
   await assert.rejects(by(mem, 'save_purchase', id, { vendor: 'x' }), /does not allow/);
   await assert.rejects(by(treas, 'save_purchase', id, { subsystem_id: other }), /isn't there any more/);
-  // a purchase deleted before 133 comes back (its copy has no vendor)
+  // a purchase deleted before 137 comes back (its copy has no vendor)
   await by(treas, 'delete_purchase', id);
   await db.query(`update deleted_records set snapshot = snapshot - 'vendor' - 'division_id' - 'subsystem_id' where record_id = $1`, [id]);
   await by(treas, 'restore_deleted_record', (await one('select id from deleted_records where record_id = $1', [id])).id);

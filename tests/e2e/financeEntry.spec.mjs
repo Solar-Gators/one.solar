@@ -60,7 +60,7 @@ test('A category typed right after a cost is saved whole, and the page still cat
   expect(problems).toEqual([]);
 });
 
-test('A purchase can say who sold it and which subsystem it was for (133)', async ({ page }) => {
+test('A purchase can say who sold it and which subsystem it was for (137)', async ({ page }) => {
   const problems = await watch(page);
   await treasurer(page);
   await page.evaluate(() => window.fakeSql(`with d as (insert into org_divisions (name) values ('Zed') returning id) insert into org_subsystems (division_id, name) select id, 'Zed Pack' from d`));
@@ -117,7 +117,6 @@ test('"Add a purchase" pressed twice makes one, and nothing is saved until it is
   const count = async () => (await q(page, 'select count(*)::int n from finance_purchases'))[0].n;
   await page.evaluate(() => { const b = document.querySelector('.os-create-btn'); b.click(); b.click(); });
   await expect(page.locator('dialog[open]')).toHaveCount(1);
-  await expect(page.locator('#ap-season')).toHaveCount(0);   // this season is showing: nothing to ask
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   expect(await count()).toBe(0);
@@ -132,29 +131,33 @@ test('"Add a purchase" pressed twice makes one, and nothing is saved until it is
   expect(problems).toEqual([]);
 });
 
-test('Looking at last season: a new purchase goes into this one unless last season is picked, and nothing there is asked for', async ({ page }) => {
+test('Looking at last season: it says so, nothing there is asked for, and nothing can be changed or added', async ({ page }) => {
   const problems = await watch(page);
   await treasurer(page);
-  const now = (await q(page, `select value ->> 'season' s from app_settings where key = 'general'`))[0].s;
-  const last = now.split('-').map((y) => Number(y) - 1).join('-');
+  const last = (await q(page, `select value ->> 'season' s from app_settings where key = 'general'`))[0].s;
+  const now = last.split('-').map((y) => Number(y) + 1).join('-');
   await page.evaluate((s) => window.fakeSql(`insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values ($1, 'Old cells', 90, 'Battery', 'ordered', '2020-01-02'), ($1, 'Old tape', 5, 'Battery', 'to_submit', null)`, [s]), last);
   await page.evaluate((s) => window.fakeSql(`insert into finance_funds (season, name, expected, expected_on) values ($1, 'Old promise', 500, '2020-01-01')`, [s]), last);
+  await page.evaluate((s) => window.fakeSql(`update app_settings set value = value || jsonb_build_object('season', $1::text) where key = 'general'`, [s]), now);
   await open(page, '/finances/', '.fin-tabs');
-  await page.selectOption('#fin-season', last);
+  await expect(page.locator('.season-band')).toHaveCount(0);
+  await page.click('[data-season-menu]');
+  await page.click(`[data-season="${last}"]`);
+  await expect(page.locator('.season-band')).toContainText(`You're looking at ${last}, which has ended.`);
   await expect(page.locator('#ledger-body tr[data-line]')).toHaveCount(2);
   await expect(page.locator('.fin-tab-n')).toHaveCount(0);
-  await expect(page.locator('#ledger-body :is([data-next], [data-add-receipt], .is-late)')).toHaveCount(0);
-  await page.click('.os-create-btn');
-  await expect(page.locator('#ap-season option:checked')).toHaveText(`${now} (this season)`);
-  await page.keyboard.press('Escape');
-  await add(page, 'New tape', '7');
-  await expect(page.locator('.os-toast').last()).toContainText(now);
-  await add(page, 'Late invoice', '8', { 'ap-season': last });
-  await expect(page.locator('#ledger-body tr[data-line]')).toHaveCount(3);
-  expect(await q(page, `select description d, season s from finance_purchases where description in ('New tape', 'Late invoice') order by 1`)).toEqual([{ d: 'Late invoice', s: last }, { d: 'New tape', s: now }]);
+  await expect(page.locator('#ledger-body :is([data-next], [data-add-receipt], [data-tick], .is-late)')).toHaveCount(0);
+  await expect(page.locator('.os-create-btn', { hasText: 'Add a purchase' })).toHaveCount(0);
+  await page.locator('#ledger-body [data-open]').first().click();
+  await expect(page.locator('#ledger-panel .season-band')).toContainText(last);
+  await expect(page.locator('#ledger-panel :is(input, select, textarea, [data-delete], [data-refund], [data-drop])')).toHaveCount(0);
   await page.locator('[data-tab="funding"]').click();
   await expect(page.locator('.fin-flow')).toContainText('$500 never came in');
-  await expect(page.locator('.fin-late')).toHaveCount(0);
+  await expect(page.locator('.fin-late, #fin-notes')).toHaveCount(0);
+  await page.click('[data-this-season]');
+  await expect(page.locator('.season-band')).toHaveCount(0);
+  await expect(page.locator('[data-tab="funding"]')).toHaveAttribute('aria-current', 'page');   // the same tab
+  await expect(page.locator('.os-create-btn', { hasText: 'Add a purchase' })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

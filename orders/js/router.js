@@ -184,7 +184,7 @@ const ROUTES = [
   { pattern: /^\/treasurer$/, nav: 'queue', view: renderTreasurer, perm: LEADS },
   // Queue opens on what you do: ordering for the Treasurer, approving for everyone else.
   { pattern: /^\/queue$/, redirect: () => (auth.can('request.order') && !auth.can('request.review') ? '#/treasurer' : '#/approvals') },
-  { pattern: /^\/finances(?:\/([a-z-]+))?(?:\/(.+))?$/, nav: 'finances', view: renderFinances, perm: ['finances.view', 'finances.edit'] },
+  { pattern: /^\/finances(?:\/(\d{4}-\d{4}))?(?:\/([a-z-]+))?(?:\/(.+))?$/, nav: 'finances', view: renderFinances, perm: ['finances.view', 'finances.edit'] },
   { pattern: /^\/sponsors$/, nav: 'sponsors', view: renderSponsors, perm: ['sponsors.view', 'sponsors.edit'] },
   { pattern: /^\/sponsors\/([^/]+)$/, nav: 'sponsors', view: renderSponsorCard, perm: ['sponsors.view', 'sponsors.edit'] },
   { pattern: /^\/archive$/, nav: 'requests', view: renderArchive },

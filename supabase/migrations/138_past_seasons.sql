@@ -1,7 +1,7 @@
-select public.migration_begin(135);
+select public.migration_begin(138);
 
 -- =============================================================================
--- 135: a finished season is kept as it was
+-- 138: a finished season is kept as it was
 -- =============================================================================
 --
 --   Starting a new season filed away the old one's budgets, and nothing else: a category renamed in October was renamed in
@@ -9,15 +9,15 @@ select public.migration_begin(135);
 --   1. season_kept      one copy of the season's money, made when the next one starts: budgets (names, order, colours come from
 --                       the order, what's under what), purchases and who they were for, sources, payments, sponsors' money, notes,
 --                       the purchasing steps. Read with finished_season(), only by people who see Finances.
---      season_people    who was on the team, in which subsystem, with which role, and who led. Read with season_team().
+--      season_people    who was on the team, in which subsystem, with which role, and who led. For the People page later.
 --      Both are written by the start of a season (triggers on season_changes) and by nothing else. Undo takes them away again.
---   2. A finished season's money can't be changed by accident: triggers refuse it. Two ways are left, both kept in season_fixes:
+--   2. An earlier season's money can't be changed: triggers refuse it. One way is left, kept in season_late with who did it:
 --        record_late_money()  money, a refund or a bill that came after the end. It counts in the season it belongs to, and can be
 --                             added to what this season got from it in the same step.
---        correct_season()     anything else that was wrong, with who changed it and what it was before.
+--        take_back_late_money()  a mistake in one of those.
 --   3. Renaming, combining or deleting a category changes this season only. category_renames says what it was called.
 --   4. The New season page also asks about purchases added in Finances that were never finished, and money that hasn't come in.
---   Nothing stored is changed on the day this runs. Seasons that ended before this have no copy and stay as they are.
+--   Nothing stored is changed on the day this runs. Seasons that ended before this have no copy; they can't be changed either.
 -- =============================================================================
 
 create table if not exists public.season_kept (
@@ -33,21 +33,22 @@ create table if not exists public.season_people (
   places    jsonb not null default '[]',    -- [{ division, subsystem, leads, main }]
   primary key (season, user_id)
 );
-create table if not exists public.season_fixes (
+create table if not exists public.season_late (
   id         bigint generated always as identity primary key,
   season     text not null,
   change_id  bigint references public.season_changes(id) on delete set null,   -- which end of the season it came after
-  kind       text not null check (kind in ('late', 'fix')),
-  what       text not null default '',       -- "Budget of Aero", "Foam blocks"
-  field      text not null default '',
-  before     text not null default '',
-  after      text not null default '',
-  data       jsonb not null default '{}',    -- late: { row, table, amount, carried }
+  kind       text not null check (kind in ('in', 'refund', 'bill')),
+  what       text not null default '',       -- the source, or what it was for
+  amount     numeric(12,2) not null check (amount > 0),
+  happened_on date not null,
+  row_id     uuid not null,                  -- in: finance_payments, otherwise finance_purchases
+  new_fund   uuid,                           -- the source that was made for it, if there was none
+  carried_to text,                           -- the season it was also added to, if any
   at         timestamptz not null default now(),
   by_user    uuid references public.profiles(id) on delete set null,
   by_name    text not null default ''
 );
-create index if not exists season_fixes_season_idx on public.season_fixes (season, id);
+create index if not exists season_late_season_idx on public.season_late (season, id);
 create table if not exists public.category_renames (
   id         bigint generated always as identity primary key,
   season     text not null,                  -- the season it was renamed in
@@ -59,20 +60,20 @@ create table if not exists public.category_renames (
 -- No read rules on the first three: they're read with the functions below, which check who asks.
 alter table public.season_kept enable row level security;
 alter table public.season_people enable row level security;
-alter table public.season_fixes enable row level security;
+alter table public.season_late enable row level security;
 alter table public.category_renames enable row level security;
-revoke all on public.season_kept, public.season_people, public.season_fixes, public.category_renames from public, anon, authenticated;
+revoke all on public.season_kept, public.season_people, public.season_late, public.category_renames from public, anon, authenticated;
 drop policy if exists "finances readers" on public.category_renames;
 create policy "finances readers" on public.category_renames for select to authenticated using ((select sees_finances()));
 grant select on public.category_renames to authenticated;
 
 -- ---- 1. The copy ------------------------------------------------------------------------------------------------
 
-/** Has this season ended, with a copy kept? */
+/** Has this season ended? */
 create or replace function public.season_closed(p_season text)
 returns boolean
 language sql stable security definer set search_path = public, pg_temp
-as $$ select exists (select 1 from season_kept where season = p_season) and p_season <> current_season() $$;
+as $$ select coalesce(p_season ~ '^\d{4}-\d{4}$' and p_season < current_season(), false) $$;
 
 /** A season's sponsor cards, as far as Finances needs them. */
 create or replace function public.season_cards(p_season text)
@@ -171,9 +172,9 @@ create trigger season_unkeep after update of undone_at on public.season_changes
   for each row when (old.undone_at is null and new.undone_at is not null) execute function public.season_unkeep();
 
 /**
- * A finished season for Finances: { kept, ended, cards, fixes }. kept: null for a season that ended before copies were made.
- * cards: its sponsor cards as they are now, so money that came later can be told apart. A sponsor's name only goes to people
- * who can open the Sponsors board.
+ * A finished season for Finances: { kept, ended, cards, late }. kept: null for a season that ended before copies were made.
+ * cards: its sponsor cards as they are now, so money that came later can be told apart. None for people who can't
+ * open the Sponsors board.
  */
 create or replace function public.finished_season(p_season text)
 returns jsonb
@@ -182,32 +183,20 @@ as $$
 declare
   k       season_kept;
   v_names boolean := has_permission('sponsors.view') or has_permission('sponsors.edit');
-  v_cards jsonb := season_cards(p_season);
+  v_cards jsonb;
 begin
   if not sees_finances() then raise exception using errcode = '42501', message = 'Only people who can see Finances can open this.'; end if;
   select * into k from season_kept where season = p_season and season <> current_season();
-  if not v_names then
-    v_cards := (select coalesce(jsonb_agg(c || '{"name": ""}'), '[]') from jsonb_array_elements(v_cards) c);
-    k.finances := k.finances || jsonb_build_object('cards', (select coalesce(jsonb_agg(c || '{"name": ""}'), '[]') from jsonb_array_elements(k.finances -> 'cards') c));
-  end if;
+  -- what sponsors gave is only for people who can open the Sponsors board, as it is for this season
+  v_cards := case when v_names then season_cards(p_season) else '[]' end;
+  if not v_names then k.finances := k.finances || '{"cards": []}'; end if;
   return jsonb_build_object(
     'kept', case when k.season is not null then k.finances end,
     'ended', coalesce(k.kept_at, (select max(started_at) from season_changes where from_season = p_season and undone_at is null)),
-    'cards', case when k.season is null and not v_names then '[]'::jsonb else v_cards end,
-    'fixes', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'kind', x.kind, 'what', x.what, 'field', x.field, 'before', x.before, 'after', x.after,
-        'data', x.data, 'at', x.at, 'by', x.by_name) order by x.id), '[]')
-      from season_fixes x where x.season = p_season and x.change_id is not distinct from k.change_id));
-end;
-$$;
-
-/** Who was on the team in a finished season: [{ id, roles, places }]. For the team, as People is. */
-create or replace function public.season_team(p_season text)
-returns jsonb
-language plpgsql stable security definer set search_path = public, pg_temp
-as $$
-begin
-  if not is_member() then raise exception using errcode = '42501', message = 'Only team members can see who was on the team.'; end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('id', user_id, 'roles', roles, 'places', places)), '[]') from season_people where season = p_season and season <> current_season());
+    'cards', v_cards,
+    'late', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'kind', x.kind, 'what', x.what, 'amount', x.amount, 'on', x.happened_on,
+        'row', x.row_id, 'carried_to', x.carried_to, 'at', x.at, 'by', x.by_name) order by x.id), '[]')
+      from season_late x where x.season = p_season and x.change_id is not distinct from k.change_id));
 end;
 $$;
 
@@ -218,12 +207,12 @@ returns void
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 begin
-  raise exception '% has ended, so this can''t be changed here. In Finances, open % and use "Late money or refund", or "Correct something" under ⋯.', p_season, p_season using errcode = '42501';
+  raise exception '% has ended, so this can''t be changed. If money or a refund came late, open % in Finances and press "Late money or refund".', p_season, p_season using errcode = '42501';
 end;
 $$;
 
 /**
- * Refuses a change to a finished season's money, unless it comes from the two functions below. Still allowed: a request kept
+ * Refuses a change to a finished season's money, unless it comes from the functions below. Still allowed: a request kept
  * in that season going through its steps, and what follows from deleting something else (a subsystem, a person, a request).
  */
 create or replace function public.season_closed_guard()
@@ -284,14 +273,6 @@ begin
 end;
 $$;
 
-create or replace function public.season_fix_note(p_season text, p_kind text, p_what text, p_field text, p_before text, p_after text, p_data jsonb default '{}')
-returns void
-language sql security definer set search_path = public, pg_temp
-as $$
-  insert into season_fixes (season, change_id, kind, what, field, before, after, data, by_user, by_name)
-  values (p_season, (select change_id from season_kept where season = p_season), p_kind, left(coalesce(p_what, ''), 200), p_field, coalesce(p_before, ''), coalesce(p_after, ''), p_data, auth.uid(), coalesce(my_display_name(), ''));
-$$;
-
 /** What this season got from the one before, changed by p_by. Made when it isn't there yet. */
 create or replace function public.season_carry(p_season text, p_by numeric)
 returns void
@@ -308,6 +289,9 @@ begin
       coalesce((select max(position) + 1 from finance_funds where season = current_season()), 0), auth.uid());
   else
     update finance_funds set expected = coalesce(expected, 0) + p_by, received = coalesce(received, 0) + p_by, updated_at = now(), updated_by = auth.uid() where id = v_id;
+    -- made for late money only, and all of that was taken back
+    delete from finance_funds f where f.id = v_id and f.notes = 'Came after ' || p_season || ' ended' and f.received = 0 and f.expected = 0
+      and not exists (select 1 from finance_payments where fund_id = f.id) and not exists (select 1 from sponsor_cards where fund_id = f.id);
   end if;
 end;
 $$;
@@ -327,6 +311,7 @@ declare
   v_what   text := left(trim(coalesce(p_fields ->> 'description', '')), 300);
   v_fund   finance_funds;
   v_id     uuid;
+  v_new    uuid;
   v_n      numeric;
 begin
   perform season_fixable(p_season);
@@ -345,6 +330,7 @@ begin
       insert into finance_funds (season, name, kind, expected, position, updated_by)
       values (p_season, v_what, '', v_amount::numeric, coalesce((select max(position) + 1 from finance_funds where season = p_season), 0), auth.uid())
       returning * into v_fund;
+      v_new := v_fund.id;
     end if;
     v_what := v_fund.name;
     v_id := add_fund_payment(v_fund.id, v_amount, v_on, p_fields ->> 'note');
@@ -356,141 +342,36 @@ begin
       'dept_status', case when p_kind = 'refund' then 'received' else 'paid' end));
   end if;
   if p_carry then perform season_carry(p_season, v_n); end if;
-  perform season_fix_note(p_season, 'late', v_what, p_kind, '', v_amount, jsonb_build_object('table', case when p_kind = 'in' then 'payment' else 'purchase' end, 'row', v_id, 'by', v_n, 'carried', coalesce(p_carry, false)));
+  insert into season_late (season, change_id, kind, what, amount, happened_on, row_id, new_fund, carried_to, by_user, by_name)
+  values (p_season, (select change_id from season_kept where season = p_season), p_kind, v_what, v_amount::numeric, v_on::date, v_id, v_new,
+    case when p_carry then current_season() end, auth.uid(), coalesce(my_display_name(), ''));
   perform set_config('onesolar.season_fix', '', true);
   return jsonb_build_object('table', case when p_kind = 'in' then 'payment' else 'purchase' end, 'id', v_id);
 end;
 $$;
 
-/** Late money was taken off again: so is what this season got of it. */
-create or replace function public.season_uncarry(p_season text, p_row uuid)
+/** Late money that was typed in wrong: it goes again, also from what the next season got of it. */
+create or replace function public.take_back_late_money(p_id bigint)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
 as $$
-declare x season_fixes;
+declare x season_late;
 begin
-  select * into x from season_fixes where season = p_season and kind = 'late' and data ->> 'row' = p_row::text and (data ->> 'carried')::boolean order by id desc limit 1 for update;
-  if x.id is null then return; end if;
-  perform season_carry(p_season, -(x.data ->> 'by')::numeric);
-  update season_fixes set data = data || '{"carried": false}' where id = x.id;
-end;
-$$;
-
-/**
- * Correct something in a finished season. p_action: purchase { id, fields }, request { request_id, fields }, delete_purchase { id },
- * fund { id, fields }, delete_fund { id }, payment { fund, amount, on, note }, delete_payment { id }, notes { notes },
- * budget { category, amount }, put_back { kind, id }. The checks are the ones of the functions that change this season's. Every
- * change is kept with who made it and what it was before. Returns the row's id, if there is one.
- */
-create or replace function public.correct_season(p_season text, p_action text, p_args jsonb)
-returns uuid
-language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  v_id     uuid := nullif(coalesce(p_args ->> 'id', p_args ->> 'request_id', p_args ->> 'fund'), '')::uuid;
-  v_fields jsonb := coalesce(p_args -> 'fields', '{}') - 'season' - 'request_id';
-  v_was    jsonb := '{}';
-  v_now    jsonb := '{}';
-  v_what   text := '';
-  v_out    uuid;
-  v_b      jsonb;
-  v_key    text;
-  v_amount text;
-  v_row    uuid;
-  r        record;
-begin
-  perform season_fixable(p_season);
+  perform require_permission('finances.edit');
+  select * into x from season_late where id = p_id for update;
+  if x.id is null then raise exception 'It was already taken off. Reload the page.'; end if;
+  perform season_fixable(x.season);
+  if x.carried_to is not null and x.carried_to <> current_season() then raise exception 'It was added to %, which has ended too, so it stays.', x.carried_to; end if;
   perform set_config('onesolar.season_fix', 'on', true);
-
-  if p_action in ('purchase', 'delete_purchase') then
-    select to_jsonb(p), p.description into v_was, v_what from finance_purchases p where id = v_id and season = p_season and request_id is null for update;
-    if v_was is null then raise exception 'That purchase isn''t in % any more. Reload the page.', p_season; end if;
-    if p_action = 'purchase' then
-      v_out := save_purchase(v_id, v_fields);
-      select to_jsonb(p) into v_now from finance_purchases p where id = v_id;
-    else
-      perform delete_purchase(v_id);
-      perform season_uncarry(p_season, v_id);
-      perform season_fix_note(p_season, 'fix', v_what, 'deleted', v_was ->> 'amount', '', jsonb_build_object('table', 'purchase', 'row', v_id));
-    end if;
-  elsif p_action = 'request' then
-    select title into v_what from requests where id = v_id and season = p_season;
-    if not found then raise exception 'That request isn''t in %.', p_season; end if;
-    if v_fields - array['category', 'dept', 'dept_status', 'notes'] <> '{}' then raise exception 'Change the request itself in Orders.'; end if;
-    -- its category as it counted: the Treasurer's choice, or the request's own answer
-    v_was := coalesce((select to_jsonb(p) from finance_purchases p where request_id = v_id), '{}') || jsonb_build_object('category', request_category(v_id, (select finances -> 'budgets' ->> 'field' from season_kept where season = p_season)));
-    v_out := save_purchase(null, v_fields || jsonb_build_object('request_id', v_id));
-    select to_jsonb(p) into v_now from finance_purchases p where request_id = v_id;
-    if not v_fields ? 'category' then v_now := v_now || jsonb_build_object('category', v_was -> 'category'); end if;
-  elsif p_action in ('fund', 'delete_fund') then
-    if v_id is not null then
-      select to_jsonb(f), f.name into v_was, v_what from finance_funds f where id = v_id and season = p_season for update;
-      if v_was is null then raise exception 'That funding source isn''t in % any more. Reload the page.', p_season; end if;
-    end if;
-    if p_action = 'fund' then
-      v_out := save_fund(v_id, v_fields || case when v_id is null then jsonb_build_object('season', p_season) else '{}' end);
-      select to_jsonb(f), case when v_what = '' then f.name else v_what end into v_now, v_what from finance_funds f where id = v_out;
-      if v_id is null then
-        perform season_fix_note(p_season, 'fix', v_what, 'added', '', coalesce(v_now ->> 'received', v_now ->> 'expected', ''), jsonb_build_object('table', 'fund', 'row', v_out));
-        v_now := '{}';
-      end if;
-    elsif v_id is not null then
-      for r in select id from finance_payments where fund_id = v_id loop perform season_uncarry(p_season, r.id); end loop;
-      perform delete_fund(v_id);
-      perform season_fix_note(p_season, 'fix', v_what, 'deleted', v_was ->> 'received', '', jsonb_build_object('table', 'fund', 'row', v_id));
-    end if;
-  elsif p_action = 'payment' then
-    select name into v_what from finance_funds where id = v_id and season = p_season;
-    if not found then raise exception 'That funding source isn''t in %.', p_season; end if;
-    v_out := add_fund_payment(v_id, p_args ->> 'amount', p_args ->> 'on', p_args ->> 'note');
-    perform season_fix_note(p_season, 'fix', v_what, 'payment', '', p_args ->> 'amount', jsonb_build_object('table', 'payment', 'row', v_out));
-  elsif p_action = 'delete_payment' then
-    select f.name, to_jsonb(y) into v_what, v_was from finance_payments y join finance_funds f on f.id = y.fund_id where y.id = v_id and f.season = p_season;
-    if not found then raise exception 'That payment isn''t in % any more. Reload the page.', p_season; end if;
-    perform delete_fund_payment(v_id);
-    perform season_uncarry(p_season, v_id);
-    perform season_fix_note(p_season, 'fix', v_what, 'payment', v_was ->> 'amount', '', jsonb_build_object('table', 'payment', 'row', v_id));
-  elsif p_action = 'notes' then
-    v_was := jsonb_build_object('notes', coalesce((select notes from finance_seasons where season = p_season), ''));
-    perform save_finance_season(p_season, jsonb_build_object('notes', coalesce(p_args ->> 'notes', '')));
-    v_now := jsonb_build_object('notes', (select notes from finance_seasons where season = p_season));
-  elsif p_action = 'budget' then
-    if not (has_permission('request.order') or has_permission('workflow.edit')) then raise exception 'Only the Treasurer can change budgets.'; end if;
-    v_amount := regexp_replace(coalesce(p_args ->> 'amount', ''), '[$,\s]', '', 'g');
-    v_what := trim(coalesce(p_args ->> 'category', ''));
-    if v_what = '' then raise exception 'Pick a category.'; end if;
-    if v_amount !~ '^(\d{1,9}(\.\d{1,2})?)?$' then raise exception 'A budget must be a number of 0 or more.'; end if;
-    insert into season_budgets (season, budgets) values (p_season, coalesce((select (finances -> 'budgets') - 'rev' from season_kept where season = p_season), '{}')) on conflict (season) do nothing;
-    select budgets into v_b from season_budgets where season = p_season for update;
-    select key into v_key from jsonb_each(coalesce(v_b -> 'amounts', '{}')) where lower(trim(key)) = lower(v_what) limit 1;
-    v_was := jsonb_build_object('budget', v_b -> 'amounts' ->> v_key);
-    v_b := v_b || jsonb_build_object('amounts', (coalesce(v_b -> 'amounts', '{}') - coalesce(v_key, ''))
-      || case when v_amount = '' then '{}'::jsonb else jsonb_build_object(coalesce(v_key, v_what), to_char(v_amount::numeric, 'FM999999990.00')) end);
-    update season_budgets set budgets = v_b where season = p_season;
-    v_now := jsonb_build_object('budget', v_b -> 'amounts' ->> coalesce(v_key, v_what));
-  elsif p_action = 'put_back' then
-    if coalesce(p_args ->> 'kind', '') not in ('purchase', 'fund') then raise exception 'That can''t be put back.'; end if;
-    select id, record_id into r from deleted_records where kind = p_args ->> 'kind' and record_id = v_id and season = p_season and restored_at is null order by id desc limit 1;
-    if not found then raise exception 'It isn''t in Recently deleted any more.'; end if;
-    perform restore_deleted_record(r.id);
-    v_out := v_id;
-    perform season_fix_note(p_season, 'fix', coalesce((select description from finance_purchases where id = v_id), (select name from finance_funds where id = v_id)), 'put back', '', '', jsonb_build_object('row', v_id));
-  else
-    raise exception 'That can''t be corrected here.';
+  if x.kind = 'in' then
+    if exists (select 1 from finance_payments where id = x.row_id) then perform delete_fund_payment(x.row_id); end if;
+    delete from finance_funds f where f.id = x.new_fund and not exists (select 1 from finance_payments where fund_id = f.id) and not exists (select 1 from sponsor_cards where fund_id = f.id);
+  elsif exists (select 1 from finance_purchases where id = x.row_id) then
+    perform delete_purchase(x.row_id);
   end if;
-
-  -- one line for each thing that is different now
-  if v_now <> '{}' then
-    v_row := coalesce((v_now ->> 'request_id')::uuid, v_out);
-    for r in select key as f, value as after, v_was ->> key as before from jsonb_each_text(v_now)
-      where key in ('description', 'amount', 'category', 'dept', 'dept_status', 'order_number', 'purchased_on', 'notes', 'vendor', 'subsystem_id', 'division_id',
-                    'name', 'kind', 'expected', 'received', 'expected_on', 'received_on', 'budget') loop
-      continue when coalesce(r.before, '') = coalesce(r.after, '') or (p_action = 'request' and not v_fields ? r.f);
-      perform season_fix_note(p_season, 'fix', v_what, r.f, r.before, r.after, jsonb_build_object('table', case p_action when 'request' then 'request' when 'purchase' then 'purchase' when 'fund' then 'fund' when 'budget' then 'budget' else '' end, 'row', v_row));
-    end loop;
-  end if;
+  if x.carried_to is not null then perform season_carry(x.season, case when x.kind = 'bill' then x.amount else -x.amount end); end if;
+  delete from season_late where id = x.id;
   perform set_config('onesolar.season_fix', '', true);
-  return v_out;
 end;
 $$;
 
@@ -508,6 +389,32 @@ end;
 $$;
 
 -- ---- 3. A rename changes this season only ------------------------------------------------------------------------
+
+/** An earlier season's budgets with the names categories have now. Two that were combined since add up. */
+create or replace function public.budgets_named_now(p_budgets jsonb, p_season text)
+returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  b    jsonb := p_budgets;
+  r    category_renames;
+  v_a  jsonb;
+  v_t  jsonb;
+begin
+  for r in select * from category_renames where season > p_season order by id loop
+    select coalesce(jsonb_object_agg(k, v), '{}') into v_a from (
+      select max(k) as k, to_jsonb(sum(nullif(v, '')::numeric)::text) as v from (
+        select case when lower(trim(key)) = lower(trim(r.from_name)) then r.to_name else key end as k, value as v from jsonb_each_text(coalesce(b -> 'amounts', '{}'))) x
+      where trim(k) <> '' group by lower(trim(k))) y where v is not null;
+    select coalesce(jsonb_object_agg(k, v), '{}') into v_t from (
+      select case when lower(trim(key)) = lower(trim(r.from_name)) then r.to_name else key end as k, case when lower(trim(value)) = lower(trim(r.from_name)) then r.to_name else value end as v
+      from jsonb_each_text(coalesce(b -> 'parents', '{}'))) x where trim(k) <> '' and trim(v) <> '' and lower(trim(k)) <> lower(trim(v));
+    b := b || jsonb_build_object('amounts', v_a, 'parents', v_t);
+  end loop;
+  return b;
+end;
+$$;
+
 -- (Each function is long and only these lines change, so the versions in use are edited in place, as 125 did.)
 do $do$
 declare
@@ -522,16 +429,20 @@ begin
     ('public.rename_category(text, text, boolean)', 'where request_id is null and lower(trim(category)) = lower(v_from);',
      'where request_id is null and lower(trim(category)) = lower(v_from) and not season_closed(season);'),
     ('public.rename_category(text, text, boolean)', 'perform season_budgets_rename(v_from, v_to);',
-     'if lower(v_from) <> lower(v_to) then insert into category_renames (season, from_name, to_name) values (current_season(), v_from, v_to); end if;   -- 135
+     'if lower(v_from) <> lower(v_to) then insert into category_renames (season, from_name, to_name) values (current_season(), v_from, v_to); end if;   -- 138
   perform season_budgets_rename(v_from, v_to);'),
     ('public.season_budgets_rename(text, text)', 'select * from season_budgets for update loop',
      'select * from season_budgets b where not season_closed(b.season) for update loop'),
     ('public.budget_rename_parents(text, text, boolean)', 'where lower(trim(data ->> ''budget_line'')) = v_from;',
-     'where lower(trim(data ->> ''budget_line'')) = v_from and not season_closed(season);')
+     'where lower(trim(data ->> ''budget_line'')) = v_from and not season_closed(season);'),
+    -- last season's amounts come over under the names categories have now
+    ('public.copy_season_budgets(text)', 'if v_from is null then raise exception ''No budgets were kept for %.'', coalesce(nullif(trim(p_from), ''''), ''that season''); end if;',
+     'if v_from is null then raise exception ''No budgets were kept for %.'', coalesce(nullif(trim(p_from), ''''), ''that season''); end if;
+  v_from := budgets_named_now(v_from, trim(p_from));   -- 138')
   ) t(fn, old, new) loop
     v_def := pg_get_functiondef(v_fix.fn::regprocedure);
     if (length(v_def) - length(replace(v_def, v_fix.old, ''))) <> length(v_fix.old) then
-      raise exception '135: % is not as expected, so nothing was changed.', v_fix.fn;
+      raise exception '138: % is not as expected, so nothing was changed.', v_fix.fn;
     end if;
     execute replace(v_def, v_fix.old, v_fix.new);
   end loop;
@@ -564,7 +475,7 @@ drop trigger if exists season_plan_money on public.season_plans;
 create trigger season_plan_money before insert or update on public.season_plans for each row execute function public.season_plan_money();
 
 alter function public.start_planned_season(text) rename to start_planned_season_107;
-/** 107, and 135: purchases never finished (drop, move or leave) and money that isn't coming. Undo puts each back. */
+/** 107, and 138: purchases never finished (drop, move or leave) and money that isn't coming. Undo puts each back. */
 create or replace function public.start_planned_season(p_season text)
 returns jsonb
 language plpgsql security definer set search_path = public, pg_temp
@@ -614,6 +525,7 @@ begin
     update requests set data = data || jsonb_build_object('budget_line', r.from_name) where season = c.to_season and lower(trim(data ->> 'budget_line')) = lower(r.to_name);
   end loop;
   v := undo_new_season_128();   -- says why when it can't be undone any more, and then nothing above happened either
+  delete from category_renames where season = c.to_season and at >= c.started_at;   -- those names are gone again
   update finance_purchases p set dept_status = x ->> 'was', updated_at = now()
   from jsonb_array_elements(coalesce(d -> 'money_dropped', '[]')) x where p.id = (x ->> 'id')::uuid and p.dept_status = 'cancelled';
   update finance_purchases p set season = c.from_season, updated_at = now()
@@ -626,11 +538,11 @@ $$;
 
 revoke execute on function public.season_closed(text), public.season_finances(text, jsonb), public.season_cards(text), public.season_keep(), public.season_keep_money(),
   public.season_unkeep(), public.season_closed_refuse(text), public.season_closed_guard(), public.season_fixable(text), public.season_plan_money(),
-  public.season_fix_note(text, text, text, text, text, text, jsonb), public.season_carry(text, numeric), public.season_uncarry(text, uuid),
+  public.season_carry(text, numeric), public.budgets_named_now(jsonb, text),
   public.set_request_budget_line_079(uuid, text, text), public.start_planned_season_107(text), public.undo_new_season_128() from public, anon, authenticated;
-revoke execute on function public.finished_season(text), public.season_team(text), public.record_late_money(text, text, jsonb, boolean), public.correct_season(text, text, jsonb),
+revoke execute on function public.finished_season(text), public.record_late_money(text, text, jsonb, boolean), public.take_back_late_money(bigint),
   public.set_request_budget_line(uuid, text, text), public.start_planned_season(text), public.undo_new_season() from public, anon;
-grant execute on function public.finished_season(text), public.season_team(text), public.record_late_money(text, text, jsonb, boolean), public.correct_season(text, text, jsonb),
+grant execute on function public.finished_season(text), public.record_late_money(text, text, jsonb, boolean), public.take_back_late_money(bigint),
   public.set_request_budget_line(uuid, text, text), public.start_planned_season(text), public.undo_new_season() to authenticated;
 
-select public.migration_done(135, '135_past_seasons.sql');
+select public.migration_done(138, '138_past_seasons.sql');

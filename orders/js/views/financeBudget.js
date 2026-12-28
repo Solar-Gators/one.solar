@@ -7,6 +7,7 @@ import { esc, fmtMoney } from '../ui.js';
 import { NEAR } from '../workflow.js';
 import { budgetRows, seasonGone } from '../financeMath.js';
 import { NO_CATEGORY } from '../ledger.js';
+import { at } from './financeState.js';
 import { ring, share, percent } from './pie.js';
 import { whole, useBar, showSubs, subsSwitch } from './financeParts.js';
 import { movesBox, bindMoves } from './financeMoney.js';
@@ -24,8 +25,8 @@ let by = readBy();
 
 const nameOf = (r) => (r.category === NO_CATEGORY ? 'No category' : r.category);
 /** "$3,076 left", green, amber when it's nearly out, red when it's over. '' without a budget. */
-export const leftPill = (r) => (r.left === null ? '<span class="muted small">No budget</span>'
-  : `<span class="fin-pill ${r.left < 0 ? 'is-over' : r.budget > 0 && (r.spent + r.pipeline) / r.budget >= NEAR ? 'is-near' : 'is-ok'}" title="${esc(fmtMoney(r.left))}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} left`}</span>`);
+export const leftPill = (r, over = false) => (r.left === null ? '<span class="muted small">No budget</span>'
+  : `<span class="fin-pill ${r.left < 0 ? 'is-over' : r.budget > 0 && (r.spent + r.pipeline) / r.budget >= NEAR ? 'is-near' : 'is-ok'}" title="${esc(fmtMoney(r.left))}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${over ? 'not used' : 'left'}`}</span>`);
 /** What the marks on the bars mean. */
 export const barHint = (gone) => `${gone > 0 && gone < 1 ? `The mark on each bar is today: ${Math.round(gone * 100)}% of the season is gone. ` : ''}The paler part is approved and not ordered yet.`;
 
@@ -42,9 +43,9 @@ export function drawBudget(box, s) {
   const none = !Object.keys(s.budgets.amounts || {}).length;
 
   const head = () => `<div class="fin-row fin-top"><div>${total.budget
-    ? `<span class="fin-big${total.left < 0 ? ' is-bad' : ''}" title="${esc(fmtMoney(total.left))}">${total.left < 0 ? `${whole(-total.left)} over` : `${whole(total.left)} left`}</span> <span class="muted">of ${whole(total.budget)}. ${whole(total.spent)} spent${total.pipeline ? `, ${whole(total.pipeline)} approved and not ordered` : ''}.</span>`
+    ? `<span class="fin-big${total.left < 0 ? ' is-bad' : ''}" title="${esc(fmtMoney(total.left))}">${total.left < 0 ? `${whole(-total.left)} over` : `${whole(total.left)} ${s.over ? 'not used' : 'left'}`}</span> <span class="muted">of ${whole(total.budget)}. ${whole(total.spent)} spent${total.pipeline ? `, ${whole(total.pipeline)} approved and not ordered` : ''}.</span>`
     : `<span class="fin-big">${whole(total.spent)} spent</span> <span class="muted">${total.pipeline ? `${whole(total.pipeline)} approved and not ordered. ` : ''}${s.thisSeason ? 'No budgets are set for this season yet.' : `No budgets were kept for ${esc(s.season)}.`}</span>`}</div>
-    ${s.canBudget ? `<button type="button" class="btn" data-edit-budgets>${none ? 'Set budgets' : 'Edit budgets'}</button>` : ''}</div>`;
+    <div class="card-actions">${s.years ? `<button type="button" class="btn" data-compare>Compare with ${esc(s.seasons.find((x) => x < s.season) || s.lastSeason)}</button>` : ''}${s.canBudget ? `<button type="button" class="btn" data-edit-budgets>${none ? 'Set budgets' : 'Edit budgets'}</button>` : ''}</div></div>`;
 
   /** A category's part of the outer ring, split into its sub-categories. What isn't in any of them stays empty. */
   const split = (r, from, to, tone) => {
@@ -82,7 +83,7 @@ export function drawBudget(box, s) {
       const tone = slices.some((x) => x.key === p.key) ? p.tone : 0;
       return [{ ...p, tone, r: shown[i], depth: 0 }, ...(subs ? under(shown[i]).map(({ r, depth }) => ({ key: r.category, name: r.category, value: value(r), tone, r, depth })) : [])];
     });
-    const link = (p) => `<a href="#/finances/budget/${encodeURIComponent(p.key)}" data-go-category="${esc(p.key)}">${esc(p.name)}</a>`;
+    const link = (p) => `<a href="${at(`budget/${encodeURIComponent(p.key)}`)}" data-go-category="${esc(p.key)}">${esc(p.name)}</a>`;
     const num = (v, cls = '') => `<td class="num ${cls}" title="${esc(fmtMoney(v || 0))}">${v ? whole(v) : ''}</td>`;
     box.innerHTML = `<section class="card fin-pie">${head()}
       ${items.length ? `<div class="fin-row fin-pie-bar"><div class="segmented" role="group" aria-label="Pie of">${[['budget', 'Budget'], ['spent', 'Spent']].map(([k, l]) => `<button type="button" data-pie-by="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div>
@@ -91,12 +92,12 @@ export function drawBudget(box, s) {
       <div class="fin-pie-split">
         ${sum > 0 ? `<div class="fin-pie-ring"><svg viewBox="0 0 200 200" aria-hidden="true">${paths}</svg><p class="fin-pie-mid"><span class="muted small" data-mid-name></span><strong data-mid-sum></strong><span class="muted small" data-mid-note></span></p></div>`
           : `<p class="muted fin-none">${by === 'spent' ? 'Nothing is bought yet this season.' : 'No budgets to draw.'}</p>`}
-        <table class="fin-budgets${items.some((p) => p.depth) ? ' has-subs' : ''}"><thead><tr><th>Category</th><th><span class="sr-only">Used</span></th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Approved</th><th class="num">Left</th></tr></thead>
+        <table class="fin-budgets${items.some((p) => p.depth) ? ' has-subs' : ''}"><thead><tr><th>Category</th><th><span class="sr-only">Used</span></th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Approved</th><th class="num">${s.over ? 'At the end' : 'Left'}</th></tr></thead>
           <tbody>${items.map((p) => `<tr data-item="${esc(p.key)}" class="pie-${p.tone}${p.depth ? ' is-sub' : ''}" style="--depth:${p.depth}"><td class="fb-name"><i aria-hidden="true"></i>${link(p)}</td><td class="fb-bar">${useBar(p.r, gone)}</td>
-            ${num(p.r.budget)}${num(p.r.spent, 'fb-spent')}${num(p.r.pipeline, 'muted fb-next')}<td class="num fb-left">${leftPill(p.r)}</td></tr>`).join('')}</tbody></table>
+            ${num(p.r.budget)}${num(p.r.spent, 'fb-spent')}${num(p.r.pipeline, 'muted fb-next')}<td class="num fb-left">${leftPill(p.r, s.over)}</td></tr>`).join('')}</tbody></table>
       </div>` : `<p class="muted fin-none">${s.thisSeason ? 'Nothing is bought yet this season.' : `Nothing was bought in ${esc(s.season)}.`}</p>`}</section>
-      ${items.length ? `<p class="hint">${!s.thisSeason && s.filed ? `${esc(s.season)}'s budgets, as they were when that season ended. ` : ''}${barHint(gone)}</p>` : ''}
-      ${s.schema >= 58 && !s.canBudget ? movesBox() : ''}`;
+      ${items.length ? `<p class="hint">${!s.thisSeason && (s.closing || s.filed) ? 'The names and amounts are the ones the season ended with. ' : ''}${barHint(gone)}</p>` : ''}
+      ${s.schema >= 58 && !s.canBudget && !s.over ? movesBox() : ''}`;
     bindMoves(box);
     if (!(sum > 0)) return;
     const mid = (p) => {
@@ -127,8 +128,9 @@ export function drawBudget(box, s) {
   };
   box.onclick = (e) => {
     if (e.target.closest('a')) return;   // a category's name is a link: finances.js opens it
-    const x = e.target.closest('[data-edit-budgets], [data-pie-by], [data-pie-rest], [data-slice], [data-item]');
+    const x = e.target.closest('[data-edit-budgets], [data-compare], [data-pie-by], [data-pie-rest], [data-slice], [data-item]');
     if (!x) return;
+    if (x.hasAttribute('data-compare')) return s.go({ tab: 'budget', compare: true });
     if (x.hasAttribute('data-edit-budgets')) return s.go({ tab: 'budget', edit: true });
     if (x.dataset.pieBy) {
       by = x.dataset.pieBy;

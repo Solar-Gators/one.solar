@@ -462,7 +462,7 @@ export const api = {
     return out.id;
   },
   /**
-   * 134: several at once, all or none, each with the checks savePurchase has: [{ id | request_id, fields }], or for a request
+   * 137: several at once, all or none, each with the checks savePurchase has: [{ id | request_id, fields }], or for a request
    * that follows its Budget line { request_id, line, was }. Returns [{ id }] in the same order (null for a Budget line).
    */
   async savePurchases(changes) {
@@ -479,6 +479,21 @@ export const api = {
   /** 104: every dated payment into a funding source, newest first ([] before 104). */
   async listFundPayments() {
     return unwrapOr([], await supabase.from('finance_payments').select('*').order('received_on', { ascending: false }).order('created_at', { ascending: false }));
+  },
+  /** 138: a season that ended, as it was: { kept, ended, cards, late }, or null before 138. */
+  async finishedSeason(season) {
+    return unwrapOr(null, await supabase.rpc('finished_season', { p_season: season }));
+  },
+  /** 138: categories renamed or combined, oldest first: [{ id, season, from_name, to_name }]. */
+  async categoryRenames() {
+    return unwrapOr([], await supabase.from('category_renames').select('id, season, from_name, to_name').order('id'));
+  },
+  /** 138: money ('in'), a 'refund' or a 'bill' that came after a season ended. carry: also changes what this season got from it. */
+  async recordLateMoney(season, kind, fields, carry) {
+    return unwrap(await supabase.rpc('record_late_money', { p_season: season, p_kind: kind, p_fields: fields, p_carry: carry }));
+  },
+  async takeBackLateMoney(id) {
+    unwrap(await supabase.rpc('take_back_late_money', { p_id: id }));
   },
   async addFundPayment(fundId, amount, on, note = '') {
     return unwrap(await supabase.rpc('add_fund_payment', { p_fund: fundId, p_amount: amount, p_on: on, p_note: note }));
@@ -545,7 +560,7 @@ export const api = {
       p_kind: kind, p_owner: ownerId, p_path: null, p_url: url, p_file_name: '', p_size: null, p_mime: '', p_label: label,
     }));
   },
-  /** 134: one file for several purchases (it's kept once): [{ kind: 'purchase' | 'request', id }]. Returns the attachments' ids. */
+  /** 137: one file for several purchases (it's kept once): [{ kind: 'purchase' | 'request', id }]. Returns the attachments' ids. */
   async addReceiptToSeveral(owners, file) {
     const safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
     const path = `${owners[0].kind}/${owners[0].id}/${crypto.randomUUID()}-${safe}`;

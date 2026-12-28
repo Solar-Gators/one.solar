@@ -7,8 +7,9 @@ import { esc, fmtMoney, moreMenu, setFlash } from '../ui.js';
 import { pageUrl } from '../appMode.js';
 import { NO_CATEGORY, findCategory, linesIn, moneyOf, splitCategory } from '../ledger.js';
 import { seasonGone } from '../financeMath.js';
+import { settled } from '../seasonMath.js';
 import { pickDialog } from '../pickDialog.js';
-import { toAmount } from './financeState.js';
+import { at, toAmount } from './financeState.js';
 import { whole, useBar, plural } from './financeParts.js';
 import { leftPill } from './financeBudget.js';
 import { noteOf, saveNote, saveBudgets, withAmount, moveMoney } from './financeMoney.js';
@@ -25,14 +26,15 @@ export function drawCategory(box, s) {
   const mine = linesIn(lines, table.rows, r.category).sort((a, b) => !a.date - !b.date || b.sortDate.localeCompare(a.sortDate));
   const m = moneyOf(mine);
   const last = s.lastLines.length ? moneyOf(linesIn(s.lastLines, table.rows, r.category)).spent : null;
-  const { kids, rest } = splitCategory(table.rows, r.category);
+  const { kids, rest: part0 } = splitCategory(table.rows, r.category);
+  const rest = s.over && part0 ? settled(part0) : part0;
   const note = real ? noteOf(r.category) : '';
   const tree = s.schema >= 58;
 
-  const link = (c) => `<a href="#/finances/budget/${encodeURIComponent(c)}" data-go-category="${esc(c)}">${esc(c)}</a>`;
+  const link = (c) => `<a href="${at(`budget/${encodeURIComponent(c)}`)}" data-go-category="${esc(c)}">${esc(c)}</a>`;
   const stat = (label, v, says = '') => `<div data-stat="${esc(label)}"><span class="muted small">${label}</span><strong title="${esc(fmtMoney(v))}">${whole(v)}</strong>${says ? `<span class="muted small">${says}</span>` : ''}</div>`;
   const num = (v, cls = '') => `<td class="num ${cls}" title="${esc(fmtMoney(v || 0))}">${v === null ? '' : whole(v)}</td>`;
-  const part = (label, k, says = '') => `<tr data-part="${esc(k.category || '')}"><td class="fb-name">${label}${says ? `<span class="muted small">${says}</span>` : ''}</td><td class="fb-bar">${useBar(k, gone)}</td>${num(k.budget)}${num(k.spent, 'fb-spent')}${num(k.pipeline, 'muted fb-next')}<td class="num fb-left">${leftPill(k)}</td></tr>`;
+  const part = (label, k, says = '') => `<tr data-part="${esc(k.category || '')}"><td class="fb-name">${label}${says ? `<span class="muted small">${says}</span>` : ''}</td><td class="fb-bar">${useBar(k, gone)}</td>${num(k.budget)}${num(k.spent, 'fb-spent')}${num(k.pipeline, 'muted fb-next')}<td class="num fb-left">${leftPill(k, s.over)}</td></tr>`;
   const acts = canBudget && real ? `<button type="button" class="btn btn-sm" data-edit-budget>${r.budget === null ? 'Set a budget' : 'Edit budget'}</button>
       ${tree && r.budget ? '<button type="button" class="btn btn-sm" data-move-money>Move money…</button>' : ''}
       ${moreMenu(['<button type="button" data-rename>Rename, or combine with another…</button>', '<button type="button" data-in-table>See it in the table of budgets</button>', '<button type="button" class="danger-link" data-delete>Delete…</button>'], `More for ${name}`)}`
@@ -40,14 +42,14 @@ export function drawCategory(box, s) {
   const cols = ['name', 'category', 'status', 'receipt', 'date', 'cost', ...(canEdit && !s.over ? ['next'] : [])];
   box.innerHTML = `
     <section class="card fin-cat">
-      <div class="fin-row fin-top"><div><h2>${esc(name)}</h2><span class="fin-big${r.left < 0 ? ' is-bad' : ''}" title="${esc(fmtMoney(r.left ?? m.total))}">${r.left === null ? `${whole(m.total)} used` : r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} left`}</span>
+      <div class="fin-row fin-top"><div><h2>${esc(name)}</h2><span class="fin-big${r.left < 0 ? ' is-bad' : ''}" title="${esc(fmtMoney(r.left ?? m.total))}">${r.left === null ? `${whole(m.total)} used` : r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${s.over ? 'not used' : 'left'}`}</span>
         <span class="muted">${r.budget === null ? 'No budget of its own' : `of ${whole(r.budget)}`}${r.parent ? `, part of ${link(r.parent)}` : ''}</span></div>
         ${acts ? `<div class="card-actions">${acts}</div>` : ''}</div>
       ${useBar(r, gone)}
-      <div class="fin-three">${stat('Spent', m.spent, m.onWay > 0 ? `${whole(m.onWay)} of it on the way` : '')}${stat('Approved, not ordered', m.pipeline)}${last === null ? '' : stat('Spent in all of last season', last)}</div>
+      <div class="fin-three">${stat('Spent', m.spent, m.onWay > 0 ? `${whole(m.onWay)} of it on the way` : '')}${stat('Approved, not ordered', m.pipeline)}${last === null ? '' : stat(s.over ? `Spent in all of ${s.lastSeason}` : 'Spent in all of last season', last)}</div>
       ${note ? `<p class="fund-note">${esc(note)}</p>` : ''}
     </section>
-    ${kids.length ? `<section class="card fin-parts"><table class="fin-budgets"><thead><tr><th>${r.budget === null ? 'What it is made of' : `Where the ${whole(r.budget)} is`}</th><th><span class="sr-only">Used</span></th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Approved</th><th class="num">Left</th></tr></thead>
+    ${kids.length ? `<section class="card fin-parts"><table class="fin-budgets"><thead><tr><th>${r.budget === null ? 'What it is made of' : `Where the ${whole(r.budget)} is`}</th><th><span class="sr-only">Used</span></th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Approved</th><th class="num">${s.over ? 'At the end' : 'Left'}</th></tr></thead>
       <tbody>${kids.map((k) => part(link(k.category), k)).join('')}${part('Not in a subcategory', rest, rest.unbudgeted ? `also pays for the ${whole(rest.unbudgeted)} in subcategories without a budget` : '')}</tbody></table></section>` : ''}
     <section class="card fp-card"><div class="fp-head"><h2>Purchases</h2><span class="muted"><span data-purchases-sum>${m.count} · ${fmtMoney(m.total)}</span>${m.spent && m.pipeline ? ` <span class="small">= ${fmtMoney(m.spent)} spent + ${fmtMoney(m.pipeline)} approved</span>` : ''}</span></div>
       ${mine.length ? `<table class="fp-table is-plain">${purchaseHead(cols)}<tbody>${mine.map((l) => purchaseRow(l, s, { cols })).join('')}</tbody></table>` : `<p class="muted fin-none">Nothing is bought here ${s.over ? `in ${esc(s.season)}` : 'yet'}.</p>`}</section>`;

@@ -1,5 +1,5 @@
 /**
- * Finances → Purchases: several ticked purchases changed together. All of them or none: one database call each (134), with the
+ * Finances → Purchases: several ticked purchases changed together. All of them or none: one database call each (137), with the
  * same checks as changing one, and an Undo. What can't be changed here (a site request is ordered and received on the request
  * itself) is left out, and the bar and the message say so.
  */

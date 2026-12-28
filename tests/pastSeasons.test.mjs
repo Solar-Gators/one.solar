@@ -1,5 +1,5 @@
 /**
- * A finished season is kept as it was (135). A made-up year is started, undone and started again; categories are renamed and
+ * A finished season is kept as it was (138). A made-up year is started, undone and started again; categories are renamed and
  * deleted, people moved and removed, money comes late: the kept season's numbers stay what they were on the day it ended.
  * And who may read it, and that nobody can change it from outside.
  *
@@ -154,6 +154,9 @@ await test('later changes leave it alone: categories renamed, combined and delet
   assert.deepEqual(shown(await live(FIRST)), ended, 'and the rows, which Finances lists');
   assert.equal((await one(`select data ->> 'budget_line' l from requests where id = $1`, [R.glue])).l, 'Shell');
   assert.deepEqual((await all(`select from_name, to_name, season from category_renames order by id`))[0], { from_name: 'Shell', to_name: 'Aero', season: SECOND });
+  await by(theo, 'copy_season_budgets', FIRST);   // last season's amounts, under the names from now
+  const now = (await one(`select value -> 'budgets' b from app_settings where key = 'workflow'`)).b;
+  assert.deepEqual([Number(now.amounts.Aero), now.amounts.Shell, now.amounts.Springs, Number(now.amounts.Mechanical)], [3000, undefined, undefined, 5000]);
   await db.query(`update pm_projects set subsystem_id = null where subsystem_id = $1`, [chassis]);
   await db.query(`delete from org_subsystems where id = $1`, [chassis]);
   assert.equal((await one(`select subsystem_id s from finance_purchases where id = $1`, [P.tube])).s, null, 'a subsystem can still be deleted');
@@ -161,14 +164,13 @@ await test('later changes leave it alone: categories renamed, combined and delet
   assert.deepEqual(shown(await live(FIRST)), ended);
 });
 
-await test('who was who: the subsystem and role from then; someone removed is gone from it', async () => {
-  const team = await by(mel, 'season_team', FIRST);
-  const was = team.find((p) => p.id === lee);
-  assert.deepEqual(was.places, [{ division: 'Mechanical PS', subsystem: 'Chassis PS', leads: true, main: true }]);
-  assert.ok(team.find((p) => p.id === theo).roles.some((r) => r.key === 'treasurer'));
-  assert.ok(!team.some((p) => p.id === gus || p.id === fay), 'guests and alumni were not on the team');
-  await db.query(`delete from profiles where id = $1`, [lee]).catch(async () => db.query(`delete from auth.users where id = $1`, [lee]));
-  assert.ok(!(await by(mel, 'season_team', FIRST)).some((p) => p.id === lee));
+await test('who was who is kept: the subsystem and role from then; someone removed is gone from it', async () => {
+  const team = await all(`select * from season_people where season = $1`, [FIRST]);
+  assert.deepEqual(team.find((p) => p.user_id === lee).places, [{ division: 'Mechanical PS', subsystem: 'Chassis PS', leads: true, main: true }]);
+  assert.ok(team.find((p) => p.user_id === theo).roles.some((r) => r.key === 'treasurer'));
+  assert.ok(!team.some((p) => p.user_id === gus || p.user_id === fay), 'guests and alumni were not on the team');
+  await db.query(`delete from auth.users where id = $1`, [lee]);
+  assert.equal((await one(`select count(*)::int n from season_people where user_id = $1`, [lee])).n, 0);
 });
 
 await test('nothing in a finished season changes by accident', async () => {
@@ -187,7 +189,6 @@ await test('nothing in a finished season changes by accident', async () => {
   assert.deepEqual(shown(await live(FIRST)), ended);
 });
 
-let lateFund;
 await test('late money and refunds count in that season, apart from the closing numbers, and can be added to what this one got', async () => {
   const left = async () => (await all(`select received::float r, expected::float e from finance_funds where season = $1 and name = $2`, [SECOND, `Left over from ${FIRST}`]))[0];
   await by(theo, 'record_late_money', FIRST, 'in', { fund: F.ece, amount: '$2,400', on: `${Y1 + 1}-09-09`, note: 'The rest' }, true);
@@ -195,17 +196,24 @@ await test('late money and refunds count in that season, apart from the closing 
   await by(theo, 'record_late_money', FIRST, 'refund', { description: 'Cloth, sent back', amount: '250', on: `${Y1 + 1}-08-20`, category: 'Shell' }, true);
   await by(theo, 'record_late_money', FIRST, 'bill', { description: 'Late invoice', amount: '100.10', on: `${Y1 + 1}-08-21`, category: 'Travel' }, false);
   assert.deepEqual(await left(), { r: 2650, e: 2650 });
-  const { fund: made } = { fund: await by(theo, 'record_late_money', FIRST, 'in', { source: 'A parent', amount: '50', on: `${Y1 + 1}-08-22` }, false) };
-  lateFund = made;
+  await by(theo, 'record_late_money', FIRST, 'in', { source: 'A parent', amount: '50', on: `${Y1 + 1}-08-22` }, false);
   const now = await live(FIRST);
   assert.equal(now.funding.received, ended.received + 2450);
   assert.equal(now.table.total.spent, Math.round((ended.total.spent - 250 + 100.1) * 100) / 100);
   const k = await kept();
   assert.deepEqual(shown(asKept(k.kept)), ended, 'the closing numbers stay');
-  assert.deepEqual(k.fixes.map((x) => [x.kind, x.field, x.what, x.after, x.data.carried, x.by]), [['late', 'in', 'ECE', '2400', true, 'Theo Treasurer'], ['late', 'refund', 'Cloth, sent back', '250', true, 'Theo Treasurer'], ['late', 'bill', 'Late invoice', '100.10', false, 'Theo Treasurer'], ['late', 'in', 'A parent', '50', false, 'Theo Treasurer']]);
-  // taking a carried one off takes it off this season too
-  await by(theo, 'correct_season', FIRST, 'delete_purchase', { id: k.fixes[1].data.row });
+  assert.deepEqual(k.late.map((x) => [x.kind, x.what, x.amount, x.on, x.carried_to, x.by]), [['in', 'ECE', 2400, `${Y1 + 1}-09-09`, SECOND, 'Theo Treasurer'], ['refund', 'Cloth, sent back', 250, `${Y1 + 1}-08-20`, SECOND, 'Theo Treasurer'], ['bill', 'Late invoice', 100.1, `${Y1 + 1}-08-21`, null, 'Theo Treasurer'], ['in', 'A parent', 50, `${Y1 + 1}-08-22`, null, 'Theo Treasurer']]);
+  // a mistake is taken back, here and in what this season got of it
+  for (const uid of [chief, mel, null]) await refused(by(uid, 'take_back_late_money', k.late[1].id), /permission|not allow/i);
+  await by(theo, 'take_back_late_money', k.late[1].id);
   assert.deepEqual(await left(), { r: 2400, e: 2400 });
+  await by(theo, 'take_back_late_money', k.late[3].id);
+  assert.equal(await one(`select id from finance_funds where name = 'A parent'`), undefined, 'the source made for it goes too');
+  await refused(by(theo, 'take_back_late_money', k.late[3].id), /already/);
+  await by(theo, 'take_back_late_money', k.late[0].id);
+  assert.equal(await left(), undefined, 'nothing was carried over any more');
+  await by(theo, 'take_back_late_money', k.late[2].id);
+  assert.deepEqual(shown(await live(FIRST)), ended, 'all taken back: as it ended');
   for (const [kind, f, why] of [['in', { fund: F.ece, amount: '-5', on: `${Y1}-09-09` }, /more than/], ['in', { amount: '5', on: `${Y1}-09-09` }, /where it came from/], ['refund', { amount: '5', on: `${Y1}-09-09` }, /what it was for/], ['refund', { description: 'x', amount: '5', on: 'soon' }, /day/], ['gift', { amount: '5' }, /Pick what/]]) {
     await refused(by(theo, 'record_late_money', FIRST, kind, f, false), why);
   }
@@ -213,42 +221,19 @@ await test('late money and refunds count in that season, apart from the closing 
   await refused(by(theo, 'save_purchase', P.tube, { amount: '1' }), /has ended/);   // the way in closes again
 });
 
-await test('correcting something keeps who changed it and what it was before', async () => {
-  await by(theo, 'correct_season', FIRST, 'purchase', { id: P.tube, fields: { amount: '700', season: SECOND } });
-  await by(theo, 'correct_season', FIRST, 'budget', { category: 'shell', amount: '3,500' });
-  await by(theo, 'correct_season', FIRST, 'request', { request_id: R.bolts, fields: { category: 'Travel' } });
-  await by(theo, 'correct_season', FIRST, 'fund', { id: F.sg, fields: { received: '9100' } });
-  await by(theo, 'correct_season', FIRST, 'notes', { notes: 'All in' });
-  const fixes = (await kept()).fixes.filter((x) => x.kind === 'fix').slice(1).map((x) => [x.what, x.field, x.before, x.after]);
-  assert.deepEqual(fixes, [['Tube', 'amount', '742.15', '700.00'], ['shell', 'budget', '3000', '3500.00'], ['PS-1', 'category', 'Mechanical', 'Travel'], ['Student Government', 'received', '9000.00', '9100.00'], ['', 'notes', 'Ask ECE about the rest', 'All in']]);
-  assert.equal((await one(`select season s from finance_purchases where id = $1`, [P.tube])).s, FIRST, 'it stays in its season');
-  const now = await live(FIRST);
-  assert.equal(now.table.rows.find((r) => r.category === 'Shell').budget, 3500);
-  assert.deepEqual(shown(asKept((await kept()).kept)), ended);
-  await by(theo, 'correct_season', FIRST, 'delete_purchase', { id: P.cloth });
-  await by(theo, 'correct_season', FIRST, 'put_back', { kind: 'purchase', id: P.cloth });
-  assert.ok(await one(`select id from finance_purchases where id = $1`, [P.cloth]));
-  await refused(by(theo, 'correct_season', FIRST, 'request', { request_id: R.bolts, fields: { amount: '5' } }), /in Orders/);
-  await refused(by(theo, 'correct_season', FIRST, 'nonsense', {}), /can't be corrected/);
-  await refused(by(theo, 'correct_season', SECOND, 'notes', { notes: 'x' }), /hasn't ended/);
-});
-
 await test('who sees it: Finances people the money, the team who was who, nobody else; nobody writes it from outside', async () => {
   for (const uid of [admin, chief, theo]) assert.ok((await kept(uid)).kept, uid);
   for (const uid of [mel, gus, fay, null]) await refused(kept(uid), /Only people who can see Finances|permission denied/);
-  for (const uid of [admin, chief, theo, mel]) assert.ok((await by(uid, 'season_team', FIRST)).length);
-  for (const uid of [gus, fay, null]) await refused(by(uid, 'season_team', FIRST), /Only team members|permission denied/);
   for (const uid of [chief, mel, gus, fay, null]) {
     await refused(by(uid, 'record_late_money', FIRST, 'in', { source: 'x', amount: '5', on: `${Y1}-09-09` }, false), /permission|not allow|don't have/i);
-    await refused(by(uid, 'correct_season', FIRST, 'notes', { notes: 'x' }), /permission|not allow|don't have/i);
   }
   for (const uid of [admin, theo, mel, null]) {
-    for (const t of ['season_kept', 'season_people', 'season_fixes']) {
+    for (const t of ['season_kept', 'season_people', 'season_late']) {
       await refused(as(uid, () => db.query(`select * from ${t}`)), /permission denied/);
       await refused(as(uid, () => db.query(`delete from ${t}`)), /permission denied/);
     }
     await refused(as(uid, () => db.query(`insert into category_renames (season, from_name, to_name) values ('x', 'a', 'b')`)), /permission denied/);
-    for (const f of [`season_finances('${FIRST}', '{}')`, `season_cards('${FIRST}')`, `season_carry('${FIRST}', 5)`, `season_uncarry('${FIRST}', null)`, `season_fix_note('${FIRST}', 'fix', '', '', '', '')`, `start_planned_season_107('${SECOND}')`, 'undo_new_season_128()', `set_request_budget_line_079('${R.glue}', 'x', '')`]) {
+    for (const f of [`season_finances('${FIRST}', '{}')`, `season_cards('${FIRST}')`, `season_carry('${FIRST}', 5)`, `budgets_named_now('{}', '${FIRST}')`, `start_planned_season_107('${SECOND}')`, 'undo_new_season_128()', `set_request_budget_line_079('${R.glue}', 'x', '')`]) {
       await refused(as(uid, () => db.query(`select public.${f}`)), /permission denied/);
     }
   }
@@ -256,19 +241,19 @@ await test('who sees it: Finances people the money, the team who was who, nobody
   // a trick: the setting that lets the start through is read, but only the functions above can reach the tables
   await refused(as(mel, () => db.query(`select set_config('onesolar.season_fix', 'on', false); `).then(() => db.query(`update finance_purchases set amount = 1`))), /permission denied/);
   await db.query(`select set_config('onesolar.season_fix', '', false)`);
-  // a sponsor's name only goes to people who can open the Sponsors board
+  // sponsors' money is for people who can open the Sponsors board, as it is this season
   await db.query(`delete from role_permissions where role = 'ce' and permission like 'sponsors.%'`);
   await db.query(`delete from role_permissions where role = 'member' and permission like 'sponsors.%'`);
   const c = await kept(chief);
-  assert.ok(c.kept.cards.length && c.kept.cards.every((x) => x.name === '') && c.cards.every((x) => x.name === ''));
-  assert.ok(c.kept.cards.some((x) => Number(x.amount) === 1500), 'the amounts are part of what came in');
+  assert.deepEqual([c.kept.cards, c.cards], [[], []], 'nor what sponsors gave');
 });
 
-await test('a season that ended before this has no copy, and stays as it is', async () => {
+await test('a season that ended before this has no copy; it can be read, and only late money gets in', async () => {
   const old = `${Y1 - 1}-${Y1}`;
-  await db.query(`insert into finance_purchases (season, description, amount, dept_status) values ($1, 'Old', 5, 'paid')`, [old]);
-  assert.equal((await by(theo, 'finished_season', old)).kept, null);
-  await by(theo, 'save_purchase', (await one(`select id from finance_purchases where season = $1`, [old])).id, { amount: '6' });
+  await refused(by(theo, 'save_purchase', null, { season: old, description: 'Old', amount: '5' }), /has ended/);
+  await by(theo, 'record_late_money', old, 'refund', { description: 'Old refund', amount: '5', on: `${Y1}-09-01` }, false);
+  const k = await by(theo, 'finished_season', old);
+  assert.deepEqual([k.kept, k.late.length], [null, 1]);
 });
 
 console.log(`\n${passed} passed`);

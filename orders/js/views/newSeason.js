@@ -12,7 +12,7 @@ import { openPicker } from './projects/pick.js';
 import { ask } from '../../../shared/ask.js';
 import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
-import { leftOver, numbersNow } from './financeSeason.js';
+import { leftOver, loadSeason } from './financeSeason.js';
 import { unfinished } from '../seasonMath.js';
 import { isInKind, stepOf } from '../ledger.js';
 import { seesBudgets } from '../workflow.js';
@@ -43,8 +43,8 @@ export async function renderNewSeason(el, ctx) {
     return;
   }
   const plan = await api.seasonPlan();
-  // 135: what Finances still has open, and what is kept with the season that ends. Only for people who see Finances
-  const money = Number(config.schemaVersion) >= 135 && !plan.started && seesBudgets() ? await numbersNow(config, plan.from) : null;
+  // 138: what Finances still has open, and what is kept with the season that ends. Only for people who see Finances
+  const money = Number(config.schemaVersion) >= 138 && !plan.started && seesBudgets() ? await loadSeason(config, plan.from) : null;
   const open = money ? unfinished(money) : { purchases: [], funds: [] };
   const { season, from, started, people, choices, done } = plan;
   const at = Math.min(7, Math.max(1, Number(params?.parts?.[0]) || (started ? 6 : 1)));
@@ -419,7 +419,7 @@ export async function renderNewSeason(el, ctx) {
     });
   }
 
-  /** 135: what is kept with the season that ends, as it is today with the choices of step 2. */
+  /** 138: what is kept with the season that ends, as it is today with the choices of step 2. */
   function keptBox(prefix) {
     const { table, funding, funds, sponsors, bought } = money;
     const list = Object.keys(config.workflow?.budgets?.amounts || {}).length;
@@ -452,7 +452,8 @@ export async function renderNewSeason(el, ctx) {
     const amounts = Object.values(last?.budgets?.amounts || {});
     const total = Object.entries(last?.budgets?.amounts || {}).filter(([k]) => !last.budgets.parents?.[k]).reduce((t, [, v]) => t + Number(v || 0), 0);
     const leftName = `Left over from ${from}`;
-    const already = funds.some((f) => f.name === leftName);
+    const lateOnly = funds.find((f) => f.name === leftName && f.notes === `Came after ${from} ended`);   // 138: only late money so far, not what was left over
+    const already = !lateOnly && funds.some((f) => f.name === leftName);
     const short = left.onHand < 0;
     box.innerHTML = `<p class="muted">For the new Treasurer. It also shows in their Inbox until it's done.</p>
       ${amounts.length ? row('Budgets', `${esc(last.season)} had ${fmtMoney(total)} in ${many(amounts.length, 'category', 'categories')}`, select('id="m-budgets"', [['copy', "Copy last year's amounts"], ['empty', 'Start empty']], 'copy', 'Budgets')) : ''}
@@ -473,8 +474,8 @@ export async function renderNewSeason(el, ctx) {
         if (ids.length) await api.askSponsorsAgain(ids, season, carsOf(cards)[0] || '');
       }
       // last: a second try after something failed must not add it twice (its name is checked above, and here)
-      if (value.left === 'in' && !(await api.listFunds(season)).some((f) => f.name === leftName)) {
-        await api.saveFund(null, { season, name: leftName, kind: 'Other', expected: String(left.onHand), received: String(left.onHand), notes: 'Added on the New season page' });
+      if (value.left === 'in' && !(await api.listFunds(season)).some((f) => f.name === leftName && f.id !== lateOnly?.id)) {
+        await api.saveFund(lateOnly?.id || null, { season, name: leftName, kind: 'Other', expected: String(left.onHand), received: String(left.onHand), notes: 'Added on the New season page' });
       }
       await api.saveSeasonStep(season, 6, value, true);
       await reloadConfig();

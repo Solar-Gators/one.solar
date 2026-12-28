@@ -27,7 +27,8 @@ export function fundWhen(s, expected, received, on) {
   if (received >= expected && received > 0) return ['is-ok', 'All in'];
   if (expected < 0) return ['is-near', 'Carried over'];   // 107: last season's shortfall
   if (!expected) return ['', ''];
-  if (on && on < s.today && !s.over) return ['is-near', `${plural(daysBetween(on, s.today), 'day')} late`];
+  if (s.over) return ['', received > 0 ? 'Not all of it came' : "Didn't come"];
+  if (on && on < s.today) return ['is-near', `${plural(daysBetween(on, s.today), 'day')} late`];
   return ['', on ? `Due ${fmtDate(on)}` : 'No date'];
 }
 
