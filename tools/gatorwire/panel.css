@@ -1,0 +1,356 @@
+/*
+ * GatorWire: the window a click opens, the details panel and "Parts & wires" (tools/gatorwire/panel.js).
+ * Colours come from GatorWire's own tokens, which onesolar-skin.css also sets for light mode.
+ */
+
+/* The drawing gets the whole window. (With no message showing, it used to land in the short row above.) */
+.studio-shell > .workbench { grid-row: 3; }
+
+.gw-shell {
+  display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px; grid-template-areas: "head head" "main side";
+  width: min(1480px, 100%); height: calc(100vh - 52px); max-height: 860px; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: .84rem;
+}
+.gw-shell button, .gw-shell input, .gw-shell select, .gw-shell textarea { border-radius: 6px; }
+.gw-shell :focus-visible, .gw-table-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.gw-head { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.gw-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-right: auto; }
+.gw-title > span, .gw-facts-head > span { color: var(--muted); font-size: .76rem; }
+.gw-title strong { overflow: hidden; font-size: 1.05rem; text-overflow: ellipsis; white-space: nowrap; }
+.gw-title small { color: var(--muted); font-size: .8rem; }
+.gw-close { flex: none; width: 34px; height: 34px; border: 1px solid var(--line-strong); background: var(--panel-2); font-size: 1.1rem; line-height: 1; }
+.gw-switch { display: flex; }
+.gw-switch button { padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--panel); color: var(--muted); font-size: .8rem; }
+.gw-switch button + button { border-left: 0; }
+.gw-switch button:first-child { border-radius: 6px 0 0 6px; }
+.gw-switch button:last-child { border-radius: 0 6px 6px 0; }
+.gw-switch button[aria-pressed="true"], .gw-runs button[aria-pressed="true"], .gw-choices button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); font-weight: 650; box-shadow: inset 0 -2px 0 var(--uf-orange); }
+
+.gw-main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.gw-runs { display: flex; flex: none; flex-wrap: wrap; gap: 6px; max-height: 118px; overflow: auto; padding: 10px 14px 0; }
+.gw-runs button { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border: 1px solid var(--line-strong); background: var(--panel); text-align: left; font-size: .8rem; }
+.gw-runs small { color: var(--muted); font-size: .74rem; font-weight: 400; }
+.gw-say { flex: none; padding: 8px 14px 0; }
+.gw-say p, .gw-say-line { margin: 0 0 4px; padding: 6px 10px; border-left: 3px solid var(--amber); background: var(--panel); font-size: .8rem; }
+
+/* ---- The panel beside the drawing: GatorWire's dark layer over the page becomes a second column ---- */
+.studio-shell:has(.gw-dock) { grid-template-columns: minmax(0, 1fr) 340px; }
+.studio-shell:has(.gw-dock) > :is(.topbar, .notice) { grid-column: 1 / -1; }
+.ce-overlay:has(> .gw-dock) { position: relative; inset: auto; z-index: 10; grid-row: 3; grid-column: 2; display: block; min-height: 0; padding: 0; background: none; backdrop-filter: none; }
+.gw-dock { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "head" "side"; width: 100%; height: 100%; max-height: none; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; }
+.gw-dock .gw-side { display: flex; flex-direction: column; gap: 12px; border: 0; }
+.gw-dock .gw-side > * { flex: none; }
+.gw-dock .gw-title { display: grid; gap: 0; }
+.gw-dock .gw-runs { flex-direction: column; flex-wrap: nowrap; max-height: 190px; padding: 0; }
+.gw-dock .gw-runs button { justify-content: space-between; }
+.gw-dock .gw-runs small { flex: none; }
+.gw-dock .gw-say { padding: 0; }
+.gw-open { display: flex; gap: 6px; }
+.gw-open button, .gw-return { flex: 1; padding: 8px 10px; border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--ink); font-size: .82rem; font-weight: 600; }
+.gw-return { flex: none; }
+.gw-open button:hover, .gw-return:hover { border-color: var(--uf-orange); }
+.gw-on { display: grid; gap: 4px; }
+.gw-on > div { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow: auto; }
+.gw-on .gw-wire { margin: 0; }
+.gw-dock .gw-back { align-self: start; margin: 0; }
+
+/* What's lit up on the drawing. Lines keep their own colour, with an orange band behind them. */
+.architecture-svg .diagram-cell > :not([data-cell-id]) { transition: opacity .14s ease; }
+.gw-off > :not([data-cell-id]) { opacity: .2; }
+.gw-line .diagram-hit { stroke: #f26b1d !important; stroke-opacity: .55 !important; stroke-width: 11px !important; }
+.gw-picked:not(.gw-line) > :not([data-cell-id]):first-child { filter: drop-shadow(0 0 2px #f26b1d) drop-shadow(0 0 5px #f26b1d); }
+/* A zone doesn't glow under the pointer while something in it is lit up. */
+.diagram-cell.gw-zone:hover { filter: none; }
+.gw-picked.gw-line .diagram-hit { stroke-opacity: .85 !important; }
+
+/* ---- The drawing gets the room: no bar above it, the zoom buttons float in its corner ---- */
+.diagram-stage { position: relative; grid-template-rows: minmax(0, 1fr); }
+:root .diagram-toolbar { position: absolute; z-index: 5; right: 20px; bottom: 20px; gap: 8px; padding: 0; border: 0; background: none; }
+.diagram-toolbar > div:first-child > strong { display: none; }
+.gw-how { position: relative; }
+.gw-how > button { display: flex; align-items: center; gap: 7px; height: 46px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--cyan); font-size: .82rem; box-shadow: 0 4px 14px rgba(11, 37, 69, .16); }
+.gw-how > button:hover { border-color: var(--uf-orange); }
+.gw-how > button i { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 .68rem/1 system-ui, sans-serif; }
+.gw-how section { position: absolute; right: 0; bottom: 54px; width: 340px; max-width: calc(100vw - 24px); padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: .86rem; }
+.gw-how h2 { margin: 0 0 10px; font-size: .95rem; }
+.gw-how ul { display: grid; gap: 11px; margin: 0 0 14px; padding: 0; list-style: none; }
+.gw-how li { display: flex; align-items: center; gap: 10px; }
+.gw-how li i { flex: none; box-sizing: border-box; width: 34px; height: 20px; }
+.gw-how p { margin: 0; line-height: 1.5; }
+:root .zoom-controls { display: flex; align-items: center; gap: 4px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); box-shadow: 0 4px 14px rgba(11, 37, 69, .16); }
+:root .zoom-controls button { min-width: 34px; height: 34px; border-radius: 6px; background: var(--panel); }
+.zoom-controls span { min-width: 42px; text-align: center; }
+
+/* ---- A car without a drawing ---- */
+.gw-empty-page { display: grid; align-content: center; justify-items: center; gap: 14px; min-height: 100%; padding: 24px; border: 1px solid var(--line-strong); background: var(--panel); text-align: center; }
+.gw-empty-page h2 { margin: 0; font-size: 1.15rem; }
+.gw-empty-page p { max-width: 440px; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.gw-empty-page div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.gw-empty-page div button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: .9rem; font-weight: 600; }
+.gw-empty-page div button:hover { border-color: var(--uf-orange); }
+:root .gw-empty-page div button.primary { border-color: #c94f0c; background: #c94f0c; color: #fff; }
+:root .gw-empty-page div button.primary:hover { background: #a8420a; }
+.gw-empty-page .link { padding: 0; border: 0; background: none; color: var(--cyan); font-size: inherit; }
+.gw-empty-page .link:hover { text-decoration: underline; }
+.gw-empty-page :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (max-width: 640px) { .gw-empty-page { min-height: 62dvh; } }
+.gw-empty-page + .diagram-paper, .diagram-stage:has(.gw-empty-page) .diagram-toolbar { display: none; }
+
+/* The cursor is in the panel as a whole for a moment: no ring around all of it. */
+.gw-shell:focus { outline: none; }
+.diagram-paper g[role="button"]:focus { outline: none; }
+.diagram-paper g[role="button"]:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+
+/* ---- The toolbar ---- */
+.gw-more { display: none; }
+.gw-more-menu .gw-more button { width: 100%; }
+/* Only looking: nothing in "•••" would work, so on a computer it isn't there. On a phone it holds the files. */
+:root[data-gw-edit="no"] .gw-more-menu > button { display: none; }
+@media (min-width: 641px) { :root[data-gw-edit="no"] .project-menu:has(> .menu-button) { display: none; } }
+.gw-file > button i { color: var(--muted); font-size: .7rem; font-style: normal; }
+.gw-file > .menu-popover { max-height: calc(100vh - 150px); overflow: auto; }
+.gw-file .menu-popover button { border: 0; background: transparent; }
+.gw-file > .menu-popover button { width: 100%; min-height: 38px; justify-content: space-between; }
+.gw-file .menu-popover button.danger { color: var(--red); }
+.gw-file .menu-popover .project-menu > button > b { display: none; }
+.gw-file .menu-popover .project-menu > button::after { content: "▸"; color: var(--muted); }
+.gw-file .menu-popover .project-menu > button[aria-expanded="true"]::after { content: "▾"; }
+.gw-file .menu-popover .menu-popover { position: static; width: auto; margin-left: 8px; padding: 0 0 0 6px; border: 0; border-left: 2px solid var(--line); background: none; box-shadow: none; }
+.gw-find { position: relative; }
+.gw-find input { box-sizing: border-box; width: 230px; height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font-size: .82rem; }
+.gw-find input:focus { outline: 2px solid var(--cyan); outline-offset: 0; }
+.gw-find input::placeholder { color: var(--muted); opacity: 1; }
+.gw-find .menu-popover { left: 0; right: auto; top: 44px; width: 340px; max-height: 60vh; overflow: auto; }
+.gw-find .menu-popover button { width: 100%; min-height: 0; padding: 7px 10px; border: 0; background: transparent; text-align: left; }
+:root .gw-find .menu-popover button[aria-selected="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 3px 0 0 var(--uf-orange); }
+.gw-find button span { display: grid; min-width: 0; }
+.gw-find button strong { font-size: .82rem; }
+.gw-find button small { overflow: hidden; color: var(--muted); font: .74rem system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.gw-find button em { flex: none; color: var(--muted); font-size: .74rem; font-style: normal; }
+.gw-find p { margin: 0; padding: 10px; color: var(--muted); font-size: .8rem; }
+
+/* GatorWire's own board, inside the window: its frame and Close button are the window's now. */
+.gw-lanes { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.gw-lanes > .connection-editor { width: 100%; min-height: 0; max-height: none; border: 0; background: transparent; box-shadow: none; }
+:root .gw-main .ce-head { padding: 8px 14px; border: 0; background: transparent; }
+.gw-main .ce-head > div > span, .gw-main .ce-head small, .gw-main .ce-head strong, .gw-main .ce-close { display: none; }
+.gw-main .ce-head-hint { color: var(--muted); font: .76rem system-ui, sans-serif; letter-spacing: 0; }
+.gw-main .ce-board { padding-top: 4px; }
+.gw-main .ce-node { flex: none; align-content: start; }
+.gw-main .ce-drop-node { flex: none; }
+.gw-main .ce-board { padding-inline: 6px; }
+.gw-main .ce-column { flex: 0 1 212px; min-width: 150px; }
+.gw-main .ce-node { min-width: 0; }
+.gw-main .ce-cable { min-width: 74px; }   /* four columns side by side on a 1366-wide laptop */
+.gw-main .ce-extend { margin: 0 3px; }
+/* A black wire in dark mode and a white one in light mode still need an edge to be seen by. */
+.gw-main .ce-line-wire { filter: drop-shadow(0 0 .7px var(--muted)); }
+/* Where two wires cross, the one on top breaks the other. */
+.gw-halo { fill: none; stroke: var(--bg); stroke-width: 9; pointer-events: none; }
+.ce-line:is(.cold, .faded) .gw-halo { display: none; }
+.gw-main .ce-board { position: relative; }
+.gw-over { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.gw-main .ce-line-label { display: none; }   /* the numbers are drawn over all the wires instead */
+.gw-number { fill: var(--ink); stroke: var(--bg); stroke-width: 5px; paint-order: stroke; text-anchor: middle; font: 600 10px var(--mono); }
+.gw-number.off { opacity: .25; }
+.gw-number.on { font-weight: 800; }
+.gw-front { fill: none; stroke-width: 4; filter: drop-shadow(0 0 .7px var(--muted)); }
+:root[data-theme="dark"] :is(.gw-main .ce-line-wire, .gw-front) { filter: drop-shadow(0 0 1px var(--muted)) drop-shadow(0 0 .5px var(--muted)); }
+.gw-front-halo { fill: none; stroke: var(--bg); stroke-width: 10; }
+.gw-card-facts { overflow: hidden; padding: 4px 6px; border: 1px solid transparent; background: var(--panel-2); color: var(--ink); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: .74rem; }
+.gw-card-facts.empty { color: var(--muted); }
+.gw-card-facts:hover { border-color: var(--uf-orange); }
+
+/* ---- Details ---- */
+.gw-side { grid-area: side; min-height: 0; overflow: auto; padding: 14px; border-left: 1px solid var(--line); }
+.gw-facts { display: grid; gap: 11px; }
+.gw-shell .gw-facts:focus { outline: 0; }
+.gw-next { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; color: var(--muted); font-size: .8rem; }
+.gw-next button { min-height: 38px; padding: 8px 14px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font-size: .86rem; font-weight: 600; }
+.gw-next button:hover { border-color: var(--uf-orange); }
+.gw-facts-head { display: grid; gap: 1px; }
+.gw-facts-head strong { font-size: 1rem; }
+.gw-facts-head small, .gw-empty { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.gw-missing { margin: 0; color: var(--amber); font-size: .8rem; }
+.gw-choices { display: flex; flex-wrap: wrap; gap: 4px; max-height: 92px; overflow: auto; }
+.gw-choices button { padding: 3px 7px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--muted); font: .72rem var(--mono); }
+.gw-choices .gw-all { border-style: dashed; font-family: inherit; }
+.gw-fact { display: grid; gap: 4px; }
+.gw-label { color: var(--muted); font-size: .78rem; }
+.gw-with { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gw-fact input, .gw-fact select, .gw-fact textarea, .gw-tools input[type="search"] {
+  box-sizing: border-box; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font: inherit; font-size: .84rem;
+}
+.gw-fact > input, .gw-fact > select, .gw-fact > textarea { width: 100%; }
+.gw-with > input, .gw-with > select { flex: 1 1 90px; }
+.gw-with > .gw-unit { flex: 0 0 auto; padding: 0 4px; color: var(--muted); }
+/* Only the dots show, over the real menu; what was chosen is said in the box beside it. */
+.gw-orsay { position: relative; display: grid; place-items: center; width: 26px; height: 34px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+.gw-orsay:hover, .gw-orsay:focus-within { border-color: var(--uf-orange); }
+.gw-orsay select { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.gw-fact textarea { height: auto; padding: 7px 9px; resize: vertical; }
+.gw-fact ::placeholder { color: var(--muted); opacity: .85; }
+.gw-fact a { color: var(--cyan); white-space: nowrap; font-size: .8rem; }
+.gw-last { padding: 7px 10px; border: 1px solid var(--line-strong); background: var(--panel-2); font-size: .8rem; }
+.gw-last:hover, .gw-choices button:hover, .gw-runs button:hover, .gw-back:hover { border-color: var(--uf-orange); }
+.gw-bad { color: var(--red); font-size: .78rem; }
+.gw-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.gw-swatches button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; }
+.gw-swatches button[aria-pressed="true"] { outline: 2px solid var(--uf-orange); outline-offset: 2px; }
+.gw-facts-foot { display: flex; align-items: center; gap: 8px; min-height: 32px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); }
+.gw-facts-foot button, .gw-back { padding: 5px 10px; border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--ink); font-size: .8rem; }
+.gw-facts-foot .gw-remove { margin-left: auto; color: var(--red); }
+.gw-back { margin-top: 12px; }
+
+
+/* ---- For someone who can only look (tools/gatorwire/team.js says who) ---- */
+.gw-reading { display: grid; margin: 0; }
+.gw-reading > div { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .84rem; }
+.gw-reading dt, .gw-reading .gw-none { color: var(--muted); }
+.gw-reading dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.gw-reading a { color: var(--cyan); }
+.gw-look { display: grid; justify-items: start; gap: 8px; }
+.gw-look p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.gw-look button { min-height: 36px; padding: 6px 14px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font-weight: 600; font-size: .84rem; }
+.gw-look button:hover { border-color: var(--uf-orange); }
+/* The board's own controls for changing it. Hiding them is for a clean board: the database is what refuses (134). */
+:root[data-gw-edit="no"] .gw-main :is(.ce-grip, .ce-node-title > button:not(.ce-node-name), .ce-drop-node, .ce-place, .ce-contact-add, .ce-gap-insert, .ce-extend, .ce-cable-hint, .ce-node.empty > :not(.ce-empty), .gw-card-facts.empty) { display: none; }
+:root[data-gw-edit="no"] .gw-main :is(.ce-node-name, .ce-contact) { cursor: default; pointer-events: none; }
+
+/* ---- Where each pin goes ---- */
+.gw-pins-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gw-pins-head h3 { flex: none; margin: 0; font-size: .88rem; }
+.gw-pins-head select { min-width: 0; flex: 0 1 170px; height: 32px; padding: 0 6px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font-size: .8rem; }
+.gw-pins dl { display: grid; grid-template-columns: minmax(24px, max-content) minmax(0, 1fr); column-gap: 10px; margin: 0; }
+.gw-pins dl > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.gw-pins dt { max-width: 84px; overflow: hidden; font-weight: 700; text-overflow: ellipsis; }
+.gw-pins dd { display: grid; gap: 3px; margin: 0; overflow-wrap: anywhere; }
+.gw-pins small { color: var(--muted); font-size: .8rem; }
+.gw-pins .gw-wire { gap: 4px; margin: 0; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--cyan); font: inherit; }
+.gw-pins .gw-wire:hover { text-decoration: underline; }
+.gw-pins .gw-spare { padding-top: 8px; font-size: .8rem; }
+.gw-fold { border-top: 1px solid var(--line); }
+.gw-fold > summary { display: flex; align-items: baseline; gap: 6px; padding: 12px 0; cursor: pointer; list-style: none; }
+.gw-fold > summary::-webkit-details-marker { display: none; }
+.gw-fold > summary b::after { content: " ▸"; font-size: .75rem; }
+.gw-fold[open] > summary b::after { content: " ▾"; }
+.gw-fold > summary span { margin-left: auto; color: var(--amber); font-size: .8rem; text-align: right; }
+
+/* ---- The list of connections ---- */
+.gw-list { display: grid; align-content: start; gap: 10px; min-height: 0; overflow: auto; padding: 12px 14px; }
+.gw-list section { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.gw-list section header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; }
+.gw-list section header strong { font-size: .92rem; }
+.gw-list section header span { color: var(--muted); font-size: .8rem; }
+.gw-list section header em { color: var(--amber); font-size: .78rem; font-style: normal; }
+.gw-list section header button { margin-left: auto; padding: 4px 10px; border: 1px solid var(--line-strong); background: var(--panel-2); font-size: .78rem; }
+.gw-list table, .gw-rows table { width: 100%; border-collapse: collapse; }
+.gw-list td { padding: 5px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+.gw-list td:first-child { width: 24%; }
+.gw-list td:last-child { width: 40%; text-align: right; }
+.gw-list table { table-layout: fixed; }
+.gw-list td { overflow-wrap: anywhere; }
+.gw-list td b, .gw-wire, .gw-name { font-family: var(--mono); font-size: .78rem; }
+.gw-wire { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 2px 4px; padding: 3px 8px; border: 1px solid var(--line-strong); background: var(--panel); }
+.gw-wire small { color: var(--muted); font-family: system-ui, sans-serif; font-size: .74rem; }
+.gw-wire:hover, .gw-wire[aria-pressed="true"] { border-color: var(--uf-orange); }
+.gw-wire i, .gw-dot { flex: none; display: inline-block; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; }
+.gw-spare { margin: 0; color: var(--muted); }
+
+/* ---- Parts & wires ---- */
+.gw-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--amber); color: #fff; text-align: center; font-size: .7rem; font-style: normal; font-weight: 700; }
+:root[data-theme="dark"] .gw-count { color: #04101a; }
+.gw-tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; }
+.gw-tools input[type="search"] { width: 190px; }
+.gw-tools label { display: flex; align-items: center; gap: 6px; font-size: .82rem; cursor: pointer; }
+.gw-rows { flex: 1; min-height: 0; overflow: auto; background: var(--panel); }
+.gw-rows th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; background: var(--panel-2); color: var(--muted); text-align: left; font-size: .76rem; font-weight: 600; box-shadow: 0 1px 0 var(--line-strong); }
+.gw-rows td { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.gw-rows tbody tr { cursor: pointer; }
+.gw-rows tbody tr:hover, .gw-rows tr.on { background: var(--panel-2); }
+.gw-rows tr.on td:first-child { box-shadow: inset 3px 0 0 var(--uf-orange); }
+.gw-name { white-space: nowrap; padding: 0; border: 0; background: none; text-align: left; font-weight: 650; }
+.gw-none { color: var(--muted); }
+.gw-lacks { color: var(--amber); font-size: .78rem; }
+.gw-rows .gw-two, .gw-tools .gw-every { display: none; }
+.gw-dot { margin-right: 6px; vertical-align: -1px; }
+.gw-rows > .gw-empty { padding: 24px; text-align: center; }
+
+/* ---- Pointing at the drawing ---- */
+.gw-tip { position: fixed; z-index: 60; display: grid; gap: 3px; max-width: 316px; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: .8rem; pointer-events: none; }
+.gw-tip p { margin: 0; color: var(--muted); }
+.gw-tip small { color: var(--amber); }
+
+@media (max-width: 900px), (max-height: 500px) {
+  .ce-overlay { padding: 0; }
+  .gw-shell:not(.gw-dock) { grid-template: auto minmax(0, 1.2fr) minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "head" "main" "side"; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .gw-shell:not(.gw-dock) .gw-side { border-top: 1px solid var(--line-strong); border-left: 0; }
+  .gw-head { flex-wrap: wrap; gap: 8px; }
+  .gw-title { flex: 1; }
+  .gw-head .gw-switch { order: 3; width: 100%; }
+  .gw-head .gw-switch button { flex: 1; }
+  .gw-fact input, .gw-fact select, .gw-fact textarea { font-size: 16px; }   /* smaller, and an iPhone zooms in */
+  .gw-swatches button { width: 32px; height: 32px; }
+}
+
+/* Phones: the page itself scrolls there, so the panel is fixed: from the bottom, or beside the drawing when held sideways. */
+@media (max-width: 640px), (max-height: 500px) {
+  .studio-shell:has(.gw-dock) { grid-template-columns: minmax(0, 1fr); }
+  .ce-overlay:has(> .gw-dock) { position: fixed; z-index: 70; inset: 0 0 0 auto; width: 320px; }
+  .studio-shell:has(.gw-dock) > .workbench { margin-right: 320px; }
+  /* The page scrolls here, so they stay in the corner of the screen. */
+  :root .diagram-toolbar { position: fixed; right: 12px; bottom: 12px; }
+  .gw-how > button { width: 46px; justify-content: center; padding: 0; }
+  .gw-how > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gw-how { position: static; }
+  .studio-shell:has(.gw-dock) .diagram-toolbar { right: 332px; }
+}
+@media (max-width: 640px) {
+  .ce-overlay:has(> .gw-dock) { inset: auto 0 0; width: auto; height: 52dvh; animation: gw-up .2s ease-out; }
+  .studio-shell:has(.gw-dock) { padding-bottom: 52dvh; }
+  .studio-shell:has(.gw-dock) > .workbench { height: 48dvh; margin-right: 0; }
+  .studio-shell:has(.gw-dock) .diagram-toolbar { right: 12px; bottom: calc(52dvh + 12px); }
+  .gw-dock { border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(11, 37, 69, .18); }
+  .topbar-actions.gw-toolbar { display: flex; gap: 8px; }
+  .gw-toolbar > :is(.gw-file, button:not(.gw-table-button)) { display: none; }
+  .gw-toolbar > .gw-find { order: -1; flex: 1; }
+  :root .gw-toolbar > .gw-table-button { flex: none; width: auto; min-width: 48px; padding: 0 10px; }
+  .gw-toolbar > .gw-table-button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .menu-button { min-width: 44px; height: 44px; }
+  .gw-more { display: grid; gap: 2px; }
+  .gw-more-menu { width: min(280px, calc(100vw - 24px)); max-height: 70dvh; overflow: auto; }
+  .gw-more-menu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; font-size: .86rem; }
+  .gw-more button > b { display: none; }
+  .gw-more button.danger { color: var(--red); }
+  .gw-more .menu-popover { position: static; width: auto; margin-left: 8px; padding: 0 0 0 6px; border: 0; border-left: 2px solid var(--line); background: none; box-shadow: none; }
+  :root[data-gw-edit="no"] .gw-more > hr:last-child { display: none; }
+  .gw-find input { width: 100%; height: 44px; font-size: 16px; }
+  .gw-find .menu-popover { width: 100%; }
+  .topbar-actions .gw-find .menu-popover button, .topbar-actions .gw-file .menu-popover button { justify-content: space-between; font-size: .84rem; }
+}
+/* Parts & wires on a phone: two lines each. */
+@media (max-width: 640px) {
+  .gw-rows thead, .gw-rows td:not(.gw-two, :has(> input)) { display: none; }
+  .gw-rows tr { display: grid; grid-template-columns: auto minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+  .gw-rows tr > td { border: 0; }
+  .gw-rows tr > td:has(> input) { display: grid; place-items: center; padding: 0 0 0 14px; }
+  .gw-rows td > input { width: 20px; height: 20px; margin: 0; }
+  .gw-rows .gw-two { display: block; padding: 0; }
+  .gw-rows tr:not(:has(td > input)) .gw-two { grid-column: 1 / -1; }
+  .gw-two button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; width: 100%; min-height: 60px; align-content: center; padding: 9px 14px; border: 0; background: none; text-align: left; }
+  .gw-two strong { font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
+  .gw-two i { color: var(--muted); font-size: .8rem; font-style: normal; }
+  .gw-two small { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; }
+  .gw-table .gw-head { flex-wrap: nowrap; }
+  .gw-table .gw-title { flex-wrap: wrap; gap: 0 10px; }
+  .gw-tools input[type="search"] { font-size: 16px; }
+  .gw-tools .gw-switch { width: 100%; }
+  .gw-tools .gw-every { display: flex; margin-left: auto; }
+  .gw-tools .gw-switch button { flex: 1; min-height: 40px; padding: 7px 4px; }
+  .gw-tools input[type="search"] { flex: 1; min-width: 160px; height: 40px; }
+  /* Nothing chosen: the list has the whole screen. */
+  .gw-table:not(:has(.gw-facts)) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "head" "main"; }
+  .gw-table:not(:has(.gw-facts)) > .gw-side { display: none; }
+}
+@keyframes gw-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .ce-overlay:has(> .gw-dock) { animation: none; } }

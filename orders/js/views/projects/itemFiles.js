@@ -1,5 +1,5 @@
 /**
- * An item's "Files & links" card (134): one list for linked documents, uploaded files, links and folder paths, and one box to add any of
+ * An item's "Files & links" card (135): one list for linked documents, uploaded files, links and folder paths, and one box to add any of
  * them. (The one.solar records above it are drawn by item.js, the SharePoint files below it by spFiles.js.)
  *
  *   One box:  a folder path is kept as text with "Copy path" (never a link: a browser can't open it); a one.solar link becomes a linked

@@ -4,9 +4,9 @@
  *
  *   npm run gatorwire
  *
- * It does four things:
- *   1. The Share dialog lists every .json file in the repository to pick from (tools/gatorwire/file-picker.js),
- *      instead of a box where you type the file's exact name.
+ * It does five things:
+ *   1. The team's wiring is kept in one.solar's database (tools/gatorwire/team.js, team-windows.js, team.css), and the
+ *      build's own sharing through GitHub is taken out; tools/gatorwire/team-hooks.mjs joins it to the build.
  *   2. The page loads ../shared/theme.js (the shared Light / Dark setting) and gatorwire/onesolar-skin.css + .js:
  *      the one.solar top bar above GatorWire's toolbar, and the one.solar light colours.
  *   3. It writes gatorwire/onesolar-light.css: a light version of every colour the build wrote straight into its
@@ -14,12 +14,17 @@
  *   4. Drawings are cleaned before they're shown, printed or exported (tools/gatorwire/clean-drawing.js and
  *      gatorwire/purify.min.js, a copy of the dompurify package), and the page gets a Content-Security-Policy
  *      (tools/csp.mjs) that runs only GatorWire's own script.
+ *   5. Clicking something shows the whole run it's part of, with its details beside it, and there's a "Parts & wires"
+ *      list. That's plain code in tools/gatorwire/ (runs.js, facts.js, panel.js, panel.css), copied to gatorwire/addon/;
+ *      tools/gatorwire/hooks.mjs joins it to the build.
  *
  * The build is minified, so the names of its helpers change from build to build; they're found by what
  * the code looks like. If GatorWire's code changes so much that one can't be found, this stops and says which.
  */
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { withGatorwireCsp } from './csp.mjs';
+import { ADDON_FILES, addHooks } from './gatorwire/hooks.mjs';
+import { TEAM_FILES, addTeam } from './gatorwire/team-hooks.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const FILE = here('../gatorwire/index.html');
@@ -30,69 +35,6 @@ const fail = (what) => {
   process.exit(1);
 };
 const find = (re, what) => page.match(re) || fail(what);
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// ---- 1. The file picker ----------------------------------------------------------------------
-if (page.includes('function GwFiles(')) {
-  console.log('File picker: already there.');
-} else {
-  const names = {
-    parseRepo: find(/function (\w+)\(e\)\{let t=e\.trim\(\)\.replace\(\/\\\.git\$\//, 'the repository-name reader')[1],
-    headers: find(/function (\w+)\(e,t=\{\}\)\{return\{Accept:`application\/vnd\.github\+json`/, 'the GitHub request headers')[1],
-    repoUrl: find(/[,;](\w+)=e=>`\$\{\w+\(e\)\}\/repos\//, 'the repository address')[1],
-    githubError: find(/async function (\w+)\(e,t\)\{let n=``;try\{n=\(await e\.json\(\)\)\.message/, 'the GitHub error messages')[1],
-    offline: find(/[,;](\w+)=\(\)=>\{throw new \w+\(`GitHub could not be reached/, 'the "GitHub could not be reached" error')[1],
-  };
-  const tokenKey = find(/(\w+)=`gatorwire:shared:token`/, 'the saved token key')[1];
-  const apiKey = find(/(\w+)=`gatorwire:shared:api`/, 'the API address key')[1];
-  names.savedToken = find(new RegExp(`function (\\w+)\\(\\)\\{try\\{return localStorage\\.getItem\\(${esc(tokenKey)}\\)\\}catch\\{return null\\}\\}`), 'the saved token')[1];
-  names.apiBase = find(new RegExp(`function (\\w+)\\(\\)\\{try\\{return localStorage\\.getItem\\(${esc(apiKey)}\\)\\?\\?void 0\\}`), 'the API address')[1];
-
-  // The Share dialog, its "File in the repository" box, and its Connect button.
-  const box = find(
-    /\(0,(\w+)\.jsxs\)\(`label`,\{children:\[\(0,\w+\.jsx\)\(`span`,\{children:`File in the repository`\}\),\(0,\w+\.jsx\)\(`input`,\{type:`text`,value:(\w+),onChange:e=>(\w+)\(e\.target\.value\),spellCheck:!1\}\)\]\}\)/,
-    'the "File in the repository" box'
-  );
-  const [boxCode, jsx, value, setValue] = box;
-  const dialogStart = page.lastIndexOf('function ', box.index);
-  const dialog = page.slice(dialogStart, box.index);
-  if (!/^function \w+\(\{shared:e,onClose:t\}\)/.test(dialog)) fail('the Share dialog');
-  names.jsx = jsx;
-  names.react = (dialog.match(/\(0,(\w+)\.useState\)/) || fail('React in the Share dialog'))[1];
-  const connect = find(/disabled:(\w+)\|\|!(\w+)\.trim\(\),onClick:\(\)=>void (\w+)\(\(\)=>e\.connect\(\2,(\w+),(\w+)\),!0\)/, 'the Connect button');
-  const [connectCode, busy, repo, run, value2, token] = connect;
-  if (value2 !== value) fail('the file name the Connect button uses');
-
-  let picker = readFileSync(here('./gatorwire/file-picker.js'), 'utf8');
-  picker = picker.replace(/\$(\w+)/g, (m, k) => (k in names ? names[k] : m));
-  page = page.slice(0, dialogStart) + picker + page.slice(dialogStart);
-  page = page.replace(boxCode, `(0,${jsx}.jsx)(GwFiles,{repo:${repo},token:${token},value:${value},onChange:${setValue}})`);
-  page = page.replace(connectCode, connectCode.replace(`!${repo}.trim()`, `!${repo}.trim()||!${value}.trim()`));
-
-  const styleEnd = page.lastIndexOf('</style>');
-  page = page.slice(0, styleEnd) + readFileSync(here('./gatorwire/file-picker.css'), 'utf8') + '\n' + page.slice(styleEnd);
-  console.log('File picker: added to the Share dialog.');
-}
-
-// ---- 1b. Clearer wording on the Share button (top right) -------------------------------------
-// GatorWire's labels ("Shared · read-only") didn't look like something to click. Same states, plainer words.
-const LABELS = {
-  local: 'Share with the team',
-  synced: 'Shared · up to date',
-  unsaved: 'Shared · saving soon',
-  saving: 'Shared · saving…',
-  conflict: 'Shared · needs a decision',
-  drawing: 'Shared · drawing updated',
-  readonly: 'View only · add a token to edit',
-  error: 'Shared · not synced',
-};
-const labels = page.match(/\{local:`[^`]*`,synced:`[^`]*`,unsaved:`[^`]*`,saving:`[^`]*`,conflict:`[^`]*`,drawing:`[^`]*`,readonly:`[^`]*`,error:`[^`]*`\}/) || fail('the Share button labels');
-const newLabels = `{${Object.entries(LABELS).map(([k, v]) => `${k}:\`${v}\``).join(',')}}`;
-if (labels[0] === newLabels) console.log('Share button wording: already there.');
-else {
-  page = page.replace(labels[0], newLabels);
-  console.log('Share button wording: updated.');
-}
 
 // ---- 2. Shared Light / Dark, the one.solar top bar --------------------------------------------
 if (page.includes('onesolar-skin.css')) {
@@ -127,6 +69,19 @@ if (page.includes('function gwCleanDrawing(')) {
   page = page.slice(0, firstScript) + '<script src="purify.min.js"></script>\n    ' + page.slice(firstScript);
   console.log('Drawing cleaner: added.');
 }
+
+// ---- 2c. The whole run, the details and "Parts & wires" -----------------------------------------
+mkdirSync(here('../gatorwire/addon/'), { recursive: true });
+for (const name of [...ADDON_FILES, ...TEAM_FILES]) copyFileSync(here(`./gatorwire/${name}`), here(`../gatorwire/addon/${name}`));
+const hooked = addHooks(page, fail);
+page = hooked.page;
+console.log(hooked.added ? `Runs and details: ${hooked.added} hooks added.` : 'Runs and details: already there.');
+
+// ---- 1. The team's wiring, in one.solar's database ----------------------------------------------
+const team = addTeam(page, fail);
+page = team.page;
+console.log(team.added ? `The team's wiring: ${team.added} changes made.` : 'The team\'s wiring: already there.');
+
 page = withGatorwireCsp(page); // last: it holds a fingerprint of the page's script
 writeFileSync(FILE, page);
 

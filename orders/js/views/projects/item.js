@@ -161,7 +161,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const prefs = itemPrefs();
   const sections = viewLayout.map((s) => ({ title: s.title, rows: s.fields.map((f) => [f.key, INLINE[f.key] && !item.archived_at ? ie(b, cfg, item, INLINE[f.key], f.key === 'owner' ? 'name' : '') : read(f.key)]).filter(([, v]) => v !== null) }));
   const allRows = sections.flatMap((s) => s.rows);
-  // 134: on a phone the side panel is at the very bottom, so who, when and how urgent come right under the title instead
+  // 135: on a phone the side panel is at the very bottom, so who, when and how urgent come right under the title instead
   const facts = matchMedia('(max-width: 900px)').matches ? ['owner', 'due_date', 'priority'].map((k) => allRows.find(([q]) => q === k)).filter(Boolean) : [];
   if (facts.length) sections.forEach((s) => (s.rows = s.rows.filter((q) => !facts.includes(q))));
   const pinned = prefs.pinned.map((k) => allRows.find(([r]) => r === k)).filter((q) => q && !facts.includes(q));
@@ -216,7 +216,7 @@ export async function renderItem(el, { config, params, rerender }) {
     <div class="pm-rich rt-text" data-comment-body="${esc(c.id)}">${rich(c.body)}</div>${commentTools(c)}</li>`;
   const liveComments = x.comments.filter((c) => !c.deleted_at);
   const newest = (list) => [...list].sort((a, z) => (a.created_at < z.created_at ? 1 : -1));
-  // 134: pinned comments, newest first: what was measured or decided, without reading the whole conversation
+  // 135: pinned comments, newest first: what was measured or decided, without reading the whole conversation
   const pins = newest(liveComments.filter((c) => c.pinned_at));
   const pinRow = (c, n) => `<li${n >= PINS_SHOWN ? ' data-pin-more hidden' : ''}><div class="pm-rich rt-text">${rich(c.body)}</div>
       <div class="pm-comment-tools"><span>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}, ${esc(fmtDate(c.created_at))}</span><button type="button" data-go-comment="${esc(c.id)}">See comment</button>${mayEdit ? `<button type="button" data-pin="${esc(c.id)}">Unpin</button>` : ''}</div></li>`;
@@ -246,7 +246,7 @@ export async function renderItem(el, { config, params, rerender }) {
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',
   ].filter(Boolean).join('');
 
-  // 134: a card with nothing in it is only a button in one row, until it's opened
+  // 135: a card with nothing in it is only a button in one row, until it's opened
   const cardOpen = (k) => opened.has(`${item.id}:${k}`);
   const shows = {
     checklist: checks.steps().length > 0 || cardOpen('checklist'),
@@ -344,7 +344,7 @@ export async function renderItem(el, { config, params, rerender }) {
   bindAlumniShare(el, { projectId: project.id, itemId: item.id, done: () => again() });
   // 081: the Watching panel every record page has; the 👁 count in the header follows it
   watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => again() });
-  // 134: files, links and folder paths, filled in after the page shows; SharePoint's (named with the key, or linked) under them
+  // 135: files, links and folder paths, filled in after the page shows; SharePoint's (named with the key, or linked) under them
   const filesCard = el.querySelector('[data-card="files"]');
   const showCard = (k) => {
     const card = el.querySelector(`[data-card="${k}"]`);

@@ -185,7 +185,7 @@ test('calendar events repeat weekly, every two weeks or monthly, until their end
 
 console.log('Smart Links');
 
-test('one box reads what was pasted: a path stays text, a link a link, anything else says why (134)', () => {
+test('one box reads what was pasted: a path stays text, a link a link, anything else says why (135)', () => {
   const paths = { '"C:\\Team\\Pack A"': 'C:\\Team\\Pack A', 'file:///C:/Team/Pack%20A': 'C:\\Team\\Pack A', '\\\\files\\team': '\\\\files\\team', 'file://files/team/a': '\\\\files\\team\\a', '/Users/ana/CAD': '/Users/ana/CAD', 'file:///Users/ana/My%20CAD': '/Users/ana/My CAD' };
   for (const [text, path] of Object.entries(paths)) assert.deepEqual(readPasted(text), { type: 'path', path });
   assert.equal(readPasted('https://one.solar/projects/#/projects/item/BAT-12').type, 'record');

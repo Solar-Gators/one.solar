@@ -160,7 +160,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     if (q.length >= 2 && recordsFor === q && records.length) {
       groups.push(['Found', records.map((r) => {
         const k = RECORD[r.kind];
-        const under = r.kind === 'item' && !STATUS_WORD[r.sub] ? r.sub : '';   // 134: found by what's written in it: "In a comment: …"
+        const under = r.kind === 'item' && !STATUS_WORD[r.sub] ? r.sub : '';   // 135: found by what's written in it: "In a comment: …"
         return { title: r.title, under, icon: k.icon, href: k.href(r.id), hint: [k.label, !under && (STATUS_WORD[r.sub] || r.sub)].filter(Boolean).join(' · ') };
       })]);
     }

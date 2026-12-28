@@ -17,6 +17,7 @@ export const OUT = new URL('../docs/reference/schema/', import.meta.url);
 const APPS = [
   ['ai', 'People\'s own AI', /^ai_/],
   ['vault', 'PLM Vault', /^vaultx?_|^subsystem_around$/],
+  ['gatorwire', 'GatorWire', /^gwx?_/],
   ['workbench', 'Workbench', /^pmx?_|^projects_link_/],
   ['events', 'Events', /^(ev|evx)_|^search_events|^(events|schedules)_link_/],
   ['evals', 'Solar Evals', /^evals?(_|$)|rubric|steps_shown_to|eval_questions/],

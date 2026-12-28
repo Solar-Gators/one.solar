@@ -195,5 +195,7 @@ try {
   document.addEventListener('click', (e) => { if (!box.contains(e.target)) box.open = false; });
 } catch (e) {
   console.error(e);
+  // a practice database from an earlier version that can't be brought up to date: a new one, once
+  if (!sessionStorage.getItem('practice-again')) { sessionStorage.setItem('practice-again', '1'); await window.fakeReset(); }
   summary.textContent = `Couldn't set up the practice team: ${e.message}`;
 }

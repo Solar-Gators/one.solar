@@ -1119,7 +1119,7 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
   .pm-card-foot .pm-pickbox { position: absolute; z-index: 1; left: 2px; top: 50%; margin: 0; transform: translateY(-50%); }
   .kcard:hover .pm-card-foot .pm-type, .has-picked .pm-card-foot .pm-type, .pm-card-foot .pm-pickbox:focus-visible ~ .pm-type, .pm-card-foot .pm-pickbox:checked ~ .pm-type { opacity: 0; }
 }
-/* 134: what people write in an item. "Found in" under a search result */
+/* 135: what people write in an item. "Found in" under a search result */
 .pm-found { color: var(--muted); font-size: 12.5px; font-weight: 400; line-height: 1.4; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pm-found mark { background: #ffe08a; color: #1c2733; border-radius: 2px; padding: 0 1px; }
 .kcard .pm-found { margin: 4px 0 6px; }
