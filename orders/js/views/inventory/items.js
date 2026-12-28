@@ -41,7 +41,7 @@ export async function renderInvItems(el, ctx) {
   ];
   const values = { category: state.category, location: state.location, show: state.show === 'active' ? '' : state.show };
   el.innerHTML = `${takeFlash()}${header('Items', 'Everything the shop keeps, and how much of it there is.',
-    `${can.receive() ? '<a class="btn btn-primary" href="#/inventory/items/new" data-shortcut="create">Add an item</a>' : ''}
+    `${can.receive() ? '<a class="btn" href="#/inventory/items/new" data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">Add an item</a>' : ''}
      ${moreMenu(['<button type="button" data-download>Download Excel</button>', '<button type="button" data-labels>Print labels</button>'])}`)}
     ${listBar({ q: state.q, placeholder: 'Search name, SKU, part number…', filters, values })}
     <div data-list></div>`;

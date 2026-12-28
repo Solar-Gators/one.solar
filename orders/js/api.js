@@ -906,6 +906,11 @@ export const api = {
     return unwrap(res).map(({ profile_roles, ...p }) => ({ ...p, roles: (profile_roles || []).map((r) => r.role) }));
   },
 
+  /** How many people signed up and wait to be accepted (for whoever can accept them). */
+  async countWaitingToJoin() {
+    return unwrap(await supabase.rpc('waiting_people', {})).length;
+  },
+
   /** The list of abilities, e.g. { key: "request.review", label: "Approve requests", description }. */
   async listPermissions() {
     return unwrap(await supabase.from('permissions').select('*').order('sort'));
@@ -1062,7 +1067,7 @@ export const api = {
     const { data, error } = await supabase.from('sgaa_alumni').select('status').eq('user_id', userId).maybeSingle();
     return error ? null : data?.status || null;
   },
-  /** Everyone's alumni status, for Admin → Users ({ userId: status }; empty before 052). */
+  /** Everyone's alumni status, for People ({ userId: status }; empty before 052). */
   async listAlumStatuses() {
     const data = unwrapOr([], await supabase.from('sgaa_alumni').select('user_id, status').in('status', ['alum', 'pending', 'declined']));
     return Object.fromEntries(data.map((r) => [r.user_id, r.status]));

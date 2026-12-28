@@ -129,7 +129,7 @@ export function drawEditBudgets(box, s) {
         <button type="button" class="btn btn-sm" data-add-top>+ Add a category</button>
         ${tree ? `<button type="button" class="btn btn-sm" data-add-several>Add several…</button>
         <button type="button" class="btn btn-sm" data-move-money ${named.some((r) => r.budget) ? '' : 'disabled title="Set a budget first"'}>Move money…</button>
-        <button type="button" class="btn btn-sm btn-ghost" data-from-org title="Adds each CE division as a category, with its subsystems under it (Admin → CE divisions & subsystems). Nothing that's already there changes.">Start from divisions &amp; subsystems</button>` : ''}
+        <button type="button" class="btn btn-sm btn-ghost" data-from-org title="Adds each CE division as a category, with its subsystems under it (Admin → Divisions & subsystems). Nothing that's already there changes.">Start from divisions &amp; subsystems</button>` : ''}
         ${copy && !blank ? `<button type="button" class="btn btn-sm btn-ghost" data-copy-last title="Only fills in categories without an amount. Nothing you've set changes.">Copy ${copy.count} more from ${esc(copy.season)}</button>` : ''}
         ${table.rows.some((r) => r.children) ? `<span class="budget-fold-all"><button type="button" class="link-btn" data-fold="all">Fold all</button> · <button type="button" class="link-btn" data-fold="none">Unfold all</button></span>` : ''}
       </div>` : ''}
@@ -347,7 +347,7 @@ export function drawEditBudgets(box, s) {
     if (t.closest('[data-from-org]')) {
       try {
         const { divisions, subsystems } = await api.orgTree();
-        if (!divisions.length) return showError(new Error('There are no CE divisions yet. Add them in Admin → CE divisions & subsystems.'));
+        if (!divisions.length) return showError(new Error('There are no CE divisions yet. Add them in Admin → Divisions & subsystems.'));
         const has = new Set([...table.rows.map((r) => key(r.category)), ...Object.keys(parents).map(key)]);
         const next = { ...parents };
         const order = [...(budgets.order || [])];

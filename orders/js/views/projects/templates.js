@@ -26,7 +26,7 @@ export async function renderTemplates(el, { config, rerender }) {
     <div class="pm-project-grid">${templates.map((t) => `<section class="card pm-template" data-template="${esc(t.id)}">
       <h3>${esc(t.name)}</h3><p>${esc(t.description || 'No description.')}</p>
       <p class="muted small">Version ${t.version}${t.created_by ? ` · by ${esc(personName(b, t.created_by))}` : ' · built in'} · changed ${esc(fmtDate(t.updated_at))}</p>
-      <div class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-use>New space</button>
+      <div class="card-actions"><button type="button" class="btn btn-sm" data-use>New space</button>
         ${configurable.length ? '<button type="button" class="btn btn-sm" data-apply>Apply to a space…</button>' : ''}
         <button type="button" class="btn btn-sm" data-export>Export</button>
         ${mine(t) ? '<button type="button" class="btn btn-sm btn-ghost" data-edit>Edit</button>' : ''}</div></section>`).join('')}</div>

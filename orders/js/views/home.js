@@ -81,7 +81,7 @@ export async function renderHome(el, { config, rerender }) {
     <div class="page-header home-head">
       <div><h1>Orders</h1>
         <p class="subtitle">${esc(config.season)} season · ${introText('home', 'Request parts for the team and follow them through approval, ordering and delivery.')}</p></div>
-      <div class="card-actions"><a class="btn" href="#/requests">All requests</a><a class="btn btn-primary" href="#/new">+ New request</a></div>
+      <div class="card-actions"><a class="btn" href="#/requests">All requests</a><a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a></div>
     </div>
     ${load.note()}
     ${approvals}
@@ -118,7 +118,7 @@ export async function renderHome(el, { config, rerender }) {
                     </a></li>`
                   )
                   .join('')}</ul>`
-              : `<p class="muted">You haven't made a request yet.</p><a class="btn btn-primary" href="#/new">Start your first request</a>`
+              : `<p class="muted">You haven't made a request yet.</p><a class="btn" href="#/new">Start your first request</a>`
           }
         </section>
       </div>

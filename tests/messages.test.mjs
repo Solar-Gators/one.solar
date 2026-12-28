@@ -26,6 +26,10 @@ test('messages the database wrote for people are kept as they are', () => {
   assert.equal(friendlyMessage({ message: conflict, code: 'OS409' }), conflict);
 });
 
+test('older messages that name Admin → Users say People, where that is now', () => {
+  assert.equal(friendlyMessage({ message: "They're already on the team. To take someone off the team, use Admin → Users → Deactivate." }), "They're already on the team. To take someone off the team, use People → Deactivate.");
+});
+
 test('raw Postgres permission errors become plain words', () => {
   assert.equal(friendlyMessage({ message: 'permission denied for table finance_rows', code: '42501' }), PERMISSION_TEXT);
   assert.equal(friendlyMessage({ message: 'new row violates row-level security policy for table "requests"' }), PERMISSION_TEXT);

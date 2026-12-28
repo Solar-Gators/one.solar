@@ -1,9 +1,9 @@
 /**
- * Inventory → Settings (inventory managers): locations, categories, CE divisions & subsystems (also in Admin, since
- * other apps can use them), settings (count frequency, when a count needs approval, expiry warnings, blind counts)
+ * Inventory → Settings (inventory managers): locations, categories, settings (count frequency, when a count needs approval, expiry warnings, blind counts)
  * and importing an existing spreadsheet: pick the file, match its columns, see every problem before anything is
  * saved, then import all or nothing (and undo the whole import later if needed).
  */
+import { setGroup, setRow, setSwitch } from '../../setRows.js';
 import { esc, fmtDateTime, takeFlash, setFlash, about } from '../../ui.js';
 import { loadExcelJS } from '../../excel.js';
 import { cellText } from '../../sheetImport.js';
@@ -11,25 +11,28 @@ import { inv } from '../../inventory/api.js';
 import { locationTree } from '../../inventory/core.js';
 import { IMPORT_FIELDS, parseCsv, tableToSheet, detectMapping, checkRows, fileHash, toCsv } from '../../inventory/importer.js';
 import { suggestClasses } from '../../inventory/reports.js';
-import { loadBase, invalidate, header, needsDatabase, can, locHref, formDialog, newOpId } from './kit.js';
+import { loadBase, invalidate, header, needsDatabase, can, locHref, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
 import { setLabelSelection } from './labels.js';
-import { adminHeader } from '../admin.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 
-const TABS = [['locations', 'Locations'], ['categories', 'Categories'], ['org', 'CE divisions & subsystems'], ['settings', 'Settings'], ['import', 'Import a spreadsheet']];
+const TABS = [['locations', 'Locations'], ['categories', 'Categories'], ['settings', 'Settings'], ['import', 'Import a spreadsheet']];
+/** What parts are used for: the team's own list, in Admin. Inventory managers change it there too. */
+const ORG_PAGE = () => `${appUrl('admin/')}#/admin/org`;
 const KINDS = ['shop', 'room', 'cabinet', 'shelf', 'bin', 'other'];
 
 export async function renderInvSetup(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
+  if (ctx.params.id === 'org') return location.replace(ORG_PAGE());   // one page for the whole site since 146
   const tab = TABS.some(([k]) => k === ctx.params.id) ? ctx.params.id : 'locations';
-  const editable = tab === 'org' ? can.org() : can.manage();
+  const editable = can.manage();
   el.innerHTML = `${takeFlash()}${header('Settings', 'How the shop is laid out and how Inventory behaves.')}
-    <nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#/inventory/setup/${k}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>
+    <nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#/inventory/setup/${k}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${esc(l)}</a>`).join('')}${can.org() ? `<a href="${esc(ORG_PAGE())}">Divisions &amp; subsystems</a>` : ''}</nav>
     ${editable ? '' : '<p class="alert alert-info">You can look; changing these needs "Manage inventory".</p>'}
     <div data-tab></div>`;
   const box = el.querySelector('[data-tab]');
   const b = await loadBase();
-  await { locations: locationsTab, categories: categoriesTab, org: (x, y, z) => renderOrgEditor(x, y, z), settings: settingsTab, import: importTab }[tab](box, ctx, b);
+  await { locations: locationsTab, categories: categoriesTab, settings: settingsTab, import: importTab }[tab](box, ctx, b);
 }
 
 const reload = (ctx, msg) => {
@@ -55,7 +58,7 @@ async function locationsTab(box, ctx, b) {
   const all = locationTree(b.locations, { includeArchived: true });
   const run = guard(box);
   box.innerHTML = `<section class="card"><div class="card-head"><h2>Locations</h2>
-      ${can.manage() ? '<button type="button" class="btn btn-primary btn-sm" data-add>Add a location</button>' : ''}
+      ${can.manage() ? '<button type="button" class="btn btn-sm" data-add data-main="Add a location">Add a location</button>' : ''}
       <button type="button" class="btn btn-sm" data-labels>Print all labels</button></div>
     <p class="muted small">Shop → room → cabinet → shelf → bin, as deep as you like. Codes go on labels (CAB-A, CAB-A-S2), so keep them short; they can't be reused.</p>
     ${all.length ? `<ul class="plain-list inv-tree">${all.map((l) => `<li style="--depth:${l.depth}" class="${l.archived_at ? 'is-archived' : ''}">
@@ -96,7 +99,7 @@ async function categoriesTab(box, ctx, b) {
   const cats = [...b.categories].sort((a, c) => a.name.localeCompare(c.name));
   const used = new Map();
   for (const i of b.items) used.set(i.category_id, (used.get(i.category_id) || 0) + 1);
-  box.innerHTML = `<section class="card"><div class="card-head"><h2>Categories</h2>${can.manage() ? '<button type="button" class="btn btn-primary btn-sm" data-add>Add a category</button>' : ''}</div>
+  box.innerHTML = `<section class="card"><div class="card-head"><h2>Categories</h2>${can.manage() ? '<button type="button" class="btn btn-sm" data-add data-main="Add a category">Add a category</button>' : ''}</div>
     ${cats.length ? `<ul class="plain-list">${cats.map((c) => `<li class="${c.archived_at ? 'is-archived' : ''}">${c.parent_id ? `<span class="muted">${esc(cats.find((p) => p.id === c.parent_id)?.name || '')} › </span>` : ''}<strong>${esc(c.name)}</strong>
       <span class="muted small">${used.get(c.id) || 0} item${used.get(c.id) === 1 ? '' : 's'}${c.archived_at ? ' · archived' : ''}</span>
       ${can.manage() ? `<button type="button" class="link-btn" data-edit="${esc(c.id)}">rename</button> <button type="button" class="link-btn" data-archive="${esc(c.id)}" data-on="${c.archived_at ? '' : '1'}">${c.archived_at ? 'restore' : 'archive'}</button>` : ''}</li>`).join('')}</ul>`
@@ -117,99 +120,6 @@ async function categoriesTab(box, ctx, b) {
   });
 }
 
-// ---- CE divisions & subsystems (also Admin → CE divisions & subsystems) -------------------------------
-
-/**
- * The CE division → subsystem list that Inventory (and later other apps) attribute use to. Renaming keeps
- * history right (history keeps the name it had then); archiving hides it from new choices. A subsystem can move
- * to another division; earlier use stays with the division it was recorded under.
- */
-export async function renderOrgEditor(box, ctx, b = null) {
-  // Admin's copy loads just the lists (an Admin may have no Inventory permission).
-  if (!b) {
-    const [divisions, subsystems] = await Promise.all([inv.divisions(), inv.subsystems()]);
-    b = { divisions, subsystems };
-  }
-  const run = guard(box);
-  const edit = can.org();
-  const divisions = b.divisions;
-  const subsOf = (id) => b.subsystems.filter((s) => s.division_id === id);
-  box.innerHTML = `<section class="card"><div class="card-head"><h2>CE divisions & subsystems</h2>
-      ${edit ? `<button type="button" class="btn btn-primary btn-sm" data-add-div>Add a division</button>${divisions.length ? '' : '<button type="button" class="btn btn-sm" data-copy>Copy from Solar Evals</button>'}` : ''}</div>
-    <p class="muted small">What parts are used for: each Chief Engineer's division and its subsystems.</p>
-    ${about('<p>Inventory asks for one when parts are taken out. Renaming keeps the history right; archiving hides it from new choices but keeps its history.</p>', 'How this works', 'inventory-divisions')}
-    ${divisions.length ? divisions.map((d, i) => `<div class="inv-org ${d.archived_at ? 'is-archived' : ''}">
-      <div class="inv-org-head"><strong>${esc(d.name)}</strong>${d.archived_at ? ' <span class="chip chip-tone tone-gray">archived</span>' : ''}
-        ${edit ? `<span class="inv-org-tools"><button type="button" class="link-btn" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
-          <button type="button" class="link-btn" data-rename-div="${esc(d.id)}">rename</button>
-          <button type="button" class="link-btn" data-archive-div="${esc(d.id)}" data-on="${d.archived_at ? '' : '1'}">${d.archived_at ? 'restore' : 'archive'}</button>
-          <button type="button" class="link-btn" data-add-sub="${esc(d.id)}">add subsystems</button></span>` : ''}</div>
-      <ul class="plain-list inv-org-subs">${subsOf(d.id).map((s) => `<li class="${s.archived_at ? 'is-archived' : ''}">${esc(s.name)}${s.archived_at ? ' <span class="muted small">archived</span>' : ''}
-        ${edit ? `<button type="button" class="link-btn small" data-edit-sub="${esc(s.id)}">edit</button> <button type="button" class="link-btn small" data-archive-sub="${esc(s.id)}" data-on="${s.archived_at ? '' : '1'}">${s.archived_at ? 'restore' : 'archive'}</button>` : ''}</li>`).join('') || '<li class="muted small">No subsystems yet.</li>'}</ul>
-    </div>`).join('') : '<p class="empty">No divisions yet. Add them, or copy the CE tracks from Solar Evals.</p>'}</section>`;
-  if (!edit) return;
-
-  const done = (m) => {
-    invalidate();
-    setFlash(m);
-    ctx.rerender();
-  };
-  box.addEventListener('click', async (e) => {
-    const t = e.target;
-    const nameDialog = (title, value = '') => formDialog({ title, body: `<div class="field"><label for="o-name">Name</label><input id="o-name" name="name" required maxlength="80" value="${esc(value)}"></div>`, onSubmit: (f) => f.name.value.trim() });
-    if (t.closest('[data-add-div]')) {
-      const name = await nameDialog('Add a CE division');
-      if (name && (await run(() => inv.saveDivision(null, name))) !== null) done('Division added.');
-    } else if (t.closest('[data-copy]')) {
-      const n = await run(() => inv.copyDivisionsFromEvals());
-      if (n !== null) done(`Copied ${n} division${n === 1 ? '' : 's'} from Solar Evals.`);
-    } else if (t.closest('[data-rename-div]')) {
-      const d = divisions.find((x) => x.id === t.closest('[data-rename-div]').dataset.renameDiv);
-      const name = await nameDialog('Rename division', d.name);
-      if (name && (await run(() => inv.saveDivision(d.id, name, d.sort))) !== null) done('Renamed.');
-    } else if (t.closest('[data-archive-div]')) {
-      const btn = t.closest('[data-archive-div]');
-      if ((await run(() => inv.archiveDivision(btn.dataset.archiveDiv, !!btn.dataset.on))) !== null) done(btn.dataset.on ? 'Archived.' : 'Restored.');
-    } else if (t.closest('[data-up]')) {
-      const i = Number(t.closest('[data-up]').dataset.up);
-      const ids = divisions.map((d) => d.id);
-      [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
-      if ((await run(() => inv.reorderOrg('division', ids))) !== null) done('Moved.');
-    } else if (t.closest('[data-add-sub]')) {
-      const id = t.closest('[data-add-sub]').dataset.addSub;
-      const names = await formDialog({
-        title: `Subsystems of ${esc(divisions.find((d) => d.id === id).name)}`,
-        body: '<div class="field"><label for="o-names">One per line</label><textarea id="o-names" name="names" rows="6" required placeholder="Battery&#10;Motor controller&#10;Wiring harness"></textarea></div>',
-        onSubmit: (f) => f.names.value.split('\n').map((s) => s.trim()).filter(Boolean),
-      });
-      if (names?.length && (await run(() => inv.addSubsystems(id, names))) !== null) done('Subsystems added.');
-    } else if (t.closest('[data-edit-sub]')) {
-      const s = b.subsystems.find((x) => x.id === t.closest('[data-edit-sub]').dataset.editSub);
-      const saved = await formDialog({
-        title: 'Edit subsystem',
-        body: `<div class="field"><label for="o-sname">Name</label><input id="o-sname" name="name" required maxlength="80" value="${esc(s.name)}"></div>
-          <div class="field"><label for="o-div">Division</label><select id="o-div" name="division">${divisions.filter((d) => !d.archived_at || d.id === s.division_id).map((d) => `<option value="${esc(d.id)}" ${d.id === s.division_id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
-            <div class="hint">Moving it keeps earlier use with the division it was recorded under.</div></div>`,
-        onSubmit: (f) => inv.saveSubsystem(s.id, f.division.value, f.name.value.trim(), s.sort),
-      });
-      if (saved) done('Saved.');
-    } else if (t.closest('[data-archive-sub]')) {
-      const btn = t.closest('[data-archive-sub]');
-      if ((await run(() => inv.archiveSubsystem(btn.dataset.archiveSub, !!btn.dataset.on))) !== null) done(btn.dataset.on ? 'Archived.' : 'Restored.');
-    }
-  });
-}
-
-/** Admin → CE divisions & subsystems: the same editor, for Admins without Inventory. */
-export async function renderAdminOrg(el, ctx) {
-  if (Number(ctx.config.schemaVersion) < 50) {
-    el.innerHTML = `${adminHeader('org')}<p class="alert alert-warning">This needs the database update 050_inventory.sql.</p>`;
-    return;
-  }
-  el.innerHTML = `${adminHeader('org', 'What parts and work are for: the CE divisions and their subsystems. Inventory uses them now; other apps can later.')}<div data-org></div>`;
-  await renderOrgEditor(el.querySelector('[data-org]'), ctx);
-}
-
 // ---- Settings ----------------------------------------------------------------------------------------
 
 async function settingsTab(box, ctx, b) {
@@ -217,21 +127,24 @@ async function settingsTab(box, ctx, b) {
   const dis = can.manage() ? '' : 'disabled';
   const suggestion = suggestClasses(b.items.filter((i) => i.status !== 'archived'));
   const changes = Object.entries(suggestion).filter(([id, c]) => b.itemById.get(id)?.count_class !== c);
-  box.innerHTML = `<form class="card" data-settings><h2>Counts</h2>
-      <div class="form-grid">${['A', 'B', 'C'].map((k) => `<div class="field"><label for="s-${k}">Count class ${k} every</label><div class="inv-amount-row"><input id="s-${k}" name="d${k}" type="number" min="1" max="730" required value="${esc(s.countDays[k])}" ${dis}><span>days</span></div></div>`).join('')}</div>
-      <p class="hint">A: the valuable or critical things; C: cheap bulk. "Suggest classes" below sorts them by value.</p>
-      <div class="form-grid">
-        <div class="field span-2"><label for="s-val">A count needs a manager's approval when a difference is worth more than</label><div class="inv-amount-row"><span>$</span><input id="s-val" name="approvalValue" type="number" min="0" step="any" required value="${esc(s.approvalValue)}" ${dis}></div></div>
-        <div class="field span-2"><label for="s-pct">or is more than</label><div class="inv-amount-row"><input id="s-pct" name="approvalPct" type="number" min="0" max="100" step="any" required value="${esc(s.approvalPct)}" ${dis}><span>% of what was expected</span></div><div class="hint">Differences on class A items always need approval.</div></div>
-      </div>
-      <label class="inline-check"><input type="checkbox" name="blind" ${s.blindCounts ? 'checked' : ''} ${dis}> Blind counts (counters don't see the expected quantity)</label>
-      <h2>Lots</h2>
-      <div class="field"><label for="s-exp">Warn about lots expiring within</label><div class="inv-amount-row"><input id="s-exp" name="expiry" type="number" min="0" max="999" required value="${esc(s.expiryWarnDays)}" ${dis}><span>days</span></div></div>
+  box.innerHTML = `<form class="card set-card" data-settings>
+      ${setGroup('How often to count', [['A', 'The valuable or critical things'], ['B', 'Everything in between'], ['C', 'Cheap bulk']].map(([k, line]) => setRow({ id: `s-${k}`, name: `Count class ${k} every`, line,
+        control: `<input id="s-${k}" name="d${k}" type="number" min="1" max="730" required value="${esc(s.countDays[k])}" ${dis}><span>days</span>` })), { about: '"Suggest count classes" below sorts the items by value.' })}
+      ${setGroup("When a count needs a manager's approval", [
+        setRow({ id: 's-val', name: 'A difference worth more than', line: 'Either of these two is enough', help: 'Differences on class A items always need approval.',
+          control: `<span>$</span><input id="s-val" name="approvalValue" type="number" min="0" step="any" required value="${esc(s.approvalValue)}" ${dis}>` }),
+        setRow({ id: 's-pct', name: 'Or more than', line: 'Of what was expected',
+          control: `<input id="s-pct" name="approvalPct" type="number" min="0" max="100" step="any" required value="${esc(s.approvalPct)}" ${dis}><span>%</span>` }),
+        setRow({ id: 's-blind', name: 'Blind counts', line: "Counters don't see the expected quantity", control: setSwitch({ id: 's-blind', name: 'blind', on: s.blindCounts, off: Boolean(dis) }) }),
+      ])}
+      ${setGroup('Lots', [setRow({ id: 's-exp', name: 'Warn before a lot expires', line: 'How long before',
+        control: `<input id="s-exp" name="expiry" type="number" min="0" max="999" required value="${esc(s.expiryWarnDays)}" ${dis}><span>days</span>` })])}
       ${can.manage() ? '<div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>' : ''}
     </form>
     <section class="card"><div class="card-head"><h2>Suggest count classes</h2>${can.manage() && changes.length ? `<button type="button" class="btn btn-sm" data-classes>Apply ${changes.length} change${changes.length === 1 ? '' : 's'}</button>` : ''}</div>
       <p class="muted small">By value on hand (quantity × unit cost): the items making up the first 80% of the value are A, the next 15% B, the rest C. Items without a cost are C.</p>
-      ${changes.length ? `<ul class="plain-list small">${changes.slice(0, 40).map(([id, c]) => `<li>${esc(b.itemById.get(id).name)}: ${esc(b.itemById.get(id).count_class)} → <strong>${c}</strong></li>`).join('')}${changes.length > 40 ? `<li class="muted">and ${changes.length - 40} more</li>` : ''}</ul>` : '<p class="empty">Every item already has its suggested class.</p>'}</section>`;
+      ${changes.length ? shortList(changes.map(([id, c]) => `<li>${esc(b.itemById.get(id).name)}: ${esc(b.itemById.get(id).count_class)} → <strong>${c}</strong></li>`), 'plain-list small') : '<p class="empty">Every item already has its suggested class.</p>'}</section>`;
+  shortListClicks(box.lastElementChild);
   const run = guard(box);
   box.querySelector('[data-settings]').addEventListener('submit', async (e) => {
     e.preventDefault();

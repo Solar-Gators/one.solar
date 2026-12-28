@@ -1,7 +1,7 @@
 /**
  * Tables marked data-fit (see fitTables in js/ui.js) turn into cards on any screen when
  * they don't fit, using the same look as on phones. This copies the phone rules for the
- * card tables (.stack-mobile, .stack-form, .request-cards, .fields-table) out of the
+ * card tables (.stack-mobile, .stack-form, .request-cards) out of the
  * @media (max-width: 640px) blocks in css/styles.css and re-targets them at `.is-stacked`,
  * between the GENERATED markers.
  *
@@ -18,7 +18,7 @@ const before = css.indexOf(START);
 if (before !== -1) css = css.slice(0, before).trimEnd() + '\n' + css.slice(css.indexOf(END) + END.length).replace(/^\n+/, '\n');
 
 // Classes of tables that have a phone card layout.
-const MARKERS = [/\.stack-mobile(?![\w-])/, /\.stack-form(?![\w-])/, /\.request-cards(?![\w-])/, /\.fields-table(?![\w-])/, /\.detail-items tfoot/];
+const MARKERS = [/\.stack-mobile(?![\w-])/, /\.stack-form(?![\w-])/, /\.request-cards(?![\w-])/, /\.detail-items tfoot/];
 
 const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const rules = [];

@@ -126,6 +126,8 @@ export function availableFilters(config) {
         all: `Any ${f.label.toLowerCase()}`,
         match: (r, v) => String(getValue(r, f)) === v,
         value: (r) => String(getValue(r, f) ?? ''),
+        // 146: a subsystem that was renamed: saved filters and old links say what it was
+        ...(f.key === 'subsystem' && config.renamedSubsystems ? { was: (v) => (config.subsystems.includes(v) ? v : config.renamedSubsystems[v] || v) } : {}),
       })),
   ];
 }

@@ -4,23 +4,48 @@
  * Inventory and marks the request Received. The person who asked for it can mark it received too, on its own page.
  */
 import { auth } from '../auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, fmtDate, setFlash } from '../ui.js';
+import { STATUS, LATE_DELIVERY_DAYS, esc, fmtDate, setFlash, statusBadge, stepTag, selfApprovedTag } from '../ui.js';
 import { arriveDialog, arrivedMessage } from './inventory/arrive.js';
 
 /** 050: can this person put an order into Inventory? */
 export const canAddToInventory = (config) => Number(config.schemaVersion) >= 50 && (auth.can('inventory.receive') || auth.can('inventory.manage'));
 const canMark = (r, config) => r.status === STATUS.ORDERED && (canAddToInventory(config) || auth.can('request.order') || r.created_by === auth.user.id);
 
-const button = (r, config, text = 'Mark as received') => (canAddToInventory(config)
+/** Laptops say "Received" so the row stays one line; phones have room for all of it. */
+const MARK = '<span class="rcv-long">Mark as received</span><span class="rcv-short">Received</span>';
+const button = (r, config, text = MARK) => (canAddToInventory(config)
   ? `<button type="button" class="btn btn-sm btn-received" data-received="${esc(r.id)}" data-number="${esc(r.request_number)}" aria-label="Mark ${esc(r.request_number)} as received">${text}</button>`
   : `<a class="btn btn-sm btn-received" href="#/requests/${esc(r.request_number)}" aria-label="Mark ${esc(r.request_number)} as received">${text}</a>`);
 
 /** A list's columns plus the button, right after the request's name (only when something shown is on order). */
 export function withReceive(columns, rows, config) {
   if (!rows.some((r) => canMark(r, config))) return columns;
+  // Deliveries already have an Arrived column ("1 of 3"): the button goes in it instead of beside it.
+  if (columns.some((c) => c.key === 'arrived')) return columns.map((c) => (c.key !== 'arrived' ? c : {
+    ...c, className: `${c.className || ''} col-receive`,
+    cell: (r) => (canMark(r, config) ? `${button(r, config)}${r.items.some((i) => i.arrived_on) ? ` ${c.cell(r)}` : ''}` : c.cell(r)),
+  }));
   const at = columns.findIndex((c) => c.primary) + 1 || 1;
   const col = { key: 'receive', label: 'Arrived?', className: 'col-receive', cell: (r) => (canMark(r, config) ? button(r, config) : '') };
   return [...columns.slice(0, at), col, ...columns.slice(at)];
+}
+
+/**
+ * A list grouped by status: the heading already says it, so the Status column keeps only what the heading doesn't (the
+ * purchasing step, "Self-approved", the button on ordered requests) and goes away when there's nothing left.
+ * Phones have no headings above the columns, so they keep the status itself.
+ */
+export function statusSaidAbove(columns, rows, config) {
+  if (!columns.some((c) => c.key === 'status')) return withReceive(columns, rows, config);
+  const receive = rows.some((r) => canMark(r, config));
+  const more = (r) => stepTag(r) + selfApprovedTag(r);
+  const steps = rows.some(more);
+  return columns.map((c) => (c.key !== 'status' ? c : {
+    ...c,
+    label: steps ? 'Step' : receive ? 'Arrived?' : c.label,
+    className: `${c.className || ''} said-above${receive ? ' col-receive' : ''}${steps || receive ? '' : ' is-bare'}`,
+    cell: (r) => `<span class="said-status">${statusBadge(r.status)}</span>${more(r)}${canMark(r, config) ? button(r, config) : ''}`,
+  }));
 }
 
 /** "16 days ago", red once it's later than a delivery should be. */

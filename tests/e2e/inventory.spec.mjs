@@ -8,7 +8,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut } from './helpers.mjs';
+import { answer, watch, open, signUp, sql, signOut } from './helpers.mjs';
 
 const TEST_PASS = ['inv', 'fake', 'mode', 'only', '7351'].join('-');
 const LEAD = { name: 'Inv Lead', email: 'inv-lead@ufl.edu', password: TEST_PASS };
@@ -44,19 +44,20 @@ test.describe('inventory', () => {
   });
 
   test('setup: a CE division with a subsystem, and two cabinets', async () => {
-    await open(page, '/inventory/#/inventory/setup/org', '[data-add-div]');
-    await page.click('[data-add-div]');
-    await dialog(page).locator('#o-name').fill('Powertrain');
-    await dialog(page).getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('.inv-org')).toContainText('Powertrain');
-    await page.click('[data-add-sub]');
-    await dialog(page).locator('#o-names').fill('Battery\nMotor controller');
-    await dialog(page).getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('.inv-org-subs')).toContainText('Battery');
+    await open(page, '/inventory/#/inventory/setup/org', '.os-create.is-split');   // its old address: one list for the whole site now
+    await expect(page).toHaveURL(/\/admin\/#\/admin\/org$/);
+    await page.click('.os-create-btn');   // the page's main button is in the top bar
+    await page.locator('.ask-dialog #ask-text').fill('Powertrain');
+    await answer(page);
+    await expect(page.locator('.orgl-head')).toContainText('Powertrain');
+    await page.click('[data-act="add-sub"]');
+    await page.locator('.ask-dialog #ask-text').fill('Battery\nMotor controller');
+    await answer(page);
+    await expect(page.locator('.orgl-subs')).toContainText('Battery');
 
-    await open(page, '/inventory/#/inventory/setup/locations', '[data-add]');
+    await open(page, '/inventory/#/inventory/setup/locations', '.os-create.is-split');
     for (const [code, name] of [['CAB-A', 'Cabinet A'], ['CAB-B', 'Cabinet B']]) {
-      await page.click('[data-add]');
+      await page.click('.os-create-btn');   // the page's main button is in the top bar
       await dialog(page).locator('#l-code').fill(code);
       await dialog(page).locator('#l-name').fill(name);
       await dialog(page).getByRole('button', { name: 'Save' }).click();
@@ -188,8 +189,8 @@ test.describe('inventory', () => {
   });
 
   test('count Cabinet B, find 28 not 30, apply the correction', async () => {
-    await open(page, '/inventory/#/inventory/counts', '[data-start]');
-    await page.click('[data-start]');
+    await open(page, '/inventory/#/inventory/counts', '.os-create.is-split');
+    await page.click('.os-create-btn');   // the page's main button is in the top bar
     await dialog(page).locator('#c-name').fill('Cabinet B check');
     await dialog(page).locator('#c-loc').selectOption({ label: 'CAB-B · Cabinet B' });
     await dialog(page).getByRole('button', { name: 'Start' }).click();
@@ -262,7 +263,7 @@ test.describe('inventory', () => {
   });
 
   test('+ Add item and Edit on the main page; "Mark as received" from the list of requests', async () => {
-    await page.click('[data-new]');
+    await page.click('.os-create-btn');   // the page's main button is in the top bar
     await dialog(page).locator('#x-name').fill('Mixing cups');
     await dialog(page).locator('#x-qty').fill('12');
     await dialog(page).getByRole('button', { name: 'Cabinet B', exact: true }).click();

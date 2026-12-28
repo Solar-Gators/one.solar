@@ -14,10 +14,10 @@ What the database looks like now, one page per app. Generated from every file in
 | [Inventory](inventory.md) | 17 | 61 |
 | [Alumni hub](alumni.md) | 8 | 35 |
 | [Sponsors](sponsors.md) | 4 | 32 |
-| [Finances](finances.md) | 8 | 51 |
-| [People, roles and settings](people.md) | 15 | 101 |
-| [Orders](orders.md) | 21 | 120 |
-| [Shared by every app](shared.md) | 13 | 76 |
+| [Finances](finances.md) | 8 | 53 |
+| [People, roles and settings](people.md) | 16 | 115 |
+| [Orders](orders.md) | 21 | 124 |
+| [Shared by every app](shared.md) | 13 | 77 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.
