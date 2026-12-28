@@ -216,3 +216,86 @@ test('Ordering several at once: the ones that worked are unticked when one could
   await expect(page.locator('#batch-go')).toHaveText('Mark 1 as ordered');
   await expect(page.locator('#b-number')).toHaveValue('6046');
 });
+
+/** Writes in the comment box, as typing does. */
+const comment = async (page, words) => {
+  await page.locator('[data-comment-form] .rt-area').click();
+  await page.keyboard.type(words);
+};
+const written = (page) => page.locator('[data-comment-form] textarea');
+/** The page as it is now goes; true once a new copy of `part` is there. */
+const mark = (page, part) => page.locator(part).evaluate((n) => n.setAttribute('data-old', ''));
+const redrawn = async (page, part) => {
+  await expect(page.locator(`${part}:not([data-old])`)).toBeVisible();
+  await expect(page.locator('[data-old]')).toHaveCount(0);
+  await settled(page);
+};
+
+test('A half-written comment stays when something else is saved: a request, an event and an inventory item', async ({ page }) => {
+  test.setTimeout(180000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Lee Lead', email: 'stay-comment@ufl.edu', password }, ['admin', 'treasurer', 'ce']);
+
+  // a request: approved while a comment is half written; it isn't sent, and the next one goes in the same box
+  await request(page, 'SG27-901', 'Bolts');
+  await request(page, 'SG27-902', 'Nuts');
+  await open(page, '/orders/#/requests/SG27-901', '[data-comment-form] .rt-area');
+  await comment(page, 'Rae, which length');
+  await mark(page, '#activity');
+  await page.click('[data-decision="approve"]');
+  await expect(page.locator('#order-form')).toBeVisible();
+  await redrawn(page, '#activity');
+  await expect(written(page)).toHaveValue('Rae, which length');
+  await expect(page.locator('.os-comment')).toHaveCount(0);
+
+  // also after looking at another request, whose own box is empty
+  await page.evaluate(() => { location.hash = '#/requests/SG27-902'; });
+  await expect(page.locator('h1')).toContainText('Nuts');
+  await expect(page.locator('[data-comment-form] .rt-area')).toBeVisible();
+  await expect(written(page)).toHaveValue('');
+  await page.goBack();
+  await expect(page.locator('h1')).toContainText('Bolts');
+  await expect(written(page)).toHaveValue('Rae, which length');
+  await settled(page);
+
+  // the page drawn again while they're typing: they just type on
+  await comment(page, ' did');
+  await mark(page, '#activity');
+  await page.evaluate(() => { document.querySelector('.owner-card details').open = true; });
+  await page.selectOption('#owner-select', { index: 1 });
+  await page.evaluate(() => { document.querySelector('[data-comment-form] .rt-area').focus(); document.querySelector('#owner-save').click(); });
+  await redrawn(page, '#activity');
+  await page.keyboard.type(' you');
+  await expect.poll(async () => (await written(page).inputValue()).length).toBe('Rae, which length did you'.length);
+
+  // sent: the box is empty, and stays empty when the page is drawn again
+  await page.locator('[data-comment-form] [type="submit"]').click();
+  await expect(page.locator('.os-comment')).toHaveCount(1);
+  await expect(written(page)).toHaveValue('');
+  await page.reload();
+  await expect(page.locator('.os-comment')).toHaveCount(1);
+  await expect(written(page)).toHaveValue('');
+
+  // an event: someone is checked in meanwhile
+  await people(page, 'Sam Number', 11, 12);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles on conflict do nothing`);
+  const [{ id }] = await sql(page, `insert into ev_events (title, starts_at, host_id, created_by) select 'Shop day', now() - interval '10 minutes', id, id from profiles where email = 'stay-comment@ufl.edu' returning id`);
+  await sql(page, `insert into ev_invitees (event_id, user_id) select $1, id from profiles on conflict do nothing`, [id]);
+  await open(page, `/events/#/events/e/${id}`, '[data-comment-form] .rt-area');
+  await comment(page, 'Bring gloves');
+  await mark(page, '[data-event-comments]');
+  await page.locator('[data-row]').filter({ hasText: 'Sam Number 11' }).locator('[data-act="in"]').click();
+  await redrawn(page, '[data-event-comments]');
+  await expect(written(page)).toHaveValue('Bring gloves');
+
+  // an item in Inventory: its page is drawn again
+  await sql(page, `insert into inventory_items (sku, name) values ('ST-1', 'Wire red')`);
+  const [item] = await sql(page, `select id from inventory_items where sku = 'ST-1'`);
+  await open(page, `/inventory/#/inventory/items/${item.id}`, '[data-comment-form] .rt-area');
+  await comment(page, 'Nearly out');
+  await mark(page, '[data-part-comments]');
+  await page.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href })));
+  await redrawn(page, '[data-part-comments]');
+  await expect(written(page)).toHaveValue('Nearly out');
+  expect(problems).toEqual([]);
+});
