@@ -150,6 +150,7 @@ function logHtml(b, log) {
 }
 
 /** The numbers, the "check someone in" box and the list. */
+let looking = {};   // the filter and the name being looked for on this event, while people are checked in one by one
 function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }) {
   const s = eventStats({ events: [e], invitees, rsvps, attendance, org: b.org, divisions: b.divisions, subsystems: b.subsystems }, e);
   const questions = e.questions || [];
@@ -159,8 +160,9 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
   const state = {
     columns: (saved.columns || DEFAULT_COLUMNS).filter((k) => known.has(k) || k.startsWith('q:')),
     showAnswers: saved.showAnswers !== false,
-    filter: 'all', q: '', sort: saved.sort || 'name', dir: saved.dir || 'asc',
+    filter: 'all', q: '', sort: saved.sort || 'name', dir: saved.dir || 'asc', ...(looking.id === e.id ? looking.at : {}),
   };
+  const look = () => (looking = { id: e.id, at: { filter: state.filter, q: state.q, typed: box.querySelector('[data-find]').value } });
   const rsvpOf = new Map(rsvps.map((r) => [r.user_id, r]));
   const attOf = new Map(attendance.map((a) => [a.user_id, a]));
   const invOf = new Map(invitees.map((i) => [i.user_id, i]));
@@ -199,7 +201,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     <section class="card">
       <div class="ev-list-bar">
         <div class="pm-seg" role="group" aria-label="Show">${FILTERS.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${state.filter === k}" class="${state.filter === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
-        <input type="search" data-find placeholder="Find a name…" aria-label="Find a name">
+        <input type="search" data-find value="${esc(state.typed || '')}" placeholder="Find a name…" aria-label="Find a name">
         <details class="ev-cols"><summary class="btn btn-sm">Columns</summary><div class="ev-cols-pop">
           ${allColumns.map(([k, l]) => `<label class="pm-check"><input type="checkbox" data-col="${esc(k)}" ${state.columns.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
           ${questions.length ? '<p class="hint">Sign-in questions are at the end.</p>' : ''}</div></details>
@@ -257,6 +259,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     const f = x.target.closest('[data-filter]');
     if (f) {
       state.filter = f.dataset.filter;
+      look();
       applyFilter();
       return draw();
     }
@@ -273,6 +276,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
   });
   box.querySelector('[data-find]').addEventListener('input', (x) => {
     state.q = x.target.value.trim().toLowerCase();
+    look();
     draw();
   });
   box.querySelectorAll('[data-col]').forEach((x) => x.addEventListener('change', () => {
@@ -302,6 +306,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     Object.assign(state, { columns: view.columns, filter: view.filter || 'all', sort: view.sort || 'name', dir: view.dir || 'asc' });
     applyCols();
     applyFilter();
+    look();
     keep();
     draw();
   });

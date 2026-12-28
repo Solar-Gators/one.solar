@@ -142,4 +142,6 @@ export const MIGRATIONS = [
   '140_car_on_workbench.sql',
   '141_event_times.sql',
   '142_safer_accounts.sql',
+  '143_same_numbers.sql',
+  '144_refunds_of_orders.sql',
 ];

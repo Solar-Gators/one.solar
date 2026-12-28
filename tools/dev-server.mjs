@@ -44,7 +44,7 @@ const PRACTICE_MARK = `<style>.practice-mark{position:fixed;z-index:3000;top:0;l
 const PRACTICE_MORE = globalThis.practiceMore || '', PRACTICE_FILES = globalThis.practiceFiles || {};
 // A page an earlier "npm run dev" saved for offline use would still know the real address: forget them all.
 const PRACTICE_SW = `self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.registration.unregister())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'onesolar-car').map((k) => caches.delete(k)))).then(() => self.registration.unregister())));
 `;
 function forPractice(path, body) {
   if (path === '/sw.js') return PRACTICE_SW;

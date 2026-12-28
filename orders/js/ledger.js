@@ -74,15 +74,38 @@ const num = (v) => {
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const answer = (r, key) => String(r?.[key] ?? r?.data?.[key] ?? '').trim();
 
+/** The day a moment was, here ("2026-10-31" at 10 pm, when it's November in world time). A date alone stays as it is. */
+export function dayOf(at) {
+  if (!at || String(at).length <= 10) return String(at || '');
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /**
  * Ledger lines for a season: requests that are Approved / Ordered / Received (or
  * Cancelled after approval, migration 024), plus purchases logged on their own. `field` is the request field budgets go by (e.g.
  * the Cost center), so a request's category is its answer, unless the Treasurer
  * picked another one for its line (migration 020; `answer` keeps the request's own).
+ * A refund counts only while its order does (144, p.refund from api.listPurchases): once that is cancelled, all of its cost is off
+ * already, so the refund's line is cancelled with it (`refund` says which order).
+ * `refunded` is what came back so far for a purchase: every refund of its order, whichever season it was recorded in; for a purchase
+ * that isn't a request, the season's "Refund: <its name>" lines, when no other purchase has that name.
+ * asEnded: a season that ended keeps the days it showed then (cut from world time, so an evening approval can be a day late).
  */
-export function ledgerLines({ requests = [], purchases = [], field = '', season = '' }) {
+export function ledgerLines({ requests = [], purchases = [], field = '', season = '', asEnded = false }) {
   const byRequest = new Map(purchases.filter((p) => p.request_id).map((p) => [p.request_id, p]));
   const lines = [];
+  const counted = new Set(requests.filter((r) => ['Approved', 'Ordered', 'Received'].includes(r.status)).map((r) => r.id));   // with the deleted ones an ended season kept
+  const off = (p) => !!p.refund && !['Approved', 'Ordered', 'Received'].includes(p.refund.status) && !counted.has(p.refund.request_id);
+  const back = new Map();   // request id → what came back
+  const isBack = (p) => !p.request_id && num(p.amount) < 0 && p.dept_status !== 'cancelled';
+  for (const p of purchases) if (p.refund?.request_id && isBack(p)) back.set(p.refund.request_id, (back.get(p.refund.request_id) || 0) - num(p.amount));
+  const named = (p) => {
+    const same = (x) => !x.request_id && x.season === p.season;
+    if (!p.description || num(p.amount) <= 0 || purchases.some((x) => x !== p && same(x) && num(x.amount) > 0 && x.description === p.description)) return 0;
+    const text = refundText(p.description);
+    return purchases.reduce((sum, x) => (same(x) && !x.refund && isBack(x) && x.description === text ? sum - num(x.amount) : sum), 0);
+  };
   for (const r of requests) {
     if (!['Approved', 'Ordered', 'Received', 'Cancelled'].includes(r.status)) continue;
     if (season && r.season && r.season !== season) continue;
@@ -91,6 +114,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
     // (A line marked Cancelled on Finances before 024 counts as cancelled; 025 makes those cancelled requests.)
     const before = p && (COMMITTED.has(p.dept_status) || p.dept_status === 'cancelled') ? p.dept_status : 'to_submit';
     const status = { Ordered: 'ordered', Received: 'received', Cancelled: 'cancelled' }[r.status] || before;
+    const sortDate = String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || '');
     lines.push({
       key: `r:${r.id}`,
       kind: 'request',
@@ -99,13 +123,14 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       description: r.title || 'Untitled request',
       number: r.request_number,
       amount: num(r.total),
+      refunded: round(back.get(r.id) || 0),
       category: String(p?.category || '').trim() || (field ? answer(r, field) : ''),
       answer: field ? answer(r, field) : '',
       dept: p?.dept || '',
       status,
       orderNumber: r.order?.department_order_number || '',
-      date: String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || '').slice(0, 10),
-      sortDate: String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || ''),
+      date: asEnded ? sortDate.slice(0, 10) : dayOf(sortDate),
+      sortDate,
       notes: p?.notes || '',
     });
   }
@@ -120,7 +145,9 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       amount: p.amount === null || p.amount === undefined || p.amount === '' ? null : num(p.amount),
       category: p.category || '',
       dept: p.dept || '',
-      status: p.dept_status || 'to_submit',
+      status: off(p) ? 'cancelled' : p.dept_status || 'to_submit',
+      refund: off(p) ? p.refund : null,
+      refunded: round(named(p)),
       orderNumber: p.order_number || '',
       date: String(p.purchased_on || '').slice(0, 10), // blank when not known (e.g. imported)
       sortDate: String(p.purchased_on || p.created_at || ''),
@@ -130,6 +157,17 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
     });
   }
   return lines;
+}
+
+/** What a refund's line is called. A request's says its number first: refunds of before 144 are found by it. */
+export const refundText = (description, number = '') => `Refund: ${number ? `${number} ` : ''}${description}`.slice(0, 200);
+/** What can still come back for a purchase. */
+export const refundLeft = (l) => Math.max(0, round((l.amount || 0) - (l.refunded || 0)));
+/** The order a typed text is about, by the number in it ("SG27-300, sent back"). null when it names none, or more than one. */
+export function orderIn(lines, text) {
+  const words = new Set(String(text).toUpperCase().match(/[A-Z0-9]+(?:-[A-Z0-9]+)+/g) || []);
+  const found = lines.filter((l) => l.kind === 'request' && words.has(String(l.number).toUpperCase()));
+  return found.length === 1 ? found[0] : null;
 }
 
 /**
@@ -340,10 +378,13 @@ export const isInKind = (kind) => /in[\s-]?kind|discount|donated (parts|goods|se
 /**
  * A source's amounts with the sponsor cards that count toward it (086): their paid money adds to Received,
  * and Expected is at least what's in plus what's committed (it usually already includes them, e.g. a drive's goal).
+ * blank: what to say for an amount nobody filled in (the spreadsheet leaves its cell empty).
  */
-export function fundAmounts(f) {
+export function fundAmounts(f, blank = 0) {
   const received = round(num(f.received) + num(f.sponsorIn));
-  return { expected: round(Math.max(num(f.expected), received + num(f.sponsorDue))), received };
+  const expected = round(Math.max(num(f.expected), received + num(f.sponsorDue)));
+  const said = (v, sum) => (sum || (v !== null && v !== undefined && v !== '') ? sum : blank);
+  return { expected: said(f.expected, expected), received: said(f.received, received) };
 }
 
 export function fundingTotals(funds = [], sponsorsReceived = 0, sponsorsPledged = 0) {

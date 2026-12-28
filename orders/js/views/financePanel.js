@@ -3,9 +3,9 @@
  * everything there is to change about it, and a place to drop its receipt. Under 1240 px it slides over the list.
  */
 import { api } from '../api.js';
-import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO } from '../ui.js';
+import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO, refundedSoFar, tooMuchBack } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
-import { STEPS, COMMITTED, SPENT, DEPTS, findCategory, countsIn, stepChoices, STANDARD_STEPS } from '../ledger.js';
+import { STEPS, COMMITTED, SPENT, DEPTS, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundText } from '../ledger.js';
 import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeState.js';
@@ -29,7 +29,7 @@ function progress(l) {
 /** What it does to its category's budget. */
 function effect(l, s) {
   const r = l.category && findCategory(s.table.rows, l.category);
-  const says = l.status === 'cancelled' ? "It's cancelled, so it isn't counted." : l.amount === null ? "It's counted once it has a cost." : s.over ? `It counts in ${esc(s.season)}.` : 'This purchase is already counted.';
+  const says = l.refund ? `${esc(l.refund.number || 'Its order')} doesn't count any more, so this refund isn't taken off on top.` : l.status === 'cancelled' ? "It's cancelled, so it isn't counted." : l.amount === null ? "It's counted once it has a cost." : s.over ? `It counts in ${esc(s.season)}.` : 'This purchase is already counted.';
   if (!r) return `<div class="fin-effect"><span class="muted">${l.category ? says : 'No category yet, so no budget counts it.'}</span></div>`;
   return `<div class="fin-effect"><div class="fin-row"><a href="${at(`budget/${encodeURIComponent(r.category)}`)}" data-go-category="${esc(r.category)}"><strong>${esc(r.category)} ›</strong></a><span>${
     r.left === null ? '<span class="muted">No budget</span>' : `<strong class="${r.left < 0 ? 'is-bad' : ''}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${s.over ? 'not used' : 'left'}`}</strong> <span class="muted">of ${whole(r.budget)}</span>`}</span></div>
@@ -47,7 +47,8 @@ export function panelHTML(l, s) {
     ? input('category', l.category, `list="fin-categories" maxlength="80" aria-label="Category" placeholder="${esc((!own && l.answer) || 'Pick or type one')}"${own ? '' : ` title="${esc(moved ? `Moved here by the Treasurer. The request says ${l.answer ? `"${l.answer}"` : 'nothing'}; clear this box to go back to it.` : 'From the request. Type another category to count it there instead.')}"`}`)
     : esc(l.category || 'None');
   const onRequest = !own && ['Received', 'Cancelled'].includes(l.request.status);
-  const refunds = canEdit && countsIn(l) === 'spent' && l.amount > 0;
+  const steps = !onRequest && !l.refund;   // a refund whose order was cancelled has no step until the order is put back
+  const refunds = canEdit && countsIn(l) === 'spent' && refundLeft(l) > 0;
   const org = !s.org || !(mine || l.orgName) ? '' : mine
     ? `<select data-f="org" aria-label="Subsystem"><option value="">Not said</option>${orgOptions(s.org, l.org)}${l.org && !l.orgName ? `<option value="x:${esc(l.org)}" selected>One that was removed</option>` : ''}</select>` : esc(l.orgName);
   return `${s.over ? endedBand({ season: s.season, now: s.now, small: true }) : ''}<div class="ledger-panel-head"><div>${mine
@@ -56,9 +57,10 @@ export function panelHTML(l, s) {
       <button type="button" class="icon-btn" data-panel-close aria-label="Close">&times;</button></div>
     ${own ? '' : `<p><a href="#/requests/${esc(l.number)}">Open ${esc(l.number)}</a>${selfApprovedTag(l.request)}</p>`}
     ${progress(l)}
-    ${canEdit ? `<div class="fin-row">${nextButton(l, s)}${onRequest ? '<span class="muted small">Its step is changed on the request.</span>' : '<button type="button" class="link-btn" data-other-step aria-haspopup="menu" aria-expanded="false">Another step ▾</button>'}</div>` : ''}
+    ${canEdit ? `<div class="fin-row">${nextButton(l, s)}${onRequest ? '<span class="muted small">Its step is changed on the request.</span>' : !steps ? '' : '<button type="button" class="link-btn" data-other-step aria-haspopup="menu" aria-expanded="false">Another step ▾</button>'}</div>` : ''}
     ${effect(l, s)}
     <dl>
+      ${line('Refunded so far', refundedSoFar(l))}
       ${line('Category', category)}
       ${line('For', own ? org : esc(l.request.subsystem || ''))}
       ${line('Vendor', mine && schema >= 137 ? input('vendor', l.vendor, 'list="fin-vendors" maxlength="120" placeholder="Who sold it" aria-label="Vendor"') : esc(vendorOf(l)))}
@@ -92,17 +94,20 @@ function refundFor(l, s) {
   return { vendor: vendorOf(l), ...(l.org ? { division_id: division ? l.org : '', subsystem_id: division ? '' : l.org } : l.request?.subsystem_id ? { subsystem_id: l.request.subsystem_id } : {}) };
 }
 async function refund(l, s) {
+  const left = refundLeft(l);
+  const before = l.refunded > 0;   // some of it came back already
   const done = await pickDialog({ title: `Refund for ${l.number || `"${l.description}"`}`, ok: 'Record it',
-    body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(l.amount.toFixed(2))}"></div>
+    body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(left.toFixed(2))}"></div>
         <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayISO()}"></div>
         <div class="field span-2"><label for="rf-note">Why</label><input id="rf-note" name="note" maxlength="300" placeholder="e.g. Two cells arrived damaged"></div></div>
-      <p class="hint">Adds a line of its own with a minus amount${l.category ? `, so ${esc(l.category)} gets it back` : ''}. The original purchase stays as it was.</p>`,
+      ${before ? `<p class="hint"><strong>${fmtMoney(l.refunded)} of its ${fmtMoney(l.amount)} was refunded already.</strong></p>` : ''}<p class="hint">Adds a line of its own with a minus amount${l.category ? `, so ${esc(l.category)} gets it back` : ''}. The original purchase stays as it was.</p>`,
     read: async (f) => {
       const amount = toAmount(f.elements.amount.value);
       if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
-      if (Number(amount) > l.amount) throw new Error(`That's more than the ${fmtMoney(l.amount)} it cost.`);
-      await api.savePurchase(null, { season: s.season, description: `Refund: ${l.number ? `${l.number} ` : ''}${l.description}`.slice(0, 200), amount: `-${amount}`, category: l.category,
-        dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim() });
+      const no = tooMuchBack(l, Number(amount));
+      if (no) throw new Error(no);
+      await api.savePurchase(null, { season: s.season, description: refundText(l.description, l.number), amount: `-${amount}`, category: l.category,
+        dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim(), ...(l.request ? { refund_of: l.request.id } : {}) });
       return `Refund of ${fmtMoney(Number(amount))} recorded.`;
     } });
   if (!done) return;

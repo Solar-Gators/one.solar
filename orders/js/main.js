@@ -325,7 +325,7 @@ function frame() {
 /** "+ Create → Work item" from another app opens Workbench at #/projects?create=1: start the new item there. */
 function createFromLink() {
   if (APP !== 'projects' || !auth.signedIn || !/[?&]create=1\b/.test(location.hash)) return;
-  history.replaceState(null, '', location.pathname + location.hash.replace(/[?&]create=1\b/, ''));
+  history.replaceState(history.state, '', location.pathname + location.hash.replace(/[?&]create=1\b/, ''));
   import('./views/projects/command.js').then((m) => m.newItem()).catch(() => {});
 }
 

@@ -89,6 +89,7 @@ export function createFakeClient(kind) {
     try { return JSON.parse(localStorage.getItem('fake-onesolar-appearance')); } catch { return null; }
   };
   const rows = {
+    requests: () => [['Submitted', 3], ['Approved', 2], ['Ordered', 7]].flatMap(([status, n]) => Array(n).fill({ status })),   // this season's; my_today's 14 has two older ones
     profiles: () => [{ full_name: 'Riley Tester', email: user.email, created_at: new Date(Date.now() - 2 * 864e5).toISOString() }],
     profile_roles: () => [{ role }],
     sgaa_alumni: () => (kind === 'alum' ? [{ status: 'alum' }] : []),
@@ -115,6 +116,7 @@ export function createFakeClient(kind) {
       select: () => q,
       eq: (c, v) => (where.push([c, v]), q),
       in: () => q,
+      neq: () => q,
       order: () => q,
       maybeSingle: async () => ({ data: result().data[0] || null, error: null }),
       then: (ok, bad) => Promise.resolve(result()).then(ok, bad),

@@ -67,7 +67,8 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 - Whose a part is: what a lead chose in the Vault, by the subsystem's id; otherwise the subsystem with the same name.
 - "No Space you can open" means it has none, or one this person may not see. The page can't tell which.
 - The model (about 4 MB) and the 3D library load after the page, only while the car is in sight. Without a model, or in a browser that
-  can't draw it, the list is there by itself.
+  can't draw it, the list is there by itself. The browser keeps the file (`shared/car-file.js`), so it's downloaded once per person and
+  computer: a new model replaces it, and signing out or someone else signing in removes it.
 - Everyone accepted on the team can read that one file and which subsystem its parts belong to (`pm_car_model`). The rest of the Vault stays
   as it was. **The file holds the names of its own parts and assemblies**, so don't add one with a name the team shouldn't see.
 

@@ -49,12 +49,11 @@ document.addEventListener('click', (e) => {
 }, true);
 
 /**
- * Back to a page puts you where you were on it: with the browser's own Back and Forward, and with a link up to it (data-up,
- * "‹ Workbench"). Kept in memory, per address; a link that isn't one of these starts at the top as ever.
+ * A link up to a page (data-up, "‹ Workbench") puts you where you were on it. Kept in memory, per address; any other link
+ * starts at the top as ever. The browser's own Back and Forward: keepPlace.js.
  */
 const seen = new Map();
 let returning = false, at = 0, atHash = location.hash;
-window.navigation?.addEventListener?.('navigate', (e) => { if (e.navigationType === 'traverse') returning = true; });
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[data-up]');
   if (a && a.hash !== location.hash && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey) returning = true;

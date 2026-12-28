@@ -295,6 +295,7 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 
 .season-tag { font-size: 12px; font-weight: 600; color: var(--purple); background: #ece6fe; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .readonly-value { padding: 8px 10px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface-2); font-weight: 600; }
+#awaiting { scroll-margin-top: 80px; }
 .season-card { margin-top: 16px; scroll-margin-top: 80px; }
 .season-steps { padding-left: 20px; margin: 6px 0 10px; }
 .season-steps li { margin-bottom: 4px; }
@@ -1655,7 +1656,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 [data-theme="dark"] .fin-pill.is-ok { background: #163d22; color: #9be0aa; }
 [data-theme="dark"] .fin-pill.is-near { background: #3d2e0d; color: #f5c96b; }
 [data-theme="dark"] .fin-pill.is-over { background: #3d141c; color: #ffb3b3; }
-.is-bad { color: var(--red); }
+strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-num { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 3px; font-variant-numeric: tabular-nums; text-align: left; }
 .fin-num:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fin-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0; }

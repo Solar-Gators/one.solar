@@ -133,3 +133,28 @@ function makeProject(NODES, WIRES, LINES, change = () => {}) {
     },
   };
 }
+
+/**
+ * The same made-up car drawn in color, with a legend of its own on the drawing: two green lines, a blue one, one dark color
+ * that the legend gives two meanings, one line only the project's color rules name, and one nobody named. The box is thick
+ * and yellow, connectors have a dotted edge, one part is a circle, and there's no splice (`splice` keeps it).
+ */
+export function colorProject(change = () => {}, { splice = false } = {}) {
+  const project = demoProject((ds) => {
+    ds.project.color_map.rules = [{ when: {}, color: '#7A5AA8', label: 'Purple - Lights' }, { when: {}, color: '#59C562', label: 'Green - not what the drawing says' }];
+    change(ds);
+  });
+  const colors = { 'L-0001': '#59C562', 'L-0002': '#59C562', 'L-0003': '#A9CCEE', 'L-0004': '#3A414A', 'L-0005': '#7A5AA8', 'L-0008': '#FF00AA' };
+  const label = '<b>WIRING LEGEND</b><br><font color="#59C562">▬▬▬</font> Green — Control &lt;5 V<div><span style="color: light-dark(rgb(169, 204, 238), rgb(1, 2, 3));">▬▬▬</span> Light Blue — CAN</div><font color="#3A414A">▬▬▬</font> Black — HV−<br><font color="#3A414A">▬▬▬</font> Dark Grey — Ground<br><font color="#FFE344">▬▬▬</font> Yellow — Motor';
+  const gone = splice ? [] : ['JX-001'];
+  let { drawio, svg } = project.diagram;
+  for (const [id, color] of Object.entries(colors)) svg = svg.replace(new RegExp(`(data-cell-id="cell-${id}"><path[^>]*stroke=")#3B4652`), `$1${color}`);
+  for (const id of ['L-0006', 'L-0007', 'L-0009', 'L-0010']) svg = svg.replace(new RegExp(`(data-cell-id="cell-${id}"><path[^>]*stroke=")#3B4652`), '$1#59C562');
+  for (const id of gone) { svg = svg.replace(new RegExp(`<g data-cell-id="cell-${id}">.*?</g>`), ''); project.dataset.junctions = []; }
+  svg = svg.replaceAll('fill="#EEF2F7" stroke="#3B4652"', 'fill="#EEF2F7" stroke="#5B6B7F" stroke-width="2" stroke-dasharray="2 4"')
+    .replace('fill="#f7fafc" stroke="#9aa7b4" stroke-dasharray="6 4"', 'fill="#fff2cc" stroke="#d6b656" stroke-width="6"')
+    .replace(/(data-cell-id="cell-C-006">)<rect[^>]*>/, '$1<ellipse cx="675" cy="355" rx="55" ry="25" fill="#ffffff" stroke="#3B4652"/>')
+    .replace('</svg>', '<g data-cell-id="legend"><rect x="600" y="400" width="140" height="70" fill="#ffffff" stroke="#A7B0BA"/></g></svg>');
+  drawio = drawio.replace('</root>', `<mxCell id="legend" value="${xml(label).replace(/>/g, '&gt;')}" style="text;html=1;" vertex="1" parent="1"><mxGeometry x="600" y="400" width="140" height="70" as="geometry"/></mxCell></root>`);
+  return { ...project, diagram: { drawio, svg } };
+}

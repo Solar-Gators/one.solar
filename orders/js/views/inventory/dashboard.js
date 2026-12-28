@@ -31,7 +31,7 @@ export async function renderInvDashboard(el, ctx) {
     </form>
     <div class="fin-tiles">
       ${tile('Low or out', low.length, covered.length ? `${covered.length} more already ordered` : 'at or under their reorder point', '#/inventory/items?state=low', low.length > 0)}
-      ${tile('Deliveries to receive', b.overview.waitingLines || 0, 'ordered lines not here yet', can.receive() ? '#/inventory/receive' : '#/inventory/items')}
+      ${tile('Deliveries to receive', b.overview.waitingLines || 0, 'ordered lines not put away yet', can.receive() ? '#/inventory/receive' : '#/inventory/items')}
       ${tile('Lots to check', lots.length, 'expired, expiring or not good', '#/inventory/items?state=lots', lots.some((l) => l.problem))}
       ${tile('Due for a count', due.length, 'by their count class', '#/inventory/counts')}
     </div>

@@ -5,6 +5,16 @@ const paper = () => document.querySelector('.diagram-paper svg');
 const scroller = () => document.querySelector('.diagram-scroll');
 export const shapeOf = (loaded, id) => { const cell = loaded.cellOf.get(id); return cell ? paper()?.querySelector(`g[data-cell-id="${CSS.escape(cell)}"]`) ?? null : null; };
 
+/** The orange band behind a lit line. Not the line's own clickable copy: that stays wide, so it can be clicked again. */
+function band(g, on) {
+  const hits = [...g.querySelectorAll('.diagram-hit')].filter((p) => p.closest('g[data-cell-id]') === g);
+  for (const hit of hits) {
+    const has = hit.previousElementSibling?.matches('.gw-band') ? hit.previousElementSibling : null;
+    if (on && !has) { const b = hit.cloneNode(false); b.removeAttribute('style'); b.setAttribute('class', 'gw-band'); hit.before(b); }
+    if (!on) has?.remove();
+  }
+}
+
 /** Lights up `lit` ({ nodes, lines }) and dims the rest. Boxes that only group things (zones) stay as they are. Gives back the undo. */
 export function lightUp(loaded, ds, lit, picked) {
   const svg = paper();
@@ -24,10 +34,11 @@ export function lightUp(loaded, ds, lit, picked) {
     const state = stateOf(g);
     g.classList.toggle('gw-off', state === 'off');
     g.classList.toggle('gw-line', state === 'line');
+    band(g, state === 'line');
     g.classList.toggle('gw-zone', state === 'zone');
     g.classList.toggle('gw-picked', picked.includes(loaded.entityOf.get(g.dataset.cellId)));
   }
-  return () => { for (const g of cells) g.classList.remove('gw-off', 'gw-line', 'gw-zone', 'gw-picked'); };
+  return () => { for (const g of cells) band(g, false); for (const g of cells) g.classList.remove('gw-off', 'gw-line', 'gw-zone', 'gw-picked'); };
 }
 
 function bring(shape, centre) {
@@ -101,6 +112,6 @@ export function clickShape(shape) {
 
 /** Where to click for a wire: the line it's drawn on, or else the thing at one of its ends. */
 export function placeOfWire(loaded, ds, drawing, wire, ends) {
-  const line = drawing.lines.find((l) => { const link = ds.links.find((x) => x.id === l.id); return link && linkWires(ds, link, { nodes: [l.a, l.b] }).includes(wire); });
+  const line = drawing.lines.find((l) => { const link = ds.links.find((x) => x.id === l.id); return link && linkWires(ds, link, { nodes: [l.a, l.b] }, drawing.lines).includes(wire); });
   return [line?.id, ...ends].find((id) => id && shapeOf(loaded, id));
 }
