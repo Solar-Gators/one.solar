@@ -1175,7 +1175,7 @@ button.pm-fv-add { border: 0; background: none; padding: 4px 0; font: inherit; f
 button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 /* The 3D car on the first page, the names over its garages, and the Spaces under it (views/projects/car.js) */
 .pm-car { margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--r-lg, 12px); overflow: hidden; background: var(--surface); }
-.pm-car-stage { position: relative; height: clamp(250px, 41vh, 460px); overflow: hidden; text-align: center; background: var(--surface-2); }
+.pm-car-stage { position: relative; height: clamp(300px, calc((100svh - 56px) * .7), 940px); overflow: hidden; text-align: center; background: var(--surface-2); }
 .pm-car-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .pm-car-wait { margin: 0; padding: 14% 16px 12px; color: var(--muted); }
 .pm-car-how { margin: 0; padding: 8px 210px 8px 16px; font-size: var(--fs-sm); color: var(--muted); }
@@ -1183,7 +1183,6 @@ button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 .pm-car-all > .pm-car-list { border-top: 1px solid var(--border); }
 .pm-car-tip { position: absolute; z-index: 2; padding: 5px 10px; border-radius: var(--r); background: #14294a; color: #fff; font-size: var(--fs-sm); text-align: left; pointer-events: none; max-width: 240px; }
 .pm-car-tip small { display: block; opacity: .85; }
-.pm-car-back { position: absolute; bottom: 10px; left: 10px; z-index: 2; }
 .pm-car-sky { position: absolute; right: 8px; bottom: 8px; z-index: 3; text-align: left; }
 .pm-car-sky > summary { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; border-radius: 50%; background: #14294acc; color: #fff; cursor: pointer; list-style: none; }
 .pm-car-sky > summary::-webkit-details-marker { display: none; }
@@ -1192,41 +1191,24 @@ button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 .pm-car-sky-pop button { padding: 4px 9px; border: 1px solid var(--border); border-radius: 99px; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .pm-car-sky-pop button[aria-pressed="true"] { background: var(--st-info-bg); color: var(--st-info-fg); border-color: currentColor; }
 .pm-car-sky-pop > [data-real] { border: 0; padding: 2px 4px; color: var(--blue); }
-.pm-bay { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 3px 2px; color: #fff; border-radius: 3px; line-height: 1.2; cursor: pointer; user-select: none; }
-.pm-bay.is-wide { background: #14294a; } /* else the board on the picture shows, which lights up by itself */
-.pm-bay.is-wide.is-lit { background: #b84709; }
-.pm-bay.is-lit .pm-bay-subs > * { color: #fff; }
-.pm-bay[hidden] { display: none; }
-.pm-bay-name { font-weight: 700; color: #fff; text-decoration: none; overflow-wrap: anywhere; }
-.pm-bay-subs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; font-size: 12px; }
-.pm-bay-subs > * { padding: 0 .35em; white-space: nowrap; border-radius: 4px; color: #fff; text-decoration: none; }
-.pm-bay-subs > a { background: #ffffff24; }
-.pm-bay-subs > span { color: #c3cfdf; cursor: default; }
-.pm-bay-subs > .is-more { color: #fff; cursor: pointer; }
-.pm-bay-subs > [hidden] { display: none; }
-.pm-bay .pm-bay-subs :is(a:hover, .is-on) { background: #fff; color: #14294a; }
-.pm-bay a:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-.pm-bay.is-tight { padding: 2px; letter-spacing: -.2px; }
-.pm-bay.is-tight .pm-bay-subs { display: none; }
-.pm-bay-name i { font-style: normal; }
-.pm-bay.is-tiny .pm-bay-name i { display: none; }
-/* a finger opens the garage first: on a far board the browser would give its tap to the nearest small name */
-@media (hover: none) { .pm-bay:not(.is-near) .pm-bay-subs a { pointer-events: none; } }
-.pm-bay.is-full { line-height: 1.12; gap: 0; padding: 2px 0; }
-.pm-bay.is-full .pm-bay-name { font-size: 14px; }
-.pm-bay.is-full .pm-bay-subs { gap: 1px 3px; letter-spacing: -.3px; }
-.pm-bay.is-full .pm-bay-subs > * { padding: 0 .16em; }
-.pm-bay.is-near { cursor: default; padding: 8px; }
-.pm-bay.is-near .pm-bay-subs { font-size: 15px; gap: 4px; }
-.pm-bay.is-near .pm-bay-subs > * { padding: 9px 12px; }
 .pm-car-list { display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 12px 16px 4px; }
+@media (max-width: 600px) { .pm-car-stage { height: clamp(260px, 50svh, 520px); } }
+/* the picture is too small to read the subsystems on it: they're buttons right under it */
+.pm-car.is-strip .pm-car-all > summary { display: none; }
+.pm-car.is-strip .pm-car-how { padding-right: 16px; }
+.pm-car.is-strip .pm-car-list { border-top: 0; gap: 8px 24px; padding: 8px 14px 14px; }
+.pm-car.is-strip .pm-car-list ul { display: contents; }
+.pm-car.is-strip .pm-car-list > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pm-car.is-strip .pm-car-list h2 { margin: 0 4px 0 0; }
+.pm-car.is-strip .pm-car-list a { padding: 6px 10px; border: 1px solid var(--border); font-size: 14px; }
+.pm-car-list h2 button { padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pm-car-list h2 button:is(:hover, [aria-pressed="true"]) { color: var(--text); text-decoration: underline; text-decoration-color: var(--orange, #f26b1d); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .pm-car-list h2 { margin: 0 0 2px; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
 .pm-car-list ul { list-style: none; margin: 0 0 10px -8px; padding: 0; display: flex; flex-wrap: wrap; gap: 2px; }
 .pm-car-list a { display: block; padding: 4px 8px; border-radius: var(--r); color: var(--text); text-decoration: none; }
 .pm-car-list a:is(:hover, .is-on) { background: var(--st-info-bg); color: var(--st-info-fg); }
 @media (max-width: 860px) {
   .pm-car { margin-bottom: 18px; }
-  .pm-car-stage { height: 280px; }
   .pm-car-how { padding: 8px 14px 0; }
   .pm-car-all > summary { margin: 0 0 4px 6px; padding: 8px; }
   .pm-car-list { padding: 10px 14px 4px; }

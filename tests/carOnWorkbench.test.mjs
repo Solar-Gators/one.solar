@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import { findAreas, bySubsystem, subsystemOf } from '../orders/js/car/areas.js';
 import { kindOf } from '../orders/js/car/pit.js';
+import { planSigns, LEAST } from '../orders/js/car/pit-signs.js';
 
 const db = await freshDb();
 let passed = 0;
@@ -136,6 +137,15 @@ await test('what is inside a garage is guessed from the names, with a workshop f
   assert.equal(kindOf('VDR'), 'inspection');
   assert.equal(kindOf('Build Space'), 'printing');
   assert.equal(kindOf('Anything'), 'workshop');
+});
+
+await test('subsystems are painted on the boards only where they can be read, on boards as high as they need', () => {
+  const list = (n) => [{ name: 'Power', names: Array.from({ length: n }, (_, i) => ({ key: `${i}`, name: 'Vehicle Controls' })) }, { name: 'VDR', small: true, names: [] }];
+  const plan = (n, perMetre) => planSigns(list(n), { perMetre, board: 6, least: 1.7 });
+  for (const dots of [22, 26, 40]) assert.ok(plan(4, dots).size * dots >= LEAST - 0.02, `${dots} dots a metre`);
+  assert.equal(plan(4, 12).size, 0);
+  assert.ok(plan(6, 40).top > plan(2, 40).top);
+  assert.equal(plan(30, 24).size, 0, 'more than a wall holds: buttons instead');
 });
 
 console.log(`${passed} passed`);
