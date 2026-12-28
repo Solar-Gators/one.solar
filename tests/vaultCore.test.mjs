@@ -5,8 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { divisionsOf, buildTree, sorted, grouped, search, fileType, openLabel, nameFromLink, linesOf, readView, VIEW } from '../orders/js/vault/core.js';
-import { sunAt, weatherOf, lookOf } from '../orders/js/vault/sky.js';
-import { findAreas } from '../orders/js/vault/areas.js';
+import { sunAt, weatherOf, lookOf } from '../orders/js/car/sky.js';
+import { findAreas } from '../orders/js/car/areas.js';
 
 let passed = 0;
 function test(name, fn) {

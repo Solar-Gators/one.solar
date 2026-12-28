@@ -1,7 +1,7 @@
 /**
  * PLM Vault without the page: the folder tree, sorting, and what kind of file something is. Tested by tests/vaultCore.test.mjs.
  */
-import { SKIES } from './sky.js';
+import { SKIES } from '../car/sky.js';
 
 export const STATES = ['Working', 'In review', 'Released'];
 export const COLUMNS = { number: 'Number', rev: 'Rev', state: 'State', type: 'Type', changed: 'Changed', by: 'Changed by' };

@@ -254,6 +254,24 @@ await test('search finds exactly what each person finds: orders, sponsors, items
   assert.ok(![...found.mem].some((t) => /private plan/.test(t)) && [...found.admin].some((t) => /private plan/.test(t)));
 });
 
+await test('139: words in a comment or a folder path are found too, only by people who can open that Space, and never in a removed comment', async () => {
+  for (const [item, where] of [[shown, 'open'], [secret, 'hidden']]) {
+    await by(admin, 'pm_comment', item.id, `Quokka torque in the ${where} one`, []);
+    await by(admin, 'pm_add_path', item.id, `C:\\Team\\Wombat ${where}`, '');
+  }
+  await by(admin, 'pm_comment', shown.id, 'Numbat said once', []);
+  await by(admin, 'pm_edit_comment', (await one(`select id from pm_comments where body like 'Numbat%'`)).id, null);
+  for (const [name, uid] of Object.entries(everyone)) {
+    const want = name === 'admin' ? [secret.key, shown.key].sort() : [shown.key];
+    for (const q of ['quokka', 'quokka torque', 'wombat']) {
+      const got = (await good(uid, 'search', { q })).results.filter((r) => r.kind === 'item');
+      assert.deepEqual(got.map((r) => r.id).sort(), want, `${name} ${q}`);
+      if (name !== 'admin') assert.ok(!JSON.stringify(got).includes('hidden'), name);
+    }
+    assert.deepEqual((await good(uid, 'search', { q: 'numbat' })).results, [], name);
+  }
+});
+
 await test('the other read tools return what each person\'s own website session sees', async () => {
   for (const [name, uid] of Object.entries(everyone)) {
     const same = async (tool, args, list, key, sql, params = []) => assert.deepEqual((await good(uid, tool, args))[list].map((r) => r[key]).sort(), (await sees(uid, sql, params)).map((r) => r.x).sort(), `${name} ${tool}`);

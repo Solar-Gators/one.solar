@@ -122,7 +122,7 @@ test('every app page carries the Content-Security-Policy, up to date (tools/csp.
   for (const page of PAGES) {
     const html = readFileSync(join(out, page), 'utf8');
     assert.ok(html.indexOf('http-equiv="Content-Security-Policy"') < html.indexOf('<script'), `${page}: the policy must come before any script`);
-    assert.equal(html.includes('api.weather.gov'), page === 'vault/index.html', `${page}: only PLM Vault may read the weather`);
+    assert.equal(html.includes('api.weather.gov'), ['vault/index.html', 'projects/index.html'].includes(page), `${page}: only the pages with the 3D car may read the weather`);
   }
 });
 
