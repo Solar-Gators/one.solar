@@ -35,6 +35,8 @@ test('on a phone: nothing covers a label, no tab hides off the edge, filters sit
   await expect(page.locator('.ev-stats-filters select[name="semester"]')).toBeVisible();
   await expect(page.locator('.ev-stats-filters input[name="from"]')).toBeHidden();
   await filter.locator('summary').click();
+  const [menu, tabs] = [await page.locator('.ev-stats-pop').boundingBox(), await page.locator('.os-tabs').boundingBox()];
+  expect(menu.y + menu.height, 'the menu ends above the tabs along the bottom, so Reset can be tapped').toBeLessThanOrEqual(tabs.y);
   await page.locator('.ev-stats-filters input[name="noIsExcused"]').uncheck();
   await expect(filter.locator('summary')).toContainText('Filter · 1');
   await page.locator('.ev-stats-filters [data-reset]').click();
