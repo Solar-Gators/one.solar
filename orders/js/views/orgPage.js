@@ -54,9 +54,15 @@ export async function renderOrgPage(el, ctx) {
 
   const placesOf = (p) => org.byUser.get(p.id) || [];
   const inOrders = (name) => choices.includes(nameKey(name));
-  /** After a change here: does Orders offer the same? Only for someone who may change it there. */
-  const orNot = (names, was = '') => (was && inOrders(was) && !org.subs.some((s) => !s.archived_at && nameKey(s.name) === nameKey(was))
-    ? `. Orders still says ${was}: someone who can edit its settings changes it there.` : names.every(inOrders) ? ', in Orders too.' : '. Orders doesn\'t offer it until someone who can edit its settings adds it.');
+  /** After a change here: does Orders offer the same? Only for someone who may change it there. was: the name before a rename. */
+  const orNot = (names, was = '') => {
+    const there = 'in Orders → Settings → Dropdowns & rules';
+    if (was && inOrders(was) && !org.subs.some((s) => !s.archived_at && nameKey(s.name) === nameKey(was))) return `. Orders still says ${was}: an Admin or the Treasurer can link the old choice ${there}.`;
+    if (names.every(inOrders)) return ', in Orders too.';
+    // renamed before, and Orders didn't follow then either: a second choice would be wrong
+    return was ? `. Orders doesn't have that name. If it still has an old one, an Admin or the Treasurer can link the old choice ${there}.`
+      : `. Orders doesn't offer it yet: an Admin or the Treasurer can tick it ${there}.`;
+  };
   const inSub = (id) => people.filter((p) => placesOf(p).some((r) => r.subsystem_id === id));
   const leadsOf = (id) => people.filter((p) => placesOf(p).some((r) => r.subsystem_id === id && r.leads));
   const inDiv = (id) => people.filter((p) => placesOf(p).some((r) => r.division_id === id));
@@ -121,7 +127,7 @@ export async function renderOrgPage(el, ctx) {
       ${now.map((d, i) => divCard(d, i, now)).join('') || `<p class="empty">No divisions yet.${edit ? ' Add them, or <button type="button" class="link-btn" data-act="copy">copy the CE tracks from Solar Evals</button>.' : ''}</p>`}
       ${gone.length ? `<button type="button" class="orgl-old" data-old="divisions" aria-expanded="${opened.has('divisions')}">${count(gone.length, 'archived division')} <span aria-hidden="true">${opened.has('divisions') ? '▾' : '▸'}</span></button>
         ${opened.has('divisions') ? gone.map((d, i) => divCard(d, i, gone)).join('') : ''}` : ''}
-      ${about('<p>A new name shows wherever people pick a subsystem, and in Orders: its form, requests, approval rules and budget line. Its Workbench Space keeps the name it has; change that in the Space, under Settings. Orders follows when you can change those things there too; if you can\'t, it keeps the old name until someone does. A name that is a choice of Orders\' own can\'t be used.</p><p>Archiving hides one from new choices; nothing about it is deleted. Moving a subsystem to another division takes its people along; parts it used before stay with the old division.</p><p>Choosing a lead gives them the Subsystem Lead role, so it needs someone who may give that role.</p>', 'How this works', 'org-list')}`;
+      ${about('<p>A new name shows wherever people pick a subsystem, and in Orders: its form, requests, approval rules and budget line. Its Workbench Space keeps the name it has; change that in the Space, under Settings. Orders follows when you can change those things there too; if you can\'t, it keeps the old name until an Admin or the Treasurer links the old choice. A rename never takes over one of Orders\' own choices, like Other, or its requests.</p><p>Archiving hides one from new choices; nothing about it is deleted. Moving a subsystem to another division takes its people along; parts it used before stay with the old division.</p><p>Choosing a lead gives them the Subsystem Lead role, so it needs someone who may give that role.</p>', 'How this works', 'org-list')}`;
     // (on a laptop the page's own button is the one in the top bar)
     if (focus) [box.querySelector(focus), box.querySelector('[data-act="add-div"]'), document.querySelector('.os-create-btn')].find((b) => b?.offsetParent)?.focus({ preventScroll: true });
   };

@@ -81,6 +81,7 @@ test.describe.serial('divisions and subsystems', () => {
     await open(page, '/admin/#/admin/org', '.orgl-row');
     await expect(page.locator('#app')).toContainText('Its Workbench Space keeps the name it has');
     await expect(page.locator('#app')).not.toContainText('everywhere at once');
+    await expect(page.locator('#app')).toContainText('A rename never takes over one of Orders\' own choices');   // whoever renames
     await menu('Motor', 'rename-sub');
     await page.fill('#ask-text', 'Other');
     await answer(page);
@@ -97,12 +98,24 @@ test.describe.serial('divisions and subsystems', () => {
     await menu('Motor', 'rename-sub');
     await page.fill('#ask-text', 'Drive');
     await answer(page);
-    await expect(page.locator('.os-toast')).toContainText('Motor is Drive now. Orders still says Motor');
+    await expect(page.locator('.os-toast')).toContainText('Motor is Drive now. Orders still says Motor: an Admin or the Treasurer can link the old choice');
     const [{ list }] = await sql(page, `select value -> 'subsystems' as list from app_settings where key = 'form'`);
     expect(list).toContain('Motor');
     expect(list).not.toContain('Drive');
     await page.click('.os-toast-undo');
     await expect(row('Motor')).toHaveCount(1);
+    // renamed twice: Orders has the first name still, so it's linked, not added a second time
+    for (const [was, now] of [['Motor', 'Drive'], ['Drive', 'Gearbox']]) {
+      await menu(was, 'rename-sub');
+      await page.fill('#ask-text', now);
+      await answer(page);
+      await expect(row(now)).toHaveCount(1);
+    }
+    await expect(page.locator('.os-toast', { hasText: 'Drive is Gearbox now' })).toContainText('can link the old choice');
+    await page.click('[data-act="add-sub"]');
+    await page.fill('#ask-text', 'Harness');
+    await answer(page);
+    await expect(page.locator('.os-toast', { hasText: 'Harness added' })).toContainText('Orders doesn\'t offer it yet: an Admin or the Treasurer can tick it');
   });
 
   test('a member doesn\'t get the page', async () => {
