@@ -52,6 +52,7 @@ const WORK = {
       ['Vent path drawing', 'todo', 'mel', -5, { under: 'Prove the pack is safe', steps: ['Measure the box', 'Draw the vent holes', 'Ask Lee to check it'] }],
       ['Isolation test', 'todo', 'lee', 20, { under: 'Prove the pack is safe', start: 14, after: ['Assemble module 6'], about: 'Done when every module reads more than 500 ohms per volt to the box.' }],
       ['Label the pack box', 'todo', '', null, {}],
+      ['Cut the insulation sheets', 'todo', '', 12, {}],
       ['Sort the cells by capacity', 'done', 'mel', -14, { under: 'Build the pack', start: -28 }],
       ['Print the cell holders', 'done', 'mel', -9, { under: 'Build the pack', start: -20 }],
       ['Pack ready for the car', 'todo', 'lee', 45, { day: 1 }],
@@ -166,18 +167,20 @@ async function be(email) {
   localStorage.setItem(SESSION, JSON.stringify({ ...s, user: { ...s.user, id, email, user_metadata: { full_name: PEOPLE.find((p) => mail(p[0]) === email)[1] } } }));
 }
 
-/** A work session that has started, with check-in open, as the person on the switch: the page a scanned code opens. */
+/** A work session that has started, with check-in open (Lee's), for the person on the switch: the page a scanned code opens. */
+const SESSION_NOW = `create or replace function public.practice_session() returns text language plpgsql as $f$
+declare v jsonb; v_id uuid;
+begin
+  perform set_config('request.jwt.claim.sub', (select id::text from profiles where email = 'practice-lee@ufl.edu'), false);
+  v := to_jsonb(ev_save_event(null, jsonb_build_object('title', 'Work session', 'category_id', (select id from ev_categories order by sort limit 1), 'location', 'The shop', 'notes', '',
+    'starts_at', now() - interval '10 minutes', 'ends_at', now() + interval '110 minutes', 'invite', '{"all": true}'::jsonb, 'cohosts', '[]'::jsonb, 'ask_rsvp', false, 'allow_walkins', true, 'questions', '[]'::jsonb, 'notify', false)));
+  v_id := coalesce(v ->> 'id', v #>> '{}')::uuid;
+  perform ev_set_checkin(v_id, true);
+  return v_id || '?c=' || (to_jsonb(ev_checkin_code(v_id)) ->> 'code');
+end $f$`;
 async function checkIn() {
-  const at = (m) => new Date(Date.now() + m * 6e4).toISOString();
-  const [{ id: lead }] = await sql('select id from profiles where email = $1', [mail('lee')]);
-  await sql(`select set_config('request.jwt.claim.sub', $1, false)`, [lead]);
-  const [{ e }] = await sql('select ev_save_event(null, $1::jsonb) as e', [JSON.stringify({ title: 'Work session', category_id: (await sql('select id from ev_categories order by sort limit 1'))[0]?.id || null, location: 'The shop', notes: '',
-    starts_at: at(-10), ends_at: at(110), invite: { all: true }, host_id: null, cohosts: [], ask_rsvp: false, allow_walkins: true, late_after_min: '', questions: [], notify: false })]);
-  const id = e?.id || e;
-  await sql('select ev_set_checkin($1, true)', [id]);
-  const [{ c }] = await sql('select ev_checkin_code($1) as c', [id]);
-  await sql(`select set_config('request.jwt.claim.sub', '', false)`);
-  location.href = `/events/#/events/checkin/${id}?c=${c.code}`;
+  await sql(SESSION_NOW);
+  location.href = `/events/#/events/checkin/${(await sql('select practice_session() as at'))[0].at}`;
 }
 
 // ---- the switch, where the practice mark is
