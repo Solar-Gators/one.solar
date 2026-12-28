@@ -6,7 +6,7 @@ This guide is for whoever maintains the site: setting it up from scratch, runnin
 - **Website:** plain HTML/CSS/JavaScript on **GitHub Pages**. No server; the deploy only copies the site's files after the tests pass (see [RELEASING.md](RELEASING.md)).
 - **Accounts + database:** [Supabase](https://supabase.com) (free tier). It handles sign-in, stores the data, and enforces every permission.
 - **Live site:** https://one.ufsolargators.org/ (Orders at `/orders/`). The old `solar-gators.github.io/one.solar/` addresses redirect there.
-- **Changing the site:** open a pull request; it can merge once its **Tests** check passes. The **Deploy site** workflow then runs every test again and publishes, about 15 minutes after the merge; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
+- **Changing the site:** open a pull request; it can merge once its **Tests** check passes. The **Deploy site** workflow then runs every test again (unless the pull request tested exactly the same files) and publishes, 2 to 15 minutes after the merge; a failing test publishes nothing. See [RELEASING.md](RELEASING.md) (including how to revert).
 - **When something breaks for someone:** Admin → one.solar → **Diagnostics** (needs **Run one.solar: notifications & diagnostics**, 077) lists errors pages hit and **Report a problem** messages (046), whether the website and database versions match, and failed notifications.
 - **Deleted by mistake:** [RECOVERY.md](RECOVERY.md#before-reaching-for-a-backup).
 
@@ -221,8 +221,8 @@ The check ignores line endings (a file pasted from Windows stores CRLF in functi
 4. **Rows with `blocks_041 = false`** are grants (who may call or read what). They don't block 041, but review them: anything `anon` can call or any non-SELECT table grant is worth a look. 041 always refuses if a table has row-level security off or if `anon`/`authenticated` can write a table directly.
 
 ### Writing a migration
-- **Never edit a migration that may have been run** (001 onwards, once merged). Add a new file with the next number.
-- Start with `select public.migration_begin(N);` and end with `select public.migration_done(N, 'NNN_name.sql');`. `npm test` checks both, and that the app's lists (`orders/js/main.js` `REQUIRED_SCHEMA_VERSION` + `MIGRATIONS`, `tools/fake-supabase.js` `MIGRATIONS`) include it.
+- **Never edit a migration that may have been run** (001 onwards, once merged). Add a new file, `draft_name.sql`; `npm run migration` gives it the next free number. Run that again just before the release, after merging `main`.
+- Start with `select public.migration_begin(NNN);` and end with `select public.migration_done(NNN, 'draft_name.sql');`: the command fills in the number, there and in the app's lists (`orders/js/migrations.js`, `SCHEMA_VERSION` in `shared/version.js`). `npm test` checks all of it.
 - Write it so it can simply be run again after a failure (`create or replace`, `if not exists`, `on conflict do nothing`).
 - Don't remove or rename anything the live website still uses in the same release: add first, remove in a later migration.
 - Run `npm run schema` and commit the pages it updates in `docs/reference/schema/`.

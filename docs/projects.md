@@ -588,7 +588,7 @@ Nothing else needs configuring: no new secrets, buckets or GitHub settings.
 - **The database:** don't drop it unless you're sure. On a database with no project data worth keeping: unschedule
   `projects-timed` if you set it up; drop the `pm_*` tables and the `pm_*` / `pmx_*` functions; delete the
   `projects.*` permissions and their role grants; remove `project_update` from the `notifications` setting; delete 051
-  from the migration ledger (041); set `REQUIRED_SCHEMA_VERSION` back to 50. Test it on a copy first.
+  from the migration ledger (041); set `SCHEMA_VERSION` (`shared/version.js`) back to 50. Test it on a copy first.
 
 ## What it doesn't do (compared with Jira)
 

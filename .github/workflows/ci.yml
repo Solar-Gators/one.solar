@@ -6,7 +6,7 @@
 #   npm run test:smoke  every app opens in a real browser on the fake backend with no JavaScript errors, and the
 #                       everyday workflows work (submit → approve → order, Finances, Sponsors, Evals)
 #
-# To be quicker, the browser tests are shared between 4 machines (tests/run-browser.mjs) that run at the same time as
+# To be quicker, the browser tests are shared between 6 machines (tests/run-browser.mjs) that run at the same time as
 # npm test. The last job, "Tests", is the one check pull requests wait for: it runs whatever happened before it and
 # fails unless every part passed. (A job that is merely skipped counts as passed on GitHub, so it must not be skipped.)
 name: CI
@@ -56,13 +56,13 @@ jobs:
         run: npm test
 
   smoke:
-    name: Browser tests (${{ matrix.shard }}/4)
+    name: Browser tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
-      fail-fast: true
+      fail-fast: false   # let every machine finish, so one run shows everything that is wrong
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -78,7 +78,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Browser smoke and workflow tests
-        run: node tests/run-browser.mjs ${{ matrix.shard }}/4
+        run: node tests/run-browser.mjs ${{ matrix.shard }}/6
         env:
           CI: 'true'
 
@@ -105,3 +105,28 @@ jobs:
             echo "::error::Not every test passed."
             exit 1
           fi
+
+  # Only after "Tests" passed: a note that these exact files were tested, so the deploy needn't do it again
+  # (tools/already-tested.mjs says when it counts). Nothing waits for it, and without it the deploy runs every test.
+  remember:
+    name: Remember what was tested
+    needs: test
+    if: ${{ success() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the note names main's commit just before this change
+
+      - id: note
+        run: |
+          echo "name=$(node tools/already-tested.mjs name)" >> "$GITHUB_OUTPUT"
+          echo "All tests passed." > tested.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.note.outputs.name }}
+          path: tested.txt
+          retention-days: 3
+          overwrite: true

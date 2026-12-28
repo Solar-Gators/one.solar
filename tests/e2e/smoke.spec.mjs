@@ -207,8 +207,16 @@ test.describe('signed in as an Admin', () => {
       await open(page, '/orders/', '#os-version-banner.updating');
       await open(page, '/evals/?fake', '#os-version-banner.updating');
       await setSchema(+1);
-      await open(page, '/orders/', '#os-version-banner.reload');
+      await open(page, '/orders/', '#os-version-banner.updating');   // the new pages aren't there yet: nothing to reload
+      await expect(page.locator('#os-version-banner')).toContainText('on its way');
+      await expect(page.locator('#os-version-banner [data-version-reload]')).toHaveCount(0);
+      // …and once they are (the server hands out a build with a commit, and a newer version.json): Reload.
+      await page.route('**/shared/version.js*', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace("VERSION = 'dev'", "VERSION = 'old'") }); });
+      await page.route('**/version.json*', (route) => route.fulfill({ json: { sha: 'new' } }));
+      await open(page, '/evals/?fake', '#os-version-banner.reload [data-version-reload]');
     } finally {
+      await page.unroute('**/shared/version.js*');
+      await page.unroute('**/version.json*');
       await setSchema(0);
     }
   });

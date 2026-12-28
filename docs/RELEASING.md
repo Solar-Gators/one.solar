@@ -8,18 +8,21 @@ links redirect there. Publishing has gone through the tested deploy below since 
 ## How a change reaches the live site
 
 ```
-pull request ──► Tests ──► merge ──► Deploy site: tests again ──► build ──► deploy ──► live ~15 minutes later
+pull request ──► Tests ──► merge ──► Deploy site: tests* ──► build ──► deploy ──► live 2 to 15 minutes later
                    │         │                       │
       red = can't merge      │            red = nothing is published; the site stays on the last good version
                              └─► new files in supabase/migrations/ run on the live database at once
 ```
+
+\* Skipped when the pull request tested exactly the same files on exactly the same `main`: then the site is live in about 2 minutes.
 
 `main` is protected by a ruleset: every change goes through a pull request, and **Tests** must pass before it can merge.
 No approval from a second person is needed, so the tests are what protects the site: never weaken one to get a change in.
 
 **The two workflows** (`.github/workflows/`):
 - **`ci.yml` ("CI")** runs on every pull request (once: a branch is tested through its pull request, not on each push as well; a newer push stops the older run).
-  - It runs as parallel jobs: `npm test` on one machine, and the browser tests shared between 4 machines by how long each file takes (`node tests/run-browser.mjs 1/4` … `4/4`).
+  - It runs as parallel jobs: `npm test` on one machine, and the browser tests shared between 6 machines by how long each file takes (`node tests/run-browser.mjs 1/6` … `6/6`). Every machine finishes, also when another one failed, so one run shows everything that is wrong.
+  - `npm run test:times` refreshes those times (`tests/browser-times.json`) from GitHub's logs. Do it about once a month, or when one machine finishes long after the others.
   - The last job, **"Tests"**, is the check pull requests wait for. It fails unless every part passed. It runs even when a part failed, because a skipped required check counts as passed on GitHub.
   - The browser tests start each new browser from a ready-made database: with `--fake`, `tools/dev-server.mjs` runs the stub and every migration once and serves the result at `/__fake/snapshot.tar.gz`, instead of each browser running all the migrations itself.
   - `npm ci` installs exactly what `package-lock.json` lists.
@@ -32,11 +35,14 @@ No approval from a second person is needed, so the tests are what protects the s
     - the database security and workflow tests.
   - `npm run test:smoke` (`tests/e2e/`): every app opens in Chromium on the fake backend with no JavaScript errors (Content-Security-Policy violations count as errors), signed out and as an Admin; the app switcher and tabs work; and the everyday workflows: submit → approve → order → Finances, a Finances purchase, a sponsor card, Recently deleted, an eval draft, and what a Guest or a new member sees.
 - **`deploy.yml` ("Deploy site")** runs on every push to `main`. It runs the same tests first; **if they fail, nothing is built or published.**
+  - **Tested already?** When a pull request's tests all pass, CI leaves a note: an empty artifact whose name is the fingerprint of every file plus the commit on `main` it was tested on. The deploy skips the tests only if it finds that note for the merge it is publishing, from a passed run of our own `ci.yml` for that very commit (`tools/already-tested.mjs`). If `main` moved on in between, the note is over 3 days old, GitHub doesn't answer, or the deploy was started by hand, every test runs.
   - **Build:** `tools/build-site.mjs` copies only the site: the home page, one folder per app, `hub/` and `shared/` (the list is `SITE_PATHS` in that file). It adds `version.json` (the commit) so you can tell what's live.
   - **Not published:** `docs/`, `supabase/`, `tools/`, `tests/`, `README.md` and the package files. They stay readable on GitHub.
   - **Deploy:** publishes to GitHub Pages, only once the switch below is done.
+  - **Is it live?** asks the live site for this commit for up to 10 minutes, then opens the main pages (`tools/check-live.mjs`; `npm run live` does the same from your computer).
+  - **This release needs someone** shows up only when something failed, and says what to do.
 
-**After a deploy, open pages notice:** `shared/version-check.js` compares the page's commit with `version.json` (on load and when a tab regains focus), and shows "one.solar was updated. Reload." If the database is behind the page (a migration not run yet) the banner says so instead. Each page's code is fetched when it is opened (`orders/js/pageCode.js`), so an open tab also checks right then: if a newer version is live it asks to reload instead of mixing old and new files.
+**After a deploy, open pages notice:** `shared/version-check.js` compares the page's commit with `version.json` (on load and when a tab regains focus), and shows "one.solar was updated. Reload." If the database is already newer but the new pages aren't there yet, it says "An update of one.solar is on its way" and looks again every 2 minutes, because reloading wouldn't help yet. If the database is behind the page (a migration not run yet) the banner says so instead. Each page's code is fetched when it is opened (`orders/js/pageCode.js`), so an open tab also checks right then: if a newer version is live it asks to reload instead of mixing old and new files.
 
 ## One-time setup (a repo admin, in GitHub): done 2026-11-14
 
@@ -64,10 +70,16 @@ Direct pushes to `main` are refused: push a branch, open a pull request, and mer
 **Custom domain** (`one.ufsolargators.org`): a `CNAME` record at Cloudflare pointing to `solar-gators.github.io`, set to **DNS only** (grey cloud; the proxy stops GitHub issuing the certificate). Settings → Pages → Custom domain, with **Enforce HTTPS** ticked. If the domain changes, also update Supabase → Authentication → URL Configuration and Admin → one.solar → Notifications → Website address.
 
 ## Releasing a change
+**Plan it first.** Each release costs a full test run and a deploy, and a release that starts while another is still running only waits.
+- Small, unrelated, approved changes go together: about 5 at most, one commit each, so it stays clear which one did what.
+- A database update, or anything risky (permissions, money, sign-in), goes on its own.
+- A pull request that builds on another waits until the first one is live. Otherwise the same code is tested again and again.
+- Merge when the deploy before it is green. Then the pull request is still up to date with `main`, and its tests needn't run again.
+
 1. Run `npm test`.
 2. Run `npm run test:smoke`. (Run `npx playwright install chromium` once on a new computer.)
 3. Push a branch, open a pull request, and merge it when **Tests** is green (`gh pr merge --auto` merges it by itself then).
-4. **Deploy site** runs: tests, build, deploy (about 15 minutes).
+4. **Deploy site** runs: tests (unless the pull request tested exactly these files), build, deploy: 2 to 15 minutes.
 5. **Check it's live:**
    - Actions → Deploy site → the run is green, and the **deploy** job shows the page URL. A red **test** job means nothing was published: open it, expand the failed step, and fix the test or the code.
    - `https://one.ufsolargators.org/version.json` shows the commit.
@@ -83,9 +95,17 @@ Direct pushes to `main` are refused: push a branch, open a pull request, and mer
    7. Sign out from one app signs you out of the others.
 7. A database update in the pull request runs by itself when it merges, before the new pages are live. So it must also work with the pages that are live now (see MAINTAINING.md → Database updates).
 
+## When a release gets stuck
+A new database update runs at the merge, so a deploy that stops leaves the database ahead of the site. **Whoever merged it (or the assistant that did) stays until the live check is green**; GitHub also emails the person whose merge it was.
+1. Open the red run: Actions → **Deploy site**, or `gh run list --workflow deploy.yml --limit 1`, then `gh run view <id> --log-failed`.
+2. **A fault that has nothing to do with the change** (a connection that dropped): Re-run failed jobs. Write the cause down; twice the same one is a bug to fix.
+3. **A real fault:** fix it in a new pull request right away, or revert the merge (below; keep its migration file).
+4. **"Is it live?" is red but deploy is green:** look at [GitHub's status page](https://www.githubstatus.com/), then `npm run live` again. Still the old version: re-run the deploy job.
+5. Done when `npm run live` says the commit is live.
+
 ## Reverting a front-end change
 
-**Normal (about 30 minutes: the tests run on the pull request, then again before publishing):**
+**Normal (15 to 30 minutes: the tests run on the pull request, and again before publishing if `main` moved on):**
 
 ```bash
 git revert <commit>

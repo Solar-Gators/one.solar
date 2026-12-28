@@ -83,7 +83,7 @@ at the top of the page puts the old form back.
 ```
 your branch → pull request → "Tests" run → auto-merge into main
    → Supabase runs any new database migration at once
-   → the tests run again, then the site is published (about 15 minutes after the merge)
+   → the tests run again (unless the pull request tested exactly these files), then the site is published: 2 to 15 minutes after the merge
 ```
 
 `main` only accepts pull requests whose **Tests** pass; if they fail, nothing changes anywhere. What's live now:
