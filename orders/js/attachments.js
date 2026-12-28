@@ -11,8 +11,8 @@ import { ask } from '../../shared/ask.js';
 
 const MAX_SIZE = 10 * 1024 * 1024;
 // 3D files: browsers don't know their types, so the end of the name says it (150)
-const CAD = { stl: 'model/stl', step: 'model/step', stp: 'model/step', '3mf': 'model/3mf' };
-const ALLOWED = /^(model\/(stl|step|3mf)|image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
+const CAD = { stl: 'model/stl', step: 'model/step', stp: 'model/step', '3mf': 'model/3mf', dxf: 'application/dxf' };
+const ALLOWED = /^(model\/(stl|step|3mf)|image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|dxf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
 
 export const sizeText = (n) => (n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 export const kindText = (a) => {
@@ -35,17 +35,33 @@ async function heicToJpeg(file) {
   }
 }
 
+/** A picked file as it can be uploaded: { file }, or { problem: why not }. */
+export async function readyFile(picked) {
+  const heic = /^image\/hei[cf]/.test(picked.type) || /\.hei[cf]$/i.test(picked.name);
+  const cad = CAD[picked.name.split('.').pop().toLowerCase()];
+  const file = heic ? await heicToJpeg(picked) : cad ? new File([picked], picked.name, { type: cad }) : picked;
+  if (!file) return { problem: `"${picked.name}" is an iPhone photo (HEIC) that this browser can't read. Send it to yourself as a JPEG, or take a screenshot of it.` };
+  if (file.size > MAX_SIZE) return { problem: `"${file.name}" is over 10 MB.` };
+  if (!ALLOWED.test(file.type)) return { problem: `"${file.name}" isn't a file type that can be attached (PDF, images, Office files, STL, STEP, 3MF, DXF, text, zip).` };
+  return { file };
+}
+
+/** Files or a photo in what's pasted or dropped; words win (Excel puts a picture next to the words it copies). */
+export function filesIn(data) {
+  const files = [...(data?.files || [])];
+  if (!files.length || data.getData?.('text/plain')) return [];
+  // a pasted screenshot is always called "image.png": say when it's from instead
+  const when = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(':', '.');
+  return files.map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Photo ${when}.${f.name.split('.').pop()}`, { type: f.type }) : f));
+}
+
 /** Upload files to one owner, one after the other. status(text) says which one. → { done: how many, problems: [why not] } */
 export async function uploadFiles(kind, ownerId, files, { label = '', status = () => {} } = {}) {
   const problems = [];
   let done = 0;
   for (const picked of files) {
-    const heic = /^image\/hei[cf]/.test(picked.type) || /\.hei[cf]$/i.test(picked.name);
-    const cad = CAD[picked.name.split('.').pop().toLowerCase()];
-    const file = heic ? await heicToJpeg(picked) : cad ? new File([picked], picked.name, { type: cad }) : picked;
-    if (!file) problems.push(`"${picked.name}" is an iPhone photo (HEIC) that this browser can't read. Send it to yourself as a JPEG, or take a screenshot of it.`);
-    else if (file.size > MAX_SIZE) problems.push(`"${file.name}" is over 10 MB.`);
-    else if (!ALLOWED.test(file.type)) problems.push(`"${file.name}" isn't a file type that can be attached (PDF, images, Office files, STL, STEP, 3MF, text, zip).`);
+    const { file, problem } = await readyFile(picked);
+    if (problem) problems.push(problem);
     else {
       status(`Uploading ${file.name}…`);
       try {

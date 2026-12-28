@@ -34,7 +34,10 @@ export const FIELD_TYPES = [
   ['text', 'Short text'], ['longtext', 'Long text'], ['richtext', 'Formatted text'], ['integer', 'Whole number'], ['decimal', 'Number'],
   ['date', 'Date'], ['datetime', 'Date and time'], ['checkbox', 'Checkbox'], ['select', 'Dropdown (one choice)'], ['multiselect', 'Dropdown (several choices)'],
   ['user', 'Person'], ['multiuser', 'People'], ['url', 'Link'], ['tags', 'Tags'], ['duration', 'Duration (hours)'], ['currency', 'Money'], ['formula', 'Calculated'],
+  ['files', 'File'], ['pictures', 'Pictures'],   // 150: only a process asks for these (Processes and builders)
 ];
+/** A field with a value of its own on the item, to list, filter, set or require: not worked out, not files. */
+export const holdsValue = (f) => !['formula', 'files', 'pictures'].includes(f.type);
 
 /** The built-in fields a form layout can hold (the title is always there), with their labels. */
 export const BUILTIN_FIELDS = [

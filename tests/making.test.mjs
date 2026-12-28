@@ -58,9 +58,9 @@ const otis = await person('Otis');          // asks too
 const gus = await person('Gus', 'guest');
 const alum = await person('Alma', 'alumni');
 
-const template = await one(`select id, config from pm_templates where name = 'Making (3D prints)'`);
+const template = await one(`select id, config from pm_templates where name = 'Build (3D prints)'`);
 await db.exec('begin');
-const S = (await by(ada, 'pm_save_project', null, { key: 'MAKE', name: 'Making', template_id: template?.id })).id;
+const S = (await by(ada, 'pm_save_project', null, { key: 'MAKE', name: 'Build', template_id: template?.id })).id;
 await db.exec('commit');   // the team's own kinds of work come in here, at the end of the transaction
 await db.exec('begin');
 await by(ada, 'pm_save_project', S, { lead_id: lea });

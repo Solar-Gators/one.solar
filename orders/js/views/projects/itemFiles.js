@@ -33,9 +33,10 @@ export const addBox = ({ mayEdit, records }) => `<form class="pm-file-add" data-
 
 /**
  * Fills [data-files] in `card`. ctx: { project, item, x, docs (links to documents), mayEdit, mayName (documents), siteUrl, again (draw the
- * page again), onCount(how many) }. → { upload(files) }
+ * page again), onCount(how many), first (what's attached, already on its way),
+ * elsewhere(file): shown as a request's answer (answers.js), not here }. → { upload(files) }
  */
-export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, siteUrl, again, onCount }) {
+export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, siteUrl, again, onCount, first, elsewhere = () => false }) {
   const box = card.querySelector('[data-files]');
   const linked = docs.map((l) => ({ l, r: x.resources.find((q) => q.id === l.resource_id) })).filter(({ r }) => r);
   let files = [];
@@ -58,8 +59,8 @@ export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, site
     card.classList.toggle('has-files', files.some((a) => a.path));   // the SharePoint tip is for an item without files
     onCount(files.length + linked.length);
   };
-  const refresh = async () => {
-    files = (await api.listAttachments('item', item.id)) || [];
+  const refresh = async (got) => {
+    files = ((await (got || api.listAttachments('item', item.id))) || []).filter((a) => !elsewhere(a));
     draw();
   };
   const problem = (text = '') => {
@@ -153,19 +154,10 @@ export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, site
   });
 
   draw();
-  refresh().catch((err) => {
+  refresh(first).catch((err) => {
     console.error(err);
     onCount(1);
     box.insertAdjacentHTML('beforeend', '<p class="muted">Files couldn\'t be loaded. Reload the page to try again.</p>');
   });
   return { upload };
-}
-
-/** Files or a photo in what's pasted or dropped; words win (Excel puts a picture next to the words it copies). */
-export function filesIn(data) {
-  const files = [...(data?.files || [])];
-  if (!files.length || data.getData?.('text/plain')) return [];
-  // a pasted screenshot is always called "image.png": say when it's from instead
-  const when = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(':', '.');
-  return files.map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Photo ${when}.${f.name.split('.').pop()}`, { type: f.type }) : f));
 }

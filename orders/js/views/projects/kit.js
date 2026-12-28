@@ -11,11 +11,12 @@ import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
-import { isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
+import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
-import { uploadFiles } from '../../attachments.js';
+import { filesIn } from '../../attachments.js';
+import { answerHtml, answerBox, giveFiles, isAnswer } from '../../answers.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -286,18 +287,20 @@ const checks = (name, list, picked = []) => `<div class="pm-checks">${list
  * One form field by its key ("due_date", "owner", "cf.test_date"…). ctx: { b, cfg, item, parents, collaborators }.
  * Field names are "f:<key>" so readFields() can collect exactly what the form showed.
  */
-export function fieldInput(key, ctx, { required = false } = {}) {
+export function fieldInput(key, ctx, { required = false, label: called = '', hint: help } = {}) {
   const { b, cfg, item = {} } = ctx;
   const name = `f:${key}`;
   const id = `pmf-${key.replace(/\W/g, '-')}`;
   const req = required ? 'required' : '';
-  const label = `<label for="${id}">${esc(fieldLabel(key, cfg.fields))}${required ? ' <span class="pm-req" title="Required">*</span>' : ''}</label>`;
-  const wrap = (input, hint = '', wide = false) => `<div class="field${wide ? ' span-4' : ''}" data-field="${esc(key)}">${label}${input}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+  const label = `<label for="${id}">${esc(called || fieldLabel(key, cfg.fields))}${required ? ' <span class="pm-req" title="Required">*</span>' : ''}</label>`;
+  // 150: a request form words its questions itself
+  const wrap = (input, usual = '', wide = false, hint = help === undefined ? usual : esc(help)) => `<div class="field${wide ? ' span-4' : ''}" data-field="${esc(key)}">${label}${input}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
   if (key.startsWith('cf.')) {
     const f = cfg.fields.find((x) => x.key === key.slice(3));
     if (!f) return '';
     const v = item.custom?.[f.key] ?? (item.id ? undefined : f.default_value) ?? '';
     const hint = esc(f.description || '');
+    if (isAnswer(f)) return wrap(answerHtml(f, id, { required }), hint, true);
     switch (f.type) {
       case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${req}>${esc(v)}</textarea>`, hint, true);
       case 'integer': return wrap(`<input id="${id}" name="${name}" type="number" step="1" ${f.validation?.min !== undefined ? `min="${esc(f.validation.min)}"` : ''} ${f.validation?.max !== undefined ? `max="${esc(f.validation.max)}"` : ''} value="${esc(v)}" ${req}>`, hint);
@@ -387,7 +390,7 @@ if (typeof document !== 'undefined') {
 
 /** The sections of a form as HTML. */
 export const formSections = (sections, ctx) => sections.map((s) => `<fieldset class="pm-section">${s.title ? `<legend>${esc(s.title)}</legend>` : ''}
-  <div class="form-grid">${s.fields.map((f) => fieldInput(f.key, ctx, { required: !!f.required })).join('')}</div></fieldset>`).join('');
+  <div class="form-grid">${s.fields.map((f) => fieldInput(f.key, ctx, f)).join('')}</div></fieldset>`).join('');
 
 /** Keep the subsystem list to the chosen division (and pick the division when a subsystem is chosen). */
 export function bindOrgPickers(root) {
@@ -417,7 +420,7 @@ export function readFields(form, cfg) {
   for (const key of keys) {
     if (key.startsWith('cf.')) {
       const f = cfg.fields.find((x) => x.key === key.slice(3));
-      if (!f || f.type === 'formula') continue;
+      if (!f || !holdsValue(f)) continue;
       custom[f.key] = ['multiselect', 'multiuser'].includes(f.type) ? many(key) : f.type === 'checkbox' ? !!val(key)?.checked : f.type === 'tags' ? list(val(key).value)
         : f.type === 'datetime' && val(key).value ? new Date(val(key).value).toISOString() : val(key).value.trim();
     } else if (key === 'owner') out.owner_id = val(key).value || null;
@@ -477,12 +480,8 @@ export async function createItemDialog(b, cfg, given = {}) {
     const ctx = { b, cfg, item: { ...type.defaults, ...defaults, ...unclaimed(cfg, typeId, given), custom: defaults.custom || {} }, parents: allowed, collaborators: [] };
     const all = layoutFor(cfg, typeId, 'create').flatMap((s) => s.fields);
     const input = (f) => fieldInput(f.key, ctx, { required: !!f.required });
-    // 150: a process's request form shows just what its lead chose, in that order, and has room for the files
-    if (isProcess(cfg, type)) {
-      return `${formSections(layoutFor(cfg, typeId, 'create'), ctx)}
-        <div class="field"><label for="pm-new-files">Files</label><label class="attach-drop"><input type="file" multiple id="pm-new-files" name="files">
-          <span class="muted small">STL, STEP, 3MF, PDF or pictures, up to 10 MB each. For a bigger one, paste a link to it.</span></label></div>`;
-    }
+    // 150: a process's request form shows just what its lead chose, in that order
+    if (isProcess(cfg, type)) return formSections(layoutFor(cfg, typeId, 'create'), ctx);
     const desc = all.find((f) => f.key === 'description');
     const picks = all.filter((f) => CREATE_PICKS.includes(f.key));
     const rest = all.filter((f) => f !== desc && !picks.includes(f));
@@ -494,6 +493,9 @@ export async function createItemDialog(b, cfg, given = {}) {
       ${more.length ? `<details class="pm-create-more"><summary>More fields (${more.length})</summary><div class="form-grid">${more.map(input).join('')}</div></details>` : ''}`;
   };
   const request = isProcess(cfg, cfg.typeById.get(typeId));
+  let boxes = [];   // 150: its file and picture questions
+  const listening = new AbortController();
+  let op = newId();   // sent again after a lost connection, it's still one item
   const res = await formDialog({
     title: `New ${request ? 'request' : 'item'} in ${esc(cfg.project.name)}`, submit: request ? 'Send request' : 'Create', wide: true,
     body: `<div class="pm-create-head"><label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>
@@ -506,22 +508,42 @@ export async function createItemDialog(b, cfg, given = {}) {
       const drawFields = () => {
         form.querySelector('[data-fields]').innerHTML = fields();
         bindOrgPickers(form);
+        boxes = [...form.querySelectorAll('[data-answer]')].map((n) => answerBox(n, cfg.fields.find((f) => f.key === n.dataset.answer)));
         form.querySelectorAll('.pm-create-desc textarea').forEach((t) => ((t.placeholder = 'Add a description…'), t.addEventListener('input', grow)));
         grow();
       };
       drawFields();
       form.querySelector('#pm-new-type').onchange = (e) => ((typeId = e.target.value), drawFields());
       form.querySelector('#pm-new-title').focus();
+      // a picture or file pasted or dropped anywhere on the form goes under the question that takes it; words stay words
+      const take = (e, data) => {
+        const list = boxes.length ? filesIn(data) : [];
+        if (!list.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        giveFiles(boxes, giveFiles(boxes, list, e.target), boxes[0].el);
+      };
+      const { signal } = listening;
+      const dialog = form.closest('dialog');
+      document.addEventListener('paste', (e) => (e.target === document.body || dialog.contains(e.target)) && take(e, e.clipboardData), { capture: true, signal });
+      dialog.addEventListener('dragover', (e) => boxes.length && e.dataTransfer?.types?.includes('Files') && (e.preventDefault(), dialog.classList.add('is-dropping')));
+      dialog.addEventListener('dragleave', (e) => !dialog.contains(e.relatedTarget) && dialog.classList.remove('is-dropping'));
+      dialog.addEventListener('drop', (e) => (dialog.classList.remove('is-dropping'), take(e, e.dataTransfer)), true);
     },
     async onSubmit(form) {
-      const made = await pm.createItem(newId(), { ...defaults, ...unclaimed(cfg, typeId, given), ...readFields(form, cfg), project_id: cfg.project.id, type_id: typeId, title: form.elements.title.value.trim() });
+      const made = await pm.createItem(op, { ...defaults, ...unclaimed(cfg, typeId, given), ...readFields(form, cfg), project_id: cfg.project.id, type_id: typeId, title: form.elements.title.value.trim() });
       last = made;
-      const files = [...(form.elements.files?.files || [])];
-      if (files.length) {
-        const { problems } = await uploadFiles('item', made.id, files);
-        if (problems.length) toast(`${made.key} is sent, but not every file went with it. ${problems.join(' ')} You can add it on the request's page.`, 'bad');
-        form.elements.files.value = '';
+      op = newId();
+      let left = 0;
+      for (const x of boxes) left += await x.send(made);
+      if (left) {
+        // it's sent; only its files are still here, each with Try again
+        form.querySelector('[data-submit]').hidden = true;
+        form.querySelector('[data-cancel]').textContent = 'Close';
+        form.querySelectorAll('.pm-create-head, .pm-create-again, .field:not(:has([data-answer]))').forEach((n) => (n.inert = true));
+        throw new Error(`${made.key} is sent, but ${left === 1 ? 'one file isn\'t' : `${left} files aren't`} with it yet. Press Try again below, or add ${left === 1 ? 'it' : 'them'} later on the page of ${made.key}.`);
       }
+      boxes.forEach((x) => x.clear());
       if (!form.elements.again.checked) return made;
       // keep the dialog open for the next one: same kind and parent, a fresh title and description
       toast(`Created ${made.key}. Type the next one.`);
@@ -531,6 +553,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       throw Object.assign(new Error(''), { stay: true });
     },
   });
+  listening.abort();
   return res && res !== true ? res : last;
 }
 const CREATE_PICKS = ['owner', 'priority', 'start_date', 'due_date', 'parent'];
@@ -698,7 +721,7 @@ function conditionFields(b, { fields = [], statuses = [], sprints = [] } = {}) {
     ['blocked', 'Is blocked', 'flag'], ['overdue', 'Is overdue', 'flag'], ['open_deps', 'Is waiting on another item', 'flag'], ['milestone', 'Is a milestone', 'flag'],
     ['awaiting', 'Is awaiting approval', 'flag'], ['unassigned', 'Has no owner', 'flag'], ['mine', 'Is mine (owner or collaborator)', 'flag'], ['watching', 'I\'m watching it', 'flag'], ['worked_on', 'I changed it in the last 30 days', 'flag'],
     ['accepted', 'Was formally accepted', 'flag'], ['children_done', 'Everything under it is done', 'flag'],
-    ...fields.filter((f) => !f.archived_at && f.type !== 'formula').map((f) => [`cf.${f.key}`, f.name,
+    ...fields.filter((f) => !f.archived_at && holdsValue(f)).map((f) => [`cf.${f.key}`, f.name,
       ['select', 'multiselect'].includes(f.type) ? f.options.map((o) => [o, o]) : ['user', 'multiuser'].includes(f.type) ? 'person'
         : ['integer', 'decimal', 'currency', 'duration'].includes(f.type) ? 'number' : ['date', 'datetime'].includes(f.type) ? 'date' : f.type === 'checkbox' ? 'cfflag' : 'text']),
   ];

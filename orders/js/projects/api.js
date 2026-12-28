@@ -48,7 +48,7 @@ export const pm = {
   /** Who is in a subsystem (Admin → Divisions & people): they can work in its Space without being added to it. */
   subsystemPeople: async (id) => unwrap(await supabase.from('person_org').select('user_id, leads').eq('subsystem_id', id).order('leads', { ascending: false })),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
-  templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
+  templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, suggest:config->suggest, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),
   divisions: () => rows(() => supabase.from('org_divisions').select('*').order('sort').order('name').order('id')),
   /** The 3D car for the first page (140): { path, parts }, or null. */
@@ -172,6 +172,10 @@ export const pm = {
   /** 150: a making Space: who builds a process, and one more process ({ name, icon, color, copy_from }). */
   setBuilder: (typeId, userId, on) => call('pm_set_builder', { p_type: typeId, p_user: userId, p_on: on }),
   addProcess: (projectId, p) => call('pm_add_process', { p_project: projectId, p }),
+  /** 150: what a process asks for, all at once; file and picture answers. */
+  saveQuestions: (typeId, p) => call('pm_save_questions', { p_type: typeId, p }),
+  addFile: (itemId, field, path, file, label, width) => call('pm_add_file', { p_item: itemId, p_field: field, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label, p_width: width }),
+  setPicture: (id, p) => call('pm_set_picture', { p_id: id, p }),
   saveType: (projectId, id, p) => call('pm_save_type', { p_project: projectId, p_id: id, p }),
   saveWorkflow: (projectId, id, p) => call('pm_save_workflow', { p_project: projectId, p_id: id, p }),
   saveField: (projectId, id, p) => call('pm_save_field', { p_project: projectId, p_id: id, p }),

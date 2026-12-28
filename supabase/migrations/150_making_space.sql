@@ -552,16 +552,16 @@ begin
 end;
 $$;
 
--- ---- "Making": the starting point in New space ------------------------------------------------------
+-- ---- "Build": the starting point in New space ------------------------------------------------------
 insert into public.pm_templates (name, description, config)
-select 'Making (3D prints)', 'People ask for a 3D print and the builders you pick make it: Requested → Reviewing → In progress → Ready to pickup → Done. You can add other processes, like waterjet or machining, afterwards.',
-  jsonb_build_object('format', 1, 'visibility', 'team', 'team_role', r.requester,
+select 'Build (3D prints)', 'People ask for a 3D print and the builders you pick make it: Requested → Reviewing → In progress → Ready to pickup → Done. You can add other processes, like waterjet or machining, afterwards.',
+  jsonb_build_object('format', 1, 'suggest', '{"name": "Build", "key": "MAKE"}'::jsonb, 'visibility', 'team', 'team_role', r.requester,
     'settings', jsonb_build_object('working_days', jsonb_build_array(1, 2, 3, 4, 5), 'holidays', '[]'::jsonb, 'sprints', false, 'sprint_days', 14),
     'roles', jsonb_build_array(
       jsonb_build_object('id', r.admin, 'key', 'admin', 'name', 'Project Administrator', 'sort', 1, 'caps', to_jsonb(public.pmx_all_caps())),
       jsonb_build_object('id', r.requester, 'key', 'requester', 'name', 'Requester', 'sort', 2, 'caps', '["view", "comment", "create", "transition"]'::jsonb),
       jsonb_build_object('id', r.builder, 'key', 'builder', 'name', 'Builder', 'sort', 3, 'caps', '["view", "comment", "create", "transition"]'::jsonb)),
-    'workflows', jsonb_build_array(jsonb_build_object('id', r.wf, 'name', 'Making', 'description', 'Shared by every process in this Space.',
+    'workflows', jsonb_build_array(jsonb_build_object('id', r.wf, 'name', 'Build', 'description', 'Shared by every process in this Space.',
       'statuses', (select jsonb_agg(jsonb_build_object('id', r.st[s.n], 'name', s.name, 'category', s.cat, 'color', s.color, 'sort', s.n * 10, 'x', 40 + (s.n - 1) * 190, 'y', 70) order by s.n)
         from (values (1, 'Requested', 'todo', 'gray'), (2, 'Reviewing', 'todo', 'amber'), (3, 'In progress', 'doing', 'blue'), (4, 'Ready to pickup', 'doing', 'purple'),
                      (5, 'Done', 'done', 'green'), (6, 'Not made', 'done', 'gray')) s(n, name, cat, color)),
@@ -599,7 +599,7 @@ select 'Making (3D prints)', 'People ask for a 3D print and the builders you pic
 from (select gen_random_uuid() as admin, gen_random_uuid() as requester, gen_random_uuid() as builder, gen_random_uuid() as wf, gen_random_uuid() as print,
         array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid()] as st,
         '{"f": "reporter", "op": "eq", "v": "me"}' as mine, '{"any": [{"f": "reporter", "op": "eq", "v": "me"}, {"f": "owner", "op": "eq", "v": "me"}]}' as either) r
-where not exists (select 1 from public.pm_templates where lower(trim(name)) = 'making (3d prints)' and archived_at is null);
+where not exists (select 1 from public.pm_templates where lower(trim(name)) = 'build (3d prints)' and archived_at is null);
 
 -- ---- 3D files can be attached ------------------------------------------------------------------------
 do $storage$

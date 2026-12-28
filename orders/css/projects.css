@@ -163,6 +163,57 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-processes h3 { margin: 0; flex: 1; }
 .pm-builders { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; flex-basis: 100%; }
 .pm-builders .chip { display: inline-flex; align-items: center; gap: 2px; }
+/* what a process asks for */
+.pm-q-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 12px; }
+.pm-q-cols h3 { margin: 0 0 8px; }
+.pm-q-cols [data-questions] { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+.pm-q-cols [data-questions] li { padding: 10px; border-top: 1px solid var(--border-soft); }
+.pm-q-cols [data-questions] li:first-child { border-top: 0; }
+.pm-q-cols li.is-open { background: var(--surface-2); }
+.pm-q-cols li.is-off .pm-q-name, .pm-q-cols li.is-off .pm-q-hint { opacity: .65; }
+.pm-q-row { display: flex; align-items: center; gap: 10px; }
+.pm-q-first .pm-q-row, .pm-q-hint { padding-left: 74px; }
+.pm-q-move { display: flex; flex: none; }
+.pm-q-name { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.pm-q-row select { width: auto; flex: none; }
+.pm-q-cols input.pm-q-hint { width: calc(100% - 74px); margin: 6px 0 0 74px; padding: 5px 10px; font-size: 13.5px; }
+.pm-q-edit { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.pm-q-edit .form-actions { margin-top: 10px; }
+.pm-q-kind { display: block; padding: 8px 0; }
+.pm-q-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pm-q-kinds [aria-pressed="true"] { border-color: var(--blue); font-weight: 600; box-shadow: inset 0 0 0 1px var(--blue); }
+@media (max-width: 900px) { .pm-q-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .pm-q-row { flex-wrap: wrap; }
+  .pm-q-name { flex-basis: 55%; }
+  .pm-q-row select { flex: 1; margin-left: 0; }
+  .pm-q-first .pm-q-row { padding-left: 0; }
+  .pm-q-cols input.pm-q-hint { width: 100%; margin-left: 0; }
+}
+/* files and pictures as answers */
+.pm-answer { min-width: 0; }
+.pm-answer-add { position: relative; min-height: 44px; display: grid; place-items: center; }
+.pm-answer-add input[type=file] { position: absolute; inset: auto 50% 0 auto; width: 1px; height: 1px; opacity: 0; margin: 0; }
+.pm-answer-add:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pm-answer .field-error { color: var(--red); font-size: 13px; margin: 6px 0 0; }
+.pm-pics { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.pm-pic { max-width: 100%; min-width: min(220px, 100%); display: grid; gap: 6px; justify-items: start; }
+.pm-pic-frame { position: relative; max-width: 100%; }
+.pm-pic-frame img { display: block; max-width: min(320px, 100%); height: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.pm-pic-frame.is-sized img { width: 100%; max-width: 100%; }
+.pm-pic-none { display: block; padding: 20px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); overflow-wrap: anywhere; }
+.pm-pic-size { position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none; }
+.pm-pic-size::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 14px; height: 14px; border-radius: 3px; background: var(--surface); border: 2px solid var(--blue); box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.pm-pic-size:focus-visible { outline: 2px solid var(--blue); border-radius: 6px; }
+@media (pointer: coarse) { .pm-pic-size { width: 44px; height: 44px; } .pm-has-mouse { display: none; } }
+.pm-pic-foot { display: flex; align-items: center; gap: 4px; width: 100%; font-size: 14px; }
+.pm-pic-foot input { flex: 1; min-width: 0; padding: 5px 8px; font-size: 13.5px; }
+.pm-answer-state { margin: 0; font-size: 13px; color: var(--muted); }
+.pm-answer-state progress { width: 80px; margin-left: 8px; vertical-align: middle; }
+.pm-answer-state.is-bad { color: var(--red); }
+.pm-answers h2:not(:first-child) { margin-top: 18px; }
+.pm-create.is-dropping { outline: 3px dashed var(--orange); outline-offset: -8px; }
+.pm-create [inert] { opacity: .5; }
 .pm-activity li { padding: 4px 0; }
 
 /* My work */
