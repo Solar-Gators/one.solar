@@ -62,6 +62,24 @@ await test('the sign-in is gone but the page has not heard yet: nothing either',
   arrive('ann');
   assert.deepEqual(await read(() => { signIn = null; }), QUIET);
 });
+await test('the sponsor follow-ups: the cards arrived, then the person signed out, so their watchers are refused', async () => {
+  arrive('ann');
+  const watchers = async () => { if (!signIn) throw new Error('permission denied for table sponsor_watchers'); return []; };
+  const followUps = async () => { await wait(5); await wait(20); return watchers(); };   // api.listSponsorCards: one read after the other
+  const logged = [];
+  const was = console.error;
+  console.error = (...a) => logged.push(a.join(' '));
+  try {
+    const load = softReads();
+    const answer = load(followUps(), [], 'sponsor follow-ups');
+    await wait(8);
+    signIn = null;   // signed out; the page hears of it later
+    assert.deepEqual(await answer, []);
+    assert.deepEqual([logged, load.note()], [[], '']);
+  } finally {
+    console.error = was;
+  }
+});
 await test('somebody else signed in, here or in another tab', async () => {
   arrive('ann');
   assert.deepEqual(await read(() => arrive('bo')), QUIET);
