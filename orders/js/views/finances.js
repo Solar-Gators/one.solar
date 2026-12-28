@@ -62,11 +62,13 @@ const hashOf = (v) => placeAt(`${v.tab === 'budget' ? (v.compare ? 'compare' : v
 const nameOf = (v) => (v.compare ? 'Compare' : v.page ? (v.page === NO_CATEGORY ? 'No category' : v.page) : v.edit && v.tab === 'budget' ? 'Edit budgets' : v.edit ? 'Sources' : v.source ? v.sourceName || v.source : TABS.find(([k]) => k === v.tab)?.[1] || 'Budget');
 let adding = false;   // the "Add a purchase" form is open
 
-// another page of this app: its own button is not ours
+// another page: its button is not ours (every app loads this file, so only when Finances has set one)
+let buttonIsOurs = false;
 let stepsNow = null;
 globalThis.addEventListener?.('hashchange', () => {
   if (location.hash.startsWith('#/finances')) return;
-  setMainAction();
+  if (buttonIsOurs) setMainAction();
+  buttonIsOurs = false;
   if (stepsNow) setLedgerSettings(stepsNow);   // an earlier season may have had other steps
 });
 const summaries = new Map();   // the season menu's lines, until the page is drawn again
@@ -311,6 +313,7 @@ export async function renderFinances(el, ctx) {
   el.querySelector('#fin-old-sheets')?.addEventListener('click', () => downloadOldSheets(config).catch(showError));
   el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
   // the top bar's orange button, for people who change Finances; everyone else keeps the plain "+ Create"
+  buttonIsOurs = true;
   setMainAction(canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
     if (adding) return;
     adding = true;

@@ -81,7 +81,7 @@ test('every setting on the list opens at its spot', async ({ page }) => {
     if (['role-changes', 'roles-card', 'org-card', 'sp-tags'].includes(s.spot)) continue;   // only there once there's something in them
     await page.goto('about:blank');
     await page.goto(`/${settingHref(s)}`);
-    const there = s.spot === 'board-settings' ? page.locator('#settings-box form, #settings-box .card') : page.locator('.os-spot');
+    const there = s.spot === 'board-settings' ? page.locator('#settings-box form, #settings-box .card') : s.spot === 'edit-steps' ? page.locator('.steps-dialog[open]') : page.locator('.os-spot');
     if (!(await there.first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) missing.push(`${s.name} (${s.spot})`);
   }
   expect(missing).toEqual([]);
