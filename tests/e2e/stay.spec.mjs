@@ -56,3 +56,41 @@ test('Requests on a phone: Back returns to the same place in the list, with "Sho
   await stays(page, 0);
   expect(problems).toEqual([]);
 });
+
+for (const [size, viewport] of [['laptop', { width: 1280, height: 620 }], ['phone', PHONE]]) {
+  test(`A request on a ${size}: approving and changing it keeps the place, the open sections and what's half typed`, async ({ page }) => {
+    const problems = await watch(page);
+    await page.setViewportSize(viewport);
+    await signUp(page, { name: 'Lee Lead', email: 'stay-request@ufl.edu', password }, ['admin', 'treasurer', 'ce']);
+    await request(page, 'SG27-701', 'Bolts');
+    await open(page, '/orders/#/requests/SG27-701', '[data-comment-form]');
+    let was = await bring(page, page.locator('[data-decision="approve"]'));
+    expect(was).toBeGreaterThan(50);
+    await page.click('[data-decision="approve"]');
+    await expect(page.locator('#order-form')).toBeVisible();
+    await expect(page.locator('.os-toast').first()).toContainText('approved');
+    await stays(page, was);
+
+    // the Treasurer has the order half filled in, then gives the request its right owner
+    await page.fill('#o-number', '6046');
+    await page.fill('#o-notes', 'Ships in two weeks');
+    await page.locator('.cancel-order > summary').click();
+    await page.locator('.owner-card summary').click();
+    await page.selectOption('#owner-select', { index: 1 });
+    was = await bring(page, page.locator('#owner-save'));
+    await page.evaluate(() => document.querySelector('#order-form').setAttribute('data-old', ''));
+    await page.click('#owner-save');
+    await expect(page.locator('[data-old]')).toHaveCount(0);
+    await stays(page, was);
+    await expect(page.locator('#o-number')).toHaveValue('6046');
+    await expect(page.locator('#o-notes')).toHaveValue('Ships in two weeks');
+    await expect(page.locator('.cancel-order')).toHaveAttribute('open', '');
+    await expect(page.locator('.owner-card details')).toHaveAttribute('open', '');
+
+    // ordered: what was saved doesn't come back
+    await page.click('#order-form [type="submit"]');
+    await expect(page.locator('#order-form')).toHaveCount(0);
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('onesolar:draft:')))).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+}

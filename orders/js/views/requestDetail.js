@@ -13,6 +13,7 @@ import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
+import { typed } from '../keepTyping.js';
 import { STATUS, DECISION_LABELS, esc, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
@@ -88,7 +89,7 @@ function arriveBar(r) {
   return `<div class="arrive-bar" id="arrive-bar">
     <span><strong>${done} of ${r.items.length}</strong> arrived</span>
     <input type="date" id="arrive-date" value="${todayISO()}" max="${todayISO()}" aria-label="Arrived on">
-    <input type="text" id="arrive-note" maxlength="500" placeholder="Note (optional), e.g. 1 bag short" aria-label="Note">
+    <input type="text" id="arrive-note" data-typing="~${esc(r.id)}:arrive-note" maxlength="500" placeholder="Note (optional), e.g. 1 bag short" aria-label="Note">
     <button type="button" class="btn btn-sm btn-primary" data-arrive="ticked" disabled>Ticked ones arrived</button>
     ${done < r.items.length ? '<button type="button" class="btn btn-sm" data-arrive="all">All arrived</button>' : ''}
     <button type="button" class="btn btn-sm btn-ghost" data-arrive="undo" disabled>Not arrived</button>
@@ -522,7 +523,7 @@ function cancelBox(r, config) {
     <form id="cancel-form" novalidate>
       <div class="field">
         <label for="c-reason">Why is it cancelled? <span class="req">*</span></label>
-        <textarea id="c-reason" name="reason" rows="2" required placeholder="${ordered ? 'e.g. The vendor cancelled the order' : 'e.g. Found spares in the shop, or the vendor is out of stock'}"></textarea>
+        <textarea id="c-reason" data-typing="request:${esc(r.id)}:cancel" name="reason" rows="2" required placeholder="${ordered ? 'e.g. The vendor cancelled the order' : 'e.g. Found spares in the shop, or the vendor is out of stock'}"></textarea>
         <p class="hint">${esc(r.requester || 'The requester')} is told why. It ${ordered ? 'leaves Awaiting delivery' : 'leaves To order'} and stops counting toward the budget; you can put it back afterwards.</p>
       </div>
       <button type="submit" class="btn btn-danger btn-block">Cancel this request</button>
@@ -600,7 +601,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
         <p class="muted small">Signing as <strong>${esc(auth.displayName)}</strong></p>
         <div class="field">
           <label for="r-comment">Comment <span class="muted">(required to request changes or reject${workflowSettings(config).budgets.block && goesOver(r, budget) ? '; also to approve this one, since it goes over budget' : ''})</span></label>
-          <textarea id="r-comment" name="comment" rows="3"></textarea>
+          <textarea id="r-comment" data-typing="request:${esc(r.id)}:review" name="comment" rows="3"></textarea>
         </div>
         <div id="action-errors"></div>
         <div class="stack-buttons">
@@ -620,15 +621,15 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
       <form id="order-form" novalidate>
         <div class="field">
           <label for="o-date">Order date</label>
-          <input id="o-date" name="order_date" type="date" value="${todayISO()}">
+          <input id="o-date" data-typing="~${esc(r.id)}:o-date" name="order_date" type="date" value="${todayISO()}">
         </div>
         <div class="field">
           <label for="o-number">Ticket / Dept. Order #${config.requireOrderNumber === false ? ' <span class="muted">(optional)</span>' : ' <span class="req">*</span>'}</label>
-          <input id="o-number" name="department_order_number" type="text" placeholder="e.g. 6046" ${config.requireOrderNumber === false ? '' : 'required'}>
+          <input id="o-number" data-typing="~${esc(r.id)}:o-number" name="department_order_number" type="text" placeholder="e.g. 6046" ${config.requireOrderNumber === false ? '' : 'required'}>
         </div>
         <div class="field">
           <label for="o-notes">Note for ${esc(r.requester || 'the requester')} <span class="muted">(optional)</span></label>
-          <textarea id="o-notes" name="treasurer_notes" rows="2" placeholder="e.g. Ships in 2 weeks; it'll come to the shop"></textarea>
+          <textarea id="o-notes" data-typing="request:${esc(r.id)}:order-note" name="treasurer_notes" rows="2" placeholder="e.g. Ships in 2 weeks; it'll come to the shop"></textarea>
           <p class="hint">Shown in this request's History, so ${esc(r.requester || 'the requester')} sees it. Private notes go in <strong>Treasurer notes 🔒</strong> below.</p>
         </div>
         <div id="action-errors"></div>
@@ -665,11 +666,11 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
       <form id="receive-form" novalidate>
         <div class="field">
           <label for="d-date">Received date</label>
-          <input id="d-date" name="received_date" type="date" value="${todayISO()}" max="${todayISO()}">
+          <input id="d-date" data-typing="~${esc(r.id)}:d-date" name="received_date" type="date" value="${todayISO()}" max="${todayISO()}">
         </div>
         <div class="field">
           <label for="d-notes">${treasurer ? 'Where is it now?' : 'Where did you pick it up?'} <span class="req">*</span></label>
-          <textarea id="d-notes" name="received_notes" rows="2" required
+          <textarea id="d-notes" data-typing="request:${esc(r.id)}:received" name="received_notes" rows="2" required
             placeholder="${treasurer ? 'e.g. In our office, on the shelf by the door' : 'e.g. MAE receiving room'}"></textarea>
         </div>
         ${receiveNote(r, config)}
@@ -745,7 +746,7 @@ function deleteCard(r, config) {
         A copy is kept (Queue › To order &amp; deliveries › Deleted requests).</p>
       <form id="purge-form" novalidate>
         <div class="field"><label for="p-reason">Why? <span class="req">*</span></label>
-          <input id="p-reason" name="reason" maxlength="500" placeholder="e.g. Duplicate of SG-014"></div>
+          <input id="p-reason" data-typing="~${esc(r.id)}:p-reason" name="reason" maxlength="500" placeholder="e.g. Duplicate of SG-014"></div>
         <div id="purge-errors"></div>
         <button type="submit" class="btn btn-danger btn-block">Delete ${esc(r.request_number)} for good</button>
       </form>
@@ -875,16 +876,15 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     errors.innerHTML = '';
     try {
       await fn();
+      form.querySelectorAll('[data-typing]').forEach((b) => typed(b.dataset.typing));
       setFlash(typeof message === 'function' ? await message() : message);
       await rerender();
-      window.scrollTo({ top: 0, behavior: 'smooth' }); // bring the confirmation into view
     } catch (err) {
       // Someone else acted first (this page was out of date): show the latest instead.
       const stale = String(err.message).match(/is "([^"]+)", not (Submitted|Approved|Ordered|Cancelled)/);
       if (stale) {
         setFlash(`Someone else already updated ${r.request_number}: it's now ${stale[1]}. Here's the latest.`);
         await rerender();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
       if (err.conflict && form.id === 'review-form') {
@@ -1062,6 +1062,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     el.querySelectorAll('[data-arrive]').forEach((b) => (b.disabled = true));
     try {
       const left = await api.setItemsArrived(r.id, ids, mode !== 'undo', { date: el.querySelector('#arrive-date').value, note: el.querySelector('#arrive-note').value });
+      typed(`~${r.id}:arrive-note`);
       setFlash(mode === 'undo'
         ? `Marked ${ids.length} item${ids.length === 1 ? '' : 's'} as not arrived.`
         : left
@@ -1256,7 +1257,6 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
             ? `Items changed. The total is now ${fmtMoney(res.total)}, which needs approval again, so ${r.request_number} is back to Submitted and the approvers were asked.`
             : `Items changed on ${r.request_number} (now ${fmtMoney(res.total)}).${r.created_by === auth.user.id ? '' : ` ${r.requester || 'The requester'} is told what changed.`}${res.received ? ' Everything left on it has arrived, so it\'s now Received.' : ''}`);
         await rerender();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         errs.innerHTML = errorBox(err);
         buttons.forEach((b) => (b.disabled = false));
@@ -1328,7 +1328,6 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         const n = await api.updateItemCosts(r.id, changes, form.reason.value.trim());
         setFlash(`Costs updated for ${r.request_number} (${n} change${n === 1 ? '' : 's'}).`);
         await rerender();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         errs.innerHTML = errorBox(err);
         buttons.forEach((b) => (b.disabled = false));
