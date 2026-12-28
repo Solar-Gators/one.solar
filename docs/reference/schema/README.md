@@ -9,7 +9,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 36 |
 | [Workbench](workbench.md) | 38 | 154 |
-| [Events](events.md) | 21 | 96 |
+| [Events](events.md) | 22 | 102 |
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 17 | 61 |
 | [Alumni hub](alumni.md) | 8 | 35 |

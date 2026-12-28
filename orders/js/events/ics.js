@@ -2,7 +2,7 @@
  * Events → a calendar file (.ics, RFC 5545) and a Google Calendar link, made in the page. Pure: no DOM, no database
  * (tests/eventCalendar.test.mjs).
  *
- * An item is { id, title, starts_at, ends_at, location, updated_at, url, tentative }: only what a calendar needs. An
+ * An item is { id, title, starts_at, ends_at, location, updated_at, url, teams, tentative }: only what a calendar needs. An
  * event's notes stay in one.solar, because people's calendars are often shared, and notes get out of date.
  *
  * Times are written as moments (UTC), which every calendar shows in its owner's time zone, so nothing can go wrong when
@@ -56,7 +56,8 @@ export function calendarSpan(e) {
 }
 
 /** What the calendar entry says: where the real one is, and that this is a copy. */
-export const calendarNote = (e) => [
+export const calendarNote = (e, { teams = true } = {}) => [
+  teams && e.teams ? `Join on Teams: ${e.teams}` : '',
   e.url ? `See it in one.solar: ${e.url}` : '',
   'This is a copy. If the time or place changes in one.solar, this doesn\'t change.',
   calendarSpan(e).guessed ? 'It has no end time in one.solar, so it\'s in for one hour.' : '',
@@ -88,9 +89,9 @@ function entry(e, now) {
 export const calendarFile = (items, now = new Date()) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solar Gators//one.solar//EN',
   'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...items.flatMap((e) => entry(e, now)), 'END:VCALENDAR'].map((l) => `${foldLine(l)}\r\n`).join('');
 
-/** Google Calendar's "new event" page, filled in. The person saves it there; a second time makes a second copy. */
+/** Google Calendar's "new event" page, filled in, without the Teams link: this puts it all in an address. The person saves it there; a second time makes a second copy. */
 export function googleLink(e) {
   const at = calendarSpan(e);
-  const q = { action: 'TEMPLATE', text: e.title, dates: `${at.start}/${at.end}`, details: calendarNote(e), ...(e.location ? { location: e.location } : {}) };
+  const q = { action: 'TEMPLATE', text: e.title, dates: `${at.start}/${at.end}`, details: calendarNote(e, { teams: false }), ...(e.location ? { location: e.location } : {}) };
   return `https://calendar.google.com/calendar/render?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
 }

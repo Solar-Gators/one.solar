@@ -6,11 +6,13 @@
 --   - poll reminders (a day before an availability poll's deadline, to the people who haven't answered) and
 --     closing polls whose deadline passed;
 --   - shift reminders (the day before, to the people on the shift);
+--   - reminders an hour before an event, when its host asked for them (149). Without this job they can go out late, or not
+--     at all when nobody has Events open in that hour. cron_send_notifications.sql has to be on as well: it sends them;
 --   - taking people who left the team off shifts still to come (the waitlist moves up).
 -- (Sign-up closing at a schedule's "Sign-up closes" time needs no job: the database checks the time on each sign-up.)
 --
 -- It needs no secret: the job runs inside the database and calls one function, public.ev_run_scheduled(), which
--- does nothing if it already ran in the last 15 minutes, and never sends the same reminder twice.
+-- does nothing but the hour reminders if it already ran in the last 15 minutes, and never sends the same reminder twice.
 --
 -- Before running: Supabase → Integrations (or Database → Extensions): turn on pg_cron (it's already on if
 -- supabase/ops/cron_send_notifications.sql was set up).

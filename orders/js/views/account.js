@@ -54,7 +54,7 @@ export const SCHOOL_EMAIL = /@([\w-]+\.)*ufl\.edu$/i;
 
 /**
  * The messages this person can get, worded for them, grouped by the app they come from.
- * Events' messages (064, 075) are email only and on unless the team turned them off (`onByDefault`).
+ * Events' messages are on unless the team turned them off (`onByDefault`), and email only (064, 075), except the reminder an hour before (149).
  */
 export function myEvents(config) {
   const me = auth.user.id;
@@ -76,6 +76,7 @@ export function myEvents(config) {
     orders({ key: 'request_update', mine: 'A request you watch changes status' }),
     (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: 'All Workbench messages' },
     { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll, or an event is cancelled", onByDefault: true, channels: ['email'] },
+    Number(config.schemaVersion) >= 149 && { app: 'Events', key: 'event_reminder', mine: 'An event you\'re invited to starts in an hour (when its host asked for reminders)', onByDefault: true },
     { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: true, channels: ['email'] },
     (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: "You're made the lead for a sponsor, or a card you watch moves or gets a note" },
     { app: 'Solar Evals', key: 'eval_update', mine: "Someone submits a self-eval to you, you're asked for input on an eval, or your own eval / eval meeting is ready" },
@@ -286,7 +287,7 @@ export async function renderAccount(el, { config, params, rerender }) {
             .join('')}
         </tbody>
       </table></div>
-      <p class="muted small">"Always": it's in your Inbox until it's done. — means that message isn't sent that way (your leads choose in Admin → Notifications; Events only sends email). You're never told about your own changes, and bulk edits don't send email.</p>`;
+      <p class="muted small">"Always": it's in your Inbox until it's done. — means that message isn't sent that way (your leads choose in Admin → Notifications; Events only sends its reminders on Teams). You're never told about your own changes, and bulk edits don't send email.</p>`;
   };
 
   const saved = async (fn) => {
