@@ -263,11 +263,9 @@ test('the picture fills the window down to a strip of My work, and zooms within 
     await page.setViewportSize({ width, height });
     const bottom = height - (width < 760 ? 60 : 0), left = () => stage.boundingBox().then((b) => Math.round(bottom - b.y - b.height));
     await expect.poll(left, { message: `${width} x ${height}: the strip` }).toBeGreaterThanOrEqual(80);
-    expect(await left()).toBeLessThanOrEqual(100);
-    const h = await page.getByRole('heading', { name: 'My work' }).boundingBox();
-    expect(h.y + h.height, 'its heading is in it').toBeLessThan(bottom);
-    const main = await page.evaluate(() => document.querySelector('main').clientWidth);
-    expect((await stage.boundingBox()).width).toBe(main);
+    await expect.poll(left).toBeLessThanOrEqual(100);
+    await expect.poll(() => page.getByRole('heading', { name: 'My work' }).boundingBox().then((h) => h.y + h.height), { message: 'its heading is in it' }).toBeLessThan(bottom);
+    await expect.poll(async () => (await stage.boundingBox()).width - await page.evaluate(() => document.querySelector('main').clientWidth)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1366, height: 768 });
