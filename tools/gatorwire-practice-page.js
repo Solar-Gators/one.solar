@@ -33,7 +33,7 @@ async function be(email) {
 }
 
 const bar = document.createElement('div');
-bar.style.cssText = 'position:fixed;z-index:2900;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100vw - 24px);padding:6px;border-radius:10px;background:#6b21a8;color:#fff;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px #0005';
+bar.style.cssText = `position:fixed;z-index:2900;left:12px;bottom:${innerWidth < 640 ? 68 : 12}px;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100vw - 24px);padding:6px;border-radius:10px;background:#6b21a8;color:#fff;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px #0005`;   // on a phone, above the zoom buttons
 bar.innerHTML = '<span style="padding:6px">Setting up…</span>';
 document.body.append(bar);
 try {
