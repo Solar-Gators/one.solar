@@ -23,7 +23,7 @@ const KINDS = ['shop', 'room', 'cabinet', 'shelf', 'bin', 'other'];
 export async function renderInvSetup(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
-  if (ctx.params.id === 'org') return location.replace(ORG_PAGE());   // one page for the whole site since 135
+  if (ctx.params.id === 'org') return location.replace(ORG_PAGE());   // one page for the whole site since 138
   const tab = TABS.some(([k]) => k === ctx.params.id) ? ctx.params.id : 'locations';
   const editable = can.manage();
   el.innerHTML = `${takeFlash()}${header('Settings', 'How the shop is laid out and how Inventory behaves.')}

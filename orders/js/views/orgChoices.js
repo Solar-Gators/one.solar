@@ -1,5 +1,5 @@
 /**
- * Orders → Settings → Dropdowns & rules: the Subsystem choices (135). They are the team's subsystems (Admin → Divisions
+ * Orders → Settings → Dropdowns & rules: the Subsystem choices (138). They are the team's subsystems (Admin → Divisions
  * & subsystems), so this box doesn't rename them: it says which ones the form offers, keeps Orders' own extra choices
  * ("Other"), and lists the choices nobody has matched to a subsystem yet. A choice is linked when its name is a live
  * subsystem's, ignoring case and spaces, as in the database (os_name_key).

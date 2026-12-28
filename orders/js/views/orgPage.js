@@ -4,7 +4,7 @@
  * an extra (kanbanDnd.js): "Move up" and "Move down" do the same for keyboards and phones.
  *
  * Who may change what is as it was (the database decides): the list needs "Manage inventory" or "Edit settings"
- * (org_* functions, 050); choosing a lead gives a role, so it needs whoever may give that role (org_choose_leads, 135).
+ * (org_* functions, 050); choosing a lead gives a role, so it needs whoever may give that role (org_choose_leads, 138).
  */
 import { supabase } from '../supabase.js';
 import { api } from '../api.js';
@@ -47,7 +47,7 @@ export async function renderOrgPage(el, ctx) {
   // whoever may not give the Subsystem Lead role sees who leads, and can't change it
   const [, why] = await Promise.all([read(), !lead || !auth.can('users.manage') ? 'no'
     : auth.hasRole('admin') ? '' : api.roleChangeProblems([lead]).then((x) => x[lead] || '', () => 'no')]);
-  const mayLead = !why && Number(ctx.config.schemaVersion) >= 135;
+  const mayLead = !why && Number(ctx.config.schemaVersion) >= 138;
 
   const placesOf = (p) => org.byUser.get(p.id) || [];
   const inSub = (id) => people.filter((p) => placesOf(p).some((r) => r.subsystem_id === id));

@@ -1,7 +1,7 @@
-select public.migration_begin(135);
+select public.migration_begin(138);
 
 -- =============================================================================
--- 135: one place for the team's divisions, subsystems and people
+-- 138: one place for the team's divisions, subsystems and people
 -- =============================================================================
 --
 --   1. org_choose_leads(): Admin → Divisions & subsystems picks who leads a subsystem in one go. It gives the role and the
@@ -500,4 +500,4 @@ grant execute on function public.person_save(uuid, text[], jsonb) to authenticat
 update permissions set description = replace(replace(description, 'Admin → Divisions & people', 'People'), 'Admin → Users', 'People')
 where description like '%Admin → Divisions & people%' or description like '%Admin → Users%';
 
-select public.migration_done(135, '135_people_and_org.sql');
+select public.migration_done(138, '138_people_and_org.sql');

@@ -1,5 +1,5 @@
 /**
- * Orders' subsystem list and the team's divisions & subsystems are one linked list (135): the first run changes nothing,
+ * Orders' subsystem list and the team's divisions & subsystems are one linked list (138): the first run changes nothing,
  * a rename follows everywhere a name was kept, adding and archiving follow, Orders keeps choices of its own, and linking
  * an old choice can be undone. Who may do it stays as it was.
  *
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb, MIGRATIONS_DIR } from './support/supabase-stub.mjs';
 
-const db = await freshDb({ upTo: 134 });
+const db = await freshDb({ upTo: 137 });
 let passed = 0;
 async function test(name, fn) {
   try {
@@ -75,11 +75,11 @@ const electrical = await mkSub('Electrical', 30);
 const q1 = await ask('Battery'), q2 = await ask('Elec'), q3 = await ask('Solar  array'), q4 = await ask('Other');
 await db.query(`insert into season_budgets (season, budgets) values ('2024-2025', '{"amounts": {"Battery": "50.00"}, "order": ["Battery"]}')`).catch(() => {});
 
-console.log('Orders and the team share one subsystem list (135)');
+console.log('Orders and the team share one subsystem list (138)');
 
 await test('the first run changes no name, choice, rule or budget; a request whose name only differs in spaces gets its link', async () => {
   const before = JSON.stringify([await setting('form'), await setting('workflow'), await setting('appearance')]);
-  await db.exec(readFileSync(new URL('135_people_and_org.sql', MIGRATIONS_DIR), 'utf8'));
+  await db.exec(readFileSync(new URL('138_people_and_org.sql', MIGRATIONS_DIR), 'utf8'));
   assert.equal(JSON.stringify([await setting('form'), await setting('workflow'), await setting('appearance')]), before);
   assert.deepEqual([(await req(q3)).subsystem, (await req(q3)).subsystem_id, (await req(q2)).subsystem_id, (await req(q4)).subsystem_id], ['Solar  array', array, null, null]);
 });
