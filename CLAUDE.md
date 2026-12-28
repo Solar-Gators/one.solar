@@ -55,6 +55,10 @@ A typo or an obvious bug goes straight to the fix, then `finish-change`. Why thi
 ## How changes ship
 - Branch, pull request, then `gh pr merge --auto --merge` once the person has agreed to the change: it merges itself when
   **Tests** passes. `main` accepts nothing else. Commit or push only when asked.
+- **Fewer, calmer releases.** Every release takes about half an hour of tests and publishing. Put small, unrelated, approved
+  changes together in one pull request (about 5 at most, one commit each, so one can be taken back). A database update or a
+  risky change goes on its own.
+- Don't open a pull request that builds on another one until the first is live, and don't merge while a release is running.
 - At the merge, Supabase runs any new migration on the live database and redeploys the functions in
   `supabase/config.toml`. The site follows 2 minutes later if the pull request tested exactly those
   files, otherwise about 15, after the tests pass again.

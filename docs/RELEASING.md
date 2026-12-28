@@ -70,6 +70,12 @@ Direct pushes to `main` are refused: push a branch, open a pull request, and mer
 **Custom domain** (`one.ufsolargators.org`): a `CNAME` record at Cloudflare pointing to `solar-gators.github.io`, set to **DNS only** (grey cloud; the proxy stops GitHub issuing the certificate). Settings → Pages → Custom domain, with **Enforce HTTPS** ticked. If the domain changes, also update Supabase → Authentication → URL Configuration and Admin → one.solar → Notifications → Website address.
 
 ## Releasing a change
+**Plan it first.** Each release costs a full test run and a deploy, and a release that starts while another is still running only waits.
+- Small, unrelated, approved changes go together: about 5 at most, one commit each, so it stays clear which one did what.
+- A database update, or anything risky (permissions, money, sign-in), goes on its own.
+- A pull request that builds on another waits until the first one is live. Otherwise the same code is tested again and again.
+- Merge when the deploy before it is green. Then the pull request is still up to date with `main`, and its tests needn't run again.
+
 1. Run `npm test`.
 2. Run `npm run test:smoke`. (Run `npx playwright install chromium` once on a new computer.)
 3. Push a branch, open a pull request, and merge it when **Tests** is green (`gh pr merge --auto` merges it by itself then).

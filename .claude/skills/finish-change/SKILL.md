@@ -17,7 +17,8 @@ description: Finish a change to one.solar with evidence, by running the right te
    or change something, money, or members' data is involved. Check each finding before acting on it.
 5. **Update the documents:** the app's page in `docs/`, its `CLAUDE.md` if a file or a trap is new, `docs/decisions/` if a lasting
    choice was made, and the spec's status.
-6. **Open the pull request** (when the person has asked for one) with the evidence:
+6. **Open the pull request** (when the person has asked for one). First see what else is waiting: small approved changes go
+   together, a database update goes alone ("How changes ship" in CLAUDE.md). With the evidence:
 
    | Acceptance check | How it was checked | Result |
    | --- | --- | --- |
