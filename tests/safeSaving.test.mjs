@@ -1,5 +1,5 @@
 /**
- * Trying again after the connection was lost (migration 144). The answer to a save can be lost although the save arrived;
+ * Trying again after the connection was lost (migration 145). The answer to a save can be lost although the save arrived;
  * the page then sends it again with the same id. Nothing is saved twice, and an order is never called submitted while
  * it's still a draft. Runs against PGlite with every migration loaded.
  *
@@ -48,7 +48,7 @@ const tia = await person('Tia Treasurer', ['treasurer']);
 const guest = await person('Gus Guest', ['guest']);
 const uuid = () => crypto.randomUUID();
 
-console.log('Trying again after a lost connection (144)');
+console.log('Trying again after a lost connection (145)');
 
 const order = (title = 'Bolts') => ({ title, requester: 'Mel Member', subsystem: 'Battery', priority: 'Normal', needed_by: '2027-03-01', justification: 'Testing.' });
 const items = (price) => [{ item_name: 'M5 bolts', vendor: 'Hint Co', product_link: 'https://example.com/a', part_number: 'P-1', quantity: 2, unit_price: price }];

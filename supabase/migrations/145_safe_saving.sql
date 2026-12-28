@@ -1,7 +1,7 @@
 -- Trying again after a lost connection never saves twice, and an order never says "submitted" while it's still a draft.
 -- Only adds: one table that remembers what each page's save did, and one function. No row already saved is changed.
 -- Every permission check stays where it is: os_save_once calls the same functions the pages call today, as the same person.
-select public.migration_begin(144);
+select public.migration_begin(145);
 
 /** What a page's save did, so the same save sent again is answered instead of done again. Nobody reads it. */
 create table if not exists public.os_saved_once (
@@ -65,7 +65,7 @@ revoke execute on function public.os_save_once(uuid, text, jsonb) from public, a
 grant execute on function public.os_save_once(uuid, text, jsonb) to authenticated;
 
 /**
- * 045, and 144: a try after the first one was saved without the page hearing about it does what was asked this time.
+ * 045, and 145: a try after the first one was saved without the page hearing about it does what was asked this time.
  * Still that same draft: it takes what's in the form now, and is submitted if that's what was pressed.
  * Already submitted (or changed since on its own page) and the form says something else: refused, with its number as the
  * detail, instead of leaving the changes out without a word.
@@ -84,7 +84,7 @@ begin
   select * into r from requests where client_token = p_client_token and created_by = auth.uid() for update;
   if found then
     select * into v_first from os_saved_once where user_id = auth.uid() and once_id = p_client_token and what = 'request';
-    if not found then   -- first saved before 144, or long ago (the list is tidied): what was sent isn't known
+    if not found then   -- first saved before 145, or long ago (the list is tidied): what was sent isn't known
       if r.status <> 'Draft' then
         raise exception '% was already submitted on an earlier try.', r.request_number using errcode = 'OS409', detail = r.request_number;
       elsif p_action <> 'submit' then return r.request_number; end if;
@@ -117,7 +117,7 @@ end;
 $$;
 
 /**
- * 061, and 144: the timed work (supabase/ops/cron_projects.sql, or whoever opens the Workbench, at most every 30 minutes)
+ * 142, and 145: the timed work (supabase/ops/cron_projects.sql, or whoever opens the Workbench, at most every 30 minutes)
  * also tidies the list above, so no save has to. A try is never repeated after 30 days: what the pages keep lasts 12 hours,
  * an unfinished request 30 days. A draft's row stays while it's a draft: it tells whether the draft was changed since.
  */
@@ -128,13 +128,22 @@ as $$
 declare v jsonb := pmx_run_scheduled_base(); v_n int;
 begin
   if coalesce((v ->> 'ran')::boolean, false) is false then return v; end if;
+  begin
+    perform person_details_expire();
+  exception when others then
+    raise warning 'Personal details weren''t cleared: %', sqlerrm;
+  end;
+  begin
+    delete from os_saved_once s where s.saved_at < now() - interval '30 days'
+      and not (s.what = 'request' and exists (select 1 from requests r where r.client_token = s.once_id and r.status = 'Draft'));
+  exception when others then
+    raise warning 'The list of saves wasn''t tidied: %', sqlerrm;
+  end;
   perform set_config('pm.system', '1', true);
   v_n := pmx_order_alerts();
   perform set_config('pm.system', '', true);
-  delete from os_saved_once s where s.saved_at < now() - interval '30 days'
-    and not (s.what = 'request' and exists (select 1 from requests r where r.client_token = s.once_id and r.status = 'Draft'));
   return v || jsonb_build_object('order_alerts', v_n);
 end;
 $$;
 
-select public.migration_done(144, '144_safe_saving.sql');
+select public.migration_done(145, '145_safe_saving.sql');

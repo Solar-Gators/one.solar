@@ -26,7 +26,7 @@ Triggers: require_member_write
 card_id uuid pk → sponsor_cards, user_id uuid pk → profiles
 
 Read: `(( SELECT has_permission('sponsors.view'::text) AS has_permission) OR ( SELECT has_permission('sponsors.edit'::text) AS has_permission))`
-Triggers: require_member_write
+Triggers: deleted_person_stays, require_member_write
 
 ## Functions the website calls (17)
 
@@ -34,7 +34,7 @@ Triggers: require_member_write
 - `ask_sponsors_again(ids uuid[], season text, car text)` → int · 111:157
 - `claim_sponsor_card(id uuid, on bool)` → void · 027:228 · needs `sponsors.edit` / `sponsors.view`
 - `delete_sponsor_card(id uuid)` → void · 111:171 · needs `sponsors.edit`
-- `import_sponsor_cards(cards jsonb, source text)` → jsonb · 027:321 · needs `sponsors.edit` · Importing (026) also fills priority, category and date contacted
+- `import_sponsor_cards(cards jsonb, source text)` → jsonb · 142:829 · needs `sponsors.edit` · Importing (026) also fills priority, category and date contacted
 - `log_sponsor_contact(id uuid, date date, note text)` → void · 027:264 · needs `sponsors.edit` / `sponsors.view`
 - `move_sponsor_card(id uuid, stage text, position float8)` → void · 015:339 · needs `sponsors.edit`
 - `remove_sponsor_promise(id uuid, on bool)` → void · 111:104 · needs `sponsors.edit`

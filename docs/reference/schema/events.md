@@ -36,7 +36,7 @@ event_id uuid pk → ev_events, user_id uuid pk → profiles, excused bool!, exc
 Read: `((user_id = auth.uid()) OR ( SELECT ev_sees_all() AS ev_sees_all) OR ev_runs(event_id))`
 
 ### ev_links
-token text pk, event_id uuid → ev_events, poll_id uuid → ev_polls, schedule_id uuid → ev_schedules, created_by uuid → users, created_at timestamptz!
+token text pk, event_id uuid → ev_events, poll_id uuid → ev_polls, schedule_id uuid → ev_schedules, created_by uuid → profiles, created_at timestamptz!
 
 Read: only through functions
 

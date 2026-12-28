@@ -87,7 +87,7 @@ export async function renderRequestForm(el, ctx) {
 
   const kept = existing || source ? null : readKept();
   // 045: one per form. Clicking Submit twice, or again after a dropped connection, makes one request; also after a
-  // reload, as it's kept with what was typed once it has been sent (144). "Order again" is a new request each time it's opened.
+  // reload, as it's kept with what was typed once it has been sent (145). "Order again" is a new request each time it's opened.
   const clientToken = kept?.token || crypto.randomUUID();
   let sent = !!kept?.token;   // it was sent, and may have arrived
   let unsure = sent;          // it was sent and no answer came
@@ -799,7 +799,7 @@ export async function renderRequestForm(el, ctx) {
       buttons.forEach((b) => (b.disabled = false));
       if (!err.code) unsure = true;
       else if (fresh && !unsure && !err.conflict) (sent = false, keep());   // refused: nothing was saved
-      // An earlier try was saved after all, and this can't change it any more (144): the way to it.
+      // An earlier try was saved after all, and this can't change it any more (145): the way to it.
       const saved = !existing && err.conflict && err.details?.[0];
       if (saved) err.details = [];
       // Compact list: open the items with problems so they can be marked and fixed.

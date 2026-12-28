@@ -1,5 +1,5 @@
 /**
- * Something new is saved once, however often it has to be sent (migration 144). The page gives each new purchase, comment
+ * Something new is saved once, however often it has to be sent (migration 145). The page gives each new purchase, comment
  * or note an id the first time it's sent and sends the same id again if no answer came; the database answers the second
  * time with what the first one did. An id belongs to one window or box: a window opened later gets its own, so it can
  * never change what an earlier one saved. A comment box's id is kept with the person's drafts (shared/drafts.js), so it's

@@ -85,7 +85,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 ## Functions the website calls (36)
 
 - `eval_answers_visible(self uuid)` → bool · 084:35 · needs `evals.view`
-- `eval_assign(p jsonb)` → uuid · 053:162 · needs `evals.assign`
+- `eval_assign(p jsonb)` → uuid · 142:765 · needs `evals.assign`
 - `eval_change_evaluator(eval uuid, to uuid, note text)` → void · 059:71 · needs `evals.assign`
 - `eval_chart_remove(role text)` → void · 054:356 · needs `evals.assign`
 - `eval_chart_save(role text, p jsonb)` → void · 054:308 · needs `evals.assign`

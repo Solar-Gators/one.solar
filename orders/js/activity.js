@@ -8,7 +8,7 @@
  */
 import { supabase } from './supabase.js';
 import { auth } from './auth.js';
-import { esc, fmtDate, fmtDateTime, initials, renderRichText } from './ui.js';
+import { esc, fmtDate, fmtDateTime, initials, isDeleted, renderRichText } from './ui.js';
 import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
 import { ask } from '../../shared/ask.js';
@@ -30,7 +30,7 @@ export const addComment = (kind, id, body) => postOnce(boxOf(kind, id), 'comment
 export const deleteComment = async (id) => unwrap(await supabase.rpc('os_delete_comment', { p_id: id }));
 
 let peopleCache = null;
-const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap)
+const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap).then((all) => all.filter((p) => !isDeleted(p)))
   .catch((e) => ((peopleCache = null), Promise.reject(e))));
 
 const sortKey = (e) => String(e.sortAt || (e.dateOnly ? `${String(e.when || '9999').slice(0, 10)}T23:59:59` : e.when || '9999'));
