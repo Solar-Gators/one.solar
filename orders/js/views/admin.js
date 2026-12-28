@@ -12,7 +12,7 @@ import { personHref } from './people.js';
 import { api } from '../api.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { esc, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
+import { esc, isDeleted, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
@@ -164,7 +164,7 @@ async function renderPeople(el, { rerender, config }, part) {
   const v52 = Number(config?.schemaVersion) >= 52;
   const load = softReads();
   const [people, removed, problems, changes, alums, org, needed] = await Promise.all([
-    api.listProfiles().then((all) => all.filter((p) => !p.deleted_at)),   // 134: only the name is left of a deleted account
+    api.listProfiles().then((all) => all.filter((p) => !isDeleted(p))),   // 134: only the name is left of a deleted account
     part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
     showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
@@ -450,8 +450,8 @@ async function renderPeople(el, { rerender, config }, part) {
           label: `Type their email (${person.email}) to confirm`,
           placeholder: person.email,
           hint: `This can't be undone. ${isFormer(person)
-            ? 'Deleted: their login, settings, notifications, Space memberships, private Workbench views, AI connections and alumni hub details. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them.'
-            : 'They never joined the team, so their account goes with everything in it.'} If they sign up again, they're flagged here.`,
+            ? 'Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections and alumni hub details. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them. Their email address stays in the list of removed people and in the role history.'
+            : 'They never joined the team, so their account goes with everything in it. Their email address stays in the list of removed people and in the role history.'} If they sign up again with that address, they're flagged here.`,
           ok: 'Delete permanently',
           danger: true,
         });

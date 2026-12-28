@@ -13,7 +13,7 @@ import { noteVisit } from '../../../shared/recent.js';
 import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { STATUS, DECISION_LABELS, esc, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, overSentence, NEAR } from '../workflow.js';
@@ -760,14 +760,14 @@ function deleteCard(r, config) {
 function ownerCard(r, people, names) {
   const who = r.created_by ? esc(names[r.created_by] || 'Someone who left') : '<span class="muted">No account</span>';
   const how = r.owner_set_by_hand ? 'set by hand' : '';
-  const sorted = [...people].sort((a, b) => (a.full_name || a.email).localeCompare(b.full_name || b.email));
+  const sorted = people.filter((p) => !isDeleted(p) || p.id === r.created_by).sort((a, b) => (a.full_name || a.email).localeCompare(b.full_name || b.email));
   return `<section class="card owner-card">
     <details>
       <summary><span class="muted small">Account:</span> ${who}${how ? ` <span class="muted small">(${how})</span>` : ''} <span class="link small">Change</span></summary>
       <p class="muted small">Whose "My requests" this shows in and who gets its notifications. Requests imported from a spreadsheet are matched to accounts by the Requester name (${esc(r.requester || 'blank')}).</p>
       <div class="field"><select id="owner-select" aria-label="Account">
         <option value="">No account</option>
-        ${sorted.map((p) => `<option value="${p.id}" ${p.id === r.created_by ? 'selected' : ''}>${esc(p.full_name || p.email)} · ${esc(p.email)}</option>`).join('')}
+        ${sorted.map((p) => `<option value="${p.id}" ${p.id === r.created_by ? 'selected' : ''}>${esc(p.full_name || p.email)} · ${isDeleted(p) ? 'account deleted' : esc(p.email)}</option>`).join('')}
       </select></div>
       <div id="owner-errors"></div>
       <button type="button" class="btn btn-sm" id="owner-save">Save</button>

@@ -24,7 +24,7 @@ export const addComment = async (kind, id, body) => unwrap(await supabase.rpc('o
 export const deleteComment = async (id) => unwrap(await supabase.rpc('os_delete_comment', { p_id: id }));
 
 let peopleCache = null;
-const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap)
+const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap).then((all) => all.filter((p) => !isDeleted(p)))
   .catch((e) => ((peopleCache = null), Promise.reject(e))));
 
 const sortKey = (e) => String(e.sortAt || (e.dateOnly ? `${String(e.when || '9999').slice(0, 10)}T23:59:59` : e.when || '9999'));

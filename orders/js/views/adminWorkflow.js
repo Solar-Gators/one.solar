@@ -8,7 +8,7 @@
 import { appUrl } from '../../../shared/onesolar.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } from '../ui.js';
+import { esc, isDeleted, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } from '../ui.js';
 import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '../formFields.js';
 import { RULE_TYPES, EVENTS, PLACEHOLDERS, workflowSettings } from '../workflow.js';
 import { adminHeader, about } from './admin.js';
@@ -31,7 +31,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
   const reviewerRoles = new Set(rolePerms.filter((rp) => rp.permission === 'request.review').map((rp) => rp.role));
   const isReviewer = (p) => (p.roles || []).some((r) => reviewerRoles.has(r));
   // Chief Engineers first, then everyone else.
-  const everyone = [...people].sort((a, b) => isReviewer(b) - isReviewer(a) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
+  const everyone = people.filter((p) => !isDeleted(p)).sort((a, b) => isReviewer(b) - isReviewer(a) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
   // 117: someone who left the team never holds a request up: the database leaves them out.
   const onTeam = (id) => (people.find((p) => p.id === id)?.roles || []).some((r) => !['guest', 'alumni'].includes(r));
   const nameOf = (id) => {
@@ -538,9 +538,9 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       const box = el.querySelector('#send-result');
       try {
         const { sent: n, left_out: left } = await api.sendHeldMessages({ onlyCount: true });
-        const note = left ? `<p class="muted small">${left} left out: the event started or was cancelled, or the person isn't invited any more or already got it.</p>` : '';
+        const note = left ? `<p class="muted small">${left} left out: no longer true (the event or shift is over, cancelled or has another time, or the person isn't on it any more), or a newer message about the same thing goes instead.</p>` : '';
         if (!n) box.innerHTML = `<div class="alert alert-info">None of the held messages are still in date, so there is nothing to send.</div>${note}`;
-        else if (await ask({ title: `Send ${n} held message${n === 1 ? '' : 's'}?`, text: 'They waited because one person had reached the daily limit. Invitations go out with the event\'s time and place as they are now. Gmail sends about 500 emails a day for the whole team.', ok: n === 1 ? 'Send it' : 'Send them' })) {
+        else if (await ask({ title: `Send ${n} held message${n === 1 ? '' : 's'}?`, text: 'They waited because one person had reached the daily limit. Only what is still true goes out, and only the latest message about each event or shift. Gmail sends about 500 emails a day for the whole team.', ok: n === 1 ? 'Send it' : 'Send them' })) {
           await api.sendHeldMessages();
           await sendNow(box, note);
         }

@@ -97,6 +97,8 @@ export const ev = {
   /** 134: what to add to "Saved." when some of its email waits for an Admin (one person can cause 300 emails a day). */
   heldNote: (saved) => (saved?.email_held ? ` ${saved.email_held === 1 ? '1 email waits' : `${saved.email_held} emails wait`} for an Admin to send: you've reached the most one person can send in a day. Everyone invited can already see it in one.solar.`
     + (saved.email_dropped ? ` ${saved.email_dropped} more won't be emailed.` : '') : ''),
+  /** 134: how much of the email I caused in the last minute is held. */
+  myHeld: () => call('my_held_notifications', {}),
   savePoll: (id, p) => call('ev_save_poll', { p_id: id, p }),
   setPollOpen: (id, open) => call('ev_set_poll_open', { p_poll: id, p_open: open }),
   removePoll: (id) => call('ev_delete_poll', { p_poll: id }),

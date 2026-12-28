@@ -174,6 +174,56 @@ await test('an Admin sends everything held that is still in date, once, as the e
   assert.equal(r.left_out, await box(`held and status = 'failed'`));
 });
 
+await test('shift messages: only what is still true, and only the latest about each shift, for each person', async () => {
+  await on();
+  const at = (h) => new Date(Date.now() + h * 36e5).toISOString();
+  const s = await by(lead, 'ev_save_schedule', null, { title: 'Crew', invite: { all: true }, mode: 'assign' });
+  assert.equal((await by(lead, 'ev_publish_schedule', s.id, 'published', false)).email_held, 0);
+  const shift = async (label, h) => {
+    const e = await by(lead, 'ev_save_shift', null, { schedule_id: s.id, label, title: label, starts_at: at(h), ends_at: at(h + 1), roles: [{ name: 'Anyone', min: 1, max: 9 }] });
+    return { ...e, role: (await one(`select id from ev_shift_roles where event_id = $1`, [e.id])).id };
+  };
+  const [booth, over, off, kept, swap, gone] = [await shift('Booth', 50), await shift('Over', 51), await shift('Off', 52), await shift('Kept', 53), await shift('Swap', 54), await shift('Gone', 55)];
+  // the lead has caused all they may today, of both kinds
+  await db.query(`insert into notification_outbox (event, email, channel, payload, status, caused_by) select 'event_invite', 'x@ufl.edu', 'email', jsonb_build_object('what', w), 'sent', null
+    from generate_series(1, 300) g, unnest(array['You''re invited: x', 'Cancelled: x']) w`);
+  await db.query(`update notification_outbox set caused_by = $1`, [lead]);
+  const put = (sh, who) => by(lead, 'ev_assign', sh.role, who, false);
+  for (const sh of [booth, over, off, kept, swap]) await put(sh, felix);
+  await put(kept, dante);
+  await put(gone, felix);
+  const c = await one(`select id from ev_commitments where event_id = $1`, [gone.id]);
+  await by(lead, 'ev_save_shift', booth.id, { starts_at: at(60), ends_at: at(61) });
+  await by(lead, 'ev_save_shift', booth.id, { starts_at: at(70), ends_at: at(71) });
+  await by(lead, 'ev_save_shift', off.id, { cancelled: true, cancel_note: 'Rain' });
+  await db.query(`update ev_events set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = $1`, [over.id]);
+  await by(lead, 'ev_cancel_commitment', c.id, 'Not needed');
+  const held = await all(`select payload ->> 'what' w from notification_outbox where held order by id`);
+  assert.equal(held.length, 11, JSON.stringify(held));
+  assert.equal(await by(lead, 'my_held_notifications'), 11);
+  assert.equal(await by(felix, 'my_held_notifications'), 0);
+  const r = await by(admin, 'send_held_notifications', false);
+  const out = await all(`select recipient_id u, payload ->> 'what' w, payload ->> 'details' d from notification_outbox where status = 'pending' and retried_at is not null order by id`);
+  assert.deepEqual(out.map((m) => [m.u === felix ? 'Felix' : 'Dante', m.w]), [['Felix', 'Confirm your shift: Crew · Kept'], ['Felix', 'Confirm your shift: Crew · Swap'], ['Dante', 'Confirm your shift: Crew · Kept'],
+    ['Felix', 'Shift moved: Crew · Booth'], ['Felix', 'Shift cancelled: Crew · Off'], ['Felix', 'Taken off a shift: Crew · Gone']]);
+  const { t } = await one(`select evx_when(starts_at) t from ev_events where id = $1`, [booth.id]);
+  assert.ok(out[3].d.includes(t), 'the time it has now');
+  assert.deepEqual(r, { sent: 6, left_out: 5 });
+  assert.deepEqual(await by(admin, 'send_held_notifications', false), { sent: 0, left_out: 5 });
+});
+
+await test('publishing a schedule says how many messages wait; closed or over, none of them goes', async () => {
+  await on();
+  const s = await by(lead, 'ev_save_schedule', null, { title: 'Crew', invite: { people: [felix, dante] } });
+  await db.query(`insert into notification_outbox (event, email, channel, payload, status) select 'event_invite', 'x@ufl.edu', 'email', '{}', 'sent' from generate_series(1, 300)`);
+  await db.query(`update notification_outbox set caused_by = $1`, [lead]);
+  const p = await by(lead, 'ev_publish_schedule', s.id, 'published', true);
+  assert.deepEqual([p.status, p.email_held, p.email_dropped], ['published', 2, 0]);
+  assert.equal((await by(admin, 'send_held_notifications', true)).sent, 2);
+  await by(lead, 'ev_publish_schedule', s.id, 'closed', false);
+  assert.deepEqual(await by(admin, 'send_held_notifications', false), { sent: 0, left_out: 2 });
+});
+
 // ---- 2. deleting an account -----------------------------------------------------------------------------------------
 console.log('Deleting an account');
 async function item(over = {}) {
@@ -234,6 +284,8 @@ await test('someone who used everything is deleted: every table that points at a
   }
   await db.exec(`set session_replication_role = origin`);
   await db.query(`update pm_views set sharing = 'private', name = 'Mine' where owner_id = $1`, [dante]);
+  await db.query(`insert into eval_assignments (type_id, subject_kind, subject_value, evaluator_kind, evaluator_value) values ('member', 'role', 'member', 'person', $1)`, [dante]);
+  await db.exec(`set session_replication_role = replica; update pm_people set kind = 'watch'; set session_replication_role = origin`);
   await db.query(`insert into pm_views (owner_id, kind, name, sharing) values ($1, 'board', 'Everyone''s', 'team')`, [dante]);
 
   const before = await everything();
@@ -241,7 +293,7 @@ await test('someone who used everything is deleted: every table that points at a
   await db.exec('set constraints all immediate');
   const after = await everything();
   const changed = Object.keys(before).filter((t) => JSON.stringify(before[t]) !== JSON.stringify(after[t]));
-  assert.deepEqual(changed, [...ONLY_THEIRS, 'profiles', 'removed_people', 'role_changes'].sort());
+  assert.deepEqual(changed, [...ONLY_THEIRS, 'eval_assignments', 'pm_people', 'profiles', 'removed_people', 'role_changes'].sort());
   for (const t of ONLY_THEIRS.filter((x) => x !== 'pm_views')) {
     assert.deepEqual(after[t], before[t].filter((r) => !r.includes(dante)), `${t}: only their own rows go`);
   }
@@ -270,6 +322,31 @@ await test('shared boards go to someone who may manage them already; private one
     assert.ok((await one(`select 'boards' = any(pmx_caps_for($1, $2)) ok`, [space.id, owners[v]])).ok);
     assert.notEqual(owners[v], felix);
   }
+});
+
+await test('"who evaluates whom" falls back to the general rule when the person it names is deleted', async () => {
+  await db.query(`insert into eval_assignments (type_id, subject_kind, subject_value, evaluator_kind, evaluator_value) values
+    ('member', 'role', 'planner', 'person', $1), ('member', 'person', $2, 'person', $3), ('member', 'person', $3, 'person', $1)`, [coord, lead, dante]);
+  const who = async () => (await one(`select eval_assigned_evaluators('member', $1) w`, [lead])).w;
+  assert.deepEqual(await who(), [dante]);
+  await by(admin, 'deactivate_person', dante, '');
+  await by(admin, 'remove_person', dante, '');
+  assert.deepEqual(await who(), [coord]);
+  assert.equal((await one(`select count(*)::int n from eval_assignments`)).n, 1);
+});
+
+await test('a deleted person is nobody to choose: not for an approval rule, an eval rule or a name in an import', async () => {
+  const name = (await one(`select full_name n from profiles where id = $1`, [dante])).n;
+  await db.query(`insert into app_settings (key, value) values ('workflow', $1) on conflict (key) do update set value = excluded.value`,
+    [JSON.stringify({ rules: [{ name: 'All', when: [], then: { type: 'people', people: [dante] } }] })]);
+  const plan = async () => (await one(`select compute_approval_plan(gen_random_uuid()) p`)).p;
+  assert.deepEqual([(await plan()).type, (await plan()).people], ['people', [dante]]);
+  assert.equal((await one(`select profile_for_name($1) p`, [name])).p, dante);
+  await by(admin, 'deactivate_person', dante, '');
+  await by(admin, 'remove_person', dante, '');
+  assert.deepEqual([(await plan()).type, (await plan()).people], ['any', []]);
+  assert.equal((await one(`select profile_for_name($1) p`, [name])).p, null);
+  await assert.rejects(by(admin, 'eval_assign', { type_id: 'member', subject_kind: 'person', subject_value: lead, evaluator_kind: 'person', evaluator_value: dante }), /no longer exists/);
 });
 
 await test('a deleted account stays as it is, frees the name, and a guest who never joined goes completely', async () => {

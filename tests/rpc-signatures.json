@@ -1079,6 +1079,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_held_notifications": {
+  "args": "",
+  "returns": "integer",
+  "anon": false
+ },
  "my_inbox": {
   "args": "",
   "returns": "jsonb",
