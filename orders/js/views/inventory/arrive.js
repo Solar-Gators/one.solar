@@ -6,6 +6,7 @@
  * own id, so if one fails (or the connection drops) trying again only does what's left.
  */
 import { esc } from '../../ui.js';
+import { friendlyMessage, isNoAnswer } from '../../messages.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { matchLine, unitsPer, soundsLikeChemical, guessUnit, plainQty, datedLot, putInto } from '../../inventory/simple.js';
@@ -94,6 +95,7 @@ export async function arriveDialog(request) {
       if (!rows.length && !done.size) throw new Error('Tick what arrived.');
       const newPlace = rows.some(asks) ? await readPlace() : null;
       const problems = [];
+      let unsure = false;   // no answer came for one of them: it may be saved
       let status = '';
       for (const li of rows) {
         const l = lines.find((x) => x.line_id === li.dataset.line);
@@ -124,12 +126,13 @@ export async function arriveDialog(request) {
           li.classList.add('is-done');
           li.querySelectorAll('input, select').forEach((x) => (x.disabled = true));
         } catch (err) {
-          problems.push(`${l.item_name || 'Item'}: ${err.message}`);
+          unsure ||= isNoAnswer(err);
+          problems.push(`${l.item_name || 'Item'}: ${friendlyMessage(err)}`);
         }
       }
       invalidate();
       if (problems.length) {
-        const err = new Error(done.size ? 'Some of it was added. These still need fixing:' : 'Nothing was added yet:');
+        const err = new Error(done.size ? 'Some of it was added. These still need fixing:' : unsure ? 'This may not be in inventory yet:' : 'Nothing was added yet:');
         err.details = problems;
         throw err;
       }

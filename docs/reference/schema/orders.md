@@ -155,7 +155,7 @@ Triggers: season_plan_money
 - `review_request(id uuid, decision text, comment text)` → void · 117:150 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
 - `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 119:64
 - `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 106:220 · save_request: same as 010, plus History entries for submitting / resubmitting.
-- `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 045:131
+- `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 145:73
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 128:49 · needs `seasons.manage`
 - `save_season_step_seen(season text, step int, choices jsonb, done bool, seen jsonb)` → void · 128:130 · needs `seasons.manage`
 - `season_inbox()` → jsonb · 107:659 · needs `seasons.manage` / `request.order`

@@ -13,6 +13,7 @@ import { ask } from '../../../shared/ask.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, personChip, askText, moreMenu } from '../ui.js';
 import { typingOn, typed, liveBox, saved, clearSent } from '../keepTyping.js';
+import { onceOpen } from '../once.js';
 import { keepDraft, readDraft, dropDraft, dropDraftsOf } from '../../../shared/drafts.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { renderAttachments } from '../attachments.js';
@@ -86,6 +87,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   draft.justSaved = [];
   // The boxes' names for keepTyping.js: what's in them moves over when the page is drawn again, and survives an expired sign-in.
   const box = (key) => `sponsor:${card.id}:${key}`;
+  for (const key of ['comment', 'contact']) onceOpen(box(key));
   if (canEdit()) {
     for (const key of Object.keys(WRITE_UPS)) if (!(key in draft.text) && readDraft(box(key))) draft.text[key] = draft.was[key] = card[key] || '';
     draft.promise ||= readDraft(box('promise'))?.value || null;

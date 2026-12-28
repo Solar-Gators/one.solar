@@ -96,6 +96,7 @@ function refundFor(l, s) {
 async function refund(l, s) {
   const left = refundLeft(l);
   const before = l.refunded > 0;   // some of it came back already
+  const once = {};   // this window's own refund (api.addPurchaseOnce)
   const done = await pickDialog({ title: `Refund for ${l.number || `"${l.description}"`}`, ok: 'Record it',
     body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(left.toFixed(2))}"></div>
         <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayISO()}"></div>
@@ -106,7 +107,7 @@ async function refund(l, s) {
       if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
       const no = tooMuchBack(l, Number(amount));
       if (no) throw new Error(no);
-      await api.savePurchase(null, { season: s.season, description: refundText(l.description, l.number), amount: `-${amount}`, category: l.category,
+      await api.addPurchaseOnce(once, { season: s.season, description: refundText(l.description, l.number), amount: `-${amount}`, category: l.category,
         dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim(), ...(l.request ? { refund_of: l.request.id } : {}) });
       return `Refund of ${fmtMoney(Number(amount))} recorded.`;
     } });
