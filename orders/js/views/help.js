@@ -32,7 +32,7 @@ export const FIRST_WEEK = {
     'Give new people a first item. Your <a href="{inbox/#/inbox/updates}">Inbox</a> says when someone joins your subsystem.',
     'Post an update on your Space’s Overview (On track, At risk or Off track) so the Chief Engineers don’t have to ask.',
     'Link each parts request to the item that needs it. The item then shows whether the part has arrived.',
-    'Leaving the role? Use Hand over a role in <a href="{account/}">My account</a>.',
+    'Leaving the role? Use Hand over in <a href="{account/}">My account</a>: once for the role, once for what you still hold.',
   ]],
   integration_pm: ['Integration Project Manager', [
     'Open the <a href="{projects/#/projects/timeline}">Timeline</a> of every Space, and look for work that waits on another subsystem.',
@@ -46,6 +46,7 @@ export const FIRST_WEEK = {
   ]],
   treasurer: ['Treasurer', [
     'Order approved requests from the <a href="{orders/#/treasurer}">Queue</a>, and mark each one ordered with its ticket number.',
+    'Somebody paid for something themself? Once the department has paid them, mark it under Owed to people in <a href="{finances/#/finances/purchases}">Finances</a>.',
     'Keep <a href="{finances/}">Finances</a> up to date: steps, budgets, and purchases made outside the site.',
   ]],
   coordinator: ['Business Coordinator', [

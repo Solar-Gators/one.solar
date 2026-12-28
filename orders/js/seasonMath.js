@@ -99,7 +99,7 @@ export function endedSeason(past, { season, requests, purchases, funds, stages, 
   const isLater = new Set(later.map((c) => c.id));
   return { season, asEnded: true, funds, budgets: k.budgets || {}, ledger: k.ledger, later,
     // a request deleted from Orders since still counts: the money was spent
-    requests: [...requests.map((r) => (was.has(r.id) ? { ...r, subsystem: was.get(r.id).subsystem, title: was.get(r.id).title } : r)), ...k.requests.filter((r) => !here.has(r.id))],
+    requests: [...requests.map((r) => (was.has(r.id) ? { ...r, subsystem: was.get(r.id).subsystem, title: was.get(r.id).title } : r)), ...k.requests.filter((r) => !here.has(r.id)).map((r) => ({ ...r, already_paid: false }))],   // (nobody is owed for one that was deleted)
     purchases: [...purchases, ...k.purchases.filter((p) => p.request_id && !here.has(p.request_id) && !purchases.some((x) => x.id === p.id))],
     counted: [...then.filter((c) => !isLater.has(c.id)), ...later],
     orgNames: new Map(k.purchases.filter((p) => p.org_name).map((p) => [p.id, p.org_name])) };

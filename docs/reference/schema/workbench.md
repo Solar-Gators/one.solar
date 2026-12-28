@@ -231,7 +231,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_delete_project(id uuid, key text)` → jsonb · 073:34 · needs `projects.manage`
 - `pm_delete_role(id uuid)` → void · 148:537 · needs `Space role: members` · 098's; the "Builder" role holds the builder moves, so it stays
 - `pm_delete_view(id uuid)` → void · 051:3572 · needs `projects.manage` / `Space role: boards`
-- `pm_easy_moves(ids uuid[], keys text[])` → jsonb · 149:65
+- `pm_easy_moves(ids uuid[], keys text[])` → jsonb · 151:65
 - `pm_edit_comment(id uuid, body text)` → void · 051:2826 · needs `Space role: comment` / `Space role: delete`
 - `pm_export_config(project uuid, items bool)` → jsonb · 051:1117 · needs `Space role: view`
 - `pm_find_text(q text, project uuid)` → TABLE(item_id uuid, place text, words text) · 139:58
@@ -248,7 +248,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_pin_comment(id uuid, on bool)` → void · 139:260
 - `pm_post_space_update(project uuid, health text, body text)` → void · 101:490 · needs `Space role: configure`
 - `pm_project_spend(project uuid)` → jsonb · 060:27
-- `pm_quick_move(item uuid, to text, p jsonb)` → jsonb · 149:91 · needs `Space role: transition`
+- `pm_quick_move(item uuid, to text, p jsonb)` → jsonb · 151:91 · needs `Space role: transition`
 - `pm_remove_check(item uuid, step uuid)` → jsonb · 127:72
 - `pm_remove_ref(id uuid)` → void · 099:334 · needs `Space role: edit`
 - `pm_remove_resource_link(id uuid)` → void · 051:2988 · needs `Space role: create`
@@ -280,12 +280,12 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_set_member(project uuid, user uuid, role uuid)` → void · 098:267 · needs `Space role: members`
 - `pm_set_picture(id uuid, p jsonb)` → void · 148:257
 - `pm_set_ref_qty(ref uuid, qty numeric)` → void · 099:351 · needs `Space role: view` / `Space role: edit`
-- `pm_start_by_itself(item uuid, why text)` → jsonb · 149:118 · needs `Space role: view`
+- `pm_start_by_itself(item uuid, why text)` → jsonb · 151:118 · needs `Space role: view`
 - `pm_subsystem_spend(project uuid)` → jsonb · 099:626
 - `pm_test_automation(project uuid, p jsonb)` → jsonb · 051:3283 · needs `Space role: automations`
 - `pm_tick_check(item uuid, step uuid, done bool)` → jsonb · 127:61
 - `pm_transition(id uuid, transition uuid, p jsonb)` → jsonb · 148:387 · needs `projects.manage` / `Space role: transition` · 051's; a builder's move asks for that process's list instead of a role
-- `pm_undo_move(item uuid)` → jsonb · 149:148 · needs `Space role: transition`
+- `pm_undo_move(item uuid)` → jsonb · 151:148 · needs `Space role: transition`
 - `pm_unlink(id uuid)` → void · 051:2917 · needs `Space role: plan`
 - `pm_update_item(id uuid, version int, p jsonb)` → jsonb · 051:2494
 - `pm_visible()` → uuid[] · 072:103 · needs `projects.manage` / `projects.view` / `projects.create`
@@ -312,8 +312,8 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_custom_text(custom jsonb)` → text · 093:44
 - `pmx_default_config()` → jsonb · 051:1068
 - `pmx_delete_item_073(id uuid, dry_run bool)` → jsonb · 073:13 · needs `Space role: delete`
-- `pmx_easy_move(item pm_items, to text)` → pm_transitions · 149:25 · needs `projects.manage`
-- `pmx_easy_needs(item pm_items, to text)` → jsonb · 149:49
+- `pmx_easy_move(item pm_items, to text)` → pm_transitions · 151:25 · needs `projects.manage`
+- `pmx_easy_needs(item pm_items, to text)` → jsonb · 151:49
 - `pmx_ensure_space(subsystem uuid)` → uuid · 072:41
 - `pmx_export(project uuid, items bool)` → jsonb · 051:1078
 - `pmx_field_names(project uuid, keys text[])` → text · 051:2108
@@ -322,7 +322,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_free_key(project uuid, name text)` → text · 148:72
 - `pmx_has(user uuid, permission text)` → bool · 096:35
 - `pmx_is_process(type uuid)` → bool · 148:34
-- `pmx_keep_move(was pm_items, after bigint, by_itself bool)` → void · 149:81
+- `pmx_keep_move(was pm_items, after bigint, by_itself bool)` → void · 151:81
 - `pmx_kind_into(project uuid, k pm_kinds)` → void · 148:514 · 063's; a making Space doesn't get the team's kinds of work
 - `pmx_lead_caps()` → text[] · 098:24
 - `pmx_leads_space(project uuid, user uuid)` → bool · 115:75
@@ -372,5 +372,5 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_permanent` · 051:668
 - `pmx_project_kinds` · 063:135
 - `pmx_space_for_subsystem` · 072:64
-- `pmx_tell_builders` · 148:365
+- `pmx_tell_builders` · 150:582 · 148's; somebody who left the team doesn't count, so a list with only them on it tells the Space's lead
 - `pmx_type_kind` · 063:110
