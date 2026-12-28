@@ -3,7 +3,7 @@
  *
  *   npm run clearer:practice        → http://localhost:5236/
  *
- * The switch at the top says who you are: Member, Lead, Treasurer, Admin or Guest. What you change stays until this is
+ * The switch at the top says who you are: Member, Lead, Chief Engineer, Treasurer, Admin or Guest. What you change stays until this is
  * stopped; every start is the same team again. The real database can't be reached: its address is taken out of everything
  * sent, and the browser is told to refuse other sites. The team is made once (a few minutes, tools/clearer-practice-team.mjs)
  * and kept in the computer's temporary folder.
