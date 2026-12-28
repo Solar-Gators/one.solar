@@ -7,6 +7,8 @@
 #   deploy → publishes it. Runs only after the repository variable PAGES_FROM_ACTIONS is "true", which
 #            you set when you switch Settings → Pages → Source to "GitHub Actions" (docs/RELEASING.md).
 #            Until then the site keeps publishing from the branch exactly as before.
+#   live   → the live pages really are this version (tools/check-live.mjs).
+#   stuck  → only after a failure: says that the release has to be finished, and by whom.
 #
 # Check the gate any time: Actions → Deploy site → Run workflow → tick "Fail the tests on purpose".
 # The test job fails and build + deploy show as skipped; the live site is unchanged.
@@ -90,3 +92,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  live:
+    name: Is it live?
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The live pages are this version (up to 10 minutes)
+        run: node tools/check-live.mjs ${{ github.sha }}
+
+  # A new database update has run by now, tests or not, so a release that stops halfway has to be finished.
+  stuck:
+    name: This release needs someone
+    needs: [test, build, deploy, live]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say what to do
+        run: |
+          say="This release isn't finished: tests ${{ needs.test.result }}, publishing ${{ needs.deploy.result }}, live check ${{ needs.live.result }}. The database may already be newer than the site. Whoever merged it finishes it now: docs/RELEASING.md, When a release gets stuck."
+          echo "::error::$say"
+          echo "$say" >> "$GITHUB_STEP_SUMMARY"
+          exit 1

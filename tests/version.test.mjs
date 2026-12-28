@@ -35,8 +35,12 @@ test('same build, same database: nothing to say', () => {
 test('a newer build is live: reload', () => {
   assert.equal(verdict({ liveSha: 'def456', schemaVersion: 43 }, live), 'reload');
 });
-test('the database is newer than this page: reload (an old page may save things wrongly)', () => {
-  assert.equal(verdict({ liveSha: 'abc123', schemaVersion: 44 }, live), 'reload');
+test("the database is newer, but this is still the newest page: the update is on its way (reloading wouldn't help)", () => {
+  assert.equal(verdict({ liveSha: 'abc123', schemaVersion: 44 }, live), 'coming');
+  assert.equal(verdict({ liveSha: '', schemaVersion: 44 }, live), 'coming');   // couldn't ask which page is live
+});
+test('the database is newer and the new page is live: reload', () => {
+  assert.equal(verdict({ liveSha: 'def456', schemaVersion: 44 }, live), 'reload');
 });
 test('the database is older than this page: it is being updated', () => {
   assert.equal(verdict({ liveSha: 'abc123', schemaVersion: '42' }, live), 'updating');

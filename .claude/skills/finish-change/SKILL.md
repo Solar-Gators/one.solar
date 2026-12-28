@@ -27,6 +27,8 @@ description: Finish a change to one.solar with evidence, by running the right te
    **wasn't** checked.
 7. **Merge** with `gh pr merge --auto --merge` if the person has agreed to the change (see "Ask the person first" in CLAUDE.md).
    If a check fails, find the cause and fix it. Never loosen the check.
-8. **After it merges**, about 15 minutes later: `https://one.ufsolargators.org/version.json` shows the new commit, and after a
+8. **After it merges, stay until it is live.** `gh run list --workflow deploy.yml --limit 1`, then `gh run watch <id> --exit-status`
+   (2 to 25 minutes). Red: the database may be ahead of the site, so finish it now:
+   [docs/RELEASING.md → When a release gets stuck](../../../docs/RELEASING.md#when-a-release-gets-stuck). Green: after a
    migration, Admin → one.solar → Diagnostics shows its number (ask the person to look). Then tell them what is live and
    what they should try.

@@ -39,8 +39,10 @@ No approval from a second person is needed, so the tests are what protects the s
   - **Build:** `tools/build-site.mjs` copies only the site: the home page, one folder per app, `hub/` and `shared/` (the list is `SITE_PATHS` in that file). It adds `version.json` (the commit) so you can tell what's live.
   - **Not published:** `docs/`, `supabase/`, `tools/`, `tests/`, `README.md` and the package files. They stay readable on GitHub.
   - **Deploy:** publishes to GitHub Pages, only once the switch below is done.
+  - **Is it live?** asks the live site for this commit for up to 10 minutes, then opens the main pages (`tools/check-live.mjs`; `npm run live` does the same from your computer).
+  - **This release needs someone** shows up only when something failed, and says what to do.
 
-**After a deploy, open pages notice:** `shared/version-check.js` compares the page's commit with `version.json` (on load and when a tab regains focus), and shows "one.solar was updated. Reload." If the database is behind the page (a migration not run yet) the banner says so instead. Each page's code is fetched when it is opened (`orders/js/pageCode.js`), so an open tab also checks right then: if a newer version is live it asks to reload instead of mixing old and new files.
+**After a deploy, open pages notice:** `shared/version-check.js` compares the page's commit with `version.json` (on load and when a tab regains focus), and shows "one.solar was updated. Reload." If the database is already newer but the new pages aren't there yet, it says "An update of one.solar is on its way" and looks again every 2 minutes, because reloading wouldn't help yet. If the database is behind the page (a migration not run yet) the banner says so instead. Each page's code is fetched when it is opened (`orders/js/pageCode.js`), so an open tab also checks right then: if a newer version is live it asks to reload instead of mixing old and new files.
 
 ## One-time setup (a repo admin, in GitHub): done 2026-11-14
 
@@ -86,6 +88,14 @@ Direct pushes to `main` are refused: push a branch, open a pull request, and mer
    6. The ⊞ app switcher jumps between apps.
    7. Sign out from one app signs you out of the others.
 7. A database update in the pull request runs by itself when it merges, before the new pages are live. So it must also work with the pages that are live now (see MAINTAINING.md → Database updates).
+
+## When a release gets stuck
+A new database update runs at the merge, so a deploy that stops leaves the database ahead of the site. **Whoever merged it (or the assistant that did) stays until the live check is green**; GitHub also emails the person whose merge it was.
+1. Open the red run: Actions → **Deploy site**, or `gh run list --workflow deploy.yml --limit 1`, then `gh run view <id> --log-failed`.
+2. **A fault that has nothing to do with the change** (a connection that dropped): Re-run failed jobs. Write the cause down; twice the same one is a bug to fix.
+3. **A real fault:** fix it in a new pull request right away, or revert the merge (below; keep its migration file).
+4. **"Is it live?" is red but deploy is green:** look at [GitHub's status page](https://www.githubstatus.com/), then `npm run live` again. Still the old version: re-run the deploy job.
+5. Done when `npm run live` says the commit is live.
 
 ## Reverting a front-end change
 

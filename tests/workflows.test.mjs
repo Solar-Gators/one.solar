@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { pick, ranSomething } from './run-all.mjs';
 import { shares, TIMES } from './run-browser.mjs';
 import { alreadyTested, noteName } from '../tools/already-tested.mjs';
+import { problemWith } from '../tools/check-live.mjs';
 import { secondsIn, middle } from '../tools/test-times.mjs';
 
 const require = createRequire(import.meta.url);
@@ -210,6 +211,27 @@ test('"tested already" is a yes only for the same files, on the same main, in a 
   const yes = Object.keys(answers).filter((k) => answers[k]);
   assert.deepEqual(yes, ['same', 'waits']);
   assert.equal(noteName({ tree: 'tree1', base: 'main1' }), NOTE.name);
+});
+
+/** A site that becomes `sha` after a while; the clock jumps with every wait. */
+const site = (over) => {
+  let t = 0;
+  const files = () => ({ 'version.json': JSON.stringify({ sha: t >= (over.after || 0) ? 'newcommit1' : 'oldcommit1' }), 'shared/version.js': `VERSION = "${over.code || 'newcommit1'}"`, ...over.files });
+  const get = async (p) => ({ ok: p !== over.broken, text: files()[p] ?? '<html>' });
+  return problemWith('newcommit1', get, { now: () => t, wait: async (ms) => { t += ms; } });
+};
+const looks = [await site({}), await site({ after: 5 * 60_000 }), await site({ after: 60 * 60_000 }), await site({ code: 'oldcommit1' }), await site({ broken: 'orders/' }), await site({ files: { 'version.json': 'Not found' } })];
+test('after publishing, the live site is asked for up to 10 minutes, and a release that stops says so', () => {
+  assert.deepEqual(looks.slice(0, 2), ['', '']);
+  assert.match(looks[2], /still oldcommi, not newcommi/);
+  assert.match(looks[3], /old one/);
+  assert.match(looks[4], /orders\/ doesn't open/);
+  assert.match(looks[5], /not answering/);
+  assert.deepEqual(needsOf(deploy.jobs.live), ['deploy']);
+  assert.equal(deploy.jobs.live.if, "${{ !cancelled() && needs.deploy.result == 'success' }}");
+  assert.match(runs(deploy.jobs.live), /node tools\/check-live\.mjs \$\{\{ github\.sha \}\}/);
+  assert.deepEqual(needsOf(deploy.jobs.stuck), ['test', 'build', 'deploy', 'live']);
+  assert.equal(deploy.jobs.stuck.if, '${{ failure() }}');
 });
 
 test('the note is left by pull requests only, after "Tests" passed, on the merge being tested', () => {
