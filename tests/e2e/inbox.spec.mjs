@@ -4,7 +4,7 @@
  * rows match what my_inbox returns; tests/inbox.test.mjs checks the database side.
  */
 import { test, expect } from '@playwright/test';
-import { watch } from './helpers.mjs';
+import { watch, open, signUp } from './helpers.mjs';
 
 test('what needs you: what holds others up, then urgent, links into each app; Show all is remembered', async ({ page }) => {
   const problems = await watch(page);
@@ -49,4 +49,37 @@ test('nothing waiting: one quiet line; guests and signed-out visitors get no lis
   await page.goto('/?fake=out');
   await expect(page.locator('#hello')).toBeVisible();
   await expect(page.locator('#inbox')).toBeHidden();
+});
+
+test('Today\'s request numbers are the lists they open: this season, on "All open"; awaiting delivery opens on that list', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia-today@ufl.edu', password: 'fake-only-today-pass-1' }, ['member', 'treasurer']);
+  const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
+  const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);
+  await q('delete from requests');
+  const add = (from, to, status, year) => q(`insert into requests (request_number, title, status, season, requester) select 'SG20-' || g, 'Part ' || g, $1, $2, 'Someone Else' from generate_series($3::int, $4::int) g`, [status, year, from, to]);
+  await add(100, 101, 'Submitted', season);
+  await add(110, 110, 'Changes Requested', season);
+  await add(120, 149, 'Approved', season);
+  await add(200, 202, 'Ordered', season);
+  await add(210, 219, 'Received', season);
+  await add(300, 304, 'Ordered', '2019-2020');
+
+  await open(page, '/', '#today-stats a');
+  const stat = page.locator('#today-stats a', { hasText: 'Open requests' });
+  await expect(stat.locator('.today-stat-value')).toHaveText('36');
+  await expect(stat).toContainText('2 awaiting approval · 30 to order · 5 from earlier seasons');
+  const wait = page.locator('#inbox .inbox-row', { hasText: '8 orders awaiting delivery' });
+  await expect(wait).toContainText('5 from earlier seasons');
+  await stat.click();
+  await expect(page.locator('.list-views [aria-pressed="true"]')).toContainText('All open');
+  await expect(page.locator('[data-list-count]')).toContainText('36');
+
+  await open(page, '/', '#inbox .inbox-row');
+  await wait.click();
+  await expect(page.locator('.page-header .subtitle')).toContainText('8 awaiting delivery ($0.00), 5 from earlier seasons');
+  await expect(page.getByRole('heading', { name: 'Awaiting delivery' })).toBeInViewport();
+  await expect(page.locator('h1')).not.toBeInViewport();
+  await expect(page).toHaveURL(/#\/treasurer$/);   // a reload starts at the top again
+  expect(problems).toEqual([]);
 });

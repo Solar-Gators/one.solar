@@ -111,7 +111,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 - The review box says who has to approve (e.g. "all of: Griffin ✓, Cara") and, if budgets are set up, how much of the budget is used and what approving would bring it to. (An approver who can't see Finances only reads by how much it would go over.)
 
 ### Ordering and delivery (Treasurer)
-- **Queue → To order & deliveries** has two lists: **To order** (approved) and **Awaiting delivery** (ordered). For the Treasurer, **Queue** opens here.
+- **Queue → To order & deliveries** has two lists: **To order** (approved) and **Awaiting delivery** (ordered), from every season: an order from last season is still on its way. The numbers on top say how many are from earlier seasons, because Finances and Requests show one season at a time. For the Treasurer, **Queue** opens here; "awaiting delivery" on Today or in the Inbox opens it at that list.
 - **Needed by:** both lists show the date the requester gave, with "5 days late" in red once it has passed and "in 3 days" within a week. To order starts with the soonest. The line at the top counts what is late or needed within 7 days; click it to see only those, and **Show all** to go back. An Admin's own columns and sort (**Lists, layout & Excel**) still win.
 - **Mark as Ordered:** record the order date, ticket / department order number (required unless turned off in Orders → Settings → Dropdowns & rules), and any notes.
 - **Purchasing step:** while a request waits to be ordered, set where it is with MAE / ECE purchasing (Request sent, Dept approved, or a step of your own) from the request's **Place order** box or the **Step** dropdown in To order. It's the same step as on Finances. (Needs `025_treasurer_tools.sql`.)
@@ -198,6 +198,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 ### Finding things
 - **Home:** requests waiting for your approval come first, with what the budget would be after each; then what's waiting to arrive (three at a time), with **Received** on each line.
 - **Every page has the same top:** its name, one main button, and **⋯** for everything else; tabs sit under the name.
+- **Today's "Open requests"** is this season's, and opens Requests on **All open** with the same number. What is still open from before is said next to it ("5 from earlier seasons").
 - **Requests:** this season's requests, with three tabs under the name: **Requests**, **Archive** and **Download Excel**. A season picker lets you look back at earlier seasons.
 - **Your name (top right):** My account & notifications, Help (once your team writes it), and Sign out.
 - **Home:** click the logo (or "Orders") at the top left. It shows what needs you right now, your latest requests, and how ordering works. It is the page the site opens on.
