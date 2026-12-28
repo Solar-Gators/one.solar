@@ -123,9 +123,9 @@
 @media (max-width: 640px) {
   /* The car, whether it's saved, and "•••" share one line. Who saved it is one tap away. */
   .gwt-car { flex: 0 1 auto; min-width: 0; max-width: 46vw; min-height: 44px; }
-  :root .studio-shell button.save-state.gwt-state { flex: 0 1 auto; min-width: 0; min-height: 44px; }
+  :root .studio-shell button.save-state.gwt-state { flex: 1 1 84px; min-width: 0; max-width: max-content; min-height: 44px; }   /* starts small, or a narrow phone puts "•••" on a line of its own */
   .gwt-state > span { min-width: 0; }
-  .gwt-state b { overflow: hidden; text-overflow: ellipsis; }
+  .gwt-state b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gwt-state small { display: none; }
   .topbar { flex-wrap: wrap; }
   :is(.gwt, .ask-dialog) .form-actions .btn { flex: 1 1 auto; min-height: 44px; }

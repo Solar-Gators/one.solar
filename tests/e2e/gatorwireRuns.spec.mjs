@@ -328,7 +328,14 @@ test('the drawing has the room: the zoom buttons float, and on a phone the files
 
   await page.setViewportSize({ width: 390, height: 780 });
   const top = (css) => page.locator(css).evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  expect(new Set([await top('.gwt-car'), await top('.gwt-state'), await top('.menu-button')]).size).toBe(1);
+  const oneLine = async () => new Set([await top('.gwt-car'), await top('.gwt-state'), await top('.menu-button')]).size;
+  for (const width of [340, 360, 390]) {   // also with wider letters than this computer's
+    await page.setViewportSize({ width, height: 780 });
+    expect(await oneLine(), `${width} wide`).toBe(1);
+    const wide = await page.addStyleTag({ content: '.topbar * { letter-spacing: 1.4px !important; }' });
+    expect(await oneLine(), `${width} wide, wide letters`).toBe(1);
+    await wide.evaluate((el) => el.remove());
+  }
   expect(await top('.gw-find')).toBe(await top('.gw-table-button'));
   await expect(page.locator('.gw-file')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeInViewport();

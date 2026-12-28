@@ -140,6 +140,18 @@ test('a lead allows it from the Inbox; then the change saves by itself, and says
   expect(problems).toEqual([]);
 });
 
+test('a window that was closed is gone at once, also when the browser is slow to say so', async ({ page }) => {
+  await team(page);
+  await become(page, LEAD.email);
+  await page.evaluate(() => document.addEventListener('close', (e) => e.stopImmediatePropagation(), true));   // it never says so
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.gwt-state').click();
+    await expect(box(page)).toBeVisible();
+    await box(page).locator('.gwt-x').click();
+    await expect(box(page)).toHaveCount(0);
+  }
+});
+
 test('giving access with the picker, answering in GatorWire, and ending it', async ({ page }) => {
   await team(page);
   await by(page, 'vic@ufl.edu', 'gw_ask', [null, '']);

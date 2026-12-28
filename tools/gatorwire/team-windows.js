@@ -40,7 +40,10 @@ function windowFor(name, title, draw, wide = false) {
     let from = null;
     el.addEventListener('pointerdown', (e) => { from = e.target; });
     el.addEventListener('click', (e) => { if (e.target.closest('.gwt-x') || (e.target === el && from === el && !el.querySelector('input:not([type=checkbox], [type=radio]), textarea'))) el.close(); });
-    el.addEventListener('close', () => { open.delete(name); el.remove(); resolve(); });
+    // Gone at once: the browser's own "close" can come late, and until then this window couldn't be opened again. Esc has only that.
+    const gone = () => { if (open.get(name) === el) open.delete(name); el.remove(); resolve(); };
+    el.close = () => { HTMLDialogElement.prototype.close.call(el); gone(); };
+    el.addEventListener('close', gone);
     open.set(name, el);
     document.body.append(el);
     el.showModal();
