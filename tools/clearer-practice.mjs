@@ -39,7 +39,7 @@ if (!existsSync(TEAM)) {
 const db = new PGlite({ parsers: { 1082: (v) => v }, loadDataDir: new Blob([await readFile(TEAM)]) });
 
 /** Who the switch offers: somebody with just that role, who has done the most. */
-const WHO = [['Member', 'member'], ['Lead', 'subsystem_lead'], ['Treasurer', 'treasurer'], ['Admin', 'admin'], ['Guest', 'guest']];
+const WHO = [['Member', 'member'], ['Lead', 'subsystem_lead'], ['Chief Engineer', 'ce'], ['Treasurer', 'treasurer'], ['Admin', 'admin'], ['Guest', 'guest']];
 const LOOK_AS = [];
 for (const [label, role] of WHO) {
   const { rows: [p] } = await db.query(`select p.id, p.email, p.full_name from profiles p where exists (select 1 from profile_roles r where r.user_id = p.id and r.role = $1)
