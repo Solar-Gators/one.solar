@@ -12,7 +12,7 @@ const EXPIRED = /jwt expired|invalid jwt|refresh token|session (has )?expired|no
 // No answer came. It may have arrived all the same, so never say it wasn't saved.
 export const OFFLINE_TEXT = "one.solar didn't answer. If you were saving something, it may or may not be saved: check your connection, then look before you try again.";
 /** The same for a save that can be sent again safely (once.js, a new request): the database never does it twice. */
-export const RETRY_TEXT = "one.solar didn't answer, so we can't tell if this was saved. Check your connection and try again: it won't be saved twice.";
+export const RETRY_TEXT = "one.solar didn't answer, so we can't tell if this was saved. Check your connection and press the button again: it won't be saved twice.";
 export const FIRST_TRY_TEXT = "Your first try was saved after all. What's in the box now is different and isn't saved yet: send it too, or clear the box.";
 export const PERMISSION_TEXT = "Your role doesn't allow that. If you need to do it, ask an Admin or your Chief Engineer for a role that can.";
 export const EXPIRED_TEXT = 'Your sign-in expired, so this wasn\'t saved. Sign in again in another tab, then come back here and save it again.';

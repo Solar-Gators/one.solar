@@ -12,22 +12,31 @@ import { supabase } from './supabase.js';
 import { keepDraft, readDraft, dropDraft, draftOwner } from '../../shared/drafts.js';
 import { FIRST_TRY_TEXT, isNoAnswer } from './messages.js';
 
-const ids = new Map();   // for a browser that can't keep drafts
+const ids = new Map();   // this page's
 const name = (key) => `once:${key}`;
 const mine = (key) => `${draftOwner()}:${key}`;
 
-/** The id for this save: the one an unanswered try used, or a new one. */
-export function onceId(key) {
-  const id = readDraft(name(key))?.value || ids.get(mine(key)) || crypto.randomUUID();
+/**
+ * The id for what's in the box called `key` (its data-typing name): the one an unanswered try used, or a new one. After a
+ * reload the old one counts only if the words came back with it.
+ */
+function onceId(key) {
+  const id = ids.get(mine(key)) || (readDraft(key) && readDraft(name(key))?.value) || crypto.randomUUID();
   ids.set(mine(key), id);
   keepDraft(name(key), id);
   return id;
 }
-/** Answered: the next one is a new save. */
-export function onceDone(key) {
+/** Answered, or the box was emptied: what's written next is a new one. */
+function onceDone(key) {
   ids.delete(mine(key));
   dropDraft(name(key));
 }
+/** A page shows its box: without words kept from before it's an empty, new one. */
+export const onceOpen = (key) => readDraft(key) || onceDone(key);
+globalThis.document?.addEventListener('input', (e) => {
+  const key = e.target.dataset?.once || e.target.dataset?.typing;
+  if (key && !key.startsWith('~') && !e.target.value.trim()) onceDone(key);
+});
 
 const missing = (e) => e?.code === 'PGRST202' || e?.code === '42883';
 

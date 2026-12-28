@@ -103,5 +103,30 @@ await test('a purchase someone changed since is not overwritten by trying again'
   assert.deepEqual(await bought(), ['Foam 9']);
 });
 
+const { onceOpen } = await import('../orders/js/once.js');
+const card = (await all(`insert into sponsor_cards (name, stage, season) values ('Ford', 'contacted', current_season()) returning id`))[0].id;
+const history = async (kind) => (await all(`select body from sponsor_activity where kind = $1 order by created_at`, [kind])).map((r) => r.body);
+await test('a note: the words still in the box are the same note; the same words in a new, empty box are another one', async () => {
+  const box = `sponsor:${card}:comment`;
+  drafts.keepDraft(box, 'Called');   // what keepTyping.js does as it's typed
+  await lose(() => api.addSponsorComment(card, 'Called'));
+  onceOpen(box);   // the page is drawn again with the words in it
+  await api.addSponsorComment(card, 'Called');
+  drafts.dropDraft(box);
+  assert.deepEqual(await history('comment'), ['Called']);
+  await lose(() => api.addSponsorComment(card, 'Called'));
+  onceOpen(box);   // opened later, empty
+  await api.addSponsorComment(card, 'Called');
+  assert.deepEqual(await history('comment'), ['Called', 'Called', 'Called']);
+});
+await test('a logged contact never replaces or swallows an earlier one', async () => {
+  const box = `sponsor:${card}:contact`;
+  await lose(() => api.logSponsorContact(card, '', 'Emailed Cindy'));
+  onceOpen(box);
+  await lose(() => api.logSponsorContact(card, '', 'Called Bob'));
+  await api.logSponsorContact(card, '', 'Called Bob');
+  assert.deepEqual(await history('contacted'), ['Contacted them: Emailed Cindy', 'Contacted them: Called Bob']);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(process.exitCode || 0);

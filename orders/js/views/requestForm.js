@@ -11,7 +11,6 @@ import { auth } from '../auth.js';
 import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, totalSoFar, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
-import { onceId, onceDone } from '../once.js';
 import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
@@ -88,9 +87,8 @@ export async function renderRequestForm(el, ctx) {
 
   const kept = existing || source ? null : readKept();
   // 045: one per form. Clicking Submit twice, or again after a dropped connection, makes one request; also after a
-  // reload, as it's kept with what was typed once it has been sent (144). "Order again" keeps it in once.js.
-  const copyKey = source && `request-copy:${source.id}`;
-  const clientToken = kept?.token || (source ? onceId(copyKey) : crypto.randomUUID());
+  // reload, as it's kept with what was typed once it has been sent (144). "Order again" is a new request each time it's opened.
+  const clientToken = kept?.token || crypto.randomUUID();
   let sent = !!kept?.token;   // it was sent, and may have arrived
   let unsure = sent;          // it was sent and no answer came
 
@@ -796,7 +794,6 @@ export async function renderRequestForm(el, ctx) {
         : action === 'submit' ? `${number} submitted for approval.` : `${number} was already submitted for approval on your first try.`) + attached);
       releaseGuard(); // saved: leaving is fine now
       if (fresh) (clearTimeout(keepTimer), dropKept());
-      if (source) onceDone(copyKey);
       location.hash = `#/requests/${number}`;
     } catch (err) {
       buttons.forEach((b) => (b.disabled = false));
@@ -805,7 +802,6 @@ export async function renderRequestForm(el, ctx) {
       // An earlier try was saved after all, and this can't change it any more (144): the way to it.
       const saved = !existing && err.conflict && err.details?.[0];
       if (saved) err.details = [];
-      if (saved && source) onceDone(copyKey);   // a copy made later is a new request
       // Compact list: open the items with problems so they can be marked and fixed.
       for (const line of err.details || []) {
         const m = line.match(/^Item (\d+):/);

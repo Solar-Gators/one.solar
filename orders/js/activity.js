@@ -13,7 +13,7 @@ import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
 import { ask } from '../../shared/ask.js';
 import { toast } from '../../shared/toast.js';
-import { postOnce } from './once.js';
+import { onceOpen, postOnce } from './once.js';
 import { friendlyMessage } from './messages.js';
 
 function unwrap({ data, error }) {
@@ -23,8 +23,9 @@ function unwrap({ data, error }) {
 
 export const listComments = async (kind, id) =>
   unwrap(await supabase.from('os_comments').select('id, author_id, author_name, body, created_at, deleted_at').eq('kind', kind).eq('ref_id', id).order('created_at'));
+const boxOf = (kind, id) => `comment:${kind}:${id}`;
 /** Sent again after a lost connection it's still posted once (once.js). */
-export const addComment = (kind, id, body) => postOnce(`${kind}:${id}:comment`, 'comment', { kind, id, body },
+export const addComment = (kind, id, body) => postOnce(boxOf(kind, id), 'comment', { kind, id, body },
   async () => unwrap(await supabase.rpc('os_add_comment', { p_kind: kind, p_id: id, p_body: body })));
 export const deleteComment = async (id) => unwrap(await supabase.rpc('os_delete_comment', { p_id: id }));
 
@@ -83,12 +84,14 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
 export async function activityFeed(box, { kind, id, history = [], title = 'Activity', canComment = true } = {}) {
   if (!box) return;
   const isAdmin = auth.hasRole('admin');
+  onceOpen(boxOf(kind, id));
   box.innerHTML = activityHtml(history, null, { title });
   let comments = await listComments(kind, id).catch(() => null);
   if (!box.isConnected) return;
   const draw = (keep = '') => {
     box.innerHTML = activityHtml(history, comments, { title, canComment, isAdmin });
     const ta = box.querySelector('textarea');
+    if (ta) ta.dataset.once = boxOf(kind, id);
     if (ta && keep) ta.value = keep;
   };
   draw();

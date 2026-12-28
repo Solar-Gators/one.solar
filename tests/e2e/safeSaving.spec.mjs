@@ -189,6 +189,54 @@ test('a purchase, a comment and a sponsor note tried again are saved once', asyn
   expect(await bodies('sponsor_activity', `kind = 'comment'`)).toEqual(['Called Jane']);
 });
 
+test('Restock and "Order again": another window makes another draft, and never changes the first one', async ({ page }) => {
+  test.setTimeout(120000);
+  await signUp(page, { name: 'Lena Lead', email: 'lena@ufl.edu', password }, ['member', 'admin']);
+  const drafts = async () => (await sql(page, `select r.title, string_agg(i.item_name, ', ') as items from requests r join request_items i on i.request_id = r.id where r.status = 'Draft' group by r.id, r.title, r.created_at order by r.created_at`)).map((r) => `${r.title}: ${r.items}`);
+  const dialog = page.locator('dialog[open]');
+
+  await open(page, '/inventory/', '#app');
+  const restock = async (sku, name) => {
+    const [item] = await sql(page, `insert into inventory_items (sku, name) values ($1, $2) returning id, sku, name, mpn, unit`, [sku, name]);
+    await page.evaluate(async (x) => { (await import('/orders/js/views/inventory/restock.js')).confirmRestock([{ ...x, available: 0, reorder_point: 5, reorder_qty: 5 }]); }, item);
+  };
+  const make = () => dialog.locator('[type="submit"]').click();
+  await restock('BOLT-1', 'Bolts');
+  await lost(page, 'save_request_once');
+  await make();
+  await expect(dialog).toContainText("won't be saved twice");
+  await dialog.locator('button', { hasText: 'Cancel' }).click();
+  await net(page, {});
+  await restock('NUT-1', 'Nuts');
+  await lost(page, 'save_request_once');
+  await make();
+  await expect(dialog).toContainText("won't be saved twice");
+  await net(page, {});
+  await make();   // the same window again: the same draft
+  await expect(dialog).toHaveCount(0);
+  expect(await drafts()).toEqual(['Restock: Bolts: Bolts', 'Restock: Nuts: Nuts']);
+
+  await sql(page, `delete from requests`);
+  await typeOrder(page, 'Monthly');
+  await send(page, 'submit');
+  await expect(page.locator('.os-toast')).toContainText('submitted for approval');
+  const [{ request_number: number }] = await sql(page, `select request_number from requests`);
+  const again = async (title) => {
+    await page.goto('about:blank');
+    await open(page, `/orders/#/requests/${number}/again`, '#f-title');
+    await page.fill('#f-title', title);
+    await page.fill('#f-needed_by', '2027-03-01');
+  };
+  await again('First copy');
+  await lost(page, 'save_request_once');
+  await send(page, 'draft');
+  await expect(formError(page)).toBeVisible();
+  await again('Second copy');
+  await send(page, 'draft');
+  await expect(page.locator('h1')).toContainText('Second copy');
+  expect(await drafts()).toEqual(['First copy: M5 bolts', 'Second copy: M5 bolts']);
+});
+
 test('an evaluation: words that were not saved come back after a reload or an ended sign-in, only for whoever typed them', async ({ page }) => {
   test.setTimeout(120000);
   const id = '00000000-0000-4000-8000-00000000c005';

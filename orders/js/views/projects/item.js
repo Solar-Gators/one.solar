@@ -30,6 +30,7 @@ import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
 import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
+import { onceOpen } from '../../once.js';
 
 const posting = new Set();   // items whose comment is being posted
 const opened = new Set();    // "<item id>:<card>": empty cards opened here, so they stay open while the page is drawn again
@@ -703,6 +704,7 @@ export async function renderItem(el, { config, params, rerender }) {
   });
 
   // An editor that was open when the page was drawn again (or when the sign-in expired): open here too.
+  onceOpen(`item:${item.id}:comment`);
   if (may('comment') && !item.archived_at) reopenComments();
   if (mayEdit) {
     if (typingOn(descBox)) editDescription();
