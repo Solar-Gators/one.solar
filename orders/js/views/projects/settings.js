@@ -8,15 +8,17 @@ import { auth } from '../../auth.js';
 import { ask } from '../../../../shared/ask.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { pm } from '../../projects/api.js';
-import { CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
+import { holdsValue, builderRole, isProcess, CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
 import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, formSections, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
 import { renderWorkflows, actionsEditor } from './workflowEditor.js';
+import { pickPerson } from './pick.js';
+import { FILE_KINDS } from '../../answers.js';
 import { applyConfigDialog, download } from './templates.js';
 
 // [address, name, the capability it takes, its group], or the part it sits under when it isn't in the list itself
 const GROUPS = { day: 'Everyday', work: 'How work is set up' };
-const PARTS = [['about', 'About', 'configure', 'day'], ['people', 'People', 'members', 'day'], ['dates', 'Dates', 'configure', 'day'],
+const PARTS = [['about', 'About', 'configure', 'day'], ['making', 'Processes and builders', 'members', 'day'], ['people', 'People', 'members', 'day'], ['dates', 'Dates', 'configure', 'day'],
   ['types', 'Kinds of work', 'configure', 'work'], ['workflows', 'Statuses', 'workflows', 'work'], ['rules', 'Automatic rules', 'automations', 'work'], ['access', 'Who may do what', 'members', 'work'],
   ['templates', 'Templates', 'configure', 'work'], ['tabs', 'Tabs and planning', 'configure', 'work'], ['archive', 'Archive or delete', 'configure', 'work'],
   ['fields', 'Fields', 'configure', 'types'], ['forms', 'Forms', 'configure', 'types']];
@@ -27,7 +29,7 @@ const TRIGGERS = [['created', 'An item is created'], ['updated', 'An item is cha
 
 export async function renderSettings(el, scope) {
   const { b, project } = scope;
-  const parts = PARTS.filter(([k, , cap]) => can(b, project.id, cap) && (k !== 'archive' || can(b, project.id, 'space') || auth.can('projects.manage')));
+  const parts = PARTS.filter(([k, , cap]) => can(b, project.id, cap) && (k !== 'making' || builderRole(scope.cfg)) && (k !== 'archive' || can(b, project.id, 'space') || auth.can('projects.manage')));
   if (!parts.length) return void (el.innerHTML = '<div class="empty"><p><strong>Your role in this space can\'t change its settings.</strong></p><p>Ask the space lead.</p></div>');
   const asked = OLD[scope.params.sub] || scope.params.sub;
   const [tab, , , under] = parts.find(([k]) => k === asked) || parts[0];
@@ -42,7 +44,7 @@ export async function renderSettings(el, scope) {
     <div class="pm-set-part"><p class="pm-back-line pm-set-back"><a href="${base}">← Settings</a></p>${up ? `<p class="pm-back-line"><a href="${base}/${up[0]}">← ${esc(up[1])}</a></p>` : ''}<div data-pane></div></div></div>`;
   const pane = el.querySelector('[data-pane]');
   const s = { ...scope, base, reload: async () => (invalidate(project.id), await loadConfig(b, project.id), scope.rerender()) };
-  return ({ about, people, dates, types, workflows: renderWorkflows, fields, forms, rules, access, templates, tabs: tabsAndPlanning, archive })[tab](pane, s);
+  return ({ about, making, people, dates, types, workflows: renderWorkflows, fields, forms, rules, access, templates, tabs: tabsAndPlanning, archive })[tab](pane, s);
 }
 
 /** A part that is one form: its Save saves only what's in it. */
@@ -166,6 +168,178 @@ function archive(el, { b, project, rerender }) {
   });
 }
 
+// ---- Processes and builders (148: only in a making Space) ------------------------------------------------
+function making(el, scope) {
+  const { b, project, cfg, base, reload } = scope;
+  const list = cfg.types.filter((t) => !t.archived_at && isProcess(cfg, t));
+  const setUp = can(b, project.id, 'configure');
+  const asked = setUp && list.find((t) => t.id === scope.params.sub2);
+  if (asked) return questions(el, scope, asked);
+  const buildersOf = (t) => cfg.builders.filter((x) => x.type_id === t.id);
+  el.innerHTML = `<section class="card"><h2>Processes and builders</h2>
+      <p class="muted">Anyone on the team can send a request. Only a process's builders can review it, start it and say it's ready; so can the people who manage this space.</p>
+      <ul class="pm-mini pm-processes">${list.map((t) => `<li data-type="${esc(t.id)}"><h3>${typeBadge(t, true)}</h3>
+        ${setUp ? `<a href="${base}/making/${esc(t.id)}" aria-label="What we ask for: ${esc(t.name)}">What we ask for</a>` : ''}
+        <div class="pm-builders">${buildersOf(t).map((x) => `<span class="chip">${esc(personName(b, x.user_id))}<button type="button" class="icon-btn" data-drop="${esc(x.user_id)}" aria-label="Take ${esc(personName(b, x.user_id))} off ${esc(t.name)}" title="Take off the list">&times;</button></span>`).join('') || '<span class="muted">No builders yet. New requests go to the space lead.</span>'}
+          <button type="button" class="btn btn-sm" data-add-builder aria-label="Add a builder for ${esc(t.name)}">+ Builder</button></div></li>`).join('')}</ul>
+      ${setUp ? `<p><button type="button" class="btn" data-add-process ${list.length ? '' : 'disabled'}>Add a process</button></p>
+      <p class="hint">Every process has the same steps and its own questions. Rename or archive one under <a href="${base}/types">Kinds of work</a>.</p>` : ''}</section>`;
+  el.addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    const type = t && list.find((x) => x.id === t.closest('[data-type]')?.dataset.type);
+    if (t?.dataset.addBuilder !== undefined) {
+      const on = buildersOf(type).map((x) => x.user_id);
+      const id = await pickPerson(t, b, null, { blank: null, label: `Builder for ${type.name}`, among: b.people.map((p) => p.id).filter((p) => !on.includes(p)) });
+      if (id && (await attempt(() => pm.setBuilder(type.id, id, true), `${personName(b, id)} can build: ${type.name}.`))) reload();
+    } else if (t?.dataset.drop) {
+      const name = personName(b, t.dataset.drop);
+      if (await ask({ title: `Take ${name} off ${type.name}?`, text: 'They can\'t make builder moves any more. Requests they have stay theirs until someone else takes them.', ok: 'Take off the list' })
+        && (await attempt(() => pm.setBuilder(type.id, t.dataset.drop, false), `${name} is off the list.`))) reload();
+    } else if (t?.dataset.addProcess !== undefined) {
+      const made = await formDialog({ title: 'Add a process', submit: 'Next: what we ask for',
+        body: `<div class="form-grid"><div class="field span-2"><label for="pr-name">Name</label><input id="pr-name" name="name" type="text" maxlength="40" required placeholder="Waterjet"></div>
+            <div class="field"><label for="pr-icon">Icon (optional)</label><input id="pr-icon" name="icon" type="text" maxlength="8" placeholder="⚙"></div>
+            <div class="field span-4"><label for="pr-from">Start from</label><select id="pr-from" name="from">${list.map((x) => opt(x.id, x.name)).join('')}</select>
+              <div class="hint">Copies its questions. Changing one process never changes the other.</div></div></div>`,
+        onSubmit: (f) => pm.addProcess(project.id, { name: f.elements.name.value.trim(), icon: f.elements.icon.value.trim(), color: TONES.find((x) => x !== 'gray' && !cfg.types.some((t) => t.color === x)) || 'blue', copy_from: f.elements.from.value }) });
+      if (made) {
+        toast(`${made.name} is added. Say what it asks for, then pick its builders.`);
+        invalidate(project.id);
+        await loadConfig(b, project.id);
+        location.hash = `${base.replace(/^[^#]*#/, '#')}/making/${made.id}`;
+      }
+    }
+  });
+}
+
+const ASK_KINDS = [['files', 'File'], ['pictures', 'Pictures'], ['select', 'Choice'], ['text', 'Short text'], ['longtext', 'Long text'], ['decimal', 'Number'], ['date', 'Date'], ['url', 'Link']];
+const NEEDS = [['required', 'Required'], ['optional', 'Optional'], ['off', 'Not asked']];
+const kindName = (k) => ASK_KINDS.find(([x]) => x === k)?.[1] || (k === 'integer' ? 'Number' : FIELD_TYPES.find(([x]) => x === k)?.[1] || 'Short text');
+const OWN = { due_date: 'date', start_date: 'date', description: 'longtext', acceptance: 'longtext' };   // the item's own fields
+
+/**
+ * What one process asks for (settings/making/<its id>), in order. Everything the request form says is on this page: a question's hint is in
+ * its own row, and the preview is the real form drawn from the same list.
+ */
+function questions(el, { b, cfg, base, reload }, type) {
+  const saved = cfg.layouts.find((l) => l.kind === 'create' && l.type_id === type.id);
+  const rows = (saved?.sections || []).flatMap((s) => s.fields);
+  const mine = cfg.fields.filter((f) => !f.archived_at && f.type_ids.length === 1 && f.type_ids[0] === type.id);
+  const row = (key, need, said = {}) => {
+    const f = cfg.fields.find((x) => `cf.${x.key}` === key);
+    return { key, need, name: f?.name || said.label || fieldLabel(key), kind: f?.type || OWN[key], hint: (f ? f.description : said.hint) || '', options: f?.options || [], start: f?.default_value ?? '', field: f,
+      shared: !!f && !mine.includes(f) };
+  };
+  const qs = [...rows.map((r) => row(r.key, r.required ? 'required' : 'optional', r)), ...mine.filter((f) => !rows.some((r) => r.key === `cf.${f.key}`)).map((f) => row(`cf.${f.key}`, 'off'))];
+  let open = -1;
+  let dirty = false;
+  let n = 0;
+
+  const about = (q) => (q.kind === 'files' ? `File: ${q.options.join(', ') || 'pick at least one kind'}` : ['select', 'multiselect'].includes(q.kind) ? `Choice: ${q.options.join(', ') || 'no answers yet'}` : kindName(q.kind))
+    + (q.start !== '' ? `, starts as ${q.start}` : '');
+  const editor = (q, i) => `<div class="pm-q-edit"><div class="form-grid">
+        <div class="field span-2"><label for="q-name">Question</label><input id="q-name" type="text" maxlength="60" data-q="name" value="${esc(q.name)}" placeholder="Drawing"></div>
+        <div class="field span-2"><label>Kind</label><output class="pm-q-kind">${esc(kindName(q.kind))}</output></div>
+        ${q.kind === 'files' ? `<div class="field span-4"><label id="q-files">File types it takes</label><div class="pm-q-kinds" role="group" aria-labelledby="q-files">${FILE_KINDS.map((k) => `<button type="button" class="btn btn-sm" data-kind-on="${k}" aria-pressed="${q.options.includes(k)}">${q.options.includes(k) ? '✓ ' : ''}${k}</button>`).join('')}</div></div>` : ''}
+        ${['select', 'multiselect'].includes(q.kind) ? `<div class="field span-4"><label for="q-options">Answers, one per line</label><textarea id="q-options" rows="4" data-q="options">${esc(q.options.join('\n'))}</textarea></div>` : ''}</div>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-remove="${i}">Remove</button><button type="button" class="btn" data-done>Done</button></div></div>`;
+  const draw = () => {
+    el.querySelector('[data-questions]').innerHTML = `<li class="pm-q-first"><div class="pm-q-row"><span class="pm-q-name"><strong>What do you need made?</strong><span class="muted small">The request's title. Always asked first.</span></span></div></li>${qs.map((q, i) => `<li data-i="${i}" class="${q.need === 'off' ? 'is-off' : ''}${i === open ? ' is-open' : ''}"><div class="pm-q-row">
+        <span class="pm-q-move"><button type="button" class="icon-btn" data-move="-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(q.name || 'this question')} up">↑</button><button type="button" class="icon-btn" data-move="1" ${i < qs.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(q.name || 'this question')} down">↓</button></span>
+        <span class="pm-q-name"><strong data-name>${esc(q.name || 'New question')}</strong><span class="muted small" data-about>${esc(about(q))}</span></span>
+        <select data-need aria-label="${esc(q.name || 'New question')}: required or not">${NEEDS.map(([k, l]) => `<option value="${k}" ${k === q.need ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        ${q.shared ? '<span class="muted small" title="Other kinds of work have this field too. Change it under Kinds of work, All fields.">Shared</span>' : `<button type="button" class="btn btn-sm" data-edit aria-expanded="${i === open}" aria-label="Edit ${esc(q.name || 'this question')}">Edit</button>`}</div>
+        <input type="text" class="pm-q-hint" data-q="hint" maxlength="500" value="${esc(q.hint)}" placeholder="Hint under the question (optional)" aria-label="Hint under ${esc(q.name || 'this question')}" ${q.shared ? 'disabled' : ''}>
+        ${i === open ? editor(q, i) : ''}</li>`).join('')}`;
+    preview();
+  };
+  const preview = () => {
+    const as = qs.filter((q) => q.need !== 'off').map((q, i) => ({ ...q, at: q.key || `cf.new_${i}` }));
+    const fields = as.filter((q) => q.at.startsWith('cf.')).map((q) => ({ validation: {}, type_ids: [], default_value: null, ...q.field, key: q.at.slice(3), name: q.name || 'New question', type: q.kind, description: q.hint, options: q.options }));
+    el.querySelector('[data-preview]').innerHTML = `<div class="field"><input type="text" class="pm-create-title" placeholder="What do you need made?" aria-label="What do you need made?"></div>${formSections([{ title: '',
+      fields: as.map((q) => ({ key: q.at, required: q.need === 'required', ...(q.at.startsWith('cf.') ? {} : { label: q.name, hint: q.hint }) })) }], { b, cfg: { ...cfg, fields }, item: {}, parents: [], collaborators: [] })}`;
+  };
+  const changed = () => {
+    dirty = true;
+    el.querySelector('[data-save]').disabled = false;
+  };
+
+  el.innerHTML = `<p class="pm-back-line"><a href="${base}/making">← Processes and builders</a></p><section class="card pm-questions"><h2>What we ask for: ${typeBadge(type, true)}</h2>
+      <p class="muted">Requests already sent keep their answers and files. Changes are only for new requests.</p>
+      <div class="pm-q-cols"><div><ul data-questions></ul>
+          <button type="button" class="btn" data-add aria-expanded="false">+ Add a question</button>
+          <div class="pm-q-kinds" data-kinds hidden role="group" aria-label="What kind of question">${ASK_KINDS.map(([k, l]) => `<button type="button" class="btn btn-sm" data-new="${k}">${l}</button>`).join('')}</div>
+          <div class="form-actions"><button type="button" class="btn btn-primary" data-save disabled>Save changes</button></div></div>
+        <div><h3>Preview</h3><div class="pm-form-preview" data-preview inert></div></div></div></section>`;
+  draw();
+  guardLeaving(el.querySelector('.pm-questions'), () => dirty);
+
+  const list = el.querySelector('[data-questions]');
+  const at = (t) => Number(t.closest('[data-i]')?.dataset.i);
+  list.addEventListener('input', (e) => {
+    const q = qs[at(e.target)];
+    const k = e.target.dataset.q;
+    if (!q || !k) return;
+    q[k] = k === 'options' ? e.target.value.split('\n').map((x) => x.trim()).filter(Boolean) : e.target.value;
+    const li = e.target.closest('li');
+    li.querySelector('[data-name]').textContent = q.name || 'New question';
+    li.querySelector('[data-about]').textContent = about(q);
+    changed();
+    preview();
+  });
+  list.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-need]')) return;
+    qs[at(e.target)].need = e.target.value;
+    e.target.closest('li').classList.toggle('is-off', e.target.value === 'off');
+    changed();
+    preview();
+  });
+  el.addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    const d = t.dataset;
+    const i = at(t);
+    const focus = (what) => el.querySelector(what)?.focus();
+    if (d.move) {
+      const j = i + Number(d.move);
+      [qs[i], qs[j]] = [qs[j], qs[i]];
+      open = open === i ? j : open === j ? i : open;
+      (changed(), draw(), focus(`[data-i="${j}"] [data-move="${d.move}"]:not(:disabled), [data-i="${j}"] [data-move]:not(:disabled)`));
+    } else if ('edit' in d) {
+      open = open === i ? -1 : i;
+      (draw(), focus(open === i ? '#q-name' : `[data-i="${i}"] [data-edit]`));
+    } else if ('done' in d) {
+      open = -1;
+      (draw(), focus(`[data-i="${i}"] [data-edit]`));
+    } else if (d.remove) {
+      qs.splice(i, 1);
+      open = -1;
+      (changed(), draw(), focus('[data-add]'));
+    } else if (d.kindOn) {
+      const q = qs[i];
+      q.options = FILE_KINDS.filter((k) => (k === d.kindOn) !== q.options.includes(k));
+      (changed(), draw(), focus(`[data-kind-on="${d.kindOn}"]`));
+    } else if ('add' in d) {
+      const box = el.querySelector('[data-kinds]');
+      box.hidden = !box.hidden;
+      t.setAttribute('aria-expanded', !box.hidden);
+    } else if (d.new) {
+      qs.push({ key: '', id: ++n, need: 'optional', name: '', kind: d.new, hint: '', options: d.new === 'files' ? ['PDF'] : [], start: '' });
+      open = qs.length - 1;
+      el.querySelector('[data-kinds]').hidden = true;
+      el.querySelector('[data-add]').setAttribute('aria-expanded', 'false');
+      (changed(), draw(), focus('#q-name'));
+    } else if ('save' in d) {
+      t.disabled = true;
+      const done = await attempt(() => pm.saveQuestions(type.id, { seen: saved?.updated_at || null, questions: qs.map(({ key, name, kind, hint, options, need }) => ({ key, name, kind, hint, options, need })) }));
+      if (!done) return void (t.disabled = false);
+      releaseGuard();
+      toast(done.kept.length ? `Saved. ${done.kept.join(', ')}: requests already sent have answers, so it stays here as "Not asked".` : 'Saved. New requests ask this from now on.');
+      reload();
+    }
+  });
+}
+
 // ---- People, and who may do what -----------------------------------------------------------------------
 const withinMine = (b, project) => {
   const mine = new Set(b.caps[project.id]);
@@ -173,7 +347,7 @@ const withinMine = (b, project) => {
 };
 async function people(el, { b, project, cfg, reload }) {
   const within = withinMine(b, project);
-  const roleOpts = (sel) => cfg.roles.map((r) => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''} ${within(r.caps) ? '' : 'disabled'}>${esc(r.name)}</option>`).join('');
+  const roleOpts = (sel) => cfg.roles.filter((r) => r.key !== 'builder').map((r) => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''} ${within(r.caps) ? '' : 'disabled'}>${esc(r.name)}</option>`).join('');
   const outside = b.people.filter((p) => !cfg.members.some((m) => m.user_id === p.id));
   const crew = project.subsystem_id ? (await pm.subsystemPeople(project.subsystem_id).catch(() => [])).filter((x) => b.personById.get(x.user_id) && !cfg.members.some((m) => m.user_id === x.user_id)) : [];
   const sub = b.subsystemById.get(project.subsystem_id)?.name || 'the subsystem';
@@ -183,7 +357,7 @@ async function people(el, { b, project, cfg, reload }) {
         <td>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))}</td><td><select data-role aria-label="Role of ${esc(personName(b, m.user_id))}">${roleOpts(m.role_id)}</select></td>
         <td><button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button></td></tr>`).join('')}</tbody></table></div>` : ''}
       <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: outside.map((p) => p.id) })}
-        <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => r.key === 'contributor')?.id)}</select><button type="submit" class="btn">Add</button></form>
+        <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => ['contributor', 'requester'].includes(r.key))?.id)}</select><button type="submit" class="btn">Add</button></form>
       <p class="hint">You can only hand out roles that can do no more than your own.</p></section>
     ${crew.length ? `<section class="card"><h2>In ${esc(sub)}</h2><p class="muted">They're in the subsystem, so they can work here without being added above. Who is in it is set in Admin.</p>
       <ul class="pm-mini">${crew.map((x) => `<li>${avatar(b, x.user_id)} ${esc(personName(b, x.user_id))}${x.leads ? ' <span class="muted">Subsystem lead</span>' : ''}</li>`).join('')}</ul></section>` : ''}`;
@@ -203,7 +377,8 @@ async function people(el, { b, project, cfg, reload }) {
 }
 
 function access(el, scope) {
-  const { b, project, cfg, reload } = scope;
+  const { b, project, reload } = scope;
+  const cfg = { ...scope.cfg, roles: scope.cfg.roles.filter((r) => r.key !== 'builder') };   // 148: builders are a list, not a role to hand out
   const within = withinMine(b, project);
   const locked = lockedFor(b, project);
   const save = can(b, project.id, 'configure');
@@ -348,7 +523,7 @@ function fieldDialog(project, cfg, fd, preset = {}) {
     return formDialog({ title: fd ? `Field: ${esc(fd.name)}` : 'New field', submit: 'Save', wide: true,
       body: `<div class="form-grid"><div class="field span-2"><label for="fd-name">Name</label><input id="fd-name" name="name" type="text" maxlength="60" required value="${esc(fd?.name || preset.name || '')}" placeholder="Test date"></div>
           <div class="field"><label for="fd-key">Key</label><input id="fd-key" name="key" type="text" maxlength="40" pattern="[a-z][a-z0-9_]*" required value="${esc(fd?.key || '')}" ${fd ? 'readonly' : ''}><div class="hint">Used in formulas and filters. Can't change later.</div></div>
-          <div class="field"><label for="fd-type">Kind</label><select id="fd-type" name="type" ${fd ? 'disabled' : ''}>${FIELD_TYPES.map(([k, l]) => opt(k, l, (fd?.type || 'text') === k)).join('')}</select>${fd ? '<div class="hint">Can\'t change once it exists.</div>' : ''}</div>
+          <div class="field"><label for="fd-type">Kind</label><select id="fd-type" name="type" ${fd ? 'disabled' : ''}>${FIELD_TYPES.filter(([k]) => !['files', 'pictures'].includes(k) || fd?.type === k).map(([k, l]) => opt(k, l, (fd?.type || 'text') === k)).join('')}</select>${fd ? '<div class="hint">Can\'t change once it exists.</div>' : ''}</div>
           <div class="field span-4"><label for="fd-desc">Help text shown under it</label><input id="fd-desc" name="description" type="text" maxlength="500" value="${esc(fd?.description || '')}"></div>
           <div class="field span-4" data-for="select multiselect"><label for="fd-options">Choices (one per line)</label><textarea id="fd-options" name="options" rows="4">${esc((fd?.options || []).join('\n'))}</textarea>
             <div class="hint">Give choices a color to show them as colored tags on cards, lists and items (optional).</div><div class="pm-tone-rows" data-tones></div></div>
@@ -547,7 +722,7 @@ async function rules(el, { b, project, cfg, reload }) {
           : trig === 'schedule' ? { every: x.every.value, weekday: Number(x.weekday.value), day: Number(x.day.value) || 1 } : {} };
     };
     const changeable = [['', 'Anything'], ...['title', 'description', 'priority', 'owner_id', 'due_date', 'start_date', 'estimate_hours', 'progress', 'blocked', 'labels', 'subsystem_id', 'sprint_id', 'parent_id'].map((k) => [k, fieldLabel(k.replace(/_id$/, ''))]),
-      ...cfg.fields.filter((f) => !f.archived_at && f.type !== 'formula').map((f) => [`cf.${f.key}`, f.name])];
+      ...cfg.fields.filter((f) => !f.archived_at && holdsValue(f)).map((f) => [`cf.${f.key}`, f.name])];
     const res = await formDialog({ title: r ? `Rule: ${esc(r.name)}` : 'New rule', submit: 'Save', wide: true,
       body: `<div class="field"><label for="ru-name">Name</label><input id="ru-name" name="name" type="text" maxlength="80" required value="${esc(seed?.name || '')}" placeholder="Review requested → tell the lead"></div>
         <fieldset class="pm-section"><legend>When</legend><div class="pm-cond-row"><select name="trigger" aria-label="When">${TRIGGERS.map(([k, l]) => opt(k, l, (seed?.trigger || 'status') === k)).join('')}</select>

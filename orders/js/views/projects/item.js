@@ -9,7 +9,7 @@ import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads } fr
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
-import { PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
+import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
@@ -18,7 +18,9 @@ import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref
 import { bindInline, saveField } from './inline.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
-import { itemFiles, addBox, filesIn } from './itemFiles.js';
+import { itemFiles, addBox } from './itemFiles.js';
+import { filesIn } from '../../attachments.js';
+import { answerHtml, answerBox, answersOf, giveFiles, isAnswer } from '../../answers.js';
 import { renderItemFiles, isSpDoc } from './spFiles.js';
 import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems } from '../../related.js';
 import { linkFromUrl, exactFirst } from '../../linkParse.js';
@@ -108,7 +110,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const read = (key) => {
     if (key.startsWith('cf.')) {
       const f = cfg.fields.find((q) => q.key === key.slice(3));
-      if (!f) return null;
+      if (!f || isAnswer(f)) return null;   // 148: files have a card of their own
       const v = f.type === 'formula' ? evalFormula(f.formula, item) : item.custom?.[f.key];
       if (v === undefined || v === null || v === '') return '';
       if (f.type === 'url') return `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v.replace(/^https?:\/\//, '').slice(0, 60))}</a>`;
@@ -170,9 +172,12 @@ export async function renderItem(el, { config, params, rerender }) {
   // C2: empty fields are folded away (unless you choose to see them), except ones you can fill in right here
   const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && !(INLINE[k] && mayEdit);
   const emptyCount = allRows.filter((q) => !facts.includes(q) && foldable(q[0])).length;
+  const process = isProcess(cfg, cfg.typeById.get(item.type_id));   // 148: a request has a requester and a builder
+  const askedAs = process ? layoutFor(cfg, item.type_id, 'create').flatMap((s) => s.fields) : [];
+  const labelOf = (k) => (process && k === 'owner' ? 'Builder' : askedAs.find((q) => q.key === k)?.label || fieldLabel(k, cfg.fields));
   const dlRow = ([k, v]) => {
     const on = prefs.pinned.includes(k);
-    const label = fieldLabel(k, cfg.fields);
+    const label = labelOf(k);
     // a value I can change: click it (or Enter) and it turns into its own input, saved on its own
     const value = inPlace(k)
       ? `<div class="pm-fv" data-edit-field="${esc(k)}" role="button" tabindex="0" title="Click to change" aria-label="${esc(`Change ${label}`)}">${v || '<span class="pm-fv-add">+ Add</span>'}</div>`
@@ -275,7 +280,7 @@ export async function renderItem(el, { config, params, rerender }) {
        <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
-    ${facts.length ? `<dl class="pm-facts">${facts.map(([k, v]) => `<div><dt>${esc({ due_date: 'Due' }[k] || fieldLabel(k, cfg.fields))}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`).join('')}</dl>` : ''}
+    ${facts.length ? `<dl class="pm-facts">${facts.map(([k, v]) => `<div><dt>${esc({ due_date: 'Due' }[k] || labelOf(k))}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`).join('')}</dl>` : ''}
     ${readOnly}
     ${pending ? `<div class="alert alert-info pm-approval"><strong>Waiting for approval:</strong> ${esc(personName(b, pending.requested_by))} asked for "${esc(cfg.transitions.find((t) => t.id === pending.transition_id)?.name || 'a move')}" ${esc(relDay(pending.requested_at))}.
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
@@ -290,11 +295,13 @@ export async function renderItem(el, { config, params, rerender }) {
 
     <div class="pm-item">
       <div class="pm-item-main">
-        <section class="card" data-desc-card><h2>What's expected ${mayEdit && item.description ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
+        <section class="card" data-desc-card><h2>${process ? esc(labelOf('description')) : 'What\'s expected'} ${mayEdit && item.description ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
           <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
           ${item.acceptance || mayEdit ? `<h3>Done means</h3><div data-row="acceptance">${mayEdit
             ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
             : `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>`}</div>` : ''}</section>
+
+        <section class="card pm-answers" data-answers hidden></section>
 
         ${pins.length ? `<section class="card pm-pins"><h2>Pinned</h2><ul>${pins.map(pinRow).join('')}</ul>
           ${pins.length > PINS_SHOWN ? `<button type="button" class="btn btn-sm btn-ghost" data-pin-all>Show all ${pins.length}</button>` : ''}</section>` : ''}
@@ -339,7 +346,7 @@ export async function renderItem(el, { config, params, rerender }) {
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
-        <h3>People</h3><dl class="pm-dl"><div><dt>Reporter</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
+        <h3>People</h3><dl class="pm-dl"><div><dt>${process ? 'Requester' : 'Reporter'}</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
         <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p></section>
         <div class="card pm-side-card" data-watch-panel></div>${alumniCard}</aside>
     </div>`;
@@ -357,7 +364,19 @@ export async function renderItem(el, { config, params, rerender }) {
     return card;
   };
   const someFiles = (n) => n && filesCard.hidden && showCard('files');
-  const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles });
+  // 148: a request's files and pictures, under the question they answer
+  let questions = answersOf(cfg, item, layoutFor(cfg, item.type_id, 'create'), []);
+  let boxes = [];
+  const attached = api.listAttachments('item', item.id).then((list) => {
+    questions = answersOf(cfg, item, layoutFor(cfg, item.type_id, 'create'), list || []).map((q) => ({ ...q, saved: (list || []).filter((a) => a.field_key === q.f.key) }));
+    const shown = questions.filter((q) => q.saved.length || (mayEdit && q.asked));
+    const card = el.querySelector('[data-answers]');
+    card.hidden = !shown.length;
+    card.innerHTML = shown.map(({ f }) => `<h2>${esc(f.name)}</h2>${answerHtml(f, `pm-answer-${f.key}`)}`).join('');
+    boxes = shown.map((q, i) => answerBox(card.querySelectorAll('[data-answer]')[i], q.f, { item, saved: q.saved, mayEdit }));
+    return list;
+  });
+  const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles, first: attached, elsewhere: (a) => questions.some(({ f }) => f.key === a.field_key) });
   renderItemFiles(filesCard, { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => again() }).then(someFiles);
   // a photo or file pasted or dropped anywhere on the item goes in Files & links (a drop would otherwise leave the page)
   const body = el.querySelector('.pm-item');
@@ -366,9 +385,14 @@ export async function renderItem(el, { config, params, rerender }) {
     if (!list.length) return;
     e.preventDefault();
     e.stopPropagation();
-    files.upload(list);
+    const rest = mayEdit ? giveFiles(boxes, list, e.target) : list;
+    if (rest.length) files.upload(rest);
   };
-  body.addEventListener('paste', (e) => take(e, e.clipboardData), true);
+  // anywhere on the page, also when nothing has the focus
+  document.addEventListener('paste', function paste(e) {
+    if (!body.isConnected) document.removeEventListener('paste', paste, true);
+    else if (e.target === document.body || el.contains(e.target)) take(e, e.clipboardData);
+  }, true);
   body.addEventListener('dragover', (e) => e.dataTransfer?.types?.includes('Files') && (e.preventDefault(), body.classList.add('is-dropping')), true);
   body.addEventListener('dragleave', (e) => !body.contains(e.relatedTarget) && body.classList.remove('is-dropping'));
   body.addEventListener('drop', (e) => (body.classList.remove('is-dropping'), take(e, e.dataTransfer)), true);

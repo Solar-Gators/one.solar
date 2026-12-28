@@ -136,7 +136,7 @@ Read: only through functions
 - `os_put_back(parts jsonb)` → void · 142:136 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
-- `restore_deleted_record_096(id bigint)` → jsonb · 096:263 · needs `Space role: delete`
+- `restore_deleted_record_096(id bigint)` → jsonb · 147:74 · needs `Space role: delete` · Putting a deleted event back (096).
 - `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
 - `rows_as_json(table text, column text, ids uuid[])` → jsonb · 047:57
 - `schema_fingerprint()` → TABLE(kind text, name text, hash text) · 041:29 · The fingerprint (supabase/checks/fingerprint.sql, kept identical by tests/migrations.test.mjs).

@@ -552,19 +552,19 @@ export const api = {
   async attachmentCounts(kind) {
     return unwrapOr({}, await supabase.rpc('attachment_counts', { p_kind: kind })) || {};
   },
-  async uploadAttachment(kind, ownerId, file, label = '') {
+  async uploadAttachment(kind, ownerId, file, label = '', add = null) {   // add(path): lists the file some other way (148)
     const safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
     const path = `${kind}/${ownerId}/${crypto.randomUUID()}-${safe}`;
     const up = await supabase.storage.from('attachments').upload(path, file, { contentType: file.type || undefined, upsert: false });
     if (up.error) throw toError({ message: /mime|type/i.test(up.error.message) ? `"${file.name}" isn't a file type that can be attached.` : up.error.message });
-    const res = await supabase.rpc('add_attachment', {
-      p_kind: kind, p_owner: ownerId, p_path: path, p_url: null, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label,
-    });
-    if (res.error) {
+    try {
+      return add ? await add(path) : unwrap(await supabase.rpc('add_attachment', {
+        p_kind: kind, p_owner: ownerId, p_path: path, p_url: null, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label,
+      }));
+    } catch (err) {
       await supabase.storage.from('attachments').remove([path]); // don't leave an unlisted file behind
-      throw toError(res.error);
+      throw err;
     }
-    return res.data;
   },
   async addAttachmentLink(kind, ownerId, url, label = '') {
     return unwrap(await supabase.rpc('add_attachment', {

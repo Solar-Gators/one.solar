@@ -973,6 +973,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   body.os-side-mini .os-row .os-count { position: absolute; top: -3px; right: -2px; min-width: 16px; height: 16px; line-height: 16px; font-size: 12px; }
   body.os-side-mini details.os-more > summary { display: block; text-align: center; margin: 10px 0 4px; font-size: 0; }
   body.os-side-mini details.os-more > summary::after { font-size: 12px; content: "\22EF"; }
+  body.os-side-mini details.os-more[open] > summary::after { display: block; height: 1px; margin: 0 8px; background: var(--border); content: ""; }
   body.os-side-mini .os-me .account-link { padding: 6px 0; align-items: center; }
   body.os-side-mini .os-me .account-name { display: none; }
   body.os-side-mini .os-me .account-link::before {

@@ -1394,9 +1394,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_add_file": {
+  "args": "p_item uuid, p_field text, p_path text, p_file_name text, p_size bigint, p_mime text, p_label text, p_width integer",
+  "returns": "uuid",
+  "anon": false
+ },
  "pm_add_path": {
   "args": "p_item uuid, p_path text, p_label text",
   "returns": "uuid",
+  "anon": false
+ },
+ "pm_add_process": {
+  "args": "p_project uuid, p jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "pm_add_ref": {
@@ -1659,6 +1669,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_save_questions": {
+  "args": "p_type uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_save_resource": {
   "args": "p_id uuid, p jsonb",
   "returns": "void",
@@ -1704,8 +1719,18 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_set_builder": {
+  "args": "p_type uuid, p_user uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
  "pm_set_member": {
   "args": "p_project uuid, p_user uuid, p_role uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "pm_set_picture": {
+  "args": "p_id uuid, p jsonb",
   "returns": "void",
   "anon": false
  },
