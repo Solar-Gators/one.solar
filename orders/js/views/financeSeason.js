@@ -4,10 +4,10 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, todayISO, setFlash } from '../ui.js';
+import { esc, fmtMoney, fmtDate, todayISO, setFlash, tooMuchBack } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { workflowSettings } from '../workflow.js';
-import { dayOf } from '../ledger.js';
+import { dayOf, orderIn } from '../ledger.js';
 import { countedCards, endedSeason, seasonNumbers, unfinished } from '../seasonMath.js';
 import { pickDialog } from '../pickDialog.js';
 import { whole } from './financeParts.js';
@@ -111,6 +111,9 @@ export async function lateMoney(s) {
       if (!f.on.value) throw new Error('Pick the day.');
       if (kind !== 'in' && !f.what.value.trim()) throw new Error('Say what it was for.');
       if (kind === 'in' && !f.fund.value && !f.source.value.trim()) throw new Error('Say who it came from.');
+      const order = kind === 'refund' && orderIn(s.lines, f.what.value);   // the same limit as "Record a refund"
+      const no = order ? tooMuchBack(order, Number(amount)) : '';
+      if (no) throw new Error(`${order.number}: ${no}`);
       await api.recordLateMoney(season, kind, kind === 'in' ? { fund: f.fund.value, source: f.source.value.trim(), amount, on: f.on.value } : { description: f.what.value.trim(), amount, on: f.on.value, category: f.category.value }, f.carry.checked);
       return { says: `${fmtMoney(Number(amount))} added to ${season}${f.carry.checked ? `, and to ${now}` : ''}.` };
     } });

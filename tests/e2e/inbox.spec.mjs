@@ -69,6 +69,10 @@ test('Today\'s request numbers are the lists they open: this season, on "All ope
   const stat = page.locator('#today-stats a', { hasText: 'Open requests' });
   await expect(stat.locator('.today-stat-value')).toHaveText('36');
   await expect(stat).toContainText('2 awaiting approval · 30 to order · 5 from earlier seasons');
+  for (const width of [390, 1280]) {   // all of it can be read
+    await page.setViewportSize({ width, height: 800 });
+    expect(await stat.locator('.today-stat-sub').evaluate((n) => n.scrollWidth - n.clientWidth), `${width} wide`).toBeLessThanOrEqual(1);
+  }
   const wait = page.locator('#inbox .inbox-row', { hasText: '8 orders awaiting delivery' });
   await expect(wait).toContainText('5 from earlier seasons');
   await stat.click();

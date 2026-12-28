@@ -143,8 +143,7 @@ a.today-stat:hover, a.today-stat:focus-visible { background: var(--row-hover, va
 .today-stat-label { color: var(--muted); font-size: var(--fs-xs, 12px); font-weight: 600; }
 .today-stat-value { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .today-stat-value { font-size: 18px; white-space: normal; } }
-.today-stat-sub { color: var(--muted); font-size: var(--fs-sm, 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 760px) { .today-stat-sub { white-space: normal; } }
+.today-stat-sub { color: var(--muted); font-size: var(--fs-sm, 12px); }
 .today-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .today-side { display: grid; gap: 16px; min-width: 0; }
 .today-card { border: 1px solid var(--border); border-radius: var(--r-lg, 10px); background: var(--surface); padding: 12px 14px 8px; min-width: 0; }

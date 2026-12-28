@@ -3,7 +3,7 @@
  * everything there is to change about it, and a place to drop its receipt. Under 1240 px it slides over the list.
  */
 import { api } from '../api.js';
-import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO, refundedSoFar } from '../ui.js';
+import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO, refundedSoFar, tooMuchBack } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { STEPS, COMMITTED, SPENT, DEPTS, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundText } from '../ledger.js';
 import { pickDialog } from '../pickDialog.js';
@@ -104,7 +104,8 @@ async function refund(l, s) {
     read: async (f) => {
       const amount = toAmount(f.elements.amount.value);
       if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
-      if (Number(amount) > left) throw new Error(before ? `That's more than the ${fmtMoney(left)} that's left. It cost ${fmtMoney(l.amount)}, and ${fmtMoney(l.refunded)} was refunded already.` : `That's more than the ${fmtMoney(l.amount)} it cost.`);
+      const no = tooMuchBack(l, Number(amount));
+      if (no) throw new Error(no);
       await api.savePurchase(null, { season: s.season, description: refundText(l.description, l.number), amount: `-${amount}`, category: l.category,
         dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim(), ...(l.request ? { refund_of: l.request.id } : {}) });
       return `Refund of ${fmtMoney(Number(amount))} recorded.`;

@@ -163,6 +163,12 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
 export const refundText = (description, number = '') => `Refund: ${number ? `${number} ` : ''}${description}`.slice(0, 200);
 /** What can still come back for a purchase. */
 export const refundLeft = (l) => Math.max(0, round((l.amount || 0) - (l.refunded || 0)));
+/** The order a typed text is about, by the number in it ("SG27-300, sent back"). null when it names none, or more than one. */
+export function orderIn(lines, text) {
+  const words = new Set(String(text).toUpperCase().match(/[A-Z0-9]+(?:-[A-Z0-9]+)+/g) || []);
+  const found = lines.filter((l) => l.kind === 'request' && words.has(String(l.number).toUpperCase()));
+  return found.length === 1 ? found[0] : null;
+}
 
 /**
  * Which sum a line is part of: 'spent' (ordered, received, paid), 'pipeline' (approved, not ordered yet), or '' (cancelled,

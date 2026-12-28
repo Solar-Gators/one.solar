@@ -85,6 +85,19 @@ test('A season that ended says so on every page, stays there on reload and Back,
   await expect(page.locator('.fin-since').first()).toContainText(`$500.00 came in from ECE. Also added to ${now}`);
   await expect(page.locator('.fin-ended [data-stat="Left over"]')).toContainText('$830');
   await expect(page.locator('.fin-ended [data-stat="Left over"]')).toContainText('$330 when it ended');
+  // a refund that names an order takes no more than the order cost
+  await q(page, `insert into requests (request_number, title, status, season, requester) values ('SG20-777', 'Bolts', 'Received', $1, 'Someone')`, [last]);
+  await q(page, `insert into request_items (request_id, position, item_name, quantity, unit_price) select id, 0, 'Bolt', 1, 30 from requests where request_number = 'SG20-777'`);
+  await page.reload();
+  await page.click('#fin-late');
+  await page.getByRole('radio', { name: 'Refund' }).check();
+  await page.fill('#lm-what', 'SG20-777, sent back');
+  await page.fill('#lm-amount', '40');
+  await page.locator('dialog [type="submit"]').click();
+  await expect(page.locator('dialog[open]')).toContainText("SG20-777: That's more than the $30.00 it cost.");
+  await page.locator('dialog [data-pick-cancel]').click();
+  await q(page, `delete from requests where request_number = 'SG20-777'`);
+  await page.reload();
   await page.click('#fin-late');
   await page.getByRole('radio', { name: 'Refund' }).check();
   await page.fill('#lm-what', 'Foam sent back');

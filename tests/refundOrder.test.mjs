@@ -274,6 +274,15 @@ await test('what was refunded so far: every refund of the order counts, linked o
 
   assert.equal(ledger.refundLeft(line(back('a', '60.00'))), 48.6);
   assert.equal(ledger.refundLeft(line(back('a', '60.00'), back('b', '60.00'))), 0);
+  // late money of a season that ended has the order's number in what was typed: the same limit, when it names one order
+  const both = ledgerLines({ requests: [order, { ...order, id: 'o2', request_number: 'SG27-30' }], purchases: [back('a', '60.00')], season: SEASON });
+  assert.equal(ledger.orderIn(both, 'sg27-300, sent back')?.request.id, 'o1');
+  assert.equal(ledger.orderIn(both, 'SG27-300 and SG27-30'), null);
+  assert.equal(ledger.orderIn(both, 'Tape'), null);
+  assert.equal(ui.tooMuchBack(both[0], 48.6), '');
+  assert.equal(ui.tooMuchBack(both[0], 50), "That's more than the $48.60 that's left. It cost $108.60, and $60.00 was refunded already.");
+  assert.equal(ui.tooMuchBack(both[1], 109), "That's more than the $108.60 it cost.");
+  assert.equal(ui.tooMuchBack({ amount: 10, refunded: 12 }, 1), 'All of the $10.00 it cost was refunded already.');
   const says = (l) => ui.refundedSoFar(l);
   assert.equal(says(line()), '');
   assert.equal(says(line(back('a', 60))), '$60.00 of $108.60');
