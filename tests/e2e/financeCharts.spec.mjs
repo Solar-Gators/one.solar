@@ -66,9 +66,9 @@ test('the pie and the months open what is behind them', async ({ page }) => {
   await expect(count).toContainText('1 of 8 · $40.00');
   await back.click();
   await page.locator(`.fin-month[data-month="${year}-09"]`).click();
-  await page.locator('.fin-from [data-source="University"]').click();
-  await expect(page.locator('tbody.is-picked')).toHaveAttribute('aria-label', 'University');
-  await page.locator('[data-done]').click();
+  await page.locator('.fin-from [data-go-source="University"]').click();
+  await expect(page.locator('.fin-source h2')).toHaveText('University');
+  await back.click();
   await expect(page.locator('.fin-months')).toBeVisible();
   expect(problems).toEqual([]);
 });

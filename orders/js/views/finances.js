@@ -5,8 +5,9 @@
  *   Budget     — what's left? The pie beside its numbers (financeBudget.js), #/finances/budget; a category's own page, with its
  *                budget and its purchases (financeCategory.js), #/finances/budget/Mechanical; and the table for changing the
  *                budgets (financeEditBudgets.js), #/finances/edit-budgets.
- *   Funding    — what's still to come, month by month, and the season's notes (financeMonths.js), #/finances/funding; and a line
- *                for each source (financeSources.js), #/finances/sources, or with one of them open, #/finances/sources/ECE.
+ *   Funding    — what's still to come, the picture of where the money comes from and goes (financeFlow.js), month by month, and the
+ *                season's notes (financeMonths.js), #/finances/funding; a source's own page (financeSource.js), #/finances/funding/ECE;
+ *                and a line for each source (financeSources.js), #/finances/sources, or with one of them open, #/finances/sources/ECE.
  * Under ⋯: what's used once a season, and the download of the old custom sheets, if there are any (financeOldSheets.js).
  * Someone who edits Finances starts on Purchases, someone who only looks starts on Budget.
  * Every total comes from js/ledger.js and js/financeMath.js. Viewing needs finances.view; changing, finances.edit.
@@ -21,7 +22,7 @@ import { fieldOptions } from '../formFields.js';
 import { workflowSettings } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
 import { STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory, fundingTotals, isInKind } from '../ledger.js';
-import { seasonYears, moneyDue } from '../financeMath.js';
+import { seasonYears, moneyDue, findSource } from '../financeMath.js';
 import { view, trail, clearFilters, toAmount, saving, changes, typingIn, typedIn, rememberFocus, refocus, SAVED_BOXES, boxError, noBoxError, budgetFields } from './financeState.js';
 import { drawPurchases } from './financePurchases.js';
 import { drawBudget } from './financeBudget.js';
@@ -29,6 +30,7 @@ import { drawCategory } from './financeCategory.js';
 import { drawEditBudgets } from './financeEditBudgets.js';
 import { drawMonths } from './financeMonths.js';
 import { drawSources } from './financeSources.js';
+import { drawSource } from './financeSource.js';
 import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
 
@@ -49,9 +51,9 @@ const store = (key, value) => {
 };
 /** The address of what's in `view`. */
 const hashOf = (v) => `#/finances/${v.tab === 'budget' ? (v.edit ? 'edit-budgets' : 'budget') : v.tab === 'funding' ? (v.edit ? 'sources' : 'funding') : 'purchases'}${
-  v.page ? `/${encodeURIComponent(v.page)}` : v.edit && v.source ? `/${encodeURIComponent(v.source)}` : ''}`;
+  v.page ? `/${encodeURIComponent(v.page)}` : v.source ? `/${encodeURIComponent(v.source)}` : ''}`;
 /** What it's called in "← Back to …". */
-const nameOf = (v) => (v.page ? (v.page === NO_CATEGORY ? 'No category' : v.page) : v.edit && v.tab === 'budget' ? 'Edit budgets' : v.edit ? 'Sources' : TABS.find(([k]) => k === v.tab)?.[1] || 'Budget');
+const nameOf = (v) => (v.page ? (v.page === NO_CATEGORY ? 'No category' : v.page) : v.edit && v.tab === 'budget' ? 'Edit budgets' : v.edit ? 'Sources' : v.source ? v.sourceName || v.source : TABS.find(([k]) => k === v.tab)?.[1] || 'Budget');
 let adding = false;   // the "Add a purchase" form is open
 
 // another page of this app: its own button is not ours
@@ -67,7 +69,7 @@ export async function renderFinances(el, ctx) {
       Object.assign(view, trail.pop().filters);
       view.open = '';
     }
-    Object.assign(view, { tab, edit, page: tab === 'budget' && !edit ? name : '', source: tab === 'funding' && edit ? name : '' });
+    Object.assign(view, { tab, edit, page: tab === 'budget' && !edit ? name : '', source: tab === 'funding' ? name : '' });
   } else {
     const [tab] = PLACES[view.tab] || PLACES[stored(TAB_KEY)] || [canEdit ? 'purchases' : 'budget'];
     Object.assign(view, { tab, edit: false, page: '', source: '' });
@@ -164,6 +166,13 @@ export async function renderFinances(el, ctx) {
     if (!known) unknown = view.page;
     view.page = known || '';
   }
+  // the same for a source: its own page, or the line that opens in the table
+  const source = view.source ? findSource(funds, view.source) : null;
+  if (view.source && !source) {
+    if (!view.edit) unknown = view.source;
+    view.source = '';
+  }
+  view.sourceName = source?.name || '';
   if (view.tab === 'budget' && view.edit && !thisBudget) view.edit = false;   // only for people who set budgets, and this season's
   if (location.hash === at && at !== hashOf(view)) history.replaceState(null, '', hashOf(view));
 
@@ -176,7 +185,7 @@ export async function renderFinances(el, ctx) {
   };
   const tabLink = ([k, label]) => `<a href="#/finances/${k}" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
     marks[k] ? ` <span class="fin-tab-n">${marks[k][0]}<span> ${marks[k][1]}</span></span>` : ''}</a>`;
-  const back = trail.at(-1) || (view.page && { name: 'Budget', hash: '#/finances/budget' });
+  const back = trail.at(-1) || (view.page && { name: 'Budget', hash: '#/finances/budget' }) || (view.source && !view.edit && { name: 'Funding', hash: '#/finances/funding' });
   el.innerHTML = `
     ${takeFlash()}
     ${load.note('Receipts may show as missing when they aren\'t.')}
@@ -196,7 +205,7 @@ export async function renderFinances(el, ctx) {
 
     <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}</nav>
     <div id="fin-errors">${boxError}</div>
-    ${unknown ? `<div class="alert alert-info" role="status">There's no budget category called "${esc(unknown)}" in ${esc(season)}. It may have been renamed. Here is the whole budget.</div>` : ''}
+    ${unknown ? `<div class="alert alert-info" role="status">There's no ${view.tab === 'funding' ? 'funding source' : 'budget category'} called "${esc(unknown)}" in ${esc(season)}. It may have been renamed. Here is ${view.tab === 'funding' ? 'all of Funding' : 'the whole budget'}.</div>` : ''}
     ${back ? `<p class="fin-back"><a href="${esc(back.hash)}" data-back>← Back to ${esc(back.name)}</a></p>` : ''}
     <div id="fin-tab"></div>
     ${canEdit ? '<div id="fin-deleted"></div>' : ''}`;
@@ -237,10 +246,11 @@ export async function renderFinances(el, ctx) {
   };
   el.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // (a new window: its address opens the same place)
-    const a = e.target.closest('a[data-tab], a[data-go-category], a[data-back]');
+    const a = e.target.closest('a[data-tab], a[data-go-category], a[data-go-source], a[data-back]');
     if (!a) return;
     e.preventDefault();
     if (a.dataset.goCategory !== undefined) return void openCategory(a.dataset.goCategory);
+    if (a.dataset.goSource !== undefined) return void go({ tab: 'funding', source: a.dataset.goSource }, { from: true });
     if (a.dataset.tab) return void openTab(a.dataset.tab);
     history.pushState(null, '', a.getAttribute('href'));   // data-back: the page it came from takes itself off the trail
     noBoxError();
@@ -279,10 +289,10 @@ export async function renderFinances(el, ctx) {
   const orgName = (id) => org?.subsystems.find((x) => x.id === id)?.name || org?.divisions.find((x) => x.id === id)?.name || '';
   for (const l of lines) if (l.kind === 'own') l.orgName = orgName(l.org);
   const shared = { ...ctx, org, rerender, view, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
-    due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
+    source, due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.tab === 'budget') (view.page ? drawCategory : view.edit ? drawEditBudgets : drawBudget)(box, shared);
-  else (view.edit ? drawSources : drawMonths)(box, shared);
+  else (view.edit ? drawSources : source ? drawSource : drawMonths)(box, shared);
 }
 
 /** What came in and is expected, from funding sources and sponsor cards together (each card counted once; donated parts apart). */

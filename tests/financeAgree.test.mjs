@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { ledgerLines, budgetTable, moneyOf, linesIn, findCategory, splitCategory, groupOf, GROUPS, nextStep, stepForAll, needsReceipt, fundingTotals, NO_CATEGORY } from '../orders/js/ledger.js';
-import { budgetTree, seasonMonths, moneyIn, moneyDue, fundingSays, monthsOf } from '../orders/js/financeMath.js';
+import { budgetTree, seasonMonths, moneyIn, moneyDue, fundingSays, monthsOf, moneyFlow, findSource, sourceKey } from '../orders/js/financeMath.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -136,6 +136,66 @@ test("Funding's headline: received, still to come, more out than in, short of th
   assert.equal(months.length, monthsOf(NOW).length);
   // a season that's over: nothing is late (the page asks for it without a day)
   assert.deepEqual(fundingSays({ funding: totals, table: s.table, due: moneyDue(funds, 250, ''), today: '2026-12-27' }).late, []);
+});
+
+/** The picture on Funding: both sides are the same money as Budget, the months and the headline. */
+function pictured(flow, { funding, table, ins, due }) {
+  const a = (list, f) => add(list, f);
+  assert.equal(cents(flow.came - flow.went), cents(funding.received - table.total.spent), 'in minus out is what is on hand');
+  assert.equal(cents(flow.left - flow.gap), cents(funding.received - table.total.spent));
+  assert.ok(!(flow.left && flow.gap));
+  assert.equal(cents(flow.went - a(flow.ins.filter((x) => x.refund), (x) => x.got) - a(flow.outs.filter((x) => x.owed), (x) => x.amount)), table.total.spent, "Budget's spent");
+  assert.equal(cents(a(flow.ins.filter((x) => !x.refund), (x) => x.got) - a(flow.outs.filter((x) => x.owed), (x) => x.amount)), a(ins, (x) => x.amount), "the months' money in");
+  assert.equal(flow.coming, a(due, (x) => x.amount), "what's still to come");
+  assert.equal(cents(flow.left + flow.leftDue), Math.max(0, cents(flow.came + flow.coming - flow.went)), 'left, once it is all in');
+  for (const x of flow.outs.filter((o) => !o.owed)) {
+    const r = findCategory(table.rows, x.key);
+    assert.deepEqual([x.amount, x.budget], [r.spent, r.budget], x.name);
+    for (const k of x.kids) assert.equal(k.amount, findCategory(table.rows, k.key).spent);
+    assert.ok(x.kids.reduce((t, k) => t + k.amount * x.squeeze, 0) <= x.amount + 0.01, `${x.name}: its parts fit in it`);
+  }
+}
+const pictureOf = (funds, lines, board, today = '2026-12-27', over = false) => {
+  const table = budgetTable(lines, amounts, [], parents);
+  const due = over ? [] : moneyDue(funds, board.pledged, today);
+  const cash = funds.filter((f) => !/in-kind/i.test(f.kind || ''));
+  const ins = moneyIn({ funds, payments: [], board: board.received ? [{ amount: board.received, paid: true }] : [] });
+  const flow = moneyFlow({ funds, table, board, due, over });
+  pictured(flow, { funding: fundingTotals(cash, board.received, board.pledged), table, ins, due });
+  return flow;
+};
+const fund = (name, expected, received, more = {}) => ({ id: `id-${name}`, name, kind: 'Donations', expected, received, ...more });
+
+test('the picture of the money: the same as Budget, the months and the headline, whatever the season is like', () => {
+  const { lines } = seasonOf(NOW);
+  const none = { received: 0, pledged: 0 };
+  const steel = fund('Steel', 900, 900, { kind: 'In-kind (parts or services)' });
+  const short = pictureOf([fund('SG', 3000, 2000), fund('ECE', 5400, null, { expected_on: '2026-12-01' }), steel], lines, { received: 500, pledged: 250 });
+  assert.ok(short.gap > 0 && short.left === 0, 'more spent than came in is said, not drawn from a source');
+  assert.deepEqual(short.ins.map((x) => [x.name, x.got, x.due, x.late]), [['ECE', 0, 5400, true], ['SG', 2000, 1000, false], ['Sponsors board', 500, 250, false]]);
+  assert.ok(pictureOf([fund('SG', 30000, 20000)], lines, none).left > 0);
+  assert.equal(pictureOf([fund('SG', 100, 50)], [], none).outs.length, 0);
+  assert.equal(pictureOf([], lines, none).came, 0);
+  assert.equal(pictureOf([], [], none).total, 0);
+  pictureOf(Array.from({ length: 15 }, (_, i) => fund(`Source ${i}`, 100 * i + 0.1, i % 2 ? 33.33 * i : null)), lines, none);
+  // a category with more back than bought, and a shortfall carried over from last season
+  const odd = pictureOf([fund('SG', 5000, 5000), fund('Left over from 2025-2026', -800, -800)], [...lines, { category: 'Aero', amount: -300, status: 'received' }], none);
+  assert.ok(odd.ins.some((x) => x.refund && x.got === 300) && odd.outs.some((x) => x.owed && x.amount === 800));
+  // a refund inside a category: its other parts still fit in it
+  const kid = pictureOf([fund('SG', 9000, 9000)], [{ category: 'Suspension', amount: 2000, status: 'received' }, { category: 'Mechanical', amount: 100, status: 'received' }, { category: 'Springs', amount: -50, status: 'paid' }], none);
+  assert.equal(kid.outs[0].rest, 100);
+  // a season that ended: what didn't come in is listed apart, not drawn as if it were coming
+  const over = pictureOf([fund('SG', 3000, 2000)], lines, none, '', true);
+  assert.deepEqual([over.coming, over.never.map((x) => x.due)], [0, [1000]]);
+});
+
+test("a source's address: its name, or its id when two have the same one", () => {
+  const funds = [fund('ECE', 1, 0), { ...fund('Gifts', 1, 0), id: 'a' }, { ...fund('gifts ', 1, 0), id: 'b' }, { ...fund('Sponsors board', 1, 0), id: 'c' }];
+  assert.deepEqual(funds.map((f) => sourceKey(f, funds)), ['ECE', 'a', 'b', 'c']);
+  for (const f of funds) assert.equal(findSource(funds, sourceKey(f, funds)), f);
+  assert.equal(findSource(funds, ' ece').name, 'ECE');
+  assert.equal(findSource(funds, 'sponsors board').board, true);
+  assert.equal(findSource(funds, 'Nobody'), null);
 });
 
 test('what each purchase needs next, and one step for several', () => {

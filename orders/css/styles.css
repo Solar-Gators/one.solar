@@ -1657,7 +1657,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .fin-num { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 3px; font-variant-numeric: tabular-nums; text-align: left; }
 .fin-num:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fin-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0; }
-.fin-row h2, .fin-flow h2 { margin: 0; font-size: var(--fs-md); }
+.fin-row h2, .is-months > h2 { margin: 0; font-size: var(--fs-md); }
 .fin-none { margin: 14px 0 4px; }
 
 .fin-big { font-size: 30px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; }
@@ -1847,8 +1847,57 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .fin-from { margin: 0; }
 .fin-notes { margin-top: 14px; }
 .fin-notes h2 { margin: 0 0 8px; font-size: var(--fs-md); }
-.fin-flow .fin-three, .fin-cat .fin-three { margin: 0; }
-.fin-flow .fin-strip { margin-top: 12px; }
+.is-months { margin-top: 14px; }
+.is-months .fin-plot { height: 180px; }
+
+/* Funding: the picture of where the money comes from and goes (financeFlow.js) */
+.flow-head { align-items: center; gap: 4px 18px; margin: 14px 0 6px; justify-content: flex-start; }
+.flow-head .fin-subs { margin: 0; }
+.flow-says { margin: 0 0 0 auto !important; font-variant-numeric: tabular-nums; }
+.flow-art { display: block; max-width: 100%; font: 13px var(--font); }
+.flow-art a { cursor: pointer; text-decoration: none; outline: none; }
+.flow-art path { opacity: .38; transition: opacity .12s; }
+.flow-art :is(path, rect):is(.pie-0, .pie-1, .pie-2, .pie-3, .pie-4, .pie-5, .pie-6) { fill: var(--c); }
+.flow-art .is-money { fill: var(--fin-money); }
+.flow-art .is-owed { fill: var(--muted); }
+.flow-art .is-next { fill: var(--fin-money); fill-opacity: .3; stroke: var(--fin-money); stroke-width: 1; stroke-dasharray: 4 3; stroke-opacity: .75; }
+.flow-art path.is-next { opacity: .55; }
+.flow-art :is(path, rect):not(.is-next, .is-hit, .is-mid) { stroke: var(--surface); stroke-width: 1; }
+.flow-art path.is-sub { opacity: .3; }
+.flow-art rect.is-sub { opacity: .62; }
+.flow-art .is-mid { fill: var(--text); }
+.flow-art .is-mid.is-next { fill: var(--surface-2); fill-opacity: 1; stroke: var(--muted); }
+.flow-art .is-short { fill: var(--red); }
+.flow-art .is-hit { fill: transparent; }
+.flow-art.is-hover path { opacity: .12; }
+.flow-art.is-hover .is-on path { opacity: .58; }
+.flow-art a:focus-visible .is-hit { stroke: var(--blue); stroke-width: 2; }
+.flow-art text { fill: var(--text); pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.flow-art .is-name { font-size: 14px; font-weight: 600; }
+.flow-art .is-sum { fill: var(--muted); }
+.flow-art .flow-mid { font-weight: 600; }
+.flow-art .flow-part { fill: var(--muted); font-weight: 600; }
+.flow-art .is-short-text { fill: var(--red); font-weight: 600; }
+.fin-key .is-next::before { outline: 1px dashed var(--fin-money); outline-offset: -1px; }
+.fin-key .is-short::before { width: 10px; height: 10px; border-radius: 2px; background: var(--red); }
+.flow-left { max-width: 440px; margin-top: 12px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); }
+.flow-left dl { margin: 6px 0; font-variant-numeric: tabular-nums; }
+.flow-left dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.flow-left dd { margin: 0; }
+.flow-left .is-sum { border-top: 1px solid var(--border); font-weight: 600; }
+.flow-left p { margin: 0; }
+
+/* One source's own page */
+.fo-card { margin: 0 0 10px; padding: 14px 20px; }
+.fo-card h2 { margin: 0; font-size: var(--fs-md); }
+.fo-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 14px; }
+.fo-table td { height: 38px; padding: 4px 12px 4px 0; border-top: 1px solid var(--border-soft); }
+.fo-table .fo-note { width: 60%; overflow-wrap: anywhere; }
+.fo-table .num { padding-right: 0; font-family: var(--font); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fo-table .fo-off { width: 32px; padding: 0 0 0 4px; }
+
+.is-months .fin-three, .fin-cat .fin-three { margin: 0; }
+.is-months .fin-strip { margin-top: 12px; }
 
 /* Finances: lists of purchases (Purchases, a category's page) and funding sources */
 .fin-tools { display: flex; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
@@ -1986,6 +2035,9 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fin-pie:has(.fin-budgets) .fin-pie-split { grid-template-columns: minmax(0, 1fr); }
   .fin-pie-hint { display: none; }
   .fin-cat { padding: 14px 16px; }
+  .fo-card { padding: 12px 16px; }
+  .fo-table .fo-note { width: auto; }
+  .flow-says { flex-basis: 100%; }
   .fin-cat .fin-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* a purchase, a source or a category: two lines, no heads */
   :is(.fp-table, .fin-budgets) thead { display: none; }

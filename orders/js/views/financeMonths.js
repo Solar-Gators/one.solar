@@ -1,21 +1,21 @@
 /**
- * Finances → Funding: what's still to come and whether it's enough, then the money in and out month by month, and the
- * season's notes. Pick a month for its numbers and where its money came from. "Edit funding" (for people who only look: "See
+ * Finances → Funding: what's still to come and whether it's enough, the picture of where the money comes from and goes
+ * (financeFlow.js), then the money in and out month by month, and the season's notes. Pick a month for its numbers and where its money came from. "Edit funding" (for people who only look: "See
  * sources") is the table with a line for each source (financeSources.js). The sums are in js/financeMath.js.
  */
 import { api } from '../api.js';
 import { esc, fmtMoney, renderRichText } from '../ui.js';
 import { SPENT } from '../ledger.js';
-import { moneyIn, seasonMonths, monthIn, fundingSays } from '../financeMath.js';
+import { moneyIn, seasonMonths, monthIn, fundingSays, sourceKey } from '../financeMath.js';
 import { whole, plural, niceTop, shortMoney, monthName } from './financeParts.js';
+import { drawFlow, sourceLink } from './financeFlow.js';
 
 let picked = '';   // a month; none: just the chart. Kept while you look at its purchases
-
-const sourceLink = (name, label = name) => `<a href="#/finances/sources/${encodeURIComponent(name)}" data-source="${esc(name)}">${esc(label)}</a>`;
 
 export function drawMonths(box, s) {
   const { funding, season } = s;
   const says = fundingSays(s);
+  const toSource = (name) => { const f = s.funds.find((x) => x.name === name); return sourceLink(f ? sourceKey(f, s.funds) : name, name); };
   const ins = moneyIn({ funds: s.funds, payments: s.payments, board: s.sponsors.loose });
   const { months, none } = seasonMonths({ season, lines: s.lines, ins, due: s.due, today: s.today });
   if (!months.some((m) => m.key === picked)) picked = '';
@@ -27,7 +27,7 @@ export function drawMonths(box, s) {
     const of = toCome > 0 ? `of ${whole(expected)}. ${whole(received)} is in.` : expected ? 'Nothing more is expected.' : 'No funding sources yet.';
     const cash = !received && !s.table.total.spent ? '' : onHand < 0 ? `<strong class="is-bad">${whole(-onHand)} more went out than came in.</strong>` : `<strong>${whole(onHand)} is still on hand.</strong>`;
     const cover = !budget || !expected ? '' : short > 0 ? `${toCome > 0 && !s.over ? 'Even if all of it comes in, it is' : 'It is'} ${whole(short)} short of the budget.` : short < 0 ? `${toCome > 0 && !s.over ? 'With all of it in, it is' : 'It is'} ${whole(-short)} more than the budget.` : '';
-    const late = says.late.map((x) => `<li class="is-late">${sourceLink(x.source)} is ${plural(x.days, 'day')} late with ${whole(x.amount)}.</li>`).join('');
+    const late = says.late.map((x) => `<li class="is-late">${toSource(x.source)} is ${plural(x.days, 'day')} late with ${whole(x.amount)}.</li>`).join('');
     return `<div class="fin-row fin-top"><div><span class="fin-big" title="${esc(fmtMoney(toCome > 0 ? toCome : received))}">${big}</span> <span class="muted">${of}</span>
         ${cash || cover ? `<p class="fin-say">${cash} <span class="muted">${cover}</span></p>` : ''}
         ${late ? `<ul class="fin-late">${late}</ul>` : ''}${funding.inKind ? `<p class="muted small">Plus ${whole(funding.inKind)} in donated parts, which isn't money.</p>` : ''}</div>
@@ -64,24 +64,23 @@ export function drawMonths(box, s) {
     cell('Out', m.out, { attrs: m.out ? `data-when="${m.key}"` : '' }),
     cell('Difference', m.in - m.out),
     ...(m.cash === null ? [] : [cell('Left at the end', m.cash, { bad: m.cash < 0 && !none.in, note: none.in ? `Without the ${whole(none.in)} that has no date` : 'Since August' })])].join('')}</div>
-      ${bySource.length ? `<p class="fin-from">From ${bySource.map((x) => `${sourceLink(x.source)} <strong>${whole(x.amount)}</strong>${x.says}`).join(', ')}</p>` : ''}
+      ${bySource.length ? `<p class="fin-from">From ${bySource.map((x) => `${toSource(x.source)} <strong>${whole(x.amount)}</strong>${x.says}`).join(', ')}</p>` : ''}
       ${n ? `<p class="fin-see"><button type="button" class="btn btn-sm" data-when="${m.key}">See ${monthName(m.key).split(' ')[0]}'s ${plural(n, 'purchase')} →</button></p>` : ''}`;
   };
 
-  box.innerHTML = '<section class="card fin-flow"></section><section class="card fin-notes"><h2>Notes for this season</h2><div></div></section>';
-  const flow = box.querySelector('.fin-flow');
-  const draw = () => { flow.innerHTML = head() + chart() + strip(); };
+  box.innerHTML = '<section class="card fin-flow"><div data-head></div><div data-bands></div></section><section class="card is-months"></section><section class="card fin-notes"><h2>Notes for this season</h2><div></div></section>';
+  const flow = box.querySelector('.is-months');
+  const draw = () => { flow.innerHTML = `<h2>Month by month</h2>${chart()}${strip()}`; };
   draw();
+  box.querySelector('[data-head]').innerHTML = head();
+  drawFlow(box.querySelector('[data-bands]'), s);
+  box.querySelector('[data-sources]').addEventListener('click', () => s.go({ tab: 'funding', edit: true }));
   drawNotes(box.querySelector('.fin-notes > div'), s);
   flow.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-    const b = e.target.closest('button, a[data-source]');
+    const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.source !== undefined) {
-      e.preventDefault();
-      s.go({ tab: 'funding', edit: true, source: b.dataset.source });
-    } else if (b.hasAttribute('data-sources')) s.go({ tab: 'funding', edit: true });
-    else if (b.dataset.month !== undefined) {
+    if (b.dataset.month !== undefined) {
       const was = picked;
       picked = b.dataset.month === picked ? '' : b.dataset.month;
       draw();

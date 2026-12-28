@@ -2,7 +2,7 @@
  * The sums behind Finances → Funding and its months, as plain functions (tests/financeFlow.test.mjs).
  * A season is one school year, August to July.
  */
-import { SPENT, isInKind, fundAmounts } from './ledger.js';
+import { SPENT, NO_CATEGORY, isInKind, fundAmounts } from './ledger.js';
 
 const round = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v) || 0;
@@ -122,4 +122,54 @@ export function budgetTree(rows) {
     return list.sort((a, b) => b.share - a.share || b.spent - a.spent);
   };
   return shape(top);
+}
+
+export const BOARD = 'Sponsors board';
+/** What a source is called in its page's address: its name, or its id when another has the same name. */
+export function sourceKey(f, funds) {
+  const k = (x) => String(x.name || '').trim().toLowerCase();
+  return !k(f) || k(f) === BOARD.toLowerCase() || funds.some((x) => x.id !== f.id && k(x) === k(f)) ? f.id : f.name;
+}
+/** The source an address is about: a funding source, { board: true } for the Sponsors board, or null. */
+export function findSource(funds, key) {
+  const k = String(key || '').trim().toLowerCase();
+  return funds.find((f) => f.id === key) || (k === BOARD.toLowerCase() ? { board: true, name: BOARD } : funds.find((f) => sourceKey(f, funds).trim().toLowerCase() === k)) || null;
+}
+
+/** Budget's categories with something in them, as a tree, each with its color: the first six have their own, the rest are 0. */
+export const budgetRows = (rows) => budgetTree(rows).filter((r) => r.share || r.spent || r.pipeline).map((r, i) => ({ ...r, tone: i < 6 ? i + 1 : 0 }));
+
+/**
+ * The season's money as a picture: ins → the season → outs and what's left.
+ *   ins: [{ key, name, got, due, date, late }], the biggest first; a category with more refunds than purchases is one too (refund).
+ *   outs: [{ key, name, amount, budget, tone, kids, rest, squeeze }] in Budget's order; a source below zero (last season's
+ *         shortfall) is one too (owed). squeeze: makes subcategories fit when one of them is a refund.
+ *   came, coming, went: the three sums. left: came - went, or gap when more went. leftDue: what's left of what's coming.
+ * Always: came - went = received - spent, as the top of the page says. Donated parts aren't money, so they're left out.
+ * over: a season that ended. What didn't come in then isn't coming, so it's listed apart (never).
+ */
+export function moneyFlow({ funds, table, board = {}, due = [], over = false }) {
+  const add = (list, f) => round(list.reduce((t, x) => t + f(x), 0));
+  const cash = funds.filter((f) => !isInKind(f.kind));
+  const all = cash.map((f) => {
+    const a = fundAmounts(f);
+    return { key: sourceKey(f, funds), name: f.name || 'A source without a name', got: a.received, due: Math.max(0, round(a.expected - a.received)), date: f.expected_on || null, late: due.some((d) => d.late && d.source === f.name && d.date === f.expected_on) };
+  });
+  if (board.received || board.pledged) all.push({ key: BOARD, name: BOARD, got: num(board.received), due: num(board.pledged), date: null, late: false });
+  const never = over ? all.filter((x) => x.due > 0) : [];
+  const sources = over ? all.map((x) => ({ ...x, due: 0 })) : all;
+  const rows = budgetRows(table.rows);
+  const label = (r) => (r.category === NO_CATEGORY ? 'No category' : r.category);
+  const ins = [...sources.filter((x) => x.got > 0 || x.due > 0).map((x) => ({ ...x, got: Math.max(0, x.got) })),
+    ...rows.filter((r) => r.spent < 0).map((r) => ({ key: r.category, name: label(r), got: round(-r.spent), due: 0, refund: true }))]
+    .sort((a, b) => b.got + b.due - a.got - a.due);
+  const outs = [...rows.filter((r) => r.spent > 0).map((r) => {
+    const kids = r.kids.filter((k) => k.spent > 0).map((k) => ({ key: k.category, name: k.category, amount: k.spent, budget: k.budget }));
+    return { key: r.category, name: label(r), amount: r.spent, budget: r.budget, tone: r.category === NO_CATEGORY ? 0 : r.tone, kids,
+      rest: round(r.spent - add(r.kids, (k) => k.spent)), squeeze: kids.length ? Math.min(1, r.spent / add(kids, (k) => k.amount)) : 1 };
+  }), ...sources.filter((x) => x.got < 0).map((x) => ({ key: x.key, name: x.name, amount: -x.got, owed: true, kids: [], tone: 0, rest: 0, squeeze: 1 }))];
+  const [came, coming, went] = [add(ins, (x) => x.got), add(ins, (x) => x.due), add(outs, (x) => x.amount)];
+  const net = round(came - went);
+  return { ins, outs, never, came, coming, went, left: Math.max(0, net), gap: Math.max(0, -net), leftDue: net >= 0 ? coming : Math.max(0, round(net + coming)),
+    total: Math.max(round(came + coming), went), hasSubs: outs.some((x) => x.kids.length) };
 }

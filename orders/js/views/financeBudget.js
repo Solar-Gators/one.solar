@@ -5,7 +5,7 @@
  */
 import { esc, fmtMoney } from '../ui.js';
 import { NEAR } from '../workflow.js';
-import { budgetTree, seasonGone } from '../financeMath.js';
+import { budgetRows, seasonGone } from '../financeMath.js';
 import { NO_CATEGORY } from '../ledger.js';
 import { ring, share, percent } from './pie.js';
 import { whole, useBar, showSubs, subsSwitch } from './financeParts.js';
@@ -35,7 +35,7 @@ export function drawBudget(box, s) {
   const gone = seasonGone(s.season, s.today);
   const value = (r) => Math.max(0, by === 'spent' ? r.spent : r.share);
   // biggest budget first in both views, so a category keeps its colour when switching between Budget and Spent
-  const rows = budgetTree(s.table.rows).filter((r) => r.share || r.spent || r.pipeline);
+  const rows = budgetRows(s.table.rows);
   const hasSubs = rows.some((r) => r.kids.length);
   const top = rows.slice(0, MOST);
   const others = rows.slice(MOST);

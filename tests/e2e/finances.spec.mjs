@@ -212,7 +212,7 @@ test('A category page, the months, and Funding: numbers open what is behind them
   await page.locator('[data-done]').click();
   await expect(page.locator('.fin-month')).toHaveCount(12);
   await expect(page.locator(`[data-month="${first}-09"]`)).toHaveAttribute('aria-label', `September ${first}: $1,500 in, $300 out`);
-  await expect(page.locator('.fin-key')).toContainText('$40 out has no date');
+  await expect(page.locator('.is-months .fin-key')).toContainText('$40 out has no date');
   await page.locator(`[data-month="${first}-10"]`).click();
   await expect(page.locator('[data-stat="Left at the end"]')).toContainText('$1,000');
   await page.locator('[data-stat="Out"] button').click();
@@ -244,6 +244,59 @@ test('A category page, the months, and Funding: numbers open what is behind them
   await open(page, '/finances/#/finances/funding', '.fin-months');
   await expect(page.locator(`[data-month="${second}-02"]`)).toHaveAttribute('aria-label', `February ${second}: $750 in, $0 out`);
   await expect(page.locator('.fin-flow')).toContainText('$2,250 is in');
+  expect(problems).toEqual([]);
+});
+
+test('Funding, the picture of the money: every part opens its page, by keyboard too, and a source has a page of its own', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia5@ufl.edu', password }, ['member', 'treasurer']);
+  const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
+  const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);
+  const [first] = season.split('-');
+  await q(`update app_settings set value = value || jsonb_build_object('budgets', $1::jsonb) where key = 'workflow'`,
+    [JSON.stringify({ field: 'budget_line', defaultFrom: 'subsystem', block: false, order: ['Electrical', 'Motor'], parents: { Motor: 'Electrical' }, amounts: { Electrical: '1000', Motor: '400' } })]);
+  await q(`insert into finance_purchases (season, description, amount, category, dept_status) values ($1, 'Cells', 300, 'Electrical', 'received'), ($1, 'Magnets', 200, 'Motor', 'ordered'), ($1, 'Tape', 40, '', 'paid')`, [season]);
+  await q(`with f as (insert into finance_funds (season, name, kind, expected, received) values ($1, 'University', 'University allocation', 5000, 1500), ($1, 'Sponsors', 'Sponsorship', 2000, null) returning id, name)
+    insert into finance_payments (fund_id, amount, received_on) select id, 1500, $2 from f where name = 'University'`, [season, `${first}-09-20`]);
+  await open(page, '/finances/#/finances/funding/Old%20name', '.flow-art');
+  await expect(page.getByText('There\'s no funding source called "Old name"')).toBeVisible();
+  const art = page.locator('.flow-art');
+  const names = () => art.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('aria-label')));
+  expect(await names()).toEqual(['University: $1,500.00 in, $3,500.00 still to come', 'Sponsors: $2,000.00 still to come', 'Electrical: $500.00 spent of $1,000.00', 'No category: $40.00 spent', '$960.00 left, $6,460.00 once the rest is in']);
+  await page.locator('[data-subs]').check();
+  expect(await names()).toContain('Motor: $200.00 spent of $400.00');
+  await art.locator('a').first().focus();
+  await expect(page.locator('.flow-says')).toHaveText('University: $1,500.00 in, $3,500.00 still to come');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/finances\/funding\/University$/);
+  await expect(page.locator('.fin-source .fin-big')).toHaveText('$1,500 in');
+  await expect(page.locator('.fin-source [data-stat="Still to come"] strong')).toHaveText('$3,500');
+  await page.locator('[data-money-in]').click();
+  await page.fill('#mi-amount', '500');
+  await page.fill('#mi-on', `${first}-09-21`);
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect(page.locator('.fin-source .fin-big')).toHaveText('$2,000 in');
+  await page.locator('[data-take-off]').first().click();
+  await expect(page.locator('.fin-source .fin-big')).toHaveText('$1,500 in');
+  await page.locator('[data-edit-fund]').click();      // renamed: still on its page, at its new address
+  await page.fill('#fd-name', 'UF');
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect(page).toHaveURL(/#\/finances\/funding\/UF$/);
+  await expect(page.locator('.fin-source h2')).toHaveText('UF');
+  await page.locator('[data-back]').click();
+  await art.locator('[data-go-category="Motor"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fin-cat h2')).toHaveText('Motor');
+  await page.goBack();
+  await art.locator('[data-left]').focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#flow-left')).toContainText(/Came in\$1,500\.00Spent.\$540\.00Left now\$960\.00/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#flow-left')).toHaveCount(0);
+  await expect(art.locator('[data-left]')).toBeFocused();
+  await page.locator('[data-subs]').uncheck();
+  await page.goto('/help/');
+  await open(page, '/finances/#/finances/funding/uf', '.fin-source');   // however it's typed
   expect(problems).toEqual([]);
 });
 
@@ -296,13 +349,13 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
   await tab('Purchases').click();
   await expect(rows).toHaveCount(3);
 
-  // Late money is named without opening anything, and its name opens the table at that source
+  // Late money is named without opening anything, and its name opens that source's own page
   await tab('Funding').click();
   await expect(page.locator('.fin-late')).toHaveText(/^ECE is [\d,]+ days late with \$500\.$/);
   await page.locator('.fin-late a').click();
-  await expect(page).toHaveURL(/#\/finances\/sources\/ECE$/);
-  await expect(page.locator('tbody.is-picked')).toHaveAttribute('aria-label', 'ECE');
-  await page.locator('[data-done]').click();
+  await expect(page).toHaveURL(/#\/finances\/funding\/ECE$/);
+  await expect(page.locator('.fin-source')).toContainText('days late');
+  await page.locator('[data-back]').click();
 
   // Notes are under the months, and what's typed is still there after looking at the table
   await page.locator('.fin-notes [contenteditable="true"]').fill('Ask ECE');
