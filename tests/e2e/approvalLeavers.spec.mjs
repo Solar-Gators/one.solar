@@ -76,8 +76,8 @@ test('a request that waited for someone who left can be finished; the rule page 
   });
   await roleTo('ce');
   await page.reload();
-  await open(page, '/admin/#/admin/users', '[data-edit-roles]');
-  await page.locator('summary[aria-label="More for Hal Here"]').click();
+  await open(page, '/admin/#/admin/users', '[data-edit]');   // the old address opens People
+  await page.locator('[data-user]', { hasText: 'Hal Here' }).locator('[data-edit]').click();
   await expect(page.locator('[data-needed]:visible')).toContainText('Only an Admin can do this: Hal Here approves orders under the rule "Big orders"');
   await expect(page.getByRole('button', { name: 'Deactivate…' }).filter({ visible: true })).toBeDisabled();
   await roleTo('admin');

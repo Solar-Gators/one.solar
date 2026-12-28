@@ -5,6 +5,7 @@
  * The database enforces both (migration 010); the send-notifications Edge
  * Function delivers the messages (docs/MAINTAINING.md).
  */
+import { setGroup, setRow, setSwitch } from '../setRows.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
@@ -23,6 +24,15 @@ const move = (list, i, d) => {
 
 /** Warn before leaving a page with unsaved edits (switching pages or closing the tab). */
 const guardUnsaved = (el, isDirty) => guardLeaving(el, isDirty);
+
+/** When a rule applies: "When Subsystem is Battery and total ≥ $500.00". Also said by "Who can do this?" (whoCanSearch.js). */
+export function ruleCondition(r, fields) {
+  const parts = [];
+  if (r.when?.field) parts.push(describeCondition(r.when, fields));
+  if (r.when?.minTotal) parts.push(`total ≥ ${fmtMoney(Number(r.when.minTotal))}`);
+  if (r.when?.maxTotal) parts.push(`total < ${fmtMoney(Number(r.when.maxTotal))}`);
+  return parts.length ? `When ${parts.join(' and ')}` : 'Every request';
+}
 
 // ---- Workflow: approval rules + budgets ----------------------------------------------------
 
@@ -50,13 +60,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
   let dirty = false;
   let open = null; // index of the rule being edited
 
-  const conditionText = (r) => {
-    const parts = [];
-    if (r.when?.field) parts.push(describeCondition(r.when, fields));
-    if (r.when?.minTotal) parts.push(`total ≥ ${fmtMoney(Number(r.when.minTotal))}`);
-    if (r.when?.maxTotal) parts.push(`total < ${fmtMoney(Number(r.when.maxTotal))}`);
-    return parts.length ? `When ${parts.join(' and ')}` : 'Every request';
-  };
+  const conditionText = (r) => ruleCondition(r, fields);
   const actionText = (r) => {
     const t = r.then?.type || 'any';
     if (t === 'auto') return 'approve automatically';
@@ -407,29 +411,25 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     ${takeFlash()}
     ${adminHeader('notifications', 'Email and Microsoft Teams messages from every app (Orders, Sponsors, Solar Evals and Workbench): what gets sent and how it\'s worded. Each person picks which messages they get on <a href="../account/">My account</a>.')}
     <div id="n-errors"></div>
-    <div class="two-col">
-      <section class="card">
-        <h2>Settings</h2>
-        <label class="rule-toggle"><input type="checkbox" id="n-enabled" ${state.enabled ? 'checked' : ''}>
-          <span>Send notifications <span class="hint">Messages go to each person's UF email / Teams account. People can turn them off on their Account page.</span></span></label>
-        <div class="field"><label for="n-site">Website address (for links)</label>
-          <input type="url" id="n-site" value="${esc(state.siteUrl)}" placeholder="https://one.ufsolargators.org/orders/"></div>
-        <div class="field"><label for="n-delay">Wait before sending "needs your approval"</label>
-          <div class="inline-input"><input type="number" id="n-delay" min="0" max="1440" step="1" value="${esc(state.approvalDelayMinutes)}"> <span class="muted">minutes</span></div>
-          <div class="hint">Skipped if the request is handled before then (e.g. a CE approving their own order). 0 = send right away.</div></div>
-        ${about(`<p>Delayed messages go out the next time the sender runs, so it should be scheduled to run every 5–10 minutes in Supabase (Integrations → Cron).</p>
+    <div class="card set-card">
+      ${setGroup('Sending', [
+        setRow({ id: 'n-enabled', name: 'Send notifications', line: 'Off: nobody gets any message from one.solar',
+          help: "Messages go to each person's UF email / Teams account. People can turn them off on their Account page.",
+          control: setSwitch({ id: 'n-enabled', on: state.enabled }) }),
+        setRow({ id: 'n-delay', name: 'Wait before "needs your approval"', line: '0 sends it right away',
+          help: 'Skipped if the request is handled before then (e.g. a CE approving their own order).',
+          control: `<input type="number" id="n-delay" min="0" max="1440" step="1" value="${esc(state.approvalDelayMinutes)}" aria-describedby="n-delay-line"> <span class="muted">minutes</span>` }),
+        setRow({ id: 'n-site', name: 'Website address', line: 'Where the links in messages go',
+          control: `<input type="url" id="n-site" value="${esc(state.siteUrl)}" placeholder="https://one.ufsolargators.org/orders/" aria-describedby="n-site-line">` }),
+        about(`<p>Delayed messages go out the next time the sender runs, so it should be scheduled to run every 5–10 minutes in Supabase (Integrations → Cron).</p>
           <p>Sending needs a one-time setup in Supabase (email account and/or a Power Automate flow for Teams).
-          ${auth.can('users.manage') ? 'The steps are in <code>docs/MAINTAINING.md</code> → "Email &amp; Teams notifications".' : 'Ask whoever maintains the site.'}</p>`, 'Setup notes')}
-      </section>
-      <section class="card">
-        <h2>Try it</h2>
-        <p class="muted small">Sends a test message to you (${esc(auth.user.email)}) and shows any setup problem.</p>
-        <div class="stack-buttons">
-          <button type="button" class="btn" data-test="email">Send me a test email</button>
-          <button type="button" class="btn" data-test="teams">Send me a test Teams message</button>
-        </div>
-        <div id="test-result"></div>
-      </section>
+          ${auth.can('users.manage') ? 'The steps are in <code>docs/MAINTAINING.md</code> → "Email &amp; Teams notifications".' : 'Ask whoever maintains the site.'}</p>`, 'Setup notes'),
+      ])}
+      ${setGroup('Try it', [
+        setRow({ name: 'Send yourself a test message', line: `To ${esc(auth.user.email)}. Shows any setup problem.`,
+          control: '<button type="button" class="btn" data-test="email" aria-label="Send me a test email">Email</button><button type="button" class="btn" data-test="teams" aria-label="Send me a test Teams message">Teams</button>' }),
+        '<div id="test-result"></div>',
+      ], { spot: 'n-test' })}
     </div>
 
     <section class="card">

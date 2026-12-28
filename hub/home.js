@@ -31,6 +31,8 @@ registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) op
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { ask, askText } from '../shared/ask.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
+import { setAccess } from '../shared/command-palette.js';
+import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
 import { startPlaces } from '../orders/js/keepPlace.js';
@@ -329,7 +331,7 @@ function drawWaiting() {
       <span class="waiting-actions">${w.email_confirmed === false
         ? `<span class="field-tag" title="They need to click the link in the email one.solar sent them before they can be accepted">Email not confirmed yet</span>
           <button type="button" class="btn btn-sm btn-ghost" data-resend="${esc(w.id)}" title="Send the confirm-your-email message again (it may be in their Junk folder)">Resend email</button>`
-        : `<button type="button" class="btn btn-sm btn-primary" data-accept="${esc(w.id)}">Accept as Member</button>`}
+        : `<button type="button" class="btn btn-sm" data-accept="${esc(w.id)}">Accept as Member</button>`}
       ${'email_confirmed' in w ? `<button type="button" class="btn btn-sm btn-ghost danger-link" data-decline="${esc(w.id)}">Not on the team…</button>` : ''}</span></li>`).join('')}</ul>
     <p class="alert alert-error" id="waiting-error" role="alert" hidden></p>`;
 }
@@ -352,7 +354,7 @@ async function accept(btn) {
   drawWaiting();
   loadInbox().then(draw);   // its line in "Waiting on you" (102)
   const note = $('#waiting-done');
-  note.textContent = `${w.full_name || w.email} is on the team now, as a Member. Give them other roles in Admin → Users if they need them.`;
+  note.textContent = `${w.full_name || w.email} is on the team now, as a Member. Give them other roles in People if they need them.`;
   note.hidden = false;
 }
 
@@ -389,7 +391,7 @@ async function decline(btn) {
   const w = waiting.find((x) => x.id === btn.dataset.decline);
   if (!w) return;
   const who = w.full_name || w.email;
-  const note = await askText({ title: `Turn away ${who}?`, text: 'Their account is deleted. If they sign up again, Admin → Users flags it.', label: 'Why (optional; only people who manage people see it)', ok: 'Turn away', required: false, danger: true });
+  const note = await askText({ title: `Turn away ${who}?`, text: 'Their account is deleted. If they sign up again, People flags it.', label: 'Why (optional; only people who manage people see it)', ok: 'Turn away', required: false, danger: true });
   if (note === null) return;
   btn.disabled = true;
   const { error } = await sb.rpc('decline_guest', { p_user: w.id, p_note: note });
@@ -528,6 +530,7 @@ function draw() {
   drawAnnouncement();
   renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, onSignOut: signOut });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
+  if (!me.user) setAccess(null);
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
   if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
   if (inbox) setInboxCount(inbox.length);
@@ -1108,3 +1111,4 @@ window.addEventListener('storage', async (e) => {
   }
 });
 document.body.classList.add('ready');
+showWayBack($('main'));   // back from a setting that was found with Ctrl/⌘ + K here

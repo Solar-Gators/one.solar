@@ -8,13 +8,18 @@ import { APP, APPS, homePath } from './appMode.js';
 import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
+import { followMainAction } from '../../shared/main-action.js';
+import { setAccess } from '../../shared/command-palette.js';
 import { showWayBack } from './wayBack.js';
+import { arriveAtSpot } from '../../shared/spot.js';
 import { registerAppCommands } from './commands.js';
 import { installShortcuts } from './shortcuts.js';
 
 
 import { roleBadge } from '../../shared/account-menu.js';
 import { startVersionCheck } from '../../shared/version-check.js';
+import { SCHEMA_VERSION } from '../../shared/version.js';
+import { MIGRATIONS } from './migrations.js';
 import { startRichText } from '../../shared/rich-text.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
@@ -30,10 +35,6 @@ mountAppSwitcher({ supabase }); // ⊞ next to the logo, and the Ctrl/⌘ + K pa
 installShortcuts({ skip: () => /^#\/projects(\/|$)/.test(location.hash) }); // C, /, J/K, Enter, ? (Projects has its own)
 
 if (isConfigured) startErrorReporter(supabase, APP); // errors reach Admin → Diagnostics (046)
-
-// Bump when adding a file to supabase/migrations/ (the migration sets general.schemaVersion).
-const REQUIRED_SCHEMA_VERSION = 150;
-const MIGRATIONS = { 2: '002_form_fields.sql', 3: '003_archive_and_import.sql', 4: '004_cost_adjustments.sql', 5: '005_editable_permissions.sql', 6: '006_seasons.sql', 7: '007_one_vendor_per_request.sql', 8: '008_roles_admin_history.sql', 9: '009_form_rules_layout_exports.sql', 10: '010_workflow_budgets_notifications.sql', 11: '011_notification_choices.sql', 12: '012_link_imported_requests.sql', 13: '013_history_drafts_ticket.sql', 14: '014_finances.sql', 15: '015_sponsors.sql', 16: '016_request_watchers.sql', 17: '017_attachments.sql', 18: '018_treasurer_ledger.sql', 19: '019_fix_wording_pickup.sql', 20: '020_ledger_category.sql', 21: '021_budget_categories.sql', 22: '022_paid_status.sql', 23: '023_rename_category_fix.sql', 24: '024_cancel_approved.sql', 25: '025_treasurer_tools.sql', 26: '026_sponsor_history.sql', 27: '027_sponsor_outreach.sql', 28: '028_solar_evals.sql', 29: '029_onesolar.sql', 30: '030_onesolar_wording.sql', 31: '031_eval_self_reviews.sql', 32: '032_eval_questions.sql', 33: '033_undo_received.sql', 34: '034_edit_approved_items.sql', 35: '035_people_admin_only.sql', 36: '036_eval_types.sql', 37: '037_eval_form_names.sql', 38: '038_eval_communication.sql', 39: '039_eval_more_forms.sql', 40: '040_guests.sql', 41: '041_migration_ledger.sql', 42: '042_role_guard.sql', 43: '043_accept_guard.sql', 44: '044_deactivate.sql', 45: '045_conflicts.sql', 46: '046_diagnostics.sql', 47: '047_soft_delete.sql', 48: '048_imports_links.sql', 49: '049_steps_in_orders.sql', 50: '050_inventory.sql', 51: '051_projects.sql', 52: '052_sgaa.sql', 53: '053_eval_assignments.sql', 54: '054_eval_chart.sql', 55: '055_eval_see_every.sql', 56: '056_people_subsystems.sql', 57: '057_people_org_from_evals.sql', 58: '058_budget_tree.sql', 59: '059_eval_change_evaluator.sql', 60: '060_project_spend.sql', 61: '061_project_planning.sql', 62: '062_season_start.sql', 63: '063_kinds_and_car_cycles.sql', 64: '064_events.sql', 65: '065_eval_guardrails.sql', 66: '066_search.sql', 67: '067_inbox.sql', 68: '068_link_registry.sql', 69: '069_projects_stage2.sql', 70: '070_workflow_owners.sql', 71: '071_template_field_types.sql', 72: '072_spaces.sql', 73: '073_delete.sql', 74: '074_car_on_items.sql', 75: '075_scheduling.sql', 76: '076_invite_links.sql', 77: '077_site_admin.sql', 78: '078_today.sql', 79: '079_budget_line.sql', 80: '080_files_everywhere.sql', 81: '081_watch.sql', 82: '082_comments.sql', 83: '083_recently_deleted.sql', 84: '084_eval_ce_and_lead_access.sql', 85: '085_fund_dates.sql', 86: '086_sponsor_counts_toward.sql', 87: '087_sharepoint_index.sql', 88: '088_sharepoint_names.sql', 89: '089_sharepoint_channels.sql', 90: '090_sharepoint_sweep.sql', 91: '091_leads_archive.sql', 92: '092_archived_list.sql', 93: '093_workbench_mentions.sql', 94: '094_internal_functions.sql', 95: '095_budget_fixes.sql', 96: '096_bug_fixes.sql', 97: '097_season_budgets.sql', 98: '098_leads_manage_spaces.sql', 99: '099_link_fixes.sql', 100: '100_plain_notices.sql', 101: '101_inbox_and_space_updates.sql', 102: '102_people_waiting.sql', 103: '103_practice_year_fixes.sql', 104: '104_fund_payments.sql', 105: '105_inbox_shared_and_cancelled.sql', 106: '106_season_safety.sql', 107: '107_new_season_page.sql', 108: '108_hand_over_roles.sql', 109: '109_hand_over_any_time.sql', 110: '110_role_notices.sql', 111: '111_sponsor_promises.sql', 112: '112_request_hints.sql', 113: '113_nothing_silent.sql', 114: '114_florida_time.sql', 115: '115_role_safety.sql', 116: '116_role_notes.sql', 117: '117_approvals_leavers.sql', 118: '118_first_week.sql', 119: '119_approve_what_you_see.sql', 120: '120_undo_delivery.sql', 121: '121_event_lessons.sql', 122: '122_use_parts.sql', 123: '123_fast_reads.sql', 124: '124_message_retries.sql', 125: '125_true_budget.sql', 126: '126_approve_treasurer_edits.sql', 127: '127_checklist_steps.sql', 128: '128_season_gaps.sql', 129: '129_plm_vault.sql', 130: '130_ai_access.sql', 131: '131_subsystem_around.sql', 132: '132_ai_fewer_lookups.sql', 133: '133_ai_for_everyone.sql', 134: '134_team_wiring.sql', 135: '135_deleted_evals_private.sql', 136: '136_over_budget_finances_only.sql', 137: '137_finance_purchases.sql', 138: '138_past_seasons.sql', 139: '139_item_information.sql', 140: '140_car_on_workbench.sql', 141: '141_event_times.sql', 142: '142_safer_accounts.sql', 143: '143_same_numbers.sql', 144: '144_refunds_of_orders.sql', 145: '145_stand_in.sql', 146: '146_stand_in.sql', 147: '147_stand_in.sql', 148: '148_whose_is_it.sql', 149: '149_stand_in.sql', 150: '150_making_space.sql' };
 
 /** Shared config object handed to every view. Mutated in place on reload. */
 const config = {};
@@ -106,7 +107,7 @@ function updateAnnouncement() {
 
 /**
  * People who manage people: a line under the top bar when someone who was removed
- * (035) has signed up again. Checked once per page load; Admin → Users has the details.
+ * (035) has signed up again. Checked once per page load; People has the details.
  */
 let rejoined = null;
 function showRejoinedNotice() {
@@ -118,7 +119,7 @@ function showRejoinedNotice() {
     .catch(() => []);
   rejoined.then((list) => {
     box = document.getElementById('people-flag');
-    if (!list.length || /^#\/admin\/users/.test(location.hash)) return box?.remove();
+    if (!list.length || /^#\/people\?.*show=again/.test(location.hash)) return box?.remove();
     if (!box) {
       box = document.createElement('div');
       box.id = 'people-flag';
@@ -128,12 +129,13 @@ function showRejoinedNotice() {
     }
     const names = list.map((p) => esc(p.full_name || p.email)).join(', ');
     box.innerHTML = `<div class="container">⚠ ${list.length === 1 ? 'Someone who was removed has' : `${list.length} people who were removed have`} signed up again: ${names}.
-      <a href="${esc(appUrl('admin/#/admin/users'))}">Review in Admin → Users</a></div>`;
+      <a href="${esc(appUrl('people/#/people?show=again'))}">Review in People</a></div>`;
   });
 }
 
 /** Show/hide nav links by permission and fill in the account menu. */
 function updateChrome() {
+  if (!auth.signedIn) setAccess(null); // nobody's settings are offered any more
   registerAppCommands(); // what the Ctrl/⌘ + K palette offers this person
   document.querySelectorAll('.topbar [data-perm]').forEach((node) => {
     node.hidden = !auth.signedIn || !node.dataset.perm.split(' ').some((p) => auth.can(p));
@@ -147,8 +149,8 @@ function updateChrome() {
   // Tell leads (only) when the live database is missing a migration.
   const banner = document.getElementById('banner');
   const version = Number(config.schemaVersion) || 1;
-  const missing = Object.entries(MIGRATIONS).filter(([v]) => Number(v) > version).map(([, file]) => file);
-  banner.hidden = !(auth.signedIn && auth.can('settings.edit') && version < REQUIRED_SCHEMA_VERSION);
+  const missing = MIGRATIONS.filter((file) => Number(file.slice(0, 3)) > version);
+  banner.hidden = !(auth.signedIn && auth.can('settings.edit') && version < SCHEMA_VERSION);
   banner.innerHTML = banner.hidden
     ? ''
     : `<div class="container"><strong>Database update needed.</strong> In Supabase → SQL Editor, run
@@ -421,9 +423,10 @@ async function main() {
   updateChrome();
   fitTables(app);
   adminSideNav(app);
+  followMainAction(app);   // the page's main button goes in the top bar
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), closeMenus(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

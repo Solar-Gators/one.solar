@@ -46,6 +46,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   }
   // Each database test holds a whole Postgres in memory, so only a few at once.
   const atOnce = Math.max(1, Math.min(4, availableParallelism() - 1));
+  // Ready before several files want it at the same time (tests/support/supabase-stub.mjs).
+  if (files.some((f) => /freshDb\(\)/.test(readFileSync(new URL(f, DIR), 'utf8')))) await (await import('./support/supabase-stub.mjs')).makeKept();
   const waiting = [...files];
   const failed = [];
   const start = Date.now();

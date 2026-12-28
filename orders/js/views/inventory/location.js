@@ -49,7 +49,7 @@ export async function renderInvLocation(el, ctx) {
             ${ids.length > 1 ? `<td data-label="Place">${s.location_id === id ? 'here' : `<a href="${locHref(s.location_id)}">${esc(locLabel(b, s.location_id))}</a>`}</td>` : ''}
             <td data-label="Lot">${lot ? `${esc(lotLabel(lot))}${problem ? ` <span class="chip chip-tone tone-red">${esc(problem)}</span>` : ''}` : '—'}</td>
             <td class="num" data-label="Quantity"><strong>${esc(qty(s.qty, s.item))}</strong></td>
-            <td class="nowrap">${s.status === 'available' && can.use() && !problem ? `<button type="button" class="btn btn-sm btn-primary" data-act="use" data-item="${esc(s.item_id)}" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}">Use</button>` : ''}
+            <td class="nowrap">${s.status === 'available' && can.use() && !problem ? `<button type="button" class="btn btn-sm" data-act="use" data-item="${esc(s.item_id)}" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}">Use</button>` : ''}
               ${can.receive() ? `<button type="button" class="btn btn-sm btn-ghost" data-act="move" data-item="${esc(s.item_id)}" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}" data-status="${esc(s.status)}">Move</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>` : '<p class="empty">Nothing is here.</p>'}
     </section>

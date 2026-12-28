@@ -1,5 +1,5 @@
 /**
- * Files and pictures as answers to a question on a form (150): the request form and the item's own page draw them with the same box.
+ * Files and pictures as answers to a question on a form (148): the request form and the item's own page draw them with the same box.
  * They're the item's attachments (attachments.field_key says which question), so they're uploaded once the item exists: on the request form
  * they wait in the page, and a form that's closed leaves nothing behind. On an item each one is saved as it's added, sized, named or moved.
  *

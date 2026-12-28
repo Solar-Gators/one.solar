@@ -1,9 +1,10 @@
 /** PLM Vault is on hold: an Admin doesn't see it on the home screen, in the menu, in Ctrl + K or in Admin → AI. */
 import { test, expect } from '@playwright/test';
-import { signUp, open } from './helpers.mjs';
+import { watch, signUp, open } from './helpers.mjs';
 
 test('the Vault is hidden for Admins too', async ({ page }) => {
   test.setTimeout(120000);
+  await watch(page);
   await signUp(page, { name: 'Ada Admin', email: 'ada.admin@ufl.edu', password: 'fake-only-hidden-pass-1' }, ['admin']);
   await open(page, '/', '[data-card="projects"]');
   await expect(page.locator('body')).toContainText('Workbench');

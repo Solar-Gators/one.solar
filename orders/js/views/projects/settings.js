@@ -168,7 +168,7 @@ function archive(el, { b, project, rerender }) {
   });
 }
 
-// ---- Processes and builders (150: only in a making Space) ------------------------------------------------
+// ---- Processes and builders (148: only in a making Space) ------------------------------------------------
 function making(el, scope) {
   const { b, project, cfg, base, reload } = scope;
   const list = cfg.types.filter((t) => !t.archived_at && isProcess(cfg, t));
@@ -378,7 +378,7 @@ async function people(el, { b, project, cfg, reload }) {
 
 function access(el, scope) {
   const { b, project, reload } = scope;
-  const cfg = { ...scope.cfg, roles: scope.cfg.roles.filter((r) => r.key !== 'builder') };   // 150: builders are a list, not a role to hand out
+  const cfg = { ...scope.cfg, roles: scope.cfg.roles.filter((r) => r.key !== 'builder') };   // 148: builders are a list, not a role to hand out
   const within = withinMine(b, project);
   const locked = lockedFor(b, project);
   const save = can(b, project.id, 'configure');

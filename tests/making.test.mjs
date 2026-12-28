@@ -1,5 +1,5 @@
 /**
- * A making Space (migration 150): anyone on the team asks, each process keeps its own list of builders, and every process
+ * A making Space (migration 148): anyone on the team asks, each process keeps its own list of builders, and every process
  * shares one workflow with its own request form.
  *
  *   node tests/making.test.mjs

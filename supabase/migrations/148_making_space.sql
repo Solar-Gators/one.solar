@@ -1,4 +1,4 @@
-select public.migration_begin(150);
+select public.migration_begin(148);
 
 -- 150: a making Space. People ask for a 3D print (or whatever else the Space's lead adds) and its builders make it.
 -- !! 150 IS A STAND-IN NUMBER: give it its real one before pushing.
@@ -610,4 +610,4 @@ begin
 end;
 $storage$;
 
-select public.migration_done(150, '150_making_space.sql');
+select public.migration_done(148, '148_making_space.sql');

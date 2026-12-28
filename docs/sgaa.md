@@ -26,7 +26,7 @@ No money is tracked here: no pledges, no payments, no link to Orders. Giving goe
 
 ### Who is an alum
 
-- **A former member who graduated.** Admin → Users → **Graduated…** deactivates them (like Deactivate, 044) and
+- **A former member who graduated.** People → **Edit** → **Graduated…** deactivates them (like Deactivate, 044) and
   makes them an alum. **Mark as alum** does the same for someone deactivated earlier; **Not an alum** undoes it.
   Alumni can still sign in, but only to the alumni hub and My account: they have no team permissions and never see
   the team's data. Reactivating them puts them back on the team and they stop being an alum.
@@ -115,7 +115,7 @@ problem from Projects reaches them.
      new address.
 4. **Schedule the sender** if it isn't yet (MAINTAINING.md → Notifications), or alumni messages wait until a team
    member opens one.solar. If email goes through Power Automate, set **Reply To** to `triggerBody()?['replyTo']`.
-5. Check: `/sgaa/` opens without signing in; the home screen shows the *Alumni (SGAA)* card; Admin → Users has
+5. Check: `/sgaa/` opens without signing in; the home screen shows the *Alumni (SGAA)* card; People has
    **Graduated…**.
 6. First setup (someone with *Edit the alumni hub*): Manage → **Pages** (intro, how to help, the UF Foundation
    giving link), **Contacts** (who alumni can write to), then a few **Needs**. Then mark last year's graduates with
@@ -132,7 +132,7 @@ No new secrets or GitHub settings.
   `sgaa_alum_rejoined`, `guard_alumni_sign_up`, `sync_profile_email` and `sgaa_item_changed`, the `sgaa_*` tables and
   functions, `graduate_person`; put back `handle_new_user` from 040 and `waiting_people` from 044; remove the `sgaa` bucket and
   its policies, the `sgaa.*` permissions and grants, the `sgaa` setting and `sgaa_message` from the `notifications`
-  setting; delete 052 from the migration ledger (041); set `REQUIRED_SCHEMA_VERSION` back to 51. Test it on a copy first.
+  setting; delete 052 from the migration ledger (041); set `SCHEMA_VERSION` (`shared/version.js`) back to 51. Test it on a copy first.
 
 ## Known limits
 

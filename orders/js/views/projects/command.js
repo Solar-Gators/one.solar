@@ -115,7 +115,7 @@ export async function mainButton() {
   }
   if (!mine.length) return setMainAction({ note: "You can't add items to any space yet. Ask a lead to add you to one. You can still create:", without: [WORK_ITEM] });
   setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its space next', act: newItem, without: [WORK_ITEM] });
-  // 150: in a making Space people send requests
+  // 148: in a making Space people send requests
   const cfg = here && await loadConfig(b, here.id).catch(() => null);
   if (cfg && builderRole(cfg) && at === location.hash) setMainAction({ label: 'New request', where: `In ${here.name}`, act: newItem, without: [WORK_ITEM] });
 }
