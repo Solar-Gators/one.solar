@@ -3,7 +3,7 @@
  * thing leaves the rest as it was.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, answer } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql, answer } from './helpers.mjs';
 
 const password = 'fake-only-typed-pass-1';
 
@@ -295,5 +295,34 @@ test('My account: saving one card keeps what is typed in the others, and passwor
   await expect(page.locator('#a-pass2')).toHaveValue('');
   await expect(page.locator('#a-email')).toHaveValue('mia@example.com');
   expect(await sql(page, `select full_name from profiles`)).toEqual([{ full_name: 'Mia M. Member' }]);
+  expect(problems).toEqual([]);
+});
+
+test('Alumni updates keep the name of who wrote them, also when someone else edits one; the form says the name is public', async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Wes Writer', email: 'typed-wes@ufl.edu', password }, ['coordinator']);
+  await open(page, '/sgaa/?fake#/manage/updates/new', '#u-title');
+  const form = page.locator('form[data-form="update"]');
+  await expect(form).toContainText("Your name is shown as its author. Once it's public, anyone can see that name.");
+  await page.fill('#u-title', 'We finished third');
+  await form.locator('[name=published]').check();
+  await form.locator('[type=submit]').click();
+  await expect(page.locator('.alert-success')).toContainText('Saved');
+  await signOut(page);
+
+  await signUp(page, { name: 'Eda Editor', email: 'typed-eda@ufl.edu', password }, ['coordinator']);
+  await open(page, '/sgaa/?fake#/manage/updates', '#main table');
+  await page.click('text=We finished third');
+  await expect(form).toContainText('Wes Writer is named as its author.');
+  await page.fill('#u-title', 'We finished second');
+  await form.locator('[type=submit]').click();
+  await expect(page.locator('.alert-success')).toContainText('Saved');
+  await signOut(page);
+
+  await open(page, '/sgaa/?fake#/updates', '.update');
+  await expect(page.locator('.update')).toContainText('We finished second');
+  await expect(page.locator('.update')).toContainText('Wes Writer');
+  await expect(page.locator('.update')).not.toContainText('Eda Editor');
   expect(problems).toEqual([]);
 });

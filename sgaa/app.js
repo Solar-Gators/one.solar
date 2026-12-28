@@ -928,6 +928,7 @@ function updateForm(u, imgs) {
   return `<a class="back-link" href="#/manage/updates">← Updates</a>
   <form class="card stack" data-form="update" data-id="${u?.id || ''}">
     <h2>${u ? 'Edit update' : 'New update'}</h2>
+    <p class="muted small">${u ? `${esc(u.author_name || 'The writer')} is named as its author` : 'Your name is shown as its author'}. Once it's public, anyone can see that name.</p>
     <div class="field"><label for="u-title">Title <span class="req">*</span></label><input id="u-title" name="title" maxlength="140" required value="${esc(v.title)}"></div>
     <div class="field"><label for="u-body">Text</label><textarea id="u-body" data-rich name="body" rows="8" maxlength="10000">${esc(v.body)}</textarea></div>
     <div class="field"><label>Photos (up to 12)</label>
