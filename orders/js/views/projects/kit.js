@@ -541,6 +541,7 @@ export async function createItemDialog(b, cfg, given = {}) {
         form.querySelector('[data-submit]').hidden = true;
         form.querySelector('[data-cancel]').textContent = 'Close';
         form.querySelectorAll('.pm-create-head, .pm-create-again, .field:not(:has([data-answer]))').forEach((n) => (n.inert = true));
+        setTimeout(() => form.querySelector('.pm-dialog-error').scrollIntoView({ block: 'center' }));
         throw new Error(`${made.key} is sent, but ${left === 1 ? 'one file isn\'t' : `${left} files aren't`} with it yet. Press Try again below, or add ${left === 1 ? 'it' : 'them'} later on the page of ${made.key}.`);
       }
       boxes.forEach((x) => x.clear());

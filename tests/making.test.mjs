@@ -285,6 +285,9 @@ await test('files and pictures answer a question: the right kinds, only by who m
   await refused(/isn't asked/, file(rae, id, 'model_2', 'a.dxf', 'application/dxf'));
   await refused(/isn't asked/, file(rae, id, 'material', 'a.png', 'image/png'));
   await refused(/wrong place/, file(rae, id, 'model', 'a.stl', 'model/stl', null, `item/${randomUUID()}/x`));
+  const plain = await file(rae, id, 'pictures', 'plain.png', 'image/png');
+  assert.equal((await one(`select width from attachments where id = $1`, [plain])).width, null, 'the usual size until someone sizes it');
+  await by(rae, 'delete_attachment', plain);
   const pic = await file(rae, id, 'pictures', 'a.png', 'image/png', 5000);
   assert.equal((await one(`select width from attachments where id = $1`, [pic])).width, 2000);
   for (const who of [otis, pat, gus, alum, null]) {

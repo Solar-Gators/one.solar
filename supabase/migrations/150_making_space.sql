@@ -248,7 +248,7 @@ begin
   end if;
   if (select count(*) from attachments where pm_item_id = p_item and field_key = p_field) >= 50 then raise exception 'Up to 50 files under "%".', f.name; end if;
   v_id := add_attachment('item', p_item, p_path, null, p_file_name, p_size, p_mime, p_label);
-  update attachments set field_key = p_field, width = case when f.type = 'pictures' then least(greatest(p_width, 80), 2000) end,
+  update attachments set field_key = p_field, width = case when f.type = 'pictures' and p_width is not null then least(greatest(p_width, 80), 2000) end,
     place = (select coalesce(max(place), 0) + 1000 from attachments where pm_item_id = p_item and field_key = p_field) where id = v_id;
   return v_id;
 end;
@@ -263,7 +263,7 @@ begin
   select * into a from attachments where id = p_id for update;
   if a.id is null or a.pm_item_id is null or not attachment_access('item', a.pm_item_id, false) then raise exception 'That picture doesn''t exist.'; end if;
   if not attachment_access('item', a.pm_item_id, true) then raise exception 'You can''t change files here.' using errcode = '42501'; end if;
-  update attachments set width = case when p ? 'width' then least(greatest(round(pmx_num(p ->> 'width'))::int, 80), 2000) else width end,
+  update attachments set width = case when nullif(p -> 'width', 'null') is not null then least(greatest(round(pmx_num(p ->> 'width'))::int, 80), 2000) else width end,
     place = case when p ? 'place' then pmx_num(p ->> 'place') else place end where id = p_id;
 end;
 $$;

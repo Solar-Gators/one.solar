@@ -236,6 +236,9 @@ class Query {
     const parts = this.columns.split(',').map((s) => s.trim()).filter(Boolean).map((c) => {
       // Embeds: "table(*)" or "table(col, col)".
       const m = c.match(/^(\w+)\(([^)]*)\)$/);
+      // Part of a JSON column under its own name: "suggest:config->suggest".
+      const j = c.match(/^(\w+):(\w+)->(\w+)$/);
+      if (j) return `t.${j[2]} -> '${j[3]}' as ${j[1]}`;
       if (!m) return c === '*' ? 't.*' : `t.${c}`;
       const [fk, one] = EMBEDS[m[1]];
       const cols = m[2].split(',').map((s) => s.trim()).filter(Boolean);

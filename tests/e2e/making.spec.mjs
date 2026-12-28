@@ -34,6 +34,7 @@ const send = (page) => page.locator('dialog .btn-primary[type=submit]').click();
 
 test('set up a making Space, then a request goes from sent to picked up', async ({ page }) => {
   test.setTimeout(400_000);
+  page.setDefaultTimeout(30_000);
   const problems = await watch(page);
   for (const who of [PAT, RAE]) {
     await signUp(page, who, ['member']);
@@ -161,6 +162,11 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   await pics.nth(2).locator('[data-off]').click();
   await expect(pics).toHaveCount(2);
   await pics.nth(0).locator('[data-caption]').fill('Where it goes');
+  // the corner sits on the picture, also before anyone sized it
+  for (const p of await pics.all()) {
+    const [img, grip] = [await p.locator('img').boundingBox(), await p.locator('.pm-pic-size').boundingBox()];
+    expect(Math.abs(img.x + img.width - (grip.x + grip.width / 2))).toBeLessThan(15);
+  }
   // sized by its corner, its shape kept, never wider than the form
   const frame = pics.nth(0).locator('.pm-pic-frame');
   const drag = async (dx) => {
@@ -199,7 +205,7 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   await expect(pics.nth(0).locator('[data-retry]')).toHaveCount(0);
   await page.locator('dialog [data-cancel]').click();
   await expect(page.locator('.pm-card', { hasText: 'Example bracket' })).toBeVisible();
-  const kept = await sql(page, `select i.key, i.owner_id, i.description, a.field_key, a.label, a.width, a.mime from pm_items i join attachments a on a.pm_item_id = i.id order by a.field_key, a.width`);
+  const kept = await sql(page, `select i.key, i.owner_id, i.description, a.field_key, a.label, a.width, a.mime from pm_items i join attachments a on a.pm_item_id = i.id order by a.field_key, a.width nulls last`);
   expect(kept.map((x) => [x.key, x.owner_id, x.field_key, x.label, x.width, x.mime])).toEqual([['MAKE-1', null, 'model', '', null, 'model/stl'], ['MAKE-1', null, 'pictures', 'Where it goes', 240, 'image/png'], ['MAKE-1', null, 'pictures', '', null, 'image/png']]);
   // the requester is offered only their own move
   await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
