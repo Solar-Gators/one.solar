@@ -47,5 +47,5 @@ export const ADMIN_TABS = [
 
 /** Not cleared yet, and the account was made after the removal: they signed up again. */
 export const rejoinedFlag = (person, removed) =>
-  removed.find((r) => !r.cleared_at && r.email.toLowerCase() === (person.email || '').toLowerCase()
+  removed.find((r) => r.email && !r.cleared_at && r.email.toLowerCase() === (person.email || '').toLowerCase()
     && new Date(r.removed_at) <= new Date(person.created_at)) || null;

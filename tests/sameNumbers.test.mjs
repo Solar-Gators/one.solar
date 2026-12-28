@@ -108,6 +108,30 @@ await test('an order costs the same on its page, in the budget, in the approval 
   assert.equal(Number(used), want);
 });
 
+await test('an imported order that waits for approval (142) counts the same everywhere, and as spent only once it is ordered', async () => {
+  const ced = await person('Ced Chief', ['member', 'treasurer', 'ce']);
+  await db.query(`insert into role_permissions (role, permission) select 'ce', x from unnest(array['seasons.manage', 'finances.view', 'request.review']) x on conflict do nothing`);
+  const items = [['Resistor', 45, 0.0125, 6.67], ['Tape', 1, 15.005]];
+  const want = page(items);
+  // a rule that starts at exactly what the page says it costs
+  const before = (await one(`select value from app_settings where key = 'workflow'`)).value;
+  await db.query(`update app_settings set value = value || $1 where key = 'workflow'`, [{ rules: [{ id: 'r', name: 'Costly', when: { minTotal: String(want) }, then: { type: 'people', people: [tia], needAll: false } }] }]);
+  const used = async () => { const b = (await by(tia, 'budget_use', null)).find((x) => x.value === 'Shell'); return [Number(b.used), Number(b.pending)]; };
+  const [u0, p0] = await used();
+  const sheet = [{ title: 'From the sheet', status: 'Ordered', approver: 'Someone', ticket: '77', date: '2026-10-01', subsystem: 'Aero', data: { budget_line: 'Shell' }, items: items.map(([item_name, quantity, unit_price, shipping_cost]) => ({ item_name, quantity: String(quantity), unit_price: String(unit_price), shipping_cost: shipping_cost ? String(shipping_cost) : '' })) }];
+  assert.equal(await by(ced, 'import_requests_once', JSON.stringify(sheet), 'Orders.xlsx', false), 1);
+  const r = await one(`select id, status, approval_plan, request_number n from requests where title = 'From the sheet'`);
+  assert.deepEqual([r.status, r.approval_plan.type], ['Submitted', 'people'], 'the rule sees the same total as the page');
+  assert.equal(Number(await call('request_total', r.id)), want);
+  assert.equal((await told(tia, 'get_order', { id: r.n })).total, want);
+  assert.deepEqual((await used()).map(round2), [u0, round2(p0 + want)]);
+  assert.equal(ledger.ledgerLines({ requests: [{ id: r.id, status: r.status, total: want }] }).length, 0, 'not on Finances while it waits');
+  await db.query(`update requests set status = 'Ordered' where id = $1`, [r.id]);
+  assert.deepEqual((await used()).map(round2), [round2(u0 + want), p0]);
+  await db.query(`delete from requests where id = $1`, [r.id]);
+  await db.query(`update app_settings set value = $1 where key = 'workflow'`, [before]);
+});
+
 await test('sending a request again without changing it says no new total', async () => {
   const items = [['Resistor', 45, 0.0125]];
   const { id } = await request('Submitted', items);

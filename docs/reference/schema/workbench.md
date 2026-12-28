@@ -86,6 +86,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 project_id uuid pk → pm_projects, user_id uuid pk → profiles, role_id uuid! → pm_roles, added_by uuid → profiles, added_at timestamptz!
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
+Triggers: deleted_person_stays
 
 ### pm_notifications
 id bigint pk, user_id uuid! → profiles, project_id uuid → pm_projects, item_id uuid → pm_items, kind text!, title text!, body text!, actor_name text!, created_at timestamptz!, read_at timestamptz
@@ -116,7 +117,7 @@ Read: `( SELECT pm_can_open() AS pm_can_open)`
 id uuid pk, program_id uuid → pm_programs, key text!, name text!, description text!, lead_id uuid → profiles, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, participants jsonb!, vehicle text!, visibility text!, team_role_id uuid → pm_roles, item_seq int!, settings jsonb!, version int!, archived_at timestamptz, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!
 
 Read: `(id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
-Triggers: pmx_project_kinds
+Triggers: pmx_project_kinds, sgaa_space_hidden
 
 ### pm_refs
 id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, kind text! → os_link_types, ref_id uuid!, label text!, note text!, created_by uuid → profiles, created_at timestamptz!, qty numeric
@@ -239,7 +240,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_remove_resource_link(id uuid)` → void · 051:2988 · needs `Space role: create`
 - `pm_reschedule(project uuid, changes jsonb, note text, scenario uuid)` → jsonb · 051:3461 · needs `Space role: plan`
 - `pm_rollup()` → jsonb · 101:197
-- `pm_run_scheduled()` → jsonb · 061:189
+- `pm_run_scheduled()` → jsonb · 142:627 · Same as 061, plus the line that clears. If that fails, the rest of the timed work goes on.
 - `pm_save_automation(project uuid, id uuid, p jsonb)` → jsonb · 051:3233 · needs `Space role: automations`
 - `pm_save_baseline(project uuid, name text)` → jsonb · 051:3406 · needs `Space role: plan`
 - `pm_save_checklist(item uuid, items jsonb)` → void · 051:2847 · needs `Space role: view` / `Space role: edit`
