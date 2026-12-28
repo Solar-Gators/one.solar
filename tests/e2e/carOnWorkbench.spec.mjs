@@ -81,7 +81,12 @@ const far = async (page) => {
 };
 /** Move the mouse over the car until it names this; returns where. */
 async function pointAt(page, name) {
-  const box = await page.locator('.pm-car-canvas').boundingBox();
+  let box = null;
+  await expect.poll(async () => {
+    box = await page.locator('.pm-car-canvas').boundingBox({ timeout: 5000 }).catch(() => null);
+    if (!box) console.log(`no picture while looking for ${name}:`, await page.evaluate(() => `${location.hash} ${document.querySelector('.pm-car')?.outerHTML.slice(0, 600)}`));
+    return !!box;
+  }, { timeout: 20000 }).toBe(true);
   for (let fy = 0.94; fy > 0.55; fy -= 0.05) for (let fx = 0.05; fx < 0.96; fx += 0.04) {
     const x = box.x + box.width * fx, y = box.y + box.height * fy;
     await page.mouse.move(x, y);
