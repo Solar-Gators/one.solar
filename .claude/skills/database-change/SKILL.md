@@ -1,6 +1,6 @@
 ---
 name: database-change
-description: Write a migration for one.solar safely, from the free number to permission tests for every role and a plain-words summary. Use whenever a table, column, database function, permission or read rule must be added or changed.
+description: Write a migration for one.solar safely, from the draft to permission tests for every role and a plain-words summary. Use whenever a table, column, database function, permission or read rule must be added or changed.
 ---
 
 # Change the database
@@ -8,8 +8,8 @@ description: Write a migration for one.solar safely, from the free number to per
 Follow [supabase/CLAUDE.md](../../../supabase/CLAUDE.md): it has the rules. This is the order to work in.
 
 1. **Do you need it?** Look in `docs/reference/schema/`. A column, a setting or a function may already do it.
-2. **Take the next number.** The last file in `supabase/migrations/`, plus one. Check that no open pull request uses it:
-   `gh pr list --state open --json number,title,files`.
+2. **Don't pick a number.** Name the file `draft_short_name.sql`; `npm run migration` gives it the next free number, and
+   again just before the release, after merging main.
 3. **Start from the current version** of any function you replace: the reference gives its file and line. Compare your new
    version with that one, line by line, before going on.
 4. **Keep the live pages working.** The migration runs when the pull request merges, about 15 minutes before the new pages

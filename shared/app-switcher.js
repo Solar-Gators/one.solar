@@ -32,13 +32,14 @@ export function safeHref(href) {
   return null;
 }
 
-/** Called by the home screen with the cards it shows (and your favourites, which go first). */
-export function rememberApps(cards, favs = []) {
+/** Called by the home screen with the cards it shows (and your favourites, which go first) ; for the sidebar, its headings
+ * and the apps admins took off it. */
+export function rememberApps(cards, favs = [], groups = null, hidden = []) {
   const list = cards
     .filter((c) => c.href)
-    .map(({ id, name, icon, href }) => ({ id, name, icon, href }))
+    .map(({ id, name, icon, href, section }) => ({ id, name, icon, href, section }))
     .sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || (favs.indexOf(a.id) - favs.indexOf(b.id)));
-  try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), apps: list, favs })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), apps: list, favs, groups, hidden })); } catch {}
 }
 
 /**
@@ -50,12 +51,30 @@ export async function listApps({ can = null } = {}) {
   if (!can) return apps();
   const { APPS } = await import('../hub/apps.js');
   const allowed = APPS.filter((a) => a.access === 'public' || a.access === 'signedIn' || (Array.isArray(a.access) && a.access.some((p) => can(p))));
-  let saved = [];
-  try { saved = (JSON.parse(localStorage.getItem(KEY))?.apps || []).filter((a) => safeHref(a.href)); } catch {}
+  let saved = [], hidden = [];
+  try {
+    const last = JSON.parse(localStorage.getItem(KEY)) || {};
+    saved = (last.apps || []).filter((a) => safeHref(a.href));
+    hidden = last.hidden || [];
+  } catch {}
   const order = (a) => { const i = saved.findIndex((s) => s.id === a.id); return i < 0 ? 1000 + allowed.indexOf(a) : i; };
-  const own = allowed.map((a) => ({ ...a, ...(saved.find((s) => s.id === a.id) || {}) })).sort((a, b) => order(a) - order(b));
+  const own = allowed.filter((a) => !hidden.includes(a.id)).map((a) => ({ ...a, ...(saved.find((s) => s.id === a.id) || {}) })).sort((a, b) => order(a) - order(b));
   const extra = saved.filter((s) => !APPS.some((a) => a.id === s.id));   // links admins added on the home screen
   return [...own, ...extra];
+}
+
+/** The headings those apps are under on the home screen, in its order: [{ id, name, apps }], your favorites first. Empty ones are left out. */
+export async function groupApps(list) {
+  const { SECTIONS } = await import('../hub/apps.js');
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  const favs = saved.favs || [];
+  const heads = (saved.groups?.length ? saved.groups : SECTIONS).map(({ id, name }) => ({ id, name }));
+  const isFav = (a) => favs.includes(a.id);
+  const of = (a) => a.section || 'links';
+  for (const a of list) if (!isFav(a) && !heads.some((h) => h.id === of(a))) heads.push({ id: of(a), name: SECTIONS.find((x) => x.id === of(a))?.name || 'More' });
+  return [{ id: 'favorites', name: '★ Your favorites', apps: list.filter(isFav).sort((a, b) => favs.indexOf(a.id) - favs.indexOf(b.id)) },
+    ...heads.map((h) => ({ ...h, apps: list.filter((a) => !isFav(a) && of(a) === h.id) }))].filter((g) => g.apps.length);
 }
 
 async function apps(can = null) {

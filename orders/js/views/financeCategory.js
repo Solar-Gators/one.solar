@@ -39,7 +39,7 @@ export function drawCategory(box, s) {
       ${tree && r.budget ? '<button type="button" class="btn btn-sm" data-move-money>Move money…</button>' : ''}
       ${moreMenu(['<button type="button" data-rename>Rename, or combine with another…</button>', '<button type="button" data-in-table>See it in the table of budgets</button>', '<button type="button" class="danger-link" data-delete>Delete…</button>'], `More for ${name}`)}`
     : !canEdit && real && s.thisSeason ? `<a class="btn btn-sm" href="${esc(pageUrl(`/new?budget=${encodeURIComponent(r.category)}`))}">New request for ${esc(name)}</a>` : '';
-  const cols = ['name', 'category', 'status', 'receipt', 'date', 'cost', ...(canEdit && !s.over ? ['next'] : [])];
+  const cols = ['name', 'category', 'status', 'date', 'cost', ...(canEdit && !s.over ? ['next'] : [])];
   box.innerHTML = `
     <section class="card fin-cat">
       <div class="fin-row fin-top"><div><h2>${esc(name)}</h2><span class="fin-big${r.left < 0 ? ' is-bad' : ''}" title="${esc(fmtMoney(r.left ?? m.total))}">${r.left === null ? `${whole(m.total)} used` : r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${s.over ? 'not used' : 'left'}`}</span>

@@ -9,7 +9,7 @@
  */
 import { esc, fmtDateTime } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses } from '../../projects/core.js';
+import { holdsValue, CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses } from '../../projects/core.js';
 import { formDialog, toast, conditionDialog, personName, invalidate, loadConfig, can } from './kit.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { ask } from '../../../../shared/ask.js';
@@ -25,7 +25,7 @@ export function actionsEditor(b, cfg, actions) {
   const TYPES = [['notify', 'Send a notice'], ['comment', 'Add a comment'], ['set_status', 'Move it to a status'], ['assign', 'Assign it'], ['set_field', 'Set a field'], ['add_label', 'Add a label'],
     ['add_watcher', 'Add a watcher'], ['create_item', 'Create an item'], ['move_parent', 'Move its parent (once everything under it is done)'], ['move_children', 'Move the open items under it']];
   const settable = [['priority', 'Priority'], ['due_date', 'Due date'], ['start_date', 'Start date'], ['blocked', 'Blocked'], ['progress', 'Progress %'], ['estimate_hours', 'Estimate (hours)'],
-    ...cfg.fields.filter((f) => !f.archived_at && f.type !== 'formula').map((f) => [`cf.${f.key}`, f.name])];
+    ...cfg.fields.filter((f) => !f.archived_at && holdsValue(f)).map((f) => [`cf.${f.key}`, f.name])];
   const params = (a, n) => {
     const at = (k) => `data-a="${n}" data-k="${k}"`;
     switch (a.type) {
@@ -440,7 +440,7 @@ function moveDialog(b, cfg, m, tr, { fixed = false } = {}) {
   let conditions = tr?.conditions || null;
   const acts = actionsEditor(b, cfg, tr?.actions || []);
   const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
-  const fields = [...REQUIRABLE.map((k) => [k, fieldLabel(k)]), ...cfg.fields.filter((f) => !f.archived_at && f.type !== 'formula').map((f) => [`cf.${f.key}`, f.name])];
+  const fields = [...REQUIRABLE.map((k) => [k, fieldLabel(k)]), ...cfg.fields.filter((f) => !f.archived_at && holdsValue(f)).map((f) => [`cf.${f.key}`, f.name])];
   return formDialog({
     title: tr ? `Move: ${esc(tr.name)}` : 'New move', submit: 'Done', wide: true,
     body: `<div class="form-grid"><div class="field span-2"><label for="mv-name">Name (the button people press)</label><input id="mv-name" name="name" type="text" maxlength="60" required value="${esc(tr?.name || '')}" placeholder="Send for review"></div>

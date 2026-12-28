@@ -141,7 +141,7 @@ Nothing else needs configuring: no new secrets, Edge Functions, buckets or GitHu
   `inventory_*` and `org_*` tables and `inv_*` / `inventory_*` / `org_*` functions, the column
   `request_items.arrived_via_inventory`, the `inventory.*` permissions and role grants, the `inventory_manager` role, the
   `inventory` app setting; put `request_events_kind_check` back without `'inventory'` (delete any `request_events`
-  rows of kind `inventory` first); and delete 050 from the migration ledger (041). Then set `REQUIRED_SCHEMA_VERSION` back
+  rows of kind `inventory` first); and delete 050 from the migration ledger (041). Then set `SCHEMA_VERSION` (`shared/version.js`) back
   to 49. Test it on a copy first.
 
 ## Known limits

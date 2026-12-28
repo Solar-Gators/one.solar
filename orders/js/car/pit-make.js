@@ -10,8 +10,8 @@ import { lampsOf, lightAt, spillAt } from './pit-light.js';
 export const PAVE = 9.6;
 export const REACH = PAVE + 2;   // how far out of the doors their light is worked out
 
-/** The building of one garage, x and y from its middle and foot. */
-function shell(k, s, n, first, last) {
+/** The building of one garage, x and y from its middle and foot. over(x, half): whether another stands on its roof there. */
+function shell(k, s, n, first, last, over) {
   const half = s.w / 2, top = s.h + s.top, w = s.w - 0.26, door = s.h - 0.26;
   k.zone(n, false);
   for (const at of [-half, half]) k.box(0.26, s.h, s.d, at, 0, -s.d / 2, M.render, { c: 0.02 });
@@ -29,10 +29,10 @@ function shell(k, s, n, first, last) {
   k.box(w, 0.07, 0.12, 0, s.h - 0.07, -0.06, M.steel, { ghost: true }); k.box(w - 0.15, 0.2, 0.03, 0, door + 0.03, -0.14, M.slats, { c: 0, ghost: true }); k.box(w - 0.15, 0.055, 0.055, 0, door - 0.02, -0.14, M.steel, { ghost: true }); k.box(w - 0.15, 0.025, 0.03, 0, door - 0.04, -0.14, M.black, { ghost: true });
   for (const e of [-0.32, 0.32]) k.box(0.13, 0.02, 0.04, e * w, door + 0.02, -0.1, M.black, { ghost: true });
   // what's on the front: a downpipe between two garages, a lamp, posts that keep cars off the corners
-  if (!first) { const x = -half - 0.15; k.pipe([[x, top - 0.04, 0.46], [x, top - 0.25, 0.3], [x, top - 0.45, 0.075], [x, 0.35, 0.075], [x, 0.18, 0.09], [x, 0.1, 0.2]], 0.045, M.cap, { n: 10, steps: 4 }); k.fine(() => { for (const y of [0.6, 1.9, 3.1]) if (y < top - 0.6) k.box(0.15, 0.03, 0.12, x, y, 0.06, M.dull, { ghost: true }); }); }
+  if (!first && !s.close) { const x = -half - 0.15; k.pipe([[x, top - 0.04, 0.46], [x, top - 0.25, 0.3], [x, top - 0.45, 0.075], [x, 0.35, 0.075], [x, 0.18, 0.09], [x, 0.1, 0.2]], 0.045, M.cap, { n: 10, steps: 4 }); k.fine(() => { for (const y of [0.6, 1.9, 3.1]) if (y < top - 0.6) k.box(0.15, 0.03, 0.12, x, y, 0.06, M.dull, { ghost: true }); }); }
   for (const e of [-1, 1]) if (s.small ? e > 0 : true) k.fine(() => { k.drum(0.055, 0.85, e * (half + 0.02), 0, 0.3, M.yellow, { n: 14 }); k.drum(0.057, 0.09, e * (half + 0.02), 0.62, 0.3, M.black, { n: 14, ghost: true }); });
   if (last) k.fine(() => { k.box(0.02, 0.5, 0.34, half + 0.14, 1.15, -0.9, M.grey); k.pipe([[half + 0.15, 1.65, -0.9], [half + 0.15, s.h + 0.3, -0.9]], 0.018, M.dull, { straight: true }); k.pipe([[half + 0.18, top, -s.d + 0.5], [half + 0.18, 0.1, -s.d + 0.5]], 0.045, M.cap, { straight: true, n: 10 }); });
-  k.fine(() => { if (!s.small) { k.box(1.1, 0.62, 0.8, half * 0.5, top + 0.2, -1.9, M.pale); k.drum(0.16, 0.4, -half * 0.55, top + 0.14, -1.4, M.cap, { n: 16 }); } });
+  k.fine(() => { if (!s.small && !over(half * 0.5, 0.55)) k.box(1.1, 0.62, 0.8, half * 0.5, top + 0.2, -1.9, M.pale); if (!s.small && !over(-half * 0.55, 0.16)) k.drum(0.16, 0.4, -half * 0.55, top + 0.14, -1.4, M.cap, { n: 16 }); });
   // inside: what holds the roof, the lamps, a duct and a tray for cables
   k.zone(n, true);
   const lamp = (x, y, z, long, tip) => k.at(x, y, z, [tip, 0, 0], () => { k.box(long + 0.06, 0.06, 0.13, 0, 0, 0, M.white, { ghost: true }); k.box(long, 0.03, 0.07, 0, -0.026, 0, M.lamp, { ghost: true, c: 0.008 }); });
@@ -88,7 +88,7 @@ export function make({ stand, a, b, coarse, prints }) {
   const k = builder({ rough: coarse, prints });
   const rooms = stand.map(({ kind, small, x, y, s, last }, n) => {
     const w = s.w - 0.26, r = { x, y, w, h: s.h, d: s.d, door: s.h - 0.28 };
-    k.at(x, y, 0, null, () => { shell(k, s, n, !n, last); fill(k, kind, { w, d: s.d, small }); });
+    k.at(x, y, 0, null, () => { shell(k, s, n, !n, last, (at, half) => stand.some((q) => q.y > y && Math.abs(q.x - x - at) < q.s.w / 2 + half + 0.15)); fill(k, kind, { w, d: s.d, small }); });
     r.lamps = lampsOf(r);
     r.solids = new Float32Array(k.solids.filter((q) => q[1] === n + 32).flatMap(([id, , x0, y0, z0, x1, y1, z1]) => [id, x0 - x + 0.008, y0 - y + 0.008, z0 + 0.008, x1 - x - 0.008, y1 - y - 0.008, z1 - 0.008]));
     return r;

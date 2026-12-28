@@ -6,7 +6,7 @@
  *   node tests/financeAgree.test.mjs
  */
 import assert from 'node:assert/strict';
-import { ledgerLines, budgetTable, moneyOf, linesIn, findCategory, splitCategory, groupOf, GROUPS, nextStep, stepForAll, needsReceipt, fundingTotals, NO_CATEGORY } from '../orders/js/ledger.js';
+import { ledgerLines, budgetTable, moneyOf, linesIn, findCategory, splitCategory, groupOf, GROUPS, nextStep, stepForAll, fundingTotals, NO_CATEGORY } from '../orders/js/ledger.js';
 import { budgetTree, seasonMonths, moneyIn, moneyDue, fundingSays, monthsOf, moneyFlow, findSource, sourceKey } from '../orders/js/financeMath.js';
 
 let passed = 0;
@@ -51,7 +51,6 @@ const seasonOf = (season) => {
   const lines = ledgerLines({ requests: requests.filter((r) => r.season === season), purchases, field: 'subsystem', season });
   return { season, lines, table: budgetTable(lines, amounts, [], parents) };
 };
-const files = () => 0;
 
 /** Everything that has to match, for a season. */
 function agrees({ season, lines, table }) {
@@ -60,9 +59,9 @@ function agrees({ season, lines, table }) {
   assert.deepEqual([all.spent, all.pipeline], [total.spent, total.pipeline], 'Purchases = the budget table');
   assert.equal(cents(total.budget - total.spent - total.pipeline), total.left);
   // the groups on Purchases: each purchase in one of them, and their sums make the total
-  const groups = GROUPS.map(([k]) => moneyOf(lines.filter((l) => groupOf(l, files(l)) === k)));
+  const groups = GROUPS.map(([k]) => moneyOf(lines.filter((l) => groupOf(l) === k)));
   assert.equal(add(groups, (g) => g.total), all.total, 'the groups add up');
-  assert.equal(GROUPS.reduce((t, [k]) => t + lines.filter((l) => groupOf(l, 0) === k).length, 0), lines.length);
+  assert.equal(GROUPS.reduce((t, [k]) => t + lines.filter((l) => groupOf(l) === k).length, 0), lines.length);
   // the pie: its top level, and what the ring says
   const tree = budgetTree(table.rows);
   assert.equal(add(tree, (r) => r.spent), total.spent, 'the pie of what is spent');
@@ -207,9 +206,7 @@ test('what each purchase needs next, and one step for several', () => {
   assert.deepEqual(next('shocks'), ['Mark received', false]);
   assert.deepEqual(next('r3'), ['Mark received', true]);
   assert.deepEqual([next('tube'), next('gone')], [null, null]);
-  assert.equal(needsReceipt(get('tube'), 0), true);
-  assert.equal(needsReceipt(get('refund'), 0), false, 'money back needs none');
-  assert.equal(needsReceipt(get('tube'), 1), false);
+  assert.equal(groupOf(get('tube')), 'done', 'bought is done, with or without a file');
   const some = stepForAll([get('shocks'), get('r3')]);
   assert.deepEqual([some.label, some.can.length, some.out.map((l) => l.number)], ['Mark received', 1, ['r3']]);
   assert.equal(stepForAll([get('tent'), get('shocks')]), null);

@@ -35,7 +35,7 @@ Triggers: deleted_person_stays, require_member_write
 - `claim_sponsor_card(id uuid, on bool)` → void · 027:228 · needs `sponsors.edit` / `sponsors.view`
 - `delete_sponsor_card(id uuid)` → void · 111:171 · needs `sponsors.edit`
 - `import_sponsor_cards(cards jsonb, source text)` → jsonb · 142:829 · needs `sponsors.edit` · Importing (026) also fills priority, category and date contacted
-- `log_sponsor_contact(id uuid, date date, note text)` → void · 027:264 · needs `sponsors.edit` / `sponsors.view`
+- `log_sponsor_contact(id uuid, date date, note text)` → void · 147:21 · needs `sponsors.edit` / `sponsors.view` · "Contacted them" on a sponsor (027).
 - `move_sponsor_card(id uuid, stage text, position float8)` → void · 015:339 · needs `sponsors.edit`
 - `remove_sponsor_promise(id uuid, on bool)` → void · 111:104 · needs `sponsors.edit`
 - `rename_sponsor_tag(from text, to text)` → int · 027:299 · needs `sponsors.edit`

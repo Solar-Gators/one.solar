@@ -77,9 +77,9 @@ Read: `is_member()`
 Triggers: require_member_write
 
 ### evals
-id uuid pk, template_id uuid → eval_templates, template_label text!, rubric jsonb!, member_name text!, member_email text!, member_id uuid → profiles, semester text!, division text!, subsystem text!, lead_id uuid → profiles, evaluator_id uuid → profiles, review_date date, fields jsonb!, ratings jsonb!, answers jsonb!, member_comments text!, member_commented_at timestamptz, status text!, created_at timestamptz!, updated_at timestamptz!, finalized_at timestamptz, shared_at timestamptz, kind text!, ce_id uuid → profiles, self_eval_id uuid → evals, meeting_at timestamptz, meeting_place text!, type_id text → eval_types, type_settings jsonb, subject_id uuid → profiles, input_ids uuid[]!
+id uuid pk, template_id uuid → eval_templates, template_label text!, rubric jsonb!, member_name text!, member_email text!, member_id uuid → profiles, semester text!, division text!, subsystem text!, lead_id uuid → profiles, evaluator_id uuid → profiles, review_date date, fields jsonb!, ratings jsonb!, answers jsonb!, member_comments text!, member_commented_at timestamptz, status text!, created_at timestamptz!, updated_at timestamptz!, finalized_at timestamptz, shared_at timestamptz, kind text!, ce_id uuid → profiles, self_eval_id uuid → evals, meeting_at timestamptz, meeting_place text!, type_id text → eval_types, type_settings jsonb, subject_id uuid → profiles, input_ids uuid[]!, keeper_id uuid → profiles
 
-Read: `(( SELECT is_member() AS is_member) AND CASE WHEN (kind = 'self'::text) THEN ((evaluator_id = auth.uid()) OR ((status <> 'draft'::text) AND eval_answers_visibl…` or `(( SELECT has_permission('evals.all'::text) AS has_permission) AND ((kind <> 'self'::text) OR (status <> 'draft'::text)))`
+Read: `(( SELECT is_member() AS is_member) AND CASE WHEN (kind = 'self'::text) THEN ((evaluator_id = auth.uid()) OR ((status <> 'draft'::text) AND eval_answers_visibl…` or `((keeper_id = ( SELECT auth.uid() AS uid)) AND (kind <> 'self'::text) AND (status <> 'draft'::text) AND (EXISTS ( SELECT 1 FROM profile_roles r WHERE ((r.user_…` or `(( SELECT has_permission('evals.all'::text) AS has_permission) AND ((kind <> 'self'::text) OR (status <> 'draft'::text)))`
 Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, evals_fill_person_org, os_notice_eval, require_member_write
 
 ## Functions the website calls (36)
@@ -98,7 +98,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_group_save(id text, name text, members uuid[])` → text · 036:1162 · needs `evals.types`
 - `eval_inbox()` → TABLE(self_id uuid, member_id uuid, member_name text, semes… · 036:1006
 - `eval_input_note_save(eval uuid, body text)` → void · 036:860
-- `eval_member_comment(id uuid, text text)` → void · 036:842
+- `eval_member_comment(id uuid, text text)` → void · 147:54 · The member's comment on their evaluation (036).
 - `eval_questionnaire_remove(id uuid)` → void · 036:1256 · needs `evals.templates`
 - `eval_questionnaire_save(id uuid, name text, questions jsonb)` → uuid · 036:1233 · needs `evals.templates`
 - `eval_questions_for(ce uuid)` → jsonb · 032:43
@@ -110,7 +110,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_schedule_meeting(id uuid, at timestamptz, place text)` → void · 036:1053
 - `eval_self_save(id uuid, p jsonb)` → uuid · 036:890
 - `eval_self_submit(id uuid, submit bool)` → void · 036:969
-- `eval_set_status(id uuid, status text)` → void · 036:771
+- `eval_set_status(id uuid, status text)` → void · 150:37 · 036's, with the keeper: may share it and stop sharing it, never take it back to a draft.
 - `eval_start_review(self uuid)` → uuid · 036:1023
 - `eval_template_remove(id uuid)` → void · 036:1363 · needs `evals.templates`
 - `eval_template_save(track text, label text, note text, based_on uuid, rubric jsonb)` → uuid · 036:1339 · needs `evals.templates` · Rubrics (Edit eval rubrics)

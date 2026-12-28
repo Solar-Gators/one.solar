@@ -56,8 +56,10 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 
 - The garages come from Admin → Divisions & subsystems: a division gets one as soon as one of its subsystems has parts on the car. All its
   subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
-- A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
-  other Space is in the list under the last door, **Other Spaces**.
+- A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. There is
+  room for four; with more, the fourth is **Other Spaces**, a list of the rest. VDR and the Build Space keep theirs.
+- The Build Space is known by its key, `MAKE` (`MAKE` in `views/projects/car.js`), which can't change, so it may be renamed. Its garage is a
+  workshop with 3D printers. Until there is a Space with that key, or for someone who can't see it, there is no garage.
 - What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`). The garages are worked out in a worker (`pit-worker.js`) and appear a moment after the car. The names are
   painted by `pit-signs.js`; `views/projects/car.js` lays real buttons over them for the keyboard, and makes the lists.
 - The sky is Gainesville's now, by the clock and the airport's public weather station. The small button in the corner changes the hour
@@ -250,7 +252,26 @@ rule that runs 60 times in a minute is paused; a timed rule runs once per item p
 from one. *Apply to a project* brings chosen parts into a running project after a preview of exactly what would be
 added or updated; it matches by name, never removes anything and never touches existing items. Templates can be
 exported and imported as a file; an imported file is tried on a scratch project that is thrown away, and refused whole
-if any part is wrong. Three come built in: *Simple board*, *Engineering design*, *Manufacturing*.
+if any part is wrong. Four come built in: *Simple board*, *Engineering design*, *Manufacturing* and *Build (3D prints)*.
+
+**Build, a making Space** (148): people ask for a part and its builders make it. Start one with *New space* → *Build (3D prints)*; its name
+and key start as Build and MAKE.
+- **Requesters** are everyone on the team. **Builders** are a list per process, under *Settings → Processes and builders*: someone
+  can build one process and not another. Only that list and the people who manage the Space make builder moves.
+- A builder is leaving? **Hand over their work…** (150) lists the processes they build and the requests they are making. A request only
+  goes to a builder of its process or somebody who manages the Space; handing over the list too makes the next person one.
+- The steps: Requested → Reviewing → In progress → Ready to pickup → Done, or Not made. Whoever reviews or starts a request owns it.
+  Going back and *Can't make it* need a reason; *Ready to pickup* needs the good pieces and where they are. Both are in the requester's notice.
+- *What we ask for* holds a process's questions: their order, required / optional / not asked, and the hint under each, with the real form
+  beside it. A **file** question takes the file types ticked for it (STL, 3MF, STEP, DXF, PDF, pictures, other). Requests already sent keep
+  their answers: a question that has some can be taken off the form, not deleted.
+- **Pictures** are pasted (Ctrl+V), dropped or chosen, on the form or later on the request's page. Each has a caption, a place in the row and
+  a corner to size it by. Files and pictures are the item's attachments, with the same storage, 10 MB limit and access; `field_key` says
+  which question they answer. They upload once the request exists, so a closed form leaves nothing behind; one that fails keeps *Try again*.
+- *Add a process* makes a kind of work on the same workflow, with a copy of another's questions. Changing one never changes the other.
+- How it works: the Space has a role with the key `builder` (`pm_roles.key`). That is what makes it a making Space, whatever it's called: only
+  the template gives that key, and the role can't be deleted. A move limited to it asks `pm_builders` for the item's kind of work instead
+  of the person's role. Such a Space doesn't get the team's kinds of work.
 
 **Smaller set-up and everyday helpers (draft, with 069):**
 - *Work types → Form & fields* opens that type's form with the project's unused fields beside it. Click a field to add
@@ -297,8 +318,9 @@ A car cycle (Car 7, Car 8…) has a name, an optional vehicle, start and end dat
 car**. Every project belongs to one; projects made before there were car cycles count as the current car's.
 
 - **The switcher** at the top of Projects, the team Timeline, Boards, Calendar, All work and Dashboards shows one
-  car, **Both** (this car and the next on one time axis, each its own group) or **Everything**. It opens on the
-  current car and remembers your choice in this browser. With only one car cycle there's nothing to switch.
+  car, **Both** (this car and the next on one time axis, each its own group) or **Everything**. A Space
+  always opens on the current car. Another choice lasts while you stay in that Space (its tabs, its items, a reload);
+  meanwhile a line under the tabs says which car you're looking at, and has the way back. With only one car cycle there's nothing to switch.
 - **Start a new car cycle** (Projects): name, dates, whether it's the current car now, and which of this car's
   projects to start from. Each one ticked is copied with its set-up (kinds, workflows, fields, forms, boards, rules),
   division, subsystem, manager and visibility, but **no items**, under a new key (BAT → BAT8). The old car is
@@ -588,7 +610,7 @@ Nothing else needs configuring: no new secrets, buckets or GitHub settings.
 - **The database:** don't drop it unless you're sure. On a database with no project data worth keeping: unschedule
   `projects-timed` if you set it up; drop the `pm_*` tables and the `pm_*` / `pmx_*` functions; delete the
   `projects.*` permissions and their role grants; remove `project_update` from the `notifications` setting; delete 051
-  from the migration ledger (041); set `REQUIRED_SCHEMA_VERSION` back to 50. Test it on a copy first.
+  from the migration ledger (041); set `SCHEMA_VERSION` (`shared/version.js`) back to 50. Test it on a copy first.
 
 ## What it doesn't do (compared with Jira)
 

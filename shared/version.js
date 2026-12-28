@@ -5,8 +5,8 @@
  * in version.json, so an open page can tell when a newer build is live (shared/version-check.js).
  *
  * SCHEMA_VERSION is the database version (app_settings general.schemaVersion) this front end is built for:
- * the number of the newest file in supabase/migrations/. Bump it with orders/js/main.js REQUIRED_SCHEMA_VERSION
- * (tests/migrations.test.mjs and tests/version.test.mjs check them).
+ * the number of the newest file in supabase/migrations/. `npm run migration` writes it
+ * (tests/version.test.mjs checks it).
  */
 export const VERSION = 'dev';
-export const SCHEMA_VERSION = 146;
+export const SCHEMA_VERSION = 150;

@@ -5,7 +5,7 @@
  * Who may do what is decided in the database: set_user_roles (042), set_person_org (056 / 115), deactivate_person (044),
  * remove_person (035). This only offers what they would allow, and says why when something is greyed out.
  */
-import { handOver } from './handOver.js';
+import { handOver, nothingLeft } from './handOver.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { supabase } from '../supabase.js';
@@ -82,7 +82,7 @@ export function personActions({ people, done, failed }) {
       button.disabled = false;
       return failed(err);
     }
-    await done(message, person);
+    await done(typeof message === 'function' ? await message() : message, person);
     await after?.();
   };
   const left = (p) => () => handOver(p.id, nameOf(p), { left: true });
@@ -115,7 +115,7 @@ export function personActions({ people, done, failed }) {
         multiline: true,
         required: false,
       });
-      if (note !== null) await run(b, () => api.deactivatePerson(p.id, note), `${nameOf(p)} is now a former member.`, p, left(p));
+      if (note !== null) await run(b, () => api.deactivatePerson(p.id, note), async () => `${nameOf(p)} is now a former member.${await nothingLeft(p.id)}`, p, left(p));
     },
     async graduate(p, b) {
       const note = await askText({
@@ -129,7 +129,7 @@ export function personActions({ people, done, failed }) {
         multiline: true,
         required: false,
       });
-      if (note !== null) await run(b, () => api.graduatePerson(p.id, note), `${nameOf(p)} is now an alum.`, p, left(p));
+      if (note !== null) await run(b, () => api.graduatePerson(p.id, note), async () => `${nameOf(p)} is now an alum.${await nothingLeft(p.id)}`, p, left(p));
     },
     'alum-on': (p, b) => run(b, () => api.setAlum(p.id, true), `${nameOf(p)} is now an alum: they can sign in to the alumni hub.`, p),
     async 'alum-off'(p, b, { formerMembersCanSignIn } = {}) {
@@ -218,7 +218,7 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     const why = p.roles.map((r) => problems[r]).find(Boolean) || needed[p.id] || '';
     const off = why ? `disabled title="${esc(why)}"` : '';
     return `<h3>Leaving?</h3>
-      <div class="ppl-acts">${auth.can('projects.view') ? '<button type="button" class="btn" data-hand-over>Hand over their work…</button>' : ''}
+      <div class="ppl-acts"><button type="button" class="btn" data-hand-over>Hand over their work…</button>
         <button type="button" class="btn" data-do="graduate" data-graduate="${esc(p.id)}" ${off}>Graduated…</button>
         <button type="button" class="btn btn-ghost danger-link" data-do="deactivate" data-deactivate="${esc(p.id)}" ${off}>Deactivate…</button></div>
       ${why ? `<p class="muted small" ${needed[p.id] ? 'data-needed' : ''}>${esc(why)}</p>` : ''}`;
@@ -356,7 +356,11 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
       if (out.main && now.places[0]) now.places[0].main = true;
       return draw('[data-add]');
     }
-    if ('handOver' in d) return void (await handOver(p.id, nameOf(p)) && done(`${nameOf(p)}'s work was handed over.`));
+    if ('handOver' in d) {   // its own message has the Undo
+      const again = () => onDone(p);
+      if (await handOver(p.id, nameOf(p), { again })) (close(), await again());
+      return;
+    }
     if (d.do) { errors.innerHTML = ''; await acts[d.do](p, b, config); }
   });
   box.addEventListener('change', (e) => {

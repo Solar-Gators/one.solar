@@ -9,6 +9,7 @@
  *   signingInHere(fn)     a sign-in made on this very page, which then draws itself again for whoever it is
  */
 import { SUPABASE_URL } from './config.js';
+import { browserOf } from './forget.js';
 
 // Where the sign-in is kept: Supabase's own name for it, and the practice copy's (tools/fake-supabase.js).
 const KEYS = [`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`, 'sg-orders-fake-session'];
@@ -38,6 +39,7 @@ function personKept(text) {
 export const isLocked = () => locked;
 export function pageFor(uid) {
   person = uid || null;
+  if (!locked) browserOf(person);
 }
 export function stillFor(uid) {
   if (!locked && person && uid && uid !== person) lock();

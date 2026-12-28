@@ -114,6 +114,10 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
     // (A line marked Cancelled on Finances before 024 counts as cancelled; 025 makes those cancelled requests.)
     const before = p && (COMMITTED.has(p.dept_status) || p.dept_status === 'cancelled') ? p.dept_status : 'to_submit';
     const status = { Ordered: 'ordered', Received: 'received', Cancelled: 'cancelled' }[r.status] || before;
+    // 149: bought with somebody's own money. It counts like any other; what's left to do is paying them back.
+    const refunded = round(back.get(r.id) || 0);
+    const owed = Math.max(0, round(num(r.total) - refunded));
+    const pay = r.already_paid && status === 'received' ? (r.paid_back_on ? 'back' : owed > 0 ? 'owed' : 'none') : '';
     const sortDate = String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || '');
     lines.push({
       key: `r:${r.id}`,
@@ -123,7 +127,9 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       description: r.title || 'Untitled request',
       number: r.request_number,
       amount: num(r.total),
-      refunded: round(back.get(r.id) || 0),
+      refunded,
+      pay,   // '' for what the team ordered; else 'owed', 'back' (paid back) or 'none' (the shop refunded it all)
+      owed: pay === 'owed' ? owed : pay === 'back' ? num(r.paid_back_amount) : 0,
       category: String(p?.category || '').trim() || (field ? answer(r, field) : ''),
       answer: field ? answer(r, field) : '',
       dept: p?.dept || '',
@@ -332,17 +338,16 @@ export function splitCategory(rows, name) {
 
 // ---- What each purchase needs next ----------------------------------------------------------
 
-/** Bought, and nothing attached that shows it. */
-export const needsReceipt = (l, files) => SPENT.has(l.status) && l.amount > 0 && !files;
-
 const VERBS = { sent: 'Mark sent', dept_approved: 'Mark approved', ordered: 'Mark ordered', received: 'Mark received' };
 const stepVerb = (key) => (STANDARD_STEPS.find((x) => x.key === key)?.label === stepOf(key).label && VERBS[key]) || `Mark "${stepOf(key).label}"`;
 /**
  * The step after the one a line is at: { key, label, onRequest }, or null when there's none. Hidden steps are skipped.
  * onRequest: a site request is ordered and received on the request itself (it records the date and ticket number).
+ * 'paid_back' isn't a step of the department's: it's its own change to the request (149).
  */
 export function nextStep(l) {
   let key = '';
+  if (l.pay === 'owed') return { key: 'paid_back', label: 'Mark paid back', onRequest: false };
   if (COMMITTED.has(l.status)) {
     const at = STEPS.findIndex((x) => x.key === l.status);
     key = (STEPS.slice(at + 1).find((x) => x.counts === 'pipeline' && !x.hidden) || { key: 'ordered' }).key;
@@ -353,19 +358,20 @@ export function nextStep(l) {
 /** One step for several lines: { key, label, can, out }, or null when they don't all need the same one, or none can be done here. */
 export function stepForAll(lines) {
   const all = lines.map(nextStep);
-  if (!all.length || all.some((x) => !x || x.key !== all[0].key)) return null;
+  if (!all.length || all.some((x) => !x || x.key === 'paid_back' || x.key !== all[0].key)) return null;
   const can = lines.filter((l, i) => !all[i].onRequest);
   return can.length ? { ...all[0], can, out: lines.filter((l, i) => all[i].onRequest) } : null;
 }
 
 /** Purchases by what they wait for. Every line is in exactly one group. */
-export const GROUPS = [['to_submit', 'To submit'], ['dept', 'With the department'], ['way', 'On the way'], ['receipt', 'Receipt missing'], ['done', 'Done'], ['cancelled', 'Cancelled']];
-export function groupOf(l, files) {
+export const GROUPS = [['owed', 'Owed to people'], ['to_submit', 'To submit'], ['dept', 'With the department'], ['way', 'On the way'], ['done', 'Done'], ['cancelled', 'Cancelled']];
+export function groupOf(l) {
   if (l.status === 'cancelled') return 'cancelled';
+  if (l.pay === 'owed') return 'owed';
   if (l.status === 'to_submit') return 'to_submit';
   if (COMMITTED.has(l.status)) return 'dept';
   if (l.status === 'ordered') return 'way';
-  return needsReceipt(l, files) ? 'receipt' : 'done';
+  return 'done';
 }
 
 /**

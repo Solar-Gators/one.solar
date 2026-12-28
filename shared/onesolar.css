@@ -241,7 +241,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
 /* ---- Toast: "Saved", "Deleted · Undo" at the bottom of the screen (shared/toast.js) ---- */
 
 .os-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; display: flex; gap: 12px; align-items: center;
-  max-width: min(640px, calc(100vw - 32px)); padding: 9px 10px 9px 16px; border-radius: var(--r-lg); background: #0b2545; color: #fff;
+  width: max-content; max-width: min(640px, calc(100vw - 24px)); padding: 9px 10px 9px 16px; border-radius: var(--r-lg); background: #0b2545; color: #fff;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .25); font-size: var(--fs-base); animation: os-toast-in .18s ease-out; }
 .os-toast.is-bad { background: #b42318; }
 .os-toast-undo { border: 1px solid rgba(255, 255, 255, .45); background: transparent; color: #fff; border-radius: var(--r); padding: 4px 12px; min-height: 0;
@@ -973,6 +973,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   body.os-side-mini .os-row .os-count { position: absolute; top: -3px; right: -2px; min-width: 16px; height: 16px; line-height: 16px; font-size: 12px; }
   body.os-side-mini details.os-more > summary { display: block; text-align: center; margin: 10px 0 4px; font-size: 0; }
   body.os-side-mini details.os-more > summary::after { font-size: 12px; content: "\22EF"; }
+  body.os-side-mini details.os-more[open] > summary::after { display: block; height: 1px; margin: 0 8px; background: var(--border); content: ""; }
   body.os-side-mini .os-me .account-link { padding: 6px 0; align-items: center; }
   body.os-side-mini .os-me .account-name { display: none; }
   body.os-side-mini .os-me .account-link::before {
@@ -1070,14 +1071,14 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   .os-record { display: flex; flex-direction: column; }
   .os-record-head { order: 0; padding: 18px 16px 0; }
   .os-record-side { display: contents; }
-  .os-record-side > .action-card { order: 1; margin: 16px 16px 0; }
+  .os-record-side > .action-card { order: 1; align-self: stretch; margin: 16px 16px 0; }
   .os-record-main { order: 2; padding: 18px 16px 20px; }
   .os-record-side > .card:not(.action-card), .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
 }
 .peek .os-record { display: flex; flex-direction: column; border: 0; }
 .peek .os-record-head { order: 0; padding: 4px 4px 0; }
 .peek .os-record-side { display: contents; }
-.peek .os-record-side > .action-card { order: 1; margin: 16px 4px 0; }
+.peek .os-record-side > .action-card { order: 1; align-self: stretch; margin: 16px 4px 0; }
 .peek .os-record-main { order: 2; padding: 18px 4px 20px; }
 .peek .os-record-side > :not(.action-card) { order: 3; margin: 0 4px 20px; }
 
