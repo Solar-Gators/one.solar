@@ -109,12 +109,16 @@ const ROUTES = {
   manage: renderManage,
 };
 
+let shownHash = null;   // the page on screen
 async function route() {
   const [section = '', ...rest] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const page = ROUTES[section] || renderNotFound;
   setActiveNav(section === 'need' ? 'needs' : section === 'profile' ? 'directory' : section);
   directoryRows = [];
+  // the same page after an RSVP, an approval or a save: it stays where it is
+  const same = location.hash === shownHash;
+  const y = window.scrollY;
   try {
     const html = await page(rest, params);
     if (html !== undefined) main.innerHTML = flashHTML() + emailBanner() + html;
@@ -122,7 +126,11 @@ async function route() {
   } catch (err) {
     main.innerHTML = `<div class="alert alert-error">${esc(err.message)}</div>`;
   }
-  window.scrollTo(0, 0);
+  shownHash = location.hash;
+  window.scrollTo(0, same ? y : 0);
+  // its message is at the top of the page: said where they are too, when that's out of view
+  const said = main.querySelector(':scope > .flash');
+  if (said && said.getBoundingClientRect().bottom < 0) toast(said.textContent, said.matches('.alert-error') ? 'bad' : 'ok');
 }
 
 function flashHTML() {

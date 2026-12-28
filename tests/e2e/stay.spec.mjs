@@ -149,3 +149,23 @@ test('An event on a phone: checking people in one after another keeps "Not here"
   }
   expect(problems).toEqual([]);
 });
+
+test('The alumni hub: approving alumni one after another keeps the place on the page', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(PHONE);
+  await signUp(page, { name: 'Ada Admin', email: 'stay-alum@ufl.edu', password }, ['admin']);
+  await people(page, 'Al Alum', 11, 30);
+  await sql(page, `insert into sgaa_alumni (user_id, status, requested_at, grad_year) select id, 'pending', now(), 2015 from profiles where email like 'al%'`);
+  await open(page, '/sgaa/?fake#/manage/alumni', '[data-act="alum-decline"]');
+  const row = page.locator('[data-act="alum-decline"]').nth(12);
+  await row.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  const was = await y(page);
+  expect(was).toBeGreaterThan(400);
+  await row.click();
+  await answer(page);
+  await expect(page.locator('[data-act="alum-decline"]')).toHaveCount(19);
+  await stays(page, was);
+  await expect(page.locator('body')).toContainText(/Declined Al Alum/);
+  expect(problems).toEqual([]);
+});
