@@ -5,8 +5,10 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { siteFiles } from '../tools/build-site.mjs';
 import { supabaseUrl } from '../tools/csp.mjs';
@@ -27,9 +29,9 @@ async function test(name, fn) {
 const freePort = () => new Promise((done) => {
   const s = createServer().listen(0, () => { const { port } = s.address(); s.close(() => done(port)); });
 });
-async function withServer(args, fn) {
+async function withServer(args, fn, start = 'dev-server') {
   const port = await freePort();
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../tools/dev-server.mjs', import.meta.url)), `--port=${port}`, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, [fileURLToPath(new URL(`../tools/${start}.mjs`, import.meta.url)), `--port=${port}`, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
   try {
     await new Promise((ok, no) => { child.stdout.once('data', ok); child.once('exit', () => no(new Error('the dev server stopped'))); });
     await fn((path) => fetch(`http://localhost:${port}/${path}`));
@@ -63,6 +65,24 @@ await withServer(['--fake'], async (get) => {
     assert.match(await (await get('sw.js')).text(), /caches\.delete[\s\S]*unregister/);
   });
 });
+
+const away = mkdtempSync(join(tmpdir(), 'practice-')), car = join(away, 'car.glb');
+writeFileSync(car, 'a car');
+await withServer([car], async (get) => {
+  await test('Workbench practice: the car comes from the path given, and every page has the switch between people', async () => {
+    assert.equal(await (await get('__practice/car.glb')).text(), 'a car');
+    const page = await (await get('projects/')).text();
+    assert.match(page, /workbench-practice-page\.js" data-car="/);
+    assert.ok(!page.includes(LIVE));
+  });
+}, 'workbench-practice');
+await withServer(['--fake'], async (get) => {
+  await test('the ordinary practice copy has neither', async () => {
+    assert.equal((await get('__practice/car.glb')).status, 404);
+    assert.doesNotMatch(await (await get('projects/')).text(), /workbench-practice/);
+  });
+});
+rmSync(away, { recursive: true, force: true });
 
 await withServer([], async (get) => {
   await test('npm run dev: the files as they are, with the real address and no mark', async () => {

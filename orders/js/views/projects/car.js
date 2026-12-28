@@ -165,7 +165,7 @@ export function bindCar(el, b, model) {
       x.classList.toggle('is-tiny', !up && w < 70);
       x.classList.toggle('is-wide', w > at.w + 4);   // larger than its board: needs a ground of its own
       x.classList.toggle('is-tight', !up && (w < 125 || x.classList.contains('is-small')));
-      Object.assign(x.style, { left: `${at.x}px`, bottom: `${h - at.y}px`, width: `${w}px`, minHeight: `${at.h}px`, fontSize: `${Math.max(9.5, Math.min(21, w * 0.1, (w - 6) / (0.6 * (w < 70 && x.dataset.bay === 'rest' ? 5 : longest(x)))))}px` });
+      Object.assign(x.style, { left: `${at.x}px`, bottom: `${h - at.y}px`, width: `${w}px`, minHeight: `${at.h}px`, fontSize: `${Math.max(Math.min(9.5, Math.max(8, (w - 6) / (0.58 * longest(x)))), Math.min(21, w * 0.1, (w - 6) / (0.6 * (w < 70 && x.dataset.bay === 'rest' ? 5 : longest(x)))))}px` });
       fill(x, up ? 0 : Math.round(at.h), Math.round(w / 4));
       if (up) x.style.bottom = `${Math.min(h - at.y, h - x.offsetHeight - 8)}px`;   // all of it on the picture
     }

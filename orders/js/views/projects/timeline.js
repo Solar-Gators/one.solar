@@ -646,6 +646,7 @@ export async function renderTimeline(el, scope) {
     if (bl && (bl.start || bl.due)) out += `<div class="pm-g-baseline" style="top:${top + ROW - 5}px;left:${x(bl.start || bl.due)}px;width:${(toDay(bl.due || bl.start) - toDay(bl.start || bl.due) + 1) * px}px" title="Baseline: ${esc(rangeText(bl.start || bl.due, bl.due || bl.start))}"></div>`;
     // dependencies on items in other projects: a tag where the other item ends (it waits on) or starts (waiting on this)
     if (st.show.deps) {
+      let taken = 0;   // two tags on one day stand side by side
       for (const d of deps) {
         const inbound = d.to_item === i.id && outsideById.has(d.from_item);
         const outbound = d.from_item === i.id && outsideById.has(d.to_item);
@@ -655,7 +656,9 @@ export async function renderTimeline(el, scope) {
         if (!at) continue;
         const proj = b.projectById.get(o.project_id);
         const tip = `${inbound ? 'Waits on' : 'Waiting on this:'} ${o.key} ${o.title}${proj ? ` (${proj.name})` : ''}\n${inbound ? 'Finishes' : 'Starts'} ${fmtDate(at)} · ${DEP_KINDS[d.kind]}`;
-        out += `<a class="pm-g-ext${inbound ? '' : ' is-out'}${inbound && o.category !== 'done' ? '' : ' is-done'}" href="${itemHref(o.key)}" style="top:${top + ROW / 2 - 8}px;left:${inbound ? x(at) + px - 2 : x(at) - 2}px" title="${esc(tip)}">${inbound ? `${esc(o.key)} ▸` : `◂ ${esc(o.key)}`}</a>`;
+        const left = inbound ? x(at) + px - 2 : Math.max(x(at) - 2, taken);
+        if (!inbound) taken = left + o.key.length * 8 + 28;
+        out += `<a class="pm-g-ext${inbound ? '' : ' is-out'}${inbound && o.category !== 'done' ? '' : ' is-done'}" href="${itemHref(o.key)}" style="top:${top + ROW / 2 - 8}px;left:${left}px" title="${esc(tip)}">${inbound ? `${esc(o.key)} ▸` : `◂ ${esc(o.key)}`}</a>`;
       }
     }
     const crit = st.plan.critical && p?.critical ? ' is-critical' : '';
