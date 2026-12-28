@@ -42,13 +42,13 @@ test('Ctrl+K finds a request by number and opens it; actions follow permissions;
   // the arrow keys and Enter run an action; Esc closes without doing anything
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('admin users');
-  await expect(pal(page).locator('.os-pal-row[aria-selected="true"]')).toContainText('People & accounts');
+  await expect(pal(page).locator('.os-pal-row[aria-selected="true"]')).toContainText('People: accept, roles');
   await page.keyboard.press('Escape');
   await expect(pal(page)).toBeHidden();
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('admin users');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/admin\/#\/admin\/users/);
+  await expect(page).toHaveURL(/people\/#\/people/);
   expect(problems).toEqual([]);
 });
 
