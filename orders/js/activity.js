@@ -8,7 +8,7 @@
  */
 import { supabase } from './supabase.js';
 import { auth } from './auth.js';
-import { esc, fmtDate, fmtDateTime, initials, renderRichText } from './ui.js';
+import { esc, fmtDate, fmtDateTime, initials, isDeleted, renderRichText } from './ui.js';
 import { bindMentions } from './mentions.js';
 import { ask } from '../../shared/ask.js';
 import { toast } from '../../shared/toast.js';
