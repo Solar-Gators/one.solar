@@ -329,6 +329,21 @@ export async function renderRequestForm(el, ctx) {
     lineBtn.focus();
   });
 
+  // "New request for Mechanical" on a budget category's page (#/new?budget=Mechanical): that category, already picked
+  const forBudget = ctx.params?.query?.get('budget') || '';
+  const forChoice = forBudget && budgetChoices(config).find((c) => c.value.toLowerCase() === forBudget.toLowerCase());
+  if (forChoice && lineBox) {
+    budgetFollows = false;
+    setBudget(forChoice.value);
+  } else if (forBudget && !lineBox) {
+    // budgets that follow another dropdown (Subsystem): the same choice there
+    for (const key of [config.workflow?.budgets?.field, budgetFrom].filter(Boolean)) {
+      const field = form.querySelector(`select[data-rfield="${CSS.escape(key)}"]`);
+      const option = field && [...field.options].find((o) => o.value.toLowerCase() === forBudget.toLowerCase());
+      if (option) field.value = option.value;
+    }
+  }
+
   const requestTotal = () => {
     // Request total = items (quantity × unit price) + shipping.
     const shipping = oneShipping ? Number(orderShipping) || 0 : items.reduce((s, i) => s + (Number(i.shipping_cost) || 0), 0);
