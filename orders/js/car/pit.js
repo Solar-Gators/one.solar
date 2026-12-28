@@ -59,8 +59,10 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     made = now; marked = ''; u.marked.value = -1; bays = [];
     const big = list.filter((p) => !p.small), small = list.filter((p) => p.small), tower = shape === 'slim' || shape === 'tower', roof = shape !== 'row' && big.length ? small : [], down = roof.length ? big : list;
     const floors = tower && big.length > 2 ? Array.from({ length: Math.ceil(down.length / 2) }, (_, i) => down.slice(i * 2, i * 2 + 2)).reverse() : [down];
-    // four on a roof two garages wide stand wall to wall, or they'd hang over its ends
-    const fresh = new T.Group(), stand = [], slim = shape === 'slim', tight = tower && roof.length > 3, sizeOf = (p) => (p.small ? (tight ? SLIM : SMALL) : BIG);
+    // the small ones may not hang over the ends of the roof they're on: they stand wall to wall if that's enough, else in rows too
+    const under2 = floors.at(-1).length * (BIG.w + 0.3), tight = roof.length * (SMALL.w + 0.4) > under2 + 0.3, most = Math.max(1, Math.floor((under2 + 0.2) / SLIM.w));
+    const roofs = Array.from({ length: Math.ceil(roof.length / most) }, (_, i) => roof.slice(i * most, i * most + most)).reverse();
+    const fresh = new T.Group(), stand = [], slim = shape === 'slim', sizeOf = (p) => (p.small ? (tight ? SLIM : SMALL) : BIG);
     let y = 0;
     const put = (these, gap) => {
       if (!these.length) return;
@@ -75,7 +77,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
       y += Math.max(...these.map((p) => (p.small ? SMALL.h : BIG.h) + boardOf(p.small, slim).top)) + 0.16;
     };
     for (const f of floors) put(f, (p) => (p.small ? GAP * 0.6 : 0.3));
-    put(roof, () => (tight ? 0 : 0.4));
+    for (const f of roofs) put(f, () => (tight ? 0 : 0.4));
     const mine = { now, bays, new: [], fresh, stand };
     if (!list.length) { swap(mine); return true; }
     for (const b of bays) sign(b, mine.new);
