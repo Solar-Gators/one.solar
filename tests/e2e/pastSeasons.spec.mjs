@@ -23,6 +23,7 @@ async function yearOn(page) {
 const band = (page) => page.locator('.season-band:not(.is-small)');
 
 test('A season that ended says so on every page, stays there on reload and Back, and only late money changes it', async ({ page }) => {
+  test.setTimeout(240_000);   // many pages, one after another
   const problems = await watch(page);
   const { last, now, y } = await yearOn(page);
   const text = `You're looking at ${last}, which has ended.`;
@@ -117,6 +118,7 @@ test('A season that ended says so on every page, stays there on reload and Back,
 });
 
 test('Compare: nothing yet, then the same day last season, all of it, renamed, new and dropped categories', async ({ page }) => {
+  test.setTimeout(240_000);   // many pages, one after another
   const problems = await watch(page);
   const { last, now, y } = await yearOn(page);
   await page.goto(`/finances/#/finances/${last}/compare`);
