@@ -140,3 +140,83 @@ test('on its own page: the same, and the place on the page stays', async ({ page
   expect(Math.abs((await at()) - was)).toBeLessThan(12);
   expect(problems).toEqual([]);
 });
+
+test('Enter posts a comment and the item stays open: beside the board, on its own page, and in a request', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  const it = await setUp(page);
+  await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data) values (gen_random_uuid(), 'stay-sam@ufl.edu', 'x', '{"full_name":"Sam Lee"}')`);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = 'stay-sam@ufl.edu' on conflict do nothing`);
+  const bodies = () => sql(page, 'select body from pm_comments where item_id = $1 and deleted_at is null order by created_at', [it.id]).then((r) => (r.rows || r).map((x) => x.body));
+  const count = async (n) => { await expect.poll(async () => (await bodies()).length).toBe(n); return (await bodies())[n - 1]; };
+  await page.setViewportSize({ width: 814, height: 842 });
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/p/STY/board', '.kcard');
+  await page.locator('.kcard', { hasText: 'Cut the plate' }).locator('a[href*="/item/"]').first().click();
+  for (const [where, root] of [['panel', page.locator('.peek-page')], ['page', page.locator('#app')]]) {
+    await test.step(where, async () => {
+      if (where === 'page') await open(page, `/projects/#/projects/item/${it.key}`, '[data-feed]');
+      const box = root.locator('[data-comment] .rt-area'), n = (await bodies()).length;
+      const open2 = async () => { await expect(root.locator('.pm-item')).toBeVisible(); await expect(box).toBeFocused(); await expect(box).toHaveText(''); };
+      await box.click();
+      await page.keyboard.press('Enter');   // nothing written: nothing posted, no empty line
+      await page.keyboard.type('One');
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('two');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');   // pressed twice: posted once
+      expect(await count(n + 1)).toBe('One\ntwo');
+      await expect(root.locator('.pm-feed-comment').first()).toContainText('One');
+      await open2();
+      await expect(root.locator('[data-comment]')).toContainText('Enter to post, Shift+Enter for a new line');
+      // the "@" list takes Enter first; the next Enter posts
+      await page.keyboard.type('Ask @Sa');
+      await expect(page.locator('.os-mentions [role=option]')).toHaveText([/Sam Lee/]);
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.os-mentions')).toHaveCount(0);
+      expect((await bodies()).length).toBe(n + 1);
+      await page.keyboard.press('Enter');
+      expect(await count(n + 2)).toBe('Ask @Sam Lee');
+      await open2();
+      // in a list: Shift+Enter gives the next bullet, Enter posts
+      await page.keyboard.type('- first');
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('second');
+      await page.keyboard.press('Enter');
+      expect(await count(n + 3)).toBe('- first\n- second');
+      await open2();
+      // changing one
+      await root.locator('[data-edit-comment]').first().click();
+      await root.locator('[data-comment-body] .rt-area').press('Control+End');
+      await page.keyboard.type(' and third');
+      await page.keyboard.press('Enter');
+      await expect(root.locator('[data-comment-body] form')).toHaveCount(0);
+      expect(await count(n + 3)).toBe('- first\n- second and third');
+      await expect(root.locator('.pm-item')).toBeVisible();
+      if (where === 'panel') await expect(page).toHaveURL(new RegExp(`item=${it.key}$`));
+    });
+  }
+  await test.step('one that fails keeps its words', async () => {
+    await page.evaluate(async () => { const { supabase } = await import('/orders/js/supabase.js'); const rpc = supabase.rpc.bind(supabase); supabase.rpc = (f, a) => (f === 'pm_comment' ? Promise.resolve({ data: null, error: { message: 'No connection' } }) : rpc(f, a)); });
+    const box = page.locator('#app [data-comment] .rt-area');
+    await box.click();
+    await page.keyboard.type('Keep me');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.os-toast')).toBeVisible();
+    await expect(box).toHaveText('Keep me');
+  });
+  await test.step('a request', async () => {
+    await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-977', 'Enter test', 'Submitted', (select value ->> 'season' from app_settings where key = 'general'), 'Someone Else')`);
+    await open(page, '/orders/#/requests/SG27-977', '[data-comment-form] .rt-area');
+    const form = page.locator('[data-comment-form]');
+    await expect(form).toContainText('Enter to post');
+    await form.locator('.rt-area').click();
+    await page.keyboard.type('Ordered it');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.os-comment')).toHaveCount(1);
+    await expect(page.locator('.os-comment')).toContainText('Ordered it');
+    await expect(form.locator('.rt-area')).toBeFocused();
+    await expect(form.locator('.rt-area')).toHaveText('');
+  });
+  expect(problems).toEqual([]);
+});

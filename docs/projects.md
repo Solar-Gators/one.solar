@@ -35,6 +35,9 @@ can set up a completely new kind of project without a developer.
 a phone, "‹ Workbench" stands above a page's name and "‹ Battery Pack" above an item's. Those links and the browser's Back return to where
 you were on the page (`orders/js/wayBack.js`).
 
+**Comments:** Enter posts, Shift+Enter starts a new line (`orders/js/enterPosts.js`, the same in every app's Activity). On a
+touch keyboard Enter is a new line and the button posts.
+
 **An open item stays open.** Whatever someone does on an item (a comment, a field, a file, undo), it stays where it is, in
 the panel beside a board or list and on its own page: same place, same focus, and half-typed words elsewhere on it are kept
 (`peek.js`, `keepTyping.js`, `holdPlace` in `item.js`). The board behind the panel draws itself again after each save. Esc

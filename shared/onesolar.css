@@ -634,6 +634,7 @@ dialog::backdrop { background: #0b254566; }
 .peek-body { flex: 1; overflow: auto; padding: 16px 18px 40px; }
 .peek-body .back-link, .peek-body .page-tabs { display: none; }
 .peek-loading { padding: 20px 0; }
+.pm-comment-form .os-enter-hint, .pm-desc-form .os-enter-hint { margin-right: auto; align-self: center; }
 .table tr.is-peeked td { background: var(--row-selected, var(--surface-2)); }
 .table tr.is-peeked td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
 @keyframes peek-in { from { transform: translateX(24px); opacity: 0; } }

@@ -10,6 +10,7 @@ import { supabase } from './supabase.js';
 import { auth } from './auth.js';
 import { esc, fmtDate, fmtDateTime, initials, renderRichText } from './ui.js';
 import { bindMentions } from './mentions.js';
+import { enterPosts, enterHint } from './enterPosts.js';
 import { ask } from '../../shared/ask.js';
 import { toast } from '../../shared/toast.js';
 
@@ -64,7 +65,7 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
       <span class="os-avatar os-comment-face is-me" aria-hidden="true">${esc(initials(meName))}</span>
       <div class="os-comment-write">
         <textarea rows="2" placeholder="Leave a comment… use @ to mention someone" aria-label="Comment" data-rich required maxlength="5000"></textarea>
-        <div class="os-comment-actions"><span class="muted small">Ctrl + Enter to send</span><button type="submit" class="btn btn-sm btn-primary">Comment</button></div>
+        <div class="os-comment-actions">${enterHint()}<button type="submit" class="btn btn-sm btn-primary">Comment</button></div>
         <div class="os-comment-error" role="alert"></div>
       </div>
     </form>` : ''}
@@ -91,14 +92,16 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
 
   const send = async (form) => {
     const ta = form.querySelector('textarea');
-    const body = ta.value.trim();
-    if (!body) return;
+    const sent = ta.value, body = sent.trim();
     const btn = form.querySelector('[type="submit"]');
+    if (!body || btn.disabled) return;   // Enter twice posts it once
     btn.disabled = true;
+    form.querySelector('.os-comment-error').textContent = '';
     try {
       await addComment(kind, id, body);
+      ta.value = ta.value.startsWith(sent) ? ta.value.slice(sent.length).trimStart() : ta.value;   // posted; what was typed after it stays
       comments = await listComments(kind, id);
-      draw();
+      draw(ta.value);
       box.querySelector('textarea')?.focus();
     } catch (err) {
       btn.disabled = false;
@@ -110,14 +113,9 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
     e.preventDefault();
     send(e.target);
   });
-  box.addEventListener('keydown', (e) => {
-    if (e.target.matches('textarea') && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      send(e.target.closest('form'));
-    }
-  });
   // "@": pick a person, and their name goes in
   bindMentions(box, { people: team });
+  enterPosts(box, '[data-comment-form] textarea', (ta) => send(ta.form));
   box.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del-comment]');
     if (!del || !(await ask({ title: 'Delete this comment?', text: 'It shows as "deleted" to everyone.', ok: 'Delete comment', danger: true }))) return;

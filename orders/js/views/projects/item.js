@@ -25,6 +25,7 @@ import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
 import { closeAfter } from '../../peek.js';
 import { api } from '../../api.js';
+import { enterPosts, enterHint, touchKeyboard } from '../../enterPosts.js';
 import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
@@ -333,7 +334,7 @@ export async function renderItem(el, { config, params, rerender }) {
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
           ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions required></textarea>
-            <div class="form-actions">${mayEdit ? '<label class="btn btn-ghost btn-sm pm-file-pick" title="Or paste or drop one. It goes in Files &amp; links.">Add a photo<input type="file" accept="image/*" multiple data-photo-pick></label>' : ''}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
+            <div class="form-actions">${mayEdit ? '<label class="btn btn-ghost btn-sm pm-file-pick" title="Or paste or drop one. It goes in Files &amp; links.">Add a photo<input type="file" accept="image/*" multiple data-photo-pick></label>' : ''}${enterHint()}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
@@ -466,7 +467,7 @@ export async function renderItem(el, { config, params, rerender }) {
     if (!at || at.querySelector('form')) return;
     const name = commentBox(c.id);
     at.innerHTML = `<form class="pm-desc-form"><textarea rows="3" aria-label="Your comment" data-typing="${name}" data-rich data-mentions required>${esc(c.body)}</textarea>
-      <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" data-cancel>Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save</button></div></form>`;
+      <div class="form-actions">${enterHint()}<button type="button" class="btn btn-ghost btn-sm" data-cancel>Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save</button></div></form>`;
     const form = at.querySelector('form');
     const text = () => form.querySelector('textarea').value;
     form.querySelector('textarea').focus();
@@ -474,11 +475,10 @@ export async function renderItem(el, { config, params, rerender }) {
       const [btn, sent] = [form.querySelector('[type=submit]'), text()];
       if (!sent.trim() || btn.disabled) return;
       btn.disabled = true;
-      if (await attempt(() => pm.editComment(c.id, sent))) (saved(name, sent), again());
+      if (await attempt(() => pm.editComment(c.id, sent))) (saved(name, sent), again().then(() => backTo(`[data-edit-comment="${CSS.escape(c.id)}"]`)));
       btn.disabled = false;   // refused: what was typed stays, with the reason in the notice
     };
     form.onsubmit = (e) => (e.preventDefault(), e.stopPropagation(), save());
-    form.addEventListener('keydown', (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), save()));
     form.querySelector('[data-cancel]').onclick = async () => (text() === c.body || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true })))
       && (typed(name), (at.innerHTML = rich(c.body)));
   };
@@ -677,6 +677,8 @@ export async function renderItem(el, { config, params, rerender }) {
   el.addEventListener('change', (e) => {
     if (e.target.dataset.check) checks.tick(e.target.dataset.check, e.target.checked);
   });
+  // comments: Enter posts (what's changed in one, too), Shift+Enter starts a new line
+  enterPosts(el, '[data-comment] textarea, [data-comment-body] textarea', (box) => box.form.requestSubmit());
   el.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (e.target.matches('[data-check-add]')) {
@@ -690,7 +692,11 @@ export async function renderItem(el, { config, params, rerender }) {
       const sent = e.target.querySelector('textarea').value;
       const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)));
       posting.delete(item.id);   // if it wasn't saved, what they wrote is still there to send again
-      if (ok) (clearSent(`item:${item.id}:comment`, sent), again());
+      if (!ok) return;
+      clearSent(`item:${item.id}:comment`, sent);
+      await again();
+      // ready for the next one, unless they've gone on to another box (or a phone's keyboard would come up)
+      if (!touchKeyboard() && !document.activeElement?.closest?.('input, textarea, select, [contenteditable="true"], dialog, .pm-pick')) itemRoot().querySelector('[data-comment] textarea')?.focus({ preventScroll: true });
     }
   });
 

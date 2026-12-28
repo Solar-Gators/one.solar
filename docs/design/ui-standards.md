@@ -54,6 +54,8 @@ app's stylesheet: dark mode only follows the variables.
   - Deleting, throwing away or ending something: `danger: true` (red button, and the cursor starts on Cancel). With a box for
     an optional reason, Enter in the box does nothing; the button or Ctrl+Enter goes ahead.
   - Keep it for what can't be undone or surprises someone else. For the rest, do it and offer Undo.
+- **Comments:** Enter posts, Shift+Enter starts a new line, with a short line by the box saying so (`orders/js/enterPosts.js`). On a
+  touch keyboard Enter is a new line. Every other long text box keeps Enter as a new line.
   - A wrong value isn't a pop-up: say it next to the box. After the `await`, `event.currentTarget` is gone.
   - Only "close or reload this tab with unsaved changes?" stays the browser's: browsers allow nothing else there.
 
