@@ -23,13 +23,25 @@ export function How() {
   const latest = React.useRef();
   latest.current = close;
   useAway(open, ref, (byKey) => latest.current(byKey));
+  const box = React.useRef(null);
+  // As tall as there's room for between the top of the page and the button; the rest scrolls.
+  React.useLayoutEffect(() => {
+    if (!open) return undefined;
+    const fit = () => {
+      const top = document.querySelector('.diagram-scroll')?.getBoundingClientRect().top ?? 0;
+      box.current.style.maxHeight = `${Math.max(120, Math.min(620, box.current.getBoundingClientRect().bottom - Math.max(0, top) - 8))}px`;
+    };
+    fit();
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  });
   const { loaded, store } = live;
   const ds = store?.ds;
   const auto = React.useMemo(() => (open && ds && loaded?.diagram ? autoLegend({ dataset: ds, diagram: loaded.diagram, svg: loaded.svg, entityOf: loaded.entityOf }) : []), [open, ds, loaded?.diagram, loaded?.svg]);
   const rows = legendRows(ds?.project?.legend, auto);
   return h('div', { className: 'gw-how', ref },
     h('button', { type: 'button', ref: button, 'aria-expanded': open, onClick: () => (open ? close() : setOpen(true)) }, h('i', { 'aria-hidden': true }, 'i'), h('span', null, 'How this works')),
-    open ? h('section', { className: editing && may ? 'gw-editing' : undefined, 'aria-label': 'How this works', tabIndex: -1 },
+    open ? h('section', { ref: box, className: editing && may ? 'gw-editing' : undefined, 'aria-label': 'How this works', tabIndex: -1 },
       editing && may ? h(Editor, { store, rows, done: leaveEditor }) : h(Card, { rows, may, edited, edit: () => setEditing(true) })) : null);
 }
 

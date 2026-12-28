@@ -83,6 +83,8 @@ export const lineClick = (open) => (id) => {
   const { line, box } = closest(press);
   // A wide line ends on top of the box it goes to: there, the box was meant.
   if (box && line?.away > 5) return clickShape(box);
+  // The drawing keeps the cursor on the button used last (Zoom, Fit), and Enter would press that again.
+  document.activeElement?.blur?.();
   const at = scroller();
   drop();
   const mine = first = {

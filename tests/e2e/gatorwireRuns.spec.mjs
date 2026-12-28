@@ -267,6 +267,8 @@ test('"How this works" shows the legend of the drawing that is open, also on a p
     await page.setViewportSize(size);
     await how(page).click();
     await expect(card(page)).toBeInViewport({ ratio: 1 });
+    // Nothing at the top of the page lies over it.
+    expect(await card(page).evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + 30, r.y + 8)); })).toBe(true);
     const [c, z] = [await card(page).boundingBox(), await page.locator('.zoom-controls').boundingBox()];
     expect(c.y + c.height).toBeLessThanOrEqual(z.y);
     await page.keyboard.press('Escape');
@@ -365,15 +367,18 @@ test('a double click on a wire opens its pins and wires at once, with every wire
   await expect.poll(() => view(page)).toEqual(before);
 
   // One wire on the line, two slow clicks (the panel is already there), and Escape: the same.
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
+  const fitted = await view(page);
   const [x, y] = await onLine(page, 'L-0008');
   await page.mouse.click(x, y);
-  await page.waitForTimeout(330);
-  await page.mouse.click(x, y);
+  await page.locator('.gw-dock').waitFor({ state: 'attached' });
+  await page.mouse.down();
+  await page.mouse.up();
   await expect(full(page)).toBeVisible();
   await expect(page.locator('.gw-facts-head')).toContainText('W-014');
   await page.keyboard.press('Escape');
   await expect(page.locator('.gw-shell')).toHaveCount(0);
-  await expect.poll(() => view(page)).toEqual(before);
+  await expect.poll(() => view(page)).toEqual(fitted);
 
   // A single click still opens the panel, and Enter then does what the double click does.
   await page.waitForTimeout(600);
