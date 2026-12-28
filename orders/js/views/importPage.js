@@ -61,7 +61,7 @@ function warningsHTML(sheet, requests) {
       If you import now: ${missing.map((k) => esc(NO_COLUMN[k][1])).join('; ')}.
       If the sheet has ${missing.length === 1 ? 'that column' : 'those columns'}, name ${missing.length === 1 ? 'it' : 'them'} ${listed(missing.map((k) => `“${{ price: 'Unit price', quantity: 'Quantity', requester: 'Requester' }[k]}”`))} there and choose the file again.</div>` : ''}
     ${undated.length ? `<div class="alert alert-warning" data-import-undated><strong>${undated.length === 1 ? `Row ${undated[0]} has no date we can read.` : `Rows ${listed(some)} have no date we can read.`}</strong>
-      ${undated.length === 1 ? 'It gets' : 'They get'} today's date. To keep the real one, fill it in in the sheet and choose the file again.</div>` : ''}`;
+      ${undated.length === 1 ? 'It gets' : 'They get'} today's date. ${undated.length === 1 ? 'To use the real one, add it' : 'To use the real ones, add them'} to the sheet and choose the file again.</div>` : ''}`;
 }
 
 export async function renderImport(el, { config, rerender, reloadConfig, embedded }) {
@@ -315,7 +315,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
           <li>${
             built.columns.unit_price
               ? `<strong>${esc(built.columns.unit_price)}</strong> is the price of one.`
-              : `<strong>${esc(built.columns.cost || 'Gross Cost')}</strong> is the line total, so unit price = cost ÷ quantity.`
+              : built.columns.cost ? `<strong>${esc(built.columns.cost)}</strong> is the line total, so unit price = cost ÷ quantity.` : ''
           } Quantities like "1 (Pack of 50)" keep their original text in Notes.</li>
           ${newItemFields.length ? `<li>These columns will be added as item fields (edit them later in Admin → Request form): ${newItemFields.map((f) => `<span class="chip">${esc(f.label)}</span>`).join(' ')}</li>` : ''}
           <li>Imported requests are linked to people's accounts by the Requester name when it matches someone (leads can fix it on the request's page).</li>

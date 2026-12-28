@@ -83,7 +83,7 @@ test('signing out, or someone else signing in, clears what this browser lists ab
   await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-971', 'Busbar order', 'Approved', (select value ->> 'season' from app_settings where key = 'general'), 'Ana First')`);
   await open(page, '/orders/#/requests/SG27-971', '.os-props');
   await open(page, '/', '#account .account-link');
-  await expect(page.locator('#today')).toContainText('Busbar order');
+  await expect(page.locator('.today-chips')).toContainText('Busbar order');
   // the shared menu (Today, Evals, Alumni)
   await fill();
   await page.click('#account .account-link');
@@ -103,6 +103,7 @@ test('signing out, or someone else signing in, clears what this browser lists ab
   await page.goto('about:blank');
   await open(page, '/', '#account .account-link');
   await expect(page.locator('#account')).toContainText('Ana');
-  await expect(page.locator('#today')).not.toContainText('Busbar order');
+  await expect(page.locator('#today')).toContainText('Your open requests');   // drawn
+  await expect(page.locator('.today-chips')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
