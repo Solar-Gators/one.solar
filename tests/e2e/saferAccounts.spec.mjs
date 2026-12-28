@@ -25,6 +25,16 @@ test('a deleted person\'s name stays, and they are nobody to pick', async ({ pag
   await open(page, `/people/#/people/${left.id}`, '.os-person-page');
   await expect(page.locator('.os-phead')).toContainText('Their account was deleted');
   await expect(page.locator('.os-phead')).not.toContainText('deleted:');
+
+  // Not in the names to mention either; everybody else is
+  await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-972', 'Busbars', 'Approved', (select value ->> 'season' from app_settings where key = 'general'), 'Ada Admin')`);
+  await open(page, '/orders/#/requests/SG27-972', '.os-record-activity textarea');
+  await page.locator('.os-record-activity .rt-area').click();
+  await page.keyboard.type('Thanks @member', { delay: 40 });
+  await expect(page.locator('.os-mentions .pm-pick-opt')).toHaveCount(2);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.type('camila', { delay: 40 });
+  await expect(page.locator('.os-mentions .pm-pick-opt')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
