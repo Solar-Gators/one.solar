@@ -5,6 +5,7 @@
  *   - Esc or × closes it; ↑ / ↓ (or K / J) open the previous / next row; "Open full page" goes to the record's page.
  *   - Ctrl / ⌘ / Shift / middle click, and phones (up to 760px wide), still open the full page.
  *   - Anything changed in the panel shows in the list once the panel closes.
+ *   - Opened from the keyboard, the panel takes the keyboard; closing it goes back to the row.
  *
  *   bindPeek(listContainer, { ctx: { config, rerender } });        // rows: <tr data-href="#/requests/SG27-104">
  *   bindPeekLinks(container, { ctx, share });                       // any <a href="#/projects/item/BAT-8"> in it
@@ -31,6 +32,11 @@ const kindOf = (href) => {
 const narrow = () => matchMedia('(max-width: 760px)').matches;
 const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
 
+/** A click made with Enter and not with the mouse. */
+const byKeyboard = (e) => e.detail === 0;
+/** Back to the list: the row's own link when it has one (a table row itself can't hold the keyboard). */
+const focusRow = (row) => (row?.matches('tr:not([tabindex])') ? row.querySelector(`a[href="${CSS.escape(hrefOf(row))}"]`) || row.querySelector('a[href]') || row : row)?.focus({ preventScroll: true });
+
 let panel = null;   // the one panel on the page: { el, body, list, href, changed, ctx, seq }
 
 function rowsOf(list) {
@@ -43,9 +49,10 @@ function rowsOf(list) {
   });
 }
 
-function close({ refresh = true } = {}) {
+async function close({ refresh = true } = {}) {
   if (!panel) return;
   const p = panel;
+  const had = p.el.contains(document.activeElement);
   panel = null;
   p.el.remove();
   document.body.classList.remove('has-peek');
@@ -53,8 +60,13 @@ function close({ refresh = true } = {}) {
   removeEventListener('hashchange', onHash);
   if (p.share) history.replaceState(history.state, '', p.share(null));
   document.removeEventListener('keydown', onKey, true);
-  if (refresh && p.changed && p.list.isConnected) p.ctx.rerender?.();
-  p.lastRow?.focus?.({ preventScroll: true });
+  if (refresh) focusRow(p.lastRow);
+  if (!refresh || !p.changed || !p.list.isConnected) return;
+  await p.ctx.rerender?.();
+  // the list was drawn again, so that row is a new one (unless they've gone on to something else meanwhile)
+  if (!had || panel || document.activeElement !== document.body) return;
+  const list = p.list.isConnected ? p.list : p.list.id && document.getElementById(p.list.id);
+  if (list) focusRow(rowsOf(list).find((r) => hrefOf(r) === p.href));
 }
 const onHash = () => close({ refresh: false });   // a link in the panel went to another page
 
@@ -78,7 +90,7 @@ function onKey(e) {
   show(panel.list, next, panel.ctx);
 }
 
-async function show(list, row, ctx, share = null) {
+async function show(list, row, ctx, share = null, takeKeyboard = false) {
   const href = hrefOf(row);
   const found = kindOf(href);
   if (!found) return;
@@ -87,6 +99,7 @@ async function show(list, row, ctx, share = null) {
     el.className = 'peek';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'Preview');
+    el.tabIndex = -1;   // can hold the keyboard itself, so ↑ ↓ J K and Esc work as soon as it opens
     el.innerHTML = `<div class="peek-head">
         <button type="button" class="btn btn-sm btn-ghost" data-peek-prev title="Previous (↑)" aria-label="Previous">↑</button>
         <button type="button" class="btn btn-sm btn-ghost" data-peek-next title="Next (↓)" aria-label="Next">↓</button>
@@ -122,6 +135,13 @@ async function show(list, row, ctx, share = null) {
 
   const seq = ++panel.seq;
   const p = panel;
+  if (takeKeyboard) p.el.focus({ preventScroll: true });
+  // drawing the page inside again removes whatever had the keyboard: the panel keeps it, so it isn't lost to the page behind
+  const keep = (redraw) => {
+    const had = p.el.contains(document.activeElement);
+    redraw();
+    if (had && !p.el.contains(document.activeElement)) p.el.focus({ preventScroll: true });
+  };
   const draw = async () => {
     const target = document.createElement('div');
     target.className = 'peek-page';
@@ -132,9 +152,9 @@ async function show(list, row, ctx, share = null) {
       target.innerHTML = errorBox(err);
     }
     if (panel !== p || p.seq !== seq) return;   // closed, or another row was picked meanwhile
-    p.body.replaceChildren(target);
+    keep(() => p.body.replaceChildren(target));
   };
-  p.body.innerHTML = `<p class="muted peek-loading">Loading ${esc(found.kind.label.toLowerCase())}…</p>`;
+  keep(() => (p.body.innerHTML = `<p class="muted peek-loading">Loading ${esc(found.kind.label.toLowerCase())}…</p>`));
   await draw();
 }
 
@@ -173,7 +193,7 @@ export function bindPeek(list, { ctx }) {
     if (ctl && !(ctl.matches('a') && ctl.getAttribute('href') === row.dataset.href)) return;
     e.preventDefault();
     e.stopPropagation();
-    show(list, row, ctx);
+    show(list, row, ctx, null, byKeyboard(e));
   });
 }
 
@@ -189,7 +209,7 @@ export function bindPeekLinks(list, { ctx, share = null }) {
     if (!a || a.closest('tr[data-href]') || !kindOf(a.getAttribute('href'))) return;
     e.preventDefault();
     e.stopPropagation();
-    show(list, a, ctx, share);
+    show(list, a, ctx, share, byKeyboard(e));
   });
 }
 

@@ -739,14 +739,16 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
 .os-bell { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--side-row); }
 .os-bell:hover { border-color: var(--control-border); color: var(--navy); }
 .os-bell .os-count { position: absolute; top: -6px; right: -7px; }
+.os-skip { position: fixed; top: 8px; left: 8px; z-index: 90; }
+.os-skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
 .os-scrim { position: fixed; inset: 0; z-index: 65; background: #0b254566; }
 .os-tabs { display: none; }
 
 /* Tablets: the sidebar becomes a drawer, opened from the menu button */
 @media (max-width: 1023px) {
   body.os-framed { padding-left: 0; }
-  .os-side { transform: translateX(-100%); transition: transform .18s ease-out; box-shadow: none; }
-  body.os-side-open .os-side { transform: none; box-shadow: var(--shadow-pop); }
+  .os-side { transform: translateX(-100%); visibility: hidden; transition: transform .18s ease-out, visibility 0s .18s; box-shadow: none; }   /* closed: hidden, so Tab and screen readers pass it by */
+  body.os-side-open .os-side { visibility: visible; transition-delay: 0s; transform: none; box-shadow: var(--shadow-pop); }
   .os-menu, .os-find { display: inline-grid; }
   body.os-framed .topbar .brand-logo { display: block !important; height: 26px; }
   body.os-framed .topbar .brand-app { display: none; }
@@ -897,6 +899,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-chip { height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--side-row); font: 500 12px var(--font); cursor: pointer; min-height: 0; }
 .os-chip[aria-pressed="true"] { border-color: var(--control-border); background: var(--side-active); color: var(--navy); }
 .os-chip-n { font-family: var(--font-mono); color: var(--muted); margin-left: 2px; }
+.os-chip[aria-pressed="true"] .os-chip-n, .list-view > [aria-pressed="true"] .list-view-n { color: inherit; }
 .os-inbox-head { display: flex; justify-content: flex-end; padding: 10px 12px 0; }
 .os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .os-inbox-row { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border-soft); cursor: pointer; }
@@ -1036,7 +1039,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   .os-record-side { display: contents; }
   .os-record-side > .action-card { order: 1; margin: 16px 16px 0; }
   .os-record-main { order: 2; padding: 18px 16px 20px; }
-  .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
+  .os-record-side > .card:not(.action-card), .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
 }
 .peek .os-record { display: flex; flex-direction: column; border: 0; }
 .peek .os-record-head { order: 0; padding: 4px 4px 0; }
@@ -1292,7 +1295,15 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .rt-text p { margin: 0 0 8px; }
 .rt-text > :last-child { margin-bottom: 0; }
 .rt-text { overflow-wrap: anywhere; }
-@media (pointer: coarse) { .rt-bar button { min-width: 38px; height: 38px; } }
+/* Fingers: small buttons are easier to hit. Chips grow; small icons look the same but answer to a tap just around them. */
+@media (pointer: coarse) {
+  .rt-bar button { min-width: 38px; height: 38px; }
+  .os-chip, .list-view > button[data-view], .list-view-save { height: 36px; }
+  :where(.icon-btn, .copy-btn, .fav, .os-prop-edit, .os-rel-add) { position: relative; }
+  :where(.icon-btn, .copy-btn:not(.copied), .fav, .os-prop-edit, .os-rel-add)::after {
+    content: ""; position: absolute; inset: min(0px, (100% - var(--tap, 38px)) / 2); }
+  .os-prop-edit, .os-rel-add { --tap: 32px; }   /* their rows are 32px apart */
+}
 .rt:has(> .is-invalid) { border-color: #d92d20; box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.18); }
 
 /* choosing people: the names chosen, and a button that opens "Find a person" (kit.js peopleField) */
