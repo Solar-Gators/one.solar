@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import { ledgerLines, budgetTable } from '../orders/js/ledger.js';
+import * as ledger from '../orders/js/ledger.js';
 import * as sums from '../orders/js/seasonMath.js';
 import * as ui from '../orders/js/ui.js';
 
@@ -252,6 +253,32 @@ await test('a season that ended: only a refund of a cancelled order moves, nothi
   const same = { ...now, purchases: now.purchases.filter((p) => p.refund?.status !== 'Cancelled') };
   const plain = { ...same, purchases: same.purchases.map(({ refund: _, ...p }) => p) };
   assert.deepEqual(see(same), see(plain), 'without such a refund nothing moves');
+});
+
+await test('what was refunded so far: every refund of the order counts, linked or only in the text, not a cancelled one; and what is left', () => {
+  const order = { id: 'o1', request_number: 'SG27-300', title: 'Foam', status: 'Ordered', season: SEASON, total: 108.6 };
+  const back = (id, amount, more = {}) => ({ id, season: SEASON, description: 'Refund: SG27-300 Foam', amount: `-${amount}`, dept_status: 'received', refund: { request_id: 'o1', number: 'SG27-300', status: 'Ordered' }, ...more });
+  const line = (...purchases) => ledgerLines({ requests: [order], purchases, season: SEASON }).find((l) => l.kind === 'request');
+  assert.equal(line().refunded, 0);
+  assert.equal(line(back('a', '60.00')).refunded, 60);
+  assert.equal(line(back('a', '60.10'), back('b', '0.20', { season: NEXT })).refunded, 60.3, 'one recorded in the next season too');
+  assert.equal(line(back('a', 60), back('b', 5, { dept_status: 'cancelled' })).refunded, 60);
+  assert.equal(line(back('a', 60, { refund: { request_id: 'other', number: 'SG27-301', status: 'Ordered' } })).refunded, 0);
+
+  // a purchase that isn't a request: its refund only has its name
+  const own = (id, description, amount) => ({ id, season: SEASON, description, amount, dept_status: 'received' });
+  const cells = (...more) => ledgerLines({ purchases: [own('c', 'Cells', 850), ...more], season: SEASON }).find((l) => l.purchaseId === 'c');
+  assert.equal(cells(own('r', 'Refund: Cells', -50)).refunded, 50);
+  assert.equal(cells(own('r', 'Refund: Cells and tape', -50)).refunded, 0);
+  assert.equal(cells(own('r', 'Refund: Cells', -50), own('d', 'Cells', 90)).refunded, 0, 'two with that name: no telling which');
+
+  assert.equal(ledger.refundLeft(line(back('a', '60.00'))), 48.6);
+  assert.equal(ledger.refundLeft(line(back('a', '60.00'), back('b', '60.00'))), 0);
+  const says = (l) => ui.refundedSoFar(l);
+  assert.equal(says(line()), '');
+  assert.equal(says(line(back('a', 60))), '$60.00 of $108.60');
+  assert.equal(says(line(back('a', 60), back('b', 48.6))), '$108.60, all of it');
+  assert.equal(says(line(back('a', 60), back('b', 60))), '$120.00, $11.40 more than it cost');
 });
 
 await test('no saved row is changed by the migration, and it can run on rows that are there', () => {

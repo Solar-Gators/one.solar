@@ -658,6 +658,13 @@ export function adminSideNav(root) {
 /** Ask for a line of text in a one.solar dialog (shared/ask.js, which also has ask() for yes / no). */
 export { askText } from '../../shared/ask.js';
 
+/** What came back so far for a purchase on Finances (a ledger line): "$60.00 of $108.60". '' when nothing did. */
+export function refundedSoFar({ amount, refunded }) {
+  if (!(refunded > 0)) return '';
+  const more = Math.round((refunded - amount) * 100) / 100;
+  return more > 0 ? `${fmtMoney(refunded)}, ${fmtMoney(more)} more than it cost` : more === 0 ? `${fmtMoney(refunded)}, all of it` : `${fmtMoney(refunded)} of ${fmtMoney(amount)}`;
+}
+
 /** What to know before cancelling an order (144), as sentences. facts: api.cancelFacts(); refunded is null for who doesn't see Finances. */
 export function cancelNotes(facts) {
   if (!facts) return [];

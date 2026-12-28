@@ -509,6 +509,19 @@ test('144: an order that was partly refunded and is then cancelled gives the mon
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   expect((await q(`select r.request_number n from finance_purchases p join requests r on r.id = p.refund_of`))[0].n).toBe('SG27-992');
 
+  // a second one: the panel and the box know the first, suggest what's left, and don't take more than that
+  await page.locator('#ledger-body tr', { hasText: 'Foam' }).filter({ hasNotText: 'Refund:' }).locator('[data-open]').click();
+  await expect(page.locator('#ledger-panel')).toContainText('Refunded so far');
+  await expect(page.locator('#ledger-panel')).toContainText('$50.00 of $210.00');
+  await page.locator('#ledger-panel [data-refund]').click();
+  await expect(page.locator('#rf-amount')).toHaveValue('160.00');
+  await expect(page.locator('dialog[open]')).toContainText('$50.00 of its $210.00 was refunded already.');
+  await page.fill('#rf-amount', '170');
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect(page.locator('dialog[open]')).toContainText("That's more than the $160.00 that's left. It cost $210.00, and $50.00 was refunded already.");
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
   await page.goto('/orders/#/requests/SG27-992');
   await page.locator('.cancel-order summary').click();
   await expect(page.locator('#cancel-form')).toContainText('$50.00 of its $210.00 was refunded already, so cancelling takes the other $160.00 off the budget.');
