@@ -32,9 +32,12 @@ export let SPENT = new Set(['ordered', 'received', 'paid']);
 /** Steps a request's line can be at before it's ordered (set by the Treasurer). */
 export let COMMITTED = new Set(['to_submit', 'sent', 'dept_approved']);
 export let CATEGORY_NOTES = {};
+/** The settings in use, as given (seasonMath.js puts them back after adding up a season with its own steps). */
+export let LEDGER = {};
 
 /** Apply settings "ledger": { steps: [{ key, label, tone, hint, counts, hidden }], categoryNotes }. */
 export function setLedgerSettings(ledger = {}) {
+  LEDGER = ledger || {};
   const saved = Array.isArray(ledger?.steps) ? ledger.steps : [];
   STEPS = saved.length
     ? saved.map((x) => {

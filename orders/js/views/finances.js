@@ -21,8 +21,9 @@ import { ask } from '../../../shared/ask.js';
 import { fieldOptions } from '../formFields.js';
 import { workflowSettings } from '../workflow.js';
 import { loadExcelJS } from '../excel.js';
-import { STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory, fundingTotals, isInKind } from '../ledger.js';
+import { STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory } from '../ledger.js';
 import { seasonYears, moneyDue, findSource } from '../financeMath.js';
+import { seasonFunding } from '../seasonMath.js';
 import { view, trail, clearFilters, toAmount, saving, changes, typingIn, typedIn, rememberFocus, refocus, SAVED_BOXES, boxError, noBoxError, budgetFields } from './financeState.js';
 import { drawPurchases } from './financePurchases.js';
 import { drawBudget } from './financeBudget.js';
@@ -33,6 +34,7 @@ import { drawSources } from './financeSources.js';
 import { drawSource } from './financeSource.js';
 import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
+import { sponsorIncome } from './financeSeason.js';
 
 const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding']];
 /** The first part of an address → its tab, and whether it's the table for changing things. */
@@ -144,7 +146,7 @@ export async function renderFinances(el, ctx) {
   const table = budgetTable(lines, budgets.amounts, budgets.order, schema >= 58 ? budgets.parents : {});
   const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason }) : [];
 
-  const funding = moneyIn(funds, sponsors);
+  const funding = seasonFunding(funds, sponsors);
   funding.onHand = funding.received - table.total.spent;
   const seasonList = [...new Set([config.season, ...seasons, ...purchases.map((p) => p.season)])].filter(Boolean).sort().reverse();
   const field = budgetFields(config).find((f) => f.key === budgets.field);
@@ -293,60 +295,6 @@ export async function renderFinances(el, ctx) {
   if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.tab === 'budget') (view.page ? drawCategory : view.edit ? drawEditBudgets : drawBudget)(box, shared);
   else (view.edit ? drawSources : source ? drawSource : drawMonths)(box, shared);
-}
-
-/** What came in and is expected, from funding sources and sponsor cards together (each card counted once; donated parts apart). */
-function moneyIn(funds, sponsors) {
-  const fundIds = new Set(funds.map((f) => f.id));
-  const inSource = (c) => c.fund_id && fundIds.has(c.fund_id);
-  const sumOf = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
-  for (const f of funds) {
-    const mine = sponsors.cards.filter((c) => c.fund_id === f.id);
-    f.sponsorCards = mine;
-    // cash only: donated parts are added up on their own (in a source that is itself in-kind, everything is)
-    const counted = mine.filter((c) => isInKind(f.kind) || !c.inKind);
-    f.sponsorIn = sumOf(counted.filter((c) => c.paid));
-    f.sponsorDue = sumOf(counted.filter((c) => !c.paid));
-  }
-  const cashCards = sponsors.cards.filter((c) => !c.inKind && !inSource(c));
-  sponsors.loose = cashCards;
-  sponsors.received = sumOf(cashCards.filter((c) => c.paid));
-  sponsors.pledged = sumOf(cashCards.filter((c) => !c.paid));
-  const funding = fundingTotals(funds.filter((f) => !isInKind(f.kind)), sponsors.received, sponsors.pledged);
-  const gifts = fundingTotals(funds.filter((f) => isInKind(f.kind)));
-  const inKindFund = new Set(funds.filter((f) => isInKind(f.kind)).map((f) => f.id));
-  const giftCards = sponsors.cards.filter((c) => c.inKind && !inKindFund.has(c.fund_id));
-  funding.inKind = gifts.received + sumOf(giftCards.filter((c) => c.paid));
-  funding.inKindExpected = gifts.expected + sumOf(giftCards);
-  return funding;
-}
-
-/** 107: a season's { received, spent, onHand }, added up exactly as Funding does. */
-export async function leftOver(config, season) {
-  const [requests, purchases, funds, sponsors] = await Promise.all([
-    api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }), api.listPurchases(), api.listFunds(season), sponsorIncome(config, season),
-  ]);
-  const { received } = moneyIn(funds, sponsors);
-  const { spent } = budgetTable(ledgerLines({ requests, purchases: purchases || [], field: workflowSettings(config).budgets.field, season }), {}, [], {}).total;
-  return { received, spent, onHand: Math.round((received - spent) * 100) / 100 };
-}
-
-/**
- * Money from the Sponsors board this season: received (cards in a "received" or "done" stage) and committed
- * but not paid yet (cards in a stage like "Committed", which count as expected).
- */
-async function sponsorIncome(config, season) {
-  const none = { received: 0, pledged: 0, cards: [] };
-  if (!auth.can('sponsors.view') && !auth.can('sponsors.edit')) return none;
-  const stages = Array.isArray(config.sponsors?.stages) ? config.sponsors.stages : [];
-  const paid = new Set(stages.filter((s) => ['received', 'done'].includes(s.kind)).map((s) => s.key));
-  const promised = new Set(stages.filter((s) => (s.kind || 'open') === 'open' && /commit|pledge|promis/i.test(`${s.key} ${s.label}`)).map((s) => s.key));
-  if (!paid.size && !promised.size) return none;
-  const cards = (await api.listSponsorCards()).filter((c) => c.season === season);
-  // each counted card; ones that count toward a funding source (086) are split out after the sources load
-  const counted = cards.filter((c) => paid.has(c.stage) || promised.has(c.stage))
-    .map((c) => ({ id: c.id, name: c.name, amount: c.amount, fund_id: c.fund_id || null, received_on: c.received_on || null, paid: paid.has(c.stage), inKind: isInKind(c.kind) }));
-  return { received: 0, pledged: 0, cards: counted };
 }
 
 // ---- Download: one workbook with the ledger (in the old legend colors), budget and funding ----

@@ -12,12 +12,15 @@ import { openPicker } from './projects/pick.js';
 import { ask } from '../../../shared/ask.js';
 import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
-import { leftOver } from './finances.js';
+import { leftOver, numbersNow } from './financeSeason.js';
+import { unfinished } from '../seasonMath.js';
+import { isInKind, stepOf } from '../ledger.js';
+import { seesBudgets } from '../workflow.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { adminHeader } from './admin.js';
 import { notesHref } from './roleNotes.js';
 
-const STEPS = ['Who is coming back?', "Last season's orders", "This year's leads", 'Work not finished', 'Start the season', 'Money', 'Outside one.solar'];
+const STEPS = ['Who is coming back?', "Last season's orders and money", "This year's leads", 'Work not finished', 'Start the season', 'Money', 'Outside one.solar'];
 export const ANSWERS = [['back', 'Coming back'], ['graduating', 'Graduating'], ['leaving', 'Leaving']];
 export const WORK = [['carry', 'Carry on, clear the old dates'], ['archive', 'Archive, can be restored'], ['leave', 'Leave as they are']];
 const ACCOUNTS = [
@@ -40,6 +43,9 @@ export async function renderNewSeason(el, ctx) {
     return;
   }
   const plan = await api.seasonPlan();
+  // 135: what Finances still has open, and what is kept with the season that ends. Only for people who see Finances
+  const money = Number(config.schemaVersion) >= 135 && !plan.started && seesBudgets() ? await numbersNow(config, plan.from) : null;
+  const open = money ? unfinished(money) : { purchases: [], funds: [] };
   const { season, from, started, people, choices, done } = plan;
   const at = Math.min(7, Math.max(1, Number(params?.parts?.[0]) || (started ? 6 : 1)));
   const finished = (n) => (n === 5 ? !!started : !!done[n]);
@@ -68,7 +74,7 @@ export async function renderNewSeason(el, ctx) {
 
   const SUB = [
     started ? (leavers.length ? `${many(leavers.length, 'person', 'people')} still to change` : 'Done when the season started') : leavers.length || people.some((p) => p.answer) ? `${people.filter((p) => p.answer).length} of ${people.length} answered` : `${many(people.length, 'person', 'people')} to ask`,
-    started ? 'Done when the season started' : `${plan.requests.length} not finished`,
+    started ? 'Done when the season started' : plan.requests.length + open.purchases.length + open.funds.length ? `${many(plan.requests.length + open.purchases.length + open.funds.length, 'thing')} to choose` : 'Nothing left to choose',
     positions.some((p) => !p.to) ? `${many(positions.filter((p) => !p.to).length, 'position')} empty` : 'Everyone has someone',
     `${many(plan.spaces.reduce((n, s) => n + s.open, 0), 'open item')}`,
     started ? `Started ${fmtDate(started.at)}` : 'One button, with undo',
@@ -229,7 +235,14 @@ export async function renderNewSeason(el, ctx) {
   } else if (at === 2) {
     const one = { ...(orders.one || {}) };
     const groups = ORDER_GROUPS.filter(([key]) => inGroup(key).length);
-    box.innerHTML = `<p class="muted">Nothing is left behind by accident. Pick once for each group, or open it to pick one by one.</p>
+    const mayMoney = auth.can('finances.edit');
+    const BUY = [['drop', "We're not buying it"], ['move', `Move it to ${season}`], ['leave', 'Leave it as it is']];
+    const COME = [['leave', 'Still waiting for it'], ['gone', "It isn't coming"]];
+    const choice = (kind, id, options, value, label) => (mayMoney ? select(`data-${kind}="${esc(id)}"`, options, value, label) : `<span class="muted small">${esc(options.find(([k]) => k === value)[1])}</span>`);
+    const buying = (l) => orders.purchases?.[l.purchaseId] || 'leave';
+    const coming = (f) => orders.funds?.[f.id] || 'leave';
+    box.innerHTML = `<p class="muted">Nothing is left behind by accident. Pick once for each${groups.length ? ' group, or open it to pick one by one' : ''}.</p>
+      ${money ? '<h4 class="ns-part">Requests</h4>' : ''}
       ${groups.map(([key, , options, , words]) => {
         const list = inGroup(key);
         const sum = list.reduce((t, r) => t + Number(r.total || 0), 0);
@@ -237,13 +250,24 @@ export async function renderNewSeason(el, ctx) {
         return `<div data-group="${key}">${row(`${list.length} ${esc(words)}`, `${fmtMoney(sum)}${older ? ` · ${older} from before ${esc(from)}` : ''}`, select(`data-all="${key}"`, options, orders[key], words))}
           <details class="ns-more"><summary>One by one</summary>${list.map((r) => row(`<a href="${esc(appUrl('orders/'))}#/requests/${esc(r.number)}">${esc(r.number)}</a> ${esc(r.title || 'Untitled request')}`,
             `${esc(r.requester || '')} · ${fmtMoney(r.total || 0)}`, select(`data-one="${r.id}"`, [['', 'Same as the group'], ...options], one[r.id] || '', `${r.number}`))).join('')}</details></div>`;
-      }).join('') || '<p>Every order is finished. There\'s nothing to choose.</p>'}
-      ${go('ns-save', groups.length ? 'Save these choices' : 'Done')}`;
+      }).join('') || `<p>Every request is finished.${money ? '' : ' There\'s nothing to choose.'}</p>`}
+      ${money ? `<h4 class="ns-part">Purchases added in Finances</h4>
+        ${open.purchases.map((l) => row(esc(l.description || 'No name'), `${l.amount === null ? 'No cost yet' : fmtMoney(l.amount)} · ${esc(stepOf(l.status).label)}, never ordered`, choice('buy', l.purchaseId, BUY, buying(l), `${l.description || 'No name'}: what happens to it`))).join('') || '<p>Every purchase is ordered or cancelled.</p>'}
+        <h4 class="ns-part">Money that hasn't come in</h4>
+        ${open.funds.map((f) => row(esc(f.name), `${fmtMoney(f.toCome)} of ${fmtMoney(f.expected)} still to come${f.expected_on ? ` · expected ${fmtDate(f.expected_on)}` : ''}`, choice('come', f.id, COME, coming(f), `${f.name}: is it still coming`))).join('') || '<p>Everything expected is in.</p>'}
+        ${mayMoney || !(open.purchases.length + open.funds.length) ? '' : '<p class="muted small">The Treasurer picks these.</p>'}` : ''}
+      ${go('ns-save', groups.length + open.purchases.length + open.funds.length ? 'Save these choices' : 'Done')}`;
     box.addEventListener('change', () => (dirty = true));
     act('#ns-save', async () => {
       const value = { one: {} };
       box.querySelectorAll('[data-all]').forEach((s) => (value[s.dataset.all] = s.value));
       box.querySelectorAll('[data-one]').forEach((s) => s.value && (value.one[s.dataset.one] = s.value));
+      if (money && mayMoney) {
+        value.purchases = Object.fromEntries([...box.querySelectorAll('[data-buy]')].map((s) => [s.dataset.buy, s.value]));
+        value.funds = Object.fromEntries([...box.querySelectorAll('[data-come]')].map((s) => [s.dataset.come, s.value]));
+      } else {
+        for (const k of ['purchases', 'funds']) if (orders[k]) value[k] = orders[k];   // the Treasurer's, as they are
+      }
       const gone = plan.requests.filter((r) => ['cancel', 'delete'].includes(value.one[r.id] || value[ORDER_GROUPS.find(([, st]) => st.includes(r.status))[0]])).length;
       if (gone && !(await ask({ title: 'Save these choices?', text: `${many(gone, 'order')} will be cancelled or deleted when the season starts.`, ok: 'Save these choices' }))) return false;
       return saveStep(2, value);
@@ -373,8 +397,8 @@ export async function renderNewSeason(el, ctx) {
     const noLead = plan.no_lead || [];   // 128: since an Undo
     box.innerHTML = `${noLead.length ? `<div class="alert alert-warning" id="ns-no-lead">The last season change was undone, and nobody leads ${esc(noLead.join(', '))}. <a href="${esc(appUrl('admin/'))}#/admin/people">Choose someone</a></div>` : ''}
       <p class="muted">Nothing changes until you press the button.</p>
-      ${row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
-      ${row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}
+      ${money ? keptBox(prefix) : row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
+      ${money ? '' : row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}
       ${row('People', 'From steps 1 and 3', `${leavers.length - waits} leave${waits ? ` (${waits} more ${waits === 1 ? 'waits' : 'wait'})` : ''}, ${roles} get${roles === 1 ? 's' : ''} a new role`)}
       ${leavers.length ? `<details class="ns-more" open id="ns-leave"><summary>Who leaves</summary>${leavers.map((p) => row(esc(p.name), p.leave_problem ? `Won't happen yet: ${esc(p.leave_problem)}` : esc(said(p)), p.answer === 'graduating' ? 'Graduating: becomes alumni' : 'Leaving: deactivated')).join('')}</details>` : ''}
       ${changes.length ? `<details class="ns-more" open><summary>Who gets a role</summary>${changes.map((l) => row(esc(roleName(plan, l)), l.problem ? `Won't happen yet: ${esc(l.problem)}` : isTheirs(plan.handed || [], l) ? `Handed over by ${esc(who.get(l.from)?.name || 'whoever has it')}` : l.by_name ? `Picked by ${esc(l.by_name)}` : '', esc(l.to_name || who.get(l.to)?.name || 'Someone'))).join('')}</details>` : ''}
@@ -393,6 +417,25 @@ export async function renderNewSeason(el, ctx) {
       setFlash(`Welcome to ${season}! New requests will be numbered ${res.prefix}-001, ${res.prefix}-002, …`);
       next(5);
     });
+  }
+
+  /** 135: what is kept with the season that ends, as it is today with the choices of step 2. */
+  function keptBox(prefix) {
+    const { table, funding, funds, sponsors, bought } = money;
+    const list = Object.keys(config.workflow?.budgets?.amounts || {}).length;
+    const never = money.never - open.purchases.filter((l) => orders.purchases?.[l.purchaseId] === 'move').length - inGroup('approved').filter((r) => (orders.one?.[r.id] || orders.approved) === 'move' && r.season === from).length;
+    const sources = funds.filter((f) => !isInKind(f.kind)).length;
+    const toCome = Math.max(0, funding.expected - funding.received - open.funds.filter((f) => orders.funds?.[f.id] === 'gone').reduce((t, f) => t + f.toCome, 0));
+    const line = (name, value, note = '') => `<div class="ns-keep"><span>${name}${note ? `<span class="muted small">${note}</span>` : ''}</span><strong>${value}</strong></div>`;
+    return `<section class="ns-kept"><h4>Kept with ${esc(from)}, as it is on the day you start</h4>
+      ${line('Budgets', fmtMoney(table.total.budget), `${many(list, 'category', 'categories')}, with their names, order and amounts`)}
+      ${line('Purchases', fmtMoney(table.total.spent), `${bought} bought${never ? `. ${never} never bought, not counted` : ''}`)}
+      ${line('Money that came in', fmtMoney(funding.received), `${many(sources, 'source')}${sponsors.cards.length ? ', with sponsors' : ''}${toCome ? `. ${fmtMoney(toCome)} still to come` : ''}`)}
+      ${line(funding.onHand < 0 ? 'Short' : 'Left over', fmtMoney(Math.abs(funding.onHand)), 'You choose in step 6 whether to bring it along')}
+      ${line('Notes', money.notes.trim() ? 'Kept' : 'None')}
+      ${line('People', many(people.length, 'person', 'people'), 'Who was in which subsystem, and who led it')}
+      <p class="muted small">Renaming a category or a subsystem later doesn't change it.</p></section>
+      ${row(`Starts fresh in ${esc(season)}`, `New requests start at ${esc(prefix)}-001`, 'Budgets start empty; step 6 can copy them')}`;
   }
 
   // ---- 6. Money ------------------------------------------------------------------------------------------------

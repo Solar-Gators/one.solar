@@ -289,6 +289,11 @@
   "returns": "integer",
   "anon": false
  },
+ "correct_season": {
+  "args": "p_season text, p_action text, p_args jsonb",
+  "returns": "uuid",
+  "anon": false
+ },
  "create_role": {
   "args": "p_label text",
   "returns": "text",
@@ -827,6 +832,11 @@
  "finish_season_people": {
   "args": "",
   "returns": "text[]",
+  "anon": false
+ },
+ "finished_season": {
+  "args": "p_season text",
+  "returns": "jsonb",
   "anon": false
  },
  "fix_request_wording": {
@@ -1614,6 +1624,11 @@
   "returns": "void",
   "anon": false
  },
+ "record_late_money": {
+  "args": "p_season text, p_kind text, p_fields jsonb, p_carry boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "remove_person": {
   "args": "p_user_id uuid, p_note text",
   "returns": "void",
@@ -1816,6 +1831,11 @@
  },
  "season_questions": {
   "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "season_team": {
+  "args": "p_season text",
   "returns": "jsonb",
   "anon": false
  },

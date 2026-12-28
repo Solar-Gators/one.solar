@@ -1805,6 +1805,13 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .ns-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
 .ns-row > div { grid-column: 2; grid-row: 1 / span 2; }
 .ns-row strong { font-weight: var(--fw-semibold); }
+.ns-part { margin: 20px 0 6px; font-size: var(--fs-md); }
+.ns-kept { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r); }
+.ns-kept h4 { margin: 0 0 6px; font-size: var(--fs-md); }
+.ns-kept p { margin: 8px 0 0; }
+.ns-keep { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.ns-keep > span > span { display: block; }
+.ns-keep > strong { flex: none; font-variant-numeric: tabular-nums; }
 .ns-row select { width: 100%; }
 .ns-nums { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 10px 0 14px; color: var(--muted); }
 .ns-nums strong { display: block; font-size: 24px; line-height: 1.2; color: var(--text); }

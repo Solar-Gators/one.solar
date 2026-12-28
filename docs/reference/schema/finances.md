@@ -13,19 +13,19 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 id uuid pk, season text!, name text!, kind text!, expected numeric(12,2), received numeric(12,2), notes text!, position int!, updated_at timestamptz!, updated_by uuid → profiles, expected_on date, received_on date
 
 Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( SELECT has_permission('finances.edit'::text) AS has_permission))`
-Triggers: require_member_write, touch_updated_at
+Triggers: require_member_write, season_closed_guard, touch_updated_at
 
 ### finance_payments
 id uuid pk, fund_id uuid! → finance_funds, amount numeric(12,2)!, received_on date!, note text!, created_at timestamptz!, created_by uuid → profiles
 
 Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( SELECT has_permission('finances.edit'::text) AS has_permission))`
-Triggers: require_member_write
+Triggers: require_member_write, season_closed_guard
 
 ### finance_purchases
 id uuid pk, season text!, request_id uuid → requests, description text!, amount numeric(12,2), category text!, dept text!, dept_status text!, order_number text!, purchased_on date, notes text!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, vendor text, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems
 
 Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( SELECT has_permission('finances.edit'::text) AS has_permission))`
-Triggers: notify_purchase_step, require_member_write, touch_updated_at
+Triggers: notify_purchase_step, require_member_write, season_closed_guard, touch_updated_at
 
 ### finance_rows
 id uuid pk, sheet_id uuid! → finance_sheets, position float8!, data jsonb!, request_id uuid → requests, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, sponsor_card_id uuid → sponsor_cards
@@ -37,7 +37,7 @@ Triggers: require_member_write
 season text pk, rainy_day numeric(12,2), notes text!, updated_at timestamptz!, updated_by uuid → profiles
 
 Read: `(has_permission('finances.view'::text) OR has_permission('finances.edit'::text))`
-Triggers: require_member_write
+Triggers: require_member_write, season_closed_guard
 
 ### finance_sheets
 id uuid pk, name text!, position int!, columns jsonb!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles
@@ -50,7 +50,7 @@ season text pk, budgets jsonb!, saved_at timestamptz!
 
 Read: `( SELECT sees_finances() AS sees_finances)`
 
-## Functions the website calls (29)
+## Functions the website calls (30)
 
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
@@ -68,6 +68,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `move_budget(from text, to text, amount numeric, note text)` → void · 125:251 · needs `request.order` / `workflow.edit`
 - `move_finance_row(row uuid, position float8)` → void · 014:162 · needs `finances.edit`
 - `old_pages_still_open()` → bool · 125:31
+- `record_late_money(season text, kind text, fields jsonb, carry bool)` → jsonb · 135:320
 - `save_finance_season(season text, fields jsonb)` → void · 018:201 · needs `finances.edit`
 - `save_finance_sheet(id uuid, name text, columns jsonb, position int)` → uuid · 014:74 · needs `finances.edit`
 - `save_fund(id uuid, fields jsonb)` → uuid · 104:86
@@ -79,10 +80,10 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `set_budgets(budgets jsonb)` → void · 095:41 · needs `request.order` / `workflow.edit` · Same as 058, plus: it passes the page's `rev` on to the check above.
 - `set_finance_cell(row uuid, key text, value text)` → void · 014:146 · needs `finances.edit`
 - `set_finance_cell_checked(row uuid, key text, value text, expected text)` → void · 045:72 · needs `finances.edit`
-- `set_request_budget_line(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
+- `set_request_budget_line(request_id uuid, line text, note text)` → text · 135:499 · needs `request.order` / `finances.edit`
 - `take_off_receipts(ids uuid[])` → text · 134:91 · Takes them off again together. Returns the file's path when nothing lists it any more, so the page can delete…
 
-## Helpers, only used inside the database (12)
+## Helpers, only used inside the database (14)
 
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
@@ -95,6 +96,8 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
 - `season_budgets_rename(from text, to text)` → void · 097:99
+- `season_finances(season text, budgets jsonb)` → jsonb · 135:88
+- `set_request_budget_line_079(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
 - `workflow_without_amounts(value jsonb)` → jsonb · 125:46
 
 ## Trigger functions (5)
