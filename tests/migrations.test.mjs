@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { freshDb, migrationFiles, migrationNumber, MIGRATIONS_DIR, FINGERPRINT_SQL, strictHash } from './support/supabase-stub.mjs';
+import { freshDb, migrationFiles, migrationNumber, MIGRATIONS_DIR, FINGERPRINT_SQL, fingerprint, strictHash } from './support/supabase-stub.mjs';
 import { baselineAt40, CHECK_FILE } from '../tools/baseline.mjs';
 import { plan, renumbered } from '../tools/number-migrations.mjs';
 import { MIGRATIONS } from '../orders/js/migrations.js';
@@ -116,7 +116,14 @@ await test('041 refuses a database where anon or authenticated can write a table
   await db.close();
 });
 
-const db = await freshDb();
+const db = await freshDb({ oneByOne: true });
+await test('a copy of the ready-made database (what most tests start from) is the same as running every migration', async () => {
+  await (await freshDb()).close();   // makes it if it isn't there
+  const copy = await freshDb();
+  assert.equal(await strictHash(copy), await strictHash(db));
+  assert.deepEqual(await fingerprint(copy), await fingerprint(db));
+  await copy.close();
+});
 await test('after every migration: 001–040 are "baseline" (not verified), 041 on are "applied", in order', async () => {
   const rows = (await db.query(`select version, name, status, applied_at is not null as dated from schema_migrations order by version`)).rows;
   assert.deepEqual(rows.map((r) => r.name), files);

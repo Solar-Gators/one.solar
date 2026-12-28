@@ -1,6 +1,7 @@
 # Tests: what to run, and how they work
 
-- `*.test.mjs`: Node, no network. Database tests build the whole database in memory (PGlite). `npm test` runs all of them
+- `*.test.mjs`: Node, no network. Database tests start from a whole database in memory (PGlite): `freshDb()`
+  gives each a copy of one that is made once a day and after every change to a migration. `npm test` runs all of them
   (2 to 4 minutes); `node tests/run-all.mjs events rpc` runs the files with those words in their names.
 - `e2e/*.spec.mjs`: a real browser on the fake backend. `npx playwright test tests/e2e/events.spec.mjs`. All of them take
   over an hour on one computer: run what you touched and let GitHub run the rest (on 6 machines). One Playwright command at a time per folder.
