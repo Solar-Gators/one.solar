@@ -109,7 +109,7 @@ export async function renderNewSeason(el, ctx) {
       btn.disabled = false;
     }
   });
-  const next = (n) => { releaseGuard(); history.replaceState(null, '', `#/admin/new-season/${n}`); };
+  const next = (n) => { releaseGuard(); history.replaceState(history.state, '', `#/admin/new-season/${n}`); };
   /** 115: whoever filled in an answer for someone else is named, and nobody leaves without being named first. */
   const said = (p) => (p.answer_by === undefined ? '' : p.answer_by ? `${p.answer_by} filled this in` : 'Said so themselves');
   const peopleKey = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);

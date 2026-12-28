@@ -78,6 +78,7 @@ import { errorBox, esc } from './ui.js';
 import { api } from './api.js';
 import { needsText, rolesWith } from './messages.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
+import { startPlaces, keepSections, keepHeight } from './keepPlace.js';
 import { dropDraftsOf, draftOwner, pageShownTo } from '../../shared/drafts.js';
 import { unsaved, askLeave, releaseGuard } from './leaveGuard.js';
 import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
@@ -321,6 +322,7 @@ function placeholder(path) {
 }
 
 export function startRouter(ctx, { onRender } = {}) {
+  const places = startPlaces();
   let leaving = null;   // while "Leave this page without saving?" is up: { from: the page's address, stop() }
   const render = async () => {
     leaving?.stop();   // the page is being replaced (it finished saving), so there's nothing left to ask
@@ -398,10 +400,15 @@ export function startRouter(ctx, { onRender } = {}) {
     if (token !== renderToken) return;
     const app = document.getElementById('app');
     const typeOn = carryTyping(app, el, who);   // someone was typing while this was drawn: it moves over
+    const same = shownPath === (location.hash.replace(/^#/, '') || '').split('?')[0];
+    const stayOn = keepSections(app, el, same);
+    if (same) keepHeight();   // the same page drawn again stays where it is
     app.replaceChildren(el);
     pageShownTo(who);
     typeOn();
+    stayOn();
     restoreTyping(el);
+    places.shown();
     onRender?.();
   };
 
@@ -410,11 +417,13 @@ export function startRouter(ctx, { onRender } = {}) {
   // coming back to this page's own address takes the question away.
   let reverting = false;
   window.addEventListener('hashchange', async (e) => {
+    places.heard();
     if (reverting) {
       reverting = false;
+      places.stayed();
       return;
     }
-    if (leaving && location.hash === leaving.from) return leaving.stop();
+    if (leaving && location.hash === leaving.from) return void (places.stayed(), leaving.stop());
     if (unsaved()) {
       if (leaving) return;
       const question = new AbortController();
@@ -432,7 +441,7 @@ export function startRouter(ctx, { onRender } = {}) {
       dropDraftsOf(mine.from);
     }
     render();
-    window.scrollTo(0, 0);
+    places.moved();   // to the top; Back returns to where they were, once the page is drawn
   });
   render();
   return render;

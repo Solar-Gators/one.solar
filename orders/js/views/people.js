@@ -387,7 +387,7 @@ export async function renderPerson(el, { params, config, rerender }) {
     panel.setAttribute('aria-labelledby', `ptab-${k}`);
     panel.innerHTML = tabBody(k, p, only);
     const q = new URLSearchParams({ ...(k === 'work' ? {} : { tab: k }), ...(only ? { only } : {}) });
-    history.replaceState(null, '', `#/people/${encodeURIComponent(id)}${q.size ? `?${q}` : ''}`);
+    history.replaceState(history.state, '', `#/people/${encodeURIComponent(id)}${q.size ? `?${q}` : ''}`);
   };
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
