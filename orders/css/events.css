@@ -120,6 +120,8 @@
 /* Stats */
 .ev-stats-filters .ev-sem { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); }
 .ev-stats-pop { min-width: 300px; max-height: 70vh; overflow: auto; }
+/* Phones: it ends above the tabs along the bottom, so "Reset all filters" can be reached (400px: what is above it, and the tabs) */
+@media (max-width: 759px) { .ev-stats-pop { max-height: max(180px, calc(100dvh - 400px - env(safe-area-inset-bottom))); } }
 .ev-stats-pop .pm-check { display: flex; grid-template-columns: none; align-items: center; gap: 6px; color: var(--text); }
 .ev-stats-filters input[type="date"] { width: 100%; }
 .ev-stats-filters input[type="number"] { width: 70px; }
