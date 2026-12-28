@@ -1193,7 +1193,7 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
 .pm-car-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .pm-car-wait { margin: 0; padding: 14% 16px 12px; color: var(--muted); }
 .pm-car.is-off .pm-car-wait { padding-top: 24px; }
-.pm-car-how { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--car-h) - 36px); width: max-content; max-width: calc(100% - 330px); margin: 0 auto; padding: 4px 12px; border-radius: 99px; background: #14294acc; color: #fff; font-size: var(--fs-sm); text-align: center; pointer-events: none; }
+.pm-car-how { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--car-h) - 36px); width: max-content; max-width: calc(100% - 120px); margin: 0 auto; padding: 4px 12px; border-radius: 99px; background: #14294acc; color: #fff; font-size: var(--fs-sm); text-align: center; pointer-events: none; }
 .pm-car.is-off .pm-car-how, .pm-car:has(.pm-car-wait) .pm-car-how, .pm-car.is-off .pm-car-all > summary { display: none; }
 .pm-car-all > summary { position: absolute; z-index: 3; left: 8px; top: calc(var(--car-h) - 40px); height: 32px; padding: 0 14px 0 10px; line-height: 32px; border-radius: 99px; background: #14294acc; color: #fff; font-size: var(--fs-sm); cursor: pointer; }
 .pm-car-all > .pm-car-list { border-top: 1px solid var(--border); }
@@ -1201,13 +1201,13 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
 .pm-car-doors > [data-door] { position: absolute; padding: 0; border: 0; border-radius: 4px; background: none; color: transparent; font-size: 1px; overflow: hidden; pointer-events: none; }
 .pm-car-doors > [data-door]:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 6px var(--orange, #f26b1d); }
 .pm-car-menu { position: absolute; z-index: 4; list-style: none; margin: 0; padding: 5px; min-width: 180px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-lg, 10px); background: var(--surface); box-shadow: 0 8px 26px #0005; text-align: left; }
-.pm-car-menu.is-long { width: 400px; columns: 2; column-gap: 4px; }
+.pm-car-menu.is-long { width: 340px; columns: 2; column-gap: 4px; }
 .pm-car-menu li { break-inside: avoid; }
 .pm-car-menu :is(a, span) { display: block; padding: 7px 12px; border-radius: var(--r); color: var(--text); font-size: 15px; font-weight: 500; text-decoration: none; }
 .pm-car-menu span { color: var(--muted); }
 .pm-car-menu small { display: block; font-weight: 400; }
 .pm-car-menu :is(a, span):is(:hover, .is-on) { background: var(--st-info-bg); color: var(--st-info-fg); }
-@media (hover: none) { .pm-car-menu :is(a, span) { padding: 11px 14px; font-size: 16px; } }
+@media (hover: none) { .pm-car-menu :is(a, span) { padding: 11px 12px; font-size: 16px; } }
 .pm-car-zoom { position: absolute; right: 8px; bottom: 48px; z-index: 3; display: grid; justify-items: end; gap: 6px; }
 .pm-car-zoom button { min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: 99px; background: #14294acc; color: #fff; font: 600 20px/1 var(--font); cursor: pointer; }
 .pm-car-zoom [data-whole] { padding: 0 14px; font-size: var(--fs-sm); }
@@ -1236,6 +1236,11 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
 @media (max-width: 759px) {   /* the tabs along the bottom are on the window too */
   .pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - var(--tabs-h) - env(safe-area-inset-bottom) - 88px)); }
   .pm-car.is-off.is-off { --car-h: 130px; }
-  .pm-car-how { top: calc(var(--car-h) - 74px); max-width: calc(100% - 110px); }
+  .pm-car-how { top: calc(var(--car-h) - 80px); }
+  .pm-car-menu.is-long { width: 366px; }
+  /* one line of heading, so the first of the work shows under it */
+  main:has(.pm-car-stage) .page-header .inline-field { font-size: 0; gap: 0; }
+  main:has(.pm-car-stage) #mw-group { width: 124px; }
+  main:has(.pm-car-stage) .page-header .subtitle { display: none; }
 }
 @media (hover: none) { .pm-car :is(.pm-car-zoom button, .pm-car-sky > summary) { min-width: 40px; height: 40px; } .pm-car-sky > summary { width: 40px; } .pm-car-zoom { bottom: 54px; } }

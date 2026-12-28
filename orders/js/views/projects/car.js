@@ -67,7 +67,7 @@ export function carPart(b, model) {
   const drawn = model && canDraw(), touch = matchMedia('(hover: none)').matches;
   return `<section class="pm-car${drawn ? '' : ' is-list'}" aria-label="Spaces by subsystem">
     ${drawn ? `<div class="pm-car-stage" data-car><p class="pm-car-wait">Loading the 3D car…</p></div>
-      <p class="pm-car-how">${touch ? 'Tap a division, or a part of the car. Pinch to zoom.' : 'Click a division, or a part of the car. Drag to look around, Ctrl + wheel to zoom.'}</p>` : ''}
+      <p class="pm-car-how">${touch ? 'Tap a division or a part of the car' : 'Click a division, or a part of the car. Drag to look around, Ctrl + wheel to zoom.'}</p>` : ''}
     ${drawn ? `<details class="pm-car-all"${openList() ? ' open' : ''}><summary>All Spaces</summary>` : ''}<nav class="pm-car-list" aria-label="Spaces">${list.length ? list.map(([name, spaces, id]) => `<div>${name ? `<h2${id ? ` data-car-div="${esc(id)}"` : ''}>${esc(name)}</h2>` : ''}<ul>${spaces.map((p) => `<li><a href="${projectHref(p.key)}" data-car-key="${esc(p.subsystem_id || `space:${p.id}`)}">${esc(p.name)}</a></li>`).join('')}</ul></div>`).join('')
       : '<p class="muted">There are no Spaces you can open yet.</p>'}</nav>${drawn ? '</details>' : ''}</section>`;
 }
@@ -171,7 +171,7 @@ export function bindCar(el, b, model) {
     if (bay) {
       tip.hidden = true;
       menu = document.createElement('ul');
-      menu.className = `pm-car-menu${bay.names.length > 7 ? ' is-long' : ''}`;
+      menu.className = `pm-car-menu${bay.names.length > 3 ? ' is-long' : ''}`;
       menu.setAttribute('aria-label', bay.name.trim());
       menu.innerHTML = bay.names.map((n) => `<li>${n.href ? `<a href="${n.href}" data-car-key="${esc(n.key)}">${esc(n.name)}</a>` : `<span data-car-key="${esc(n.key)}">${esc(n.name)}<small>No Space you can open</small></span>`}</li>`).join('');
       doorOf(key).after(menu);
@@ -249,6 +249,7 @@ export function bindCar(el, b, model) {
   seen.observe(stage);
   const put = (first) => {
     Object.assign(shown, now);
+    stage.car = shown.view;
     shown.view.group(new Set());   // the Spaces may have changed since
     bays = garages(b, new Set(shown.view.areas.map((a) => a.key)));
     doors.innerHTML = bays.map((x) => (x.href ? `<a href="${x.href}" data-door="${esc(x.key)}">${esc(x.name.trim())}</a>` : `<button type="button" data-door="${esc(x.key)}" aria-expanded="false">${esc(x.name.trim())}</button>`)).join('');
@@ -279,7 +280,7 @@ export function bindCar(el, b, model) {
       const [{ openModel }, blob] = await Promise.all([import('../../car/model.js'), file?.path === model.path ? file.blob : fetchFile(model.path)]);
       file = { path: model.path, blob };
       const mine = { path: model.path, ...now };
-      mine.view = stage.car = await openModel(blob, {
+      mine.view = await openModel(blob, {
         onPick: (area, part, e) => mine.tap(area, e), onHover: (at, e) => mine.hover(at, e),
         plain: { cls: 'pm-car-canvas', label: 'The team\'s car in 3D, with a garage for each division. Every Space is also in the list below it.', fold: (found) => mine.fold(found), moved: () => mine.moved() },
       });

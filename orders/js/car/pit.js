@@ -45,7 +45,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
   /** How the garages stand: side by side; in a squarer picture the small ones on the roof; on a phone two and two. Says whether that's new. */
   function layout(w, h) {
     const was = shape;
-    shape = w < 600 ? 'tower' : w / h < 2.4 ? 'roof' : 'row';
+    shape = w < 600 ? 'slim' : w / h < 1.35 ? 'tower' : w / h < 2.4 ? 'roof' : 'row';
     return was !== shape && !!listed.length && places(listed);
   }
   /**
@@ -57,28 +57,28 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     const now = JSON.stringify([list.map(({ key, name, kind, small }) => [key, name, kind, small]), shape]);
     if (now === made) return false;
     made = now; marked = ''; u.marked.value = -1; bays = [];
-    const big = list.filter((p) => !p.small), small = list.filter((p) => p.small), roof = shape !== 'row' && big.length ? small : [], down = roof.length ? big : list;
-    const floors = shape === 'tower' && big.length > 2 ? Array.from({ length: Math.ceil(down.length / 2) }, (_, i) => down.slice(i * 2, i * 2 + 2)).reverse() : [down];
-    const fresh = new T.Group(), stand = [], tower = shape === 'tower';
+    const big = list.filter((p) => !p.small), small = list.filter((p) => p.small), tower = shape === 'slim' || shape === 'tower', roof = shape !== 'row' && big.length ? small : [], down = roof.length ? big : list;
+    const floors = tower && big.length > 2 ? Array.from({ length: Math.ceil(down.length / 2) }, (_, i) => down.slice(i * 2, i * 2 + 2)).reverse() : [down];
+    const fresh = new T.Group(), stand = [], slim = shape === 'slim';
     let y = 0;
     const put = (these, gap) => {
       if (!these.length) return;
       let at = 0;
       const xs = these.map((p, i) => { const s = p.small ? SMALL : BIG; if (i) at += gap(p); const x = at + s.w / 2; at += s.w; return x; });
       these.slice(0, ROOMS - stand.length).forEach((p, i) => {
-        const board = boardOf(p.small, tower), s = { ...(p.small ? SMALL : BIG), top: board.top, board, small: !!p.small }, g = new T.Group(), all = new T.Mesh(new T.BoxGeometry(s.w, s.h + s.top, s.d), nothing), x = xs[i] - at / 2;
+        const board = boardOf(p.small, slim), s = { ...(p.small ? SMALL : BIG), top: board.top, board, small: !!p.small }, g = new T.Group(), all = new T.Mesh(new T.BoxGeometry(s.w, s.h + s.top, s.d), nothing), x = xs[i] - at / 2;
         all.position.set(0, (s.h + s.top) / 2, -s.d / 2); g.add(all); g.position.set(x, y, FRONT); fresh.add(g);
         bays.push({ key: p.key, p, small: p.small, x, y, s, g, n: stand.length, all, area: { key: p.key, name: p.name, path: [p.name], parts: [], of: '', place: true } });
         stand.push({ kind: p.kind, small: !!p.small, x, y, s, last: !y && i === these.length - 1 });
       });
-      y += Math.max(...these.map((p) => (p.small ? SMALL.h : BIG.h) + boardOf(p.small, tower).top)) + 0.16;
+      y += Math.max(...these.map((p) => (p.small ? SMALL.h : BIG.h) + boardOf(p.small, slim).top)) + 0.16;
     };
     for (const f of floors) put(f, (p) => (p.small ? GAP * 0.6 : 0.3));
     put(roof, () => 0.4);
     const mine = { now, bays, new: [], fresh, stand };
     if (!list.length) { swap(mine); return true; }
     for (const b of bays) sign(b, mine.new);
-    const [a, b] = spread(), coarse = phone || tower;
+    const [a, b] = spread(), coarse = phone || slim;
     work({ stand, a, b, coarse, prints: PRINTS }).then((d) => { if (!gone && made === now) raise(d, coarse, mine); else mine.new.forEach((x) => x.dispose()); })
       .catch(() => { if (made === now) { made = ''; bays = []; } });   // without buildings there's still the car, and the list
     return true;

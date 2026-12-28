@@ -363,7 +363,7 @@ test.describe('on a phone', () => {
     await fingers('touchStart', [-30, 0], [30, 0]);
     for (let d = 35; d <= 70; d += 5) { await fingers('touchMove', [-d, 0], [d, 0]); await page.waitForTimeout(16); }
     await fingers('touchEnd');
-    expect(await far(page)).toBeLessThan(start * 0.8);
+    expect(await far(page)).toBeLessThan(start * 0.9);   // this small car is near already
     expect(await page.evaluate(() => [scrollY, visualViewport.scale])).toEqual([0, 1]);
     await expect(page).toHaveURL(/#\/projects$/);
     await page.getByRole('button', { name: 'Whole picture' }).tap();
