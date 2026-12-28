@@ -757,6 +757,7 @@ import { startRichText, formatText } from "../shared/rich-text.js";
 import { filterSheet } from "../shared/filter-sheet.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
 import { startErrorReporter } from "../shared/error-reporter.js";
+import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
@@ -777,7 +778,7 @@ const MASTER_SEED = "00000000-0000-4000-8000-0000000000a1";
 const PRACTICE = SUPABASE_URL.endsWith(".invalid");
 const FAKE = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("fake");
 const sb = PRACTICE ? (await import("../orders/js/supabase.js")).supabase
-  : FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  : FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global:{ fetch: personFetch } });
 startVersionCheck(sb);
 startErrorReporter(sb, "evals");
 mountPalette({ supabase: sb }); // the Ctrl/⌘ + K palette also finds requests, parts, sponsors… (066)
@@ -825,6 +826,7 @@ let permRows = [];          // which position has which permission: [{role, perm
 let roleList = [];          // positions: [{key, label}]
 let permList = [];          // permissions: [{key, label}]
 const can = p => !!me && me.perms.has(p);
+const gone = p => /^deleted:/.test(p?.email || "");   // 142: a deleted account, only the name is left: never somebody to pick
 const personName = id => { const p = people.find(x => x.id === id); return p ? (p.full_name || p.email) : ""; };
 const listText = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
@@ -1001,7 +1003,7 @@ function otherPositions(typeId, uid){
   return [...new Set(chart.filter(c => c.type_id !== typeId && mine.has(c.role) && typeById(c.type_id)?.active).map(c => c.role))];
 }
 function ruleMatch(rule, uid){
-  if (!uid || !rule || !people.some(p => p.id === uid)) return false;
+  if (!uid || !rule || !people.some(p => p.id === uid && !gone(p))) return false;
   if ((rule.except || []).length && roleRows.some(r => r.user_id === uid && rule.except.includes(r.role))) return false;   // 065: left out
   if (rule.except_others && otherPositions(rule.except_others === true ? setupView?.id : rule.except_others, uid).length) return false;
   switch (rule.rule) {
@@ -1084,6 +1086,7 @@ const iCanComment = e => S(e).comments !== false && ((e.status === "shared" && e
 function sendQueued(){ try { sb.functions?.invoke("send-notifications", {body:{}}).catch(() => {}); } catch {} }
 
 function showSignIn(msg=""){
+  pageFor(null);
   dropUnsaved(evalState); $("#main").inert = false;
   me = null; people = []; roleRows = []; permRows = []; evals = []; inbox = []; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
   types = []; groups = []; qnaires = []; setupView = {id:null, draft:null, dirty:false}; groupDrafts = {};
@@ -1139,6 +1142,7 @@ async function boot(session){
     try {
       dropUnsaved(evalState); evalState = null;
       await loadMe(session);
+      pageFor(me.id);
       if (me.guest) { showGuest(); return; }
       await Promise.all([loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
@@ -1200,6 +1204,7 @@ function drawAccount(who = me){
 // The division list sticks under the top bar, whose height changes on phones.
 new ResizeObserver(([e]) => document.documentElement.style.setProperty("--topbar-h", e.target.offsetHeight + "px")).observe($(".topbar"));
 sb.auth.onAuthStateChange((event, session) => {
+  if (session && !stillFor(session.user.id)) return;   // someone else signed in in another tab: the page is locked now
   if (event === "INITIAL_SESSION") return;   // start() sees to the first one, and can tell "signed out" from "couldn't check"
   // supabase-js asks that we don't call it from inside this callback.
   setTimeout(() => { if (session) boot(session); else showSignIn(); }, 0);
@@ -3265,7 +3270,7 @@ function ruleHTML(path, rule, opts = {}){
   if (r.rule === "permission") second = sel(permList.map(p => [p.key, p.label]), r.value, "Pick a permission");
   if (r.rule === "role") second = sel(roleList.map(p => [p.key, p.label]), r.value, "Pick a position");
   if (r.rule === "group") second = sel(groups.map(g => [g.id, `${g.name} (${g.members.length})`]), r.value, groups.length ? "Pick a group" : "No groups yet: add one under Groups");
-  if (r.rule === "person") second = sel(people.map(p => [p.id, p.full_name || p.email]), r.value, "Pick the person");
+  if (r.rule === "person") second = sel(people.filter(p => !gone(p) || p.id === r.value).map(p => [p.id, p.full_name || p.email]), r.value, "Pick the person");
   const n = r.rule === "none" ? 0 : candidates(r).length;
   return `<div class="rule"><select class="fi" data-sp="${path}.rule" aria-label="Who">${kinds.map(([k, l]) => `<option value="${k}"${k === r.rule ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>${second}</div>
     ${r.rule === "none" ? "" : `<div class="fh">${n} ${n === 1 ? "person" : "people"} right now${n && n <= 6 ? `: ${esc(listText(candidates(r).map(p => p.full_name || p.email)))}` : ""}.</div>`}
@@ -3528,7 +3533,7 @@ function renderGroups(){
     const used = g ? groupUse(g.id) : [];
     return `<div class="card scard gcard" data-g="${esc(id)}"><div class="rule"><input class="fi" id="g-name-${esc(id)}" data-gname="${esc(id)}" value="${esc(d.name)}" maxlength="60" placeholder="Group name, e.g. Subsystem leads" style="flex:1 1 240px;font-weight:700"></div>
       <div class="chips">${d.members.map(m => `<span class="chip">${esc(personName(m) || "A former member")}<button type="button" data-act="gDel" data-g="${esc(id)}" data-id="${esc(m)}" aria-label="Remove">×</button></span>`).join("") || '<span class="savest">Nobody yet.</span>'}
-        <select class="sel" data-gadd="${esc(id)}" aria-label="Add someone"><option value="">+ Add someone</option>${opt(people.filter(p => !d.members.includes(p.id)), "")}</select></div>
+        <select class="sel" data-gadd="${esc(id)}" aria-label="Add someone"><option value="">+ Add someone</option>${opt(people.filter(p => !gone(p) && !d.members.includes(p.id)), "")}</select></div>
       <div class="dlg-a" style="margin:0 0 6px;justify-content:space-between;align-items:center"><span class="fh">${used.length ? `Used by ${esc(listText(used))}.` : g ? "Not used by any eval type yet." : "New group."}</span>
         <span class="tb-a">${g ? `<button class="btn btn-danger" data-act="gRemove" data-g="${esc(id)}"${used.length ? ` disabled title="Used by ${esc(listText(used))}"` : ""}>Delete</button>` : `<button class="btn" data-act="gCancel">Cancel</button>`}
         <button class="btn btn-primary" data-act="gSave" data-g="${esc(id)}"${d.dirty ? "" : " disabled"}>Save</button></span></div></div>`;

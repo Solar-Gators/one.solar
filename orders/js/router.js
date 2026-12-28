@@ -18,6 +18,7 @@ import { needsText, rolesWith, isCodeError } from './messages.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
 import { startPlaces, keepSections, keepHeight } from './keepPlace.js';
 import { dropDraftsOf, draftOwner, pageShownTo } from '../../shared/drafts.js';
+import { pageFor } from '../../shared/person-lock.js';
 import { unsaved, askLeave, releaseGuard } from './leaveGuard.js';
 import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
 import { appUrl, signInUrl } from '../../shared/onesolar.js';
@@ -473,6 +474,7 @@ export function startRouter(ctx, { onRender } = {}) {
     if (same) keepHeight();   // the same page drawn again stays where it is
     app.replaceChildren(el);
     pageShownTo(who);
+    pageFor(auth.user?.id);
     typeOn();
     stayOn();
     restoreTyping(el);

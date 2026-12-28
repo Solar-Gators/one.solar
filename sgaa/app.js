@@ -18,6 +18,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { toast } from '../shared/toast.js';
 import { ask, askText } from '../shared/ask.js';
+import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, fileSlug, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
 
@@ -734,6 +735,7 @@ async function signUpAsAlum(form) {
   if (error) throw new Error(signUpError(error.message));
   if (data?.session) {
     user = data.session.user;
+    pageFor(user.id);
     await loadHub();
     return requestAlum(alumOf(f));
   }
@@ -1237,11 +1239,14 @@ document.addEventListener('change', (e) => {
   if (e.target.matches('input[type=file][data-upload]')) onFile(e.target);
 });
 window.addEventListener('hashchange', route);
+// Signed out in another tab: this page was still showing that person's things. (Somebody else instead: person-lock.js.)
+signedOutElsewhere(() => location.reload());
 
 // ---- start ---------------------------------------------------------------------------------------------
 {
   const { data } = await sb.auth.getSession();
   user = data?.session?.user || null;
+  pageFor(user?.id);
   try {
     await loadHub();
   } catch (err) {

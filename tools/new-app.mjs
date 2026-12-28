@@ -55,13 +55,15 @@ const script = accounts
   import { SUPABASE_URL, SUPABASE_ANON_KEY, signInUrl } from '../shared/onesolar.js';
   import { renderAccount } from '../shared/account-menu.js';
   import { mountAppSwitcher } from '../shared/app-switcher.js';
+  import { pageFor, personFetch } from '../shared/person-lock.js';
 
   // one.solar accounts: the same sign-in as every other app (one session for the whole site).
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: false } });
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: false }, global: { fetch: personFetch } });
   mountAppSwitcher();
 
   const { data: { session } } = await sb.auth.getSession();
   const user = session?.user || null;
+  pageFor(user?.id);   // if someone else signs in in another tab, this page is cleared
   let name = '', role = '';
   if (user) {
     const [{ data: profile }, { data: roles }] = await Promise.all([

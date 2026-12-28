@@ -8,7 +8,7 @@
  */
 import { supabase } from './supabase.js';
 import { auth } from './auth.js';
-import { esc, fmtDate, fmtDateTime, initials, renderRichText } from './ui.js';
+import { esc, fmtDate, fmtDateTime, initials, isDeleted, renderRichText } from './ui.js';
 import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
 import { carryTyping, clearSent, liveBox, restoreTyping } from './keepTyping.js';
@@ -27,7 +27,7 @@ export const addComment = async (kind, id, body) => unwrap(await supabase.rpc('o
 export const deleteComment = async (id) => unwrap(await supabase.rpc('os_delete_comment', { p_id: id }));
 
 let peopleCache = null;
-const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap)
+const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap).then((all) => all.filter((p) => !isDeleted(p)))
   .catch((e) => ((peopleCache = null), Promise.reject(e))));
 
 const feeds = new Map();   // per record, the feed on the page now: { me, comments, refresh }
