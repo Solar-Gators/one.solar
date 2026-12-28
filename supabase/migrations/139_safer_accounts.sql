@@ -94,6 +94,7 @@ begin
   delete from ai_connections where user_id = old.id;
   delete from sgaa_contacts where user_id = old.id;
   delete from sgaa_alumni where user_id = old.id;
+  delete from season_people where user_id = old.id;   -- 138: someone who is removed goes from past seasons' lists too
 
   update profiles set full_name = coalesce(nullif(btrim(full_name), ''), 'A former member'), email = 'deleted:' || id,
     notify_email = false, notify_teams = false, notify_events = '{}', deleted_at = now() where id = old.id;

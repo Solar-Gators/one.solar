@@ -235,7 +235,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_remove_resource_link(id uuid)` → void · 051:2988 · needs `Space role: create`
 - `pm_reschedule(project uuid, changes jsonb, note text, scenario uuid)` → jsonb · 051:3461 · needs `Space role: plan`
 - `pm_rollup()` → jsonb · 101:197
-- `pm_run_scheduled()` → jsonb · 139:551 · Same as 061, plus the line that clears. If that fails, the rest of the timed work goes on.
+- `pm_run_scheduled()` → jsonb · 139:552 · Same as 061, plus the line that clears. If that fails, the rest of the timed work goes on.
 - `pm_save_automation(project uuid, id uuid, p jsonb)` → jsonb · 051:3233 · needs `Space role: automations`
 - `pm_save_baseline(project uuid, name text)` → jsonb · 051:3406 · needs `Space role: plan`
 - `pm_save_checklist(item uuid, items jsonb)` → void · 051:2847 · needs `Space role: view` / `Space role: edit`
