@@ -809,7 +809,7 @@ export function foundLine(i) {
   const words = at < 0 ? esc(text) : `${esc(text.slice(0, at))}<mark>${esc(text.slice(at, at + q.length))}</mark>${esc(text.slice(at + q.length))}`;
   return `<div class="pm-found"><span>In ${esc(place)}:</span> ${words}</div>`;
 }
-export const waitingOn = (i) => [i.blocked ? `<span class="pm-wait is-bad" title="${esc(i.blocked_reason || 'Blocked')}">Blocked${i.blocked_reason ? `: ${esc(i.blocked_reason)}` : ''}</span>` : '',
+export const waitingOn = (i) => [i.blocked && i.category !== 'done' ? `<span class="pm-wait is-bad" title="${esc(i.blocked_reason || 'Blocked')}">Blocked${i.blocked_reason ? `: ${esc(i.blocked_reason)}` : ''}</span>` : '',
   Number(i.open_deps) ? `<span class="pm-wait" title="Can't finish until ${i.open_deps === 1 ? 'it does' : 'they do'}">${Number(i.open_deps)} item${Number(i.open_deps) === 1 ? '' : 's'}</span>` : ''].filter(Boolean).join(' ');
 
 /** Rows of items as a table. columns: keys from COLS. `cfgOf(item)` gives the item's project configuration (or null). */
@@ -822,7 +822,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     key: ['Key', (i) => `<a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>`],
     // the icons on the left, the title beside them, and under it what's in its way and what's linked (`under`: 101)
     title: ['Title', (i, c) => {
-      const extra = `${i.blocked ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${under?.(i) || ''}`;
+      const extra = `${i.blocked && i.category !== 'done' ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${under?.(i) || ''}`;
       return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${typeBadge(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
         Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}${foundLine(i)}</div></div>`;
     }],

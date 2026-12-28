@@ -91,6 +91,12 @@ await test('guests, alumni, former members and signed-out visitors get nothing',
   await assert.rejects(car(null), /permission denied/);
 });
 
+await test('what is due says Workbench, not Projects', async () => {
+  const [f] = await rows(`select prosrc from pg_proc where oid = 'public.my_inbox_075()'::regprocedure`);
+  assert.equal(f.prosrc.match(/'Workbench · /g).length, 3);
+  assert.doesNotMatch(f.prosrc, /'Projects · /);
+});
+
 await test('the Vault stays shut for members', async () => {
   await assert.rejects(as(mem, () => rows(`select vault_home()`)), /only open to Admins/);
   for (const t of ['vault_nodes', 'vault_models', 'vault_parts', 'vault_prefs']) assert.equal((await as(mem, () => rows(`select * from ${t}`))).length, 0, t);

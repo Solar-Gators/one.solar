@@ -83,7 +83,7 @@ export async function renderBoard(el, scope) {
     const edit = mayEditItem(b, i);
     const parent = showParent && i.parent_id ? parentById.get(i.parent_id) : null;
     const dim = su && (i.owner_id || '') !== suWho;
-    const facts = `${i.due_date ? ie(b, c, i, 'due', 'short') : ''}${i.blocked ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}
+    const facts = `${i.due_date ? ie(b, c, i, 'due', 'short') : ''}${i.blocked && i.category !== 'done' ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}
         ${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}
         ${Number(i.steps) || Number(i.comments) || Number(i.children) ? `<span class="pm-card-ns">${Number(i.steps) ? `<span class="pm-card-n" title="Checklist steps that are done">☑ ${i.steps_done}/${i.steps}</span>` : ''}${Number(i.comments) ? `<span class="pm-card-n" title="Comments">💬 ${i.comments}</span>` : ''}${Number(i.children) ? `<span class="pm-card-n" title="Items under it that are done">↳ ${i.children_done}/${i.children}</span>` : ''}</span>` : ''}${extra}
         ${parent ? `<button type="button" class="chip pm-parent-chip" data-parent-filter="${esc(parent.id)}" title="${esc(`Under ${parent.key} ${parent.title}. Click to see only the items under it.`)}">${esc(parent.title)}</button>` : ''}`;

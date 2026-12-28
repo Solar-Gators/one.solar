@@ -960,9 +960,7 @@ export async function renderTimeline(el, scope) {
       }, 140);
     }, { passive: false });
     // The real width, once it's on the page: draw again if the guess was off (or the window changed size).
-    let tries = 0;
     const check = () => {
-      if (!scroller.isConnected) return void (++tries < 20 && requestAnimationFrame(check));
       const real = scroller.clientWidth;
       if (real && Math.abs(real - room) > 3) {
         st.room = real;
@@ -974,7 +972,14 @@ export async function renderTimeline(el, scope) {
         markToday();
       }
     };
-    requestAnimationFrame(check);
+    // However long the page takes to appear, and again when the room changes: the side menu arrives after the chart, or is folded.
+    let placed = false;
+    new ResizeObserver(() => {
+      if (!scroller.isConnected) return;
+      if (!placed) return void ((placed = true), check());
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => onResize?.(), 200);
+    }).observe(scroller.closest('.pm-gantt-wrap'));
     onResize = () => {
       if (!scroller.isConnected) return void (onResize = null);
       if (Math.abs(scroller.clientWidth - room) > 3) {
