@@ -194,7 +194,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await expect(page.locator('.pm-free li').first()).toContainText('your subsystem');
   await shot(page, 'upd-06', '.pm-free');
   await page.locator('.pm-free li', { hasText: 'Label the pack box' }).getByRole('button').click();
-  await expect(page.locator('tr[data-item]', { hasText: 'Label the pack box' })).toBeVisible();
+  await expect(page.locator('tr[data-item]', { hasText: 'Label the pack box' }).first()).toBeVisible();
   await page.locator('.os-toast-undo').click();
   await expect(page.locator('.pm-free li')).toHaveCount(2);
   expect((await sql(page, `select owner_id from pm_items where id = $1`, [keys['Label the pack box'].id]))[0].owner_id).toBeNull();
@@ -202,6 +202,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   // ---- upd-04: the stand-up writes the update; someone who can't post just finishes it
   const standup = async () => {
     await page.locator('[data-standup]').click();
+    await expect(page.locator('.pm-standup')).toBeVisible();
     await expect(async () => {
       if (await page.locator('[data-su-step="1"]').count()) await page.locator('[data-su-step="1"]').click({ timeout: 1000 });
       expect(await page.locator('.pm-standup').count()).toBe(0);

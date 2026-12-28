@@ -61,12 +61,12 @@ export async function renderMyWork(el, { config, rerender }) {
         ];
 
   const [waiters, jobs] = await Promise.all([load(waitingForMe(b, open), new Map(), 'who is waiting for your work'), open.length ? [] : load(freeJobs(b), [], 'jobs nobody has')]);
-  const row = (i) => {
+  const row = (i, mainList = false) => {
     const c = cfgOf(i);
     const p = b.projectById.get(i.project_id);
     return `<tr data-item="${esc(i.id)}" tabindex="-1"><td class="pm-sel-cell">${pickBox(i)}</td>
       <td class="pm-mine-title">${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}" title="${esc(i.title)}">${esc(i.title)}</a> <a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>${
-        ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}${waiters.get(i.id) || ''}</td>
+        ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}${(mainList && waiters.get(i.id)) || ''}</td>
       <td class="pm-mine-space"><a href="${projectHref(p?.key || '')}">${esc(p?.name || '')}</a></td>
       <td class="pm-mine-wait">${waitingOn(i)}</td><td class="pm-mine-due">${ie(b, c, i, 'due', 'days')}</td><td class="pm-mine-status">${ie(b, c, i, 'status')}</td></tr>`;
   };
@@ -76,7 +76,7 @@ export async function renderMyWork(el, { config, rerender }) {
   const placed = new Set();
   const block = ([title, list, tone]) => {
     const rows = list.filter((i) => !placed.has(i.id) && placed.add(i.id));
-    return rows.length ? `<tbody class="${tone}"><tr class="pm-mine-group"><td class="pm-sel-cell"></td><th colspan="5" scope="rowgroup">${esc(title)} <span class="muted">${rows.length}</span></th></tr>${rows.map(row).join('')}</tbody>` : '';
+    return rows.length ? `<tbody class="${tone}"><tr class="pm-mine-group"><td class="pm-sel-cell"></td><th colspan="5" scope="rowgroup">${esc(title)} <span class="muted">${rows.length}</span></th></tr>${rows.map((i) => row(i, true)).join('')}</tbody>` : '';
   };
   const approvalRow = (a, mineToDecide) => {
     const it = itemById.get(a.item_id);
@@ -97,7 +97,7 @@ export async function renderMyWork(el, { config, rerender }) {
     ${open.length ? table(sections.map(block).join('')) : jobs.length ? freeCard(jobs) : emptyState(b)}
     ${asked.length ? `<section class="card pm-work-group"><h2>You asked for approval <span class="muted">${asked.length}</span></h2><ul class="pm-work-list">${asked.map((a) => approvalRow(a, false)).join('')}</ul></section>` : ''}
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
-      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}`;
+      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map((i) => row(i)).join('')}</tbody>`))}`;
   bindCar(el, b, model);
   el.classList.toggle('is-picking', view.picking);
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
