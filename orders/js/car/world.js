@@ -1,6 +1,6 @@
 /**
  * What's around the 3D car: a race track, the sky, the light, the lamps, shadows, rain and a wet road. Drawn by formula, so there
- * are no pictures to load. model.js owns the car; vault/sky.js decides the light (a "look").
+ * are no pictures to load. model.js owns the car; sky.js decides the light (a "look").
  * The car's file says which shapes react by their material's name: "Lamp ..." and "Solar cells ...".
  */
 const NOISE = `

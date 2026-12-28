@@ -64,12 +64,58 @@ test('several items typed one after another all go in', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('Create → Work item says why when there is no Space to add to', async ({ page }) => {
+test('with no Space to add to, there is no New item button, and the menu says why', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Nia Nospace', email: 'nia@ufl.edu', password }, ['member']);
   await open(page, '/projects/', '.os-create-btn');
-  await createFromMenu(page, '?create=1');
-  await expect(page.getByText("You can't add items to any Space yet")).toBeVisible();
+  await expect(page.locator('.os-create-more')).toBeHidden();
+  await page.locator('.os-create-btn', { hasText: 'Create' }).click();
+  await expect(page.locator('.os-create-note')).toContainText("You can't add items to any space yet");
+  await expect(page.locator('.os-create-pop a:visible')).not.toHaveCount(0);
+  await expect(page.locator('.os-create-pop a[href$="?create=1"]')).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test('one orange button: New item in the Space you are in, an arrow for the rest; New space on Spaces', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ona Button', email: 'ona@ufl.edu', password }, ['admin']);
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    for (const [key, name] of [['one', 'Space one'], ['two', 'Space two']]) await supabase.rpc('pm_save_project', { p_id: null, p: { key, name } });
+  });
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
+  await open(page, '/projects/#/projects/p/TWO', '.os-create-btn:has-text("New item")');
+  const orange = page.locator('.btn-primary:visible:not(.os-create-more)');
+  await expect(orange).toHaveCount(1);
+  await page.click('.os-create-btn');
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  await page.locator('dialog[open] [name=title]').fill('Made from the top');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.locator('.kcard')).toContainText('Made from the top');   // still on this Space's Board
+  await expect(page).toHaveURL(/p\/TWO$/);
+  // the arrow, with the keyboard: everything else, Report a problem included, and not "Work item" again
+  await page.locator('.os-create-more').focus();
+  await page.keyboard.press('Enter');
+  const pop = page.locator('.os-create-pop');
+  await expect(pop).toContainText('Purchase request');
+  await expect(pop).toContainText('Report a problem');
+  await expect(pop.locator('a[href$="?create=1"], [data-os-create-main]').filter({ visible: true })).toHaveCount(0);
+  await expect(pop.locator('a:focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.os-create-more')).toBeFocused();
+  // a phone: the + in the middle offers New item here first
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator('.os-tab-create').click();
+  await expect(pop.locator('[role="menuitem"]:visible').first()).toHaveText(/New item\s*In Space two/);
+  await pop.locator('[role="menuitem"]:visible').first().click();
+  await expect(page.locator('dialog[open] [name=title]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // another app keeps the plain menu
+  await open(page, '/events/', '.os-create-btn');
+  await expect(page.locator('.os-create-btn')).toHaveText('Create');
+  await expect(page.locator('.os-create-more')).toBeHidden();
   expect(problems).toEqual([]);
 });
 

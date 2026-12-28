@@ -86,11 +86,12 @@ test('The same list toolbar on Finances purchases, Sponsors and Events', async (
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Toolbar', email: 'tia-toolbar@ufl.edu', password: 'fake-only-toolbar-pass-1' }, ['admin', 'treasurer']);
 
-  // Finances → Purchases: search, Filter ▾ (Category), sort and "+ Add a purchase" in one bar
-  await open(page, '/finances/', '#ledger-add');
+  // Finances → Purchases: search, Filter ▾ (Category), and sort in one bar
+  await open(page, '/finances/', '.fin-tabs');
   await page.locator('[data-tab="purchases"]').click();
   await expect(page.locator('.list-bar #ledger-q')).toBeVisible();
   await expect(page.locator('.list-bar #ledger-sort')).toBeVisible();
+  await page.fill('#ledger-q', 'nothing like it');   // searching: how many, and what they add up to
   await expect(page.locator('.list-bar [data-list-count]')).toContainText('$');
 
   // Sponsors: Whose sits in the Filter menu and shows as a chip

@@ -50,7 +50,7 @@ export async function renderProjects(el, { config, rerender }) {
   };
 
   el.innerHTML = `${takeFlash()}${header('Spaces', 'Every space you can see. What you can change in each one depends on your role in it.',
-    `${canCreateProjects() ? `<button type="button" class="btn btn-primary" id="new-project">+ New space</button>${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
+    `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
         ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}
       <span class="hint">Spaces last across cars; pick a car at the top of a space to see its work.</span></div>` : ''}
@@ -74,14 +74,6 @@ export async function renderProjects(el, { config, rerender }) {
     view.archived = e.target.checked;
     rerender();
   };
-  el.querySelector('#new-project')?.addEventListener('click', async () => {
-    const p = await createProjectDialog(b);
-    if (p) {
-      invalidate();
-      setFlash(`${p.name} is ready. You're its Project Administrator: set it up in Settings, or just start adding items.`);
-      location.hash = projectHref(p.key);
-    }
-  });
   el.querySelector('#new-program')?.addEventListener('click', async () => {
     if (!cycles.length) return void ((await cycleDialog(b)) && rerender());
     const r = await newCycleDialog(b);
@@ -108,7 +100,7 @@ export async function createProjectDialog(b, templateId = null) {
           <div class="hint">Starts every item's name (BAT-24). It can't change later.</div></div>
         <div class="field span-4"><label for="np-template">Start from</label><select id="np-template" name="template">${templates.map((t) => `<option value="${esc(t.id)}" ${t.id === templateId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
           <div class="hint" data-template-about></div></div>
-        <div class="field span-2"><label for="np-lead">Project manager</label>${peopleField('lead', 'np-lead', b, b.me, { blank: 'Nobody yet' })}</div>
+        <div class="field span-2"><label for="np-lead">Space lead</label>${peopleField('lead', 'np-lead', b, b.me, { blank: 'Nobody yet' })}</div>
         <div class="field span-2"><label for="np-div">CE division</label><select id="np-div" name="division" data-division><option value="">—</option>${b.divisions.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></div>
         <div class="field span-2"><label for="np-sub">Subsystem</label><select id="np-sub" name="subsystem" data-subsystem><option value="">—</option>${b.subsystems.filter((s) => !s.archived_at).map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}">${esc(s.name)}</option>`).join('')}</select></div>
         <div class="field span-2"><label for="np-vis">Who can see it</label><select id="np-vis" name="visibility"><option value="team">The whole team (read-only unless they're added)</option><option value="private">Only people added to it</option></select></div>

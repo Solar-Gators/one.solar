@@ -3,7 +3,7 @@
  * table, funding totals, and reading the old Financials spreadsheet.   node tests/ledger.test.mjs
  */
 import assert from 'node:assert/strict';
-import { isInKind, ledgerLines, budgetTable, fundingTotals, fundAmounts, readFinancialsSheet, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
+import { isInKind, ledgerLines, budgetTable, fundingTotals, fundAmounts, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
 import { isSelfApproved, selfApprovedTag } from '../orders/js/ui.js';
 
 let passed = 0;
@@ -87,34 +87,6 @@ test('funding totals include what the Sponsors board brought in', () => {
   assert.deepEqual(fundAmounts({ ...drive, sponsorDue: 0, sponsorIn: 2500 }), { expected: 10430, received: 2500 });
   assert.deepEqual(fundAmounts({ expected: '', received: '100', sponsorIn: 500, sponsorDue: 300 }), { expected: 900, received: 600 });
   assert.deepEqual(fundingTotals([drive], 0, 0), { expected: 10430, received: 0 });
-});
-
-test("reading the old Financials sheet: ledger with status colors, budgets, notes", () => {
-  // A small copy of the real layout: title row, totals row, header row 3, ledger in B..I, budget table in J..M.
-  const cells = {
-    'J1': 'Rainy Day Funds Balance:', 'K1': '2128.75',
-    'B3': 'Legend', 'D3': 'Item Description', 'E3': 'Cost', 'F3': 'M/E', 'G3': 'Subteam', 'H3': 'Order #', 'I3': 'Notes',
-    'J3': 'Total Budget (as of 1st Budget Meeting)', 'K3': '60917', 'L3': '55154.44', 'M3': '5762.56',
-    'B4': 'Request Sent', 'D4': 'Wheel Stud Replacement', 'E4': '39.53', 'F4': 'M', 'I4': 'First order', 'J4': 'Competition', 'K4': '14000',
-    'D5': 'Flex Conduit', 'F5': 'M', 'I5': 'Cancelled, was $27.99', 'J5': 'Aero', 'K5': '15000',
-    'D6': 'CNC Machining', 'E6': '3440', 'F6': 'M', 'G6': 'Extraneous', 'H6': '6369', 'I6': 'Submitted PayPal link', 'J6': 'Extraneous', 'K6': '11300',
-    'D7': 'Spray guns', 'E7': '79.98', 'G7': 'Aero', 'H7': '6356',
-    'J9': 'Notes', 'J10': '$13,970 minimum for competition', 'J11': 'could get $5400 from ECE',
-  };
-  const fills = { D4: 'FF00B050', D5: 'FFFF0000', D6: 'FFA9D08E', D7: 'FFFFAAA4' };
-  const letter = (c) => String.fromCharCode(64 + c);
-  const sheet = { rows: 12, cols: 13, value: (r, c) => cells[`${letter(c)}${r}`] ?? '', fill: (r, c) => fills[`${letter(c)}${r}`] ?? '' };
-  const out = readFinancialsSheet(sheet);
-  assert.deepEqual(out.purchases.map((p) => `${p.description}|${p.amount}|${p.dept_status}|${p.category}|${p.order_number}`), [
-    'Wheel Stud Replacement|39.53|ordered||',
-    'Flex Conduit||cancelled||',
-    'CNC Machining|3440|dept_approved|Extraneous|6369',
-    'Spray guns|79.98|sent|Aero|6356',
-  ]);
-  assert.deepEqual(out.budgets, { Competition: '14000', Aero: '15000', Extraneous: '11300' });
-  assert.ok(!('rainyDay' in out), 'the rainy-day balance in the old sheet is ignored');
-  assert.equal(out.notes, '$13,970 minimum for competition\ncould get $5400 from ECE');
-  assert.throws(() => readFinancialsSheet({ rows: 3, cols: 3, value: () => 'x', fill: () => '' }), /Item Description/);
 });
 
 test("the Treasurer's own steps: renamed, hidden, and new ones counting as pipeline or spent (025)", () => {

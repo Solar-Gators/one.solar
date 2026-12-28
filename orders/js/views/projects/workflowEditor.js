@@ -1,5 +1,5 @@
 /**
- * Projects → Settings → Workflows: the workflow editor.
+ * Projects → Settings → Statuses: the workflow editor.
  *
  * A drawing of the statuses (drag them around; arrows are the allowed moves), a list of statuses (name, category,
  * colour, order) and of moves with their rules: who may make the move, which fields and whether a comment are
@@ -20,7 +20,7 @@ const NODE = { w: 150, h: 46 };
 /** The rows of an "actions" editor (used for a move's follow-up actions and for automation rules). */
 export function actionsEditor(b, cfg, actions) {
   const model = actions.map((a) => ({ ...a }));
-  const who = (v, extra = []) => [...extra, ['owner', 'The item\'s owner'], ['reporter', 'Whoever created it'], ['lead', 'The project manager'], ['actor', 'Whoever triggered the rule'],
+  const who = (v, extra = []) => [...extra, ['owner', 'The item\'s owner'], ['reporter', 'Whoever created it'], ['lead', 'The space lead'], ['actor', 'Whoever triggered the rule'],
     ...b.people.map((p) => [p.id, p.full_name || p.email])].map(([k, l]) => `<option value="${esc(k)}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const TYPES = [['notify', 'Send a notice'], ['comment', 'Add a comment'], ['set_status', 'Move it to a status'], ['assign', 'Assign it'], ['set_field', 'Set a field'], ['add_label', 'Add a label'],
     ['add_watcher', 'Add a watcher'], ['create_item', 'Create an item'], ['move_parent', 'Move its parent (once everything under it is done)'], ['move_children', 'Move the open items under it']];
@@ -138,7 +138,7 @@ export async function showWorkflow(b, cfg, item) {
       ${here.length ? `<ul class="pm-mini">${here.map((t) => `<li><strong>${esc(name(t.to_status))}</strong>${t.name !== name(t.to_status) && !/^(Move to|Back to) /.test(t.name) ? ` <span class="muted">(${esc(t.name)})</span>` : ''}
         ${[t.role_ids?.length && `only ${t.role_ids.map((id) => cfg.roles.find((r) => r.id === id)?.name).filter(Boolean).join(' / ')}`, t.require_approval && 'needs approval', t.require_comment && 'asks for a comment',
           t.require_fields?.length && `needs ${t.require_fields.map((k) => fieldLabel(k, cfg.fields)).join(', ')}`].filter(Boolean).map((x) => ` · <span class="muted small">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : '<p class="muted">Nowhere: no move leads out of this status.</p>'}
-      <p class="hint">Who can change this workflow: ${esc(editors.join(', ') || 'Project Administrators')} (Settings → Workflows)${mayEdit && project ? `. <a href="#/projects/p/${encodeURIComponent(project.key)}/settings/workflows/${esc(wf.id)}">Edit it</a>` : ''}.</p>`,
+      <p class="hint">Who can change this workflow: ${esc(editors.join(', ') || 'Project Administrators')} (Settings → Statuses)${mayEdit && project ? `. <a href="#/projects/p/${encodeURIComponent(project.key)}/settings/workflows/${esc(wf.id)}">Edit it</a>` : ''}.</p>`,
     onOpen(form, dialog) { form.querySelector('[data-cancel]').textContent = 'Close'; form.addEventListener('click', (e) => e.target.closest('a[href]') && dialog.close()); },
   });
 }

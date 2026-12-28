@@ -1,6 +1,6 @@
-/** The sums behind Finances → Overview and Cash flow (financeMath.js), and dated payments into a funding source (104).   node tests/financeFlow.test.mjs */
+/** The sums behind Finances → Budget and Funding (financeMath.js), and dated payments into a funding source (104).   node tests/financeFlow.test.mjs */
 import assert from 'node:assert/strict';
-import { budgetTree, seasonGone, spendingCurve, moneyIn, moneyDue, moneyBands, monthsOf, seasonMonths } from '../orders/js/financeMath.js';
+import { budgetTree, seasonGone, moneyIn, moneyDue, monthsOf, seasonMonths } from '../orders/js/financeMath.js';
 import { budgetTable } from '../orders/js/ledger.js';
 import { freshDb } from './support/supabase-stub.mjs';
 
@@ -35,12 +35,6 @@ await test('how much of the season has gone: August to July, 0 to 1', () => {
   assert.equal(seasonGone('Blaze', TODAY), null);
 });
 
-await test('the spending line adds up in date order, and says what has no date', () => {
-  const c = spendingCurve([line('2026-10-01', 200), line('2026-09-01', 100), line('', 50), line('2026-09-02', 999, 'to_submit'), line('2026-09-03', 999, 'cancelled')], S);
-  assert.deepEqual(c.points.map((p) => p.total), [0, 100, 300]);
-  assert.equal(c.undated, 50);
-});
-
 const card = (amount, paid, received_on = null, inKind = false) => ({ amount, paid, received_on, inKind });
 const funds = [
   { id: 'a', name: 'University', kind: 'University allocation', expected: 20000, received: 9000, received_on: '2026-09-02', expected_on: '2026-10-01', sponsorIn: 1000, sponsorCards: [card(1000, true, '2026-11-05'), card(500, false)] },
@@ -63,14 +57,6 @@ await test('a season by month: August to July, what has no date kept apart, date
   assert.deepEqual([at('2026-08').out, at('2026-10').in, at('2026-10').out, at('2026-10').used, at('2026-10').cash], [100, 4000, 6000, 6100, 2900]);
   assert.deepEqual([at('2027-02').inAhead, at('2027-02').used, at('2026-12').cash], [5000, null, 3900]);
   assert.deepEqual(none, { in: 700, out: 50 });
-});
-
-await test('the bands: both sides add up, with what is on hand or not covered', () => {
-  const short = moneyBands([{ source: 'A', amount: 100 }], [{ name: 'Aero', amount: 150 }]);
-  assert.deepEqual(short.from.at(-1), { name: 'Not covered yet', amount: 50, extra: true });
-  const many = moneyBands([{ source: 'A', amount: 1000 }], 'abcdefghij'.split('').map((name, i) => ({ name, amount: 10 + i })));
-  assert.equal(many.to.length, 8);
-  assert.equal(many.to.reduce((t, x) => t + x.amount, 0), 1000);
 });
 
 // ---- The database side (104) ----

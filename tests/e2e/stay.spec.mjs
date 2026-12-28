@@ -10,9 +10,20 @@ const password = 'fake-only-stay-pass-1';
 const PHONE = { width: 390, height: 844 };
 const SEASON = `(select value ->> 'season' from app_settings where key = 'general')`;
 const y = (page) => page.evaluate(() => Math.round(window.scrollY));
+/** The page has come to rest: drawn, nothing loading or moving, and not scrolled for a while. */
+const settled = (page) => page.evaluate(() => new Promise((done) => {
+  let at = scrollY, height = document.body.scrollHeight, since = performance.now();
+  const look = () => {
+    const busy = document.body.classList.contains('is-loading') || document.getAnimations().some((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime));
+    if (busy || scrollY !== at || document.body.scrollHeight !== height) [at, height, since] = [scrollY, document.body.scrollHeight, performance.now()];
+    if (performance.now() - since > 700) done();
+    else requestAnimationFrame(look);
+  };
+  look();
+}));
 /** Still at `was` once the page has settled (give or take a few pixels). */
 const stays = async (page, was) => {
-  await page.waitForTimeout(900);
+  await settled(page);
   expect(Math.abs(await y(page) - was), `scrolled from ${was} to ${await y(page)}`).toBeLessThan(40);
 };
 const request = (page, no, title, status = 'Submitted') => sql(page, `with r as (insert into requests (request_number, title, status, season, requester)
@@ -23,7 +34,7 @@ const people = (page, name, from, to) => sql(page, `insert into auth.users (id, 
 /** Scroll until this is near the top, below the site's own bar. */
 const bring = async (page, target) => {
   await target.evaluate((t) => window.scrollBy(0, t.getBoundingClientRect().top - 180));
-  await page.waitForTimeout(200);
+  await settled(page);
   return y(page);
 };
 
@@ -38,12 +49,12 @@ test('Requests on a phone: Back returns to the same place in the list, with "Sho
   await expect(page.locator('#results tr[data-href]')).toHaveCount(130);
   const row = page.locator('#results tr[data-href]').nth(115);
   await row.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(200);
+  await settled(page);
   const was = await y(page);
   expect(was).toBeGreaterThan(1000);
   await row.locator('a').first().click();
   await expect(page.locator('#activity')).toBeVisible();
-  expect(await y(page)).toBe(0);   // another page starts at its top
+  await stays(page, 0);   // another page starts at its top
   await page.goBack();
   await expect(page.locator('#results tr[data-href]')).toHaveCount(130);
   await stays(page, was);
@@ -103,7 +114,7 @@ test('The panel beside a list: Esc leaves the box, not the panel; approving move
   await open(page, '/orders/#/requests', 'tr[data-href]');
   const row = page.locator('#results tr[data-href]').nth(22);
   await row.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(200);
+  await settled(page);
   await row.locator('td').nth(1).click();
   const peek = page.locator('aside.peek');
   await expect(peek.locator('[data-comment-form]')).toBeVisible();
@@ -138,11 +149,11 @@ test('An event on a phone: checking people in one after another keeps "Not here"
   for (const n of [25, 26]) {
     const row = page.locator('[data-row]').filter({ hasText: `Sam Number ${n}` });
     await row.locator('[data-act="in"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(200);
+    await settled(page);
     const was = await y(page);
     await row.locator('[data-act="in"]').click();
     await expect(row).toHaveCount(0);   // here now, so off the "Not here" list
-    await page.waitForTimeout(900);
+    await settled(page);
     expect(await y(page)).toBeGreaterThan(was - 400);
     await expect(page.locator('[data-filter="not"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-find]')).toHaveValue('sam');
@@ -159,7 +170,7 @@ test('The alumni hub: approving alumni one after another keeps the place on the 
   await open(page, '/sgaa/?fake#/manage/alumni', '[data-act="alum-decline"]');
   const row = page.locator('[data-act="alum-decline"]').nth(12);
   await row.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(200);
+  await settled(page);
   const was = await y(page);
   expect(was).toBeGreaterThan(400);
   await row.click();

@@ -8,6 +8,7 @@
  * and Treasurer) can view both workflow queues, but each page only offers the
  * actions their role allows; the database enforces the same rules.
  */
+import { returnToPlace } from './wayBack.js';
 import { auth } from './auth.js';
 import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
@@ -185,7 +186,7 @@ const ROUTES = [
   { pattern: /^\/treasurer$/, nav: 'queue', view: renderTreasurer, perm: LEADS },
   // Queue opens on what you do: ordering for the Treasurer, approving for everyone else.
   { pattern: /^\/queue$/, redirect: () => (auth.can('request.order') && !auth.can('request.review') ? '#/treasurer' : '#/approvals') },
-  { pattern: /^\/finances$/, nav: 'finances', view: renderFinances, perm: ['finances.view', 'finances.edit'] },
+  { pattern: /^\/finances(?:\/(\d{4}-\d{4}))?(?:\/([a-z-]+))?(?:\/(.+))?$/, nav: 'finances', view: renderFinances, perm: ['finances.view', 'finances.edit'] },
   { pattern: /^\/sponsors$/, nav: 'sponsors', view: renderSponsors, perm: ['sponsors.view', 'sponsors.edit'] },
   { pattern: /^\/sponsors\/([^/]+)$/, nav: 'sponsors', view: renderSponsorCard, perm: ['sponsors.view', 'sponsors.edit'] },
   { pattern: /^\/archive$/, nav: 'requests', view: renderArchive },
@@ -215,7 +216,7 @@ const ROUTES = [
   { pattern: /^\/projects\/(boards)$/, nav: 'pm-boards', view: renderAcross, perm: PM_PERMS },
   { pattern: /^\/projects\/(timeline)$/, nav: 'pm-timeline', view: renderAcross, perm: PM_PERMS },
   { pattern: /^\/projects\/(calendar)$/, nav: 'pm-calendar', view: renderAcross, perm: PM_PERMS },
-  { pattern: /^\/projects\/(list)$/, nav: 'pm-projects', view: renderAcross, perm: PM_PERMS },
+  { pattern: /^\/projects\/(list)$/, nav: 'pm-list', view: renderAcross, perm: PM_PERMS },
   { pattern: /^\/projects\/dashboards(?:\/([\w-]+))?$/, nav: 'pm-dash', view: renderDashboards, perm: PM_PERMS },
   { pattern: /^\/projects\/templates$/, nav: 'pm-templates', view: renderTemplates, perm: ['projects.create', 'projects.manage'] },
   { pattern: /^\/projects\/inbox$/, view: async () => location.replace(`${appUrl('inbox/')}${location.search}#/inbox/updates`) },   // 101: one Inbox
@@ -288,8 +289,18 @@ const ROUTES = [
   { pattern: /^\/reset-password$/, view: renderResetPassword },
 ];
 
+/** Part of an address as it was typed: a stray % (cut off in a chat, or typed by hand) stays as it is. */
+const decoded = (x) => {
+  try {
+    return decodeURIComponent(x);
+  } catch {
+    return x;
+  }
+};
+
 let renderToken = 0;
 let shownPath = null;   // W7: the page on screen, so a redraw of the same page never flashes placeholders
+const pageOf = (path) => path.replace(/^\/finances\/.*/, '/finances');   // (its tabs and category pages are one page)
 
 /**
  * Grey placeholder shapes in the layout the page is about to show, drawn when opening another page takes more than a
@@ -326,11 +337,12 @@ export function startRouter(ctx, { onRender } = {}) {
   let leaving = null;   // while "Leave this page without saving?" is up: { from: the page's address, stop() }
   const render = async () => {
     leaving?.stop();   // the page is being replaced (it finished saving), so there's nothing left to ask
+    places.here();
     const token = ++renderToken;
     // A page that takes more than a moment shows a thin bar at the top (apps that style body.is-loading).
     const slow = setTimeout(() => token === renderToken && document.body.classList.add('is-loading'), 250);
     const path = (location.hash.replace(/^#/, '') || '').split('?')[0];
-    const sk = auth.signedIn && path !== shownPath
+    const sk = auth.signedIn && pageOf(path) !== shownPath
       ? setTimeout(() => token === renderToken && document.getElementById('app')?.replaceChildren(placeholder(path)), 300) : null;
     try {
       // `quiet`: the view is waiting for the person, not loading, so no bar
@@ -338,7 +350,7 @@ export function startRouter(ctx, { onRender } = {}) {
     } finally {
       clearTimeout(slow);
       clearTimeout(sk);
-      if (token === renderToken) (document.body.classList.remove('is-loading'), (shownPath = path));
+      if (token === renderToken) (document.body.classList.remove('is-loading'), (shownPath = pageOf((location.hash.replace(/^#/, '') || path).split('?')[0])));   // (Finances fills in its own address)
     }
   };
   const renderPage = async (token, quiet) => {
@@ -377,7 +389,7 @@ export function startRouter(ctx, { onRender } = {}) {
     document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
 
     const match = route.pattern ? path.match(route.pattern) : [];
-    const params = { id: match?.[1] ? decodeURIComponent(match[1]) : null, copy: !!route.copy, query: new URLSearchParams(search), parts: (match || []).slice(1).map((x) => (x ? decodeURIComponent(x) : '')) };
+    const params = { id: match?.[1] ? decoded(match[1]) : null, copy: !!route.copy, query: new URLSearchParams(search), parts: (match || []).slice(1).map((x) => (x ? decoded(x) : '')) };
 
     // Render into a detached element so a slow, stale view can't overwrite a newer one.
     const el = document.createElement('div');
@@ -440,8 +452,9 @@ export function startRouter(ctx, { onRender } = {}) {
       releaseGuard();
       dropDraftsOf(mine.from);
     }
-    render();
+    const drawn = render();
     places.moved();   // to the top; Back returns to where they were, once the page is drawn
+    drawn.then(returnToPlace);   // a link up to a page ("‹ Workbench") does too
   });
   render();
   return render;

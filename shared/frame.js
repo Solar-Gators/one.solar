@@ -13,7 +13,7 @@
  *
  * Sidebar (Linear-style): search (Ctrl/⌘ + K), Inbox, Today, My work, the apps you can open (the one you're in shows
  * its own pages under it), Help, Admin, and you. The page's top bar keeps the app's name, one "+ Create" menu (the
- * same everywhere, the app you're in first) and the Inbox bell. Phones: Today, Inbox, Create, Apps (the sidebar as a
+ * same everywhere, the app you're in first; a page can make it its own button, setMainAction) and the Inbox bell. Phones: Today, Inbox, Create, Apps (the sidebar as a
  * drawer) and Me along the bottom.
  *
  * The app list is the one the home screen saves (app-switcher.js listApps), so admins' names and order carry over.
@@ -48,6 +48,7 @@ export const ICONS = {
   admin: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',
   plus: 'M12 5v14M5 12h14',
+  down: 'M6 9l6 6l6-6',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0',
   apps: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
   me: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
@@ -124,7 +125,7 @@ function sidebarHTML({ app, apps, member, can }) {
     const external = /^https?:/i.test(a.href);
     const on = a.id === app;
     return `<div class="os-app${on ? ' open' : ''}" data-app-id="${esc(a.id)}">
-      <a class="os-row" href="${esc(external ? a.href : appUrl(a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${icon(ICONS[a.id] ? a.id : 'link')}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
+      <a class="os-row" href="${esc(external ? a.href : appUrl(on && a.id === 'projects' ? 'projects/#/projects' : a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${icon(ICONS[a.id] ? a.id : 'link')}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
       ${on ? '<div class="os-subs" data-os-subs></div>' : ''}
     </div>`;
   };
@@ -160,10 +161,25 @@ function createItems(app, can) {
 }
 function createMenuHTML(items) {
   return `<div class="os-create-pop" role="menu" aria-label="Create" hidden>
+    <p class="os-create-note" data-os-create-note hidden></p>
+    <button type="button" role="menuitem" class="os-create-main" data-os-create-main hidden></button>
     ${items.map((c) => `<a role="menuitem" href="${esc(appUrl(c.href))}"><span class="os-create-label">${esc(c.label)}</span><span class="os-create-where">${esc(c.where)}</span></a>`).join('')}
     <div class="os-create-sep" role="separator"></div>
     <button type="button" role="menuitem" data-os-report><span class="os-create-label">Report a problem</span><span class="os-create-where">one.solar</span></button>
   </div>`;
+}
+
+/**
+ * The orange button in the top bar, as this page's own: setMainAction({ label: 'New item', act: () => … }) (or href).
+ * One click does it; the arrow beside it opens the menu with everything else. setMainAction() is the plain "+ Create".
+ *   without: ['projects/#/projects?create=1']   menu entries the button already covers, or that can't be used here
+ *   note: "You can't add items here."           a line on top of the menu
+ */
+let main = null;
+let showMain = () => {};
+export function setMainAction(action = null) {
+  main = action;
+  showMain();
 }
 
 /**
@@ -180,7 +196,7 @@ export function updateCrumbs() {
     box = document.createElement('nav');
     box.className = 'os-crumbs';
     box.setAttribute('aria-label', 'Breadcrumb');
-    bar.querySelector('.brand')?.after(box);
+    (bar.querySelector('a.brand-app') || bar.querySelector('.brand'))?.after(box);
   }
   const main = document.getElementById('app');
   const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
@@ -197,7 +213,7 @@ export function updateCrumbs() {
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
   document.querySelectorAll('.os-subnav details').forEach((d) => { if (d.querySelector('a.active')) d.open = true; });
   box.innerHTML = [
-    inside ? (inside.name ? `${sep}<a href="${esc(inside.href)}">${esc(inside.name)}</a>` : '') : section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
+    inside ? (inside.name ? `${sep}<a href="${esc(inside.href)}" data-up>${esc(inside.name)}</a>` : '') : section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
     last ? `${sep}<span aria-current="page" class="${/^[A-Z0-9]+-\d+$/i.test(named) ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
   ].join('');
 }
@@ -235,12 +251,19 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   // ---- top bar: the app's name, Create, the bell ----
   const bar = document.querySelector('.topbar-inner');
   if (bar) {
+    // "Workbench" at the top left goes to its front page (it's inside the logo's link, which goes to Today: so it moves out of it)
+    const name = bar.querySelector('.brand > .brand-app');
+    if (name && app === 'projects') {
+      const a = Object.assign(document.createElement('a'), { className: 'brand-app', href: appUrl('projects/#/projects'), textContent: name.textContent, title: 'Workbench\'s front page' });
+      name.closest('.brand').after(a);
+      name.remove();
+    }
     const tools = document.createElement('div');
     tools.className = 'os-tools';
     const items = member ? createItems(app, can) : [];
     tools.innerHTML = `
       <button type="button" class="os-menu" aria-controls="os-side" aria-expanded="false" aria-label="Open the menu">${icon('menu', 18)}</button>
-      ${items.length ? `<div class="os-create"><button type="button" class="btn btn-primary btn-sm os-create-btn" aria-haspopup="true" aria-expanded="false">${icon('plus', 14)}<span>Create</span></button>${createMenuHTML(items)}</div>` : ''}
+      ${items.length ? `<div class="os-create"><button type="button" class="btn btn-primary btn-sm os-create-btn" aria-haspopup="true" aria-expanded="false">${icon('plus', 14)}<span>Create</span></button><button type="button" class="btn btn-primary btn-sm os-create-more" aria-haspopup="true" aria-expanded="false" aria-label="Create something else" title="Create something else" hidden>${icon('down', 14)}</button>${createMenuHTML(items)}</div>` : ''}
       <button type="button" class="os-find" data-os-find aria-label="Search" title="Search">${icon('search', 18)}</button>
       ${member ? `<a class="os-bell" href="${esc(appUrl('inbox/'))}" aria-label="Inbox" title="Inbox">${icon('bell', 16)}<span class="os-count" data-os-inbox-count hidden></span></a>` : ''}`;
     bar.append(tools);
@@ -269,16 +292,38 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     if (open) side.querySelector('a, button')?.focus();
   }
   const createBox = document.querySelector('.os-create');
+  const mainBtn = createBox?.querySelector('.os-create-btn');
+  const moreBtn = createBox?.querySelector('.os-create-more');
+  const menuItems = () => [...createBox.querySelectorAll('[role="menuitem"]')].filter((n) => n.offsetParent);
+  const opener = () => (moreBtn.hidden ? mainBtn : moreBtn);
   const setCreate = (open) => {
     if (!createBox) return;
     createBox.querySelector('.os-create-pop').hidden = !open;
-    createBox.querySelector('.os-create-btn').setAttribute('aria-expanded', String(open));
-    if (open) createBox.querySelector('.os-create-pop a, .os-create-pop button')?.focus();
+    opener().setAttribute('aria-expanded', String(open));
+    if (open) menuItems()[0]?.focus();
   };
-  createBox?.querySelector('.os-create-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    setCreate(createBox.querySelector('.os-create-pop').hidden);
-  });
+  const toggleCreate = (e) => (e.stopPropagation(), setCreate(createBox.querySelector('.os-create-pop').hidden));
+  const doMain = () => (setCreate(false), main.act ? main.act() : location.assign(appUrl(main.href)));
+  mainBtn?.addEventListener('click', (e) => (main?.label ? doMain() : toggleCreate(e)));
+  moreBtn?.addEventListener('click', toggleCreate);
+  createBox?.querySelector('[data-os-create-main]').addEventListener('click', doMain);
+  showMain = () => {
+    if (!createBox) return;
+    const own = !!main?.label;
+    setCreate(false);
+    createBox.classList.toggle('is-split', own);
+    moreBtn.hidden = !own;
+    mainBtn.querySelector('span').textContent = own ? main.label : 'Create';
+    for (const k of ['aria-haspopup', 'aria-expanded']) own ? mainBtn.removeAttribute(k) : mainBtn.setAttribute(k, k === 'aria-expanded' ? 'false' : 'true');
+    const first = createBox.querySelector('[data-os-create-main]');   // phones: the + opens the menu, and this comes first
+    first.hidden = !own;
+    first.innerHTML = own ? `<span class="os-create-label">${esc(main.label)}</span><span class="os-create-where">${esc(main.where || '')}</span>` : '';
+    const note = createBox.querySelector('[data-os-create-note]');
+    note.hidden = !main?.note;
+    note.textContent = main?.note || '';
+    createBox.querySelectorAll('.os-create-pop a').forEach((a) => (a.hidden = !!main?.without?.some((h) => appUrl(h) === a.href)));
+  };
+  showMain();
   tabs.querySelector('.os-tab-create')?.addEventListener('click', (e) => {
     e.stopPropagation();
     setCreate(createBox?.querySelector('.os-create-pop').hidden ?? false);
@@ -299,12 +344,12 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (createBox && !createBox.querySelector('.os-create-pop').hidden) (setCreate(false), createBox.querySelector('.os-create-btn').focus());
+    if (createBox && !createBox.querySelector('.os-create-pop').hidden) (setCreate(false), opener().focus());
     if (document.body.classList.contains('os-side-open')) setDrawer(false);
   });
   // Arrow keys move through the Create menu.
   createBox?.querySelector('.os-create-pop').addEventListener('keydown', (e) => {
-    const items = [...createBox.querySelectorAll('[role="menuitem"]')];
+    const items = menuItems();
     const i = items.indexOf(document.activeElement);
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step) return;

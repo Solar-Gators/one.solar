@@ -4,7 +4,7 @@
  * same rules (migration 010); this module only explains them.
  */
 import { auth } from './auth.js';
-import { STATUS, esc, fmtMoney } from './ui.js';
+import { STATUS } from './ui.js';
 
 export const RULE_TYPES = [
   { key: 'any', label: 'Any Chief Engineer', hint: 'Anyone with "Approve requests".' },
@@ -124,12 +124,10 @@ const answer = (r, key) => String(r?.[key] ?? r?.data?.[key] ?? '').trim();
 export const NEAR = 0.8;
 
 /**
- * 125: budget amounts are for people who can see Finances. Everyone else is told only by how much a request goes over
- * (api.budgetOver, api.budgetOverIf); the database doesn't send them more.
+ * 125, 136: budgets, and whether a request goes over one, are only for people who can see Finances. The database doesn't
+ * tell anyone else.
  */
 export const seesBudgets = () => auth.can('finances.view') || auth.can('finances.edit');
-/** "This would put Suspension $140.00 over budget.", as HTML. `already`: it counts by now (approved). */
-export const overSentence = ({ name, over }, already = false) => `This ${already ? 'puts' : 'would put'} ${esc(name)} <strong>${fmtMoney(over)} over budget</strong>.`;
 /** The budget line this request counts toward ('' when it isn't this season's). */
 export const budgetLine = (config, request) => {
   const { field } = workflowSettings(config).budgets;

@@ -13,8 +13,8 @@
 import { keepDraft, readDraft, dropDraft, draftOwner, samePerson } from '../../shared/drafts.js';
 
 const named = (root, name) => root?.querySelector(`[data-typing="${CSS.escape(name)}"]`);
-/** The record open beside the list (peek.js), then the page itself. */
-const live = (name) => named(document.querySelector('.peek-body'), name) || named(document.getElementById('app'), name);
+/** Where a box of this name shows: in the record open beside a list (peek.js), else on the page itself. */
+const showing = (name) => named(document.querySelector('.peek-page'), name) || named(document.getElementById('app'), name);
 const kept = (name) => (name.startsWith('~') ? null : readDraft(name));
 
 /** Remembers the cursor's place in a box; call the answer with the box to put it in (the same one, or its new copy). */
@@ -28,7 +28,7 @@ export function cursorOf(box) {
 
 /** Is this box being written in on the page that's showing, or were its words kept? Then the view opens it again. */
 export const typingOn = (name) => {
-  const box = samePerson() && live(name);
+  const box = samePerson() && showing(name);
   return !!((box && !box.closest('[hidden]')) || kept(name));
 };
 
@@ -39,7 +39,7 @@ export function typed(name) {
 }
 
 /** The box of this name on the page that's showing. A save can end after the page was drawn again: never keep the old one. */
-export const liveBox = (name) => live(name);
+export const liveBox = showing;
 
 /** `sent` was saved. True: the box is finished with. False: more was typed while it saved, so it stays open with that. */
 export function saved(name, sent) {
@@ -110,7 +110,7 @@ export function restoreTyping(el) {
     note.setAttribute('role', 'status');
     note.innerHTML = `What you were writing is back${changed ? '. Someone changed the saved text since, and saving yours replaces it' : ', not saved yet'}. <button type="button" class="link-btn">Throw it away</button>`;
     note.querySelector('button').onclick = () => {
-      const now = live(name) || box;
+      const now = showing(name) || box;
       now.value = saved;
       now.dispatchEvent(new Event('input', { bubbles: true }));
       dropDraft(name);

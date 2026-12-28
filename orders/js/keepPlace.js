@@ -37,7 +37,7 @@ function room(height) {
 }
 
 /**
- * The router's side: startPlaces() once, heard() when the address changed, moved() when that page is going to be drawn,
+ * The router's side: startPlaces() once, here() before each drawing, heard() when the address changed, moved() when that page is going to be drawn,
  * shown() when it's on screen, stayed() when this page isn't left after all.
  */
 export function startPlaces() {
@@ -59,6 +59,11 @@ export function startPlaces() {
     sameAddress = setTimeout(stayed);
   });
   return {
+    here() {   // Finances changes the address itself, without a hashchange: that's a new entry too
+      if (history.state?.place === key) return;
+      arrive();
+      spots[key] = Math.round(window.scrollY);
+    },
     heard: () => clearTimeout(sameAddress),
     stayed,
     moved: () => back || window.scrollTo(0, 0),

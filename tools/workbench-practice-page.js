@@ -1,0 +1,201 @@
+/** The made-up team, its work and the switch between people on Workbench's practice copy (tools/workbench-practice.mjs). Never part of the real site. */
+import { supabase } from '/orders/js/supabase.js';
+
+const SESSION = 'sg-orders-fake-session', CAR = 'practice-car.glb';
+const carUrl = document.querySelector('script[data-car]')?.dataset.car;
+const sql = (q, p = []) => window.fakeSql(q, p);
+
+// ---- the people: [short name, name, roles, subsystem, leads it]. The first four are on the switch.
+const PEOPLE = [
+  ['ada', 'Ada Admin', ['member', 'admin']],
+  ['lee', 'Lee Lead', ['member', 'subsystem_lead'], 'Battery Pack', true],
+  ['mel', 'Mel Member', ['member'], 'Battery Pack'],
+  ['gus', 'Gus Guest', ['guest']],
+  ['fern', 'Fern Sol', ['member', 'subsystem_lead'], 'Firmware', true],
+  ['stu', 'Stu Ray', ['member', 'subsystem_lead'], 'Strategy', true],
+  ['tess', 'Tess Volt', ['member'], 'Telemetry', true],
+  ['cole', 'Cole Watts', ['member'], 'Vehicle Controls', true],
+  ['sunny', 'Sunny Fields', ['member', 'subsystem_lead'], 'Solar Array', true],
+  ['moe', 'Moe Torr', ['member'], 'Motor', true],
+  ['erin', 'Erin Foyle', ['member'], 'Aerobody', true],
+  ['sam', 'Sam Beam', ['member'], 'Structures', true],
+  ['cass', 'Cass Seat', ['member'], 'Cockpit', true],
+  ['sue', 'Sue Spring', ['member'], 'Suspension', true],
+  ['vic', 'Vic Chek', ['member']],
+];
+const SWITCH = [['mel', 'Member'], ['lee', 'Lead'], ['ada', 'Admin'], ['gus', 'Guest']];
+const mail = (k) => `practice-${k}@ufl.edu`;
+const TEAM = {
+  Aerostructures: ['Aerobody', 'Structures'],
+  Electrical: ['Battery Systems', 'Telemetry', 'Vehicle Controls', 'Firmware', 'Strategy'],
+  Powertrain: ['Battery Pack', 'Motor', 'Solar Array'],
+  'Vehicle Dynamics': ['Cockpit', 'Suspension'],
+};
+
+// ---- the work: { Space: { about, health, say, items } }; an item is [title, state, owner, due, more], days counted from today.
+// state: todo, doing, review, done. more: under (the title of what it's part of), start, big (work with parts), day (a milestone),
+// pri, about, steps ('x ' in front: ticked), wait (what it's waiting on), after (titles that come first), say ([who, words, pinned]), folder.
+const WORK = {
+  'Battery Pack': {
+    about: 'The pack: cells, modules, busbars and the box they sit in.', health: 'at_risk', say: ['lee', 'Four modules are welded. The busbar drawing holds up the rest, so it goes first this week.'],
+    items: [
+      ['Build the pack', 'doing', 'lee', 45, { big: 1, start: -30 }],
+      ['Prove the pack is safe', 'todo', 'lee', 60, { big: 1, start: 5 }],
+      ['Busbar drawing', 'doing', 'mel', -2, { under: 'Build the pack', start: -12, pri: 'high', about: 'Copper busbars between the modules, with the hole pattern the cell holders use.\n\nThe drawing goes to the shop, so give every size in millimetres.',
+        steps: ['x Measure the cell holders', 'x Choose the copper thickness', 'Add the bolt sizes', 'Have Lee check it'], folder: 'C:\\Team\\Battery Pack\\Busbars',
+        say: [['lee', 'We measured it: 3 mm copper stays under 60 °C at 80 A. Use 3 mm.', 1], ['mel', 'Good, I changed the drawing to 3 mm. Only the bolt sizes are left.']] }],
+      ['Weld test strips', 'review', 'mel', 1, { under: 'Build the pack', start: -6, about: 'Ten strips at three weld settings, then pull each one until it tears.', say: [['mel', 'Setting 2 is best: it tore at 41 N on average, and the cell can stayed whole.', 1]] }],
+      ['Assemble module 5', 'todo', 'mel', 4, { under: 'Build the pack', start: 1, after: ['Busbar drawing'], pri: 'high' }],
+      ['Assemble module 6', 'todo', '', 9, { under: 'Build the pack', start: 5, after: ['Assemble module 5'] }],
+      ['Order fuse holders', 'todo', 'lee', 2, { under: 'Prove the pack is safe', wait: 'the supplier\'s price, until Friday' }],
+      ['Vent path drawing', 'todo', '', -5, { under: 'Prove the pack is safe' }],
+      ['Isolation test', 'todo', 'lee', 20, { under: 'Prove the pack is safe', start: 14, after: ['Assemble module 6'], about: 'Done when every module reads more than 500 ohms per volt to the box.' }],
+      ['Label the pack box', 'todo', '', null, {}],
+      ['Sort the cells by capacity', 'done', 'mel', -14, { under: 'Build the pack', start: -28 }],
+      ['Print the cell holders', 'done', 'mel', -9, { under: 'Build the pack', start: -20 }],
+      ['Pack ready for the car', 'todo', 'lee', 45, { day: 1 }],
+    ] },
+  'Battery Systems': { about: 'Battery management: measuring, balancing and switching the pack off in time.', items: [
+    ['Balance board, second version', 'doing', 'cole', 6, { start: -8, pri: 'high' }], ['Fan speed by temperature', 'todo', '', 11, {}], ['Contactor wiring check', 'review', 'cole', 0, { start: -3 }], ['Order current sensors', 'done', 'cole', -7, {}]] },
+  Firmware: { about: 'The code on every board in the car.', health: 'on_track', say: ['fern', 'The driver display talks to every board now.'], items: [
+    ['Code for the first drive', 'doing', 'fern', 30, { big: 1, start: -20 }], ['Motor controller messages', 'doing', 'fern', 3, { under: 'Code for the first drive', start: -5, pri: 'high' }],
+    ['Watchdog on the balance board', 'todo', 'mel', 5, { under: 'Code for the first drive', wait: 'the second balance board from Battery Systems', about: 'If the board hangs, it has to restart by itself and open the contactors.' }],
+    ['Log to the memory card', 'todo', '', 12, { under: 'Code for the first drive' }], ['Update boards over the car\'s network', 'todo', '', null, {}], ['Speed on the driver display', 'done', 'fern', -4, { under: 'Code for the first drive' }]] },
+  Strategy: { about: 'How fast to drive, and when to charge.', items: [
+    ['Race day model', 'doing', 'stu', 25, { big: 1, start: -10 }], ['Sun forecast by the hour', 'doing', 'stu', 1, { under: 'Race day model', start: -4 }], ['Rolling resistance numbers', 'todo', 'stu', 8, { under: 'Race day model', wait: 'Suspension to weigh each wheel' }], ['Practice race plan', 'todo', '', 16, {}]] },
+  Telemetry: { about: 'What the car sends to the chase car.', items: [['Antenna on the canopy', 'todo', 'tess', 7, { after: ['Canopy hinge'] }], ['Live map in the chase car', 'doing', 'tess', 14, { start: -6 }], ['Radio range test', 'done', 'tess', -11, {}]] },
+  'Vehicle Controls': { about: 'Pedals, lights, switches and the horn.', items: [['Brake light switch', 'todo', 'cole', -1, { pri: 'high' }], ['Steering wheel buttons', 'doing', 'cole', 5, { start: -3 }], ['Horn is loud enough', 'todo', '', 19, {}]] },
+  Motor: { about: 'The hub motor and its controller.', health: 'on_track', say: ['moe', 'The motor ran for an hour on the bench without getting hot.'], items: [['Bench test at full power', 'review', 'moe', 2, { start: -4 }], ['Motor cable drawing', 'todo', 'moe', 10, {}], ['Spare hub', 'todo', '', null, {}], ['Mount the test stand', 'done', 'moe', -12, {}]] },
+  'Solar Array': { about: 'Cells, panels and power trackers.', health: 'at_risk', say: ['sunny', 'Two cracked cells on panel 3. We can fix it if the spares arrive this week.'], items: [
+    ['Twelve panels on the car', 'doing', 'sunny', 40, { big: 1, start: -25 }], ['Replace cracked cells on panel 3', 'todo', 'sunny', 0, { under: 'Twelve panels on the car', wait: 'spare cells, in the mail', pri: 'high' }],
+    ['Laminate panel 7', 'doing', 'sunny', 3, { under: 'Twelve panels on the car', start: -1 }], ['Laminate panel 8', 'todo', '', 6, { under: 'Twelve panels on the car', after: ['Laminate panel 7'] }], ['Power tracker settings', 'todo', '', 15, {}], ['Panels 1 to 6', 'done', 'sunny', -6, { under: 'Twelve panels on the car', start: -24 }]] },
+  Aerobody: { about: 'The outside of the car.', items: [['Canopy hinge', 'doing', 'erin', 4, { start: -7 }], ['Sand the top shell', 'todo', '', 8, {}], ['Wheel covers', 'todo', 'erin', 21, {}], ['Mold for the nose', 'done', 'erin', -10, {}]] },
+  Structures: { about: 'The frame and what everything bolts to.', items: [['Roll cage sums', 'review', 'sam', -1, { start: -15, pri: 'high' }], ['Battery box brackets', 'todo', 'sam', 6, { after: ['Vent path drawing'] }], ['Weigh the frame', 'done', 'sam', -8, {}]] },
+  Cockpit: { about: 'Where the driver sits.', items: [['Seat mount', 'doing', 'cass', 2, { start: -4 }], ['Driver gets out in 10 seconds', 'todo', 'cass', 13, {}], ['Air vents', 'todo', '', null, {}]] },
+  Suspension: { about: 'Wheels, brakes and steering.', items: [['Upright drawing', 'doing', 'sue', 5, { start: -9 }], ['Weigh each wheel', 'todo', 'sue', 7, {}], ['Brake pedal force', 'todo', '', 17, {}], ['Choose the shocks', 'done', 'sue', -13, {}]] },
+  VDR: { about: 'The papers inspectors read before the race, one for each part of the car.', key: 'VDR', lead: 'vic', health: 'on_track', say: ['vic', 'Three of eight papers are written.'], items: [
+    ['Papers for inspection', 'doing', 'vic', 35, { big: 1, start: -15 }], ['Battery paper', 'doing', 'lee', 7, { under: 'Papers for inspection', after: ['Vent path drawing'], steps: ['x Cell data sheet', 'Fuse sizes', 'Vent path picture'] }], ['Roll cage paper', 'todo', 'sam', 9, { under: 'Papers for inspection', after: ['Roll cage sums'] }],
+    ['Lights paper', 'todo', '', 12, { under: 'Papers for inspection' }], ['Brakes paper', 'done', 'sue', -3, { under: 'Papers for inspection' }], ['Send everything', 'todo', 'vic', 35, { day: 1 }]] },
+};
+
+/** All of it in one go, by the same functions the site calls, each as the person it's from. */
+const SEED = `create or replace function public.practice_seed(p jsonb) returns void language plpgsql as $f$
+declare s record; i record; c record; x jsonb; v_space uuid; v_sub org_subsystems; v_type uuid; v_flow uuid; v_status record; v_id uuid; v_owner uuid; v_lead uuid; v_com uuid;
+  who jsonb; made jsonb := '{}'; v_done text;
+begin
+  select jsonb_object_agg(replace(split_part(email, '@', 1), 'practice-', ''), id) into who from profiles where email like 'practice-%';
+  for s in select key as name, value as v from jsonb_each(p) loop
+    v_sub := null; v_space := null;
+    select * into v_sub from org_subsystems where name = s.name;
+    select id into v_space from pm_projects where subsystem_id = v_sub.id and archived_at is null limit 1;
+    perform set_config('request.jwt.claim.sub', who ->> 'ada', false);
+    if v_space is null then v_space := (pm_save_project(null, jsonb_build_object('name', s.name, 'key', s.v ->> 'key', 'subsystem_id', v_sub.id)) ->> 'id')::uuid; end if;
+    v_lead := coalesce((who ->> (s.v ->> 'lead'))::uuid, (select user_id from person_org where subsystem_id = v_sub.id and leads limit 1), (who ->> 'cole')::uuid);
+    update pm_projects set description = s.v ->> 'about', lead_id = v_lead where id = v_space;
+    for i in select value as v from jsonb_array_elements(s.v -> 'items') loop
+      perform set_config('request.jwt.claim.sub', v_lead::text, false);
+      x := coalesce(i.v -> 4, '{}');
+      select id, workflow_id into v_type, v_flow from pm_types where project_id = v_space and archived_at is null
+        and is_milestone = (x ? 'day') and (x ? 'day' or level = case when x ? 'big' then 0 else 1 end) order by level, sort limit 1;
+      v_owner := (who ->> nullif(i.v ->> 2, ''))::uuid;
+      v_id := (pm_create_item(gen_random_uuid(), jsonb_strip_nulls(jsonb_build_object('project_id', v_space, 'type_id', v_type, 'title', i.v ->> 0, 'description', x ->> 'about',
+        'priority', x ->> 'pri', 'parent_id', made ->> (x ->> 'under'), 'due_date', current_date + (i.v ->> 3)::int, 'start_date', current_date + (x ->> 'start')::int))) ->> 'id')::uuid;
+      made := made || jsonb_build_object(i.v ->> 0, v_id);
+      select * into v_status from pm_statuses where workflow_id = v_flow and category = case i.v ->> 1 when 'review' then 'doing' else i.v ->> 1 end
+        order by case when i.v ->> 1 = 'review' then -sort else sort end limit 1;
+      update pm_items set status_id = v_status.id, category = v_status.category, owner_id = v_owner, blocked = x ? 'wait', blocked_reason = coalesce(x ->> 'wait', ''),
+        completed_at = case when v_status.category = 'done' then now() + make_interval(days => coalesce((i.v ->> 3)::int, -1)) end,
+        progress = case v_status.category when 'done' then 100 else 0 end where id = v_id;
+      insert into pm_checklist (item_id, project_id, text, done, sort) select v_id, v_space, regexp_replace(t, '^x ', ''), t like 'x %', o from jsonb_array_elements_text(coalesce(x -> 'steps', '[]')) with ordinality y(t, o);
+      for c in select value as v from jsonb_array_elements(coalesce(x -> 'say', '[]')) loop
+        perform set_config('request.jwt.claim.sub', who ->> (c.v ->> 0), false);
+        v_com := (pm_comment(v_id, c.v ->> 1, '{}') ->> 'id')::uuid;
+        if jsonb_array_length(c.v) > 2 then perform pm_pin_comment(v_com, true); end if;
+      end loop;
+      if x ? 'folder' then perform pm_add_path(v_id, x ->> 'folder', ''); end if;
+    end loop;
+    if s.v ? 'health' then
+      perform set_config('request.jwt.claim.sub', who ->> (s.v -> 'say' ->> 0), false);
+      perform pm_post_space_update(v_space, s.v ->> 'health', s.v -> 'say' ->> 1);
+    end if;
+  end loop;
+  perform set_config('request.jwt.claim.sub', who ->> 'ada', false);
+  for s in select e.value as v from jsonb_each(p) sp, jsonb_array_elements(sp.value -> 'items') e where e.value -> 4 ? 'after' loop
+    for v_done in select jsonb_array_elements_text(s.v -> 4 -> 'after') loop
+      perform pm_link(jsonb_build_object('from', made ->> v_done, 'to', made ->> (s.v ->> 0)));
+    end loop;
+  end loop;
+  update pm_notifications set read_at = now() where created_at <= now();
+  perform set_config('request.jwt.claim.sub', '', false);
+end $f$`;
+
+async function setUp() {
+  if ((await sql(`select 1 from profiles where email = 'practice-ada@ufl.edu'`)).length && (await sql('select 1 from pm_items limit 1')).length) return;
+  await sql(`insert into roles (key, label) values (eval_seed_key('subsystem_lead'), 'Subsystem Lead') on conflict do nothing`);
+  let d = 0;
+  for (const [division, subs] of Object.entries(TEAM)) {
+    await sql(`insert into org_divisions (name, sort) select $1, $2 where not exists (select 1 from org_divisions where name = $1)`, [division, ++d]);
+    for (const [i, name] of subs.entries()) await sql(`insert into org_subsystems (division_id, name, sort) select id, $2, $3 from org_divisions where name = $1 and not exists (select 1 from org_subsystems where name = $2)`, [division, name, i + 1]);
+  }
+  for (const [k, name, roles, sub, leads] of PEOPLE) {
+    await sql(`insert into auth.users (email, password, raw_user_meta_data, email_confirmed_at) values ($1, 'practice-only-1', jsonb_build_object('full_name', $2::text), now()) on conflict do nothing`, [mail(k), name]);
+    await sql(`delete from profile_roles where user_id = (select id from profiles where email = $1)`, [mail(k)]);
+    for (const r of roles) await sql(`insert into profile_roles (user_id, role) select id, case when $2 = 'subsystem_lead' then eval_seed_key('subsystem_lead') else $2 end from profiles where email = $1 on conflict do nothing`, [mail(k), r]);
+    if (sub) await sql(`insert into person_org (user_id, division_id, subsystem_id, main, leads) select p.id, s.division_id, s.id, true, $3 from profiles p, org_subsystems s where p.email = $1 and s.name = $2 on conflict do nothing`, [mail(k), sub, !!leads]);
+  }
+  await sql(SEED);
+  await sql('select practice_seed($1::jsonb)', [JSON.stringify(WORK)]);
+}
+
+/** The 3D car, from the path given on the command line: into this browser's own practice files. */
+async function putCar() {
+  if (!carUrl) return void (await sql('delete from vault_models where path = $1', [CAR]));
+  if ((await sql('select 1 from vault_models where path = $1', [CAR])).length) return;
+  const { error } = await supabase.storage.from('vault-models').upload(CAR, await (await fetch(carUrl)).blob());
+  if (error) throw new Error(error.message);
+  await sql(`insert into vault_models (path, name) values ($1, 'The car')`, [CAR]);
+}
+
+async function be(email) {
+  const [{ id }] = await sql('select id from auth.users where email = $1', [email]);
+  const { data: { session } } = await supabase.auth.getSession();
+  const s = session || { user: { email_confirmed_at: new Date().toISOString() } };
+  localStorage.setItem(SESSION, JSON.stringify({ ...s, user: { ...s.user, id, email, user_metadata: { full_name: PEOPLE.find((p) => mail(p[0]) === email)[1] } } }));
+}
+
+// ---- the switch, where the practice mark is
+const box = document.createElement('details');
+box.className = 'practice-switch';
+box.innerHTML = '<summary>Setting up the practice team…</summary><div></div>';
+const style = document.createElement('style');
+style.textContent = `.practice-mark { display: none }
+.practice-switch { position: fixed; z-index: 3000; top: 0; left: 50%; transform: translateX(-50%); font: 600 12px/1.5 system-ui, sans-serif; color: #fff }
+.practice-switch summary { padding: 1px 12px 2px; border-radius: 0 0 8px 8px; background: #6b21a8; list-style: none; cursor: pointer; white-space: nowrap; text-align: center }
+.practice-switch div { display: grid; gap: 4px; margin-top: 4px; padding: 6px; border-radius: 10px; background: #6b21a8; box-shadow: 0 6px 20px #0005 }
+.practice-switch button { padding: 7px 12px; border: 0; border-radius: 7px; background: #ffffff22; color: #fff; font: inherit; font-size: 13px; text-align: left; cursor: pointer }
+.practice-switch button[aria-pressed="true"] { background: #fff; color: #6b21a8 }
+@media print { .practice-switch { display: none } }`;
+document.head.append(style);
+document.body.append(box);
+const [summary, list] = box.children;
+try {
+  const first = !localStorage.getItem(SESSION);
+  await setUp();
+  await putCar();
+  if (first) { await be(mail('lee')); location.href = '/projects/'; await new Promise(() => {}); }   // the page starts again as the lead
+  const now = JSON.parse(localStorage.getItem(SESSION) || 'null')?.user.email, at = SWITCH.find(([k]) => mail(k) === now);
+  summary.textContent = `Practice, nothing is real · ${at ? at[1] : 'Someone else'} ▾`;
+  const button = (label, on, go) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: go });
+    if (on !== null) b.setAttribute('aria-pressed', String(on));
+    list.append(b);
+  };
+  for (const [k, what] of SWITCH) button(`${what}: ${PEOPLE.find((p) => p[0] === k)[1]}`, mail(k) === now, async () => { await be(mail(k)); location.reload(); });
+  button('Start over: everything new', null, async () => { localStorage.clear(); await window.fakeReset(); location.href = '/projects/'; });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) box.open = false; });
+} catch (e) {
+  console.error(e);
+  // a practice database from an earlier version that can't be brought up to date: a new one, once
+  if (!sessionStorage.getItem('practice-again')) { sessionStorage.setItem('practice-again', '1'); await window.fakeReset(); }
+  summary.textContent = `Couldn't set up the practice team: ${e.message}`;
+}

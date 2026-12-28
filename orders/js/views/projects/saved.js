@@ -47,7 +47,7 @@ export function viewPicker(b, views, current, { noun = 'view', dirty = false } =
   const who = current ? `${SHARING[current.sharing]}${current.owner_id && current.owner_id !== b.me ? ` · by ${b.personById.get(current.owner_id)?.full_name || 'someone'}` : ''}` : '';
   const may = current && mayChange(b, current);
   return `<div class="pm-views" data-views>
-    <select data-view-pick aria-label="Saved ${esc(noun)}s" title="${esc(who)}"><option value="none">Standard ${esc(noun)}</option>
+    <select data-view-pick aria-label="Saved ${esc(noun)}s" title="${esc(who)}"><option value="none">Usual ${esc(noun)}</option>
       ${ready.length ? `<optgroup label="Ready-made">${ready.map(o).join('')}</optgroup>` : ''}
       ${mine.length ? `<optgroup label="Mine">${mine.map(o).join('')}</optgroup>` : ''}${shared.length ? `<optgroup label="Shared">${shared.map(o).join('')}</optgroup>` : ''}</select>
     ${may && dirty ? `<button type="button" class="btn btn-sm btn-primary" data-view-save title="Save the changes to &quot;${esc(current.name)}&quot;">Save</button>` : ''}
