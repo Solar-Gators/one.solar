@@ -4,6 +4,13 @@
  */
 import { todayISO } from '../projects/schedule.js';
 
+/** The arrived order lines that aren't all in Inventory: nothing was put away, or less than came. receipts: inventory_receipts rows. */
+export function notStored(lines, receipts) {
+  const stored = new Map();
+  for (const r of receipts) if (!r.reversed_at) stored.set(r.request_item_id, (stored.get(r.request_item_id) || 0) + (Number(r.qty_order) || 0));
+  return lines.filter((l) => !stored.has(l.id) || stored.get(l.id) < Number(l.quantity));
+}
+
 /** A new operation id. The database recognises a repeat of the same id, so a double click or retry happens once. */
 export function newOpId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();

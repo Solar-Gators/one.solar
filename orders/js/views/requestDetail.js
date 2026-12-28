@@ -14,7 +14,7 @@ import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { typed } from '../keepTyping.js';
-import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
@@ -79,8 +79,8 @@ const ITEMS_SHOWN = 15;
 const arrivals = (r) => [STATUS.ORDERED, STATUS.RECEIVED].includes(r.status) && r.items.some((i) => 'arrived_on' in i);
 const canMarkArrived = (r) => r.status === STATUS.ORDERED && arrivals(r) && (auth.can('request.order') || r.created_by === auth.user.id);
 
-function arrivedCell(i) {
-  if (!i.arrived_on) return '<span class="muted">Not yet</span>';
+function arrivedCell(i, r) {
+  if (!i.arrived_on) return `<span class="muted">${r.status === STATUS.RECEIVED ? 'Date not recorded' : 'Not yet'}</span>`;   // received before items were ticked off, or imported
   return `<span class="arrived-tag" title="${esc(i.arrived_note || '')}">✓ ${fmtDate(i.arrived_on)}</span>`;
 }
 
@@ -119,7 +119,7 @@ function itemsTable(r, config) {
         <td class="cell-primary" data-label=""><strong>${esc(i.item_name || '—')}</strong>${nameField ? copyFor(nameField, i.item_name) : ''}${notesField && i.notes ? `<div class="muted small">${esc(i.notes)}</div>` : ''}${
           showArrived && i.arrived_note ? `<div class="small arrived-note">${esc(i.arrived_note)}</div>` : ''}</td>
         ${cols.map((f) => `<td class="${isNum(f) ? 'num' : ''}${blank(f, i) ? ' is-empty' : ''}" data-label="${esc(f.label)}">${cell(f, i)}</td>`).join('')}
-        ${showArrived ? `<td class="nowrap" data-label="Arrived">${arrivedCell(i)}</td>` : ''}
+        ${showArrived ? `<td class="nowrap" data-label="Arrived">${arrivedCell(i, r)}</td>` : ''}
         <td class="num" data-label="Total">${fmtMoney(i.item_total)}</td>
       </tr>`
     )
@@ -524,12 +524,13 @@ function budgetNote(r, config, budget) {
 }
 
 /** Cancel: Approved (024) or Ordered (025), for the Treasurer. */
-function cancelBox(r, config) {
+function cancelBox(r, config, facts) {
   const ordered = r.status === STATUS.ORDERED;
   if (!auth.can('request.order') || Number(config.schemaVersion) < (ordered ? 25 : 24)) return '';
   return `<details class="cancel-order">
     <summary>${ordered ? 'Order fell through? Cancel it' : 'Not ordering it after all?'}</summary>
     <form id="cancel-form" novalidate>
+      ${cancelNotes(facts).map((x) => `<div class="alert alert-warning">${esc(x)}</div>`).join('')}
       <div class="field">
         <label for="c-reason">Why is it cancelled? <span class="req">*</span></label>
         <textarea id="c-reason" data-typing="request:${esc(r.id)}:cancel" name="reason" rows="2" required placeholder="${ordered ? 'e.g. The vendor cancelled the order' : 'e.g. Found spares in the shop, or the vendor is out of stock'}"></textarea>
@@ -559,7 +560,7 @@ function changedNotice(err) {
     <ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`;
 }
 
-function actionPanel(r, config, { names = {}, budget = null, purchase = null } = {}) {
+function actionPanel(r, config, { names = {}, budget = null, purchase = null, facts = null } = {}) {
   const isOwner = r.created_by === auth.user.id;
 
   if (config.editableStatuses.includes(r.status)) {
@@ -644,7 +645,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
         <div id="action-errors"></div>
         <button type="submit" class="btn btn-primary btn-block">Mark as Ordered</button>
       </form>
-      ${cancelBox(r, config)}
+      ${cancelBox(r, config, facts)}
     </section>`;
   }
 
@@ -686,7 +687,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null } =
         <div id="action-errors"></div>
         <button type="submit" class="btn ${toInventory ? '' : 'btn-primary '}btn-block">${toInventory ? 'Received, not in inventory' : 'Mark as Received'}</button>
       </form>${toInventory ? '</details>' : ''}
-      ${cancelBox(r, config)}
+      ${cancelBox(r, config, facts)}
     </section>`;
   }
 
@@ -806,12 +807,13 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // People (approvers' names, whose request it is) and the budget, for the side panel.
   const showWatchers = r.status !== STATUS.DRAFT;
   const load = softReads();
-  const [people, summary, purchase] = await Promise.all([
+  const [people, summary, purchase, facts] = await Promise.all([
     isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
     isLead() && seesBudgets() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
       ? api.budgetUse().catch((err) => (console.error(err), null))
       : [],
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
+    auth.can('request.order') && [STATUS.APPROVED, STATUS.ORDERED].includes(r.status) && Number(config.schemaVersion) >= 144 ? api.cancelFacts(r.id).catch((err) => (console.error(err), null)) : null,
   ]);
   const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
   const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
@@ -848,7 +850,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <div id="activity"></div>
       </div>
       <aside class="os-record-side" aria-label="Details">
-        ${actionPanel(r, config, { names, budget, purchase })}
+        ${actionPanel(r, config, { names, budget, purchase, facts })}
         <section class="os-record-props" aria-label="Properties"><h2 class="os-label">Properties</h2>${propsList(r, config)}</section>
         ${showWatchers ? '<div id="watch-panel"></div>' : ''}
         <div class="os-related" id="related">

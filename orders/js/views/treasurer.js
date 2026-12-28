@@ -8,6 +8,7 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, fmtDate, neededSoon, neededWords, NEEDED_SOON_DAYS, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { fromEarlier } from '../../../shared/open-requests.js';
 import { stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
 import { listColumns, listSort } from '../listColumns.js';
@@ -33,11 +34,13 @@ const DATE_CELLS = {
 };
 const withDates = (columns) => columns.map((c) => (DATE_CELLS[c.key] ? { ...c, cell: DATE_CELLS[c.key] } : c));
 
-export async function renderTreasurer(el, { config, rerender }) {
+export async function renderTreasurer(el, { config, rerender, params }) {
   const all = await api.listRequests([STATUS.APPROVED, STATUS.ORDERED]);
   const toOrder = all.filter((r) => r.status === STATUS.APPROVED);
   const inTransit = all.filter((r) => r.status === STATUS.ORDERED);
   const sum = (rows) => fmtMoney(rows.reduce((s, r) => s + r.total, 0));
+  // Every season's: an order from last season is still on its way. Finances and Requests show one season, so say how many are older.
+  const older = (rows) => { const n = fromEarlier(rows.filter((r) => r.season && r.season !== config.season).length); return n ? `, ${n}` : ''; };
   const late = inTransit.filter((r) => r.order?.order_date && Date.now() - new Date(`${String(r.order.order_date).slice(0, 10)}T12:00:00`) > LATE_DELIVERY_DAYS * 86400000);
   const asksDate = requestFields(config).some((f) => f.key === 'needed_by' && !f.hidden);
   const soon = asksDate ? all.filter(neededSoon) : [];
@@ -63,7 +66,7 @@ export async function renderTreasurer(el, { config, rerender }) {
       <div>
         <h1>To order &amp; deliveries</h1>
         ${introText('treasurer', '') ? `<p class="page-intro">${introText('treasurer', '')}</p>` : ''}
-        <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)}) · ${inTransit.length} awaiting delivery (${sum(inTransit)})${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>
+        <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} awaiting delivery (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
@@ -84,7 +87,7 @@ export async function renderTreasurer(el, { config, rerender }) {
     ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}
     <div id="to-order"></div>
 
-    <h2 class="section-title">Awaiting delivery <span class="muted small" data-shown="treasurerOrdered"></span></h2>
+    <h2 class="section-title" id="awaiting">Awaiting delivery <span class="muted small" data-shown="treasurerOrdered"></span></h2>
     <div id="in-transit"></div>
     ${deleted?.length ? deletedCard(deleted) : ''}`;
 
@@ -126,6 +129,11 @@ export async function renderTreasurer(el, { config, rerender }) {
     label();
     draws.forEach((d) => d());
   });
+  // From "awaiting delivery" on Today or in the Inbox: start at that list, once.
+  if (params?.query?.get('show') === 'delivery') {
+    history.replaceState(history.state, '', '#/treasurer');
+    setTimeout(() => el.querySelector('#awaiting')?.scrollIntoView({ block: 'start' }));
+  }
   bindRowLinks(el);
   bindBatch(el, toOrder, rerender);
   if (editable) bindLedgerEdits(el, all);
