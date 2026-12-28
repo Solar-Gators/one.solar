@@ -9,4 +9,4 @@
  * (tests/version.test.mjs checks it).
  */
 export const VERSION = 'dev';
-export const SCHEMA_VERSION = 150;
+export const SCHEMA_VERSION = 151;

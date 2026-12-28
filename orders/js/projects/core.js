@@ -217,6 +217,48 @@ export function workload(items, people, prefs = [], { weeks = 6, today = new Dat
 }
 
 /** "3 days ago", "in 2 days", "today". */
+/**
+ * 151: a Space's update, written from its items after the stand-up. One line each for what was finished and started since the last
+ * update, what is stuck, late and without an owner; a line with nothing in it is left out, and an item is in one line only.
+ * items: from pm_search. since: when the last update was posted. nameOf(user id), statusOf(item): { name, first } (first: the first
+ * "in progress" status, so its items are the ones that were started).
+ */
+export function standupText(items, { since, today, nameOf, statusOf, most = 6 }) {
+  const day = String(since).slice(0, 10);
+  const some = (list, tail = () => '') => {
+    const who = new Map();   // "A, B (Mel), C (Sam)": one name after what's theirs
+    list.slice(0, most).forEach((i) => { const n = tail(i); who.set(n, [...(who.get(n) || []), i.title]); });
+    return [...who].map(([n, titles]) => titles.join(', ') + (n ? ` (${n})` : '')).join(', ') + (list.length > most ? ` and ${list.length - most} more` : '');
+  };
+  const owner = (i) => (i.owner_id ? nameOf(i.owner_id) : '');
+  const open = items.filter((i) => i.category !== 'done');
+  const stuck = open.filter((i) => i.blocked);
+  const late = open.filter((i) => !i.blocked && i.due_date && i.due_date < today);
+  const calm = open.filter((i) => !stuck.includes(i) && !late.includes(i));
+  const doing = calm.filter((i) => i.category === 'doing');
+  const further = new Map();
+  doing.filter((i) => !statusOf(i).first).forEach((i) => { const n = statusOf(i).name; further.set(n, [...(further.get(n) || []), i]); });
+  const say = (label, list, tail) => (list.length ? `${label}: ${some(list, tail)}.` : '');
+  const why = (i) => { const w = String(i.blocked_reason || '').replace(/^waiting (on|for)[:\s]*/i, '').replace(/[.\s]+$/, ''); return w ? `${i.title} waits on ${w}` : `${i.title} can't go on`; };
+  return [
+    say('Finished', items.filter((i) => i.category === 'done' && i.completed_at && i.completed_at > since), owner),
+    say('Started', doing.filter((i) => statusOf(i).first && i.actual_start && i.actual_start >= day), owner),
+    ...[...further].map(([name, list]) => say(name, list, owner)),
+    stuck.length ? `Stuck: ${stuck.slice(0, most).map(why).join('; ')}${stuck.length > most ? `; and ${stuck.length - most} more` : ''}.` : '',
+    say('Late', late, owner),
+    say('Nobody has', calm.filter((i) => i.category === 'todo' && !i.owner_id)),
+  ].filter(Boolean).join('\n');
+}
+
+/** People by first name, or their full name when two of them share it: "Sam", "Lee Example". */
+export function firstNames(people) {
+  const first = (p) => (p.full_name || '').trim().split(/\s+/)[0];
+  const times = new Map();
+  people.forEach((p) => times.set(first(p), (times.get(first(p)) || 0) + 1));
+  const names = new Map(people.map((p) => [p.id, first(p) && times.get(first(p)) === 1 ? first(p) : p.full_name || p.email || 'Someone']));
+  return (id) => names.get(id) || 'Someone';
+}
+
 export function relDay(iso, today = new Date()) {
   if (!iso) return '';
   const d = Math.round((Date.parse(`${String(iso).slice(0, 10)}T00:00:00`) - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);

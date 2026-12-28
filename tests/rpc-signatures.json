@@ -1544,6 +1544,11 @@
   "returns": "void",
   "anon": false
  },
+ "pm_easy_moves": {
+  "args": "p_ids uuid[], p_keys text[]",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_edit_comment": {
   "args": "p_id uuid, p_body text",
   "returns": "void",
@@ -1621,6 +1626,11 @@
  },
  "pm_project_spend": {
   "args": "p_project uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_quick_move": {
+  "args": "p_item uuid, p_to text, p jsonb",
   "returns": "jsonb",
   "anon": false
  },
@@ -1779,6 +1789,11 @@
   "returns": "void",
   "anon": false
  },
+ "pm_start_by_itself": {
+  "args": "p_item uuid, p_why text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_subsystem_spend": {
   "args": "p_project uuid",
   "returns": "jsonb",
@@ -1796,6 +1811,11 @@
  },
  "pm_transition": {
   "args": "p_id uuid, p_transition uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_undo_move": {
+  "args": "p_item uuid",
   "returns": "jsonb",
   "anon": false
  },

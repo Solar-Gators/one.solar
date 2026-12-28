@@ -233,7 +233,7 @@ export function ie(b, cfg, i, field, look = '') {
 }
 
 /** A one.solar dialog with a form. onSubmit(form) does the work; its errors show in the dialog. Resolves with its result, or null. */
-export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wide = false, danger = false }) {
+export function formDialog({ title, body, submit = 'Save', cancel = '', onSubmit, onOpen, wide = false, danger = false }) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = `card sheet-dialog pm-dialog${wide ? ' pm-dialog-wide' : ''}`;
@@ -241,7 +241,7 @@ export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wid
       <h2>${title}</h2>
       <div class="pm-dialog-error" aria-live="polite"></div>
       ${body}
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>${esc(cancel || 'Cancel')}</button>
         ${submit ? `<button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-submit>${esc(submit)}</button>` : ''}</div>
     </form>`;
     document.body.append(dialog);

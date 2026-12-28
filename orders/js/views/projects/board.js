@@ -16,6 +16,7 @@ import { bindKanbanDnd } from '../../kanbanDnd.js';
 import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, waitWords, foundLine } from './kit.js';
 import { refDialog } from './item.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
+import { updateAfterStandup } from './updates.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
@@ -138,7 +139,7 @@ export async function renderBoard(el, scope) {
   const suStep = (n) => {
     if (!st.su) return;
     const next = st.su.n + n;
-    if (next >= st.su.order.length) return ((st.su = null), toast('Stand-up done.'), scope.rerender());
+    if (next >= st.su.order.length) return ((st.su = null), scope.rerender(), updateAfterStandup(b, scope));
     st.su = { ...st.su, n: Math.max(0, next), at: Date.now() };
     scope.rerender();
   };

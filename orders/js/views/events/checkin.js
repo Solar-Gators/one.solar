@@ -4,7 +4,7 @@
  *   are in. Check-in only works while it's open, and an old code stops working after about a minute, so a photo
  *   of the screen sent to a friend doesn't check them in later.
  *   The phone page (everyone): scanning opens it (after signing in if needed); answer the event's questions and
- *   tap "I'm here". Without a fresh code it asks for the one on the screen.
+ *   tap "I'm here". Without a fresh code it asks for the one on the screen. Then workingOn.js asks what they're working on.
  */
 import { auth } from '../../auth.js';
 import { esc, fmtDateTime } from '../../ui.js';
@@ -181,6 +181,8 @@ export async function renderCheckin(el, ctx) {
     try {
       const r = await ev.checkIn(id, code, answers);
       el.innerHTML = done(r.checked_in_at, r.late);
+      // Checked in. Anything after this is extra (151): loaded now, never waited for, and it can only ever leave the tick as it is.
+      import('../../workingOn.js').then((m) => m.askWorkingOn(el.querySelector('[data-checked-in]'))).catch((err) => console.info('No "What are you working on?":', err?.message));
     } catch (e2) {
       btn.disabled = false;
       if (e2.badCode) {

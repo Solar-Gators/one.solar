@@ -81,6 +81,20 @@
 .pm-mine th.pm-mine-status { width: 150px; }
 .pm-mine-title > a:first-of-type { color: var(--text); font-weight: 600; }
 .pm-mine-title .pm-keylink { color: var(--muted); font-size: 13px; }
+/* 151: who waits for this item, and jobs nobody has */
+.pm-waiters { display: block; margin-top: 2px; padding-left: 24px; color: var(--muted); font-size: 13px; font-weight: 400; white-space: normal; }
+@media (min-width: 761px) { .pm-mine td:has(> .pm-waiters) { height: 60px; } }
+.pm-waiters b { color: var(--text); font-weight: 600; }
+.pm-free h2 { margin: 0; font-size: 16px; }
+.pm-free ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.pm-free li { display: flex; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--border-soft); }
+.pm-free-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pm-free-text a { color: var(--text); font-weight: 600; text-decoration: none; }
+.pm-free-text a:hover { text-decoration: underline; }
+.pm-free-text small { display: block; color: var(--muted); font-size: 13px; }
+.pm-free li .btn { flex: none; }
+.pm-free-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border-soft); color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) { .pm-free li .btn { min-height: 40px; } }
 .pm-mine-group th { background: var(--surface); padding: 12px 12px 6px; font-size: 14px; color: var(--text); text-transform: none; letter-spacing: 0; }
 .pm-mine .pm-mine-group td { height: auto; }
 .pm-mine .is-bad .pm-mine-group th { color: var(--red); }

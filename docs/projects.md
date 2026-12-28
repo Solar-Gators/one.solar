@@ -74,6 +74,22 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 - Everyone accepted on the team can read that one file and which subsystem its parts belong to (`pm_car_model`). The rest of the Vault stays
   as it was. **The file holds the names of its own parts and assemblies**, so don't add one with a name the team shouldn't see.
 
+### Keeping an item up to date in one press (migration 151)
+
+- **An item starts by itself** when its owner ticks a step or adds a file while it is still To Do. A notice says so, with **Undo**, and the
+  item's history says why. It never goes to Done, never goes back, and a comment doesn't count. A move that needs a field, a comment or an
+  approval, or that the person can't make, doesn't happen, and after Undo it doesn't happen to that item again. Requests in a making Space
+  are left to their builders.
+- **Today → Waiting on you:** your own items have **Start**, **Done** and **Stuck** (what is it waiting on?), with Undo on the row until you
+  leave the page. **Checking in to an event** asks what you're working on. Both use the same code (`orders/js/easyMoves.js`) and the workflow's
+  own rules: Start goes to the first "in progress" status the item can go to and Done to the first "done" one; if you can't make that move there is
+  no button, and a move that needs a comment or an approval asks for it.
+- **The stand-up writes the Space's update:** after the last person, whoever may post updates gets one written from the items (finished and
+  started since the last update, stuck, late, nobody has). Nothing is posted without **Post**.
+- **My work** says who is waiting for an item of yours, and offers someone with nothing three jobs nobody has: from their subsystem, then
+  their division, not late, blocked or waiting.
+- Database: `pm_easy_moves` (what can be done), `pm_quick_move`, `pm_start_by_itself`, `pm_undo_move`; `pm_last_moves` keeps what Undo needs.
+
 ### Lists, numbers and Space updates (migration 101)
 
 - **Quick buttons above Board, Calendar and List:** Mine, Due this week (the next 7 days), Late, Blocked and No owner,

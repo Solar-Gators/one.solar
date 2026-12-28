@@ -167,6 +167,11 @@ a.today-stat:hover, a.today-stat:focus-visible { background: var(--row-hover, va
 .today-count { flex: none; min-width: 24px; padding: 1px 7px; border-radius: var(--r-pill, 999px); background: var(--surface-2); border: 1px solid var(--border);
   font-weight: 700; font-size: var(--fs-xs, 12px); text-align: center; font-variant-numeric: tabular-nums; }
 .today-act { flex: none; pointer-events: none; }
+/* Start, Done, Stuck on my own items (151) */
+.inbox-list li + li.today-do { border-top: 1px solid var(--border-soft); }
+.today-do { display: flex; align-items: center; gap: 10px; }
+.inbox-list li.today-do .today-row { flex: 1; border-top: 0; }
+.today-acts { display: flex; gap: 6px; flex: none; }
 .today-date { flex: none; width: 40px; display: grid; justify-items: center; padding: 3px 0; border: 1px solid var(--border); border-radius: var(--r, 6px); line-height: 1.1; }
 .today-date span { font-size: 12px; font-weight: 700; color: var(--orange-strong, var(--orange)); }
 .today-date b { font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -189,4 +194,8 @@ a.today-stat:hover, a.today-stat:focus-visible { background: var(--row-hover, va
   .today-wait .today-meta { grid-area: 2 / 2 / auto / -1; white-space: normal; line-height: 1.5; }
   .today-wait .today-count { grid-area: 1 / 3; }
   .today-act { display: none; }
+  .today-do { flex-wrap: wrap; gap: 0; padding-bottom: 10px; }
+  .inbox-list li.today-do .today-row { flex: 1 1 100%; }
+  .today-acts { width: 100%; }
+  .today-acts .btn { flex: 1; min-height: 40px; justify-content: center; }
 }

@@ -2,14 +2,15 @@
  * Projects → My work: the 3D car and the Spaces (car.js), then what's on my plate, without needing to know how any project is set up. Overdue and due
  * soon first, what's blocked and why, what's waiting for my approval, and a quick way to move each item along.
  * Every list has the same columns, so titles, dates and statuses line up down the whole page. Select shows tick boxes.
+ * Under an item, who is waiting for it; and someone with nothing of their own is offered three jobs nobody has (151).
  * At the bottom: what I've worked on lately (changed in the last 30 days) and what I've opened lately on this device.
  */
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { relDay } from '../../projects/core.js';
+import { relDay, firstNames, isProcess } from '../../projects/core.js';
 import { toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn } from './kit.js';
-import { carsAt } from './cycles.js';
+import { carsAt, carFilter } from './cycles.js';
 import { askText, moreMenu, softReads } from '../../ui.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
@@ -59,12 +60,13 @@ export async function renderMyWork(el, { config, rerender }) {
           ['Up next', open.filter((i) => i.category === 'todo' && !(i.due_date && i.due_date <= soon)), ''],
         ];
 
-  const row = (i) => {
+  const [waiters, jobs] = await Promise.all([load(waitingForMe(b, open), new Map(), 'who is waiting for your work'), open.length ? [] : load(freeJobs(b), [], 'jobs nobody has')]);
+  const row = (i, mainList = false) => {
     const c = cfgOf(i);
     const p = b.projectById.get(i.project_id);
     return `<tr data-item="${esc(i.id)}" tabindex="-1"><td class="pm-sel-cell">${pickBox(i)}</td>
       <td class="pm-mine-title">${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}" title="${esc(i.title)}">${esc(i.title)}</a> <a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>${
-        ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}</td>
+        ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}${(mainList && waiters.get(i.id)) || ''}</td>
       <td class="pm-mine-space"><a href="${projectHref(p?.key || '')}">${esc(p?.name || '')}</a></td>
       <td class="pm-mine-wait">${waitingOn(i)}</td><td class="pm-mine-due">${ie(b, c, i, 'due', 'days')}</td><td class="pm-mine-status">${ie(b, c, i, 'status')}</td></tr>`;
   };
@@ -74,7 +76,7 @@ export async function renderMyWork(el, { config, rerender }) {
   const placed = new Set();
   const block = ([title, list, tone]) => {
     const rows = list.filter((i) => !placed.has(i.id) && placed.add(i.id));
-    return rows.length ? `<tbody class="${tone}"><tr class="pm-mine-group"><td class="pm-sel-cell"></td><th colspan="5" scope="rowgroup">${esc(title)} <span class="muted">${rows.length}</span></th></tr>${rows.map(row).join('')}</tbody>` : '';
+    return rows.length ? `<tbody class="${tone}"><tr class="pm-mine-group"><td class="pm-sel-cell"></td><th colspan="5" scope="rowgroup">${esc(title)} <span class="muted">${rows.length}</span></th></tr>${rows.map((i) => row(i, true)).join('')}</tbody>` : '';
   };
   const approvalRow = (a, mineToDecide) => {
     const it = itemById.get(a.item_id);
@@ -92,10 +94,10 @@ export async function renderMyWork(el, { config, rerender }) {
     ${load.note()}
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
     ${toApprove.length ? `<section class="card pm-work-group is-warn"><h2>Waiting for your approval <span class="muted">${toApprove.length}</span></h2><ul class="pm-work-list">${toApprove.map((a) => approvalRow(a, true)).join('')}</ul></section>` : ''}
-    ${open.length ? table(sections.map(block).join('')) : emptyState(b)}
+    ${open.length ? table(sections.map(block).join('')) : jobs.length ? freeCard(jobs) : emptyState(b)}
     ${asked.length ? `<section class="card pm-work-group"><h2>You asked for approval <span class="muted">${asked.length}</span></h2><ul class="pm-work-list">${asked.map((a) => approvalRow(a, false)).join('')}</ul></section>` : ''}
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
-      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}`;
+      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map((i) => row(i)).join('')}</tbody>`))}`;
   bindCar(el, b, model);
   el.classList.toggle('is-picking', view.picking);
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
@@ -126,6 +128,14 @@ export async function renderMyWork(el, { config, rerender }) {
   bindSelection(el, { b, items: () => all, cfgOf, done: rerender });
   bindQuickAdd(el, { b, done: rerender });
   el.addEventListener('click', async (e) => {
+    const take = e.target.closest('[data-take]');
+    if (take) {
+      const job = jobs.find((j) => j.item.id === take.dataset.take).item;
+      take.disabled = true;
+      if (!(await attempt(() => pm.updateItem(job.id, job.version, { owner_id: b.me })))) return void rerender();   // somebody was faster: show what's left
+      toast(`"${job.title}" is yours.`, 'ok', { undo: async () => { if (await attempt(() => pm.updateItem(job.id, null, { owner_id: null }), 'Handed back. Nobody has it now.')) rerender(); } });
+      return void rerender();
+    }
     if (e.target.closest('[data-shortcuts]')) return void import('./command.js').then((m) => m.helpDialog());
     const t = e.target.closest('[data-approve], [data-reject]');
     if (!t) return;
@@ -135,6 +145,54 @@ export async function renderMyWork(el, { config, rerender }) {
     if (await attempt(() => pm.decideApproval(t.dataset.approve || t.dataset.reject, approve, note), approve ? 'Approved.' : 'Sent back.')) rerender();
   });
 }
+
+/**
+ * 151: who is waiting for my open items: Map(item id → the line under it). The owners of up to two unfinished items that wait on it, then
+ * how many more. Items in Spaces I can't open don't come back from the database, so they are neither named nor counted.
+ */
+async function waitingForMe(b, open) {
+  const mine = new Map(open.filter((i) => i.owner_id === b.me).map((i) => [i.id, i]));
+  if (!mine.size) return new Map();
+  const deps = (await pm.deps([...new Set([...mine.values()].map((i) => i.project_id))])).filter((d) => mine.has(d.from_item));
+  const ids = [...new Set(deps.map((d) => d.to_item))];
+  const next = new Map();
+  for (let n = 0; n < ids.length; n += 100) (await pm.itemsByIds(ids.slice(n, n + 100))).forEach((i) => next.set(i.id, i));
+  const nameOf = firstNames(b.people);
+  const lines = new Map();
+  for (const id of mine.keys()) {
+    const items = deps.filter((d) => d.from_item === id).map((d) => next.get(d.to_item)).filter((i) => i && i.category !== 'done' && i.owner_id && i.owner_id !== b.me);
+    const who = [...new Set(items.map((i) => i.owner_id))];
+    if (!who.length) continue;
+    const names = who.slice(0, 2).map((u) => `<b>${esc(nameOf(u))}</b>`);
+    const more = who.length - names.length;
+    lines.set(id, `<span class="pm-waiters" title="${esc(items.map((i) => `${personName(b, i.owner_id)}: ${i.title}`).join('\n'))}">${more ? `${names.join(', ')} and ${more} more` : names.join(' and ')} ${who.length === 1 ? 'is' : 'are'} waiting for this</span>`);
+  }
+  return lines;
+}
+
+/**
+ * 151: up to three jobs nobody has, for someone with nothing: from their subsystem first, then their division; not late, blocked or waiting on
+ * other work, not a heading (epic) or a milestone, not a request for the builders of a making Space, and only where they may take work on.
+ */
+async function freeJobs(b) {
+  const { subsystem_id: sub, division_id: div } = b.myOrg || {};
+  if (!sub && !div) return [];
+  const spaces = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'assign'));
+  if (!spaces.length) return [];
+  const near = [sub && { f: 'subsystem', v: sub }, div && { f: 'division', v: div }, { f: 'project', op: 'in', v: spaces.filter((p) => (sub && p.subsystem_id === sub) || (div && p.division_id === div)).map((p) => p.id).slice(0, 200) }].filter(Boolean);
+  const { items } = await pm.search({ cars: carFilter(b), limit: 100, sort: 'due', filter: { all: [{ f: 'category', v: 'todo' }, { f: 'unassigned' }, { not: { f: 'blocked' } }, { not: { f: 'overdue' } }, { not: { f: 'open_deps' } }, { f: 'project', op: 'in', v: spaces.map((p) => p.id).slice(0, 200) }, { any: near }] } });
+  if (!items.length) return [];
+  const { cfgOf } = await shapesFor(b, [...new Set(items.map((i) => i.project_id))]);
+  const ours = (i) => !!sub && (i.subsystem_id === sub || (!i.subsystem_id && b.projectById.get(i.project_id)?.subsystem_id === sub));
+  return items.map((item) => ({ item, ours: ours(item), type: cfgOf(item)?.typeById.get(item.type_id), cfg: cfgOf(item) }))
+    .filter(({ type, cfg }) => type && type.level !== 0 && !type.is_milestone && !isProcess(cfg, type))
+    .sort((x, y) => y.ours - x.ours).slice(0, 3)
+    .map((j) => ({ ...j, where: `${j.ours ? `${b.subsystemById.get(sub)?.name || 'Your subsystem'}, your subsystem` : b.subsystemById.get(j.item.subsystem_id)?.name || b.projectById.get(j.item.project_id)?.name || ''}` }));
+}
+const freeCard = (jobs) => `<section class="card pm-free" aria-labelledby="pm-free-title"><h2 id="pm-free-title">Nothing is yours yet. Nobody has these:</h2>
+    <ul>${jobs.map(({ item, where }) => `<li><span class="pm-free-text"><a href="${itemHref(item.key)}">${esc(item.title)}</a><small>${esc([where, item.due_date ? `due ${fmtDate(item.due_date)}` : ''].filter(Boolean).join(' · '))}</small></span>
+      <button type="button" class="btn btn-sm" data-take="${esc(item.id)}" aria-label="I'll take it: ${esc(item.title)}">I'll take it</button></li>`).join('')}</ul>
+    <div class="pm-free-foot"><span>Taking one makes you its owner. You can hand it back.</span><a href="#/projects/all">All spaces</a></div></section>`;
 
 /** Nothing of mine yet: my subsystem's projects (or every project), and how to start. */
 function emptyState(b) {

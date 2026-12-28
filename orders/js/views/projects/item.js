@@ -15,7 +15,7 @@ import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/c
 import { appUrl } from '../../../../shared/onesolar.js';
 import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
-import { bindInline, saveField } from './inline.js';
+import { bindInline, saveField, redrawItem } from './inline.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
 import { itemFiles, addBox } from './itemFiles.js';
@@ -376,7 +376,7 @@ export async function renderItem(el, { config, params, rerender }) {
     boxes = shown.map((q, i) => answerBox(card.querySelectorAll('[data-answer]')[i], q.f, { item, saved: q.saved, mayEdit }));
     return list;
   });
-  const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles, first: attached, elsewhere: (a) => questions.some(({ f }) => f.key === a.field_key) });
+  const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles, onUpload: () => startsItself.get(item.id).run('file'), first: attached, elsewhere: (a) => questions.some(({ f }) => f.key === a.field_key) });
   renderItemFiles(filesCard, { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => again() }).then(someFiles);
   // a photo or file pasted or dropped anywhere on the item goes in Files & links (a drop would otherwise leave the page)
   const body = el.querySelector('.pm-item');
@@ -412,6 +412,19 @@ export async function renderItem(el, { config, params, rerender }) {
     stay();
   };
   const fresh = async (fn, done) => (await attempt(fn, done)) && again();
+  startsItself.set(item.id, { item, run: async (why) => {
+    if (item.owner_id !== b.me || item.category !== 'todo' || item.archived_at) return;
+    const status0 = item.status_id;
+    const moved = await pm.startByItself(item.id, why).catch(() => null);   // the step or file is saved either way
+    if (!moved) return;
+    // the page may have been drawn again meanwhile, with an item of its own
+    const show = (now) => { const at = startsItself.get(item.id).item; Object.assign(at, now); if (el.isConnected) redrawItem(el, b, cfg, at); };
+    show(moved);
+    toast(`Moved to ${cfg.statusById.get(moved.status_id)?.name || 'In Progress'}, because you ${why === 'step' ? 'ticked a step' : 'added a file'}.`, 'ok', { undo: async () => {
+      const back = await attempt(() => pm.undoMove(item.id), `Back to ${cfg.statusById.get(status0)?.name || 'where it was'}. It won't move by itself again.`);
+      if (back) show(back);
+    } });
+  } });
   // the checklist: each tick or step is saved on its own, and only its own rows are drawn again, so nothing being typed is lost
   const checkBox = el.querySelector('[data-check-add] input');
   const drawChecks = () => {
@@ -739,10 +752,19 @@ export async function renderItem(el, { config, params, rerender }) {
   }
 }
 
+/**
+ * 151: what to do when the owner ticks a step or adds a file to an item that hasn't started (item id → { item, run }, set each time
+ * its page is drawn). The database decides: a move that asks for anything, or that they can't make, doesn't happen.
+ */
+const startsItself = new Map();
 /** Saves this item's checklist and says what went wrong; it outlives the page, so it looks for the box when it needs it. */
 function itemChecks(itemId) {
   let left = [];   // steps that weren't added and aren't back in the box
-  const saver = checklistSaver((c) => pm.saveCheck(itemId, c), {
+  const saver = checklistSaver(async (c) => {
+    const now = await pm.saveCheck(itemId, c);
+    if (c.kind === 'tick' && c.done) startsItself.get(itemId)?.run('step');   // not waited for: the tick is saved
+    return now;
+  }, {
     refused(err, c) {
       const box = document.querySelector(`[data-check-add="${CSS.escape(itemId)}"] input`);
       if (c.kind === 'add' && box && !box.value) box.value = c.text;

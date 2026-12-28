@@ -5,7 +5,7 @@ const SESSION = 'sg-orders-fake-session', CAR = 'practice-car.glb';
 const carUrl = document.querySelector('script[data-car]')?.dataset.car;
 const sql = (q, p = []) => window.fakeSql(q, p);
 
-// ---- the people: [short name, name, roles, subsystem, leads it]. The first four are on the switch.
+// ---- the people: [short name, name, roles, subsystem, leads it]. SWITCH says who is on the switch.
 const PEOPLE = [
   ['ada', 'Ada Admin', ['member', 'admin']],
   ['lee', 'Lee Lead', ['member', 'subsystem_lead'], 'Battery Pack', true],
@@ -22,8 +22,9 @@ const PEOPLE = [
   ['cass', 'Cass Seat', ['member'], 'Cockpit', true],
   ['sue', 'Sue Spring', ['member'], 'Suspension', true],
   ['vic', 'Vic Chek', ['member']],
+  ['nia', 'Nia New', ['member'], 'Battery Pack'],
 ];
-const SWITCH = [['mel', 'Member'], ['lee', 'Lead'], ['ada', 'Admin'], ['gus', 'Guest']];
+const SWITCH = [['mel', 'Member'], ['nia', 'New member'], ['lee', 'Lead'], ['ada', 'Admin'], ['gus', 'Guest']];
 const mail = (k) => `practice-${k}@ufl.edu`;
 const TEAM = {
   Aerostructures: ['Aerobody', 'Structures'],
@@ -48,9 +49,10 @@ const WORK = {
       ['Assemble module 5', 'todo', 'mel', 4, { under: 'Build the pack', start: 1, after: ['Busbar drawing'], pri: 'high' }],
       ['Assemble module 6', 'todo', '', 9, { under: 'Build the pack', start: 5, after: ['Assemble module 5'] }],
       ['Order fuse holders', 'todo', 'lee', 2, { under: 'Prove the pack is safe', wait: 'the supplier\'s price, until Friday' }],
-      ['Vent path drawing', 'todo', '', -5, { under: 'Prove the pack is safe' }],
+      ['Vent path drawing', 'todo', 'mel', -5, { under: 'Prove the pack is safe', steps: ['Measure the box', 'Draw the vent holes', 'Ask Lee to check it'] }],
       ['Isolation test', 'todo', 'lee', 20, { under: 'Prove the pack is safe', start: 14, after: ['Assemble module 6'], about: 'Done when every module reads more than 500 ohms per volt to the box.' }],
       ['Label the pack box', 'todo', '', null, {}],
+      ['Cut the insulation sheets', 'todo', '', 12, {}],
       ['Sort the cells by capacity', 'done', 'mel', -14, { under: 'Build the pack', start: -28 }],
       ['Print the cell holders', 'done', 'mel', -9, { under: 'Build the pack', start: -20 }],
       ['Pack ready for the car', 'todo', 'lee', 45, { day: 1 }],
@@ -165,6 +167,22 @@ async function be(email) {
   localStorage.setItem(SESSION, JSON.stringify({ ...s, user: { ...s.user, id, email, user_metadata: { full_name: PEOPLE.find((p) => mail(p[0]) === email)[1] } } }));
 }
 
+/** A work session that has started, with check-in open (Lee's), for the person on the switch: the page a scanned code opens. */
+const SESSION_NOW = `create or replace function public.practice_session() returns text language plpgsql as $f$
+declare v jsonb; v_id uuid;
+begin
+  perform set_config('request.jwt.claim.sub', (select id::text from profiles where email = 'practice-lee@ufl.edu'), false);
+  v := to_jsonb(ev_save_event(null, jsonb_build_object('title', 'Work session', 'category_id', (select id from ev_categories order by sort limit 1), 'location', 'The shop', 'notes', '',
+    'starts_at', now() - interval '10 minutes', 'ends_at', now() + interval '110 minutes', 'invite', '{"all": true}'::jsonb, 'cohosts', '[]'::jsonb, 'ask_rsvp', false, 'allow_walkins', true, 'questions', '[]'::jsonb, 'notify', false)));
+  v_id := coalesce(v ->> 'id', v #>> '{}')::uuid;
+  perform ev_set_checkin(v_id, true);
+  return v_id || '?c=' || (to_jsonb(ev_checkin_code(v_id)) ->> 'code');
+end $f$`;
+async function checkIn() {
+  await sql(SESSION_NOW);
+  location.href = `/events/#/events/checkin/${(await sql('select practice_session() as at'))[0].at}`;
+}
+
 // ---- the switch, where the practice mark is
 const box = document.createElement('details');
 box.className = 'practice-switch';
@@ -193,6 +211,7 @@ try {
     list.append(b);
   };
   for (const [k, what] of SWITCH) button(`${what}: ${PEOPLE.find((p) => p[0] === k)[1]}`, mail(k) === now, async () => { await be(mail(k)); location.reload(); });
+  button('Check in to a work session', null, checkIn);
   button('Start over: everything new', null, async () => { localStorage.clear(); await window.fakeReset(); location.href = '/projects/'; });
   document.addEventListener('click', (e) => { if (!box.contains(e.target)) box.open = false; });
 } catch (e) {
