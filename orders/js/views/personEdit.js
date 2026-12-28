@@ -358,7 +358,9 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     }
     if ('handOver' in d) {   // its own message has the Undo
       const again = () => onDone(p);
-      if (await handOver(p.id, nameOf(p), { again })) (close(), await again());
+      if (!(await handOver(p.id, nameOf(p), { again }))) return;
+      if (!rolesDirty() && !placesDirty()) close();   // what they changed here and haven't saved stays
+      await again();
       return;
     }
     if (d.do) { errors.innerHTML = ''; await acts[d.do](p, b, config); }
