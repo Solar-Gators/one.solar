@@ -56,6 +56,8 @@ export async function signUp(page, { name, email, password }, roles = []) {
     loading, which closed the menu in CI and left "Sign out" hidden). */
 export async function signOut(page) {
   await open(page, '/orders/#/home', '#account-btn');
+  // Home has everything it asked for: signing out in the middle is its own case (tests/signedOutReads.test.mjs).
+  await expect(page.locator('#app .first-load, #app .sk-page, body.is-loading')).toHaveCount(0);
   await expect(async () => {
     if (!(await page.locator('#menu-sign-out').isVisible())) await page.click('#account-btn');
     await page.click('#menu-sign-out', { timeout: 2000 });
