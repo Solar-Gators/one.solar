@@ -150,4 +150,5 @@ export const MIGRATIONS = [
   '148_making_space.sql',
   '149_teams_meetings.sql',
   '150_subsystem_names.sql',
+  '151_more_details_expire.sql',
 ];

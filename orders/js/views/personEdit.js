@@ -95,7 +95,7 @@ export function personActions({ people, done, failed }) {
         label: `Type their email (${p.email}) to confirm`,
         placeholder: p.email,
         hint: `This can't be undone. ${isFormer(p)
-          ? 'Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections, alumni hub details and place in past seasons\' team lists. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'
+          ? 'Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections, alumni hub details and place in past seasons\' team lists. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them. Their email address is kept for one year, in the list of removed people, in the role history and on their evals, then cleared.'
           : 'They never joined the team, so their account goes with everything in it. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'} If they sign up again with that address within the year, they're flagged here.`,
         ok: 'Delete permanently',
         danger: true,

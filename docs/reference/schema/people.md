@@ -135,7 +135,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (57)
+## Helpers, only used inside the database (58)
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
@@ -160,7 +160,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_settings_hash()` → text · 146:224
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
-- `person_details_expire()` → void · 142:595
+- `person_details_expire()` → void · 151:35
+- `person_email_expired(account uuid, email text, before timestamptz)` → bool · 151:23
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
 - `person_org_fill_all_internal()` → int · 057:62
 - `person_org_match(division text, subsystem text, OUT division_id uuid, OUT subsystem_id uuid)` → record · 057:19
@@ -209,7 +210,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_names_now` · 146:424
 - `org_subsystem_orders` · 150:24 · 146's; new: a Chief Engineer's rename.
 - `org_subsystem_renamed` · 099:573
-- `person_account_deleted` · 142:32
+- `person_account_deleted` · 151:80
 - `person_lead_settle` · 128:21
 - `record_settings_version` · 008:228
 - `require_member_write` · 044:80 · Writes by someone not on the team: say which of the two they are.
