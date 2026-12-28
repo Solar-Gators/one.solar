@@ -78,7 +78,7 @@ test('A season that ended says so on every page, stays there on reload and Back,
   await expect(page.locator('.fin-ended [data-stat="Left over"]')).toContainText('$830');
   await expect(page.locator('.fin-ended [data-stat="Left over"]')).toContainText('$330 when it ended');
   await page.click('#fin-late');
-  await page.getByText('Refund', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Refund' }).check();
   await page.fill('#lm-what', 'Foam sent back');
   await page.fill('#lm-amount', '40');
   await page.fill('#lm-on', `${y + 1}-09-12`);
@@ -130,7 +130,8 @@ test('Compare: nothing yet, then the same day last season, all of it, renamed, n
   await q(page, `update app_settings set value = jsonb_set(value, '{budgets}', (value -> 'budgets') || $1::jsonb) where key = 'workflow'`, [JSON.stringify({ amounts: { Aero: '1200', Motor: '400', Solar: '700' }, order: ['Aero', 'Motor', 'Solar'] })]);
   await page.clock.setFixedTime(new Date(`${y + 1}-11-15T12:00:00`));
   await q(page, `insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values ($1, 'New foam', 200, 'Aero', 'received', $2)`, [now, `${y + 1}-10-02`]);
-  await open(page, '/finances/#/finances/compare', '.fc-table');
+  await page.reload();
+  await expect(page.locator('.fc-table')).toBeVisible();
   await expect(page.locator('.fin-compare .fin-top')).toContainText('$200 spent by Nov 15');
   await expect(page.locator('.fin-compare .fin-top')).toContainText(`In ${last} it was $600 by the same day, and $1,170 in all.`);
   const cells = (name) => page.locator(`.fc-table [data-item="${name}"] .num`).allTextContents();
@@ -150,9 +151,10 @@ test('Compare: nothing yet, then the same day last season, all of it, renamed, n
 
   // the site is out a few minutes before its database: still the warning, still nothing to change, just no late money yet
   await q(page, `update app_settings set value = value || '{"schemaVersion": 136}' where key = 'general'`);
+  await page.reload();
+  await expect(page.locator('.fin-tabs')).toBeVisible();
   for (const place of ['purchases', 'budget', 'funding', 'compare']) {
     await page.goto(`/finances/#/finances/${last}/${place}`);
-    await page.reload();
     await expect(band(page), place).toContainText(last);
     await expect(page.locator('#fin-tab > *').first(), place).toBeVisible();
     await expect(page.locator('#fin-late, #fin-tab [data-next], [data-edit-budgets], [data-edit-fund]'), place).toHaveCount(0);
