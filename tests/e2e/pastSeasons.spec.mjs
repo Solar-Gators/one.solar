@@ -128,7 +128,7 @@ test('Compare: nothing yet, then the same day last season, all of it, renamed, n
 
   await page.evaluate(async () => { const { api } = await import('/orders/js/api.js'); await api.renameCategory('Shell', 'Aero'); });
   await q(page, `update app_settings set value = jsonb_set(value, '{budgets}', (value -> 'budgets') || $1::jsonb) where key = 'workflow'`, [JSON.stringify({ amounts: { Aero: '1200', Motor: '400', Solar: '700' }, order: ['Aero', 'Motor', 'Solar'] })]);
-  await page.clock.setFixedTime(new Date(`${y + 1}-11-15T12:00:00`));
+  await page.clock.install({ time: new Date(`${y + 1}-11-15T12:00:00`) });   // running, not fixed: the practice database keeps only files whose time changed
   await q(page, `insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values ($1, 'New foam', 200, 'Aero', 'received', $2)`, [now, `${y + 1}-10-02`]);
   await page.reload();
   await expect(page.locator('.fc-table')).toBeVisible();
