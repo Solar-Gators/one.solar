@@ -1,7 +1,7 @@
-select public.migration_begin(141);
+select public.migration_begin(142);
 
 -- =============================================================================
--- 141: safer accounts
+-- 142: safer accounts
 -- =============================================================================
 --
 --   1. Deleting an account deletes the login and what was only theirs. The profile stays with just the name on it, so
@@ -156,7 +156,7 @@ begin
       from jsonb_array_elements(v_rows) x
       where not (c.attnotnull and x ->> c.attname is not null and not exists (select 1 from profiles p where p.id = (x ->> c.attname)::uuid));
     end loop;
-    if t::text in ('notification_outbox', 'pm_notifications', 'pm_people') then   -- 141: what was only a deleted person's own went with the account
+    if t::text in ('notification_outbox', 'pm_notifications', 'pm_people') then   -- 142: what was only a deleted person's own went with the account
       select coalesce(jsonb_agg(x), '[]') into v_rows from jsonb_array_elements(v_rows) x
       where (t::text = 'pm_people' and x ->> 'kind' <> 'watch')
         or not exists (select 1 from profiles p where p.deleted_at is not null and p.id::text = coalesce(x ->> 'user_id', x ->> 'recipient_id'));
@@ -212,7 +212,7 @@ as $$
                               U&'[[:space:][:cntrl:]\00A0\2000-\200A\202F\205F\3000]+', ' ', 'g'));
 $$;
 
--- 001, and 141: the limits, and the history.
+-- 001, and 142: the limits, and the history.
 create or replace function public.update_my_profile(p_full_name text)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -247,7 +247,7 @@ begin
 end;
 $$;
 
--- 052, and 141: a name is cut to 80 letters.
+-- 052, and 142: a name is cut to 80 letters.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
@@ -281,7 +281,7 @@ end;
 $$;
 
 -- ---- 3. private work on the alumni page -----------------------------------------------------------------------------
--- 052, and 141: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
+-- 052, and 142: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
 create or replace function public.sgaa_share_from_projects(p_project uuid, p_item uuid, p_on boolean)
 returns uuid
 language plpgsql security definer set search_path = public, pg_temp
@@ -292,7 +292,7 @@ declare
   v_need    sgaa_needs;
   v_editor  boolean := sgaa_can('sgaa.edit');
   v_edits   boolean;   -- may edit it in the Workbench
-  v_public  boolean;   -- 141: goes straight onto the public page
+  v_public  boolean;   -- 142: goes straight onto the public page
 begin
   if auth.uid() is null then raise exception 'You must be signed in.' using errcode = '42501'; end if;
   if p_item is not null then
@@ -393,6 +393,81 @@ begin
       where e.published and coalesce(e.ends_at, e.starts_at) > now() - interval '180 days'), '[]'));
 end;
 $$;
+
+-- Same as 052, except: what comes from a private Space is published only by someone who can open that Space.
+create or replace function public.sgaa_save_need(p_id uuid, p jsonb)
+returns uuid
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_id     uuid := p_id;
+  v_status text := coalesce(nullif(p ->> 'status', ''), 'draft');
+  v_cost   numeric;
+  v_old    sgaa_needs;
+begin
+  perform sgaa_require('sgaa.edit');
+  if v_status not in ('draft', 'open', 'met', 'archived') then raise exception 'Unknown status "%".', v_status; end if;
+  begin
+    v_cost := nullif(trim(coalesce(p ->> 'cost', '')), '')::numeric;
+  exception when others then
+    raise exception 'The rough cost has to be a number.';
+  end;
+  if p ? 'contactId' and nullif(p ->> 'contactId', '') is not null
+     and not exists (select 1 from sgaa_contacts where id = (p ->> 'contactId')::uuid) then
+    raise exception 'That contact no longer exists.';
+  end if;
+  if v_id is null then
+    insert into sgaa_needs (title, created_by) values (sgaa_text(p ->> 'title', 120), auth.uid()) returning id into v_id;
+  end if;
+  select * into v_old from sgaa_needs where id = v_id for update;
+  if v_old.id is null then raise exception 'That need no longer exists.'; end if;
+  if v_status in ('open', 'met') and v_old.status not in ('open', 'met') and exists (
+    select 1 from pm_projects p where p.id in (v_old.pm_project_id, (select i.project_id from pm_items i where i.id = v_old.pm_item_id))
+      and p.visibility <> 'team' and not p.id = any(pm_visible())) then
+    raise exception 'This is from a private Space you can''t open. Ask someone in that Space to publish it.' using errcode = '42501';
+  end if;
+  update sgaa_needs set
+    title         = sgaa_text(coalesce(p ->> 'title', title), 120),
+    summary       = sgaa_text(coalesce(p ->> 'summary', summary), 300),
+    body          = sgaa_text(coalesce(p ->> 'body', body), 10000),
+    photo_path    = sgaa_text(coalesce(p ->> 'photo', photo_path), 300),
+    cost_estimate = case when p ? 'cost' then v_cost else cost_estimate end,
+    quantity      = sgaa_text(coalesce(p ->> 'quantity', quantity), 80),
+    subsystem     = sgaa_text(coalesce(p ->> 'subsystem', subsystem), 80),
+    kind          = coalesce(nullif(p ->> 'kind', ''), kind),
+    urgency       = coalesce(nullif(p ->> 'urgency', ''), urgency),
+    contact_id    = case when p ? 'contactId' then nullif(p ->> 'contactId', '')::uuid else contact_id end,
+    met_note      = sgaa_text(coalesce(p ->> 'metNote', met_note), 300),
+    sort          = coalesce((p ->> 'sort')::int, sort),
+    status        = v_status,
+    published_at  = case when v_status in ('open', 'met') then coalesce(published_at, now()) else published_at end,
+    met_at        = case when v_status = 'met' then coalesce(met_at, now()) when v_status = 'open' then null else met_at end,
+    updated_by    = auth.uid(),
+    updated_at    = now()
+  where id = v_id;
+  if (select length(trim(title)) from sgaa_needs where id = v_id) = 0 then raise exception 'Give the need a title.'; end if;
+  return v_id;
+end;
+$$;
+
+/** A Space becomes private: an entry for the whole Space carries its name, so it goes back to a draft. Someone in the Space can publish it again, in other words. */
+create or replace function public.sgaa_space_hidden()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  update sgaa_needs set status = 'draft', updated_at = now()
+  where pm_project_id = new.id and pm_item_id is null and status in ('open', 'met');
+  return null;
+end;
+$$;
+drop trigger if exists sgaa_space_hidden on public.pm_projects;
+create trigger sgaa_space_hidden after update of visibility on public.pm_projects
+  for each row when (old.visibility = 'team' and new.visibility <> 'team') execute function public.sgaa_space_hidden();
+-- Those that are private already and still show their name there.
+update public.sgaa_needs n set status = 'draft', updated_at = now()
+from public.pm_projects p
+where p.id = n.pm_project_id and n.pm_item_id is null and p.visibility <> 'team' and n.status in ('open', 'met') and strpos(lower(n.title), lower(p.name)) > 0;
 
 -- ---- 4. orders brought in from a spreadsheet -------------------------------------------------------------------------
 alter table public.request_events drop constraint if exists request_events_kind_check;
@@ -529,7 +604,7 @@ begin
   update role_changes c set target_email = ''
   where c.target_email <> '' and c.changed_at < c_before and case
     when exists (select 1 from profiles where id = c.target_id) then exists (select 1 from profiles where id = c.target_id and deleted_at < c_before)
-    -- a guest who never joined, or someone deleted before 141: no profile, so the last thing known about them counts
+    -- a guest who never joined, or someone deleted before 142: no profile, so the last thing known about them counts
     else not exists (select 1 from role_changes l where l.target_id = c.target_id and l.changed_at >= c_before)
       and not exists (select 1 from removed_people r where lower(r.email) = lower(c.target_email) and r.removed_at >= c_before) end;
 
@@ -602,7 +677,7 @@ create trigger request_item_link before insert or update of product_link on publ
   for each row execute function public.request_item_link();
 
 -- ---- 7. signed-out errors -------------------------------------------------------------------------------------------
--- 046, and 141: for signed-out pages, what's known is counted before the limit, the rest is counted as left out, and old ones go.
+-- 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out, and old ones go.
 create or replace function public.log_client_error(p jsonb)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -832,7 +907,7 @@ begin
 end;
 $$;
 
-revoke execute on function public.person_account_deleted(), public.deleted_person_stays(), public.clean_person_name(text),
+revoke execute on function public.person_account_deleted(), public.deleted_person_stays(), public.clean_person_name(text), public.sgaa_space_hidden(),
   public.person_details_expire(), public.request_item_link() from public, anon, authenticated;
 
-select public.migration_done(141, '141_safer_accounts.sql');
+select public.migration_done(142, '142_safer_accounts.sql');

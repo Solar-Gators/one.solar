@@ -1,5 +1,5 @@
 /**
- * Safer accounts (migration 141): deleting an account keeps the name on the work, names, private work on the alumni page,
+ * Safer accounts (migration 142): deleting an account keeps the name on the work, names, private work on the alumni page,
  * orders imported from a spreadsheet, personal details that go after a year, links on orders, and signed-out errors.
  *
  *   node tests/saferAccounts.test.mjs
@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { freshDb } from './support/supabase-stub.mjs';
+import { seasonNumbers } from '../orders/js/seasonMath.js';
 
 const db = await freshDb();
 let passed = 0;
@@ -282,6 +283,42 @@ await test('a private Space\'s work isn\'t shared by someone who can\'t see it, 
   assert.ok(!JSON.stringify(await by(null, 'sgaa_hub')).includes('Nose cone'));
 });
 
+await test('a waiting entry from a private Space is published only by someone who can open that Space', async () => {
+  const { space, it } = await item({ space: 'Hidden plans' });
+  await db.query(`update pm_projects set visibility = 'private' where id = $1`, [space.id]);
+  await db.query(`delete from role_permissions where role = 'coordinator' and permission = 'projects.manage'`);
+  const id = await by(admin, 'sgaa_share_from_projects', null, it.id, true);
+  for (const status of ['open', 'met']) await refused(coord, /private Space you can't open/, 'sgaa_save_need', id, { status });
+  await by(coord, 'sgaa_save_need', id, { status: 'draft', summary: 'Better words' });   // the wording is theirs to help with
+  await by(admin, 'sgaa_save_need', id, { status: 'open' });
+  assert.ok(JSON.stringify(await by(null, 'sgaa_hub')).includes('Better words'));
+  await by(coord, 'sgaa_save_need', id, { status: 'open', summary: 'Edited later' });   // public already: editing it is as before
+  // moved into the private Space after it was proposed from an open one
+  const open = await item({ space: 'Open plans' });
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [open.space.id]);
+  const moved = await by(admin, 'sgaa_share_from_projects', null, open.it.id, true);
+  await db.query(`update sgaa_needs set status = 'draft' where id = $1`, [moved]);
+  await db.exec(`set session_replication_role = replica`);
+  await db.query(`update pm_items set project_id = $1 where id = $2`, [space.id, open.it.id]);
+  await db.exec(`set session_replication_role = origin`);
+  await refused(coord, /private Space you can't open/, 'sgaa_save_need', moved, { status: 'open' });
+  // an entry that has nothing to do with the Workbench
+  assert.ok(await by(coord, 'sgaa_save_need', null, { title: 'Carbon cloth', status: 'open' }));
+});
+
+await test('a Space made private later: its name is gone from the page, also as the title of an entry for the whole Space', async () => {
+  const { space, it } = await item({ space: 'Secret Array' });
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space.id]);
+  const [whole, one1] = [await by(admin, 'sgaa_share_from_projects', space.id, null, true), await by(admin, 'sgaa_share_from_projects', null, it.id, true)];
+  const seen = async () => [JSON.stringify(await by(null, 'sgaa_hub')), JSON.stringify(await as(null, () => all('select * from sgaa_needs')))];
+  for (const page of await seen()) assert.ok(page.includes('Secret Array'));
+  await db.query(`update pm_projects set visibility = 'private' where id = $1`, [space.id]);
+  for (const page of await seen()) assert.ok(!page.includes('Secret Array') && page.includes(one1) && !page.includes(whole));
+  assert.equal((await one(`select status from sgaa_needs where id = $1`, [whole])).status, 'draft');
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space.id]);
+  assert.equal((await one(`select status from sgaa_needs where id = $1`, [whole])).status, 'draft', 'nothing is published by itself');
+});
+
 await test('open Spaces work as before', async () => {
   const { it, space } = await item({ space: 'Aero open' });
   await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space.id]);
@@ -386,6 +423,42 @@ await test('no way around it: an approver on a waiting row counts for nothing, a
   await bring(ce, [{ ...SHEET[0], approver: 'Griffin' }]);
   const [r] = await brought();
   assert.deepEqual([r.status, r.plan, r.said, r.changes], ['Submitted', 'any', null, ['Status in the sheet: Submitted', 'Approved by: Griffin', 'Ticket number: 6157', 'Where it is: In the office']]);
+});
+
+await test('Finances and a finished season: waiting imports aren\'t money spent, asked for or compared, until somebody approves them', async () => {
+  const [, ce] = everyRole.find(([r]) => r === 'ce');
+  const season = (await one(`select current_season() s`)).s;
+  const budgets = { field: 'subsystem', amounts: { Aero: 1000 }, order: ['Aero'], parents: {} };
+  await db.query(`insert into app_settings (key, value) values ('workflow', $1) on conflict (key) do update set value = app_settings.value || excluded.value`, [JSON.stringify({ budgets, rules: [] })]);
+  const sheet = SHEET.map((r) => ({ ...r, subsystem: 'Aero' }));
+  const money = async (s = season) => {
+    const kept = (await one(`select season_finances($1, $2) f`, [s, budgets])).f;
+    const x = seasonNumbers({ season: s, requests: kept.requests, purchases: kept.purchases, budgets });
+    const row = x.table.rows.find((r) => r.category === 'Aero') || {};
+    return { orders: kept.requests.filter((r) => r.title.startsWith('Sheet')).map((r) => r.status).sort(), used: row.spent || 0, waiting: row.pipeline || 0 };
+  };
+  const nothing = await money();
+  await bring(ce, sheet);
+  assert.deepEqual(await money(), nothing, 'brought in by someone else: all waiting');
+  assert.equal((await one(`select count(*)::int n from finance_purchases p join requests r on r.id = p.request_id where r.title like 'Sheet %'`)).n, 0);
+  assert.ok((await all(`select season from requests where title like 'Sheet %'`)).every((r) => r.season === season));
+  // approved here: it is money, once, as for any order
+  const { id } = await one(`select id from requests where title = 'Sheet Received'`);
+  await by(admin, 'review_request', id, 'approve', '');
+  const after = await money();
+  assert.deepEqual(after.orders, ['Approved']);
+  assert.ok(after.used + after.waiting > nothing.used + nothing.waiting);
+  // the season ends with the others still waiting: the kept copy has only the approved one
+  const [y] = season.split('-').map(Number);
+  await by(admin, 'start_new_season', `${y + 1}-${y + 2}`);
+  assert.deepEqual(await money(season), after);
+  await db.exec('set constraints all immediate');   // the copy is made when the change is saved
+  const kept = (await one(`select finances -> 'requests' r from season_kept where season = $1`, [season])).r;
+  assert.deepEqual(kept.filter((r) => r.title.startsWith('Sheet')).map((r) => r.status), ['Approved']);
+  // a sheet brought in now belongs to the new season, whatever its dates say; the finished one stays
+  await bring(ce, sheet.map((r) => ({ ...r, title: `${r.title} again` })));
+  assert.ok((await all(`select season from requests where title like '% again'`)).every((r) => r.season === `${y + 1}-${y + 2}`));
+  assert.deepEqual(await money(season), after);
 });
 
 // ---- personal details, one year ------------------------------------------------------------------------------------------

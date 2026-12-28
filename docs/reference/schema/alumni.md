@@ -56,20 +56,20 @@ Read: signed out: `published` or `(published OR sgaa_can('sgaa.edit'::text))`
 - `sgaa_delete_update(id uuid)` → void · 052:503 · needs `sgaa.edit`
 - `sgaa_directory()` → TABLE(user_id uuid, full_name text, grad_year int, majo… · 052:758
 - `sgaa_event_rsvps(event uuid)` → TABLE(user_id uuid, full_name text, email text, guests inte… · 052:571 · needs `sgaa.edit`
-- `sgaa_hub()` → jsonb · 141:344 · needs `sgaa.edit` / `sgaa.messages` / `sgaa.alumni`; signed-out too · Same as 052, except: a private Space isn't named.
+- `sgaa_hub()` → jsonb · 142:344 · needs `sgaa.edit` / `sgaa.messages` / `sgaa.alumni`; signed-out too · Same as 052, except: a private Space isn't named.
 - `sgaa_my_profile()` → jsonb · 052:690
 - `sgaa_request_alum(p jsonb)` → void · 052:795
 - `sgaa_review_alum(user uuid, approve bool, note text)` → void · 052:852 · needs `sgaa.alumni`
 - `sgaa_rsvp(event uuid, going bool, guests int, note text)` → int · 052:659
 - `sgaa_save_contact(id uuid, p jsonb)` → uuid · 052:420 · needs `sgaa.edit`
 - `sgaa_save_event(id uuid, p jsonb)` → uuid · 052:513 · needs `sgaa.edit`
-- `sgaa_save_need(id uuid, p jsonb)` → uuid · 052:355 · needs `sgaa.edit`
+- `sgaa_save_need(id uuid, p jsonb)` → uuid · 142:398 · needs `sgaa.edit` · Same as 052, except: what comes from a private Space is published only by someone who can open that Space.
 - `sgaa_save_profile(p jsonb)` → void · 052:708
 - `sgaa_save_settings(p jsonb)` → void · 052:585 · needs `sgaa.edit`
 - `sgaa_save_update(id uuid, p jsonb)` → uuid · 052:464 · needs `sgaa.edit`
 - `sgaa_send_message(contact uuid, need uuid, subject text, body text)` → uuid · 052:604
 - `sgaa_set_alum(user uuid, on bool)` → void · 052:888 · needs `users.manage`
-- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 141:285 · needs `sgaa.edit` · 052, and 141: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
+- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 142:285 · needs `sgaa.edit` · 052, and 142: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
 - `sgaa_shared_from_projects(project uuid, item uuid)` → jsonb · 052:1067
 
 ## Helpers, only used inside the database (7)
@@ -82,8 +82,9 @@ Read: signed out: `published` or `(published OR sgaa_can('sgaa.edit'::text))`
 - `sgaa_shows(a sgaa_alumni, field text, team bool)` → bool · 052:784
 - `sgaa_text(p text, max int)` → text · 052:77
 
-## Trigger functions (3)
+## Trigger functions (4)
 
 - `guard_alumni_sign_up` · 052:980
 - `sgaa_alum_rejoined` · 052:905 · Reactivating an alum (044) puts them back on the team: they're no longer listed as an alum.
 - `sgaa_item_changed` · 052:1077 · A shared work item that's done shows as met; reopened, it's open again (only needs that are public).
+- `sgaa_space_hidden` · 142:454

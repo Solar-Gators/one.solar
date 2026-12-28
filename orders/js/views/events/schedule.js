@@ -11,7 +11,7 @@ import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, takeFlash, fmtDateTime, askText, renderRichText, todayISO } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput } from '../../events/core.js';
-import { zonedToUtc, utcToZoned, minuteLabel, FREE, MAYBE } from '../../events/slots.js';
+import { utcToZoned, shiftTimes, minuteLabel, FREE, MAYBE } from '../../events/slots.js';
 import { HOLDING, ACTIVE, STATUS_WORDS, STATUS_TONES, MODE_WORDS, shiftFill, FILL_TONES, fillLabel, ruleShiftCount, ruleText, peopleFor,
   suggest, peopleLoad, hoursOf } from '../../events/shifts.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
@@ -155,6 +155,7 @@ export async function renderScheduleForm(el, ctx) {
 // ---- dialogs ------------------------------------------------------------------------------------------------
 const timeOptions = (sel, from = 0, to = 1410, step = 15) => {
   let h = '';
+  if (sel < from || sel > to || (sel - from) % step) h += opt(sel, minuteLabel(sel), true);   // a time that isn't on the list stays as it is
   for (let m = from; m <= to; m += step) h += opt(m, minuteLabel(m), m === sel);
   return h;
 };
@@ -241,10 +242,11 @@ const breakDays = (breaks) => breaks.flatMap((k) => {
 function shiftDialog(b, lists, s, shift = null) {
   const at = shift ? utcToZoned(Date.parse(shift.starts_at), TZ) : { date: todayISO(), minutes: 18 * 60 };
   const end = shift ? utcToZoned(Date.parse(shift.ends_at), TZ) : { minutes: 21 * 60 };
+  const endMin = end.minutes || 1440;   // midnight is the end of the day here, the last choice
   return formDialog({
     title: shift ? 'Change this shift' : 'Add one shift', wide: !shift, submit: shift ? 'Save' : 'Add it',
     body: `<div class="row-fields"><label>Day <input type="date" name="date" required value="${esc(at.date)}"></label>
-        <label>from <select name="start">${timeOptions(at.minutes)}</select></label><label>to <select name="end">${timeOptions(end.minutes, 15, 1440)}</select></label></div>
+        <label>from <select name="start">${timeOptions(at.minutes)}</select></label><label>to <select name="end">${timeOptions(endMin, 15, 1440)}</select></label></div>
       <p class="hint">Eastern time.${shift?.series_id ? ' Changing the time or label means the repeat won\'t change this shift any more.' : ''}${shift ? ' People on it are told; if the time moves they confirm again.' : ''}</p>
       <div class="form-grid"><div class="field span-2"><label for="sh-label">Label <span class="muted">(optional)</span></label><input id="sh-label" name="label" maxlength="80" value="${esc(shift?.shift_label || '')}" placeholder="e.g. Molds"></div>
       <div class="field span-2"><label for="sh-loc">Where</label><input id="sh-loc" name="location" maxlength="200" value="${esc(shift?.location ?? s.location ?? '')}"></div>
@@ -253,10 +255,12 @@ function shiftDialog(b, lists, s, shift = null) {
     onOpen: (f) => !shift && bindRoles(f, b, lists),
     onSubmit: (f) => {
       const e = f.elements;
-      const startMs = zonedToUtc(e.date.value, Number(e.start.value), TZ);
-      let endMs = zonedToUtc(e.date.value, Number(e.end.value), TZ);
-      if (endMs <= startMs) endMs += 864e5;   // past midnight
-      const p = { starts_at: new Date(startMs).toISOString(), ends_at: new Date(endMs).toISOString(), label: e.label.value.trim(), location: e.location.value.trim(), notes: e.notes.value };
+      const p = { label: e.label.value.trim(), location: e.location.value.trim(), notes: e.notes.value };
+      // Only a time that was changed is sent, so changing a label or a note never moves a shift.
+      if (!shift || e.date.value !== at.date || Number(e.start.value) !== at.minutes || Number(e.end.value) !== endMin) {
+        Object.assign(p, shiftTimes(e.date.value, Number(e.start.value), Number(e.end.value), TZ, shift));
+        if (Date.parse(p.ends_at) <= Date.parse(p.starts_at)) throw new Error('The clocks go forward that night, so 2 AM to 3 AM doesn\'t exist. Pick a later end.');
+      }
       if (!shift) {
         p.schedule_id = s.id;
         p.roles = readRoles(f);
@@ -671,8 +675,10 @@ function sheetTab(box, data, ctx) {
   box.addEventListener('click', async (e) => {
     const roleEl = e.target.closest('[data-role]');
     if (e.target.closest('[data-sign-up]') && roleEl) {
+      const btn = e.target.closest('[data-sign-up]');
+      btn.disabled = true;   // a double click signs up once
       const r = await attempt(() => ev.signUp(roleEl.dataset.role, ''));
-      if (!r) return;
+      if (!r) return (btn.disabled = false);
       const st = r.commitment?.status;
       toast(st === 'waitlisted' ? `You're on the waitlist (#${r.commitment.waitlist_pos}). You'll get the place if one opens.` : st === 'requested' ? 'Signed up: the organizers approve it.' : 'You\'re on it');
       if (r.conflicts?.length) toast(`Heads up: you're also on ${r.conflicts.map((c) => c.title).join(', ')} then.`, 'bad');
