@@ -90,8 +90,8 @@ await test('putting the event back brings everything back, as on an event that w
 await test('deleting a Workbench item keeps it and what\'s under it; only people who may delete there see the copy', async () => {
   const before = await count(`pm_checklist where item_id = $1`, [top.id]);
   assert.equal(before, 1);
-  await db.query(`insert into pm_people (item_id, user_id, kind) values ($1, $2, 'watch'), ($1, $3, 'watch'), ($1, $2, 'input')`, [top.id, goner, mel]);
-  await db.query(`insert into pm_notifications (user_id, item_id, title) values ($1, $2, 'x'), ($3, $2, 'x')`, [goner, top.id, mel]);
+  await db.query(`insert into pm_people (item_id, user_id, kind, project_id) values ($1, $2, 'watch', $4), ($1, $3, 'watch', $4), ($1, $2, 'collab', $4)`, [top.id, goner, mel, project.id]);
+  await db.query(`insert into pm_notifications (user_id, item_id, kind, title) values ($1, $2, 'comment', 'x'), ($3, $2, 'comment', 'x')`, [goner, top.id, mel]);
   await by(admin, 'pm_delete_item', top.id, false);
   assert.equal(await count(`pm_items where id = any($1)`, [[top.id, under.id]]), 0);
   const list = await by(admin, 'os_recently_deleted');
@@ -106,7 +106,7 @@ await test('putting the item back brings both items, the checklist and the link 
   const id = Number((await by(admin, 'os_recently_deleted'))[0].id);
   const out = await by(admin, 'restore_deleted_record', id);
   // 138: what a deleted person watched and was told isn't brought back; what they did for the item is
-  assert.deepEqual((await db.query(`select user_id, kind from pm_people where item_id = $1 and user_id = any($2) order by kind`, [top.id, [goner, mel]])).rows, [{ user_id: goner, kind: 'input' }, { user_id: mel, kind: 'watch' }]);
+  assert.deepEqual((await db.query(`select user_id, kind from pm_people where item_id = $1 and user_id = any($2) order by kind`, [top.id, [goner, mel]])).rows, [{ user_id: goner, kind: 'collab' }, { user_id: mel, kind: 'watch' }]);
   assert.deepEqual((await db.query(`select user_id from pm_notifications where item_id = $1 and title = 'x'`, [top.id])).rows.map((r) => r.user_id), [mel]);
   assert.equal(out.path, `projects/#/projects/item/${top.key}`);
   assert.equal((await one(`select parent_id from pm_items where id = $1`, [under.id])).parent_id, top.id);

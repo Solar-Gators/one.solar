@@ -67,7 +67,7 @@ Read: only through functions
 
 ## Functions the website calls (38)
 
-- `log_client_error(p jsonb)` → void · 135:558 · signed-out too · 046, and 135: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
+- `log_client_error(p jsonb)` → void · 138:605 · signed-out too · 046, and 138: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 117:214 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
@@ -96,7 +96,7 @@ Read: only through functions
 - `restore_deleted_record(id bigint)` → jsonb · 111:198
 - `retry_failed_notifications(only_count bool)` → jsonb · 124:200 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 124:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
-- `retry_notification_anyway(id bigint)` → void · 135:524 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
+- `retry_notification_anyway(id bigint)` → void · 138:571 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
@@ -126,7 +126,7 @@ Read: only through functions
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
-- `os_put_back(parts jsonb)` → void · 083:84
+- `os_put_back(parts jsonb)` → void · 138:135 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 096:263 · needs `Space role: delete`

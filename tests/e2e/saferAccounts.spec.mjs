@@ -66,6 +66,7 @@ test('importing a sheet: a Chief Engineer is told first that ordered rows will w
   await sql(page, `insert into profile_roles (user_id, role) select id, 'admin' from profiles`);
   await sql(page, `delete from requests`);
   await sql(page, `delete from import_batches`);
+  await page.goto('about:blank');   // a fresh page, with the new role
   await preview(page);
   await expect(page.locator('[data-import-waits]')).toHaveCount(0);
   const again = answer(page);
