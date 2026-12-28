@@ -254,7 +254,7 @@ await test('search finds exactly what each person finds: orders, sponsors, items
   assert.ok(![...found.mem].some((t) => /private plan/.test(t)) && [...found.admin].some((t) => /private plan/.test(t)));
 });
 
-await test('135: words in a comment or a folder path are found too, only by people who can open that Space, and never in a removed comment', async () => {
+await test('139: words in a comment or a folder path are found too, only by people who can open that Space, and never in a removed comment', async () => {
   for (const [item, where] of [[shown, 'open'], [secret, 'hidden']]) {
     await by(admin, 'pm_comment', item.id, `Quokka torque in the ${where} one`, []);
     await by(admin, 'pm_add_path', item.id, `C:\\Team\\Wombat ${where}`, '');

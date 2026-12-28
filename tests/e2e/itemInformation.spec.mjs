@@ -1,10 +1,10 @@
-// What people put in a work item, as they do it (135): found by what's written in it, a CAD path, a pasted photo, pinned results, "Waiting on…", changing a comment, an empty item that stays short, and the phone's owner / due / priority.
+// What people put in a work item, as they do it (139): found by what's written in it, a CAD path, a pasted photo, pinned results, "Waiting on…", changing a comment, an empty item that stays short, and the phone's owner / due / priority.
 //
 //   PW_PORT=5180 npx playwright test itemInformation
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';
 
-const MIA = { name: 'Mia Lopez', email: 'ii-mia@ufl.edu', password: ['ii', 'fake', 'e2e', '135'].join('-') };
+const MIA = { name: 'Mia Lopez', email: 'ii-mia@ufl.edu', password: ['ii', 'fake', 'e2e', '139'].join('-') };
 const paste = (page, where, { text = '', image = false }) => page.locator(where).first().evaluate(async (box, [t, img]) => {
   const data = new DataTransfer();
   if (t) data.setData('text/plain', t);

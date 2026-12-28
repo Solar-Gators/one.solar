@@ -801,9 +801,9 @@ export function conditionDialog(b, current, ctx = {}, title = 'Filter') {
 }
 
 /** What an item is held up by, short enough for a table ('' when nothing is). */
-/** What a blocked item waits on, in a few words: "Waiting on: Alex, until Friday" (135). */
+/** What a blocked item waits on, in a few words: "Waiting on: Alex, until Friday" (139). */
 export const waitWords = (i) => (!i.blocked_reason ? 'Blocked' : /^(waiting|blocked)/i.test(i.blocked_reason) ? i.blocked_reason : `Waiting on: ${i.blocked_reason}`);
-/** Why a search found this item, when its title doesn't say so: "In a comment: …hottest next to the main fuse" (135). */
+/** Why a search found this item, when its title doesn't say so: "In a comment: …hottest next to the main fuse" (139). */
 export function foundLine(i) {
   if (!i.found) return '';
   const { in: place, text, q } = i.found;

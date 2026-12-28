@@ -4,7 +4,7 @@
  * the car, and its Space opens. Under it the same as ordinary links, there at once and for every Space: folded up while the picture
  * works, or always open where the picture is too small to read the subsystems on the boards. The car itself is ../../car/model.js, which
  * PLM Vault uses too; its file and 3D library are only fetched once the page is drawn and the car is in sight. Members may read that
- * one file and nothing else of the Vault (136).
+ * one file and nothing else of the Vault (140).
  */
 import { esc } from '../../ui.js';
 import { supabase } from '../../supabase.js';

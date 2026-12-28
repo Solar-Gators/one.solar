@@ -41,7 +41,7 @@ the panel beside a board or list and on its own page: same place, same focus, an
 closes what's open in the item first, then leaves the box being written in, and only then closes the panel. Deleting closes
 it, says so and offers Undo; a copy is offered with *Open it*.
 
-### The car (migration 136)
+### The car (migration 140)
 
 The first page opens on the team's 3D model on the track, if an Admin has added one in the PLM Vault (`docs/vault.md`). Across the
 track is a garage for each division of the car, with its name and its subsystems painted on the board. Point at a garage and its whole
@@ -418,7 +418,7 @@ original in Microsoft 365.
 - The same model holds GitHub, Onshape / GrabCAD, Google Drive and other one.solar apps (GatorWire, Orders…).
 - `pm_resources.meta` is there for a later Graph sync (file ids, modified dates) without changing what's stored.
 
-## Keeping information in an item (135)
+## Keeping information in an item (139)
 
 - **Search finds what's written.** The search on lists and boards, Ctrl+K and the one.solar search look in titles and keys, and in
   descriptions, "done means", what an item is waiting on, text fields, comments, checklist steps, and the names of files, links and

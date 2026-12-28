@@ -51,7 +51,7 @@ export const pm = {
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),
   divisions: () => rows(() => supabase.from('org_divisions').select('*').order('sort').order('name').order('id')),
-  /** The 3D car for the first page (136): { path, parts }, or null. */
+  /** The 3D car for the first page (140): { path, parts }, or null. */
   carModel: () => call('pm_car_model'),
   subsystems: () => rows(() => supabase.from('org_subsystems').select('*').order('sort').order('name').order('id')),
 
@@ -72,7 +72,7 @@ export const pm = {
     const [statuses, types, transitions, fields, layouts] = await Promise.all([get('pm_statuses'), get('pm_types'), get('pm_transitions'), get('pm_fields'), get('pm_layouts')]);
     return { statuses, types, transitions, fields, layouts };
   },
-  /** { total, items }; with `q`, an item found by what's written in it says where: found { in, text, q } (135). */
+  /** { total, items }; with `q`, an item found by what's written in it says where: found { in, text, q } (139). */
   search: async (p) => sayWhat(await call('pm_search', { p: only(p) }), p.q),
   /** Every item matching a filter, a page at a time, up to `max` (boards, timelines, calendars). */
   async searchAll(p, max = 3000) {
@@ -196,9 +196,9 @@ export const pm = {
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
   comment: (itemId, body, mentions) => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }),
-  /** 135: pin a comment to the top of its item, or unpin it. */
+  /** 139: pin a comment to the top of its item, or unpin it. */
   pinComment: (id, on) => call('pm_pin_comment', { p_id: id, p_on: on }),
-  /** 135: a folder path next to the item's files (text only), and a name for a file, link or path. */
+  /** 139: a folder path next to the item's files (text only), and a name for a file, link or path. */
   addPath: (itemId, path, label = '') => call('pm_add_path', { p_item: itemId, p_path: path, p_label: label }),
   nameFile: (id, label) => call('pm_name_file', { p_id: id, p_label: label }),
   editComment: (id, body) => call('pm_edit_comment', { p_id: id, p_body: body }),

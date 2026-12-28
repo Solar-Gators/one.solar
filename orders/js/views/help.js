@@ -80,7 +80,7 @@ export function appsHTML(url = appUrl) {
   return `<dl class="help-apps">${apps.map((a) => `<div><dt><a href="${esc(/^https?:/.test(a.href) ? a.href : url(a.href))}">${esc(a.name)}</a></dt><dd>${esc(a.blurb || '')}</dd></div>`).join('')}</dl>`;
 }
 
-/** 135: what people have, and where it goes in Workbench. */
+/** 139: what people have, and where it goes in Workbench. */
 const WHERE = [
   ['A test result or a decision', 'Write it as a comment, then press "Pin" under it. It stays under Pinned at the top of the item.'],
   ['A photo', 'Paste it or drop it anywhere on the item. On a phone: "Add a photo" next to Comment.'],
