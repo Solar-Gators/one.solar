@@ -1,7 +1,6 @@
 select public.migration_begin(143);
 
--- 143: the same number everywhere. !! 143 IS A STAND-IN NUMBER (after 142_safer_accounts.sql).
--- Give this file the next free number before it is pushed.
+-- 143: the same number everywhere.
 --
 -- One order was followed through every app, and these places said something else than its own page:
 --   * a line's cost is rounded to the cent on the pages, but wasn't in the database (budgets, approvals, what an AI is told);
