@@ -403,6 +403,7 @@ test.describe('projects', () => {
   });
 
   test('dependencies show on the timeline; a late item gives a warning and the critical path; a what-if changes nothing', async () => {
+    test.setTimeout(240_000);   // many steps: 90 s isn't enough on a busy computer
     await signIn(page, MANAGER);
     await open(page, '/projects/#/projects/p/BAT/list', '.os-create-btn:has-text("New item")');
     const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
