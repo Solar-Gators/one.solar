@@ -94,3 +94,32 @@ for (const [size, viewport] of [['laptop', { width: 1280, height: 620 }], ['phon
     expect(problems).toEqual([]);
   });
 }
+
+test('The panel beside a list: Esc leaves the box, not the panel; approving moves neither the list nor the panel', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await signUp(page, { name: 'Lee Lead', email: 'stay-peek@ufl.edu', password }, ['admin', 'treasurer', 'ce']);
+  for (let n = 1; n <= 30; n++) await request(page, `SG27-${800 + n}`, `Order ${n}`);
+  await open(page, '/orders/#/requests', 'tr[data-href]');
+  const row = page.locator('#results tr[data-href]').nth(22);
+  await row.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await row.locator('td').nth(1).click();
+  const peek = page.locator('aside.peek');
+  await expect(peek.locator('[data-comment-form]')).toBeVisible();
+  const was = await y(page);
+  expect(was).toBeGreaterThan(200);
+  await peek.locator('#r-comment').click();
+  await page.keyboard.type('Zinc ones, please');
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeVisible();
+  await expect(peek.locator('#r-comment')).toHaveValue('Zinc ones, please');
+  await peek.locator('[data-decision="approve"]').click();
+  await expect(peek.locator('#order-form')).toBeVisible();
+  await stays(page, was);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('Escape');
+  await expect(peek).toHaveCount(0);
+  await stays(page, was);
+  expect(problems).toEqual([]);
+});

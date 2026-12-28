@@ -2,7 +2,7 @@
  * "Peek": a click on a row in a list opens that record in a panel on the right, without leaving the list
  * (Orders → Requests, Inventory → Items; W1: Workbench work items from the List, Board, Backlog, Timeline and
  * Calendar). The panel shows the record's own page, so everything on it works the same.
- *   - Esc or × closes it; ↑ / ↓ (or K / J) open the previous / next row; "Open full page" goes to the record's page.
+ *   - Esc or × closes it (Esc in a half-written box only leaves the box); ↑ / ↓ (or K / J) open the previous / next row; "Open full page" goes to the record's page.
  *   - Ctrl / ⌘ / Shift / middle click, and phones (up to 760px wide), still open the full page.
  *   - Anything changed in the panel shows in the list once the panel closes.
  *
@@ -12,6 +12,9 @@
  *   with the record open can be copied and sent; openPeek(container, href, opts) opens one from such an address.
  */
 import { esc, errorBox } from './ui.js';
+import { carryTyping, restoreTyping } from './keepTyping.js';
+import { keepSections } from './keepPlace.js';
+import { draftOwner } from '../../shared/drafts.js';
 
 // Which pages can be peeked, by their address: the record's id from the address, and how to draw its page.
 const KINDS = [
@@ -30,6 +33,9 @@ const kindOf = (href) => {
 };
 const narrow = () => matchMedia('(max-width: 760px)').matches;
 const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
+
+/** Something is written in this box that isn't saved. */
+const typedIn = (t) => (t.isContentEditable ? !!t.textContent.trim() : t.matches('input, textarea') && t.value !== t.defaultValue);
 
 let panel = null;   // the one panel on the page: { el, body, list, href, changed, ctx, seq }
 
@@ -63,6 +69,8 @@ function onKey(e) {
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
+    // half-typed words: Esc leaves the box, and the next one closes the panel
+    if (panel.el.contains(e.target) && typing(e.target) && typedIn(e.target)) return e.target.blur();
     return close();
   }
   if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -122,7 +130,9 @@ async function show(list, row, ctx, share = null) {
 
   const seq = ++panel.seq;
   const p = panel;
+  let again = false;
   const draw = async () => {
+    const who = draftOwner();
     const target = document.createElement('div');
     target.className = 'peek-page';
     try {
@@ -132,7 +142,17 @@ async function show(list, row, ctx, share = null) {
       target.innerHTML = errorBox(err);
     }
     if (panel !== p || p.seq !== seq) return;   // closed, or another row was picked meanwhile
+    // drawn again after a save: the same place, the same open sections, and what was being typed
+    const typeOn = again ? carryTyping(p.body, target, who) : () => {};
+    const stayOn = keepSections(p.body, target, again);
+    const y = again ? p.body.scrollTop : 0;
+    if (again) (target.style.minHeight = `${p.body.scrollHeight}px`, setTimeout(() => (target.style.minHeight = ''), 1500));
     p.body.replaceChildren(target);
+    p.body.scrollTop = y;
+    typeOn();
+    stayOn();
+    restoreTyping(target);
+    again = true;
   };
   p.body.innerHTML = `<p class="muted peek-loading">Loading ${esc(found.kind.label.toLowerCase())}…</p>`;
   await draw();
