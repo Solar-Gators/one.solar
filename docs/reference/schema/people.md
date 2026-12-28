@@ -103,13 +103,13 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
 - `org_archive_division(id uuid, archived bool)` → void · 050:891 · needs `inventory.manage` / `settings.edit`
 - `org_archive_subsystem(id uuid, archived bool)` → void · 050:946 · needs `inventory.manage` / `settings.edit`
-- `org_choose_leads(subsystem uuid, people uuid[])` → void · 135:26 · needs `users.manage`
+- `org_choose_leads(subsystem uuid, people uuid[])` → void · 138:26 · needs `users.manage`
 - `org_copy_from_evals()` → int · 050:990 · needs `inventory.manage` / `settings.edit`
-- `org_reorder(kind text, ids uuid[])` → void · 135:307
+- `org_reorder(kind text, ids uuid[])` → void · 138:307
 - `org_save_division(id uuid, name text, sort int)` → uuid · 050:866 · needs `inventory.manage` / `settings.edit`
 - `org_save_subsystem(id uuid, division uuid, name text, sort int)` → uuid · 050:915 · needs `inventory.manage` / `settings.edit`
 - `person_org_fill_from_evals()` → int · 057:76 · needs `users.manage`
-- `person_save(user uuid, roles text[], items jsonb)` → void · 135:487
+- `person_save(user uuid, roles text[], items jsonb)` → void · 138:487
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 044:400 · needs `users.manage`
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
@@ -141,14 +141,14 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `is_former_member(user uuid)` → bool · 044:32
 - `leave_led_subsystem(user uuid, sub uuid)` → jsonb · 115:468
 - `log_role_change(target uuid, old text[], new text[], via text, note text)` → void · 042:96
-- `org_choices_sorted(list jsonb)` → jsonb · 135:261
-- `org_cond_renamed(cond jsonb, old text, new text, both bool)` → jsonb · 135:92
-- `org_form_renamed(form jsonb, old text, new text, both bool)` → jsonb · 135:116
-- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 135:205
+- `org_choices_sorted(list jsonb)` → jsonb · 138:261
+- `org_cond_renamed(cond jsonb, old text, new text, both bool)` → jsonb · 138:92
+- `org_form_renamed(form jsonb, old text, new text, both bool)` → jsonb · 138:116
+- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 138:205
 - `org_reorder_050(kind text, ids uuid[])` → void · 050:969 · needs `inventory.manage` / `settings.edit`
-- `org_rules_renamed(workflow jsonb, old text, new text, both bool)` → jsonb · 135:139
-- `org_rules_tell_apart(workflow jsonb, old text, new text)` → bool · 135:149
-- `org_settings_hash()` → text · 135:196
+- `org_rules_renamed(workflow jsonb, old text, new text, both bool)` → jsonb · 138:139
+- `org_rules_tell_apart(workflow jsonb, old text, new text)` → bool · 138:149
+- `org_settings_hash()` → text · 138:196
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
@@ -195,8 +195,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `link_after_profile_change` · 012:123 · Someone signs up or fixes their name: pick up their old requests.
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110
-- `org_names_now` · 135:319
-- `org_subsystem_orders` · 135:271
+- `org_names_now` · 138:319
+- `org_subsystem_orders` · 138:271
 - `org_subsystem_renamed` · 099:573
 - `person_lead_settle` · 128:21
 - `record_settings_version` · 008:228
