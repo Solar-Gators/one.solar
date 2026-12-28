@@ -216,7 +216,14 @@ test.describe('signed in as an Admin', () => {
     const side = page.locator('.os-side');
     await expect(side.locator('.os-app.open #main-nav')).toBeVisible();   // Orders' own pages, under Orders
     await expect(side.locator('.os-apps')).toContainText('Workbench');
-    await side.locator('details.os-more summary').click();
+    // its headings are the home screen's; one that's folded stays folded, also after a reload
+    await expect(side.locator('.os-head')).toHaveText(['Team apps', 'Engineering tools', 'Links']);
+    await side.locator('.os-head', { hasText: 'Engineering tools' }).click();
+    await expect(side.locator('a', { hasText: 'Scope Map' })).toBeHidden();
+    await page.reload();
+    await expect(side.locator('.os-head')).toHaveCount(3);
+    await expect(side.locator('a', { hasText: 'Scope Map' })).toBeHidden();
+    await side.locator('.os-head', { hasText: 'Engineering tools' }).click();
     await side.locator('a', { hasText: 'Scope Map' }).first().click();
     await expect(page).toHaveURL(/\/scope-map\//);
     await expect(page.locator('#pageTitle')).toBeVisible();

@@ -551,7 +551,8 @@ function draw() {
 
   const cards = cardsOf(settings);
   const shown = cards.filter((c) => sees(c));
-  if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs); // for the app switcher in every app's top bar
+  if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs, sectionsOf(settings, cards),
+    cards.filter((c) => !sees(c) && allowed(c.access)).map((c) => c.id)); // for the sidebar and the app switcher in every app's top bar
   const match = (c) => !query || `${c.name} ${c.blurb}`.toLowerCase().includes(query);
   $('#search-wrap').hidden = shown.length < 7 && !query;
 

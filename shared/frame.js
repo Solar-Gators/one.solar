@@ -11,8 +11,8 @@
  *     inboxCount: async () => 3,  // optional: the number on Inbox (what's waiting on you, from every app)
  *   });
  *
- * Sidebar (Linear-style): search (Ctrl/⌘ + K), Inbox, Today, My work, the apps you can open (the one you're in shows
- * its own pages under it), Help, Admin, and you. The page's top bar keeps the app's name, one "+ Create" menu (the
+ * Sidebar (Linear-style): search (Ctrl/⌘ + K), Inbox, Today, My work, the apps you can open under the home screen's
+ * own headings and in its order (the one you're in shows its own pages under it; a heading folds), Help, and you. The page's top bar keeps the app's name, one "+ Create" menu (the
  * same everywhere, the app you're in first; a page can make it its own button, setMainAction) and the Inbox bell. Phones: Today, Inbox, Create, Apps (the sidebar as a
  * drawer) and Me along the bottom.
  *
@@ -21,7 +21,7 @@
  */
 import { appUrl } from './onesolar.js';
 import { openPalette, PALETTE_KEY } from './command-palette.js';
-import { listApps } from './app-switcher.js';
+import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo } from './account-menu.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -74,8 +74,6 @@ export const CREATE = [
   { app: 'inventory', label: 'Receive a delivery', where: 'Inventory', href: 'inventory/#/inventory/receive', perm: ['inventory.receive', 'inventory.manage'] },
 ];
 
-/** Which apps sit under "Apps" (the rest of the home screen's cards are tools and links, under "More"). */
-const TEAM_APPS = ['orders', 'projects', 'vault', 'inventory', 'finances', 'sponsors', 'events', 'evals', 'sgaa'];
 /** Names and addresses of the apps built from the shared code, for when the list above doesn't have them. */
 const THIS_APP = {
   orders: { name: 'Orders', href: 'orders/' }, projects: { name: 'Workbench', href: 'projects/' }, inventory: { name: 'Inventory', href: 'inventory/' },
@@ -112,15 +110,19 @@ function row({ href, label, ico, current = false, count = '', countAttr = '', cl
     countAttr ? `<span class="os-count" ${countAttr} hidden></span>` : count ? `<span class="os-count">${esc(count)}</span>` : ''}</a>`;
 }
 
-/** The sidebar's HTML: brand, search, places, apps (with this app's pages), more, help/admin. */
-function sidebarHTML({ app, apps, member, can }) {
+/** The headings someone folded, remembered in this browser. */
+const FOLDED = 'onesolar:folded-groups';
+const foldedGroups = () => { try { return JSON.parse(localStorage.getItem(FOLDED)) || []; } catch { return []; } };
+function rememberFold(id, folded) {
+  try { localStorage.setItem(FOLDED, JSON.stringify([...foldedGroups().filter((x) => x !== id), ...(folded ? [id] : [])])); } catch {}
+}
+
+/** The apps, as on the home screen: its headings, names and order. The app you're in is always there, and never folded away. */
+async function appsHTML({ app, apps }) {
   apps = [...apps];
   // The app you're in is always listed (with its pages under it), even if the home screen hides its card.
-  if (app && !apps.some((a) => a.id === app) && THIS_APP[app]) apps = [...apps, { id: app, ...THIS_APP[app] }];
-  const team = apps.filter((a) => TEAM_APPS.includes(a.id));
-  const more = apps.filter((a) => !TEAM_APPS.includes(a.id) && a.id !== 'admin');
-  const admin = apps.find((a) => a.id === 'admin');
-  const projects = apps.some((a) => a.id === 'projects');
+  if (app && !apps.some((a) => a.id === app) && THIS_APP[app]) apps = [...apps, { id: app, section: 'apps', ...THIS_APP[app] }];
+  const folded = foldedGroups();
   const appRow = (a) => {
     const external = /^https?:/i.test(a.href);
     const on = a.id === app;
@@ -129,6 +131,12 @@ function sidebarHTML({ app, apps, member, can }) {
       ${on ? '<div class="os-subs" data-os-subs></div>' : ''}
     </div>`;
   };
+  return (await groupApps(apps)).map((g) => `<details class="os-more" data-group="${esc(g.id)}"${!folded.includes(g.id) || g.apps.some((a) => a.id === app) ? ' open' : ''}><summary class="os-head" title="${esc(g.name)}">${esc(g.name)}</summary><nav aria-label="${esc(g.name)}">${g.apps.map(appRow).join('')}</nav></details>`).join('');
+}
+
+/** The sidebar's HTML: brand, search, places, the apps, help. */
+function sidebarHTML({ app, apps, groups, member }) {
+  const projects = apps.some((a) => a.id === 'projects');
   return `
     <a class="os-brand" href="${esc(appUrl(''))}" aria-label="one.solar: Today">
       <img class="brand-logo" data-auto-logo src="${esc(appUrl('shared/assets/solar-gators-logo.png'))}" alt="Solar Gators" width="800" height="237">
@@ -143,13 +151,11 @@ function sidebarHTML({ app, apps, member, can }) {
       ${member && projects ? row({ href: appUrl('projects/#/projects'), label: 'My work', ico: 'mywork', current: app === 'projects' && /^#\/projects\/?$/.test(location.hash || '') }) : ''}
       ${member ? row({ href: appUrl('people/'), label: 'People', ico: 'people', current: app === 'people' }) : ''}
     </nav>
-    ${team.length ? `<div class="os-head">Apps</div><nav class="os-apps" aria-label="Apps">${team.map(appRow).join('')}</nav>` : ''}
-    ${more.length ? `<details class="os-more"${more.some((a) => a.id === app) ? ' open' : ''}><summary class="os-head">More</summary><nav aria-label="More">${more.map(appRow).join('')}</nav></details>` : ''}
+    <div class="os-apps" data-os-apps>${groups}</div>
     <div class="os-grow"></div>
-    <nav class="os-foot" aria-label="Help and settings">
+    <nav class="os-foot" aria-label="Help">
       ${member ? row({ href: appUrl('inbox/#/deleted'), label: 'Recently deleted', ico: 'trash', current: app === 'inbox' && /^#\/deleted/.test(location.hash || '') }) : ''}
       ${row({ href: appUrl('help/'), label: 'Help', ico: 'help', current: app === 'help' })}
-      ${admin ? `<div class="os-app${app === 'admin' ? ' open' : ''}" data-app-id="admin">${row({ href: appUrl(admin.href), label: admin.name, ico: 'admin' })}${app === 'admin' ? '<div class="os-subs" data-os-subs></div>' : ''}</div>` : ''}
     </nav>
     <div class="os-me" data-os-me></div>`;
 }
@@ -221,6 +227,7 @@ export function updateCrumbs() {
 export async function mountFrame({ app = '', nav = null, account = null, can = () => true, member = true, inboxCount = null, onReport = null } = {}) {
   if (state) return state.refresh?.();
   const apps = await listApps({ can }).catch(() => []);
+  let groups = await appsHTML({ app, apps }).catch(() => '');
   document.body.classList.add('os-framed');
   try { localStorage.setItem('onesolar:framed', '1'); } catch {}
   window.osBootDone?.(true);
@@ -230,8 +237,12 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   side.className = 'os-side';
   side.id = 'os-side';
   side.setAttribute('aria-label', 'one.solar');
-  side.innerHTML = sidebarHTML({ app, apps, member, can });
+  side.innerHTML = sidebarHTML({ app, apps, groups, member });
   document.body.prepend(side);
+  side.addEventListener('click', (e) => {   // folding a heading (not 'toggle': that also comes when a page opens one by itself)
+    const box = e.target.closest('details[data-group] > summary')?.parentElement;
+    if (box) rememberFold(box.dataset.group, box.open);
+  });
   // The first Tab on a page: straight to the page, past the sidebar's links (a button: an address with # changes the page)
   const skip = document.createElement('button');
   skip.type = 'button';
@@ -398,7 +409,13 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   if (cached !== null) setInboxCount(cached);
   if (member && inboxCount) inboxCount().then((n) => n != null && setInboxCount(n)).catch(() => {});
 
-  state = { side, setDrawer, refresh: () => {} };
+  // The home screen draws again after a change to its cards or favorites: the sidebar follows (other pages: on their next load)
+  const refresh = async () => {
+    if (subs) return;
+    const now = await appsHTML({ app, apps: await listApps({ can }) }).catch(() => groups);
+    if (now !== groups) side.querySelector('[data-os-apps]').innerHTML = groups = now;
+  };
+  state = { side, setDrawer, refresh };
   return state;
 }
 
