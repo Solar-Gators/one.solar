@@ -94,13 +94,18 @@ const drawnOpen = new WeakMap();   // how a section was when its page was drawn:
 const describe = (c) => (c.id ? `#${CSS.escape(c.id)}` : c.tagName.toLowerCase() + [...c.attributes]
   .filter((a) => a.name.startsWith('data-') || ['name', 'href', 'aria-label'].includes(a.name)).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join(''));
 
+/** The only button like this one: the same name and the same words on it (numbers may differ). */
+const words = (b) => b.textContent.replace(/[\d\s]+/g, ' ').trim();
+const alike = (root, what, b) => [...root.querySelectorAll(what)].filter((x) => words(x) === words(b));
+
 let pressed = null;   // a button is switched off while it saves, and then has no focus to ask for
 globalThis.document?.addEventListener('focusin', (e) => (pressed = e.target));
 
 /**
  * Just before `fresh` replaces what's in `old`. `same`: it's the same page drawn again, so the sections they opened or
  * closed are the same in it. Call the answer once `fresh` is on the page:
- * it gives the keyboard back to the button that had it.
+ * it gives the keyboard back to the button that had it. Not sure it's the same one ("Mark as Ordered" is gone, one of
+ * several "Remove"s): no button gets it, or a second Enter would do something they never chose.
  */
 export function keepSections(old, fresh, same) {
   const now = sections(fresh);
@@ -115,9 +120,11 @@ export function keepSections(old, fresh, same) {
   const was = document.activeElement === document.body ? pressed : document.activeElement;
   const button = was && old.contains(was) && was.matches('button, a[href], summary') ? was : null;
   const what = button && describe(button);
-  const at = button ? [...old.querySelectorAll(what)].indexOf(button) : -1;
+  const sure = button && alike(old, what, button).length === 1;
   return () => {
-    if (button && document.activeElement === document.body) fresh.querySelectorAll(what)[at]?.focus({ preventScroll: true });
+    if (!sure || document.activeElement !== document.body) return;
+    const now = alike(fresh, what, button);
+    if (now.length === 1) now[0].focus({ preventScroll: true });
   };
 }
 

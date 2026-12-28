@@ -4,7 +4,7 @@
  * own pages have their own tests.)
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, answer } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql, answer } from './helpers.mjs';
 
 const password = 'fake-only-stay-pass-1';
 const PHONE = { width: 390, height: 844 };
@@ -300,7 +300,7 @@ test('A half-written comment stays when something else is saved: a request, an e
   expect(problems).toEqual([]);
 });
 
-test('A comment is never brought back once it may be posted: a reload while it is sent, a refusal, no answer', async ({ page }) => {
+test('A comment that is being sent is never lost and never posted twice unseen: a reload, a refusal, no answer, a list that fails', async ({ page }) => {
   test.setTimeout(180000);
   await signUp(page, { name: 'Lee Lead', email: 'stay-sent@ufl.edu', password }, ['admin']);
   await request(page, 'SG27-911', 'Bolts');
@@ -351,15 +351,121 @@ test('A comment is never brought back once it may be posted: a reload while it i
   await expect(written(page)).toHaveValue('');
   await expect(error).toHaveText('');
 
-  // no answer and not there: back in the box to try again, but not after a reload
+  // no answer and not there: the words stay, also after a reload, and the box says they may be posted already
   await next(false, lost);
   await comment(page, 'Three');
   await page.keyboard.press('Enter');
-  await expect(error).toContainText('may or may not be posted');
+  await expect(error).toContainText('may already be posted');
   await expect(written(page)).toHaveValue('Three');
   await reload();
-  await expect(written(page)).toHaveValue('');
+  await expect(written(page)).toHaveValue('Three');
+  await expect(error).toContainText('may already be posted');
   expect(await inDatabase()).toBe(2);
+
+  // the page is loaded again while it's being sent, and it never arrived: the words are there, with the same line
+  await next(false, null);
+  await page.locator('[data-comment-form] [type="submit"]').click();
+  await reload();
+  await expect(written(page)).toHaveValue('Three');
+  await expect(error).toContainText('may already be posted');
+  await page.locator('[data-comment-form] [type="submit"]').click();
+  await expect(said).toHaveCount(3);
+  await expect(written(page)).toHaveValue('');
+  await expect(error).toHaveText('');
+
+  // posted, but the list can't be read again: it says it was posted
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const { from } = supabase;
+    supabase.from = function (table) {
+      if (table !== 'os_comments') return from.call(supabase, table);
+      const no = { select: () => no, eq: () => no, order: async () => (supabase.from = from, { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } }) };
+      return no;
+    };
+  });
+  await comment(page, 'Four');
+  await page.keyboard.press('Enter');
+  await expect(error).toContainText('Your comment is posted');
+  await expect(written(page)).toHaveValue('');
+  expect(await inDatabase()).toBe(4);
+});
+
+test('A comment refused after someone else signed in on the same page stays out of their box', async ({ page }) => {
+  test.setTimeout(180000);
+  const next = { name: 'Ben Second', email: 'stay-ben@ufl.edu', password };
+  await signUp(page, next, ['admin']);
+  await signOut(page);
+  await signUp(page, { name: 'Ana First', email: 'stay-ana@ufl.edu', password }, ['admin']);
+  await request(page, 'SG27-921', 'Bolts');
+  await open(page, '/orders/#/requests/SG27-921', '[data-comment-form] .rt-area');
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const rpc = supabase.rpc.bind(supabase);
+    supabase.rpc = (fn, args) => (fn === 'os_add_comment' ? new Promise((done) => (window.refuse = () => done({ data: null, error: { message: 'Not allowed here.', code: '42501' } }))) : rpc(fn, args));
+  });
+  await comment(page, 'Only for Ana');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.refuse);
+  await mark(page, '[data-comment-form]');
+  await page.evaluate(async ([email, pass]) => (await import('/orders/js/auth.js')).auth.signIn(email, pass), [next.email, password]);
+  await redrawn(page, '[data-comment-form]');
+  await expect(page.locator('#account-btn')).toContainText('Ben');
+  await page.evaluate(() => window.refuse());
+  await settled(page);
+  await expect(written(page)).toHaveValue('');
+  expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain('Only for Ana');
+});
+
+test('Saved with the keyboard: it goes back to the same button, never to another one', async ({ page }) => {
+  await signUp(page, { name: 'Lee Lead', email: 'stay-keys@ufl.edu', password }, ['admin', 'treasurer', 'ce']);
+  await open(page, '/orders/#/home', '#app h1');
+  // the page drawn again, as the router does it: from these buttons, with this one pressed, to those
+  const after = (from, press, to) => page.evaluate(async ([a, n, b]) => {
+    const { keepSections } = await import('/orders/js/keepPlace.js');
+    const app = document.getElementById('app');
+    const [old, fresh] = [a, b].map((html) => Object.assign(document.createElement('div'), { innerHTML: html }));
+    app.replaceChildren(old);
+    old.querySelectorAll('button')[n].focus();
+    const stayOn = keepSections(app, fresh, true);
+    app.replaceChildren(fresh);
+    stayOn();
+    return document.activeElement === document.body ? null : document.activeElement.textContent;
+  }, [from, press, to]);
+  const b = (...names) => names.map((n) => `<button type="button">${n}</button>`).join('');
+  expect(await after(b('Print', 'Mark as Ordered'), 1, b('Print', 'All arrived'))).toBe(null);
+  expect(await after(b('Remove', 'Remove', 'Remove'), 1, b('Remove', 'Remove'))).toBe(null);
+  expect(await after(b('Print', 'Show 12 more'), 1, b('New', 'Print', 'Show 8 more'))).toBe('Show 8 more');
+
+  // and on the page itself: a request marked as ordered
+  await request(page, 'SG27-931', 'Bolts', 'Approved');
+  await open(page, '/orders/#/requests/SG27-931', '#order-form');
+  await page.fill('#o-number', '6046');
+  await page.locator('#order-form [type="submit"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#order-form')).toHaveCount(0);
+  await settled(page);
+  expect(await page.evaluate(() => document.activeElement.closest('button')?.textContent || null)).toBe(null);
+});
+
+test('Requests opened one after another don\'t pile up in memory', async ({ page }) => {
+  await signUp(page, { name: 'Lee Lead', email: 'stay-memory@ufl.edu', password }, ['admin']);
+  await page.evaluate(() => (window.pages = []));
+  for (let n = 941; n < 947; n++) await request(page, `SG27-${n}`, `Bolts ${n}`);
+  await open(page, '/orders/#/home', '#app h1');
+  await page.evaluate(() => (window.pages = []));
+  for (let n = 941; n < 947; n++) {
+    await page.evaluate((no) => (location.hash = `#/requests/SG27-${no}`), n);
+    await expect(page.locator('#app h1')).toContainText(`Bolts ${n}`);
+    await expect(page.locator('[data-comment-form]')).toBeVisible();
+    await page.evaluate(() => { window.pages.push(new WeakRef(document.querySelector('#activity'))); });
+  }
+  await settled(page);
+  await comment(page, 'On it');   // (the toolbars of boxes that are gone let go once the cursor moves)
+  const cdp = await page.context().newCDPSession(page);
+  await expect.poll(async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return page.evaluate(() => window.pages.filter((r) => r.deref()).length);
+  }, { timeout: 30000 }).toBeLessThanOrEqual(3);   // the one on screen, and the last one or two
 });
 
 test('Solar Evals: an evaluation opens at its top, and Back returns to the same place in the list', async ({ page }) => {
