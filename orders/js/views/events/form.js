@@ -7,6 +7,7 @@ import { esc, setFlash, errorBox, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
 import { keepDraft, readDraft, dropDraft } from '../../../../shared/drafts.js';
+import { daysLater } from '../../events/slots.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, invalidate, toast, attempt } from './kit.js';
 import { inviteMode, linkHint, bindInviteMode } from './pickers.js';
@@ -71,7 +72,7 @@ export async function renderEventForm(el, ctx) {
     return;
   }
   // Duplicate: the same event a week later.
-  const week = (iso) => (iso ? new Date(new Date(iso).getTime() + 7 * 864e5).toISOString() : '');
+  const week = (iso) => (iso ? daysLater(iso, 7) : '');
   const e = source ? { ...source, ...(copyOf ? { title: source.title, starts_at: week(source.starts_at), ends_at: week(source.ends_at), host_id: auth.user?.id, cohosts: source.cohosts } : {}) }
     : { title: '', invite: { all: true }, ask_rsvp: true, allow_walkins: true, questions: [], host_id: auth.user?.id, cohosts: [] };
   // People who joined the poll by its link come along to the event (as named people).
@@ -190,9 +191,11 @@ export async function renderEventForm(el, ctx) {
   /** The form as it's saved. */
   function typed() {
     const f = form.elements;
+    // A time that wasn't touched stays the very same moment (1:30 AM comes twice when the clocks go back).
+    const time = (v, was) => (editing && was && v === toLocalInput(was) ? was : fromLocalInput(v));
     return {
       title: f.title.value.trim(), category_id: f.category.value, location: f.location.value.trim(), notes: f.notes.value,
-      starts_at: fromLocalInput(f.starts.value), ends_at: fromLocalInput(f.ends.value),
+      starts_at: time(f.starts.value, e.starts_at), ends_at: time(f.ends.value, e.ends_at),
       invite: f.mode.value === 'all' ? { all: true } : f.mode.value === 'link' ? { link: true, ...(carried.length ? { people: carried } : {}) } : { divisions: picked('division'), subsystems: picked('subsystem'), roles: picked('role'), people: picked('person') },
       host_id: f.host.value, cohosts: picked('cohost'),
       ask_rsvp: f.ask_rsvp.checked, allow_walkins: f.walkins.checked, late_after_min: f.late.value === '' ? '' : String(Math.round(Number(f.late.value))),

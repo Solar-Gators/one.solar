@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { phase, semesterOf, semestersIn, inviteText, standing, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, pct } from '../orders/js/events/stats.js';
 import { kindCounts } from '../orders/js/events/stats.js';
-import { slotCount, minuteLabel, zonedToUtc, utcToZoned, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
+import { slotCount, minuteLabel, zonedToUtc, utcToZoned, daysLater, shiftTimes, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
 import { roleFill, shiftFill, fillLabel, ruleDates, ruleShiftCount, ruleText, peopleFor, suggest, peopleLoad } from '../orders/js/events/shifts.js';
 
 let passed = 0;
@@ -112,6 +112,19 @@ test('counted events: started, not cancelled, in the filters', () => {
   assert.deepEqual(countedEvents(data, { now, from: '2026-10-15', to: '2026-12-31' }).map((e) => e.id), ['td']);
 });
 
+test('From and To are Florida days: 9 PM on the last day counts on that day, in summer and winter', () => {
+  const at = (id, starts_at) => ({ id, starts_at });
+  const late = { events: [at('sep30', '2026-10-01T01:00:00+00:00'), at('oct1', '2026-10-01T04:00:00+00:00'), at('oct31', '2026-11-01T01:00:00+00:00'),
+    at('nov30', '2026-12-01T02:00:00+00:00')], people: data.people, invitees: ['sep30', 'oct1', 'oct31', 'nov30'].map((event_id) => ({ event_id, user_id: 'mia' })) };
+  const then = new Date('2026-12-20T12:00:00Z');
+  const ids = (from, to) => countedEvents(late, { now: then, from, to }).map((e) => e.id);
+  assert.deepEqual(ids('2026-10-01', '2026-10-31'), ['oct1', 'oct31']);
+  assert.deepEqual(ids('2026-11-30', '2026-11-30'), ['nov30']);
+  assert.deepEqual(ids('', '2026-09-30'), ['sep30']);
+  assert.deepEqual(personHistory(late, 'mia', { now: then, from: '2026-10-01', to: '2026-10-31' }).map((x) => x.event.id), ['oct31', 'oct1']);
+  assert.deepEqual(byMonth(late, { now: then }).map((m) => m.month), ['2026-09', '2026-10', '2026-11']);   // each in its own month on the chart
+});
+
 test('people: came, walk-ins, late, excused, missed and the rate (excused don\'t count against it)', () => {
   const rows = Object.fromEntries(peopleStats(data, { now, semester: 'Fall 2026' }).map((r) => [r.person.id, r]));
   assert.deepEqual([rows.mia.invited, rows.mia.came, rows.mia.missed, pct(rows.mia.rate)], [2, 2, 0, '100%']);
@@ -183,6 +196,45 @@ test('time zone: 6 pm Eastern is 23:00 UTC in winter and 22:00 UTC in summer, an
   assert.equal(new Date(zonedToUtc('2026-07-01', 18 * 60)).toISOString(), '2026-07-01T22:00:00.000Z');
   assert.deepEqual(utcToZoned(Date.parse('2026-12-01T23:00:00Z')), { date: '2026-12-01', minutes: 18 * 60 });
   assert.deepEqual(utcToZoned(Date.parse('2026-03-09T01:30:00Z')), { date: '2026-03-08', minutes: 21 * 60 + 30 });
+});
+
+const wall = (t) => { const w = utcToZoned(Date.parse(t)); return `${w.date} ${minuteLabel(w.minutes)}`; };
+const hours = (t) => (Date.parse(t.ends_at) - Date.parse(t.starts_at)) / 36e5;
+test('shift times: an overnight one ends at the same clock time in March and November, with the hours it really has', () => {
+  for (const [day, next, real] of [['2027-03-06', '2027-03-07', 8], ['2027-03-13', '2027-03-14', 7], ['2027-11-06', '2027-11-07', 9]]) {
+    const t = shiftTimes(day, 22 * 60, 6 * 60);
+    assert.equal(wall(t.starts_at), `${day} 10:00 pm`);
+    assert.equal(wall(t.ends_at), `${next} 6:00 am`);
+    assert.equal(hours(t), real);
+  }
+});
+test('shift times: midnight at the end, 24 hours, and an end the next morning', () => {
+  assert.equal(shiftTimes('2027-01-22', 21 * 60, 1440).ends_at, '2027-01-23T05:00:00.000Z');
+  assert.equal(shiftTimes('2027-01-22', 21 * 60, 0).ends_at, '2027-01-23T05:00:00.000Z');
+  assert.equal(wall(shiftTimes('2027-03-13', 18 * 60, 18 * 60).ends_at), '2027-03-14 6:00 pm');
+  assert.equal(hours(shiftTimes('2027-03-14', 0, 1440)), 23);   // the whole short day
+  assert.equal(hours(shiftTimes('2027-11-07', 0, 1440)), 25);
+  assert.equal(hours(shiftTimes('2027-05-01', 0, 1440)), 24);
+});
+test('shift times: a time that reads the same stays the very same moment, the second 1:30 AM too', () => {
+  const was = { starts_at: '2027-11-07T03:00:00+00:00', ends_at: '2027-11-07T06:30:00+00:00' };   // 11 PM to the second 1:30 AM
+  assert.deepEqual(shiftTimes('2027-11-06', 23 * 60, 90, undefined, was), was);
+  const earlier = shiftTimes('2027-11-06', 22 * 60, 90, undefined, was);
+  assert.equal(earlier.ends_at, was.ends_at);
+  assert.equal(earlier.starts_at, '2027-11-07T02:00:00.000Z');
+});
+test('clock times on the change itself: twice in November is the first one, skipped in March is an hour later (as in a browser)', () => {
+  const iso = (d, m) => new Date(zonedToUtc(d, m)).toISOString();
+  assert.equal(iso('2027-11-07', 90), '2027-11-07T05:30:00.000Z');
+  assert.equal(iso('2027-03-14', 150), '2027-03-14T07:30:00.000Z');   // 3:30 AM
+  assert.equal(iso('2027-03-14', 90), '2027-03-14T06:30:00.000Z');
+  assert.equal(iso('2027-03-14', 180), '2027-03-14T07:00:00.000Z');
+  assert.equal(iso('2027-11-07', 120), '2027-11-07T07:00:00.000Z');
+});
+test('a week later is the same clock time, over both changes', () => {
+  assert.equal(wall(daysLater('2027-03-10T23:30:00+00:00', 7)), '2027-03-17 6:30 pm');
+  assert.equal(wall(daysLater('2027-11-03T22:30:00+00:00', 7)), '2027-11-10 6:30 pm');
+  assert.equal(wall(daysLater('2027-11-05T04:00:00+00:00', 7)), '2027-11-12 12:00 am');
 });
 
 test('heat counts free and maybe; a window is yes, maybe or no', () => {

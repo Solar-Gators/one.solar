@@ -69,13 +69,13 @@ Triggers: require_member_write
 id uuid pk, request_id uuid! → requests, position int!, item_name text!, vendor text!, product_link text!, part_number text!, quantity numeric, unit_price numeric, notes text!, data jsonb!, shipping_cost numeric, arrived_on date, arrived_note text!, arrived_by uuid → profiles, arrived_with_request bool!, arrived_via_inventory bool!
 
 Read: `(( SELECT is_member() AS is_member) AND (EXISTS ( SELECT 1 FROM requests r WHERE (r.id = request_items.request_id))))`
-Triggers: inv_guard_order_line, require_member_write
+Triggers: inv_guard_order_line, request_item_link, require_member_write
 
 ### request_watchers
 request_id uuid pk → requests, user_id uuid pk → profiles, added_by uuid → profiles, created_at timestamptz!
 
 Read: `(( SELECT is_member() AS is_member) AND (EXISTS ( SELECT 1 FROM requests r WHERE (r.id = request_watchers.request_id))))`
-Triggers: require_member_write
+Triggers: deleted_person_stays, require_member_write
 
 ### requests
 id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!
@@ -140,8 +140,8 @@ Triggers: season_plan_money
 - `fix_request_wording(id uuid, request jsonb, items jsonb)` → int · 019:53 · needs `request.review` / `request.order` · p_request: { key: new text } for request fields; p_items: [{ id, item_name?, notes? }]. Returns how many thin…
 - `import_archive(season text, source_file text, sheet text, columns jsonb, rows jsonb)` → uuid · 008:352 · needs `seasons.manage` · Seasons & imports: same as before, now checking "seasons.manage".
 - `import_archive_once(season text, source_file text, sheet text, columns jsonb, rows jsonb, allow_repeat bool)` → uuid · 048:75 · needs `seasons.manage`
-- `import_requests(requests jsonb)` → int · 008:398 · needs `seasons.manage` · import_requests: same as 003, plus shipping from the old sheets.
-- `import_requests_once(requests jsonb, source_file text, allow_repeat bool)` → int · 048:58 · needs `seasons.manage`
+- `import_requests(requests jsonb)` → int · 142:480 · needs `seasons.manage` · Same as 008, except: only an Admin brings orders in as already approved (or ordered, or received). Anyone els…
+- `import_requests_once(requests jsonb, source_file text, allow_repeat bool)` → int · 142:565 · needs `seasons.manage` · Same as 048, plus: the file's name for the history.
 - `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 013:241 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
 - `mark_received(id uuid, received_date date, notes text)` → void · 033:84 · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
 - `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
@@ -178,7 +178,7 @@ Triggers: season_plan_money
 - `approver_needed()` → TABLE(user_id uuid, why text) · 117:87
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, OUT o_data jsonb, OUT o_errors text[])` → record · 002:137 · Validates and cleans the answers to custom (non built-in) fields.
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
-- `compute_approval_plan(request_id uuid)` → jsonb · 010:90
+- `compute_approval_plan(request_id uuid)` → jsonb · 142:732 · Same as 010, 053, 048 and 027, except: a deleted account is nobody to pick or to match by name.
 - `current_season()` → text · 006:15
 - `describe_request_changes(old jsonb, new jsonb, form jsonb)` → text[] · 013:57 · What changed between two snapshots, in words: "Needed by: 2026-10-30 → 2026-11-05", "Item 2 Unit price: 5 → 7…
 - `field_visible(field jsonb, request jsonb, item jsonb)` → bool · 009:29 · Is a field shown, given its showIf condition? Item fields look at their own item first, then the request.
@@ -232,13 +232,14 @@ Triggers: season_plan_money
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
 
-## Trigger functions (11)
+## Trigger functions (12)
 
 - `approver_stays` · 117:112
 - `delay_approval_messages` · 124:90 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
 - `os_notice_request` · 113:31
+- `request_item_link` · 142:663
 - `requests_fill_subsystem` · 099:604
 - `season_closed_guard` · 138:218
 - `season_keep` · 138:121

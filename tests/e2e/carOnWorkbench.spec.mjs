@@ -179,9 +179,12 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
   // the mouse wheel is still the page's; with Ctrl it zooms
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.locator('.pm-car-canvas').hover();
+  const before = await page.evaluate(() => scrollY);
   await page.mouse.wheel(0, 120);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  const settled = () => page.evaluate(async () => { const y = scrollY; await new Promise((r) => setTimeout(r, 250)); return scrollY === y ? y : -1; });
+  await expect.poll(settled).toBeGreaterThan(before);   // and at rest: a scroll still under way would go on after the next line
   await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   const start = await far(page);
   await page.keyboard.down('Control');
