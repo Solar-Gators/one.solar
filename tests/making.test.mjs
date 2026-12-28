@@ -71,7 +71,7 @@ await by(lea, 'pm_set_builder', jet, wes, true);
 await db.exec('commit');
 
 const ask = async (uid, type = print, extra = {}) => (await by(uid, 'pm_create_item', randomUUID(), {
-  project_id: S, type_id: type, title: 'Sensor bracket', due_date: '2027-02-01', ...extra, custom: { how_many: 4, material: 'Example material', ...extra.custom } })).id;
+  project_id: S, type_id: type, title: 'Sensor bracket', due_date: '2027-02-01', ...extra, custom: { [type === print ? 'how_many' : 'how_many_2']: 4, [type === print ? 'material' : 'material_2']: 'Not sure', ...extra.custom } })).id;
 const row = (id) => one(`select i.*, s.name as step from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [id]);
 async function move(uid, id, name, p = {}) {
   const i = await row(id);
@@ -201,26 +201,109 @@ await test('a request changed to another process tells those builders', async ()
 
 await test('the request form asks for what it needs', async () => {
   await refused(/Material/, by(rae, 'pm_create_item', null, { project_id: S, type_id: print, title: 'x', due_date: '2027-02-01' }));
+  await refused(/choices/, ask(rae, print, { custom: { material: 'Gold' } }));
   await refused(/less than 1/, ask(rae, print, { custom: { how_many: 0 } }));
   await refused(/./, ask(gus));
   await refused(/./, ask(alum));
 });
 
-await test('a new process shares the workflow and has a form of its own', async () => {
+const form = (type) => one(`select sections, updated_at from pm_layouts where type_id = $1 and kind = 'create'`, [type]);
+/** The questions of a process as the page sends them back, unchanged. */
+const questions = async (type) => {
+  const fields = await all(`select * from pm_fields where project_id = $1 and archived_at is null`, [S]);
+  return (await form(type)).sections.flatMap((s) => s.fields).map((q) => {
+    const f = fields.find((x) => `cf.${x.key}` === q.key);
+    return { key: q.key, name: f?.name || q.label, kind: f?.type, hint: f?.description ?? q.hint, options: f?.options || [], need: q.required ? 'required' : 'optional' };
+  });
+};
+const save = async (uid, type, qs) => by(uid, 'pm_save_questions', type, { seen: (await one(`select updated_at::text as t from pm_layouts where type_id = $1 and kind = 'create'`, [type])).t, questions: qs });
+
+await test('a new process shares the workflow and has questions of its own', async () => {
   const [a, b] = await Promise.all([print, jet].map((t) => one(`select workflow_id from pm_types where id = $1`, [t])));
   assert.equal(a.workflow_id, b.workflow_id);
-  const form = (t) => one(`select sections from pm_layouts where type_id = $1 and kind = 'create'`, [t]);
-  assert.deepEqual((await form(jet)).sections, (await form(print)).sections, 'a copy to start from');
-  await by(lea, 'pm_save_layout', S, { type_id: jet, kind: 'create', sections: [{ title: '', fields: [{ key: 'description', required: true }] }] });
-  assert.equal((await form(print)).sections[0].fields.length, 7, 'the first one stays as it was');
-  await refused(/Description/, by(rae, 'pm_create_item', null, { project_id: S, type_id: jet, title: 'x' }));
+  const [mine, copy] = [await questions(print), await questions(jet)];
+  assert.deepEqual(copy.map((q) => q.name), ['Model', 'How many', 'Needed by', 'Material', 'Color', 'Pictures', 'What is it for?'], 'a copy to start from');
+  copy.find((q) => q.name === 'Material').options = ['Example sheet'];
+  Object.assign(copy.find((q) => q.name === 'Model'), { name: 'Flat cut file', options: ['DXF'], hint: '' });
+  await save(lea, jet, copy);
+  assert.deepEqual(await questions(print), mine, 'the first one stays as it was');
+  await refused(/choices/, ask(rae, jet));
+  await ask(rae, jet, { custom: { material_2: 'Example sheet' } });
   assert.equal((await all(`select 1 from pm_builders where type_id = $1 and user_id = $2`, [jet, pat])).length, 0, 'builders aren\'t copied');
+  const cards = (await one(`select config from pm_views where project_id = $1`, [S])).config.card_fields;
+  assert.ok(cards.includes('cf.material_2'), 'its cards show the same answers');
 });
 
-await test('a field only on one process is on its copies too', async () => {
-  await by(lea, 'pm_save_field', S, null, { key: 'nozzle', name: 'Nozzle', type: 'text', type_ids: [print] });
+await test('the lead adds, changes, reorders, turns off and removes questions', async () => {
+  let qs = await questions(print);
+  qs.unshift({ name: '2nd drawing!', kind: 'files', options: ['PDF', 'DXF'], hint: 'With sizes', need: 'required' });
+  qs.push({ name: 'Material', kind: 'text', hint: '', need: 'optional' });   // the same name twice is fine: its own key
+  qs.find((q) => q.name === 'Color').need = 'off';
+  qs.find((q) => q.name === 'Needed by').name = 'Need it by';
+  await save(lea, print, qs);
+  const now = await questions(print);
+  assert.deepEqual(now.slice(0, 2).map((q) => [q.name, q.need, q.hint]), [['2nd drawing!', 'required', 'With sizes'], ['Model', 'required', 'One part per request.']]);
+  assert.ok(now.some((q) => q.name === 'Need it by') && !now.some((q) => q.name === 'Color'));
+  assert.equal((await one(`select archived_at from pm_fields where project_id = $1 and key = 'color'`, [S])).archived_at, null, 'not asked, but still there');
+  // a removed question goes, unless a request has an answer to it
+  await ask(rae);
+  const { kept } = await save(lea, print, now.filter((q) => !['2nd drawing!', 'Material'].includes(q.name)));
+  assert.deepEqual(kept, ['Material', 'Color', 'Drawing'].filter((x) => kept.includes(x)));
+  assert.ok(kept.includes('Material'), 'its answers stay');
+  assert.equal((await all(`select 1 from pm_fields where project_id = $1 and name = '2nd drawing!' and archived_at is null`, [S])).length, 0);
+  assert.equal((await one(`select custom from pm_items where type_id = $1`, [print])).custom.material, 'Not sure');
+  assert.equal((await one(`select archived_at from pm_fields where project_id = $1 and key = 'good_pieces'`, [S])).archived_at, null, 'what a step needs is never removed');
+});
+
+await test('questions that make no sense are refused, and two leads don\'t undo each other', async () => {
+  const qs = await questions(print);
+  for (const who of [rae, pat, gus, alum, null]) await refused(/./, save(who, print, qs));
+  await refused(/name/, save(lea, print, [...qs, { name: ' ', kind: 'text', need: 'optional' }]));
+  await refused(/file type/, save(lea, print, [...qs, { name: 'x', kind: 'files', options: [], need: 'optional' }]));
+  await refused(/file type/, save(lea, print, [...qs, { name: 'x', kind: 'files', options: ['EXE'], need: 'optional' }]));
+  await refused(/kind/, save(lea, print, [...qs, { name: 'x', kind: 'formula', need: 'optional' }]));
+  await refused(/twice/, save(lea, print, [...qs, qs[0]]));
+  await refused(/at least one question/, save(lea, print, []));
+  await refused(/exist any more/, save(lea, print, [{ ...qs[0], key: 'cf.model_2' }]));   // the other process's
+  await refused(/Someone else/, by(lea, 'pm_save_questions', print, { seen: '2020-01-01', questions: qs }));
+});
+
+await test('a field several kinds share stays shared', async () => {
+  await by(lea, 'pm_save_field', S, null, { key: 'nozzle', name: 'Nozzle', type: 'text', type_ids: [print, jet] });
   const id = (await by(lea, 'pm_add_process', S, { name: 'Third', copy_from: print })).id;
-  assert.deepEqual((await one(`select type_ids from pm_fields where project_id = $1 and key = 'nozzle'`, [S])).type_ids, [print, id]);
+  assert.deepEqual((await one(`select type_ids from pm_fields where project_id = $1 and key = 'nozzle'`, [S])).type_ids, [print, jet, id]);
+  await refused(/other kinds of work/, save(lea, print, [...await questions(print), { key: 'cf.nozzle', name: 'Tip', need: 'optional' }]));
+});
+
+const file = (uid, item, key, name, mime, width = null, path = `item/${item}/${randomUUID()}-x`) => by(uid, 'pm_add_file', item, key, path, name, 1000, mime, '', width);
+await test('files and pictures answer a question: the right kinds, only by who may change the request', async () => {
+  const id = await ask(rae);
+  await file(rae, id, 'model', 'bracket.STL', 'model/stl');
+  await file(rae, id, 'model', 'bracket.stp', 'model/step');
+  await refused(/it takes STL, 3MF, STEP/, file(rae, id, 'model', 'bracket.dxf', 'application/dxf'));
+  await refused(/isn't a picture/, file(rae, id, 'pictures', 'a.pdf', 'application/pdf'));
+  await refused(/isn't asked/, file(rae, id, 'model_2', 'a.dxf', 'application/dxf'));
+  await refused(/isn't asked/, file(rae, id, 'material', 'a.png', 'image/png'));
+  await refused(/wrong place/, file(rae, id, 'model', 'a.stl', 'model/stl', null, `item/${randomUUID()}/x`));
+  const pic = await file(rae, id, 'pictures', 'a.png', 'image/png', 5000);
+  assert.equal((await one(`select width from attachments where id = $1`, [pic])).width, 2000);
+  for (const who of [otis, pat, gus, alum, null]) {
+    await refused(/./, file(who, id, 'pictures', 'b.png', 'image/png'));
+    await refused(/./, by(who, 'pm_set_picture', pic, { width: 200 }));
+  }
+  await by(rae, 'pm_set_picture', pic, { width: 412.4, place: 5 });
+  assert.deepEqual(await one(`select width, place::int from attachments where id = $1`, [pic]), { width: 412, place: 5 });
+  await by(rae, 'pm_set_picture', pic, { width: 1 });
+  assert.equal((await one(`select width from attachments where id = $1`, [pic])).width, 80);
+  // whoever builds it owns it, so they can add pictures too
+  await move(pat, id, 'Review');
+  await file(pat, id, 'pictures', 'done.png', 'image/png', 300);
+  const sees = async (uid) => (await as(uid, () => all(`select 1 from attachments where pm_item_id = $1`, [id])).catch(() => [])).length;
+  assert.deepEqual([await sees(rae), await sees(otis), await sees(gus), await sees(alum), await sees(null)], [4, 4, 0, 0, 0], 'the team can see them, guests and alumni can\'t');
+  await by(ada, 'pm_save_project', S, { visibility: 'private' });
+  assert.equal(await sees(otis), 0, 'a private Space keeps them to its people');
+  await db.query(`update pm_items set archived_at = now() where id = $1`, [id]);
+  await refused(/./, by(ada, 'pm_set_picture', pic, { width: 200 }));
 });
 
 await test('only the lead adds a process, with a new name', async () => {

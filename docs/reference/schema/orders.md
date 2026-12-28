@@ -23,7 +23,7 @@ Read: `( SELECT is_member() AS is_member)`
 Triggers: require_member_write
 
 ### attachments
-id uuid pk, sponsor_card_id uuid → sponsor_cards, request_id uuid → requests, finance_row_id uuid → finance_rows, path text, url text, file_name text!, size bigint, mime text!, label text!, uploaded_by uuid → profiles, uploaded_by_name text!, created_at timestamptz!, finance_purchase_id uuid → finance_purchases, pm_item_id uuid → pm_items, inventory_item_id uuid → inventory_items, ev_event_id uuid → ev_events, folder text
+id uuid pk, sponsor_card_id uuid → sponsor_cards, request_id uuid → requests, finance_row_id uuid → finance_rows, path text, url text, file_name text!, size bigint, mime text!, label text!, uploaded_by uuid → profiles, uploaded_by_name text!, created_at timestamptz!, finance_purchase_id uuid → finance_purchases, pm_item_id uuid → pm_items, inventory_item_id uuid → inventory_items, ev_event_id uuid → ev_events, folder text, field_key text, width int, place numeric
 
 Read: `attachment_access(attachment_kind(attachments.*), attachment_owner(attachments.*), false)`
 Triggers: require_member_write

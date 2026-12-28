@@ -69,6 +69,21 @@ begin
 end;
 $$;
 
+/** A field key nobody in the Space has yet: material, material_2, … */
+create or replace function public.pmx_free_key(p_project uuid, p_name text)
+returns text language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_base text := left(regexp_replace(regexp_replace(lower(p_name), '[^a-z0-9]+', '_', 'g'), '^[^a-z]+|_+$', '', 'g'), 34);
+  n      int := 1;
+begin
+  if v_base = '' then v_base := 'question'; end if;
+  while exists (select 1 from pm_fields where project_id = p_project and key = case when n = 1 then v_base else v_base || '_' || n end) loop n := n + 1; end loop;
+  return case when n = 1 then v_base else v_base || '_' || n end;
+end;
+$$;
+revoke execute on function public.pmx_free_key(uuid, text) from public, anon, authenticated;
+
 /**
  * Add a process: the same workflow as an existing one, and a copy of its request form to change afterwards. Nobody builds it
  * until someone is put on its list. p: { name, icon, color, copy_from }
@@ -77,8 +92,11 @@ create or replace function public.pm_add_process(p_project uuid, p jsonb)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
-  o pm_types;
-  v pm_types;
+  o     pm_types;
+  v     pm_types;
+  f     pm_fields;
+  v_key text;
+  v_map jsonb := '{}';   -- the question it copies → its own
 begin
   perform pmx_need(p_project, 'configure');
   select * into o from pm_types where id = pmx_uuid(p ->> 'copy_from') and project_id = p_project and archived_at is null;
@@ -91,15 +109,258 @@ begin
   values (p_project, trim(p ->> 'name'), trim(coalesce(p ->> 'icon', '')), coalesce(nullif(p ->> 'color', ''), o.color), o.level, o.workflow_id, o.defaults,
     (select max(sort) + 10 from pm_types where project_id = p_project))
   returning * into v;
-  update pm_fields set type_ids = type_ids || v.id where project_id = p_project and o.id = any(type_ids);
+  -- questions of its own, so changing one process never changes another; what several kinds share stays shared
+  for f in select * from pm_fields where project_id = p_project and archived_at is null and o.id = any(type_ids) order by sort, key loop
+    if cardinality(f.type_ids) > 1 then
+      update pm_fields set type_ids = type_ids || v.id where id = f.id;
+    else
+      v_key := pmx_free_key(p_project, f.key);
+      insert into pm_fields (project_id, key, name, type, description, options, option_tones, default_value, validation, formula, type_ids, sort)
+      values (p_project, v_key, f.name, f.type, f.description, f.options, f.option_tones, f.default_value, f.validation, f.formula, array[v.id], f.sort);
+      v_map := v_map || jsonb_build_object('cf.' || f.key, 'cf.' || v_key);
+    end if;
+  end loop;
   insert into pm_layouts (project_id, type_id, kind, transition_id, sections, updated_by)
-  select project_id, v.id, kind, transition_id, sections, auth.uid() from pm_layouts where project_id = p_project and type_id = o.id;
+  select l.project_id, v.id, l.kind, l.transition_id, (
+      select jsonb_agg(jsonb_set(x.s, '{fields}', coalesce((select jsonb_agg(case when v_map ? (y.q ->> 'key') then jsonb_set(y.q, '{key}', v_map -> (y.q ->> 'key')) else y.q end order by y.n)
+        from jsonb_array_elements(x.s -> 'fields') with ordinality y(q, n)), '[]')) order by x.n)
+      from jsonb_array_elements(l.sections) with ordinality x(s, n)), auth.uid()
+  from pm_layouts l where l.project_id = p_project and l.type_id = o.id;
+  -- the cards of the shared boards show the same answers for it
+  update pm_views w set config = jsonb_set(w.config, '{card_fields}', (w.config -> 'card_fields')
+      || (select jsonb_agg(m.value) from jsonb_each(v_map) m where w.config -> 'card_fields' ? m.key))
+  where w.project_id = p_project and w.sharing = 'project' and jsonb_typeof(w.config -> 'card_fields') = 'array'
+    and exists (select 1 from jsonb_each(v_map) m where w.config -> 'card_fields' ? m.key);
   perform pmx_log(p_project, null, 'config', 'Added the process "' || v.name || '"', jsonb_build_object('type', v.id, 'copy_from', o.id));
   return to_jsonb(v);
 end;
 $$;
-revoke execute on function public.pm_set_builder(uuid, uuid, boolean), public.pm_add_process(uuid, jsonb) from public, anon;
-grant execute on function public.pm_set_builder(uuid, uuid, boolean), public.pm_add_process(uuid, jsonb) to authenticated;
+
+/**
+ * What a process asks for, all at once. p: { seen (the form's updated_at, so two leads don't undo each other), questions: [{ key, name, kind, hint,
+ * options, need: required | optional | off }] } in order. No key: a new question. A question left out is removed, unless a sent request
+ * has an answer to it: then it stays, not asked. Returns { kept: [their names] }.
+ */
+create or replace function public.pm_save_questions(p_type uuid, p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  t      pm_types;
+  f      pm_fields;
+  q      jsonb;
+  v_name text;
+  v_hint text;
+  v_key  text;
+  v_opts jsonb;
+  v_keys text[] := '{}';
+  v_rows jsonb := '[]';
+  v_kept text[] := '{}';
+begin
+  select * into t from pm_types where id = p_type for update;
+  if t.id is null then raise exception 'That process doesn''t exist.'; end if;
+  perform pmx_need(t.project_id, 'configure');
+  if t.archived_at is not null or not pmx_is_process(t.id) then raise exception '"%" isn''t a process people can ask for.', t.name; end if;
+  if (select updated_at from pm_layouts where project_id = t.project_id and type_id = t.id and kind = 'create') is distinct from (p ->> 'seen')::timestamptz then
+    raise exception 'Someone else changed these questions while you had them open. Reload to see theirs, then make yours again.' using errcode = 'OS409';
+  end if;
+  if jsonb_typeof(p -> 'questions') is distinct from 'array' or jsonb_array_length(p -> 'questions') > 60 then raise exception 'A form can have up to 60 questions.'; end if;
+  for q in select * from jsonb_array_elements(p -> 'questions') loop
+    v_name := trim(coalesce(q ->> 'name', ''));
+    v_hint := trim(coalesce(q ->> 'hint', ''));
+    v_key := coalesce(q ->> 'key', '');
+    if v_name = '' then raise exception 'Give every question a name.'; end if;
+    if length(v_name) > 60 or length(v_hint) > 500 then raise exception '"%" is too long: up to 60 characters, and 500 for its hint.', left(v_name, 30); end if;
+    v_opts := to_jsonb(pmx_texts(q -> 'options'));
+    if v_key = '' or v_key like 'cf.%' then
+      f := null;
+      if v_key <> '' then
+        select * into f from pm_fields where project_id = t.project_id and 'cf.' || key = v_key and archived_at is null and (type_ids = '{}' or t.id = any(type_ids));
+        if f.id is null then raise exception 'The question "%" doesn''t exist any more. Reload the page.', v_name; end if;
+      elsif coalesce(q ->> 'kind', '') not in ('files', 'pictures', 'select', 'text', 'longtext', 'decimal', 'date', 'url') then
+        raise exception 'Pick what kind of question "%" is.', v_name;
+      end if;
+      if coalesce(f.type, q ->> 'kind') = 'files' then
+        if jsonb_array_length(v_opts) = 0 then raise exception 'Tick at least one file type for "%".', v_name; end if;
+        if not v_opts <@ '["STL", "3MF", "STEP", "DXF", "PDF", "Pictures", "Other"]'::jsonb then raise exception 'Unknown file type.'; end if;
+      elsif coalesce(f.type, q ->> 'kind') not in ('select', 'multiselect') then
+        v_opts := coalesce(f.options, '[]');
+      end if;
+      if f.id is null then
+        v_key := pmx_free_key(t.project_id, v_name);
+        perform pm_save_field(t.project_id, null, jsonb_build_object('key', v_key, 'name', v_name, 'type', q ->> 'kind', 'description', v_hint, 'options', v_opts, 'type_ids', jsonb_build_array(t.id)));
+        v_key := 'cf.' || v_key;
+      elsif (f.name, f.description, f.options) is distinct from (v_name, v_hint, v_opts) then
+        if f.type_ids <> array[t.id] then raise exception '"%" is also on other kinds of work. Change it under Settings, Fields.', f.name; end if;
+        perform pm_save_field(t.project_id, f.id, jsonb_build_object('name', v_name, 'description', v_hint, 'options', v_opts));
+      end if;
+    end if;
+    if v_key = any(v_keys) then raise exception '"%" is on the list twice.', v_name; end if;
+    v_keys := v_keys || v_key;
+    if q ->> 'need' in ('required', 'optional') then
+      v_rows := v_rows || jsonb_build_array(jsonb_build_object('key', v_key) || case when q ->> 'need' = 'required' then '{"required": true}'::jsonb else '{}' end
+        || case when v_key like 'cf.%' then '{}'::jsonb else jsonb_build_object('label', v_name, 'hint', v_hint) end);
+    end if;
+  end loop;
+  if jsonb_array_length(v_rows) = 0 then raise exception 'Ask at least one question.'; end if;
+  for f in select * from pm_fields x where x.project_id = t.project_id and x.archived_at is null and x.type_ids = array[t.id] and not ('cf.' || x.key = any(v_keys))
+      and not exists (select 1 from pm_transitions m where m.project_id = t.project_id and 'cf.' || x.key = any(m.require_fields)) loop
+    if exists (select 1 from pm_items i where i.type_id = t.id and i.custom ? f.key)
+       or exists (select 1 from attachments a join pm_items i on i.id = a.pm_item_id where i.type_id = t.id and a.field_key = f.key) then
+      v_kept := v_kept || f.name;
+    else
+      update pm_fields set archived_at = now() where id = f.id;
+    end if;
+  end loop;
+  perform pm_save_layout(t.project_id, jsonb_build_object('type_id', t.id, 'kind', 'create', 'sections', jsonb_build_array(jsonb_build_object('title', '', 'fields', v_rows))));
+  return jsonb_build_object('kept', to_jsonb(v_kept));
+end;
+$$;
+
+-- ---- files and pictures as answers -------------------------------------------------------------------
+-- They're attachments of the item like any other (same storage, size limit and access), that also say which question they answer.
+alter table public.pm_fields drop constraint if exists pm_fields_type_check;
+alter table public.pm_fields add constraint pm_fields_type_check check (type in ('text', 'longtext', 'richtext', 'integer', 'decimal', 'date', 'datetime', 'checkbox',
+  'select', 'multiselect', 'user', 'multiuser', 'url', 'tags', 'duration', 'currency', 'formula', 'files', 'pictures'));
+alter table public.attachments add column if not exists field_key text;
+alter table public.attachments add column if not exists width int;       -- a picture's size on the page, in pixels (null: the usual)
+alter table public.attachments add column if not exists place numeric;   -- its order among the pictures
+alter table public.attachments drop constraint if exists attachments_width_check;
+alter table public.attachments add constraint attachments_width_check check (width between 80 and 2000);
+
+create or replace function public.pm_add_file(p_item uuid, p_field text, p_path text, p_file_name text, p_size bigint, p_mime text, p_label text, p_width int)
+returns uuid language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  i     pm_items;
+  f     pm_fields;
+  v_ext text := lower(coalesce(substring(p_file_name from '\.([^.]+)$'), ''));
+  v_id  uuid;
+begin
+  if not attachment_access('item', p_item, true) then raise exception 'You can''t add files here.' using errcode = '42501'; end if;
+  select * into i from pm_items where id = p_item for update;
+  select * into f from pm_fields where project_id = i.project_id and key = p_field and archived_at is null and type in ('files', 'pictures') and (type_ids = '{}' or i.type_id = any(type_ids));
+  if f.id is null then raise exception 'That question isn''t asked any more. Reload the page.'; end if;
+  if coalesce(p_path, '') = '' then raise exception 'No file was uploaded.'; end if;
+  if f.type = 'pictures' then
+    if p_mime not in ('image/png', 'image/jpeg', 'image/gif', 'image/webp') then raise exception '"%" isn''t a picture.', p_file_name; end if;
+  elsif not (f.options ? 'Other' or f.options ? upper(v_ext) or (v_ext = 'stp' and f.options ? 'STEP') or (v_ext in ('png', 'jpg', 'jpeg', 'gif', 'webp') and f.options ? 'Pictures')) then
+    raise exception '"%" can''t go under %: it takes %.', p_file_name, f.name, (select string_agg(x, ', ') from jsonb_array_elements_text(f.options) x);
+  end if;
+  if (select count(*) from attachments where pm_item_id = p_item and field_key = p_field) >= 50 then raise exception 'Up to 50 files under "%".', f.name; end if;
+  v_id := add_attachment('item', p_item, p_path, null, p_file_name, p_size, p_mime, p_label);
+  update attachments set field_key = p_field, width = case when f.type = 'pictures' then least(greatest(p_width, 80), 2000) end,
+    place = (select coalesce(max(place), 0) + 1000 from attachments where pm_item_id = p_item and field_key = p_field) where id = v_id;
+  return v_id;
+end;
+$$;
+
+/** A picture's size or place on its item. p: { width, place } */
+create or replace function public.pm_set_picture(p_id uuid, p jsonb)
+returns void language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare a attachments;
+begin
+  select * into a from attachments where id = p_id for update;
+  if a.id is null or a.pm_item_id is null or not attachment_access('item', a.pm_item_id, false) then raise exception 'That picture doesn''t exist.'; end if;
+  if not attachment_access('item', a.pm_item_id, true) then raise exception 'You can''t change files here.' using errcode = '42501'; end if;
+  update attachments set width = case when p ? 'width' then least(greatest(round(pmx_num(p ->> 'width'))::int, 80), 2000) else width end,
+    place = case when p ? 'place' then pmx_num(p ->> 'place') else place end where id = p_id;
+end;
+$$;
+revoke execute on function public.pm_set_builder(uuid, uuid, boolean), public.pm_add_process(uuid, jsonb), public.pm_save_questions(uuid, jsonb),
+  public.pm_add_file(uuid, text, text, text, bigint, text, text, int), public.pm_set_picture(uuid, jsonb) from public, anon;
+grant execute on function public.pm_set_builder(uuid, uuid, boolean), public.pm_add_process(uuid, jsonb), public.pm_save_questions(uuid, jsonb),
+  public.pm_add_file(uuid, text, text, text, bigint, text, text, int), public.pm_set_picture(uuid, jsonb) to authenticated;
+
+-- 051's, leaving file questions to the attachments
+create or replace function public.pmx_clean_custom(p_project uuid, p_type uuid, p_new jsonb, p_old jsonb)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_out jsonb := coalesce(p_old, '{}');
+  k     text;
+  v     jsonb;
+  f     pm_fields;
+  s     text;
+  n     numeric;
+  arr   text[];
+begin
+  if p_new is null or jsonb_typeof(p_new) <> 'object' then return v_out; end if;
+  for k, v in select * from jsonb_each(p_new) loop
+    select * into f from pm_fields where project_id = p_project and key = k and archived_at is null;
+    if f.id is null then raise exception 'This project has no field "%".', left(k, 40); end if;
+    if f.type in ('formula', 'files', 'pictures') then continue; end if;   -- 150: files are attachments, not values
+    if p_type is not null and cardinality(f.type_ids) > 0 and not (p_type = any(f.type_ids)) then
+      raise exception 'The field "%" isn''t used on this kind of item.', f.name;
+    end if;
+    s := case when jsonb_typeof(v) in ('string', 'number', 'boolean') then trim(v #>> '{}') else null end;
+    if v is null or jsonb_typeof(v) = 'null' or s = '' or v = '[]'::jsonb then
+      v_out := v_out - k;
+      continue;
+    end if;
+    if f.type in ('text', 'longtext', 'richtext') then
+      if s is null then raise exception '"%" has to be text.', f.name; end if;
+      if length(s) > coalesce(pmx_num(f.validation ->> 'maxlen'), case when f.type = 'text' then 500 else 20000 end) then raise exception '"%" is too long.', f.name; end if;
+      if f.validation ? 'pattern' and s !~ (f.validation ->> 'pattern') then raise exception '"%" doesn''t look right%.', f.name, coalesce(' (' || nullif(f.validation ->> 'hint', '') || ')', ''); end if;
+      v_out := v_out || jsonb_build_object(k, s);
+    elsif f.type in ('integer', 'decimal', 'currency', 'duration') then
+      n := pmx_num(s);
+      if n is null then raise exception '"%" has to be a number.', f.name; end if;
+      if f.type = 'integer' and n <> trunc(n) then raise exception '"%" has to be a whole number.', f.name; end if;
+      if f.type in ('duration', 'currency') and n < 0 and not f.validation ? 'min' then raise exception '"%" can''t be negative.', f.name; end if;
+      if n < pmx_num(f.validation ->> 'min') then raise exception '"%" can''t be less than %.', f.name, f.validation ->> 'min'; end if;
+      if n > pmx_num(f.validation ->> 'max') then raise exception '"%" can''t be more than %.', f.name, f.validation ->> 'max'; end if;
+      v_out := v_out || jsonb_build_object(k, n);
+    elsif f.type = 'date' then
+      begin v_out := v_out || jsonb_build_object(k, to_char(s::date, 'YYYY-MM-DD'));
+      exception when others then raise exception '"%" has to be a date.', f.name; end;
+    elsif f.type = 'datetime' then
+      begin v_out := v_out || jsonb_build_object(k, to_char(s::timestamptz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
+      exception when others then raise exception '"%" has to be a date and time.', f.name; end;
+    elsif f.type = 'checkbox' then
+      if s not in ('true', 'false') then raise exception '"%" has to be yes or no.', f.name; end if;
+      if s = 'true' then v_out := v_out || jsonb_build_object(k, true); else v_out := v_out - k; end if;
+    elsif f.type = 'select' then
+      if s is null or not f.options ? s then raise exception '"%" isn''t one of the choices for "%".', left(coalesce(s, ''), 60), f.name; end if;
+      v_out := v_out || jsonb_build_object(k, s);
+    elsif f.type = 'url' then
+      if s is null or s !~* '^https?://[^\s<>"]+$' or length(s) > 2000 then raise exception '"%" has to be a web address starting with https://.', f.name; end if;
+      v_out := v_out || jsonb_build_object(k, s);
+    elsif f.type = 'user' then
+      if s is null or not is_member(pmx_uuid(s)) then raise exception '"%" has to be someone on the team.', f.name; end if;
+      v_out := v_out || jsonb_build_object(k, s);
+    else -- multiselect, multiuser, tags: lists
+      if jsonb_typeof(v) <> 'array' then v := jsonb_build_array(v); end if;
+      arr := pmx_texts(v);
+      if cardinality(arr) > 50 then raise exception '"%" has too many values.', f.name; end if;
+      if f.type = 'multiselect' and exists (select 1 from unnest(arr) x where not f.options ? x) then
+        raise exception '"%" has a value that isn''t one of its choices.', f.name;
+      elsif f.type = 'multiuser' and exists (select 1 from unnest(arr) x where not is_member(pmx_uuid(x))) then
+        raise exception '"%" has to be people on the team.', f.name;
+      elsif f.type = 'tags' and exists (select 1 from unnest(arr) x where length(x) > 40) then
+        raise exception 'Each tag in "%" can be up to 40 characters.', f.name;
+      end if;
+      if cardinality(arr) = 0 then v_out := v_out - k; else v_out := v_out || jsonb_build_object(k, to_jsonb(arr)); end if;
+    end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+-- 051's, the same
+create or replace function public.pmx_missing(p_item pm_items, p_keys text[])
+returns text[] language sql stable set search_path = public, pg_temp
+as $$
+  select coalesce(array_agg(k order by o), '{}'::text[])
+  from unnest(p_keys) with ordinality u(k, o),
+       lateral (select case when k like 'cf.%' then p_item.custom -> substr(k, 4)
+                            else to_jsonb(p_item) -> (case k when 'owner' then 'owner_id' when 'division' then 'division_id' when 'subsystem' then 'subsystem_id'
+                                                               when 'parent' then 'parent_id' when 'sprint' then 'sprint_id' else k end) end as val) x
+  where k not in ('collaborators', 'blocked', 'progress', 'priority')
+    -- 150: a file can only be added once the item exists, so the page asks for it
+    and not exists (select 1 from pm_fields f where f.project_id = p_item.project_id and 'cf.' || f.key = k and f.type in ('files', 'pictures'))
+    and (x.val is null or x.val in ('null'::jsonb, '""'::jsonb, '[]'::jsonb));
+$$;
 
 /** A new request tells that process's builders; with nobody on the list yet, the Space's lead. */
 create or replace function public.pmx_tell_builders()
@@ -320,15 +581,15 @@ select 'Making (3D prints)', 'People ask for a 3D print and the builders you pic
           (10, 'Withdraw', 1, 6, 'For the requester, before a builder looks at it.', false, false, '[]', false, r.mine)
         ) m(n, name, a, b, about, builder, why, needs, owns, cond)))),
     'types', jsonb_build_array(jsonb_build_object('id', r.print, 'name', '3D print', 'icon', '▦', 'color', 'blue', 'level', 1, 'workflow_id', r.wf, 'sort', 10)),
-    'fields', '[{"id": "00000000-0000-4000-8000-000000000001", "key": "how_many", "name": "How many", "type": "integer", "default_value": 1, "validation": {"min": 1}, "sort": 10},
-      {"id": "00000000-0000-4000-8000-000000000002", "key": "material", "name": "Material", "type": "text", "sort": 20},
-      {"id": "00000000-0000-4000-8000-000000000003", "key": "color", "name": "Color", "type": "text", "sort": 30},
-      {"id": "00000000-0000-4000-8000-000000000004", "key": "file_version", "name": "File version", "type": "text", "sort": 40},
-      {"id": "00000000-0000-4000-8000-000000000005", "key": "file_link", "name": "Link to the file", "type": "url", "sort": 50},
-      {"id": "00000000-0000-4000-8000-000000000006", "key": "good_pieces", "name": "Good pieces", "type": "integer", "validation": {"min": 0}, "sort": 60}]'::jsonb,
+    'fields', (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'key', f.key, 'name', f.name, 'type', f.type, 'description', f.hint, 'options', f.options::jsonb,
+        'default_value', f.def::jsonb, 'validation', f.val::jsonb, 'type_ids', case when f.key = 'good_pieces' then '[]'::jsonb else jsonb_build_array(r.print) end, 'sort', f.n * 10) order by f.n)
+      from (values (1, 'model', 'Model', 'files', 'One part per request.', '["STL", "3MF", "STEP"]', null, '{}'),
+        (2, 'how_many', 'How many', 'integer', '', '[]', '1', '{"min": 1}'), (3, 'material', 'Material', 'select', '', '["PLA", "PETG", "Not sure"]', null, '{}'),
+        (4, 'color', 'Color', 'text', '', '[]', null, '{}'), (5, 'pictures', 'Pictures', 'pictures', '', '[]', null, '{}'),
+        (6, 'drawing', 'Drawing', 'files', '', '["PDF"]', null, '{}'), (7, 'good_pieces', 'Good pieces', 'integer', '', '[]', null, '{"min": 0}')) f(n, key, name, type, hint, options, def, val)),
     'layouts', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'type_id', r.print, 'kind', 'create', 'sections',
-      '[{"title": "", "fields": [{"key": "cf.how_many", "required": true}, {"key": "due_date", "required": true}, {"key": "cf.material", "required": true}, {"key": "cf.color"},
-         {"key": "cf.file_version"}, {"key": "cf.file_link"}, {"key": "description"}]}]'::jsonb)),
+      '[{"title": "", "fields": [{"key": "cf.model", "required": true}, {"key": "cf.how_many", "required": true}, {"key": "due_date", "required": true, "label": "Needed by", "hint": ""},
+         {"key": "cf.material", "required": true}, {"key": "cf.color"}, {"key": "cf.pictures"}, {"key": "description", "label": "What is it for?", "hint": ""}]}]'::jsonb)),
     'views', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'kind', 'board', 'name', 'Requests', 'is_default', true, 'config', jsonb_build_object(
       'columns', jsonb_build_array(jsonb_build_object('name', 'Requested', 'status_ids', jsonb_build_array(r.st[1])), jsonb_build_object('name', 'Reviewing', 'status_ids', jsonb_build_array(r.st[2])),
         jsonb_build_object('name', 'In progress', 'status_ids', jsonb_build_array(r.st[3])), jsonb_build_object('name', 'Ready to pickup', 'status_ids', jsonb_build_array(r.st[4])),
@@ -344,7 +605,7 @@ where not exists (select 1 from public.pm_templates where lower(trim(name)) = 'm
 do $storage$
 begin
   if to_regclass('storage.buckets') is null then return; end if;
-  update storage.buckets set allowed_mime_types = array(select distinct x from unnest(allowed_mime_types || array['model/stl', 'model/step', 'model/3mf']) x)
+  update storage.buckets set allowed_mime_types = array(select distinct x from unnest(allowed_mime_types || array['model/stl', 'model/step', 'model/3mf', 'application/dxf']) x)
   where id = 'attachments' and allowed_mime_types is not null;
 end;
 $storage$;
