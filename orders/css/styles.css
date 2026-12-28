@@ -1653,7 +1653,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 [data-theme="dark"] .fin-pill.is-ok { background: #163d22; color: #9be0aa; }
 [data-theme="dark"] .fin-pill.is-near { background: #3d2e0d; color: #f5c96b; }
 [data-theme="dark"] .fin-pill.is-over { background: #3d141c; color: #ffb3b3; }
-.is-bad { color: var(--red); }
+strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-num { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 3px; font-variant-numeric: tabular-nums; text-align: left; }
 .fin-num:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fin-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0; }
