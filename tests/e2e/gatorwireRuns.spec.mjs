@@ -371,10 +371,14 @@ test('a double click on a wire opens its pins and wires at once, with every wire
   await page.getByRole('button', { name: 'Fit', exact: true }).click();
   const fitted = await view(page);
   const [x, y] = await onLine(page, 'L-0008');
+  // 400 ms apart by the page's clock, however long a busy computer takes to show the panel in between.
+  await page.evaluate(() => { window.__stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp'); window.__at = 1000; Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => window.__at }); });
   await page.mouse.click(x, y);
   await page.locator('.gw-dock').waitFor({ state: 'attached' });
+  await page.evaluate(() => { window.__at = 1400; });
   await page.mouse.down();
   await page.mouse.up();
+  await page.evaluate(() => Object.defineProperty(Event.prototype, 'timeStamp', window.__stamp));
   await expect(full(page)).toBeVisible();
   await expect(page.locator('.gw-facts-head')).toContainText('W-014');
   await page.keyboard.press('Escape');

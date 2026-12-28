@@ -27,7 +27,9 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await open(page, '/finances/', '.fin-tabs');
   await page.locator('[data-tab="purchases"]').click();
   const rows = page.locator('#ledger-body tr[data-line]');
-  await expect(rows).toHaveCount(8);   // the cancelled one is folded away
+  await expect(rows).toHaveCount(5);   // what arrived or is paid (Done) and the cancelled one are folded away
+  await page.locator('[data-fold="done"]').click();
+  await expect(rows).toHaveCount(8);
   await page.locator('[data-fold="cancelled"]').click();
   await expect(rows).toHaveCount(9);
   for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(48);   // a name, and under it who sold it
@@ -35,7 +37,7 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   // whole words for the status and the category, on a laptop and a small window, with the longest standard step
   await sql(page, `update finance_purchases set dept_status = 'dept_approved', category = 'Suspension' where description = 'Zip ties'`);
   await page.reload();
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(6);   // Zip ties are with the department again; two are in Done
   const cut = () => page.evaluate(() => [...document.querySelectorAll('#ledger-body :is(.fp-status, .fp-cat, .fp-next)')].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
   expect(await cut()).toEqual([]);
   for (const width of [1240, 1100, 800]) {
@@ -59,6 +61,8 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await expect.poll(async () => (await sql(page, `select order_number o, notes n from finance_purchases where description like 'Nickel%'`))[0]).toEqual({ o: '6046', n: 'Arrived bent' });
 
   // "⋯" holds the rest, and closes with Esc
+  await page.evaluate(() => scrollTo(0, 0));   // scrolling closes the menu: done with that before opening it
+  await page.waitForTimeout(300);
   await more(page);
   await expect(page.locator('#fin-download')).toBeVisible();
   await expect(page.locator('#edit-steps')).toBeVisible();
