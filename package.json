@@ -19,6 +19,7 @@
     "test:projects": "node tests/run-all.mjs projects sgaa",
     "test:import": "node tests/sheetImport.test.mjs",
     "test:smoke": "playwright test",
+    "test:like-github": "playwright test -c playwright.like-github.config.mjs",
     "test:times": "node tools/test-times.mjs",
     "live": "node tools/check-live.mjs",
     "build:site": "node tools/build-site.mjs",

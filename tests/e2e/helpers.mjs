@@ -12,6 +12,7 @@ export const IGNORED_CONSOLE = [
 /** Watch a page: collect errors, and block (and record) any request to the real Supabase. */
 export async function watch(page) {
   const problems = [];
+  if (process.env.LIKE_GITHUB) await likeGitHub(page);
   page.on('pageerror', (err) => problems.push(`page error: ${err.message}`));
   page.on('console', (msg) => {
     if (msg.type() === 'error' && !IGNORED_CONSOLE.some((re) => re.test(msg.text()))) problems.push(`console error: ${msg.text()}`);
@@ -21,6 +22,17 @@ export async function watch(page) {
     return route.abort();
   });
   return problems;
+}
+
+/** npm run test:like-github (playwright.like-github.config.mjs): letters a little wider, and the processor slower. */
+async function likeGitHub(page) {
+  await page.addInitScript(() => {
+    const wider = new CSSStyleSheet();   // not a <style>: the pages' own security policy may refuse that
+    wider.replaceSync('* { letter-spacing: 0.03em; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, wider];
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) || 2 });
 }
 
 /** Open a page, wait for its landmark, then give late scripts a moment to throw. */
