@@ -4,6 +4,7 @@
  * its catalog item so receiving it later is one click. The requester checks the draft and submits it as usual.
  */
 import { api } from '../../api.js';
+import { onceId, onceDone } from '../../once.js';
 import { inv } from '../../inventory/api.js';
 import { suggestedOrder } from '../../inventory/core.js';
 import { appUrl } from '../../../../shared/onesolar.js';
@@ -25,8 +26,10 @@ export async function startRestockRequests(items) {
   const made = [];
   for (const [supplier, lines] of groups) {
     const names = lines.map((l) => l.item.name);
+    const key = `restock:${supplier}`;
     const number = await api.saveRequest(null, {
       action: 'draft',
+      clientToken: onceId(key),   // tried again after a lost connection it's the same draft
       request: {
         title: `Restock: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`.slice(0, 200),
         justification: `Low in Inventory: ${lines.map((l) => `${l.item.name} (${l.item.sku}) has ${l.item.available} ${l.item.unit} available${l.item.reorder_point === null ? '' : `, reorder point ${l.item.reorder_point}`}`).join('; ')}.`,
@@ -41,6 +44,7 @@ export async function startRestockRequests(items) {
         notes: `${l.item.sku}${l.pack > 1 ? `, pack of ${l.pack} ${l.item.unit}` : ''}`,
       })),
     });
+    onceDone(key);
     // Link the new lines to their items (a draft that's edited later may lose this; receiving then suggests the match by part number).
     const req = await api.getRequest(number).catch(() => null);
     let linked = 0;

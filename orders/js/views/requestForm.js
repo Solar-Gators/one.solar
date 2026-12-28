@@ -11,6 +11,7 @@ import { auth } from '../auth.js';
 import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, totalSoFar, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
 import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
+import { onceId, onceDone } from '../once.js';
 import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
@@ -65,8 +66,6 @@ function dropKept() {
 
 export async function renderRequestForm(el, ctx) {
   const { config, params } = ctx;
-  // 045: one per form. Clicking Submit twice, or again after a dropped connection, makes one request.
-  const clientToken = crypto.randomUUID();
   let existing = null;
   let source = null; // "Order again": the request being copied (this form makes a new one)
   if (params.id && params.copy) {
@@ -88,6 +87,12 @@ export async function renderRequestForm(el, ctx) {
   }
 
   const kept = existing || source ? null : readKept();
+  // 045: one per form. Clicking Submit twice, or again after a dropped connection, makes one request; also after a
+  // reload, as it's kept with what was typed once it has been sent (144). "Order again" keeps it in once.js.
+  const copyKey = source && `request-copy:${source.id}`;
+  const clientToken = kept?.token || (source ? onceId(copyKey) : crypto.randomUUID());
+  let sent = !!kept?.token;   // it was sent, and may have arrived
+  let unsure = sent;          // it was sent and no answer came
 
   const rFields = shown(requestFields(config));
   const iFields = shown(itemFields(config)).map((f) => ({
@@ -198,7 +203,8 @@ export async function renderRequestForm(el, ctx) {
     ${changesNote}${copyNote}
     <div id="form-errors"></div>
 
-    ${kept ? `<div class="alert alert-info" data-kept>Here's the request you started ${esc(fmtDateTime(kept.at))}. It's only on this device until you save or submit it. <button type="button" class="link-btn" data-start-over>Start over</button></div>` : ''}
+    ${kept ? `<div class="alert alert-info" data-kept>${kept.token ? `Here's the request you sent ${esc(fmtDateTime(kept.at))}, when no answer came. It may be saved already; sending it again still makes only one.`
+      : `Here's the request you started ${esc(fmtDateTime(kept.at))}. It's only on this device until you save or submit it.`} <button type="button" class="link-btn" data-start-over>Start over</button></div>` : ''}
     <form id="request-form" novalidate>
       <section class="card">
         <h2>Request details</h2>
@@ -671,6 +677,7 @@ export async function renderRequestForm(el, ctx) {
     const saved = await api.getRequest(number);
     await api.uploadAttachment('request', saved.id, file, 'Imported parts list');
   };
+  const drafted = new Map();   // the other vendors' drafts of an import that has to be tried again: vendor → the id of its request
   const importItems = async ({ items: incoming, mode, vendor, others, file }) => {
     // The other vendors' drafts first: if one can't be saved, the form is left as it was.
     const drafts = [];
@@ -680,6 +687,7 @@ export async function renderRequestForm(el, ctx) {
         const request = { ...base, data: { ...base.data }, title: `${String(base.title || 'Parts').trim()} (${g.vendor})`.slice(0, 200) };
         const number = await api.saveRequest(null, {
           action: 'draft',
+          clientToken: drafted.get(g.vendor) || drafted.set(g.vendor, crypto.randomUUID()).get(g.vendor),
           request,
           items: g.items.map((i) => ({ ...i, data: { ...i.data }, vendor: g.vendor })),
         });
@@ -688,6 +696,7 @@ export async function renderRequestForm(el, ctx) {
         if (file) await attachTo(number, file).catch(() => (draft.noFile = true));
       }
     }
+    drafted.clear();
     // Each row: the defaults and "same for every item" values, then what the list says.
     const rows = incoming.map((i) => {
       const item = blankItem();
@@ -769,6 +778,8 @@ export async function renderRequestForm(el, ctx) {
     buttons.forEach((b) => (b.disabled = true));
     errorsEl.innerHTML = '';
     clearMarks();
+    const fresh = !existing && !source;
+    if (fresh) (sent = true, keep());
     try {
       const number = await api.saveRequest(existing?.id, { ...payload, clientToken: existing ? undefined : clientToken });
       let attached = '';
@@ -778,14 +789,23 @@ export async function renderRequestForm(el, ctx) {
           () => ` (${pendingFile.name} couldn't be attached: add it under Files on the request.)`
         );
       }
-      // An approval rule may have approved it on the spot ("Approve automatically").
-      const auto = action === 'submit' && (await api.getRequest(number).catch(() => null))?.status === STATUS.APPROVED;
-      setFlash((action !== 'submit' ? `${number} saved as a draft.` : auto ? `${number} was approved automatically and is ready to order.` : `${number} submitted for approval.`) + attached);
+      // Say what it is now, not which button was pressed: an approval rule may have approved it on the spot ("Approve
+      // automatically"), and an earlier try whose answer was lost may have submitted it.
+      const status = (await api.getRequest(number).catch(() => null))?.status || (action === 'submit' ? STATUS.SUBMITTED : STATUS.DRAFT);
+      setFlash((status === STATUS.DRAFT ? `${number} saved as a draft.` : status === STATUS.APPROVED ? `${number} was approved automatically and is ready to order.`
+        : action === 'submit' ? `${number} submitted for approval.` : `${number} was already submitted for approval on your first try.`) + attached);
       releaseGuard(); // saved: leaving is fine now
-      if (!existing && !source) (clearTimeout(keepTimer), dropKept());
+      if (fresh) (clearTimeout(keepTimer), dropKept());
+      if (source) onceDone(copyKey);
       location.hash = `#/requests/${number}`;
     } catch (err) {
       buttons.forEach((b) => (b.disabled = false));
+      if (!err.code) unsure = true;
+      else if (fresh && !unsure && !err.conflict) (sent = false, keep());   // refused: nothing was saved
+      // An earlier try was saved after all, and this can't change it any more (144): the way to it.
+      const saved = !existing && err.conflict && err.details?.[0];
+      if (saved) err.details = [];
+      if (saved && source) onceDone(copyKey);   // a copy made later is a new request
       // Compact list: open the items with problems so they can be marked and fixed.
       for (const line of err.details || []) {
         const m = line.match(/^Item (\d+):/);
@@ -794,6 +814,9 @@ export async function renderRequestForm(el, ctx) {
       }
       renderRows(); // restore "remove" disabled state (before marking item fields)
       showErrors(err);
+      if (saved) {
+        errorsEl.querySelector('.alert').insertAdjacentHTML('beforeend', `<p><a href="#/requests/${esc(saved)}" data-saved-request>Open ${esc(saved)}</a></p>`);
+      }
     }
   });
 
@@ -901,7 +924,7 @@ export async function renderRequestForm(el, ctx) {
   const keep = () => {
     clearTimeout(keepTimer);
     try {
-      localStorage.setItem(keptKey(), JSON.stringify({ at: Date.now(), ...typed() }));
+      localStorage.setItem(keptKey(), JSON.stringify({ at: Date.now(), ...(sent ? { token: clientToken } : {}), ...typed() }));
       safe = true;
     } catch { safe = false; }
   };

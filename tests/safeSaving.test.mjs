@@ -50,6 +50,51 @@ const uuid = () => crypto.randomUUID();
 
 console.log('Trying again after a lost connection (144)');
 
+const order = (title = 'Bolts') => ({ title, requester: 'Mel Member', subsystem: 'Battery', priority: 'Normal', needed_by: '2027-03-01', justification: 'Testing.' });
+const items = (price) => [{ item_name: 'M5 bolts', vendor: 'Hint Co', product_link: 'https://example.com/a', part_number: 'P-1', quantity: 2, unit_price: price }];
+const saved = (number) => one(`select r.id, r.status, r.title, (select sum(quantity * unit_price)::float8 from request_items where request_id = r.id) as total from requests r where request_number = $1`, [number]);
+
+await test('a draft whose answer was lost is submitted when Submit is pressed, with what the form says now', async () => {
+  const token = uuid();
+  const first = await by(mel, 'save_request_once', token, order(), items(10), 'draft');
+  const again = await by(mel, 'save_request_once', token, order('Better bolts'), items(99), 'submit');
+  assert.equal(again, first);
+  const r = await saved(first);
+  assert.equal(r.status, 'Submitted');
+  assert.equal(r.title, 'Better bolts');
+  assert.equal(r.total, 198);
+  assert.equal(await count('requests where client_token = $1', [token]), 1);
+});
+await test('a draft saved again with changes takes the changes', async () => {
+  const token = uuid();
+  const first = await by(mel, 'save_request_once', token, order(), items(10), 'draft');
+  await by(mel, 'save_request_once', token, order(), items(12), 'draft');
+  const r = await saved(first);
+  assert.equal(r.status, 'Draft');
+  assert.equal(r.total, 24);
+});
+await test('already submitted: the same again is answered, changes are refused with the number, never dropped', async () => {
+  const token = uuid();
+  const first = await by(mel, 'save_request_once', token, order(), items(10), 'submit');
+  assert.equal(await by(mel, 'save_request_once', token, order(), items(10), 'submit'), first);
+  assert.equal(await by(mel, 'save_request_once', token, order(), items(10), 'draft'), first);
+  await assert.rejects(by(mel, 'save_request_once', token, order(), items(99), 'submit'), (e) => e.code === 'OS409' && e.detail === first && /without your last changes/.test(e.message));
+  assert.equal((await saved(first)).total, 20);
+});
+await test('a draft changed on its own page since is not overwritten by the old form', async () => {
+  const token = uuid();
+  const first = await by(mel, 'save_request_once', token, order(), items(10), 'draft');
+  await by(mel, 'save_request', (await saved(first)).id, order('Changed on its page'), items(11), 'draft');
+  await assert.rejects(by(mel, 'save_request_once', token, order(), items(10), 'submit'), (e) => e.code === 'OS409' && e.detail === first);
+  assert.equal((await saved(first)).title, 'Changed on its page');
+});
+await test('a refused order leaves nothing behind, and goes through once it is put right', async () => {
+  const token = uuid();
+  await assert.rejects(by(mel, 'save_request_once', token, order(''), items(10), 'submit'), /fix the following/);
+  assert.equal(await count('os_saved_once where once_id = $1', [token]), 0);
+  assert.ok(await by(mel, 'save_request_once', token, order(), items(10), 'submit'));
+});
+
 await test('no answer: the message never says it was not saved', () => {
   const err = { message: 'TypeError: Failed to fetch', code: '' };
   assert.ok(isNoAnswer(err));

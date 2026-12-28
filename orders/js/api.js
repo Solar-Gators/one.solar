@@ -725,6 +725,7 @@ export const api = {
     const res = !id && clientToken
       ? await checkedRpc('save_request_once', { p_client_token: clientToken, p_request: request, p_items: items, p_action: action }, 'save_request', plain)
       : await supabase.rpc('save_request', plain);
+    if (res.error && !id && clientToken) throw Object.assign(toError(res.error), { safeToRetry: true });
     const number = unwrap(res);
     if (action === 'submit') deliver();
     return number;
