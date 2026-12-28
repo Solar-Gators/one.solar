@@ -2116,9 +2116,9 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .season-band > span { flex: 1; min-width: 0; }
 .season-band .btn { flex: none; width: auto; }
 .season-band strong { white-space: nowrap; }
-.fin-panel { align-content: start; }
+
 .season-band.is-small { position: sticky; top: 0; z-index: 1; margin: 0 !important; padding: 6px 10px; border-width: 1px; box-shadow: none; border-radius: var(--r); font-size: 13px; }
-.season-band ~ div .fin-panel { top: 124px; max-height: calc(100vh - 138px); }
+@media (min-width: 1241px) { .season-band ~ div .fin-panel { top: 118px; max-height: calc(100vh - 132px); } }
 .fin-ended { padding: 0; }
 .fin-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 14px 0; }
 .fin-four > div { display: grid; gap: 2px; align-content: start; padding: 0 20px; }
