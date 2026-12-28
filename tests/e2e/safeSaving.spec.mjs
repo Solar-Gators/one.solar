@@ -277,6 +277,35 @@ test('an evaluation: words that were not saved come back after a reload or an en
   await expect.poll(() => inDatabase('Bravo'), { timeout: 15000 }).toBe(true);
   await expect.poll(kept).toBe(0);
 
+  // changed elsewhere, then shared, before the words were saved: nothing is replaced, and they're shown to copy
+  const answers = async () => Object.values((await sql(page, `select answers from evals where id = $1`, [id]))[0].answers);
+  const left = page.locator('#evLeft');
+  await net(page, { eval_save: 'drop' });
+  await area.press('End');
+  await page.keyboard.type(' Delta');
+  await expect(page.locator('#saveState')).toContainText('No answer');
+  await sql(page, `update evals set answers = (select jsonb_object_agg(key, 'Theirs') from jsonb_each(answers)) where id = $1`, [id]);
+  await page.reload();
+  await expect(left).toContainText('Alpha Bravo Delta');
+  await expect(left).toContainText('nothing was replaced');
+  await expect(area).toHaveValue('Theirs');
+  await net(page, { eval_save: 'drop' });
+  await area.press('End');
+  await page.keyboard.type(' Echo');
+  await expect(page.locator('#saveState')).toContainText('No answer');
+  await sql(page, `update evals set status = 'shared', shared_at = now() where id = $1`, [id]);
+  await page.reload();
+  await expect(left).toContainText('Theirs Echo');
+  await expect(left).toContainText('Alpha Bravo Delta');
+  await expect(area).toHaveCount(0);
+  expect(await answers()).toEqual(['Theirs']);
+  await left.locator('[data-act="leftDrop"]').click();
+  await expect(left).toHaveCount(0);
+  await sql(page, `update evals set status = 'draft', shared_at = null where id = $1`, [id]);
+  await page.reload();
+  await expect(area).toHaveValue('Theirs');
+  await expect(left).toHaveCount(0);
+
   // someone else signs in here: they never see it, and it's gone
   await net(page, { eval_save: 'drop' });
   await area.press('End');

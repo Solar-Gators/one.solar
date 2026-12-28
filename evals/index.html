@@ -480,7 +480,7 @@ table.list.asg-t{min-width:0}
 @page{size:letter landscape;margin:0}
 @media print{
   html,body{background:#fff!important}
-  .topbar,aside.side,.tb,.banner,.ptools,.cmp,.rv,.inbox,.empty,.os-toast,dialog,.ed{display:none!important}
+  #evLeft,.topbar,aside.side,.tb,.banner,.ptools,.cmp,.rv,.inbox,.empty,.os-toast,dialog,.ed{display:none!important}
   .qa{box-shadow:none;border:0;max-width:none}
   .layout{display:block}
   main{padding:0}
@@ -2830,7 +2830,8 @@ async function openEval(id){
   else if (row?.self_eval_id) other = (await rows(sb.from("evals").select("*").eq("id", row.self_eval_id)))[0] || null;
   if (row && row.kind !== "self" && S(row).input?.notes) notes = await rows(sb.from("eval_input_notes").select("*").eq("eval_id", id).order("updated_at")).catch(e => (fail("Couldn't load the notes on this eval", e), []));
   evalState = row ? {row, other, notes, dirty:false, saving:false, err:"", timer:null} : {row:{id, missing:true}};
-  if (row) { evalState.was = [typedOn(evalState)]; restoreTyped(); }
+  if (row) evalState.was = [typedOn(evalState)];
+  restoreTyped();
 }
 const evalLive = () => {
   const r = evalState?.row;
@@ -2906,7 +2907,8 @@ function notesHTML(e){
 
 /** 055: why someone sees an eval that isn't theirs: their role can "See every eval (troubleshooting)". */
 const TROUBLESHOOT_NOTE = "You can read this because your role can <b>See every eval (troubleshooting)</b>. It's read only, and the people involved aren't told.";
-function renderEval(){
+function renderEval(){ drawEval(); showLeft(); }
+function drawEval(){
   const m = $("#main"), e = evalState?.row;
   if (!e || e.missing) {
     m.innerHTML = toolbarHTML("Evaluation", "", `<a class="btn" href="#/evals">All evaluations</a>`, "var(--orange)") +
@@ -3743,27 +3745,54 @@ function savedTyped(st, sent, parts){
   st.was = st.was.map(w => ({...rest(w), ...saved})).filter(w => { const s = JSON.stringify(w); return !seen.has(s) && seen.add(s); });
   if (evalState === st) keepTyped(st);
 }
-/** Put back what was typed on this eval before the sign-in ended or the page was reloaded, and save it. */
+/** Put back what was typed on this eval before the sign-in ended or the page was reloaded, and save it. Only where nothing
+    changed since: what was changed, or can't be written any more (it was shared, say), stays as it is, and the words are
+    shown above it to copy. */
 function restoreTyped(){
-  const st = evalState, kept = st?.was && readDraft(typedKey(st))?.value;
+  const st = evalState, kept = readDraft(typedKey(st))?.value;
   if (!kept) return;
-  const saved = typedOn(st), r = st.row, live = evalLive(), back = new Set();
+  if (st.row.missing) { leaveOut(st, Object.entries(kept)); dropDraft(typedKey(st)); return; }
+  const saved = typedOn(st), r = st.row, live = evalLive(), back = new Set(), left = [];
   const mayNote = r.status === "draft" && (r.input_ids || []).includes(me.id) && S(r).input?.notes;
   for (const [k, {now, was}] of Object.entries(kept)) {
     const [part, ...rest] = k.split("."), id = rest.join("."), there = saved[k] ?? null;
     if ((there ?? "") === (now ?? "")) continue;
-    if (part === "comment" ? !iCanComment(r) : part === "note" ? !mayNote : !live) continue;
-    let v = now;
-    if (!was.some(w => (w ?? "") === (there ?? ""))) {   // changed since, in another tab: that stays, with these words under it
-      if (typeof now !== "string" || typeof there !== "string" || !now.trim() || part !== "answers" && part !== "comment" && part !== "note") continue;
-      v = there + "\n\n" + now;
-    }
-    if (part === "comment" || part === "note") { asideTyped(part, v ?? ""); back.add(part); continue; }
-    if (id) { r[part] = {...r[part], [id]:v}; if (v === null) delete r[part][id]; } else r[part] = v;
+    const mayWrite = part === "comment" ? iCanComment(r) : part === "note" ? mayNote : live;
+    if (!mayWrite || !was.some(w => (w ?? "") === (there ?? ""))) { left.push([k, {now}]); continue; }
+    if (part === "comment" || part === "note") { asideTyped(part, now ?? ""); back.add(part); continue; }
+    if (id) { r[part] = {...r[part], [id]:now}; if (now === null) delete r[part][id]; } else r[part] = now;
     back.add("eval");
   }
+  leaveOut(st, left);
   if (back.has("eval")) markDirty();
   if (back.size) toast("What you typed here before is back, and is being saved now."); else dropDraft(typedKey(st));
+}
+
+/* Words that couldn't be put back: kept beside the others until they're thrown away, under the same rules. */
+const leftKey = id => "eval-left:" + id;
+function leaveOut(st, parts){
+  const list = readDraft(leftKey(st.row.id))?.value || [], pages = st.row.rubric?.pages || [];
+  const nameOf = (part, id) => part === "answers" ? pages.flatMap(p => p.boxes || []).find(b => b.id === id)?.title || (questionsOf(st.row) || []).find(q => q.id === id)?.text
+    : part === "ratings" ? pages.flatMap(p => p.criteria || []).find(c => c.id === id)?.name : part === "fields" ? id
+    : {comment:"Your comments", note:"Your notes", member_name:"Name", member_email:"Email", semester:"Semester", division:"Division", subsystem:"Subsystem", review_date:"Review date"}[part];
+  for (const [k, {now}] of parts) {
+    const [part, ...rest] = k.split("."), text = part === "ratings" && now === "NO" ? "N/O" : String(now ?? "");
+    if (!text.trim() || part === "ce_id" || list.some(x => x.k === k && x.text === text)) continue;
+    list.push({k, name:nameOf(part, rest.join(".")) || "What you typed", text});
+  }
+  if (list.length) keepDraft(leftKey(st.row.id), list);
+}
+function showLeft(){
+  const id = evalState?.row.id, list = id && readDraft(leftKey(id))?.value;
+  if (!list?.length) return;
+  $("#main").insertAdjacentHTML("afterbegin", `<div class="notesbox" id="evLeft" role="status"><h4>Not saved: what you typed here before</h4>
+    <p>This evaluation was changed or shared after you typed this, so it wasn't put back and nothing was replaced. Copy what you still need. It's only in this browser tab, for up to 12 hours.</p>
+    ${list.map((x, i) => `<div class="nb"><b>${esc(x.name)}</b> <button class="btn" data-act="leftCopy" data-i="${i}">Copy</button><div style="white-space:pre-wrap;user-select:text">${esc(x.text)}</div></div>`).join("")}
+    <button class="btn" data-act="leftDrop">Throw it away</button></div>`);
+}
+async function copyLeft(i){
+  try { await navigator.clipboard.writeText(readDraft(leftKey(evalState.row.id)).value[i].text); toast("Copied."); }
+  catch { toast("Couldn't copy it. Select the words and copy them yourself.", 0, "bad"); }
 }
 
 const asidesOf = st => Object.values(st?.asides || {});
@@ -3862,7 +3891,7 @@ async function deleteEval(){
   const r = evalState.row;
   if (!(await ask({title:r.kind === "self" ? "Delete your self-eval draft?" : `Delete the draft for ${r.member_name || "them"}?`, text:"This can't be undone.", ok:"Delete draft", danger:true}))) return;
   const st = evalState, had = st.dirty;
-  try { dropUnsaved(st); await call("eval_delete", {p_id:r.id}); dropDraft(typedKey(st)); evalState = null; await loadEvals(); location.hash = "#/evals"; toast("Draft deleted."); }
+  try { dropUnsaved(st); await call("eval_delete", {p_id:r.id}); dropDraft(typedKey(st)); dropDraft(leftKey(r.id)); evalState = null; await loadEvals(); location.hash = "#/evals"; toast("Draft deleted."); }
   catch (e) { fail("Couldn't delete it", e); if (had && evalState === st) markDirty(); }
 }
 function printEval(){
@@ -3926,6 +3955,8 @@ document.addEventListener("click", async e => {
     case "evRestore": restoreEval(d.id); break;
     case "evStatus": setEvalStatus(d.s); break;
     case "evShare": shareEval(); break;
+    case "leftCopy": copyLeft(+d.i); break;
+    case "leftDrop": dropDraft(leftKey(evalState.row.id)); $("#evLeft").remove(); break;
     case "evDelete": if (evalState?.row.preview) endPreview(); else deleteEval(); break;
     case "pvExit": endPreview(); break;
     case "sPreview": openNewSelf(setupView.id); break;
