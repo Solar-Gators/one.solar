@@ -253,7 +253,6 @@ await test('an Inventory manager can still rename, add, archive, restore and reo
   await rpc(kit, 'org_add_subsystems', { p_division: div, p_names: ['Kit Corner', 'Shell'] });
   await rpc(kit, 'org_reorder', { p_kind: 'subsystem', p_ids: [battery, array] });
   assert.deepEqual([await orders(), await lines()], [o, l]);
-  await rejects(rename(kit, battery, 'Other'), /choice of its own in Orders/);
   // the old name still means it, as before 146; and its own name can always come back
   assert.equal((await req(await ask('Battery'))).subsystem_id, battery);
   await rename(kit, battery, 'Battery');
@@ -269,6 +268,24 @@ await test('an Inventory manager can still rename, add, archive, restore and reo
   await rename(admin, wing, 'Fin');
   assert.deepEqual([(await req(flap)).subsystem, (await req(flap)).line], ['Fin', 'Fin']);
   await rename(admin, wing, 'Wing');
+});
+
+await test('an Inventory manager gives a subsystem the name of Orders\' own choice, as before 146: nobody\'s next rename or archiving takes the choice along', async () => {
+  const other = await ask('Other');
+  const [o, l] = [await orders(), await lines()];
+  await rename(kit, electrical, 'Other');
+  assert.deepEqual([await orders(), await lines()], [o, l]);
+  await rpc(admin, 'org_archive_subsystem', { p_id: electrical, p_archived: true });
+  await rpc(admin, 'org_archive_subsystem', { p_id: electrical, p_archived: false });
+  assert.deepEqual(await orders(), o);
+  await rename(admin, electrical, 'Electrical');
+  assert.deepEqual(await orders(), o);
+  assert.equal((await req(other)).subsystem, 'Other');
+  await rename(kit, electrical, 'Other');
+  await rename(admin, electrical, 'Volts');
+  assert.ok((await choices()).includes('Other') && (await req(other)).subsystem === 'Other');
+  await rename(admin, electrical, 'Electrical');
+  assert.deepEqual(await orders(), o);
 });
 
 await test('settings.edit alone: the form follows a rename, but never an approval rule or a budget line they couldn\'t change in Orders', async () => {

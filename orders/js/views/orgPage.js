@@ -55,8 +55,8 @@ export async function renderOrgPage(el, ctx) {
   const placesOf = (p) => org.byUser.get(p.id) || [];
   const inOrders = (name) => choices.includes(nameKey(name));
   /** After a change here: does Orders offer the same? Only for someone who may change it there. */
-  const orNot = (names, was = '') => (names.every(inOrders) ? ', in Orders too.' : was && inOrders(was)
-    ? `. Orders still says ${was}: someone who can edit its settings changes it there.` : '. Orders doesn\'t offer it until someone who can edit its settings adds it.');
+  const orNot = (names, was = '') => (was && inOrders(was) && !org.subs.some((s) => !s.archived_at && nameKey(s.name) === nameKey(was))
+    ? `. Orders still says ${was}: someone who can edit its settings changes it there.` : names.every(inOrders) ? ', in Orders too.' : '. Orders doesn\'t offer it until someone who can edit its settings adds it.');
   const inSub = (id) => people.filter((p) => placesOf(p).some((r) => r.subsystem_id === id));
   const leadsOf = (id) => people.filter((p) => placesOf(p).some((r) => r.subsystem_id === id && r.leads));
   const inDiv = (id) => people.filter((p) => placesOf(p).some((r) => r.division_id === id));

@@ -340,6 +340,13 @@ as $$
     from jsonb_array_elements_text(p_list) with ordinality t(x, i)) a;
 $$;
 
+/** Was this subsystem given the name of one of Orders' own choices, by someone who can't change Orders? Then the choice isn't the subsystem's. */
+create or replace function public.org_named_apart(p_sub uuid, p_name text)
+returns boolean language sql stable security definer set search_path = public, pg_temp
+as $$
+  select coalesce((select before ? 'apart' and new_name = p_name from org_name_changes where subsystem_id = p_sub and kind = 'renamed' and undone_at is null order by id desc limit 1), false);
+$$;
+
 /**
  * Adding, renaming, archiving and restoring a subsystem: Orders' list follows at once, when the person may change that in
  * Orders. If not (an Inventory manager), only the team's list changes, as before 146: Orders keeps the name it has, which
@@ -349,21 +356,28 @@ create or replace function public.org_subsystem_orders()
 returns trigger language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
-  v_form jsonb;
-  v_list jsonb;
+  v_form  jsonb;
+  v_list  jsonb;
+  v_taken boolean;
 begin
   if tg_op = 'UPDATE' and new.name <> old.name then
-    -- One of Orders' own choices: two different things would become one, and nobody could tell them apart again.
-    -- (A name this subsystem had, that Orders still offers, is its own, unless someone said it's Orders'.)
-    if os_name_key(new.name) <> os_name_key(old.name)
+    -- One of Orders' own choices? (A name this subsystem had, that Orders still offers, is its own, unless someone said it's Orders'.)
+    v_taken := os_name_key(new.name) <> os_name_key(old.name)
        and exists (select 1 from app_settings a, jsonb_array_elements_text(case when jsonb_typeof(a.value -> 'subsystems') = 'array' then a.value -> 'subsystems' else '[]' end) x
                    where a.key = 'form' and os_name_key(x) = os_name_key(new.name)
                      and (coalesce(a.value -> 'ownSubsystems', '[]') ? x
                           or not exists (select 1 from org_subsystem_names n where n.subsystem_id = new.id and os_name_key(n.name_key) = os_name_key(new.name))))
-       and not exists (select 1 from org_subsystems where id <> new.id and archived_at is null and os_name_key(name) = os_name_key(new.name)) then
+       and not exists (select 1 from org_subsystems where id <> new.id and archived_at is null and os_name_key(name) = os_name_key(new.name));
+    if not (org_may_change_orders(old.name) and org_may_change_orders(new.name)) then
+      if v_taken then   -- Orders isn't changed, now or by the next rename: the choice stays Orders'
+        insert into org_name_changes (kind, subsystem_id, old_name, new_name, changed_by, changed_by_name, before)
+        values ('renamed', new.id, old.name, new.name, auth.uid(), coalesce(my_display_name(), ''), '{"apart": true}');
+      end if;
+    elsif v_taken then   -- two different things would become one, and nobody could tell them apart again
       raise exception '"%" is a choice of its own in Orders, with its own requests. Pick another name. If it means the same as "%", link the two first: Orders → Settings → Dropdowns & rules.', new.name, old.name;
+    elsif not org_named_apart(new.id, old.name) then
+      perform org_orders_rename('renamed', new.id, old.name, new.name);
     end if;
-    if org_may_change_orders(old.name) and org_may_change_orders(new.name) then perform org_orders_rename('renamed', new.id, old.name, new.name); end if;
   end if;
   if tg_op = 'UPDATE' and (new.archived_at is null) = (old.archived_at is null) then return null; end if;
   if auth.uid() is not null and not has_permission('settings.edit') then return null; end if;
@@ -375,7 +389,7 @@ begin
       v_list := org_choices_sorted(v_list || jsonb_build_array(new.name));
     end if;
     update requests set subsystem_id = new.id where subsystem_id is null and os_name_key(subsystem) = os_name_key(new.name);   -- asked for before it was on the team's list
-  elsif not exists (select 1 from org_subsystems where id <> new.id and archived_at is null and os_name_key(name) = os_name_key(new.name)) then
+  elsif not org_named_apart(new.id, new.name) and not exists (select 1 from org_subsystems where id <> new.id and archived_at is null and os_name_key(name) = os_name_key(new.name)) then
     v_list := coalesce((select jsonb_agg(x order by i) from jsonb_array_elements_text(v_list) with ordinality t(x, i) where os_name_key(x) <> os_name_key(new.name)), '[]');
   end if;
   -- (the form needs at least one choice: the last one stays)
@@ -564,7 +578,7 @@ end;
 $$;
 
 revoke execute on function public.org_cond_renamed(jsonb, text, text, boolean), public.org_form_renamed(jsonb, text, text, boolean), public.org_rules_renamed(jsonb, text, text, boolean),
-  public.org_rules_tell_apart(jsonb, text, text), public.org_budget_line_renamed(text, text, boolean, jsonb), public.org_budget_line_of(text), public.org_may_change_orders(text), public.org_settings_hash(), public.org_orders_rename(text, uuid, text, text),
+  public.org_rules_tell_apart(jsonb, text, text), public.org_budget_line_renamed(text, text, boolean, jsonb), public.org_budget_line_of(text), public.org_may_change_orders(text), public.org_named_apart(uuid, text), public.org_settings_hash(), public.org_orders_rename(text, uuid, text, text),
   public.org_choices_sorted(jsonb), public.org_subsystem_orders(), public.org_names_now(), public.org_reorder_050(text, uuid[]),
   public.save_request_106(uuid, jsonb, jsonb, text) from public, anon, authenticated;
 revoke execute on function public.org_reorder(text, uuid[]), public.orders_link_subsystem(text, uuid), public.orders_unlink_subsystem(bigint), public.orders_subsystem_links() from public, anon;
