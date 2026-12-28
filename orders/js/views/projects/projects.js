@@ -32,7 +32,7 @@ export async function renderProjects(el, { config, rerender }) {
   // one section per CE division (a subsystem's space is in its division); spaces with none last
   const cycles = cyclesOf(b);
   const divs = b.divisions.filter((d) => !d.archived_at).sort((a, z) => (a.sort ?? 0) - (z.sort ?? 0) || a.name.localeCompare(z.name));
-  const sections = [...divs.map((d) => ({ id: d.id, name: d.name })), { id: null, name: divs.length ? 'Other spaces' : '' }];
+  const sections = [...divs.map((d) => ({ id: d.id, name: d.name })), { id: null, name: divs.length ? 'Other Spaces' : '' }];
   const divOf = (p) => p.division_id || b.subsystemById.get(p.subsystem_id)?.division_id || null;
   const now = currentCycle(b);
   const dates = (g) => [g.start_date && fmtDate(g.start_date), g.end_date && fmtDate(g.end_date)].filter(Boolean).join(' – ');
@@ -47,15 +47,15 @@ export async function renderProjects(el, { config, rerender }) {
       ${progressBar(pr)}
       <div class="pm-project-nums"><span>${pr.total - pr.done} open</span>${pr.overdue ? `<span class="is-late">${pr.overdue} overdue</span>` : ''}${pr.blocked ? `<span class="is-late">${pr.blocked} blocked</span>` : ''}
         ${pr.nextMs ? `<span title="Next milestone">⚑ ${esc(fmtDate(pr.nextMs))}${pr.nextMs < todayISO() ? ' (late)' : ''}</span>` : ''}</div>
-      ${why.length ? `<div class="pm-attention" title="Why this space may need someone to step in">⚠ ${esc(why.join('; '))}</div>` : ''}${updateLine(p, latest[p.id])}</a>`;
+      ${why.length ? `<div class="pm-attention" title="Why this Space may need someone to step in">⚠ ${esc(why.join('; '))}</div>` : ''}${updateLine(p, latest[p.id])}</a>`;
   };
 
-  el.innerHTML = `${takeFlash()}${header('Spaces', 'Every space you can see. What you can change in each one depends on your role in it.',
+  el.innerHTML = `${takeFlash()}${header('Spaces', 'Every Space you can see. What you can change in each one depends on your role in it.',
     `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
         ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}
-      <span class="hint">Spaces last across cars; pick a car at the top of a space to see its work.</span></div>` : ''}
-    <div class="pm-filters"><input type="search" id="proj-q" placeholder="Find a space" aria-label="Find a space" value="${esc(view.q)}">
+      <span class="hint">Spaces last across cars; pick a car at the top of a Space to see its work.</span></div>` : ''}
+    <div class="pm-filters"><input type="search" id="proj-q" placeholder="Find a Space" aria-label="Find a Space" value="${esc(view.q)}">
       <label class="pm-check"><input type="checkbox" id="proj-archived" ${view.archived ? 'checked' : ''}> Archived</label></div>
     ${sections.map((g) => {
       const list = shown.filter((p) => (divs.some((d) => d.id === divOf(p)) ? divOf(p) : null) === g.id);
@@ -63,8 +63,8 @@ export async function renderProjects(el, { config, rerender }) {
       return `<section class="pm-program">${g.name ? `<h2>${esc(g.name)}</h2>` : ''}
         <div class="pm-project-grid">${list.map(card).join('')}</div></section>`;
     }).join('')}
-    ${shown.length ? '' : `<div class="empty"><p><strong>${view.archived ? 'No archived spaces.' : q ? 'No space matches.' : 'No spaces yet.'}</strong></p>
-      ${!view.archived && !q ? `<p>${canCreateProjects() ? 'Start one from a template: it comes with work types, a workflow and a board you can change later.' : 'A Chief Engineer or an Admin can start one.'}</p>` : ''}</div>`}`;
+    ${shown.length ? '' : `<div class="empty"><p><strong>${view.archived ? 'No archived Spaces.' : q ? 'No Space matches.' : 'No Spaces yet.'}</strong></p>
+      ${!view.archived && !q ? `<p>${canCreateProjects() ? 'Start one from a template: it comes with kinds of work, a workflow and a board you can change later.' : 'A Chief Engineer or an Admin can start one.'}</p>` : ''}</div>`}`;
 
   el.querySelector('#proj-q').oninput = (e) => {
     view.q = e.target.value;
@@ -79,7 +79,7 @@ export async function renderProjects(el, { config, rerender }) {
     if (!cycles.length) return void ((await cycleDialog(b)) && rerender());
     const r = await newCycleDialog(b);
     if (!r) return;
-    setFlash(`${r.cycle.name} is ready. Every space carries on; pick ${r.cycle.name} at the top of a space to add its work.`);
+    setFlash(`${r.cycle.name} is ready. Every Space carries on; pick ${r.cycle.name} at the top of a Space to add its work.`);
     rerender();
   });
   el.addEventListener('click', async (e) => {
@@ -95,7 +95,7 @@ export async function createProjectDialog(b, templateId = null) {
   templateId ||= templates.find((t) => !t.suggest)?.id;   // Build is picked on purpose, never by coming first in the list
   const keyFrom = (name) => (name.toUpperCase().match(/[A-Z0-9]+/g) || []).map((w, i, all) => (all.length === 1 ? w.slice(0, 4) : w[0])).join('').replace(/^[0-9]+/, '').slice(0, 6);
   return formDialog({
-    title: 'New space', submit: 'Create space', wide: true,
+    title: 'New Space', submit: 'Create Space', wide: true,
     body: `<div class="form-grid">
         <div class="field span-3"><label for="np-name">Name</label><input id="np-name" name="name" type="text" maxlength="120" required placeholder="Battery Pack Development"></div>
         <div class="field"><label for="np-key">Key</label><input id="np-key" name="key" type="text" maxlength="10" required pattern="[A-Za-z][A-Za-z0-9]{1,9}" placeholder="BAT">

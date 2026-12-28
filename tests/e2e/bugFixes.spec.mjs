@@ -70,7 +70,7 @@ test('with no Space to add to, there is no New item button, and the menu says wh
   await open(page, '/projects/', '.os-create-btn');
   await expect(page.locator('.os-create-more')).toBeHidden();
   await page.locator('.os-create-btn', { hasText: 'Create' }).click();
-  await expect(page.locator('.os-create-note')).toContainText("You can't add items to any space yet");
+  await expect(page.locator('.os-create-note')).toContainText("You can't add items to any Space yet");
   await expect(page.locator('.os-create-pop a:visible')).not.toHaveCount(0);
   await expect(page.locator('.os-create-pop a[href$="?create=1"]')).toBeHidden();
   expect(problems).toEqual([]);
@@ -98,7 +98,7 @@ test('one orange button: New item in the Space you are in, an arrow for the rest
   await page.locator('.os-create-more').focus();
   await page.keyboard.press('Enter');
   const pop = page.locator('.os-create-pop');
-  await expect(pop).toContainText('Purchase request');
+  await expect(pop).toContainText('New request');
   await expect(pop).toContainText('Report a problem');
   await expect(pop.locator('a[href$="?create=1"], [data-os-create-main]').filter({ visible: true })).toHaveCount(0);
   await expect(pop.locator('a:focus')).toHaveCount(1);

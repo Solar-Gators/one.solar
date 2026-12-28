@@ -144,7 +144,7 @@ async function linkFileDialog(b, project, item, siteUrl) {
   await formDialog({
     title: 'Link a SharePoint file', submit: '',
     body: `<div class="field"><label for="sp-q" class="sr-only">Search</label><input id="sp-q" name="q" type="search" placeholder="Search file names" autocomplete="off"></div>
-      ${mine.length ? `<div class="pm-seg sp-scope" role="tablist" aria-label="Where to look"><button type="button" role="tab" data-sp-scope="space">This space's channel</button><button type="button" role="tab" data-sp-scope="all">All channels</button></div>` : ''}
+      ${mine.length ? `<div class="pm-seg sp-scope" role="tablist" aria-label="Where to look"><button type="button" role="tab" data-sp-scope="space">This Space's channel</button><button type="button" role="tab" data-sp-scope="all">All channels</button></div>` : ''}
       <ul class="sp-list sp-pick" data-sp-results aria-live="polite"></ul>
       <p class="sp-paste">Can't find it? <button type="button" class="btn btn-sm btn-ghost" data-sp-paste>Paste a SharePoint link</button></p>
       ${lineTip(item.key, "Next time: put {key} in the file name and you won't need this.")}`,
@@ -165,7 +165,7 @@ async function linkFileDialog(b, project, item, siteUrl) {
         out.innerHTML = rows.length ? rows.map((f) => `<li class="sp-row"><span class="sp-row-main"><span class="sp-icon" aria-hidden="true">${resourceIcon({ kind: 'file', file_type: f.ext })}</span>
             <span class="sp-text"><span class="sp-name">${esc(f.name)}</span><span class="sp-where">${esc([f.channel, whereIn(f)].filter(Boolean).join(' / '))}${f.modified_at ? ` · edited ${esc(ago(f.modified_at))}` : ''}</span></span></span>
             <button type="button" class="btn btn-sm" data-sp-add="${esc(f.item_id)}">Link</button></li>`).join('')
-          : `<li class="muted sp-none">${form.elements.q.value.trim() ? 'No file has that in its name' : 'No files'}${scope === 'space' ? ' in this space\'s channel. Try All channels.' : '.'}</li>`;
+          : `<li class="muted sp-none">${form.elements.q.value.trim() ? 'No file has that in its name' : 'No files'}${scope === 'space' ? ' in this Space\'s channel. Try All channels.' : '.'}</li>`;
       };
       let t;
       form.elements.q.oninput = () => (clearTimeout(t), (t = setTimeout(run, 200)));
@@ -208,7 +208,7 @@ export async function renderSpaceFiles(el, scope) {
   }
   if (!channels.length) {
     // no channel: the links are what there is, so show them right here
-    el.innerHTML = `<section class="card pm-nochannel"><p><strong>No SharePoint channel for this space yet.</strong></p>
+    el.innerHTML = `<section class="card pm-nochannel"><p><strong>No SharePoint channel for this Space yet.</strong></p>
       <p>Once ${project.subsystem_id ? 'this subsystem' : 'this division'}'s Teams channel is linked, its files show here by themselves. ${auth.can('site.admin') ? '<a href="../admin/#/admin/sharepoint">Link it in Admin</a>.' : 'Ask a site admin to link it.'} Until then, keep links to them here.</p></section><div data-links></div>`;
     return renderDocs(el.querySelector('[data-links]'), scope);
   }

@@ -331,13 +331,13 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
       help: 'Who can make a one.solar account (one account for every app).',
       control: `<textarea id="s-domains" name="allowedEmailDomains" rows="${Math.min(6, Math.max(1, (general.allowedEmailDomains || []).length))}" ${domainsLocked ? 'readonly' : ''} aria-describedby="s-domains-line">${esc((general.allowedEmailDomains || []).join('\n'))}</textarea>` }),
     Number(general.schemaVersion) >= 52 && setRow({ id: 's-alumni', name: 'Alumni can use any address', line: `They see nothing until someone approves them.${adminOnly}`,
-      help: `For the alumni hub (SGAA): graduates rarely have a UF address any more. They sign up from the hub's <strong>Join as an alum</strong> page and see
+      help: `For the Alumni page: graduates rarely have a UF address any more. They sign up from the hub's <strong>Join as an alum</strong> page and see
         nothing until someone with "Approve alumni" approves them. Other sign-ups still need an address from the list above.`,
       control: setSwitch({ id: 's-alumni', name: 'alumniCanSignUp', on: general.alumniCanSignUp !== false, off: domainsLocked }) }),
     Number(general.schemaVersion) >= 44 && setRow({ id: 's-former', name: 'Former members can still sign in', line: `They only see that their access has ended.${adminOnly}`,
       help: `Off (recommended): deactivating someone also blocks their sign-in. On: they can sign in, but only see a page saying their access has ended.
         Either way they see none of the team's data.
-        ${Number(general.schemaVersion) >= 52 ? ' Alumni (People → Edit → Graduated, or approved on the alumni hub) can always sign in, to the alumni hub only.' : ''}`,
+        ${Number(general.schemaVersion) >= 52 ? ' Alumni (People → Edit → Graduated, or approved on the Alumni page) can always sign in, to the Alumni page only.' : ''}`,
       control: setSwitch({ id: 's-former', name: 'formerMembersCanSignIn', on: general.formerMembersCanSignIn, off: domainsLocked }) }),
   ];
 

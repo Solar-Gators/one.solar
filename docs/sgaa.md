@@ -43,7 +43,7 @@ No money is tracked here: no pledges, no payments, no link to Orders. Giving goe
 
 | Permission (Admin → Roles & permissions) | Lets you | Given by default to |
 | --- | --- | --- |
-| `sgaa.edit` Edit the alumni hub | needs, updates, events, contacts, pages; make shared Projects items public | CE, E-board, Coordinator, Admin |
+| `sgaa.edit` Edit the Alumni page | needs, updates, events, contacts, pages; make shared Projects items public | CE, E-board, Coordinator, Admin |
 | `sgaa.messages` See alumni messages | read every message alumni sent (contacts always see their own) | E-board, Coordinator, Admin |
 | `sgaa.alumni` Approve alumni | see who asked to join as an alum, approve or decline | CE, E-board, Coordinator, Admin |
 
@@ -53,8 +53,8 @@ A Projects project or work item can be put on the alumni hub's "What we need" li
 card (on a project's Summary and on a work item's page). Alumni can't see Projects, so this is how a part or a
 problem from Projects reaches them.
 
-- People who can **edit** it in Projects share it as a **draft**; someone with *Edit the alumni hub* checks the
-  wording in Manage → Needs and makes it public. People with *Edit the alumni hub* share it as public right away.
+- People who can **edit** it in Projects share it as a **draft**; someone with *Edit the Alumni page* checks the
+  wording in Manage → Needs and makes it public. People with *Edit the Alumni page* share it as public right away.
 - You can only share what you can see. From a **private Space** only someone who can edit there can share, and it always
   starts as a draft. The public page never names a private Space.
   Only someone who can open that Space can publish the draft.
@@ -115,9 +115,9 @@ problem from Projects reaches them.
      new address.
 4. **Schedule the sender** if it isn't yet (MAINTAINING.md → Notifications), or alumni messages wait until a team
    member opens one.solar. If email goes through Power Automate, set **Reply To** to `triggerBody()?['replyTo']`.
-5. Check: `/sgaa/` opens without signing in; the home screen shows the *Alumni (SGAA)* card; People has
+5. Check: `/sgaa/` opens without signing in; the home screen shows the *Alumni* card; People has
    **Graduated…**.
-6. First setup (someone with *Edit the alumni hub*): Manage → **Pages** (intro, how to help, the UF Foundation
+6. First setup (someone with *Edit the Alumni page*): Manage → **Pages** (intro, how to help, the UF Foundation
    giving link), **Contacts** (who alumni can write to), then a few **Needs**. Then mark last year's graduates with
    **Graduated…** and send alumni the link.
 

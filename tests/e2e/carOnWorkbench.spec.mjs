@@ -444,7 +444,7 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
   await page.reload();
   await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.pm-car-list')).toBeHidden();   // folded up while the picture works
-  await page.getByText('All Spaces', { exact: true }).click();
+  await page.locator('.pm-car-all > summary').click();
   await fine();
   await page.evaluate(() => localStorage.removeItem('pm-car-list'));
 

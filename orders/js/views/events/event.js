@@ -24,7 +24,7 @@ import { relatedPanel } from '../../related.js';
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
 /** The attendance list's columns; sign-in questions are added as q:<id>. */
 const BASE_COLUMNS = [
-  ['name', 'Name'], ['place', 'Division / subsystem'], ['position', 'Position'], ['status', 'Status'], ['rsvp', 'RSVP'], ['rsvp_note', 'RSVP note'],
+  ['name', 'Name'], ['place', 'Division / subsystem'], ['position', 'Role'], ['status', 'Status'], ['rsvp', 'RSVP'], ['rsvp_note', 'RSVP note'],
   ['time', 'Checked in at'], ['how', 'How'], ['walk_in', 'Walk-in'], ['excused_note', 'Excused because'], ['email', 'Email'],
 ];
 const DEFAULT_COLUMNS = ['name', 'place', 'status', 'rsvp', 'time'];

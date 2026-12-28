@@ -1,7 +1,8 @@
 /**
  * Plain-language messages (U-2): what a database or network error means for the person, and which
- * permission (and which roles) a page needs. No imports, so tests can load it in Node.
+ * permission (and which roles) a page needs. No page code, so tests can load it in Node.
  */
+import { shownMessage } from '../../shared/shown-words.js';
 
 const RAW_PERMISSION = /permission denied for (table|relation|function|schema|sequence)|violates row-level security|row-level security policy/i;
 const OFFLINE = /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet_disconnected/i;
@@ -27,7 +28,7 @@ export const isNoAnswer = (err) => !isCodeError(err) && !err?.code && OFFLINE.te
  * a conflict's "X changed Y at 3:42 PM…") are kept as they are; raw Postgres and network errors are reworded.
  */
 export function friendlyMessage(err) {
-  const message = String(typeof err === 'string' ? err : err?.message ?? '').trim()
+  const message = shownMessage(typeof err === 'string' ? err : err?.message ?? '').trim()
     .replace(/Admin (?:→|->) Users/g, 'People');   // older database messages name a page that is People now
   const code = err?.code || '';
   if (code === 'OS409') return message; // already says who changed what, and to reload (045)
@@ -55,5 +56,5 @@ export function rolesWith(keys, rolePermissions, roles) {
 export function needsText(keys, { permissions = [], rolePermissions = [], roles = [] } = {}) {
   const what = permissionNames(keys, permissions);
   const who = rolesWith(keys, rolePermissions, roles);
-  return `This page needs ${what}.${who.length ? ` People with it: ${who.join(', ')}.` : ' No role has it right now; an Admin can add it under Admin → Roles.'}`;
+  return `This page needs ${what}.${who.length ? ` People with it: ${who.join(', ')}.` : ' No role has it right now; an Admin can add it under Admin → Roles & permissions.'}`;
 }

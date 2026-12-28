@@ -130,7 +130,7 @@ const CSS = `
 `;
 
 let mounted = false;
-const paletteApps = async () => (await apps()).map((a) => ({ name: a.name, icon: a.icon, url: urlOf(a.href), external: external(a.href) }));
+const paletteApps = async () => (await apps()).map((a) => ({ id: a.id, name: a.name, icon: a.icon, url: urlOf(a.href), external: external(a.href) }));
 
 /** The Ctrl/⌘ + K palette without the ⊞ button (the home screen), or to hand it a database client later. */
 export function mountPalette({ supabase = null } = {}) {

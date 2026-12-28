@@ -91,7 +91,7 @@ test('use a part from its work item, undo it, and use it for the item from Inven
   await expect(dialog(page).locator('#a-qty')).toHaveValue('10');
   await dialog(page).getByRole('button', { name: 'Take it out' }).click();
   await expect(page.locator('.alert-success, .os-toast').filter({ hasText: '20 ea available now' }).first()).toBeVisible();
-  await expect(page.locator('#app')).not.toContainText('Reserved for projects');
+  await expect(page.locator('#app')).not.toContainText('Reserved for work');
   await open(page, `/projects/#/projects/item/${made.key}`, '.pm-links');
   await expect(line).toContainText('Used 10 of 10');
   await expect(line).not.toContainText('needs');

@@ -10,13 +10,13 @@ export const judgeSpaces = (rows, today) => onSchedule(rows, today, Object.fromE
 const chip = (k) => `<span class="chip-tone tone-${ANSWER[k][1]}">● ${ANSWER[k][0]}</span>`;
 
 export function scheduleHtml(b, { answer, late, rows }) {
-  if (!rows.length) return '<section class="card"><p class="muted">No spaces in scope.</p></section>';
+  if (!rows.length) return '<section class="card"><p class="muted">No Spaces in scope.</p></section>';
   const n = (k) => rows.filter((r) => r.answer === k).length;
   const say = {
-    behind: `No. ${late.length} milestone${late.length === 1 ? ' is' : 's are'} past ${late.length === 1 ? 'its' : 'their'} date, in ${n('behind')} space${n('behind') === 1 ? '' : 's'}.`,
-    risk: `So far, but ${n('risk')} space${n('risk') === 1 ? ' is' : 's are'} at risk.`,
+    behind: `No. ${late.length} milestone${late.length === 1 ? ' is' : 's are'} past ${late.length === 1 ? 'its' : 'their'} date, in ${n('behind')} Space${n('behind') === 1 ? '' : 's'}.`,
+    risk: `So far, but ${n('risk')} Space${n('risk') === 1 ? ' is' : 's are'} at risk.`,
     ok: 'Yes. No milestone is late.',
-    none: 'Can\'t say yet: no space has a milestone with a date.',
+    none: 'Can\'t say yet: no Space has a milestone with a date.',
   }[answer];
   return `<section class="card pm-sched"><h2>Is it on schedule?</h2><p class="pm-sched-say">${chip(answer)} <strong>${esc(say)}</strong></p>
       <div class="table-wrap"><table class="table stack-mobile"><thead><tr><th>Space</th><th>Answer</th><th>Why</th><th>Next milestone</th><th>Latest update</th></tr></thead><tbody>${rows.map((r) => `<tr>
@@ -27,5 +27,5 @@ export function scheduleHtml(b, { answer, late, rows }) {
     ${late.length ? `<section class="card"><h2>Milestones past their date <span class="muted">${late.length}</span></h2><ul class="pm-mini">${late.map((x) => `<li><a href="${itemHref(x.m.key)}">${esc(x.m.title)}</a>
       <span class="muted small">${esc(x.space.name)} · was due ${esc(fmtDate(x.m.due_date))}</span> <span class="is-late">${x.days} day${x.days === 1 ? '' : 's'} late</span></li>`).join('')}</ul>
       <p class="hint">Reached one already? Move it to done. Is the date wrong? Change it on the item.</p></section>` : ''}
-    <p class="hint">Behind: a milestone's date has passed. At risk: the next one is within three weeks and something in that space is overdue or blocked, or its last update says so. Only spaces you can see are counted.</p>`;
+    <p class="hint">Behind: a milestone's date has passed. At risk: the next one is within three weeks and something in that Space is overdue or blocked, or its last update says so. Only Spaces you can see are counted.</p>`;
 }

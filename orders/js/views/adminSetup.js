@@ -15,6 +15,7 @@ import { requestFields, itemFields, fieldOptions } from '../formFields.js';
 import { adminHeader, adminTop } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
+import { shownStatus } from '../../../shared/shown-words.js';
 
 const toneOptions = (selected) =>
   COLOR_TONES.map((t) => `<option value="${t.key}" ${t.key === selected ? 'selected' : ''}>${esc(t.label)}</option>`).join('');
@@ -260,7 +261,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
               .map(
                 (s) => `<tr data-status="${esc(s)}">
                   <td class="muted">${esc(s)}</td>
-                  <td><input type="text" name="label" value="${esc(a.statuses?.[s]?.label || '')}" placeholder="${esc(s)}" maxlength="30" aria-label="Label for ${esc(s)}"></td>
+                  <td><input type="text" name="label" value="${esc(a.statuses?.[s]?.label || '')}" placeholder="${esc(shownStatus(s))}" maxlength="30" aria-label="Label for ${esc(shownStatus(s))}"></td>
                   <td><select name="color" aria-label="Color for ${esc(s)}">${toneOptions(a.statuses?.[s]?.color || DEFAULT_STATUS_COLORS[s])}</select></td>
                   <td data-preview></td>
                 </tr>`
@@ -454,6 +455,11 @@ const WHAT = {
   sponsors: 'Sponsors board',
   ledger: 'Purchasing steps & budget notes',
   permissions: 'Permissions',
+  onesolar: 'Home screen',
+  inventory: 'Inventory',
+  sgaa: 'Alumni page',
+  gatorwire: 'GatorWire',
+  ai: 'AI connections',
 };
 // Which permission restoring each kind of version needs (the database checks it too).
 const RESTORE_PERM = {
@@ -468,7 +474,7 @@ const PART = {
   defaultPriority: 'default priority', oneVendorPerRequest: 'one-vendor rule', shippingPerRequest: 'shipping rule', requireOrderNumber: 'ticket number rule', teamName: 'team name',
   requestIdPrefix: 'request ID prefix', allowedEmailDomains: 'allowed email domains', statuses: 'status labels & colors',
   showDefaultPriority: 'default priority display', requests: 'Requests list', approvals: 'Approvals list',
-  treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "Awaiting delivery" list',
+  treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "On the way" list',
   approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', accent: 'accent color', optionColors: 'dropdown colors',
   announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', season: 'season', seasonPrefix: 'request numbers',
 };
@@ -479,7 +485,7 @@ const words = (k) => k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 export const settingName = (key) => { const [group, field] = key.split('.'); return `${PART[field] || words(field)}${WHAT[group] ? ` (${WHAT[group]})` : ''}`; };
 
 /** A one-line description of what changed between two versions. */
-function describe(entry, previous, roleLabel) {
+function describe(entry, previous, roleLabel, permission) {
   if (!previous) return entry.note || 'Starting point';
   if (entry.key === 'permissions') {
     const lines = [];
@@ -491,7 +497,7 @@ function describe(entry, previous, roleLabel) {
       if (!(role in previous.value)) lines.push(`new role ${roleLabel(role)}`);
       else if (!(role in entry.value)) lines.push(`removed role ${roleLabel(role)}`);
       else if (added.length || removed.length)
-        lines.push(`${roleLabel(role)}: ${[...added.map((p) => `+${p}`), ...removed.map((p) => `−${p}`)].join(', ')}`);
+        lines.push(`${roleLabel(role)}: ${[...added.map((p) => `+${permission(p)}`), ...removed.map((p) => `−${permission(p)}`)].join(', ')}`);
     }
     return lines.join('; ') || 'No visible change';
   }
@@ -538,13 +544,15 @@ function detail(doc, key, before, after) {
 
 export async function renderHistory(el, { rerender, reloadConfig, params }) {
   let rows;
+  let names = [];   // permissions, for what a role gained or lost
   try {
-    rows = await api.listSettingsHistory(200);
+    [rows, names] = await Promise.all([api.listSettingsHistory(200), api.listPermissions().catch(() => [])]);
   } catch {
     el.innerHTML = `${adminHeader('history')}<div class="alert alert-info">Settings history needs database update <code>008_roles_admin_history.sql</code>.</div>`;
     return;
   }
   const roleLabel = (key) => auth.roles.find((r) => r.key === key)?.label || key;
+  const permission = (key) => names.find((p) => p.key === key)?.label || key;
   // Newest first; the newest entry for each kind is what's in use now.
   const current = new Set();
   const seen = new Set();
@@ -580,7 +588,7 @@ export async function renderHistory(el, { rerender, reloadConfig, params }) {
               <td class="nowrap" data-label="When">${fmtDateTime(r.changed_at)}</td>
               <td data-label="Who">${esc(r.changed_by_name || '—')}</td>
               <td data-label="What"><strong>${esc(WHAT[r.key] || r.key)}</strong></td>
-              <td data-label="Change" class="cell-primary">${esc(describe(r, previousOf(r), roleLabel))}${r.note && previousOf(r) ? `<div class="muted small">${esc(r.note)}</div>` : ''}</td>
+              <td data-label="Change" class="cell-primary">${esc(describe(r, previousOf(r), roleLabel, permission))}${r.note && previousOf(r) ? `<div class="muted small">${esc(r.note)}</div>` : ''}</td>
               <td data-label="">${
                 current.has(r.id)
                   ? '<span class="field-tag">In use</span>'

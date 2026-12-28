@@ -73,7 +73,7 @@ test('Today\'s request numbers are the lists they open: this season, on "All ope
     await page.setViewportSize({ width, height: 800 });
     expect(await stat.locator('.today-stat-sub').evaluate((n) => n.scrollWidth - n.clientWidth), `${width} wide`).toBeLessThanOrEqual(1);
   }
-  const wait = page.locator('#inbox .inbox-row', { hasText: '8 orders awaiting delivery' });
+  const wait = page.locator('#inbox .inbox-row', { hasText: '8 orders on the way' });
   await expect(wait).toContainText('5 from earlier seasons');
   await stat.click();
   await expect(page.locator('.list-views [aria-pressed="true"]')).toContainText('All open');
@@ -81,8 +81,8 @@ test('Today\'s request numbers are the lists they open: this season, on "All ope
 
   await open(page, '/', '#inbox .inbox-row');
   await wait.click();
-  await expect(page.locator('.page-header .subtitle')).toContainText('8 awaiting delivery ($0.00), 5 from earlier seasons');
-  await expect(page.getByRole('heading', { name: 'Awaiting delivery' })).toBeInViewport();
+  await expect(page.locator('.page-header .subtitle')).toContainText('8 on the way ($0.00), 5 from earlier seasons');
+  await expect(page.getByRole('heading', { name: 'On the way' })).toBeInViewport();
   await expect(page.locator('h1')).not.toBeInViewport();
   await expect(page).toHaveURL(/#\/treasurer$/);   // a reload starts at the top again
   expect(problems).toEqual([]);

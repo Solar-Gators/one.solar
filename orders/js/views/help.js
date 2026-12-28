@@ -23,8 +23,8 @@ export const FIRST_WEEK = {
     'Pick which emails and Teams messages you get on <a href="{account/}">My account</a>.',
   ]],
   ce: ['Chief Engineer', [
-    'Approve or send back requests in the <a href="{orders/#/approvals}">Queue</a>. Requests whose maker also approved them are marked “Self-approved”.',
-    'Accept new people waiting on the <a href="{}">one.solar home screen</a> (once they have confirmed their email).',
+    'Approve or send back requests in the <a href="{orders/#/approvals}">Queue</a>. Requests approved by the person who made them are marked “Self-approved”.',
+    'Accept new people waiting on <a href="{}">Today</a> (once they have confirmed their email).',
     'Start evaluations for your members in <a href="{evals/}">Solar Evals</a>.',
   ]],
   subsystem_lead: ['Subsystem Lead', [
@@ -53,8 +53,8 @@ export const FIRST_WEEK = {
     'Work the <a href="{sponsors/}">Sponsors board</a>: claim a sponsor, log each contact, and move cards as talks go on.',
   ]],
   eboard: ['E-board', [
-    'Accept new people waiting on the <a href="{}">one.solar home screen</a>.',
-    'See where money and sponsors stand in <a href="{finances/}">Finances</a> and <a href="{sponsors/}">Sponsors</a>.',
+    'Accept new people waiting on <a href="{}">Today</a>.',
+    'See where money and sponsors stand in <a href="{finances/}">Finances</a> and <a href="{sponsors/}">Sponsors</a>. You can change things there too.',
   ]],
   admin: ['Admin', [
     'People, roles and deactivation are in <a href="{people/#/people}">People</a>.',
@@ -96,11 +96,15 @@ export async function renderHelp(el, { config }) {
   const own = String(config.appearance?.helpText || '').trim();
   el.innerHTML = `
     <div class="page-header"><div><h1>Help</h1></div></div>
-    ${auth.isGuest ? `<section class="card help-page" id="help-waiting">
+    ${auth.isFormer ? `<section class="card help-page" id="help-former">
+      <h2>Your access has ended</h2>
+      <p>Your account was moved to former members, so the team's apps aren't available to you any more. Everything you did is still there, with your name on it.</p>
+      <p>If this is a mistake, ask an Admin to reactivate you.</p>
+    </section>` : auth.isGuest ? `<section class="card help-page" id="help-waiting">
       <h2>Waiting to be let in</h2>
       <p>one.solar is where the Solar Gators order parts, plan work, run events and keep track of the team. It opens once someone on the team accepts your account.</p>
       <ol><li><strong>Confirm your email.</strong> Click the link in the message one.solar sent you.</li>
-        <li><strong>Tell a Chief Engineer or an Admin that you signed up.</strong> They accept you from their home page. Your subsystem lead can pass it on.</li>
+        <li><strong>Tell a Chief Engineer or an Admin that you signed up.</strong> They accept you on Today, their first page. Your subsystem lead can pass it on.</li>
         <li><strong>Come back here and reload.</strong> The apps show up on the left, and this page lists what to do in your first week.</li></ol>
       <p class="muted small">Not on the team yet? Come to a meeting first and say hello; whoever runs it can point you to the right person.</p>
     </section>` : `<section class="card help-page first-week" id="first-week">

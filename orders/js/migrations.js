@@ -151,4 +151,5 @@ export const MIGRATIONS = [
   '149_already_paid.sql',
   '150_hand_over.sql',
   '151_easy_updates.sql',
+  '152_request_news.sql',
 ];

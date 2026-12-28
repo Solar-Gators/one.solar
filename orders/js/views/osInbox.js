@@ -8,7 +8,7 @@ import { api } from '../api.js';
 import { esc, fmtDate, fmtDateTime, plainText, errorBox } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
-import { whereTo } from '../../../shared/open-requests.js';
+import { whereTo, lineWords } from '../../../shared/open-requests.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
 
@@ -27,7 +27,7 @@ export async function renderOsInbox(el, { params }) {
   let failed = null;       // the updates didn't load
   let failedWait = null;   // what's waiting didn't load: never "all caught up"
   const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
-  const todo = waiting.filter((r) => safeHref(r.href)).map((r) => ({ ...r, href: whereTo(r) }));
+  const todo = waiting.filter((r) => safeHref(r.href)).map((r) => ({ ...r, href: whereTo(r), title: lineWords(r.title), note: lineWords(r.note) }));
   setInboxCount(todo.length);
   const updates = tab === 'updates';
   // an update: the dot marks one you haven't read; its time is when it happened
@@ -62,7 +62,7 @@ export async function renderOsInbox(el, { params }) {
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
-              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event is cancelled, when an order is rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
+              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event is cancelled, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
           <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>

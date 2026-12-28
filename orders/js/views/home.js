@@ -106,7 +106,7 @@ export async function renderHome(el, { config, rerender }) {
         </section>` : ''}
 
         <section class="card">
-          <div class="card-head"><h2>Your latest requests</h2>${recent?.length ? '<a class="small" href="#/requests">See all</a>' : ''}</div>
+          <div class="card-head"><h2>Your latest requests</h2>${recent?.length ? '<a class="small" href="#/requests?owner=mine">See all</a>' : ''}</div>
           ${
             !recent ? '<p class="muted">These couldn\'t be loaded.</p>' : recent.length
               ? `<ul class="recent-list">${recent

@@ -24,7 +24,7 @@ export async function renderInvCounts(el, ctx) {
     can.count() ? '<button type="button" class="btn" data-start data-main="Start a count">Start a count</button>' : '')}
     ${due.length ? `<section class="card"><div class="card-head"><h2>Due for a count <span class="muted">${due.length}</span></h2>${can.count() ? '<button type="button" class="btn btn-sm" data-start-due>Count these</button>' : ''}</div>
       <p class="muted small">By count class: A every ${esc(b.settings.countDays?.A ?? 30)} days, B every ${esc(b.settings.countDays?.B ?? 90)}, C every ${esc(b.settings.countDays?.C ?? 180)}.</p>
-      ${shortList(due.map((i) => `<li><a href="${itemHref(i.id)}">${esc(i.name)}</a> <span class="muted small">class ${esc(i.count_class)} · last counted ${esc(i.last_counted ? String(i.last_counted).slice(0, 10) : 'never')}</span></li>`), 'plain-list inv-due')}</section>` : ''}
+      ${shortList(due.map((i) => `<li><a href="${itemHref(i.id)}">${esc(i.name)}</a> <span class="muted small">every ${esc(b.settings.countDays?.[i.count_class] ?? { A: 30, B: 90, C: 180 }[i.count_class])} days · ${i.last_counted ? `counted ${esc(fmtDate(String(i.last_counted).slice(0, 10)))}` : 'never counted'}</span></li>`), 'plain-list inv-due')}</section>` : ''}
     <section class="card"><div class="card-head"><h2>Counts</h2></div>
       ${counts.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Count</th><th>Status</th><th>Started</th><th>By</th></tr></thead><tbody>
         ${counts.map((c) => `<tr data-href="#/inventory/counts/${esc(c.id)}"><td data-label="Count"><a href="#/inventory/counts/${esc(c.id)}">${esc(c.name)}</a>${c.needs_approval && c.status === 'review' ? ' <span class="chip chip-tone tone-red">needs approval</span>' : ''}</td>

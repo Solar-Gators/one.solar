@@ -141,7 +141,7 @@ export async function renderCalendar(el, scope) {
     <div class="pm-toolbar pm-tbar">${filterBar(b, st.f, { types: scope.types })}
       <div class="card-actions"><label class="pm-check" title="Also show items on every day between their start and due date"><input type="checkbox" data-work ${st.work ? 'checked' : ''}> Show scheduled work</label></div></div>
     ${body}
-    <p class="hint">⚑ milestone · ▶ start · plain: due · 📅 space event. Drag a deadline to another day to change it (or use Agenda → "Change date").</p>`;
+    <p class="hint">⚑ milestone · ▶ start · plain: due · 📅 Space event. Drag a deadline to another day to change it (or use Agenda → "Change date").</p>`;
 
   const again = () => scope.rerender();
   bindQuick(el, scope, quick);
