@@ -309,6 +309,7 @@ function superuser(sql, params) {
 
 const authApi = {
   async getSession() {
+    if (failing('auth_session')) return { data: { session: null }, error: DROPPED.error };   // couldn't check: not the same as signed out
     return { data: { session }, error: null };
   },
   onAuthStateChange(cb) {
