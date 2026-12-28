@@ -34,7 +34,7 @@ export async function renderBacklog(el, scope) {
   const row = (i, n, list) => `<li class="pm-bl-row" data-card="${esc(i.id)}" ${plan || edit ? 'draggable="true"' : ''} tabindex="-1">
     <span class="pm-bl-grip" aria-hidden="true">⋮⋮</span>${pickBox(i)}
     <div class="pm-bl-main">${addUnderButton(b, cfg, i)}${typeBadge(cfg.typeById.get(i.type_id))} <a class="pm-keylink" href="${itemHref(i.key)}">${esc(i.key)}</a> <a href="${itemHref(i.key)}">${esc(i.title)}</a>
-      ${ie(b, cfg, i, 'status')} ${ie(b, cfg, i, 'priority', 'quiet')} ${ie(b, cfg, i, 'due', 'short')}${i.blocked ? ' <span class="chip-tone tone-red">⛔</span>' : ''}</div>
+      ${ie(b, cfg, i, 'status')} ${ie(b, cfg, i, 'priority', 'quiet')} ${ie(b, cfg, i, 'due', 'short')}${i.blocked && i.category !== 'done' ? ' <span class="chip-tone tone-red">⛔</span>' : ''}</div>
     <span class="pm-bl-est" title="Estimate (hours)">${ie(b, cfg, i, 'estimate')}</span><span class="pm-bl-owner">${ie(b, cfg, i, 'owner', 'name')}</span>
     ${plan || edit ? `<span class="pm-bl-move"><button type="button" class="btn btn-sm btn-ghost" data-up="${esc(i.id)}" ${n ? '' : 'disabled'} aria-label="Move ${esc(i.key)} up">↑</button>
       <button type="button" class="btn btn-sm btn-ghost" data-down="${esc(i.id)}" ${n < list.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(i.key)} down">↓</button>

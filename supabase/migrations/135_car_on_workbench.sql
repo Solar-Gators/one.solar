@@ -31,4 +31,11 @@ begin
 end
 $storage$;
 
+-- What's due on Today and in the Inbox says "Workbench", the app's name since 072, not "Projects". Only these words change.
+do $$
+begin
+  execute replace(pg_get_functiondef('public.my_inbox_075()'::regprocedure), '''Projects · ', '''Workbench · ');
+end;
+$$;
+
 select public.migration_done(135, '135_car_on_workbench.sql');
