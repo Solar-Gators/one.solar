@@ -762,6 +762,7 @@ import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { toast as sharedToast } from "../shared/toast.js";
 import { ask } from "../shared/ask.js";
+import { startPlaces } from "../orders/js/keepPlace.js";
 
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
@@ -1287,6 +1288,8 @@ const saveDraft = () => lsSet("sg-evals-draft", draft);
 let draftT = 0; const saveDraftSoon = () => { clearTimeout(draftT); draftT = setTimeout(flushDraft, 400); };
 const flushDraft = () => { if (draftT) { clearTimeout(draftT); draftT = 0; saveDraft(); } };
 
+// Back and Forward return to the same spot on a page; a link opens one at its top
+const places = startPlaces();
 let routeSeq = 0;
 async function route(){
   if (!me || me.guest) return;
@@ -1295,7 +1298,7 @@ async function route(){
   if (evalState && !(a === "evals" && b === evalState.row.id)) {
     const st = evalState, saved = await saveAll();
     if (seq !== routeSeq) return;
-    if (!saved && !leaveUnsaved("Leave")) { history.replaceState(null, "", "#/evals/" + st.row.id); return; }   // still on it, with the text
+    if (!saved && !leaveUnsaved("Leave")) { history.replaceState(history.state, "", "#/evals/" + st.row.id); return; }   // still on it, with the text
     dropUnsaved(st); evalState = null;
   }
   if (a === "rubrics") {
@@ -1319,8 +1322,9 @@ async function route(){
   else if (a === "setup" && can("evals.types")) { if (!(await openSetup(b || null, () => seq !== routeSeq))) return; section = "setup"; }
   else section = "evals";
   render();
+  places.moved(); places.shown();
 }
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => { places.heard(); route().finally(places.stayed); });
 function go(trackId, versionId=null, mode="view"){
   view.trackId = track(trackId) ? trackId : firstForm();
   view.versionId = versionId && version(versionId)?.trackId === view.trackId ? versionId : null;
@@ -1332,6 +1336,7 @@ function go(trackId, versionId=null, mode="view"){
 const shownVersion = () => view.versionId ? version(view.versionId) : latest(view.trackId);
 
 function render(){
+  places.here();
   const seen = formsISee(); $('#tabs a[data-tab="rubrics"]').hidden = !!seen && !seen.size;
   $$("#tabs a").forEach(a => a.classList.toggle("active", a.dataset.tab === (["rubrics", "questions", "setup", "summary", "assign"].includes(section) ? section : "evals")));
   $("#layout").classList.toggle("nosb", section !== "rubrics" && section !== "setup");
@@ -2578,7 +2583,7 @@ $("#main").addEventListener("change", e => {
   if (s.dataset.act === "pickVersion") { const vs = versionsOf(view.trackId); go(view.trackId, s.value === vs[vs.length - 1].id ? null : s.value); }
   if (s.dataset.act === "sumType") { sumView.type = s.value; lsSet("sg-evals-sum-type", s.value); sumView.sem = ""; sumView.open.clear(); sumView.hide.clear(); renderSummary(); }
   if (s.dataset.act === "sumSem") { sumView.sem = s.value; renderSummary(); }
-  if (s.dataset.act === "asgType") { asgView.type = s.value; history.replaceState(null, "", "#/assign/" + s.value); renderAssign(); }
+  if (s.dataset.act === "asgType") { asgView.type = s.value; history.replaceState(history.state, "", "#/assign/" + s.value); renderAssign(); }
   if (s.dataset.asgKind) { asgView[s.dataset.asgKind] = s.value; renderAssign(); }
   if (section === "assign" && s.dataset.chUse) chartUse(s);
   if (section === "assign") chartChange(s);
@@ -3194,7 +3199,7 @@ async function openSetup(id, stale = () => false){
   if (setupView.dirty) {
     const yes = await ask({title:"Throw away your unsaved changes to this eval type?", ok:"Throw them away", cancel:"Keep editing", danger:true});
     if (stale()) return false;
-    if (!yes) { history.replaceState(null, "", "#/setup/" + (setupView.id || "")); return true; }
+    if (!yes) { history.replaceState(history.state, "", "#/setup/" + (setupView.id || "")); return true; }
   }
   if (!id || (id !== "groups" && id !== "new" && !typeById(id))) id = types[0]?.id || "new";   // #/setup opens the first type
   const t = id !== "groups" && id !== "new" ? typeById(id) : null;
@@ -3447,7 +3452,7 @@ $("#dTSave").addEventListener("close", async () => {
   try {
     const id = await call("eval_type_save", {p_id:isNew ? null : setupView.id, p_name:d.name.trim(), p_description:d.description.trim(), p_active:d.active, p_settings:d.settings, p_note:$("#tsNote").value.trim()});
     await loadSetup(); setupView.dirty = false; setupView.id = null; await openSetup(id);
-    history.replaceState(null, "", "#/setup/" + id); render();
+    history.replaceState(history.state, "", "#/setup/" + id); render();
     const n = evals.filter(e => (e.type_id || "member") === id && e.status !== "shared").length;
     toast(isNew ? `Created ${d.name.trim()}.` : `Saved.${n ? " Evals already started keep their old settings; use “Apply to evals in progress” to update them." : ""}`, 6000);
   } catch (e) { fail("Couldn't save it", e); }

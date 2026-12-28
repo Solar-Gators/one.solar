@@ -38,6 +38,14 @@ const bring = async (page, target) => {
   return y(page);
 };
 
+/** The page as it is now goes; true once a new copy of `part` is there. */
+const mark = (page, part) => page.locator(part).evaluate((n) => n.setAttribute('data-old', ''));
+const redrawn = async (page, part) => {
+  await expect(page.locator(`${part}:not([data-old])`)).toBeVisible();
+  await expect(page.locator('[data-old]')).toHaveCount(0);
+  await settled(page);
+};
+
 test('Requests on a phone: Back returns to the same place in the list, with "Show more" still open', async ({ page }) => {
   const problems = await watch(page);
   await page.setViewportSize(PHONE);
@@ -223,14 +231,6 @@ const comment = async (page, words) => {
   await page.keyboard.type(words);
 };
 const written = (page) => page.locator('[data-comment-form] textarea');
-/** The page as it is now goes; true once a new copy of `part` is there. */
-const mark = (page, part) => page.locator(part).evaluate((n) => n.setAttribute('data-old', ''));
-const redrawn = async (page, part) => {
-  await expect(page.locator(`${part}:not([data-old])`)).toBeVisible();
-  await expect(page.locator('[data-old]')).toHaveCount(0);
-  await settled(page);
-};
-
 test('A half-written comment stays when something else is saved: a request, an event and an inventory item', async ({ page }) => {
   test.setTimeout(180000);
   const problems = await watch(page);
@@ -297,5 +297,112 @@ test('A half-written comment stays when something else is saved: a request, an e
   await page.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href })));
   await redrawn(page, '[data-part-comments]');
   await expect(written(page)).toHaveValue('Nearly out');
+  expect(problems).toEqual([]);
+});
+
+test('Solar Evals: an evaluation opens at its top, and Back returns to the same place in the list', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await signUp(page, { name: 'Lee Lead', email: 'stay-evals@ufl.edu', password }, ['member', 'ce', 'admin']);
+  await sql(page, `insert into evals (template_id, template_label, rubric, member_name, semester, evaluator_id, status, kind, type_id, type_settings)
+    select t.id, 'Member eval', t.rubric, 'Person ' || n, 'Fall 2026', (select id from profiles where email = 'stay-evals@ufl.edu'), 'draft', 'ce', 'member', s.settings
+    from (select id, rubric from eval_templates where track_id = 'master' order by created_at desc limit 1) t, (select settings from eval_types where id = 'member') s, generate_series(10, 50) n`);
+  await open(page, '/evals/?fake#/evals', 'tr[data-act="openEval"]');
+  await page.fill('#fQ', 'person');
+  const row = page.locator('tr[data-act="openEval"]').nth(30);
+  await row.scrollIntoViewIfNeeded();
+  await settled(page);
+  const was = await y(page);
+  expect(was).toBeGreaterThan(500);
+  await row.locator('.ev-who').click();
+  await expect(page.locator('.tb-t h2')).toContainText('Person');
+  await stays(page, 0);
+  // a rating is saved as it's given, right where it is
+  const rate = page.locator('td.lv button').nth(30);
+  await rate.scrollIntoViewIfNeeded();
+  await settled(page);
+  const at = await y(page);
+  await rate.click();
+  await expect(rate).toHaveAttribute('aria-pressed', 'true');
+  await stays(page, at);
+  await page.goBack();
+  await expect(page.locator('#fQ')).toHaveValue('person');
+  await stays(page, was);
+  await page.goForward();
+  await expect(page.locator('.tb-t h2')).toContainText('Person');
+  await stays(page, at);
+  await page.locator('#tabs a[data-tab="evals"]').click();
+  await expect(page.locator('#fQ')).toBeVisible();
+  await stays(page, 0);
+  expect(problems).toEqual([]);
+});
+
+test('Finances: a budget setting saves where it is, with its section open; Back returns to the same purchase', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await signUp(page, { name: 'Tia Treasurer', email: 'stay-money@ufl.edu', password }, ['member', 'treasurer']);
+  await sql(page, `insert into finance_purchases (season, description, amount, category, dept_status, purchased_on)
+    select ${SEASON}, 'Thing ' || n, 10, 'Cat ' || (n % 25), 'to_submit', current_date - n from generate_series(1, 40) n`);
+  await sql(page, `update app_settings set value = value || jsonb_build_object('budgets', $1::jsonb) where key = 'workflow'`,
+    [JSON.stringify({ field: 'budget_line', order: [], parents: {}, amounts: Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`Cat ${i}`, '100'])) })]);
+  await open(page, '/finances/#/finances/edit-budgets', '[data-budget]');
+  const settings = page.locator('details:has(> div #budget-block)');
+  await settings.locator('summary').click();
+  let was = await bring(page, settings);
+  expect(was).toBeGreaterThan(300);
+  await mark(page, '#fin-tab');
+  await page.click('#budget-block');
+  await redrawn(page, '#fin-tab');
+  await expect(settings).toHaveAttribute('open', '');
+  await expect(page.locator('#budget-block')).toBeChecked();
+  await stays(page, was);
+
+  await open(page, '/finances/#/finances/purchases', '#ledger-body tr[data-line]');
+  const row = page.locator('#ledger-body tr[data-line]', { hasText: 'Thing 30' });
+  await row.scrollIntoViewIfNeeded();
+  await settled(page);
+  was = await y(page);
+  expect(was).toBeGreaterThan(500);
+  await page.evaluate(() => document.querySelector('[data-tab="budget"]').click());
+  await expect(page.locator('[data-tab="budget"]')).toHaveAttribute('aria-current', 'page');
+  await stays(page, 0);
+  await page.goBack();
+  await expect(row).toBeVisible();
+  await stays(page, was);
+
+  // Funding: its chart comes in after the page, above the list
+  await sql(page, `insert into finance_funds (season, name, kind, expected, received, notes, position) select ${SEASON}, 'Source ' || n, 'grant', 500, 100, '', n from generate_series(1, 25) n`);
+  await open(page, '/finances/#/finances/funding', 'a[data-go-source]');
+  const source = page.locator('a[data-go-source="Source 20"]').first();
+  await source.scrollIntoViewIfNeeded();
+  await settled(page);
+  was = await y(page);
+  expect(was).toBeGreaterThan(300);
+  await source.dispatchEvent('click');
+  await expect(page.locator('h2', { hasText: 'Source 20' })).toBeVisible();
+  await stays(page, 0);
+  await page.goBack();
+  await expect(source).toBeAttached();
+  await stays(page, was);
+  expect(problems).toEqual([]);
+});
+
+test('Today on a phone: Back returns to the same place', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(PHONE);
+  await signUp(page, { name: 'Lee Lead', email: 'stay-today@ufl.edu', password }, ['admin']);
+  await people(page, 'Gus Guest', 11, 20);
+  await open(page, '/', '[data-accept]');
+  const card = page.locator('#apps a[href*="inventory"]').first();
+  await card.scrollIntoViewIfNeeded();
+  await settled(page);
+  const was = await y(page);
+  expect(was).toBeGreaterThan(400);
+  await card.click();
+  await expect(page.locator('#app h1')).toBeVisible();
+  await settled(page);
+  await page.goBack();
+  await expect(page.locator('[data-accept]').first()).toBeAttached();
+  await stays(page, was);
   expect(problems).toEqual([]);
 });

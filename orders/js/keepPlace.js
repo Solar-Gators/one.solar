@@ -28,12 +28,14 @@ function arrive() {
   return false;
 }
 
-/** Room for the scroll while parts of a page are still loading; the page gets its own height back a moment later. */
+/** Room for the scroll while parts of a page (a chart, files) are still loading, and what comes in above doesn't push it down. A moment later the page is as ever. */
 function room(height) {
-  const app = document.getElementById('app');
+  const app = document.getElementById('app') || document.querySelector('main');   // (Today and Solar Evals have their own page code)
+  const { style } = document.documentElement;
   app.style.minHeight = `${Math.ceil(height)}px`;
+  style.overflowAnchor = 'none';
   clearTimeout(release);
-  release = setTimeout(() => (app.style.minHeight = ''), 1500);
+  release = setTimeout(() => (app.style.minHeight = style.overflowAnchor = ''), 1500);
 }
 
 /**

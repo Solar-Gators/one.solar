@@ -33,6 +33,7 @@ import { ask, askText } from '../shared/ask.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
+import { startPlaces } from '../orders/js/keepPlace.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 
@@ -1028,12 +1029,15 @@ async function signOut() {
   draw();
 }
 
+const places = startPlaces();   // Back to Today returns to the same spot
 try {
   await Promise.all([loadMe(), loadSettings()]);
 } catch {
   // Database unreachable: still show the public apps.
 }
 draw();
+places.shown();
+window.addEventListener('hashchange', () => { places.heard(); places.shown(); });
 if (location.hash === '#waiting') $('#waiting').scrollIntoView({ block: 'center' });   // from the Inbox (102)
 // Admin → Home screen → "Open the home screen editor" comes here with ?edit.
 if (new URLSearchParams(location.search).has('edit') && canCustomize()) {

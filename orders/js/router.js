@@ -299,6 +299,7 @@ const decoded = (x) => {
 };
 
 let renderToken = 0;
+let shownAt = null;     // its whole address, without the filters: Finances' tabs are places of their own
 let shownPath = null;   // W7: the page on screen, so a redraw of the same page never flashes placeholders
 const pageOf = (path) => path.replace(/^\/finances\/.*/, '/finances');   // (its tabs and category pages are one page)
 
@@ -412,7 +413,9 @@ export function startRouter(ctx, { onRender } = {}) {
     if (token !== renderToken) return;
     const app = document.getElementById('app');
     const typeOn = carryTyping(app, el, who);   // someone was typing while this was drawn: it moves over
-    const same = shownPath === (location.hash.replace(/^#/, '') || '').split('?')[0];
+    const here = location.hash.split('?')[0];
+    const same = shownAt === here;
+    shownAt = here;
     const stayOn = keepSections(app, el, same);
     if (same) keepHeight();   // the same page drawn again stays where it is
     app.replaceChildren(el);
