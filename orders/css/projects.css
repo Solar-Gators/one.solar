@@ -1239,8 +1239,8 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
   .pm-car-how { top: calc(var(--car-h) - 80px); }
   .pm-car-menu.is-long { width: 366px; }
   /* one line of heading, so the first of the work shows under it */
-  main:has(.pm-car-stage) .page-header .inline-field { font-size: 0; gap: 0; }
-  main:has(.pm-car-stage) #mw-group { width: 124px; }
+  .page-header:has(#mw-group) .inline-field { font-size: 0; gap: 0; }
+  #mw-group { width: 112px; }
   main:has(.pm-car-stage) .page-header .subtitle { display: none; }
 }
 @media (hover: none) { .pm-car :is(.pm-car-zoom button, .pm-car-sky > summary) { min-width: 40px; height: 40px; } .pm-car-sky > summary { width: 40px; } .pm-car-zoom { bottom: 54px; } }
