@@ -154,3 +154,19 @@ test.describe('phone and laptop layout', () => {
     expect(problems).toEqual([]);
   });
 });
+
+test('a red message can be read, light and dark: white on red', async ({ page }) => {
+  await signUp(page, { name: 'Ria Reader', email: 'ria-reader@ufl.edu', password: 'correct-horse-9' }, ['member', 'admin']);
+  await open(page, '/orders/', '#app h1');
+  for (const theme of ['light', 'dark']) {
+    const seen = await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+      const el = Object.assign(document.createElement('div'), { className: 'os-toast is-bad', textContent: 'Not saved.' });
+      document.body.append(el);
+      const c = getComputedStyle(el), out = [c.color, c.backgroundColor];
+      el.remove();
+      return out;
+    }, theme);
+    expect(seen, theme).toEqual(['rgb(255, 255, 255)', 'rgb(180, 35, 24)']);
+  }
+});
