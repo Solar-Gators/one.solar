@@ -1,6 +1,6 @@
 /**
  * Keeping an item up to date in one press (migration 149): Start and Done, an item that starts by itself, and Undo. None of it may
- * go around the workflow: roles, conditions, needed fields, comments, approvals, and the builders of a making Space (150).
+ * go around the workflow: roles, conditions, needed fields, comments, approvals, and the builders of a making Space (148).
  *
  *   node tests/easyUpdates.test.mjs
  */
