@@ -321,7 +321,7 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     button.disabled = true;
     errors.innerHTML = '';
     try {
-      if (Number(config?.schemaVersion) >= 138) {
+      if (Number(config?.schemaVersion) >= 143) {
         const { error } = await supabase.rpc('person_save', { p_user: p.id, p_roles: r ? now.roles : null, p_items: o || (r && setsLeads) ? items : null });
         if (error) throw error;
       } else {   // the pages can be live a few minutes before the database update

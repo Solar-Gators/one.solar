@@ -300,8 +300,8 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
   const general = settings.general || {};
   const form = settings.form || {};
 
-  // 138: the Subsystem choices are the team's own list, once it has one
-  const org = part === 'dropdowns' && Number(general.schemaVersion) >= 138 ? await loadOrg().catch(() => null) : null;
+  // 143: the Subsystem choices are the team's own list, once it has one
+  const org = part === 'dropdowns' && Number(general.schemaVersion) >= 143 ? await loadOrg().catch(() => null) : null;
   const links = org?.subs.some((s) => !s.archived_at) ? await loadLinks().catch(() => []) : null;
 
   // Season rollover: "2026-2027" → "2027-2028", numbered SG27-001…
