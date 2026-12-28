@@ -7,7 +7,7 @@
 
 /** The fields a row can fill, with the column names that usually hold them. */
 export const IMPORT_FIELDS = [
-  { key: 'sku', label: 'SKU / internal part number', match: [/^sku$/i, /internal/i, /^part ?(no\.?|#|number|num)$/i, /^p\/?n$/i] },
+  { key: 'sku', label: 'Code / internal part number', match: [/^sku$/i, /^(item )?code$/i, /internal/i, /^part ?(no\.?|#|number|num)$/i, /^p\/?n$/i] },
   { key: 'name', label: 'Name', required: true, match: [/^(item|part)?\s*name$/i, /^item$/i, /^part$/i, /^description$/i, /name/i] },
   { key: 'description', label: 'Description / notes', match: [/descr/i, /notes?/i, /details/i] },
   { key: 'category', label: 'Category', match: [/categ/i, /^type$/i, /^group$/i] },
@@ -169,7 +169,7 @@ export function checkRows(sheet, mapping, ctx) {
 
     if (!existing) {
       if (!v.name) errors.push('A new item needs a name.');
-      if (sku && !/^[A-Z0-9][A-Z0-9._/-]{0,31}$/.test(sku)) errors.push(`SKU "${v.sku}" has characters a label can't use.`);
+      if (sku && !/^[A-Z0-9][A-Z0-9._/-]{0,31}$/.test(sku)) errors.push(`Code "${v.sku}" has characters a label can't use.`);
       if (units.length && !unitRow) errors.push(`Unknown unit "${v.unit}".`);
       if (v.category && !cats.has(v.category.toLowerCase()) && !ctx.createCategories) errors.push(`No category called "${v.category}".`);
       if (v.count_class && !/^[ABC]$/i.test(v.count_class)) errors.push('Count class must be A, B or C.');
@@ -202,7 +202,7 @@ export function checkRows(sheet, mapping, ctx) {
       for (const hit of [byMpn.get(norm(v.mpn)), bySpn.get(norm(v.supplier_pn)), byName.get(norm(v.name))]) if (hit && !similar.includes(hit)) similar.push(hit);
       if (similar.length) warnings.push(`Might already be in the catalog: ${similar.map((s) => `${s.name} (${s.sku})`).join(', ')}.`);
       if (sku) {
-        if (seenSku.has(sku) && seenSku.get(sku) !== norm(v.name)) warnings.push(`SKU ${sku} appears earlier with a different name; both rows go to one item.`);
+        if (seenSku.has(sku) && seenSku.get(sku) !== norm(v.name)) warnings.push(`Code ${sku} appears earlier with a different name; both rows go to one item.`);
         seenSku.set(sku, norm(v.name));
       }
     }

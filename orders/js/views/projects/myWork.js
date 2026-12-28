@@ -86,7 +86,7 @@ export async function renderMyWork(el, { config, rerender }) {
 
   el.innerHTML = `${carPart(b, model)}${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
     `<label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option><option value="project" ${view.group === 'project' ? 'selected' : ''}>Space</option><option value="status" ${view.group === 'status' ? 'selected' : ''}>Status</option></select></label>${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
-     ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
+     ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All Spaces</a>'])}`)}
     ${load.note()}
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
     ${toApprove.length ? `<section class="card pm-work-group is-warn"><h2>Waiting for your approval <span class="muted">${toApprove.length}</span></h2><ul class="pm-work-list">${toApprove.map((a) => approvalRow(a, true)).join('')}</ul></section>` : ''}
@@ -143,7 +143,7 @@ function emptyState(b) {
   return `<div class="empty"><p><strong>Nothing assigned to you right now.</strong></p>
     <p>When someone makes you the owner of an item, or adds you as a collaborator, it shows here. ${b.projects.some((p) => !p.archived_at && can(b, p.id, 'create')) ? ' You can also add something for yourself above.' : ''}</p>
     ${near.length ? `<p>${esc(where)}'s spaces:</p><p class="pm-empty-links">${near.map((p) => `<a class="btn btn-sm" href="${projectHref(p.key)}">${esc(p.name)}</a>`).join(' ')}</p>` : ''}
-    <p><a class="btn" href="#/projects/all">Look at the spaces</a> <button type="button" class="btn btn-ghost" data-shortcuts>Keyboard shortcuts</button></p></div>`;
+    <p><a class="btn" href="#/projects/all">Look at the Spaces</a> <button type="button" class="btn btn-ghost" data-shortcuts>Keyboard shortcuts</button></p></div>`;
 }
 
 /**

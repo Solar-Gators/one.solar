@@ -82,7 +82,7 @@ function filterBar(b, f, events, tab) {
     <label>To <input type="date" name="to" value="${esc(f.to)}"></label>
     ${tab !== 'events' ? `<label>Division <select name="division">${opt('', 'All', !f.division)}${f.division === 'none' ? opt('none', 'Not in a division', true) : ''}${b.divisions.filter((d) => !d.archived_at).map((d) => opt(d.id, d.name, d.id === f.division)).join('')}</select></label>
     <label>Subsystem <select name="subsystem">${opt('', 'All', !f.subsystem)}${f.subsystem === 'none' ? opt('none', 'Not in a subsystem', true) : ''}${b.subsystems.filter((s) => !s.archived_at).map((s) => opt(s.id, `${b.names.division.get(s.division_id) || ''} · ${s.name}`, s.id === f.subsystem)).join('')}</select></label>
-    <label>Position <select name="role">${opt('', 'All', !f.role)}${b.positions.map((r) => opt(r.key, r.label, r.key === f.role)).join('')}</select></label>` : ''}
+    <label>Role <select name="role">${opt('', 'All', !f.role)}${b.positions.map((r) => opt(r.key, r.label, r.key === f.role)).join('')}</select></label>` : ''}
     <div class="ev-cat-filter" role="group" aria-label="Categories"><span>Categories</span>${b.categories.filter((c) => !c.archived_at).map((c) =>
       `<label class="pm-check"><input type="checkbox" name="category" value="${esc(c.id)}" ${f.categories.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
     <label class="pm-check"><input type="checkbox" name="noIsExcused" ${f.noIsExcused ? 'checked' : ''}> "Can't make it" counts as excused</label>

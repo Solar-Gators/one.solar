@@ -12,7 +12,7 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 | **Count a shelf** | The first count: last time's items ([`presets.js`](../orders/js/inventory/presets.js)) as a checklist that only needs a number each, then anything else by name. What's usually in that place is listed to tap through. |
 | **More tools** | A list of the detailed pages below. |
 | **Overview** | Low or out of stock, deliveries waiting to be received, lots expiring, items due for a count, recent activity. "Start an Orders request" makes a **draft** Orders request for what's low (one per supplier); it's approved and ordered as usual. |
-| **Items** | The catalog: search by name, SKU, manufacturer or supplier part number; filter by category, location or state; download Excel; print labels. |
+| **Items** | The catalog: search by name, code, manufacturer or supplier part number; filter by category, location or state; download Excel; print labels. |
 | **An item** | Where it's kept (location, lot, quantity), big **Use / Put back / Receive / Move / Set aside / Release / Correct** buttons, lots and expiry, suppliers, safety information, its label, its history (with Undo) and every change to its record. A scanned label opens this page. |
 | **A location** | What's in it and in the places inside it, with Use / Move on each line. |
 | **Receive** | Ordered Orders lines not all here yet. Receive part of a line (6 of 10 now, 4 later), into stock at a location, **straight to a subsystem** (used on arrival, never on a shelf), or as **not an inventory item** (a service, a one-off). Link a line to the catalog first; the only suggestion is an exact part-number match. "Receive something else" is for stock that didn't come through Orders. |
@@ -20,7 +20,7 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 | **Counts** | Start a count (a location and what's inside it, a category, a count class, or only what's due), type what's on the shelf, add anything found, submit, apply. |
 | **Reports** | What was used, by CE division → subsystem, item, person, project and month, for a date range; Excel download. A pie shows each subsystem's share. Click a subsystem, person, project or month for the uses behind it. |
 | **Settings** | Locations, categories, settings (with a link to Divisions & subsystems), and importing a spreadsheet. |
-| **Scan** | Scan a QR label with the camera (browsers with the built-in barcode reader, e.g. Chrome on Android) or type a SKU / location code. Any phone camera app also opens a label directly. |
+| **Scan** | Scan a QR label with the camera (browsers with the built-in barcode reader, e.g. Chrome on Android) or type an item code or location code. Any phone camera app also opens a label directly. |
 
 **What it's for.** Every use, put-back and direct-to-subsystem receipt says which **CE division** (and, if it's for
 one, which **subsystem**) it was for, or **General shop**. People's last choice is remembered. Each use counts once

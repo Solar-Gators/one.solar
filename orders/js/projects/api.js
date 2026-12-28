@@ -6,6 +6,7 @@
 import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
 import { spaceWords } from './core.js';
+import { shownSpaceRole } from '../../../shared/shown-words.js';
 
 function toError(e) {
   const err = new Error(spaceWords(e.message) || 'Something went wrong.');
@@ -63,7 +64,7 @@ export const pm = {
       of('pm_fields', projectId, 'sort'), of('pm_layouts', projectId), of('pm_sprints', projectId, 'created_at'), of('pm_views', projectId, 'name'),
       of('pm_automations', projectId, 'created_at'),
     ]);
-    return { roles, members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations };
+    return { roles: roles.map((r) => ({ ...r, name: shownSpaceRole(r.name), keptName: r.name })), members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations };
   },
   /** Statuses and types of several projects at once (cross-project boards and timelines). */
   async shapes(projectIds) {

@@ -364,7 +364,7 @@ export async function stockDialog(kind, b, ctx) {
       body: () => `${pickFrom('available', 'From')}${amountField(b, item, { label: 'How many are you taking?' })}
         ${WORK_PERMS.some((p) => auth.can(p)) ? workField : ''}
         <div data-for><p class="sub-label">What's it for?</p>${attributionFields(b, ctx.prefs || {})}</div>
-        <div class="field"><label for="a-project">Project, car or purpose <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
+        <div class="field"><label for="a-project">What it's for <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
       open: (f) => {
         readAttr = bindAttribution(f, b, ctx.prefs || {});
         f.from?.addEventListener('change', () => suggest(f, work?.still));

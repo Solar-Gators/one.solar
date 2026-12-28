@@ -3,6 +3,7 @@ import { STEPS, COMMITTED, stepOf, stepChoices } from './ledger.js';
 import { toast } from '../../shared/toast.js';
 import { friendlyMessage } from './messages.js';
 import { howItWorks } from '../../shared/help.js';
+import { shownStatus } from '../../shared/shown-words.js';
 import { whoAsks, leftSince } from './whoAsked.js';
 
 export { howItWorks, helpOpen } from '../../shared/help.js';
@@ -122,7 +123,10 @@ export function setAppearance(value, { defaultPriority: dp } = {}) {
   appearance = value || {};
   defaultPriority = dp || '';
 }
-export const statusLabel = (status) => String(appearance.statuses?.[status]?.label || '').trim() || status;
+export const statusLabel = (status) => {
+  const own = String(appearance.statuses?.[status]?.label || '').trim();
+  return own && own !== status ? own : shownStatus(status);
+};
 export const statusColor = (status) => tone(appearance.statuses?.[status]?.color, DEFAULT_STATUS_COLORS[status] || 'gray');
 export const priorityColor = (p) => tone(appearance.priorities?.[p], DEFAULT_PRIORITY_COLORS[String(p).toLowerCase()] || 'gray');
 /** Lists skip the priority tag for the default priority (e.g. "Normal") unless told otherwise. */

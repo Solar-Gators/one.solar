@@ -72,7 +72,7 @@ window.addEventListener('resize', () => {
   resizeTimer = setTimeout(() => onResize?.(), 200);
 });
 const DENSITY = { comfortable: { row: 40, bar: 22 }, compact: { row: 30, bar: 16 } };
-const SHOW = { empty: 'Empty spaces', deps: 'Dependencies', progress: 'Progress', labels: 'Names beside bars', sums: 'Dates on summary bars', keys: 'Item keys', status: 'Status', owners: 'Owners', team: 'Team dates', cycles: 'Car cycles' };
+const SHOW = { empty: 'Empty Spaces', deps: 'Dependencies', progress: 'Progress', labels: 'Names beside bars', sums: 'Dates on summary bars', keys: 'Item keys', status: 'Status', owners: 'Owners', team: 'Team dates', cycles: 'Car cycles' };
 /** What a bar's label says (Show → Labels on bars). */
 const BAR_TEXT = { name: 'Name', dates: 'Dates', both: 'Name and dates', owner: 'Owner', progress: 'Progress' };
 /** Rows, top to bottom: what they're grouped by, and the order inside a group. */
@@ -145,7 +145,7 @@ export async function renderTimeline(el, scope) {
   const items = all.map((i) => ({ ...i, is_milestone: isMs(i) }));
   const byId = new Map(items.map((i) => [i.id, i]));
   // items in other projects that ours wait on (they shape the forecast but aren't rows here), and ones waiting on ours
-  const outsideAll = await load(pm.itemsByIds([...new Set(deps.flatMap((d) => [d.from_item, d.to_item]).filter((id) => !byId.has(id)))]), [], 'the items in other spaces these wait on, so the forecast may be too early');
+  const outsideAll = await load(pm.itemsByIds([...new Set(deps.flatMap((d) => [d.from_item, d.to_item]).filter((id) => !byId.has(id)))]), [], 'the items in other Spaces these wait on, so the forecast may be too early');
   const outsideById = new Map(outsideAll.map((o) => [o.id, o]));
   const outside = outsideAll.filter((o) => deps.some((d) => d.from_item === o.id));
   const settings = project?.settings || {};
@@ -771,7 +771,7 @@ export async function renderTimeline(el, scope) {
       if (h.kind !== 'project') {
         return `<div class="pm-g-label is-group is-header is-level is-${h.kind}" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))${h.kind === 'division' ? `;--dc:${divTone(h.id)}` : ''}">${toggle}
           <button type="button" class="pm-g-title pm-g-level" data-focus="${h.kind}:${esc(h.id)}" title="Show only ${esc(h.name)}">${esc(h.name)}</button>
-          <span class="pm-g-label-end">${late}${doneText(h)}<span class="muted small">${h.count} space${h.count === 1 ? '' : 's'}</span></span></div>`;
+          <span class="pm-g-label-end">${late}${doneText(h)}<span class="muted small">${h.count} Space${h.count === 1 ? '' : 's'}</span></span></div>`;
       }
       return `<div class="pm-g-label is-group is-header" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">
         ${toggle}
@@ -802,7 +802,7 @@ export async function renderTimeline(el, scope) {
     ${pick('data-group-by', GROUP_BY, st.groupBy, 'Group by')}
     ${pick('data-sort-by', SORT_BY, st.sortBy, 'Order')}
     ${check('data-row-opt', 'pack', 'Pack rows', st.pack, 'Things side by side in time share a row, so the chart is shorter')}
-    ${!project && !grouped ? check('data-row-opt', 'merge', 'One row for a space with one item', st.merge, '"Battery Pack › Cell Selection" on one row instead of two') : ''}
+    ${!project && !grouped ? check('data-row-opt', 'merge', 'One row for a Space with one item', st.merge, '"Battery Pack › Cell Selection" on one row instead of two') : ''}
     <label class="pm-pop-check" title="${fixedWindow ? 'Only rows with something between the dates in Fit' : 'Pick dates under Fit first (e.g. Next 3 months)'}"><input type="checkbox" data-row-opt="hideOutside" ${st.hideOutside ? 'checked' : ''} ${fixedWindow ? '' : 'disabled'}> Hide rows outside the fitted dates</label>`);
   const planMenu = pop('plan', `Plan${trying || st.plan.forecast || st.plan.critical || st.plan.baseline || st.plan.whatIf ? ' •' : ''} ▾`, `
     ${check('data-plan', 'forecast', 'Forecast', st.plan.forecast, 'Dashed outlines: where the scheduling engine expects each item to really fall, from dependencies, working days and what has happened')}
@@ -837,7 +837,7 @@ export async function renderTimeline(el, scope) {
       <span class="pm-g-spacer"></span>
       ${rows.length ? pop('more', '⋯', '<button type="button" class="pm-pop-item" data-present>Present (full screen, PNG, print)</button>') : ''}
       ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm" data-add-root="${esc(project.id)}">+ Add</button>` : ''}
-      ${!project && canCreateProjects() ? '<button type="button" class="btn btn-sm" data-new-project>+ New space</button>' : ''}</div>
+      ${!project && canCreateProjects() ? '<button type="button" class="btn btn-sm" data-new-project>+ New Space</button>' : ''}</div>
     ${st.filters ? `<div class="pm-g-filters">${filterBar(b, st.f, { types: scope.types })}
       <label class="pm-check" title="Only items without a start or due date (and what they're under)"><input type="checkbox" data-opt="undated" ${st.undated ? 'checked' : ''}> Only undated${undatedCount ? ` (${undatedCount})` : ''}</label></div>` : ''}`;
 
@@ -878,7 +878,7 @@ export async function renderTimeline(el, scope) {
               <marker id="pm-g-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker>
               <marker id="pm-g-tip-c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker></defs>${arrows()}</svg>
           </div></div></div>
-      <div class="pm-g-legend">${legendHtml}${hiddenOutside ? `<button type="button" class="pm-g-leg pm-g-leg-add" data-show-outside title="Rows → Hide rows outside the fitted dates">${hiddenOutside} outside these dates · show them</button>` : ''}${st.colorBy === 'type' && canEditKinds() ? '<button type="button" class="pm-g-leg pm-g-leg-add" data-new-kind title="Add a kind of work to every space (Calc, Test plan…)">+ New kind</button>' : ''}<span class="pm-g-spacer"></span><span class="muted small">${seasonNote}${st.plan.forecast ? `${seasonNote ? ' · ' : ''}Forecast finish: <strong>${esc(fmtDate(plan.finish))}</strong>` : ''}</span></div>
+      <div class="pm-g-legend">${legendHtml}${hiddenOutside ? `<button type="button" class="pm-g-leg pm-g-leg-add" data-show-outside title="Rows → Hide rows outside the fitted dates">${hiddenOutside} outside these dates · show them</button>` : ''}${st.colorBy === 'type' && canEditKinds() ? '<button type="button" class="pm-g-leg pm-g-leg-add" data-new-kind title="Add a kind of work to every Space (Calc, Test plan…)">+ New kind</button>' : ''}<span class="pm-g-spacer"></span><span class="muted small">${seasonNote}${st.plan.forecast ? `${seasonNote ? ' · ' : ''}Forecast finish: <strong>${esc(fmtDate(plan.finish))}</strong>` : ''}</span></div>
       ${project && can(b, project.id, 'create') && !project.archived_at ? quickAdd(b, { project_id: project.id }, { placeholder: '+ Add an item (Enter; then drag across its row to give it dates)', cls: 'pm-qa-gantt' }) : ''}
       <div data-panel-slot></div></div>`
       : st.undated ? '<div class="empty"><p><strong>Every open item has dates.</strong></p></div>'
@@ -890,7 +890,7 @@ export async function renderTimeline(el, scope) {
       ${st.plan.critical ? `<section class="card"><h2>Critical path</h2>
         ${plan.critical.filter((id) => byId.has(id)).length ? `<ol class="pm-crit">${plan.critical.filter((id) => byId.has(id)).map((id) => `<li><a href="${itemHref(byId.get(id).key)}">${esc(byId.get(id).key)} · ${esc(byId.get(id).title)}</a> <span class="muted small">${esc(fmtDate(plan.byId.get(id).start))} – ${esc(fmtDate(plan.byId.get(id).finish))}</span></li>`).join('')}</ol>
           <p class="hint">These have no slack: a day lost on any of them is a day lost at the end.</p>` : '<p class="muted">Nothing is linked into a chain yet. Drag from the dot at the end of a bar onto another bar to link them.</p>'}
-        <p class="hint">Working days: ${(settings.working_days?.length ? settings.working_days : [1, 2, 3, 4, 5]).map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}${(settings.holidays || []).length ? `; ${settings.holidays.length} day(s) off` : ''}${project ? '' : ' (across spaces the standard week is used)'}.</p></section>` : ''}
+        <p class="hint">Working days: ${(settings.working_days?.length ? settings.working_days : [1, 2, 3, 4, 5]).map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}${(settings.holidays || []).length ? `; ${settings.holidays.length} day(s) off` : ''}${project ? '' : ' (across Spaces the standard week is used)'}.</p></section>` : ''}
       ${baseline ? `<section class="card"><h2>Moved since the baseline <span class="muted">${slipped.length}</span></h2>
         ${slipped.length ? `<ul class="pm-mini">${slipped.slice(0, 40).map(({ i, s }) => `<li><a href="${itemHref(i.key)}">${esc(i.key)}</a> ${esc(i.title)} <strong class="${s > 0 ? 'text-bad' : ''}">${s > 0 ? '+' : '−'}${Math.abs(s)} day${Math.abs(s) === 1 ? '' : 's'}</strong></li>`).join('')}</ul>` : '<p class="muted">Nothing: every item still finishes when the baseline said.</p>'}</section>` : ''}
     </div>` : ''}`;
@@ -1119,13 +1119,13 @@ export async function renderTimeline(el, scope) {
   const addItem = async (pid, parent) => {
     const cfg = scope.cfgOf({ project_id: pid });
     const kinds = kindsUnder(cfg, parent);
-    if (!kinds.length) return toast(parent ? `Nothing can go under a ${cfg?.typeById.get(parent.type_id)?.name || 'this'} in this space (Settings → Kinds of work).` : 'This space has no work-item types yet. Add one in Settings → Kinds of work.', 'bad');
+    if (!kinds.length) return toast(parent ? `Nothing can go under a ${cfg?.typeById.get(parent.type_id)?.name || 'this'} in this Space (Settings → Kinds of work).` : 'This Space has no kinds of work yet. Add one in Settings → Kinds of work.', 'bad');
     const start = (parent && (target(parent).start || plan.byId.get(parent.id)?.start)) || today;
     const pt = parent && target(parent);
     const due = pt?.due && pt.due >= start ? (toDay(pt.due) - toDay(start) < 7 ? pt.due : toISO(toDay(start) + 6)) : toISO(toDay(start) + 6);
     const opId = newId();
     return formDialog({
-      title: parent ? `Add under ${esc(parent.key)}` : `Add to ${esc(b.projectById.get(pid)?.name || 'the space')}`, submit: 'Add',
+      title: parent ? `Add under ${esc(parent.key)}` : `Add to ${esc(b.projectById.get(pid)?.name || 'the Space')}`, submit: 'Add',
       body: `${parent ? `<p class="muted">${esc(parent.title)}</p>` : ''}<div class="form-grid">
           <div class="field"><label for="ga-kind">Kind</label><select id="ga-kind" name="kind">${kinds.map((t) => `<option value="${esc(t.id)}">${esc(`${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`)}</option>`).join('')}</select></div>
           <div class="field span-3"><label for="ga-title">Title</label><input id="ga-title" name="title" type="text" maxlength="200" required></div>
@@ -1255,7 +1255,7 @@ export async function renderTimeline(el, scope) {
     else if (d.newKind !== undefined) {
       const { kindDialog } = await import('./kinds.js');
       const k = await kindDialog(b);
-      if (k) (toast(`${k.name} is now a kind of work in every space.`), again());
+      if (k) (toast(`${k.name} is now a kind of work in every Space.`), again());
     }
     else if (d.keyDates !== undefined) (await keyDatesDialog(keyDates)) && again();
     else if (d.addRoot) (await addItem(d.addRoot, null)) && again();
@@ -1715,7 +1715,7 @@ function keyDatesDialog(list) {
   let changed = false;
   return formDialog({
     title: 'Team dates', submit: 'Add this date', wide: true,
-    body: `<p class="muted">Competitions, design reviews, breaks… Every space's timeline shows them. A <strong>Season start</strong> numbers the timeline's weeks from it (week 01).</p>
+    body: `<p class="muted">Competitions, design reviews, breaks… Every Space's timeline shows them. A <strong>Season start</strong> numbers the timeline's weeks from it (week 01).</p>
       <ul class="pm-mini" data-key-list>${list.length ? list.map((k) => `<li>${esc(fmtDate(k.day))}${k.end_day && k.end_day !== k.day ? ` – ${esc(fmtDate(k.end_day))}` : ''} <strong>${esc(k.name)}</strong>
         <span class="muted small">${esc(KEY_KINDS[k.kind] || k.kind)}${k.note ? ` · ${esc(k.note)}` : ''}</span>
         <button type="button" class="btn btn-sm btn-ghost" data-del-key="${esc(k.id)}" aria-label="Remove ${esc(k.name)}">✕</button></li>`).join('') : '<li class="muted">None yet.</li>'}</ul>

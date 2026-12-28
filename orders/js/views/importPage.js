@@ -187,8 +187,8 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
           ${sheet.columns.map((c) => `<span class="chip">${esc(c)}</span>`).join(' ')}</p>
         <p class="muted small">Recognised for search and filters: ${Object.entries(detected)
           .filter(([, c]) => c)
-          .map(([k]) => esc(k))
-          .join(', ')}. Gross cost total: ${fmtMoney(total)}.</p>
+          .map(([k]) => esc(k === 'subteam' ? 'subsystem' : k))
+          .join(', ')}. In total: ${fmtMoney(total)}.</p>
         ${dup ? `<div class="alert alert-warning">${esc(state.file.name)} was already imported for ${esc(state.season)}. Importing again will add duplicate rows — delete the old import below first.</div>` : ''}
         <div class="table-wrap flat preview-table"><table class="table">
           <thead><tr><th>Row</th>${sheet.columns.map((c) => `<th title="${esc(c)}">${esc(c.length > 28 ? c.slice(0, 26) + '…' : c)}</th>`).join('')}</tr></thead>
@@ -266,7 +266,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     box.innerHTML = `
       <section class="card">
         <h2>2. Preview — ${sheet.rows.length} rows → ${requests.length} requests</h2>
-        <p>Rows with the same requester, date, subteam, ticket #, and status become one request.
+        <p>Rows with the same requester, date, subsystem, ticket #, and status become one request.
           ${Object.entries(counts).map(([s, n]) => `${n} ${statusBadge(s)}`).join(' ')} · ${fmtMoney(total)} total.</p>
         ${waiting ? `<div class="alert alert-warning" data-import-waits><strong>${waiting === 1 ? '1 order' : `${waiting} orders`} marked Approved, Ordered or Received will wait for approval.</strong>
           Only an Admin can import orders as already approved. What the sheet says about them (status, approver, ticket, where it is) stays on each request.
@@ -287,7 +287,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         </div>
         ${
           unknown.length
-            ? `<h3 class="section-title">Subteam names</h3>
+            ? `<h3 class="section-title">Subsystem names</h3>
                <p class="muted small">These names aren't in your ${esc(target.label)} list. Match each one to an option, or keep it as a new option.</p>
                <div class="map-grid">${unknown
                  .map(

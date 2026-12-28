@@ -30,6 +30,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBr
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { ask, askText } from '../shared/ask.js';
+import { shownStatus } from '../shared/shown-words.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { setAccess } from '../shared/command-palette.js';
 import { showWayBack } from '../shared/way-back.js';
@@ -222,8 +223,8 @@ function comingHTML() {
 function requestsHTML() {
   const rows = today?.requests || [];
   return `<h2 class="today-card-head">Your open requests<a class="today-head-link" href="${esc(appUrl('orders/#/requests?owner=mine'))}">All</a></h2>${rows.length ? rows.map((r) => `<a class="today-row today-req" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">
-      <span class="badge" data-status="${esc(r.status)}" style="--fill:${STATUS_FILL[r.status] ?? 0}%" title="${esc(r.status)}"></span>
-      <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta"><span class="today-id">${esc(r.number)}</span> · ${esc(r.status)}</span></span></a>`).join('')
+      <span class="badge" data-status="${esc(r.status)}" style="--fill:${STATUS_FILL[r.status] ?? 0}%" title="${esc(shownStatus(r.status))}"></span>
+      <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta"><span class="today-id">${esc(r.number)}</span> · ${esc(shownStatus(r.status))}</span></span></a>`).join('')
     : `<p class="today-empty">Nothing open. <a href="${esc(appUrl('orders/#/new'))}">New request</a></p>`}`;
 }
 
@@ -529,9 +530,9 @@ function draw() {
   $('#hello').innerHTML = greeting();
   // Today: the date and how much is waiting, under the greeting (team members).
   $('#lede').innerHTML = me.alum === 'alum' && me.former
-    ? `Welcome back! As a Solar Gators alum, your place is the <a href="${esc(appUrl('sgaa/'))}">alumni hub</a>: what the team needs, how to help, updates and events.`
+    ? `Welcome back! As a Solar Gators alum, your place is the <a href="${esc(appUrl('sgaa/'))}">Alumni page</a>: what the team needs, how to help, updates and events.`
     : me.alum === 'pending'
-    ? `Your alumni account is waiting for approval. Until then, look around the <a href="${esc(appUrl('sgaa/#/join'))}">alumni hub</a>.`
+    ? `Your alumni account is waiting for approval. Until then, look around the <a href="${esc(appUrl('sgaa/#/join'))}">Alumni page</a>.`
     : esc(me.former
     ? "Your one.solar access has ended: you're listed as a former member. If that's a mistake, ask an Admin. The public tools are below."
     : me.guest
@@ -569,7 +570,7 @@ function draw() {
         ${titled ? `<h2 class="section-title">${esc(g.name)}</h2>` : ''}
         <div class="apps">${g.cards.map((c) => cardHTML(c)).join('')}</div>
       </section>`).join('')
-    : `<p class="muted">${query ? `Nothing matches “${esc(query)}”.` : `No apps to show${me.user ? ' for your position yet' : ''}.`}</p>`;
+    : `<p class="muted">${query ? `Nothing matches “${esc(query)}”.` : `No apps to show${me.user ? ' for your role yet' : ''}.`}</p>`;
 
   const locked = cards.filter((c) => !sees(c) && choiceOf(settings, c.id).show !== 'hidden');
   const forAll = locked.filter((c) => {
@@ -577,7 +578,7 @@ function draw() {
     return show === 'signedIn' || (show === 'default' && c.access === 'signedIn');
   });
   $('#more').innerHTML = !me.user && !me.failed && locked.length
-    ? `<p class="muted"><a class="link-btn" href="${esc(signInUrl())}">Sign in</a> for ${forAll.length ? `${forAll.map((c) => esc(c.name)).join(', ')}, and ` : ''}the apps your position can use.</p>`
+    ? `<p class="muted"><a class="link-btn" href="${esc(signInUrl())}">Sign in</a> for ${forAll.length ? `${forAll.map((c) => esc(c.name)).join(', ')}, and ` : ''}the apps your role can use.</p>`
     : '';
 }
 
@@ -841,7 +842,7 @@ const SHOW = [
   ['default', 'Default'],
   ['everyone', 'Everyone, even signed out'],
   ['signedIn', 'Anyone signed in'],
-  ['roles', 'Only these positions…'],
+  ['roles', 'Only these roles…'],
   ['hidden', 'Hidden from everyone'],
 ];
 const ICONS = ['🔗', '🌐', '📦', '💵', '🤝', '📝', '🔌', '🗺️', '⚙️', '📊', '📅', '📁', '🧰', '🔋', '☀️', '🏎️', '🛠️', '📣', '🎓', '💬'];
@@ -921,7 +922,7 @@ function openCardDialog(id) {
     const roles = [...dlg.querySelectorAll('.cd-roles input:checked')].map((i) => i.value);
     const problem = !name ? 'Give it a name.'
       : !href ? 'The link must start with https:// (another site), or be a folder of this site such as my-app/.'
-      : pick === 'roles' && !roles.length ? 'Pick at least one position, or choose another option.' : '';
+      : pick === 'roles' && !roles.length ? 'Pick at least one role, or choose another option.' : '';
     if (problem) {
       err.textContent = problem;
       err.hidden = false;

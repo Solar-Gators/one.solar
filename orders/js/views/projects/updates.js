@@ -31,7 +31,7 @@ export function updateCard(b, project, updates) {
   if (!u && !may) return '';
   const entry = (x) => `${chip(x.health)} <span class="muted small">${esc(x.author_name || 'Someone')} ·</span> ${when(x)}<div class="rt-text">${renderRichText(x.body)}</div>`;
   return `<section class="card pm-wide pm-upd" aria-label="Space update"><div class="pm-upd-main">
-      ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this space is doing, so nobody has to ask.</p>'}
+      ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this Space is doing, so nobody has to ask.</p>'}
       ${earlier.length ? `<details><summary>Earlier updates (${earlier.length})</summary><ul>${earlier.map((x) => `<li>${entry(x)}</li>`).join('')}</ul></details>` : ''}</div>
     ${may ? '<button type="button" class="btn" data-post-update>Post an update</button>' : ''}</section>`;
 }
@@ -42,7 +42,7 @@ export function bindUpdateCard(el, project, updates, done) {
       body: `<fieldset class="pm-health"><legend class="sr-only">How is it going?</legend>${Object.entries(HEALTH).map(([k, [label, tone]]) => `<label><input type="radio" name="health" value="${k}" required ${updates[0]?.health === k ? 'checked' : ''}>
           <span class="pm-health-dot is-${tone}" aria-hidden="true"></span> ${label}</label>`).join('')}</fieldset>
         <div class="field"><label for="upd-body">What changed, and what do you need?</label><textarea id="upd-body" name="body" rows="4" data-rich required maxlength="4000"></textarea>
-          <div class="hint">Everyone who can see this space can read it.</div></div>`,
+          <div class="hint">Everyone who can see this Space can read it.</div></div>`,
       onSubmit: (f) => {
         if (!f.elements.health.value) throw new Error('Pick On track, At risk or Off track.');
         if (!f.elements.body.value.trim()) throw new Error('Write a line about what changed or what you need.');

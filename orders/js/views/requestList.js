@@ -171,7 +171,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
     const results = el.querySelector('#results');
     if (!rows.length && state.values.owner === 'mine' && !all.some((r) => r.created_by === auth.user.id) && !words.length) {
       results.innerHTML = `<div class="empty">You haven't made a request ${isCurrent ? 'this season' : 'in this season'} yet.
-        <div><a class="btn btn-sm" href="#/new">+ New Request</a></div></div>`;
+        <div><a class="btn btn-sm" href="#/new">+ New request</a></div></div>`;
       return;
     }
     const sorted = sortRows(rows, columns, state.sort);
@@ -179,7 +179,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
       requestTable(
         sorted.slice(0, limit),
         (state.group === 'status' ? statusSaidAbove : withReceive)(columns, sorted.slice(0, limit), config),
-        all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New Request”.' : 'No requests in this season.',
+        all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New request”.' : 'No requests in this season.',
         state.sort,
         grouping()
       ) + (rows.length > limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - limit)} more</button></p>` : '');

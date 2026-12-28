@@ -50,8 +50,8 @@ export async function renderProject(el, ctx) {
   const b = await loadBase();
   const project = b.projectByKey.get(key.toUpperCase());
   if (!project) {
-    el.innerHTML = `<section class="card no-access"><h1>No space "${esc(key)}"</h1><p>It doesn't exist, or it's private and you haven't been added to it.</p>
-      <div class="form-actions"><a class="btn btn-primary" href="#/projects/all">All spaces</a></div></section>`;
+    el.innerHTML = `<section class="card no-access"><h1>No Space "${esc(key)}"</h1><p>It doesn't exist, or it's private and you haven't been added to it.</p>
+      <div class="form-actions"><a class="btn btn-primary" href="#/projects/all">All Spaces</a></div></section>`;
     return;
   }
   const cfg = await loadConfig(b, project.id);
@@ -81,12 +81,12 @@ export async function renderAcross(el, ctx) {
   const shapes = await shapesFor(b, projectIds);
   const scope = { b, project: null, cfg: null, cfgOf: shapes.cfgOf, statuses: shapes.all.statuses, types: shapes.all.types, fields: [], projectIds,
     rerender: ctx.rerender, params: ctx.params, base: `#/projects/${which}`, only: carFilter(b) };
-  const titles = { boards: ['Boards', 'Boards across spaces: statuses with the same name share a column.'], timeline: ['Timeline', 'Every space on one timeline, with the dependencies between them.'],
-    calendar: ['Calendar', 'Deadlines, milestones and space events.'], list: ['All work', 'Search every item you can see.'] };
+  const titles = { boards: ['Boards', 'Boards across spaces: statuses with the same name share a column.'], timeline: ['Timeline', 'Every Space on one timeline, with the dependencies between them.'],
+    calendar: ['Calendar', 'Deadlines, milestones and Space events.'], list: ['All work', 'Search every item you can see.'] };
   el.innerHTML = `${takeFlash()}${header(titles[which][0], titles[which][1])}${cycleSwitch(b)}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   const body = el.querySelector('[data-body]');
-  if (!projectIds.length) return void (body.innerHTML = `<div class="empty"><p><strong>No spaces yet.</strong></p><p><a class="btn btn-primary" href="#/projects/all">Spaces</a></p></div>`);
+  if (!projectIds.length) return void (body.innerHTML = `<div class="empty"><p><strong>No Spaces yet.</strong></p><p><a class="btn btn-primary" href="#/projects/all">Spaces</a></p></div>`);
   if (PEEK_TABS.includes(which)) peekItems(body, ctx, `#/projects/${which}`);
   if (which === 'list') return renderList(body, scope);
   if (which === 'boards') return renderBoard(body, scope);

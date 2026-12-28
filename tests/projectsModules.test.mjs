@@ -397,11 +397,11 @@ test('W5: the List tree puts items under their parent on the same page, and fold
 });
 
 await test('072: the database\'s "project" reads "Space" on the website, except role names and quoted names', () => {
-  assert.equal(spaceWords('Another project already uses the key BAT.'), 'Another space already uses the key BAT.');
+  assert.equal(spaceWords('Another project already uses the key BAT.'), 'Another Space already uses the key BAT.');
   assert.equal(spaceWords('Projects you can see'), 'Spaces you can see');
-  assert.equal(spaceWords('Your role can\'t open Projects (it needs "See projects").'), 'Your role can\'t open Workbench (it needs "See projects").');
+  assert.equal(spaceWords('Your role can\'t open Projects (it needs "See projects").'), 'Your role can\'t open Workbench (it needs "See Workbench").');
   assert.equal(spaceWords('The space lead has to be someone on the team.'), 'The space lead has to be someone on the team.');
-  assert.equal(spaceWords('Only a Project Administrator can do that.'), 'Only a Project Administrator can do that.');
+  assert.equal(spaceWords('Only a Project Administrator can do that.'), 'Only a Space admin can do that.');
   assert.equal(spaceWords(''), '');
 });
 

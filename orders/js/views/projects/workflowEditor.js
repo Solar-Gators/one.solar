@@ -20,7 +20,7 @@ const NODE = { w: 150, h: 46 };
 /** The rows of an "actions" editor (used for a move's follow-up actions and for automation rules). */
 export function actionsEditor(b, cfg, actions) {
   const model = actions.map((a) => ({ ...a }));
-  const who = (v, extra = []) => [...extra, ['owner', 'The item\'s owner'], ['reporter', 'Whoever created it'], ['lead', 'The space lead'], ['actor', 'Whoever triggered the rule'],
+  const who = (v, extra = []) => [...extra, ['owner', 'The item\'s owner'], ['reporter', 'Whoever created it'], ['lead', 'The Space lead'], ['actor', 'Whoever triggered the rule'],
     ...b.people.map((p) => [p.id, p.full_name || p.email])].map(([k, l]) => `<option value="${esc(k)}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const TYPES = [['notify', 'Send a notice'], ['comment', 'Add a comment'], ['set_status', 'Move it to a status'], ['assign', 'Assign it'], ['set_field', 'Set a field'], ['add_label', 'Add a label'],
     ['add_watcher', 'Add a watcher'], ['create_item', 'Create an item'], ['move_parent', 'Move its parent (once everything under it is done)'], ['move_children', 'Move the open items under it']];
@@ -138,7 +138,7 @@ export async function showWorkflow(b, cfg, item) {
       ${here.length ? `<ul class="pm-mini">${here.map((t) => `<li><strong>${esc(name(t.to_status))}</strong>${t.name !== name(t.to_status) && !/^(Move to|Back to) /.test(t.name) ? ` <span class="muted">(${esc(t.name)})</span>` : ''}
         ${[t.role_ids?.length && `only ${t.role_ids.map((id) => cfg.roles.find((r) => r.id === id)?.name).filter(Boolean).join(' / ')}`, t.require_approval && 'needs approval', t.require_comment && 'asks for a comment',
           t.require_fields?.length && `needs ${t.require_fields.map((k) => fieldLabel(k, cfg.fields)).join(', ')}`].filter(Boolean).map((x) => ` · <span class="muted small">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : '<p class="muted">Nowhere: no move leads out of this status.</p>'}
-      <p class="hint">Who can change this workflow: ${esc(editors.join(', ') || 'Project Administrators')} (Settings → Statuses)${mayEdit && project ? `. <a href="#/projects/p/${encodeURIComponent(project.key)}/settings/workflows/${esc(wf.id)}">Edit it</a>` : ''}.</p>`,
+      <p class="hint">Who can change this workflow: ${esc(editors.join(', ') || 'Space admins')} (Settings → Statuses)${mayEdit && project ? `. <a href="#/projects/p/${encodeURIComponent(project.key)}/settings/workflows/${esc(wf.id)}">Edit it</a>` : ''}.</p>`,
     onOpen(form, dialog) { form.querySelector('[data-cancel]').textContent = 'Close'; form.addEventListener('click', (e) => e.target.closest('a[href]') && dialog.close()); },
   });
 }
@@ -413,7 +413,7 @@ export async function renderWorkflows(el, scope) {
     for (const st of unreachableStatuses(m.statuses, m.transitions)) preview.warnings.push(`No move leads to "${st.name}", so items can never get there.`);
     const stuck = preview.removed.filter((r) => r.items > 0);
     const res = await formDialog({ title: 'Save this workflow?', submit: 'Save as a new version',
-      body: `<p>${wf ? `${preview.items} item${preview.items === 1 ? '' : 's'} use this workflow.` : 'A new workflow. Pick it on a work-item type to use it.'}</p>
+      body: `<p>${wf ? `${preview.items} item${preview.items === 1 ? '' : 's'} use this workflow.` : 'A new workflow. Pick it on a kind of work to use it.'}</p>
         ${preview.warnings.length ? `<div class="alert alert-info"><strong>Worth a look:</strong><ul>${preview.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
         ${preview.removed.length ? `<p>Removing: ${preview.removed.map((r) => `${esc(r.name)} (${r.items} item${r.items === 1 ? '' : 's'})`).join(', ')}.</p>` : ''}
         ${stuck.map((r) => `<div class="field"><label for="map-${esc(r.id)}">Items now in "${esc(r.name)}" (${r.items}) become</label>
@@ -448,7 +448,7 @@ function moveDialog(b, cfg, m, tr, { fixed = false } = {}) {
         <div class="field"><label for="mv-to">To</label><select id="mv-to" name="to" required ${fixed ? 'disabled' : ''}>${m.statuses.map((s) => opt(s.id, s.name, tr?.to_status === s.id)).join('')}</select></div>
         <div class="field span-4"><label for="mv-desc">Explanation shown when making the move (optional)</label><input id="mv-desc" name="description" type="text" maxlength="500" value="${esc(tr?.description || '')}"></div></div>
       <fieldset class="pm-section"><legend>Who can make it</legend><div class="pm-checks">${cfg.roles.map((r) => `<label class="pm-check"><input type="checkbox" name="role" value="${esc(r.id)}" ${tr?.role_ids?.includes(r.id) ? 'checked' : ''}> ${esc(r.name)}</label>`).join('')}</div>
-        <p class="hint">None ticked: anyone whose space role may move items.</p></fieldset>
+        <p class="hint">None ticked: anyone whose Space role may move items.</p></fieldset>
       <fieldset class="pm-section"><legend>What it needs first</legend><div class="pm-checks">${fields.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="req" value="${esc(k)}" ${tr?.require_fields?.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
         <div class="pm-checks" style="margin-top:8px"><label class="pm-check"><input type="checkbox" name="comment" ${tr?.require_comment ? 'checked' : ''}> A comment</label>
           <label class="pm-check"><input type="checkbox" name="approval" ${tr?.require_approval ? 'checked' : ''}> Approval by someone whose role may approve</label>

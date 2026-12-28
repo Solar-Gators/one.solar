@@ -30,8 +30,8 @@ export const LISTS = {
     sort: { key: 'needed_by', dir: 'asc' },
   },
   treasurerOrdered: {
-    label: 'Treasurer — Awaiting delivery',
-    help: 'Ordered requests waiting to arrive.',
+    label: 'Treasurer — On the way',
+    help: 'Ordered requests that aren\'t here yet.',
     // Same first columns as To order, so the two tables on the page line up.
     columns: ['requested', 'title', 'needed_by', 'requester', 'subsystem', 'total', 'vendors', 'orderNumber', 'orderedOn', 'arrived', 'treasurerNote'],
     sort: { key: 'orderedOn', dir: 'asc' },

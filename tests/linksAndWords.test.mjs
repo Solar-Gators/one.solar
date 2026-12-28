@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { appCommands, typedCommands } from '../shared/commands-list.js';
 import { APPS } from '../hub/apps.js';
+import { shownMessage, shownPermission, shownSpaceRole, shownStatus } from '../shared/shown-words.js';
+import { statusLabel, setAppearance } from '../orders/js/ui.js';
 import { needsText } from '../orders/js/messages.js';
 
 let passed = 0;
@@ -48,6 +50,26 @@ test('Ctrl + K finds the pages everyone has, and what a role may open', () => {
 
 test('a message about a missing role names Admin\'s page by its name', () => {
   assert.match(needsText(['x.y'], { permissions: [{ key: 'x.y', label: 'X' }] }), /Admin → Roles & permissions/);
+});
+
+test('old words are gone from the pages', () => {
+  for (const gone of ['New Purchase Request', 'New Request', 'Awaiting delivery', 'Waiting to arrive', 'Still on the way', 'Lots to check', 'Catalog item', 'SKU', 'Reserved for projects', 'gross cost`', 'Vehicle (optional)', 'weekly program',
+    'work-item type', 'Work-item type', 'work types', 'Every type', "'All projects'", 'Manage SGAA', '(SGAA)', 'alumni hub', 'order form\'s', "Treasurer\\'s ledger", 'My events', 'Account page', 'landing page)', 'one.solar home screen.']) assert.deepEqual(says(gone), [], gone);
+  assert.ok(!/position\b/i.test([...code('evals/index.html').matchAll(/srow\("([^"]*)"/g)].map((m) => m[1]).join(' ')), 'Solar Evals calls a role a role');
+});
+
+test('what the database keeps stays; the pages show the words people use', () => {
+  assert.deepEqual(shownPermission({ key: 'projects.manage', label: 'Manage all projects', description: 'x', sort: 42 }).label, 'Manage all Spaces');
+  assert.deepEqual(shownPermission({ key: 'request.review', label: 'Approve requests', description: 'Kept' }), { key: 'request.review', label: 'Approve requests', description: 'Kept' });
+  assert.ok(!('description' in shownPermission({ key: 'projects.view', label: 'See projects' })));
+  assert.equal(shownMessage('Only someone with "Create projects" can.'), 'Only someone with "Create Spaces" can.');
+  assert.equal(shownMessage('Another item already has the SKU BOLT-1.'), 'Another item already has the code BOLT-1.');
+  assert.equal(shownMessage('Your item "See projects later" is fine.'), 'Your item "See projects later" is fine.');
+  assert.deepEqual(['Project Manager', 'Reviewer'].map(shownSpaceRole), ['Space manager', 'Reviewer']);
+  assert.equal(shownStatus('Changes Requested'), 'Changes requested');
+  assert.deepEqual(['Changes Requested', 'Ordered'].map(statusLabel), ['Changes requested', 'Ordered']);
+  setAppearance({ statuses: { 'Changes Requested': { label: 'Fix it' } } });
+  assert.equal(statusLabel('Changes Requested'), 'Fix it');
 });
 
 console.log(`${passed} passed`);

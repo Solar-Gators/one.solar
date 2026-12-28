@@ -2,21 +2,22 @@
  * Projects: small pure helpers shared by the pages (tested in Node: tests/projectsModules.test.mjs).
  * Nothing here talks to the database; the rules that matter are enforced there (migration 051).
  */
+import { shownMessage, shownSpaceRole } from '../../../shared/shown-words.js';
 
 /** What a project role can be allowed to do (pm_roles.caps), with the words the pages use. */
 export const CAPS = [
-  ['view', 'See the space', 'Open the space and read everything in it.'],
+  ['view', 'See the Space', 'Open the Space and read everything in it.'],
   ['comment', 'Comment', 'Write comments and mention people.'],
   ['create', 'Create items', 'Add work items, link documents, and edit items that are theirs.'],
-  ['edit', 'Edit items', 'Change any item in the space.'],
+  ['edit', 'Edit items', 'Change any item in the Space.'],
   ['assign', 'Assign people', 'Make someone else the owner of an item.'],
   ['transition', 'Move items between statuses', 'Make the moves the workflow allows (each move can still be limited to some roles).'],
   ['approve', 'Approve', 'Approve moves that need approval, and formally accept finished work.'],
   ['delete', 'Archive and delete items', 'Archive and restore items, delete them (deleted ones can be put back for 90 days), and remove other people\'s comments.'],
   ['plan', 'Plan and schedule', 'Dependencies, sprints, baselines, rescheduling and calendar events.'],
-  ['boards', 'Shared boards and views', 'Save boards, views and dashboards that everyone in the space sees.'],
-  ['automations', 'Automation rules', 'Create and change the space\'s rules.'],
-  ['configure', 'Space settings, types and fields', 'Space details, work-item types, custom fields and form layouts.'],
+  ['boards', 'Shared boards and views', 'Save boards, views and dashboards that everyone in the Space sees.'],
+  ['automations', 'Automation rules', 'Create and change the Space\'s rules.'],
+  ['configure', 'Space settings, kinds of work and fields', 'Space details, kinds of work, custom fields and form layouts.'],
   ['workflows', 'Workflows', 'Statuses and the moves between them.'],
   ['members', 'Members and roles', 'Add people, change their role, and edit roles.'],
 ];
@@ -39,7 +40,7 @@ export const FIELD_TYPES = [
 /** The built-in fields a form layout can hold (the title is always there), with their labels. */
 export const BUILTIN_FIELDS = [
   ['description', 'Description'], ['priority', 'Priority'], ['owner', 'Owner'], ['collaborators', 'Collaborators'], ['division', 'CE division'],
-  ['subsystem', 'Subsystem'], ['vehicle', 'Vehicle'], ['start_date', 'Start date'], ['due_date', 'Due date'], ['estimate_hours', 'Estimate (hours)'],
+  ['subsystem', 'Subsystem'], ['vehicle', 'Car'], ['start_date', 'Start date'], ['due_date', 'Due date'], ['estimate_hours', 'Estimate (hours)'],
   ['progress', 'Progress'], ['parent', 'Parent'], ['sprint', 'Sprint'], ['car', 'Car cycle'], ['labels', 'Labels'], ['acceptance', 'What "done" means'], ['blocked', 'Blocked'],
 ];
 /** Built-in fields a workflow move can require. */
@@ -315,11 +316,11 @@ export function treeOrder(items, closed = new Set()) {
 
 /**
  * The database still says "project" (pm_projects); the website calls them Spaces (072). api.js rewords its
- * messages once, for every Workbench call. Role names (Project Administrator, Project Manager) and anything quoted
- * (a permission's name, "See projects") stay as they are.
+ * messages once, for every Workbench call. Names of roles and permissions get the words people read (shared/shown-words.js);
+ * anything else quoted stays as it is.
  */
 export function spaceWords(message) {
-  return String(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
-    : part.replace(/\bproject manager\b/g, 'space lead').replace(/\b(Project Administrator|Project Manager)\b|\b(Projects?|projects?)\b/g, (m, role, w) => role
-      || ({ Project: 'Space', Projects: 'Spaces', project: 'space', projects: 'spaces' })[w]))).join('');
+  return shownMessage(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
+    : part.replace(/\bproject manager\b/g, 'Space lead').replace(/\b(Project Administrator|Project Manager)\b|\b(Projects?|projects?)\b/g, (m, role, w) => (role && shownSpaceRole(role))
+      || ({ Project: 'Space', Projects: 'Spaces', project: 'Space', projects: 'Spaces' })[w]))).join('');
 }

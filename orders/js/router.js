@@ -129,10 +129,10 @@ async function waitingPage() {
   if (alum === 'alum') {
     return `<section class="card no-access">
     <h1>Welcome back${name ? `, ${esc(name.split(' ')[0])}` : ''}!</h1>
-    <p>As a Solar Gators alum, your part of one.solar is the alumni hub: what the team needs, how to help, updates,
+    <p>As a Solar Gators alum, your part of one.solar is the Alumni page: what the team needs, how to help, updates,
       events, and other alumni.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${sgaa}">Go to the alumni hub</a>
+      <a class="btn btn-primary" href="${sgaa}">Go to the Alumni page</a>
       <a class="btn" href="${esc(appUrl('account/'))}">My account</a>
     </div>
   </section>`;
@@ -142,9 +142,9 @@ async function waitingPage() {
     return `<section class="card no-access">
     <h1>Your alumni account is waiting for approval</h1>
     <p>Someone on the team will check it soon. If you haven't yet, tell them when you graduated and what you did on the
-      team on the alumni hub. Until then you can look around there.</p>
+      team on the Alumni page. Until then you can look around there.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${sgaa}#/join">Go to the alumni hub</a>
+      <a class="btn btn-primary" href="${sgaa}#/join">Go to the Alumni page</a>
     </div>
   </section>`;
   }
@@ -168,14 +168,14 @@ async function waitingPage() {
   return `<section class="card no-access">
     <h1>You're signed up${name ? `, ${esc(name.split(' ')[0])}` : ''}. Almost in!</h1>
     <p>Someone on the team needs to accept you before you can see orders, evals and the rest of one.solar.
-      Ask ${accepters.length ? `your ${esc(accepters.join(', ').replace(/, ([^,]*)$/, ' or $1'))}` : 'your Chief Engineer or anyone on the e-board'} to accept you on the one.solar home screen.</p>
+      Ask ${accepters.length ? `your ${esc(accepters.join(', ').replace(/, ([^,]*)$/, ' or $1'))}` : 'your Chief Engineer or anyone on the e-board'} to accept you on Today, the first page of one.solar.</p>
     <ul class="waiting-steps">
       <li class="${confirmed ? 'done' : 'todo'}" data-email-confirmed="${confirmed}">${confirmed
         ? '✓ Email address confirmed'
         : '✗ Email address not confirmed yet. Click the link in the email we sent you; nobody can accept you until you do.'}</li>
       <li class="todo">… Waiting for someone to accept you</li>
     </ul>
-    <p class="muted">Until then you can use the public tools on the home screen. This page updates once you're in.</p>
+    <p class="muted">Until then you can use the public tools on Today. This page updates once you're in.</p>
     <div class="form-actions">
       <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
       <button type="button" class="btn" id="guest-check">Check again</button>

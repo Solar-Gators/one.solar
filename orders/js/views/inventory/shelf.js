@@ -64,8 +64,8 @@ export async function renderInvShelf(el, ctx) {
     const rows = [...orders.values()].filter((o) => !o.here).sort((x, y) => String(x.ordered_on || '9').localeCompare(String(y.ordered_on || '9')));
     if (!rows.length) return '';
     const list = `<ul>${rows.map(orderRow).join('')}</ul>`;
-    if (rows.length <= 3) return `<section class="shelf-wait"><h2>Still on the way <span>${rows.length}</span></h2>${list}</section>`;
-    return `<details class="shelf-wait"><summary><h2>Still on the way <span>${rows.length} orders${rows[0].ordered_on ? `, the oldest from ${listDate(rows[0].ordered_on)}` : ''}</span></h2></summary>${list}</details>`;
+    if (rows.length <= 3) return `<section class="shelf-wait"><h2>On the way <span>${rows.length}</span></h2>${list}</section>`;
+    return `<details class="shelf-wait"><summary><h2>On the way <span>${rows.length} orders${rows[0].ordered_on ? `, the oldest from ${listDate(rows[0].ordered_on)}` : ''}</span></h2></summary>${list}</details>`;
   };
 
   let view = ctx.params.query?.get('show') || '';

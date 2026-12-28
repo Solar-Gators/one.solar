@@ -23,7 +23,7 @@ export async function renderOverview(el, scope) {
   const [{ items: all }, counts, updates, people, events, alumniCard, spend, late, whole] = await Promise.all([
     pm.searchAll({ project: project.id, cars: only, sort: 'rank' }, 3000), quickCounts(scope),
     load(pm.spaceUpdates(project.id), [], 'its updates'), project.subsystem_id ? load(pm.subsystemPeople(project.subsystem_id), [], 'who is in the subsystem') : [], pm.events({ projectIds: [project.id], limit: 15 }),
-    project.archived_at ? '' : alumniShareCard({ projectId: project.id, mayEdit: can(b, project.id, 'edit'), what: 'this space', heading: 'h2', compact: true }),
+    project.archived_at ? '' : alumniShareCard({ projectId: project.id, mayEdit: can(b, project.id, 'edit'), what: 'this Space', heading: 'h2', compact: true }),
     load(pm.projectSpend(project.id), null, 'what it spent'),   // 060
     load(pm.orderWarnings(project.id), [], 'late orders'),   // 061
     project.subsystem_id ? load(pm.subsystemSpend(project.id), null, "the subsystem's orders") : null,   // 097
@@ -43,7 +43,7 @@ export async function renderOverview(el, scope) {
       <ul class="pm-mini">${project.lead_id ? `<li>${avatar(b, project.lead_id)} ${esc(personName(b, project.lead_id))} <span class="muted">Space lead</span></li>` : ''}
         ${cfg.members.filter((m) => m.user_id !== project.lead_id).map((m) => `<li>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))} <span class="muted">${esc(roleName(m))}</span></li>`).join('')}
         ${crew.filter((x) => x.user_id !== project.lead_id).map((x) => `<li>${avatar(b, x.user_id)} ${esc(personName(b, x.user_id))} <span class="muted">${x.leads ? 'Subsystem lead' : 'In the subsystem'}</span></li>`).join('')}</ul>
-      <p class="muted small">${project.visibility === 'team' ? 'Everyone on the team can see this space.' : 'Only the people here can see this space.'}${can(b, project.id, 'members') ? ` <a href="${projectHref(project.key, 'settings/people')}">Add people or change roles</a>` : ''}</p>
+      <p class="muted small">${project.visibility === 'team' ? 'Everyone on the team can see this Space.' : 'Only the people here can see this Space.'}${can(b, project.id, 'members') ? ` <a href="${projectHref(project.key, 'settings/people')}">Add people or change roles</a>` : ''}</p>
     </section>
     ${spendCard(b, project, spend, late, whole)}
     ${alumniCard}
@@ -136,7 +136,7 @@ function spendCard(b, project, spend, late = [], whole = null) {
   const team = (st, v, word) => orders({ status: st, subsystem_id: project.subsystem_id, season: whole.season }, v > 0, `<strong>${esc(fmtMoney(v))}</strong> ${word}`);
   const all = whole?.count
     ? `<p class="pm-spend-head"><strong>All of ${esc(whole.name)}'s orders in ${esc(whole.season)}</strong> <span class="muted small">${whole.count} request${whole.count === 1 ? '' : 's'}, linked to an item here or not</span></p>
-      <div class="pm-nums">${team('@spent', whole.spent, 'spent')}${team('Approved', whole.committed, 'committed')}${team('Submitted', whole.waiting, 'waiting for approval')}</div>` : '';
+      <div class="pm-nums">${team('@spent', whole.spent, 'spent')}${team('Approved', whole.committed, 'approved, not ordered yet')}${team('Submitted', whole.waiting, 'waiting for approval')}</div>` : '';
   if (!spend.length && budget === null && !mayEdit && !late.length && !all) return '';
   if (!spend.length && budget === null && !late.length && !all) {
     return `<section class="card pm-oneline"><h2>Orders &amp; budget</h2><span class="muted small">No orders and no budget yet.</span>
@@ -144,9 +144,9 @@ function spendCard(b, project, spend, late = [], whole = null) {
   }
   return `<section class="card"><h2>Orders &amp; budget</h2>
     ${late.length ? `<div class="alert alert-warning"><strong>Not ordered in time:</strong><ul class="pm-mini">${late.map((w) => `<li><a href="${itemHref(w.key)}">${esc(w.key)}</a> ${esc(w.title)} ${w.start < todayISO() ? 'started' : 'starts'} ${esc(fmtDate(w.start))}; <a href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(w.number)}`))}">${esc(w.number)}</a> is ${esc(w.status)}.</li>`).join('')}</ul></div>` : ''}
-    ${all}${all ? '<p class="pm-spend-head"><strong>Linked to items in this space</strong></p>' : ''}
-    <div class="pm-nums">${part('@spent', ['Ordered', 'Received'], 'spent')}${part('Approved', ['Approved'], 'committed')}${part('Submitted', ['Submitted'], 'waiting for approval')}</div>
-    <p>${budget === null ? '<span class="muted">No space budget set.</span>'
+    ${all}${all ? '<p class="pm-spend-head"><strong>Linked to items in this Space</strong></p>' : ''}
+    <div class="pm-nums">${part('@spent', ['Ordered', 'Received'], 'spent')}${part('Approved', ['Approved'], 'approved, not ordered yet')}${part('Submitted', ['Submitted'], 'waiting for approval')}</div>
+    <p>${budget === null ? '<span class="muted">No Space budget set.</span>'
       : `Budget <strong>${esc(fmtMoney(budget))}</strong> · <span class="${left < 0 ? 'is-late' : ''}">${left < 0 ? `${esc(fmtMoney(-left))} over` : `${esc(fmtMoney(left))} left`}</span>`}
       ${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-project-budget>Set budget…</button>' : ''}</p>
     <p class="muted small">Orders not placed are flagged ${esc(String(project.settings?.order_lead_days ?? 7))} days before their item starts.${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-order-lead>Change…</button>' : ''}</p>
@@ -159,7 +159,7 @@ function bindMoney(el, project, rerender) {
   el.querySelector('[data-project-budget]')?.addEventListener('click', async () => {
     const dollars = (t) => Number(t.replace(/[$,\s]/g, ''));
     const v = await askText({ title: 'Space budget', label: 'Budget ($)', placeholder: '1500', required: false, ok: 'Save', value: project.settings?.budget ?? '',
-      hint: 'What this space may spend on Orders. Leave it empty for none. Shown next to what its linked requests cost.',
+      hint: 'What this Space may spend on Orders. Leave it empty for none. Shown next to what its linked requests cost.',
       check: (t) => (dollars(t) >= 0 ? '' : 'Enter a dollar amount, or leave it empty.') });
     if (v === null) return;
     const n = v === '' ? null : dollars(v);
@@ -167,7 +167,7 @@ function bindMoney(el, project, rerender) {
   });
   el.querySelector('[data-order-lead]')?.addEventListener('click', async () => {
     const v = await askText({ title: 'Warn about orders', label: 'Days before an item starts', placeholder: '7', required: false, ok: 'Save', value: project.settings?.order_lead_days ?? 7,
-      hint: "An item linked to an Orders request that isn't ordered yet is a warning this many days before it starts, and its owner and the space lead are told.",
+      hint: "An item linked to an Orders request that isn't ordered yet is a warning this many days before it starts, and its owner and the Space lead are told.",
       check: (t) => (Number.isInteger(Number(t)) && Number(t) >= 0 && Number(t) <= 365 ? '' : 'Enter a whole number of days, 0 to 365.') });
     if (v === null) return;
     const n = v.trim() === '' ? 7 : Number(v);

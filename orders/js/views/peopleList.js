@@ -240,7 +240,7 @@ export async function renderPeople(el, ctx) {
       or hand out roles that manage people, roles or the workflow. Others who manage people give or take only roles whose abilities they have; a greyed-out role says why.
       At least one person must always be able to manage people.
       <br><br><strong>Deactivate</strong> is for someone who left: they lose access to everything and can't sign in, and everything they did stays, with their name. <strong>Reactivate</strong> brings them back.
-      <strong>Graduated</strong> is the same for someone who graduated: they can still sign in, to the alumni hub (SGAA) only.
+      <strong>Graduated</strong> is the same for someone who graduated: they can still sign in, to the Alumni page only.
       Only an Admin can delete an account for good, and only a former member's or a guest's.`) : ''}`;
 
   const $ = (s) => el.querySelector(s);

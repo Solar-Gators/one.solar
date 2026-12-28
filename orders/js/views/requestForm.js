@@ -192,7 +192,7 @@ export async function renderRequestForm(el, ctx) {
   el.innerHTML = `
     <div class="page-header">
       <div>
-        <h1>${existing ? `Edit ${esc(existing.request_number)}` : 'New Purchase Request'}</h1>
+        <h1>${existing ? `Edit ${esc(existing.request_number)}` : 'New request'}</h1>
         <p class="subtitle">${existing ? statusBadge(existing.status) : introText('new', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.')}</p>
       </div>
       <div class="card-actions">${settingsButton('Form settings', [

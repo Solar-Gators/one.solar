@@ -23,7 +23,7 @@ export const FIRST_WEEK = {
     'Pick which emails and Teams messages you get on <a href="{account/}">My account</a>.',
   ]],
   ce: ['Chief Engineer', [
-    'Approve or send back requests in the <a href="{orders/#/approvals}">Queue</a>. Requests whose maker also approved them are marked “Self-approved”.',
+    'Approve or send back requests in the <a href="{orders/#/approvals}">Queue</a>. Requests approved by the person who made them are marked “Self-approved”.',
     'Accept new people waiting on <a href="{}">Today</a> (once they have confirmed their email).',
     'Start evaluations for your members in <a href="{evals/}">Solar Evals</a>.',
   ]],

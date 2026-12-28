@@ -32,8 +32,8 @@ export const EVENTS = [
     who: 'The people invited to an event, when its host ticks "Email the people invited" while saving it' },
   { key: 'event_schedule', app: 'Events', label: 'Shifts and availability polls', emailOnly: true, emailOnlyWhy: 'Email only: these also show in My schedule', schema: 75,
     who: 'People asked on a poll or shift schedule (when it opens, a reminder before the deadline), people put on, moved off or offered a shift, the next person on a waitlist, and the organizers when someone signs up for approval or cannot make it' },
-  { key: 'sgaa_message', app: 'Alumni hub (SGAA)', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
-    who: 'The contact an alum (or teammate) writes to on the alumni hub. Replying answers the alum directly. Every message is also kept on the hub (Messages)' },
+  { key: 'sgaa_message', app: 'Alumni', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
+    who: 'The contact an alum (or teammate) writes to on the Alumni page. Replying answers the alum directly. Every message is also kept on the hub (Messages)' },
 ];
 export const PLACEHOLDERS = [
   ['request_number', 'e.g. SG26-014'],
@@ -59,9 +59,9 @@ export const PLACEHOLDERS = [
   ['details', 'Solar Evals: the full sentence, e.g. "Elle CE scheduled your eval meeting for …"'],
   ['member', 'Solar Evals: the member being evaluated'],
   ['semester', 'Solar Evals: the semester'],
-  ['from_name', 'Alumni hub: who wrote the message'],
-  ['from_kind', 'Alumni hub: "an alum" or "the team"'],
-  ['need', 'Alumni hub: the need it\'s about (if any)'],
+  ['from_name', 'Alumni: who wrote the message'],
+  ['from_kind', 'Alumni: "an alum" or "the team"'],
+  ['need', 'Alumni: the need it\'s about (if any)'],
 ];
 
 export const workflowSettings = (config) => ({

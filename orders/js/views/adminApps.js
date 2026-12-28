@@ -13,7 +13,7 @@ import { adminHeader } from './admin.js';
 
 // ---- Home screen -------------------------------------------------------------------------------
 
-const SHOW_WORDS = { everyone: 'everyone', signedIn: 'anyone signed in', roles: 'some positions', hidden: 'nobody (hidden)' };
+const SHOW_WORDS = { everyone: 'everyone', signedIn: 'anyone signed in', roles: 'some roles', hidden: 'nobody (hidden)' };
 
 export async function renderHomeScreen(el) {
   const settings = await api.getSettings();
@@ -79,7 +79,7 @@ const OTHER_APPS = [
     icon: '📝', name: 'Solar Evals', perm: 'evals.write', who: 'Set up Solar Evals (Settings), Edit eval rubrics (Forms), Fill out evals (their own questions)',
     items: [
       ['Settings', 'Each kind of eval: who evaluates whom, who gives input, the form, the questionnaire, the meeting, who sees what and when, and the emails. Also groups of people.', 'evals/#/setup'],
-      ['Forms', 'Every evaluation form, its variants (divisions, positions) and their versions.', 'evals/#/rubrics'],
+      ['Forms', 'Every evaluation form, its variants (divisions, roles) and their versions.', 'evals/#/rubrics'],
       ['Questionnaires', 'Shared self-eval questionnaires, and each evaluator\'s own questions.', 'evals/#/questions'],
     ],
     where: 'In Solar Evals: the <strong>Settings</strong>, <strong>Forms</strong> and <strong>Questionnaires</strong> tabs.',

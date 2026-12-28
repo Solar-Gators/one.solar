@@ -37,7 +37,7 @@ export async function handOver(userId, name, { left = false } = {}) {
   const others = b.people.filter((p) => p.id !== userId).map((p) => p.id);
   const done = await formDialog({
     title: `Hand over ${esc(name)}'s work`, submit: 'Hand over', wide: true,
-    body: `<p>${left ? `${esc(name)} still owns` : 'They own'} <strong>${total} open item${total === 1 ? '' : 's'}</strong> you can change. Pick who takes each space's items; leave a space empty to keep it as it is.</p>
+    body: `<p>${left ? `${esc(name)} still owns` : 'They own'} <strong>${total} open item${total === 1 ? '' : 's'}</strong> you can change. Pick who takes each Space's items; leave a Space empty to keep it as it is.</p>
       ${spaces.map(({ p, items: list }, n) => `<div class="field"><label for="ho-${n}">${esc(p.name)} <span class="muted">(${list.length})</span></label>
         ${peopleField(`to${n}`, `ho-${n}`, b, '', { blank: 'Nobody yet', among: others })}
         <div class="hint">${esc(list.slice(0, 3).map((i) => i.title).join(' · '))}${list.length > 3 ? ` · and ${list.length - 3} more` : ''}</div></div>`).join('')}`,

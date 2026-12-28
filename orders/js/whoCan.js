@@ -42,9 +42,9 @@ export const PERMISSION_WORDS = {
   'projects.kinds': { app: 'Workbench', can: 'change the kinds of work', also: ['projects.manage'], words: ['work item types', 'task types', 'kinds of work', 'custom fields'] },
   'events.create': { app: 'Events', can: 'make events', orRole: 'admin', words: ['create an event', 'add an event', 'new meeting', 'schedule a meeting', 'poll', 'shifts', 'invite people', 'event categories', 'calendar'] },
   'events.attendance': { app: 'Events', can: 'see who came to events', orRole: 'admin', words: ['attendance', 'who came', 'who showed up', 'attendance stats', 'absences'] },
-  'sgaa.edit': { app: 'Alumni hub', can: 'change the alumni hub', words: ['alumni page', 'alumni news', 'what the team needs', 'post an update'] },
-  'sgaa.messages': { app: 'Alumni hub', can: 'read messages from alumni', words: ['alumni messages', 'messages from alumni', 'alumni contact'], notes: ['Someone alumni can contact always sees the messages sent to them.'] },
-  'sgaa.alumni': { app: 'Alumni hub', can: 'approve alumni', words: ['approve an alum', 'accept alumni', 'alumni sign ups', 'graduates'] },
+  'sgaa.edit': { app: 'Alumni', can: 'change the Alumni page', words: ['alumni page', 'alumni news', 'what the team needs', 'post an update'] },
+  'sgaa.messages': { app: 'Alumni', can: 'read messages from alumni', words: ['alumni messages', 'messages from alumni', 'alumni contact'], notes: ['Someone alumni can contact always sees the messages sent to them.'] },
+  'sgaa.alumni': { app: 'Alumni', can: 'approve alumni', words: ['approve an alum', 'accept alumni', 'alumni sign ups', 'graduates'] },
   'site.admin': { app: 'one.solar', can: 'choose the team\'s emails and see errors', words: ['stop emails', 'notifications', 'turn off emails', 'errors', 'diagnostics', 'ai access', 'sharepoint', 'problem reports', 'run the site'] },
 };
 
@@ -228,7 +228,7 @@ export function whatCan(data, id) {
   }
   const notes = [];
   if (!person.roles.some((r) => !['guest', 'alumni'].includes(r))) {
-    notes.push(person.roles.includes('alumni') ? 'Not on the team any more, so nothing of the team\'s. Alumni can use the alumni hub.' : 'Not accepted yet, so only the public tools.');
+    notes.push(person.roles.includes('alumni') ? 'Not on the team any more, so nothing of the team\'s. Alumni can use the Alumni page.' : 'Not accepted yet, so only the public tools.');
   } else notes.push('Also theirs, but different from one to the next, so not listed: their own requests, events they host, evals they write or are in, and roles inside single Spaces.');
   return { person: { id, name: nameOf(person) }, roles: person.roles.filter((r) => r !== 'member' || person.roles.length === 1).map(label), groups: [...groups].map(([app, items]) => ({ app, items })), team, notes };
 }
