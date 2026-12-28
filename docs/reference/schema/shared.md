@@ -111,13 +111,13 @@ Read: only through functions
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
 - `sharepoint_sync_record_many(key text, events jsonb)` → int · 089:205 · signed-out too · Up to 500 changes at once. A change out of shape is skipped (the rest are kept); returns how many were record…
 - `sharepoint_sync_sweep(key text, library text, channels jsonb, before timestamptz)` → int · 090:103 · signed-out too · After a weekly re-scan: files in these channels that the scan did not find since p_before are "gone". p_befor…
-- `update_my_notification_events(events jsonb)` → void · 113:273
+- `update_my_notification_events(events jsonb)` → void · 153:465 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
 ## Helpers, only used inside the database (33)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 124:106 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
+- `claim_notifications(limit int)` → SETOF notification_outbox · 153:409 · 124's; new: event reminders that stopped being true aren't sent, and the Teams link is added for the sender.
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 149:702 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
 - `finish_notification_unsure(id bigint, error text)` → void · 124:161 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
@@ -130,7 +130,7 @@ Read: only through functions
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
 - `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
-- `notification_outdated(event text, request uuid, payload jsonb)` → text · 149:762 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
+- `notification_outdated(event text, request uuid, payload jsonb)` → text · 153:362 · 149's; new: event_reminder.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104

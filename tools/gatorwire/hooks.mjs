@@ -77,8 +77,9 @@ const HOOKS = [
   ['drawing it that way', '.way?e.way.d:', 'let n=$a===e.id,$b=$c.size>0&&!$c.has(e.id)&&!n,$d=$e?$e.has(e.id)?` hot`:` cold`:``,$f=$g.length>1?t/($g.length-1):.5,$h=$i(e.a,e.b),$j=$k($h),$l=$m($h,.3+.4*$f);',
     'let n=$a===e.id,$b=$c.size>0&&!$c.has(e.id)&&!n,$d=$e?$e.has(e.id)?` hot`:` cold`:``,$f=$g.length>1?t/($g.length-1):.5,$h=$i(e.a,e.b),$j=e.way?e.way.d:$k($h),$l=e.way??$m($h,.3+.4*$f);'],
   ['the break in a wire another one crosses', 'className:`gw-halo`', '(0,$a.jsx)(`path`,{className:`ce-line-wire`,d:$b,stroke:e.colour})', '(0,$a.jsx)(`path`,{className:`gw-halo`,"data-wire":e.id,d:e.way?.over||`M 0 0`}),$&'],
-  // Lines of the drawing (wire-click.js).
+  // Lines and boxes of the drawing (wire-click.js).
   ['a click or double click on a line', 'GatorWireAddon.lineClick(', 'onLinkClick:$a,onHardwareClick:$b,onUnadoptedLine:()=>', 'onLinkClick:GatorWireAddon.lineClick($a),onHardwareClick:$b,onUnadoptedLine:()=>'],
+  ['a click or double click on a box', 'GatorWireAddon.boxClick(', 'onHardwareClick:$b,onUnadoptedLine:()=>', 'onHardwareClick:GatorWireAddon.boxClick($b),onUnadoptedLine:()=>'],
   // Words.
   ['two people changing the legend', 'GatorWireAddon.clashWords(', 'let{mine:t,theirs:n}=e;if(t===void 0)return`You deleted it; a teammate changed it.`;', 'let gwSaid=GatorWireAddon.clashWords(e);if(gwSaid)return gwSaid;$&'],
   ['"How this works"', 'GatorWireAddon.How', '(0,$a.jsx)(`span`,{className:`mode-hint`,children:`Click a wire, component or connector to edit its connections`})', '(0,$a.jsx)(GatorWireAddon.How,{})'],

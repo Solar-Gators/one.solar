@@ -116,6 +116,10 @@ await test('approved, it counts once like any other, and nobody is told to order
   assert.equal(await spent(), cents(before + 42.5));
   const events = (await all(`select event, recipient_id from notification_outbox where request_id = $1`, [r.id]));
   assert.ok(events.some((e) => e.event === 'approved' && e.recipient_id === mel), 'Mel hears it was approved');
+  // a message that waited is still true while the order is in the state it names
+  const outdated = async (status) => (await one(`select notification_outdated('request_update', $1, $2) as o`, [r.id, JSON.stringify({ status })])).o;
+  assert.equal(await outdated('To be paid back'), '');
+  assert.notEqual(await outdated('Submitted'), '');
   assert.deepEqual(events.filter((e) => ['ready_to_order', 'ordered', 'received'].includes(e.event)), []);
   assert.ok(mail >= 0);
   assert.equal((await one(`select count(*)::int as n from os_notices where user_id = $1 and kind = 'order' and ref_id = $2 and (title || body) ~* 'arrived|received'`, [mel, r.id])).n, 0);

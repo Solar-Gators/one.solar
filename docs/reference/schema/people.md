@@ -35,7 +35,7 @@ Read: only through functions
 id uuid pk, division_id uuid! → org_divisions, name text!, sort int!, archived_at timestamptz, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!
 
 Read: `is_member()`
-Triggers: inv_audit, org_subsystem_orders, org_subsystem_renamed, pmx_space_for_subsystem
+Triggers: inv_audit, org_subsystem_orders, org_subsystem_renamed, pmx_space_for_subsystem, pmx_space_renamed
 
 ### permissions
 key text pk, label text!, description text!, sort int!
@@ -144,7 +144,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (63)
+## Helpers, only used inside the database (65)
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
@@ -166,6 +166,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_choices_sorted(list jsonb)` → jsonb · 146:334
 - `org_cond_renamed(cond jsonb, old text, new text, both bool)` → jsonb · 146:95
 - `org_form_renamed(form jsonb, old text, new text, both bool)` → jsonb · 146:119
+- `org_is_chief_engineer()` → bool · 154:19
 - `org_may_change_orders(name text)` → bool · 146:175 · needs `settings.edit` / `workflow.edit` / `request.order`
 - `org_named_apart(sub uuid, name text)` → bool · 146:344
 - `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 146:237
@@ -175,7 +176,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_settings_hash()` → text · 146:224
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
-- `person_details_expire()` → void · 142:595
+- `person_details_expire()` → void · 155:35
+- `person_email_expired(account uuid, email text, before timestamptz)` → bool · 155:23
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
 - `person_org_fill_all_internal()` → int · 057:62
 - `person_org_match(division text, subsystem text, OUT division_id uuid, OUT subsystem_id uuid)` → record · 057:19
@@ -222,9 +224,9 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110
 - `org_names_now` · 146:424
-- `org_subsystem_orders` · 146:355
+- `org_subsystem_orders` · 154:24 · 146's; new: a Chief Engineer's rename.
 - `org_subsystem_renamed` · 099:573
-- `person_account_deleted` · 142:32
+- `person_account_deleted` · 155:80
 - `person_lead_settle` · 128:21
 - `record_settings_version` · 008:228
 - `require_member_write` · 044:80 · Writes by someone not on the team: say which of the two they are.

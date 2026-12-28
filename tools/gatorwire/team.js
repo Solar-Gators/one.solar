@@ -15,6 +15,7 @@
  */
 import { askAccess, bringIn, carPanel, closeWindows, notReady, oldSharing, pickCar, say, whoCanEdit } from './team-windows.js';
 import { ask } from '../../shared/ask.js';
+import { pageFor } from '../../shared/person-lock.js';
 
 const OWN_DRAFT = 'gatorwire:workspace:draft';   // GatorWire's own; "On my own" keeps using it
 const CARS = 'gatorwire:car:';
@@ -118,6 +119,7 @@ async function opening(mine) {
   } finally {
     if (!S.home?.member && !S.notReady) sweep(null);
   }
+  pageFor(S.home.me.id);   // someone else signs in in another tab: this page locks, and saves nothing as them
   const open = remembered();
   const car = S.home.cars.find((c) => c.id === open) ?? (open === 'own' && asked !== '#access' ? null : firstCar(S.home.cars));
   if (!car) { sweep(S.home.me.id); return mine(); }

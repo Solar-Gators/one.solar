@@ -43,6 +43,8 @@ type Row = {
 type Template = { subject: string; body: string };
 export type Message = {
   subject: string; lines: string[]; link: string; linkLabel: string; facts: [string, string][]; logo?: string;
+  /** Events (153): the Teams meeting, as a button of its own before the other one. */
+  join?: string;
   /** SGAA (052): replies go to the alum who wrote, and the email says who it's from. */
   replyTo?: string; fromName?: string; footer?: string;
 };
@@ -51,6 +53,13 @@ export type Message = {
 export const plainEmail = (s: unknown) => {
   const v = String(s ?? '').trim();
   return /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[^\s@<>",;:]+$/.test(v) && v.length <= 254 ? v : '';
+};
+
+/** The address of a Teams meeting on Microsoft's own sites, or ''. The same rule as evx_is_teams_link in the database, which checked it already. */
+export const teamsLink = (s: unknown) => {
+  const v = String(s ?? '');
+  return v.length <= 1000 && (/^https:\/\/(teams\.microsoft\.com|teams\.cloud\.microsoft|teams\.live\.com)\/meet\/[a-z0-9]+(\?[a-z0-9%=&._~-]*)?$/i.test(v)
+    || /^https:\/\/(teams\.microsoft\.com|teams\.cloud\.microsoft)\/l\/meetup-join\/19(:|%3a)[a-z0-9%@._~-]+\/[0-9]+(\?[a-z0-9%=&:@._~-]*)?$/i.test(v)) ? v : '';
 };
 
 /** The team logo under every message: the copy the website itself serves (needs Website address in Admin, which is the
@@ -74,6 +83,7 @@ const FALLBACK: Record<string, Template> = {
   project_update: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_invite: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_schedule: { subject: '{what}', body: 'Hi {first_name}, {details}' },
+  event_reminder: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   sgaa_message: {
     subject: 'Alumni: {what}',
     body: 'Hi {first_name}, {from_name} ({from_kind}) sent you a message on the Alumni page.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.',
@@ -188,6 +198,7 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
     linkLabel: sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : values.request_number ? `Open ${values.request_number}` : 'Open one.solar',
     facts: row.event === 'test' ? [] : facts,
     logo: logoUrl(settings?.siteUrl || ''),
+    ...(events && teamsLink(row.payload?.join_link) ? { join: teamsLink(row.payload.join_link) } : {}),
     ...(sgaa ? {
       replyTo: values.reply_to || undefined,
       // "Alex Alum via one.solar": recognizable in the inbox; the address is still the team's sender.
@@ -215,6 +226,7 @@ export function emailHtml(m: Message, teamName = 'Solar Gators'): string {
   return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1f2937;max-width:560px">
 ${m.lines.map((l) => `<p style="margin:0 0 10px">${escapeHtml(l)}</p>`).join('\n')}
 ${facts ? `<table style="border-collapse:collapse;margin:12px 0;font-size:14px">${facts}</table>` : ''}
+${m.join ? `<p style="margin:18px 0"><a href="${escapeHtml(m.join)}" style="background:#0b2341;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">Join on Teams</a></p>` : ''}
 ${m.link ? `<p style="margin:18px 0"><a href="${escapeHtml(m.link)}" style="background:#f26b1d;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(m.linkLabel)}</a></p>` : ''}
 ${m.logo ? `<img src="${escapeHtml(m.logo)}" alt="${escapeHtml(teamName)}" width="140" style="display:block;width:140px;height:auto;border:0;margin:28px 0 0">` : ''}
 <p style="margin:${m.logo ? '10px' : '24px'} 0 0;font-size:12px;color:#9ca3af">${escapeHtml(m.footer || `${teamName} · one.solar. You can turn these messages off in My account.`)}</p>
@@ -222,7 +234,7 @@ ${m.logo ? `<img src="${escapeHtml(m.logo)}" alt="${escapeHtml(teamName)}" width
 }
 
 export function emailText(m: Message): string {
-  return [...m.lines, '', ...m.facts.map(([k, v]) => `${k}: ${v}`), '', m.link ? `${m.linkLabel}: ${m.link}` : '']
+  return [...m.lines, '', ...m.facts.map(([k, v]) => `${k}: ${v}`), '', m.join ? `Join on Teams: ${m.join}` : '', m.link ? `${m.linkLabel}: ${m.link}` : '']
     .join('\n')
     .trim();
 }
@@ -239,7 +251,7 @@ export function teamsCard(m: Message) {
       ...(m.facts.length ? [{ type: 'FactSet', facts: m.facts.map(([title, value]) => ({ title, value })) }] : []),
       ...(m.logo ? [{ type: 'Image', url: m.logo, altText: 'Solar Gators', width: '120px', spacing: 'Large' }] : []),
     ],
-    actions: m.link ? [{ type: 'Action.OpenUrl', title: m.linkLabel, url: m.link }] : [],
+    actions: [...(m.join ? [{ type: 'Action.OpenUrl', title: 'Join on Teams', url: m.join }] : []), ...(m.link ? [{ type: 'Action.OpenUrl', title: m.linkLabel, url: m.link }] : [])],
   };
 }
 

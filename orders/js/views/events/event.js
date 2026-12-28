@@ -17,6 +17,7 @@ import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, c
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { lessonCard } from './lessons.js';
+import { placeHtml, bindJoin } from './join.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 import { personSelect, bindPersonSelects } from './people.js';
 import { relatedPanel } from '../../related.js';
@@ -76,10 +77,11 @@ export async function renderEvent(el, ctx) {
 
   el.innerHTML = `${takeFlash()}${header(esc(e.title), `${shift ? '<span class="chip-tone tone-purple">Shift</span> ' : ''}${categoryChip(b, e.category_id)} ${phaseChip(e)}${shift ? ` <a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}`, actions)}
     ${e.cancelled_at ? `<div class="alert alert-error" role="status"><strong>Cancelled.</strong> ${esc(e.cancel_note || '')}</div>` : ''}
+    <div data-join-panel></div>
     <section class="card ev-info">
       <dl class="ev-facts">
         <div><dt>When</dt><dd>${esc(whenText(e, { year: true }))}${['upcoming', 'now'].includes(p) ? ' <button type="button" class="btn btn-sm ev-cal-btn" data-calendar>Add to calendar</button>' : ''}</dd></div>
-        ${e.location ? `<div><dt>Where</dt><dd>${esc(e.location)}</dd></div>` : ''}
+        ${placeHtml(e) ? `<div><dt>Where</dt><dd data-join-place>${placeHtml(e)}</dd></div>` : ''}
         <div><dt>Hosted by</dt><dd>${hostNames.join(', ') || '—'}</dd></div>
         <div><dt>${shift ? 'On it' : 'Invited'}</dt><dd>${shift ? `${invitees.length} ${invitees.length === 1 ? 'person' : 'people'}` : esc(inviteWords(b, e))}</dd></div>
         ${e.late_after_min !== null && e.late_after_min !== undefined ? `<div><dt>Late after</dt><dd>${e.late_after_min} min</dd></div>` : ''}
@@ -97,6 +99,7 @@ export async function renderEvent(el, ctx) {
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
   bindLinkBox(el);
+  bindJoin(el, e);
   lessonCard(el.querySelector('[data-event-lesson]'), e, ctx.config);
   el.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar([calendarItem(e, { tentative: myRsvp?.answer === 'maybe' })]));
   // 080: slides, sign-up sheets, photos (the shared files & links of every app); the people running it add them

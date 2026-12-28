@@ -36,10 +36,13 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 - **Email the people invited:** sends an invitation email to the people newly invited by this save (when
   notifications are on; Admin → Notifications → *Event invitations* can turn just these off). Invitations always
   show in My schedule.
+- **Teams meeting link** (optional): paste the link of a meeting made in Teams (**Copy link** there). Only Microsoft's own
+  meeting addresses are accepted. See [Joining on Teams](#joining-on-teams).
 - **Hosts:** the host (you, unless you pick someone) and co-hosts. Hosts and co-hosts can edit the event and run
   check-in; Admins can run any event.
 - **Options:** ask people to RSVP; let members who weren't invited check in (they're marked **walk-in**); count
-  check-ins as **late** after a number of minutes from the start.
+  check-ins as **late** after a number of minutes from the start; **Remind people an hour before** (off unless it's
+  ticked): see [Emails and reminders](#emails-and-reminders).
 - **Sign-in questions:** asked when someone checks in. Text, yes / no (a tick box), pick one, or a number; each can
   be required. **Add a saved set**, or **Save these questions as a set** for next time.
 
@@ -50,6 +53,15 @@ everything about it.
 If your sign-in expires or the page reloads while you're filling in the form, sign in again in the same tab: what you
 filled in is back, with **Throw it away** at the top. It stays in that browser tab only (12 hours at most) and goes when
 you save, leave without saving or sign out, or when someone else signs in.
+
+### Joining on Teams
+
+An event or a shift with a Teams link shows **Join on Teams** as a large button from 15 minutes before the start until the
+end, on its page and on My schedule. Before that, the place says "or join on Teams" with a plain link; after it, or when it's
+cancelled, there's nothing to click. The place stays what it was. A shift's link is set in **Change this shift**.
+
+Exactly the people who can see the event can see its link. The check proves that it's a Teams meeting, not whose: anyone who
+has the link can pass it on, so keep the meeting's lobby on.
 
 ### What to do differently next time
 
@@ -202,7 +214,8 @@ the schedule's.
 **Add to calendar** on an event that isn't over, **Add to my calendar** on My schedule (tick what to add) and **Add my
 shifts to my calendar** on a sign-up sheet save a standard calendar file (`.ics`) made in the page. Outlook, Apple and
 Google calendars open it. One event can also be opened in **Google Calendar** filled in; that link gives Google the
-event's title, time, place and address here. Notes are never included.
+event's title, time, place and address here. Notes are never included. A Teams
+link is in the file, but not in the Google link.
 
 - It's a copy: **later changes don't follow**. Each event keeps the same id, so adding a newer file updates it in
   calendars that follow the standard. The Google link makes a second copy each time.
@@ -210,9 +223,17 @@ event's title, time, place and address here. Notes are never included.
   says so. My schedule leaves out events you said no to, waitlist places and anything cancelled; a "maybe", or a shift
   you haven't confirmed, is marked tentative.
 
-### Emails
+### Emails and reminders
 
-One kind, **Shifts and availability polls** (`event_schedule`): a poll or schedule that opens, a reminder a day
+**Event reminders** (`event_reminder`): when the host ticked **Remind people an hour before**, everyone invited who isn't
+excused and hasn't said they can't come gets one message within the hour before the start, with the Teams link. By email and
+Teams, whichever they have on in My account, where they can turn just this one off; Admin → Notifications turns it off for the
+team or changes the wording. If the event is cancelled, moved or deleted before the message goes out, it isn't sent; an event
+moved to later is announced again at its new time. Without
+[`supabase/ops/cron_events.sql`](../supabase/ops/cron_events.sql) and `cron_send_notifications.sql` it only goes out when
+someone happens to have one.solar open, so it can be late or not go out at all. It's never sent once the event has started.
+
+**Shifts and availability polls** (`event_schedule`): a poll or schedule that opens, a reminder a day
 before a poll's deadline (to those who haven't answered) and a day before a shift, being put on / moved / taken off
 a shift, a cancelled or moved shift, a waitlist place, a shift offered to you, and (to organizers) sign-ups to
 approve and "can't make it". Admin → Notifications turns it off or changes the wording. The timed ones run when
@@ -250,6 +271,11 @@ optionally runs them every 15 minutes from the database.
   Pure logic in [`slots.js`](../orders/js/events/slots.js) (grid, heatmap, best times, time zones) and
   [`shifts.js`](../orders/js/events/shifts.js) (coverage, repeats, eligibility, suggestions); pages
   [`poll.js`](../orders/js/views/events/poll.js) and [`schedule.js`](../orders/js/views/events/schedule.js).
+- **Teams links and reminders** (`153_teams_meetings.sql`): `ev_events.teams_link` (checked by `evx_is_teams_link`; the same
+  rule is in [`teams.js`](../orders/js/events/teams.js) and in `send-notifications`) and `ev_events.remind_hour`.
+  `evx_remind_hour()` runs every time Events' timed work is started and queues the messages; `ev_reminders` remembers who was
+  told about which start time. The log of messages never holds the link: `claim_notifications` adds it for the sender only,
+  and drops a reminder that stopped being true.
 - **Invite links** (`076_invite_links.sql`): the invite JSON gains `"link": true` and `"joined": [ids]`. `joined` is
   only ever set by the database (`ev_join_link`); saving keeps the stored list whatever the browser sends
   (`evx_keep_joined`). The secret is in `ev_links` (one per event / poll / schedule, readable by nobody); organizers
@@ -266,6 +292,9 @@ optionally runs them every 15 minutes from the database.
   what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,
   escaping, long lines) and the Google link.
+- [`tests/teamsMeetings.test.mjs`](../tests/teamsMeetings.test.mjs) and
+  [`tests/e2e/teamsMeetings.spec.mjs`](../tests/e2e/teamsMeetings.spec.mjs): Teams links (which addresses count, who sees them,
+  when the button shows) and the reminder an hour before (who gets it, clock changes, cancelled and moved events).
 - [`tests/e2e/events.spec.mjs`](../tests/e2e/events.spec.mjs): a lead makes an event, a member RSVPs and scans in,
   an old code is refused, the lead's list (answers, hand check-in, Undo, filters, CSV, log) and the stats.
 - [`tests/scheduling.test.mjs`](../tests/scheduling.test.mjs): polls (answers, privacy of names, deadlines, deciding),

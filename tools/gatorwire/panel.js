@@ -7,7 +7,7 @@
  *   Extras       the "Parts & wires" window and the card that shows when you point at something
  *   TableButton  its button in the toolbar        CardFacts  the line under each name on the board
  *   Picked       tells the panel which wire was clicked on the board
- * A click or double click on a line: wire-click.js. "How this works" and its legend: how.js, legend.js.
+ * A click or double click on the drawing: wire-click.js. "How this works" and its legend: how.js, legend.js.
  * Which wires go where: runs.js. The facts: facts.js. The drawing itself: drawing.js. The toolbar: toolbar.js.
  */
 import { React, Text, cx, h, live, plural, use, useEscape, useKeepsCursor, useWindow } from './ui.js';
@@ -21,7 +21,7 @@ import { follow, lightUp, reachable, shapeOf } from './drawing.js';
 import { Empty, InMore, Toolbar } from './toolbar.js';
 import { How } from './how.js';
 import { legendClash, legendHtml } from './legend.js';
-import { lineClick, putBack } from './wire-click.js';
+import { boxClick, lineClick, putBack } from './wire-click.js';
 
 const remember = (key, value) => { try { localStorage.setItem(`gatorwire:${key}`, value); } catch { /* private window: just don't remember */ } };
 const recall = (key) => { try { return localStorage.getItem(`gatorwire:${key}`); } catch { return null; } };
@@ -277,10 +277,10 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
   const isItem = store.ds.components.some((c) => c.id === target.node);
   const list = target.node ? (isItem ? 'components' : store.ds.connectors.some((c) => c.id === target.node) ? 'connectors' : 'junctions') : 'segments';
   const [shown, setShown] = React.useState({ only: undefined, turn: 0 });
-  // The board in its own window, instead of the panel beside the drawing. A double click on a line opens it at once.
-  const [full, setFull] = React.useState(() => !!link && live.wantBoard?.id === link.id);
+  // The board in its own window, instead of the panel beside the drawing. A double click on the drawing opens it at once.
+  const [full, setFull] = React.useState(() => live.wantBoard?.id === (link?.id ?? target.node));
   const back = React.useRef(full ? live.wantBoard : null);   // where the drawing was at that double click
-  const [asList, setAsList] = React.useState(isItem);
+  const [asList, setAsList] = React.useState(isItem && !full);
   const [chosen, setChosen] = React.useState({ list, ids: target.node ? [target.node] : target.wires });
 
   // The words and choices follow every edit; the board keeps its columns while it's being worked on.
@@ -339,7 +339,8 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
       if (want.id !== me) return false;
       stop();
       back.current = want;
-      setChosen({ list, ids: target.wires });
+      setAsList(false);
+      setChosen({ list, ids: target.node ? [target.node] : target.wires });
       setShown((s) => ({ only: undefined, turn: s.turn + 1 }));
       setFull(true);
       return true;
@@ -352,7 +353,7 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
     return () => { stop(); live.take = live.toBoard = null; };
   }, []);
   useEmptyClick(loaded, store.ds, () => { if (!full) rest.onClose(); });
-  usePickedEnter(panel, !full && chosen.list === 'segments' && chosen.ids.length > 0, () => { setMarked(chosen.ids); openBoard(false); });
+  usePickedEnter(panel, !full && chosen.ids.length > 0, () => { if (chosen.list === 'segments') setMarked(chosen.ids); openBoard(false); });
 
   const what = link ? 'Wire' : NAMES[list][0];
   const title = link ? (now.groups.length === 1 ? now.groups[0].names.join(' → ') : (initialNodes ?? []).filter(Boolean).map(now.name).join(' → ') || 'Line on the drawing') : now.name(target.node);
@@ -410,7 +411,7 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
 /** Where the page itself scrolls (as in GatorWire's own styles). */
 const PHONE = '(max-width: 640px), (max-height: 500px)';
 
-/** Enter on a picked wire opens it on the board: right after clicking its line, or on its button once it's the one shown. */
+/** Enter opens what's picked on the board: right after clicking it on the drawing, or on a wire's button once it's the one shown. */
 function usePickedEnter(panel, picked, open) {
   React.useEffect(() => {
     if (!picked) return undefined;
@@ -678,7 +679,7 @@ function PointAt({ store, loaded }) {
 
 globalThis.GatorWireAddon = {
   use, Shell, Extras, Toolbar, InMore, Empty, How, TableButton, CardFacts, Picked,
-  lineClick, legendHtml, strokeOf, combineFacts, keepFacts, wireListCsv, pinoutsCsv, partsCsv, exportWith,
+  lineClick, boxClick, legendHtml, strokeOf, combineFacts, keepFacts, wireListCsv, pinoutsCsv, partsCsv, exportWith,
   way: wayOf,
   /** Two people changed the legend in different ways: said in words, not as it's stored. */
   clashWords: ({ key, mine, theirs }) => (key === 'project' ? legendClash(mine?.legend, theirs?.legend) : ''),
