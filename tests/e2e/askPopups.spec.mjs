@@ -1,6 +1,6 @@
 /** one.solar's own questions (shared/ask.js): keyboard, clicking outside, on top of another dialog, and leaving a page with unsaved changes. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, answer } from './helpers.mjs';
+import { watch, open, signUp, answer, atOnce } from './helpers.mjs';
 
 const PASS = 'fake-only-ask-pass-1';
 const box = (page) => page.locator('.ask-dialog');
@@ -36,7 +36,7 @@ test('yes / no: where the cursor starts, Esc, clicking outside, and the cursor g
   await expect(page.locator('[data-ask-ok]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect.poll(() => said(page)).toBe(false);
-  await page.dblclick('#try-ask');   // the second click lands outside: it doesn't answer
+  await atOnce(page, () => page.dblclick('#try-ask'));   // the second click lands outside: it doesn't answer
   await page.waitForTimeout(500);
   await expect(box(page)).toBeVisible();
   await page.mouse.click(5, 5);

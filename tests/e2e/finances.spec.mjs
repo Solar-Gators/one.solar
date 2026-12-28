@@ -1,6 +1,6 @@
 /** Finances → Budget (095): saving keeps the starting field and the total, and never undoes someone else's change. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp } from './helpers.mjs';
+import { watch, open, signUp, undoStays } from './helpers.mjs';
 
 const password = 'correct-horse-9';
 /** A downloaded workbook → { tab name: rows of plain values }. */
@@ -170,6 +170,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
 test('A category page, the months, and Funding: numbers open what is behind them, payments keep their day, a received sponsor is asked about', async ({ page }) => {
   test.setTimeout(240_000);   // many pages, one after another
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia3@ufl.edu', password }, ['member', 'treasurer', 'coordinator']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
   const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);

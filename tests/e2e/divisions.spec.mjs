@@ -3,7 +3,7 @@
  * Orders' subsystem choices following a rename. Linking an old choice, and taking that back.
  */
 import { test, expect } from '@playwright/test';
-import { answer, watch, open, signUp, signOut, sql } from './helpers.mjs';
+import { answer, watch, open, signUp, signOut, sql, undoStays } from './helpers.mjs';
 
 const PASS = ['org', 'fake', 'mode', 'only', '7351'].join('-');
 const ADMIN = { name: 'Org Admin', email: 'org-admin@ufl.edu', password: PASS };
@@ -14,6 +14,7 @@ test.describe.serial('divisions and subsystems', () => {
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
     problems = await watch(page);
+    await undoStays(page);
     await signUp(page, MEMBER, ['member']);
     await sql(page, `delete from profile_roles where role = 'guest'`);
     await signOut(page);

@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { open, watch } from './helpers.mjs';
+import { open, watch, atOnce } from './helpers.mjs';
 import { busyProject, colorProject, demoProject } from '../support/gatorwire-demo.mjs';
 
 const value = (v) => ({ state: 'VALUE', value: v });
@@ -353,7 +353,7 @@ test('a double click on a wire opens its pins and wires at once, with every wire
   await page.evaluate(() => { window.__docks = 0; new MutationObserver(() => { if (document.querySelector('.gw-dock')) window.__docks++; }).observe(document.body, { childList: true, subtree: true }); });
 
   const at = await onLine(page, 'L-0001', 0.6);
-  await page.mouse.dblclick(at[0], at[1] + 4);   // a little beside the thin line
+  await atOnce(page, () => page.mouse.dblclick(at[0], at[1] + 4));   // a little beside the thin line
   await expect(full(page)).toBeVisible();
   expect(await page.evaluate(() => window.__docks)).toBe(0);   // the panel never flashed up
   await expect(page.locator('.gw-number')).not.toHaveCount(0);
@@ -410,8 +410,10 @@ test.describe('by touch', () => {
     await start(page);
     const before = await view(page);
     const at = await onLine(page, 'L-0002');
-    await page.touchscreen.tap(at[0] + 3, at[1] + 6);
-    await page.touchscreen.tap(at[0] - 3, at[1] + 4);
+    await atOnce(page, async () => {
+      await page.touchscreen.tap(at[0] + 3, at[1] + 6);
+      await page.touchscreen.tap(at[0] - 3, at[1] + 4);
+    });
     await expect(full(page)).toBeVisible();
     await expect(page.locator('.gw-number[data-wire="W-002"]')).toBeInViewport();
     expect(await page.evaluate(() => visualViewport.scale)).toBe(1);

@@ -1,6 +1,6 @@
 /** The six approved layouts (Dec 2026): Finances lines + panel, My work, Orders home, one page header, the Workbench menu, People. */
 import { test, expect } from '@playwright/test';
-import { answer, watch, open, signUp, sql } from './helpers.mjs';
+import { answer, watch, open, signUp, sql, toTop } from './helpers.mjs';
 
 const password = 'fake-only-layouts-1';
 const SEASON = `(select value ->> 'season' from app_settings where key = 'general')`;
@@ -61,8 +61,7 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await expect.poll(async () => (await sql(page, `select order_number o, notes n from finance_purchases where description like 'Nickel%'`))[0]).toEqual({ o: '6046', n: 'Arrived bent' });
 
   // "⋯" holds the rest, and closes with Esc
-  await page.evaluate(() => scrollTo(0, 0));   // scrolling closes the menu: done with that before opening it
-  await page.waitForTimeout(300);
+  await toTop(page);   // scrolling closes the menu: done with that before opening it
   await more(page);
   await expect(page.locator('#fin-download')).toBeVisible();
   await expect(page.locator('#edit-steps')).toBeVisible();

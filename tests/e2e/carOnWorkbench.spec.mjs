@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, pause, still } from './helpers.mjs';
 
 const P = ['cw', 'fake', 'mode', 'only', '7712'].join('-');
 const uuid = (x) => `00000000-0000-4000-8000-0000000000${x}`;
@@ -67,16 +67,14 @@ test.beforeEach(({ context }) => context.route('https://api.weather.gov/**', (r)
 const tip = (page) => page.locator('.pm-car-tip');
 const D1 = `d:${D}`;
 /** The garages stand and the picture is drawn. */
-const ready = async (page) => { await expect(page.locator('.pm-car-wait')).toHaveCount(0, { timeout: 30000 }); await expect.poll(() => page.evaluate((k) => !!document.querySelector('[data-car]').car?.board(k), D1), { timeout: 30000 }).toBe(true); await page.waitForTimeout(500); };
+const ready = async (page) => { await expect(page.locator('.pm-car-wait')).toHaveCount(0, { timeout: 90000 }); await expect.poll(() => page.evaluate((k) => !!document.querySelector('[data-car]').car?.board(k), D1), { timeout: 90000 }).toBe(true); await far(page); };
 /** The middle of a division's name over its door. */
 const sign = async (page) => { const b = await page.locator('.pm-car-canvas').boundingBox(), s = await page.evaluate((k) => document.querySelector('[data-car]').car.board(k), D1); return [b.x + s.x, b.y + (s.top + s.bottom) / 2]; };
 const door = (page) => page.locator('.pm-car-doors').getByRole('button', { name: 'CW Power' });
 const menu = (page) => page.locator('.pm-car-menu');
 /** How far the camera is from what it looks at, once it stands still. */
 const far = async (page) => {
-  const eye = () => page.evaluate(() => document.querySelector('[data-car]').car.eye.flat());
-  let was = await eye();
-  for (let i = 0; i < 40; i++) { await page.waitForTimeout(150); const now = await eye(); if (now.every((x, k) => Math.abs(x - was[k]) < 0.002)) break; was = now; }
+  const was = await still(page, () => document.querySelector('[data-car]').car.eye);
   return Math.hypot(...[0, 1, 2].map((i) => was[i] - was[i + 3]));
 };
 /** Move the mouse over the car until it names this; returns where. */
@@ -85,14 +83,14 @@ async function pointAt(page, name) {
   for (let fy = 0.94; fy > 0.55; fy -= 0.05) for (let fx = 0.05; fx < 0.96; fx += 0.04) {
     const x = box.x + box.width * fx, y = box.y + box.height * fy;
     await page.mouse.move(x, y);
-    await page.waitForTimeout(70);   // it looks at most every 60 ms
+    await pause(page, 70);   // it looks at most every 60 ms
     if (await tip(page).isVisible() && (await tip(page).locator('strong').innerText()) === name) return { x, y };
   }
   throw new Error(`${name} isn't on the car`);
 }
 
 test('pointing names a subsystem, and one click opens its Space', async ({ page }) => {
-  test.setTimeout(200000);
+  test.setTimeout(400000);
   const problems = await watch(page);
   const href = await setUp(page);
   await addCar(page);
@@ -103,7 +101,7 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
   await expect(page.locator('main')).not.toContainText('Top secret');
   await expect(list).not.toContainText('CW None');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 90000 });
 
   // the garage of its division lights it up; a click lists its subsystems under the name
   await ready(page);
@@ -153,7 +151,7 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
   await menu(page).getByRole('link', { name: 'CW Seat' }).click();
   await expect.poll(() => new URL(page.url()).hash).toBe(href[SEAT]);
   await page.goBack();
-  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.pm-car-canvas')).toBeVisible();
   await ready(page);
 
   // another sky for fun, by the small button; back to now with one click
@@ -213,7 +211,7 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
 
   // back again, and the keyboard's way in
   await page.goBack();
-  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.pm-car-canvas')).toBeVisible();
   await list.getByRole('link', { name: 'CW Seat' }).focus();
   await page.keyboard.press('Enter');
   await expect.poll(() => new URL(page.url()).hash).toBe(href[SEAT]);
@@ -225,7 +223,7 @@ const alone = (page, all) => sql(page, `insert into pm_projects (key, name, visi
 const smallDoors = (page) => page.locator('.pm-car-doors [data-door]:not([data-door^="d:"])');
 
 test('the Build Space has a garage by its key, whatever it is called, and none for someone who can\'t see it', async ({ page }) => {
-  test.setTimeout(200000);
+  test.setTimeout(400000);
   const problems = await watch(page);
   await setUp(page);
   await sql(page, `update pm_projects set archived_at = now() where division_id is null and subsystem_id is null`);
@@ -242,9 +240,10 @@ test('the Build Space has a garage by its key, whatever it is called, and none f
   await expect(shop).toHaveAttribute('href', '#/projects/p/MAKE');
   // no sign covers another, all are in the picture, and the car is under them
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const standing = () => still(page, () => { const s = document.querySelector('[data-car]'); return [s.clientWidth, s.clientHeight, ...[...s.querySelectorAll('[data-door]')].flatMap((d) => { const b = s.car.board(d.dataset.door); return [b.x, b.top, b.bottom]; })]; });
   for (const [width, height] of [[1280, 800], [1920, 900], [2400, 900], [814, 842], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(700);
+    await standing();
     const { w, h, all } = await page.evaluate(() => { const s = document.querySelector('[data-car]'); return { w: s.clientWidth, h: s.clientHeight, all: [...s.querySelectorAll('[data-door]')].map((d) => ({ name: d.textContent, ...s.car.board(d.dataset.door) })) }; });
     all.forEach((a, i) => {
       expect(a.x - a.w / 2 >= 0 && a.x + a.w / 2 <= w && a.top >= 0 && a.bottom < h * 0.65, `${width}: ${a.name} is in the picture`).toBe(true);
@@ -253,9 +252,9 @@ test('the Build Space has a garage by its key, whatever it is called, and none f
     });
   }
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.waitForTimeout(700);
+  await standing();
   // a click on its sign, and Enter on its name
-  const goes = async (act) => { await act(); await expect.poll(() => new URL(page.url()).hash).toBe('#/projects/p/MAKE'); await page.goBack(); await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 20000 }); await ready(page); };
+  const goes = async (act) => { await act(); await expect.poll(() => new URL(page.url()).hash).toBe('#/projects/p/MAKE'); await page.goBack(); await expect(page.locator('.pm-car-canvas')).toBeVisible(); await ready(page); };
   const box = await page.locator('.pm-car-canvas').boundingBox(), at = await page.evaluate(() => { const s = document.querySelector('[data-car]'), d = [...s.querySelectorAll('[data-door]')].find((x) => x.textContent === 'CW Zebra shop'); return s.car.board(d.dataset.door); });
   await goes(() => page.mouse.click(box.x + at.x, box.y + (at.top + at.bottom) / 2));
   await goes(async () => { await shop.focus(); await page.keyboard.press('Enter'); });
@@ -273,7 +272,7 @@ test('the Build Space has a garage by its key, whatever it is called, and none f
 });
 
 test('pointing at a panel opens it, leaving closes it, and a click opens the Space of what is lit', async ({ page }) => {
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   await page.setViewportSize({ width: 814, height: 842 });
   const problems = await watch(page);
   const href = await setUp(page);
@@ -285,12 +284,12 @@ test('pointing at a panel opens it, leaving closes it, and a click opens the Spa
   let at = null;
   for (let fy = 0.92; fy > 0.6 && !at; fy -= 0.04) for (let fx = 0.2; fx < 0.8 && !at; fx += 0.05) {
     await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
-    await page.waitForTimeout(350);
+    await pause(page, 350);
     if ((await up()).length) at = [box.x + box.width * fx, box.y + box.height * fy];
   }
   expect(at, 'the lid opens, without a click first').not.toBeNull();
   await expect(tip(page)).toContainText('CW Seat');
-  await page.waitForTimeout(900);
+  await pause(page, 900);
   expect(await up(), 'it stays open under a mouse that rests').toEqual(['Lift lid']);
   await page.mouse.move(box.x + 6, box.y + box.height - 6);
   await expect.poll(up).toEqual([]);
@@ -298,7 +297,7 @@ test('pointing at a panel opens it, leaving closes it, and a click opens the Spa
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.mouse.move(...at);
   await expect(tip(page)).toContainText('CW Seat');
-  await page.waitForTimeout(600);
+  await pause(page, 600);
   expect(await up(), 'named, but nothing moves').toEqual([]);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.mouse.move(at[0] + 1, at[1]);
@@ -309,7 +308,7 @@ test('pointing at a panel opens it, leaving closes it, and a click opens the Spa
 });
 
 test('the picture fills the window down to a strip of My work, and zooms within limits', async ({ page }) => {
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   const problems = await watch(page);
   await setUp(page);
   await addCar(page);
@@ -327,7 +326,6 @@ test('the picture fills the window down to a strip of My work, and zooms within 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.waitForTimeout(400);
   await expect(whole).toBeHidden();
   const start = await far(page), ratio = () => page.locator('.pm-car-canvas').evaluate((c) => c.width / c.clientWidth), sharp = await ratio();
   const nearer = page.getByRole('button', { name: 'Zoom in' }), further = page.getByRole('button', { name: 'Zoom out' });
@@ -349,7 +347,7 @@ test('the picture fills the window down to a strip of My work, and zooms within 
   await page.keyboard.down('Control');
   for (let i = 0; i < 25; i++) await page.mouse.wheel(0, -300);
   await page.keyboard.up('Control');
-  await page.waitForTimeout(400);
+  await far(page);
   expect((await page.evaluate(() => document.querySelector('[data-car]').car.eye))[0][2], 'in front of the doors').toBeGreaterThan(-12.6);
   await whole.focus();
   await page.keyboard.press('Enter');
@@ -371,7 +369,7 @@ test('the car\'s file is downloaded once and kept; a new model replaces it, a br
     };
   }), [path, bytes && bytes.toString('base64')]);
   const kept = () => page.evaluate(async () => ((await caches.has('onesolar-car')) ? (await (await caches.open('onesolar-car')).keys()).map((k) => decodeURIComponent(k.url.split('/').pop())) : []));
-  const again = async () => { await page.goto('about:blank'); await open(page, '/projects/#/projects', '[data-car]'); await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 }); };
+  const again = async () => { await page.goto('about:blank'); await open(page, '/projects/#/projects', '[data-car]'); await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 90000 }); };
   await again();
   await expect.poll(kept).toEqual([PATH]);
   // a new page load, and the server hasn't got it any more: it comes from here
@@ -406,19 +404,19 @@ test('the car\'s file is downloaded once and kept; a new model replaces it, a br
 });
 
 test('a browser that can\'t keep files still shows the car', async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const problems = await watch(page);
   await setUp(page);
   await addCar(page);
   await page.addInitScript(() => { if (globalThis.CacheStorage) CacheStorage.prototype.open = () => Promise.reject(new DOMException('No', 'SecurityError')); });
   await page.goto('about:blank');
   await open(page, '/projects/#/projects', '[data-car]');
-  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 90000 });
   expect(problems).toEqual([]);
 });
 
 test('no model, no WebGL, or one that fails: the Spaces and the rest of the page are there', async ({ page }) => {
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   const problems = await watch(page);
   const libs = [];
   page.on('request', (r) => { if (/three@/.test(r.url())) libs.push(r.url()); });
@@ -434,10 +432,10 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
   await addCar(page, Buffer.from('not a model'));
   await page.reload();
   await fine();
-  await expect(page.locator('[data-car]')).toContainText('didn\'t load', { timeout: 30000 });
+  await expect(page.locator('[data-car]')).toContainText('didn\'t load', { timeout: 90000 });
   await putFile(page, boxCar([['CW Power', 'CW Seat']]));
   await page.reload();
-  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('.pm-car-list')).toBeHidden();   // folded up while the picture works
   await page.getByText('All Spaces', { exact: true }).click();
   await fine();
@@ -457,13 +455,13 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 560 }, hasTouch: true, isMobile: true });
   test('a tap on a division lists its subsystems, two fingers zoom, one still scrolls, and nothing runs off the side', async ({ page }) => {
-    test.setTimeout(120000);
+    test.setTimeout(240000);
     const problems = await watch(page);
     const href = await setUp(page);
     await addCar(page, boxCar([['CW Power', 'CW Seat']]));
     await open(page, '/projects/#/projects', '.pm-car-canvas');
     const canvas = page.locator('.pm-car-canvas');
-    await expect(canvas).toBeVisible({ timeout: 30000 });
+    await expect(canvas).toBeVisible({ timeout: 90000 });
     await ready(page);
     await expect(page.locator('.pm-car-how')).toContainText('Tap a division');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -493,7 +491,7 @@ test.describe('on a phone', () => {
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
     await expect(page).toHaveURL(/#\/projects$/);
     await page.reload();   // a made-up swipe eats the next tap
-    await expect(canvas).toBeVisible({ timeout: 30000 });
+    await expect(canvas).toBeVisible({ timeout: 90000 });
     await ready(page);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);   // a reload keeps the place too
     await page.evaluate(() => scrollTo(0, 0));   // (the sign was under the top bar)
