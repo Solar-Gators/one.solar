@@ -46,6 +46,7 @@ export const FIRST_WEEK = {
   ]],
   treasurer: ['Treasurer', [
     'Order approved requests from the <a href="{orders/#/treasurer}">Queue</a>, and mark each one ordered with its ticket number.',
+    'Somebody paid for something themself? Once the department has paid them, mark it under Owed to people in <a href="{finances/#/finances/purchases}">Finances</a>.',
     'Keep <a href="{finances/}">Finances</a> up to date: steps, budgets, and purchases made outside the site.',
   ]],
   coordinator: ['Business Coordinator', [

@@ -171,6 +171,15 @@ export const stepTag = (r) => {
 export const statusBadge = (status) =>
   `<span class="badge tone-${statusColor(status)}" data-status="${esc(status)}">${esc(statusLabel(status))}</span>`;
 
+/**
+ * A request's status, wherever the whole request is at hand. One that somebody paid for themself (151) is never on its way: once
+ * it's approved it's "To be paid back", then "Paid back".
+ */
+export const isPaidAlready = (r) => !!r?.already_paid && r.status === STATUS.RECEIVED;
+export const stateLabel = (r) => (isPaidAlready(r) ? (r.paid_back_on ? 'Paid back' : 'To be paid back') : statusLabel(r.status));
+export const stateBadge = (r) => (isPaidAlready(r)
+  ? `<span class="badge tone-${r.paid_back_on ? 'teal' : 'green'}" data-status="${r.paid_back_on ? 'paid-back' : 'owed'}">${stateLabel(r)}</span>` : statusBadge(r.status));
+
 export const priorityTag = (priority) =>
   priority ? `<span class="priority tone-${priorityColor(priority)}">${esc(priority)}</span>` : '';
 
@@ -346,7 +355,7 @@ export const COLUMNS = {
   },
   status: {
     label: 'Status',
-    cell: (r) => statusBadge(r.status) + stepTag(r) + selfApprovedTag(r),
+    cell: (r) => stateBadge(r) + stepTag(r) + selfApprovedTag(r),
     // Workflow order, not alphabetical; approved requests by their purchasing step when it's shown.
     sort: (r) => STATUSES.indexOf(r.status) + (r.purchaseStep ? Math.max(0, STEPS.findIndex((x) => x.key === requestStep(r))) / 100 : 0),
     dirLabels: { asc: 'Draft → Received', desc: 'Received → Draft' },
@@ -369,7 +378,7 @@ export const COLUMNS = {
     label: 'Ordered',
     // While it's still on its way: how long it's been, highlighted after two weeks.
     cell: (r) => {
-      const d = r.order?.order_date;
+      const d = r.already_paid ? null : r.order?.order_date;
       if (!d) return '—';
       const days = Math.floor((Date.now() - new Date(`${String(d).slice(0, 10)}T12:00:00`)) / 86400000);
       const age = r.status === STATUS.ORDERED && days >= 1
@@ -377,7 +386,7 @@ export const COLUMNS = {
         : '';
       return listDate(d) + age;
     },
-    sort: (r) => r.order?.order_date,
+    sort: (r) => (r.already_paid ? null : r.order?.order_date),
     dirLabels: { asc: 'oldest first', desc: 'newest first' },
   },
   orderNumber: { label: 'Ticket #', cell: (r) => esc(r.order?.department_order_number || '—'), sort: (r) => r.order?.department_order_number },
@@ -424,7 +433,7 @@ export const COLUMNS = {
     label: 'Arrived',
     className: 'nowrap',
     cell: (r) => {
-      if (!r.items.some((i) => 'arrived_on' in i)) return '—';
+      if (r.already_paid || !r.items.some((i) => 'arrived_on' in i)) return '—';
       const n = r.items.filter((i) => i.arrived_on).length;
       return n ? `<span class="${n === r.items.length ? 'arrived-tag' : ''}">${n} of ${r.items.length}</span>` : '<span class="muted">None yet</span>';
     },

@@ -92,6 +92,13 @@ export async function renderRequestForm(el, ctx) {
   const clientToken = kept?.token || crypto.randomUUID();
   let sent = !!kept?.token;   // it was sent, and may have arrived
   let unsure = sent;          // it was sent and no answer came
+  // 151: bought already, with somebody's own money. Asked first, because it changes what else is asked.
+  const mayBePaid = Number(config.schemaVersion) >= 151;
+  let paid = mayBePaid && !!(existing || kept?.request)?.already_paid;
+  /** Not asked when it's bought already: how soon it's needed, and a link or part number (a shop has neither). */
+  const NOT_WHEN_PAID = ['priority', 'needed_by'];
+  const LOOSE_WHEN_PAID = ['product_link', 'part_number'];
+  const mustHave = (f) => !!f.required && !(paid && LOOSE_WHEN_PAID.includes(f.key));
 
   const rFields = shown(requestFields(config));
   const iFields = shown(itemFields(config)).map((f) => ({
@@ -189,14 +196,23 @@ export async function renderRequestForm(el, ctx) {
         (${esc(source.title || 'untitled')}, ${copiedOn}). <strong>Check prices and quantities before submitting</strong>, and add when you need it and why.</div>`
     : '';
 
-  const star = (f) => (f.required ? ' <span class="req">*</span>' : '');
+  const star = (f) => (mustHave(f) ? ' <span class="req">*</span>' : '');
   const span = (f) => (f.type === 'textarea' ? 'span-full' : f.key === 'title' ? 'span-2' : '');
+
+  const subtitle = () => (paid ? 'Say what you bought. Once it’s approved, the Treasurer gets the department to pay you back.'
+    : introText('new', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.'));
+  const whoPays = `<div class="field span-full" data-wrap="who_pays"><label id="who-pays">Who is paying?</label>
+      <div class="segmented who-pays" role="group" aria-labelledby="who-pays">${[['', 'The team, please order it'], ['1', 'I already paid for it']].map(([v, l]) =>
+        `<button type="button" data-paid="${v}" aria-pressed="${!!v === paid}" aria-selected="${!!v === paid}">${l}</button>`).join('')}</div></div>`;
+  const paidOn = `<div class="field" data-wrap="paid_on" hidden><label for="f-paid_on">Paid on <span class="req">*</span></label>
+      <input id="f-paid_on" type="date" max="${todayISO()}" value="${esc((existing || kept?.request)?.paid_on || '')}"></div>`;
+  const dayField = rFields.find((f) => f.key === 'needed_by') || rFields.find((f) => f.key === 'subsystem') || rFields.find((f) => f.key === 'title');
 
   el.innerHTML = `
     <div class="page-header">
       <div>
         <h1>${existing ? `Edit ${esc(existing.request_number)}` : 'New Purchase Request'}</h1>
-        <p class="subtitle">${existing ? statusBadge(existing.status) : introText('new', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.')}</p>
+        <p class="subtitle">${existing ? statusBadge(existing.status) : subtitle()}</p>
       </div>
       <div class="card-actions">${settingsButton('Form settings', [
         ['dropdowns', 'Choices in the lists', 'Subsystem, priority and the rest', 'dd-lists'], ['fields', 'Fields on this form', 'Add, rename, reorder, make required'],
@@ -211,6 +227,7 @@ export async function renderRequestForm(el, ctx) {
       <section class="card">
         <h2>Request details</h2>
         <div class="form-grid">
+          ${mayBePaid ? whoPays : ''}
           ${rFields
             .map((f) =>
               f.type === 'section'
@@ -221,9 +238,10 @@ export async function renderRequestForm(el, ctx) {
                     <label for="f-${esc(f.key)}">${esc(f.label)}${star(f)}</label>
                     ${renderInput({ ...f, placeholder: f.type === 'textarea' ? f.help : '' }, getValue(req, f), config, `id="f-${esc(f.key)}" data-rfield="${esc(f.key)}"`)}
                     ${f.help && f.type !== 'textarea' ? `<div class="hint">${esc(f.help)}</div>` : ''}
-                  </div>`
+                  </div>${mayBePaid && f === dayField ? paidOn : ''}`
             )
             .join('')}
+          ${mayBePaid ? '<div class="field span-full" data-wrap="paid_file" hidden></div><input type="file" hidden data-paid-file accept=".pdf,image/*" aria-label="A photo of the receipt">' : ''}
         </div>
       </section>
 
@@ -282,6 +300,7 @@ export async function renderRequestForm(el, ctx) {
   const currentRequest = () => {
     const r = { data: {} };
     for (const f of answerFields) setValue(r, f, form.querySelector(`[data-rfield="${f.key}"]`)?.value ?? '');
+    if (mayBePaid) Object.assign(r, { already_paid: paid, paid_on: paid ? form.querySelector('#f-paid_on').value : '' });
     return r;
   };
   /** Item as the conditions see it: the single vendor box counts as each item's vendor. */
@@ -294,6 +313,7 @@ export async function renderRequestForm(el, ctx) {
       const wrap = form.querySelector(`[data-wrap="${f.key}"]`);
       if (wrap) wrap.hidden = !isVisible(f, r);
     }
+    drawPaid();
     tbody.querySelectorAll('tr[data-index]:not(.item-summary)').forEach((tr) => {
       const item = itemForRules(items[Number(tr.dataset.index)]);
       for (const f of tableFields()) {
@@ -305,6 +325,50 @@ export async function renderRequestForm(el, ctx) {
       }
     });
   };
+  // ---- 151: "Who is paying?" ----
+  const drawPaid = () => {
+    if (!mayBePaid) return;
+    form.querySelectorAll('[data-paid]').forEach((b) => {
+      const on = !!b.dataset.paid === paid;
+      b.setAttribute('aria-pressed', on);
+      b.setAttribute('aria-selected', on);
+    });
+    for (const key of NOT_WHEN_PAID) {
+      const f = rFields.find((x) => x.key === key);
+      const wrap = form.querySelector(`[data-wrap="${key}"]`);
+      if (wrap) wrap.hidden = paid || !isVisible(f, currentRequest());
+    }
+    form.querySelector('[data-wrap="paid_on"]').hidden = !paid;
+    form.querySelector('[data-wrap="paid_file"]').hidden = !paid;
+    form.querySelector('[data-wrap="paid_file"]').innerHTML = `<span class="muted small">Have a photo of the receipt? You can add it, but you don’t have to. ${paidFile
+      ? `📎 <strong>${esc(paidFile.name)}</strong> <button type="button" class="link-btn" data-no-file>Take it off</button>` : '<button type="button" class="link-btn" data-pick-file>📎 Add a file</button>'}</span>`;
+    if (!existing) el.querySelector('.subtitle').innerHTML = subtitle();
+  };
+  let paidFile = null;   // added to the request once it's saved
+  form.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-paid], [data-pick-file], [data-no-file]');
+    if (!b) return;
+    if ('paid' in b.dataset) {
+      if (paid === !!b.dataset.paid) return;
+      paid = !!b.dataset.paid;
+      dirty = true;
+      applyConditions();
+      drawShared();
+      renderRows();
+      return;
+    }
+    if ('pickFile' in b.dataset) return form.querySelector('[data-paid-file]').click();
+    paidFile = null;
+    drawPaid();
+  });
+  form.querySelector('[data-paid-file]')?.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return void showErrors(new Error('That file is over 10 MB. Pick a smaller one.'));
+    paidFile = file;
+    drawPaid();
+  });
   form.addEventListener('input', applyConditions);
   form.addEventListener('change', applyConditions);
 
@@ -429,7 +493,7 @@ export async function renderRequestForm(el, ctx) {
       if (box.dataset.now !== html) box.innerHTML = box.dataset.now = html;
     });
     if (!vendorTime) return;
-    const said = usual && usual.vendor === vendorName() ? vendorHint(usual, neededBy?.value) : null;
+    const said = !paid && usual && usual.vendor === vendorName() ? vendorHint(usual, neededBy?.value) : null;
     vendorTime.hidden = !said;
     vendorTime.classList.toggle('hint-warn', !!said?.late);
     if (vendorTime.textContent !== (said?.text || '')) vendorTime.textContent = said?.text || '';
@@ -463,7 +527,7 @@ export async function renderRequestForm(el, ctx) {
   const missing = (item) => {
     const r = currentRequest();
     return tableFields().filter(
-      (f) => f.required && f.type !== 'section' && isVisible(f, r, itemForRules(item)) && String(getValue(item, f) ?? '').trim() === ''
+      (f) => mustHave(f) && f.type !== 'section' && isVisible(f, r, itemForRules(item)) && String(getValue(item, f) ?? '').trim() === ''
     );
   };
   const summaryRow = (item, idx, colspan) => {
@@ -517,7 +581,7 @@ export async function renderRequestForm(el, ctx) {
           <td class="w-idx muted"><span class="only-mobile">Item </span>${idx + 1}</td>
           ${cols
             .map(
-              (f) => `<td class="w-${esc(f.type)} k-${esc(f.key)}" data-label="${esc(f.label)}${f.required ? ' *' : ''}">${itemInput(
+              (f) => `<td class="w-${esc(f.type)} k-${esc(f.key)}" data-label="${esc(f.label)}${mustHave(f) ? ' *' : ''}">${itemInput(
                 f,
                 getValue(item, f),
                 config,
@@ -675,9 +739,9 @@ export async function renderRequestForm(el, ctx) {
             <button type="button" class="link-btn" data-action="drop-file">Don't attach it</button></div>` : ''}</div>`
         : '';
   };
-  const attachTo = async (number, file) => {
+  const attachTo = async (number, file, note = 'Imported parts list') => {
     const saved = await api.getRequest(number);
-    await api.uploadAttachment('request', saved.id, file, 'Imported parts list');
+    await api.uploadAttachment('request', saved.id, file, note);
   };
   const drafted = new Map();   // the other vendors' drafts of an import that has to be tried again: vendor → the id of its request
   const importItems = async ({ items: incoming, mode, vendor, others, file }) => {
@@ -761,7 +825,7 @@ export async function renderRequestForm(el, ctx) {
     // Built-in fields go at the top level, custom fields in `data`.
     // Fields hidden by a "show only when…" condition are sent empty.
     const request = currentRequest();
-    for (const f of answerFields) if (!isVisible(f, request)) setValue(request, f, '');
+    for (const f of answerFields) if (!isVisible(f, request) || (paid && NOT_WHEN_PAID.includes(f.key))) setValue(request, f, '');
     const payload = {
       action,
       request,
@@ -791,10 +855,17 @@ export async function renderRequestForm(el, ctx) {
           () => ` (${pendingFile.name} couldn't be attached: add it under Files on the request.)`
         );
       }
+      if (paid && paidFile) {
+        attached += await attachTo(number, paidFile, '').then(
+          () => ` ${paidFile.name} is attached.`,
+          () => ` (${paidFile.name} couldn't be attached: add it under Files on the request.)`
+        );
+      }
       // Say what it is now, not which button was pressed: an approval rule may have approved it on the spot ("Approve
-      // automatically"), and an earlier try whose answer was lost may have submitted it.
+      // automatically"), and an earlier try whose answer was lost may have submitted it. Bought already: approved is Received (151).
       const status = (await api.getRequest(number).catch(() => null))?.status || (action === 'submit' ? STATUS.SUBMITTED : STATUS.DRAFT);
       setFlash((status === STATUS.DRAFT ? `${number} saved as a draft.` : status === STATUS.APPROVED ? `${number} was approved automatically and is ready to order.`
+        : paid && status === STATUS.RECEIVED ? `${number} was approved automatically. The Treasurer gets the department to pay you back.`
         : action === 'submit' ? `${number} submitted for approval.` : `${number} was already submitted for approval on your first try.`) + attached);
       releaseGuard(); // saved: leaving is fine now
       if (fresh) (clearTimeout(keepTimer), dropKept());
@@ -854,12 +925,16 @@ export async function renderRequestForm(el, ctx) {
           vendorSaid = true;
         }
         const row = tbody.querySelector('tr[data-index]');
-        const needed = iFields.filter((x) => x.required && x.type !== 'section' && !(oneVendor && x === vendorField) && !(oneShipping && x === shipField));
+        const needed = iFields.filter((x) => mustHave(x) && x.type !== 'section' && !(oneVendor && x === vendorField) && !(oneShipping && x === shipField));
         for (const x of needed) {
           const el = shared.has(x.key) ? sharedBox?.querySelector(`[data-shared="${x.key}"]`) : row?.querySelector(`[data-ifield="${x.key}"]`);
           if (el && String(el.value ?? '').trim() !== '') continue;
           out.push({ order: 1100 + iFields.indexOf(x), text: `Item 1: ${x.label} is required.`, el });
         }
+        continue;
+      }
+      if (/^Paid on /.test(line)) {
+        out.push({ order: rFields.indexOf(dayField), text: line, el: form.querySelector('#f-paid_on') });
         continue;
       }
       const f = fieldStarting(rFields, line);
@@ -935,7 +1010,7 @@ export async function renderRequestForm(el, ctx) {
   guardLeaving(el, () => {
     if (!dirty) return false;
     if (!existing && !source) keep();   // what was typed in the last moment too
-    return !safe || !!pendingFile;
+    return !safe || !!pendingFile || (paid && !!paidFile);
   });
   el.querySelector('[data-start-over]')?.addEventListener('click', async () => {
     if (!(await ask({ title: 'Clear what you typed and start over?', ok: 'Clear and start over', danger: true }))) return;

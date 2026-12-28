@@ -7,7 +7,7 @@
  * The built-in "Full export" is one row per item with every column, and it
  * follows the form automatically: renaming or adding a field changes it too.
  */
-import { STATUS, statusLabel, plainText } from './ui.js';
+import { STATUS, stateLabel, plainText } from './ui.js';
 import { requestFields, itemFields, shown, answerable, getValue, MONEY_FIELDS, shippingPerRequest } from './formFields.js';
 
 const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
@@ -37,7 +37,7 @@ const COMPUTED = {
   id: { header: 'Request ID', width: 12, get: (r) => r.request_number },
   season: { header: 'Season', width: 11, get: (r) => r.season },
   requested: { header: 'Requested', width: 12, type: 'date', get: (r) => localDate(r.created_at) },
-  status: { header: 'Request Status', width: 18, get: (r) => statusLabel(r.status) },
+  status: { header: 'Request Status', width: 18, get: (r) => stateLabel(r) },
   vendor: { header: 'Vendor', width: 18, get: (r) => r.vendors.join(', ') },
   itemCount: { header: 'Items', width: 8, type: 'number', get: (r) => r.items.length },
   itemTotal: { header: 'Item Total', width: 12, type: 'currency', perItem: true, get: (r, i) => i.item_total },
@@ -47,7 +47,7 @@ const COMPUTED = {
   approver: { header: 'Approver', width: 18, get: (r, i, x) => x.approval.approver },
   approvalDate: { header: 'Approval Date', width: 14, type: 'date', get: (r, i, x) => localDate(x.approval.created_at) },
   approvalComment: { header: 'Approval Comment', width: 36, get: (r, i, x) => x.approval.comment },
-  orderDate: { header: 'Order Date', width: 12, type: 'date', get: (r, i, x) => x.order.order_date },
+  orderDate: { header: 'Order Date', width: 12, type: 'date', get: (r, i, x) => (r.already_paid ? null : x.order.order_date) },
   ticket: { header: 'Department Order Number', width: 24, get: (r, i, x) => x.order.department_order_number },
   treasurerNotes: { header: 'Treasurer Notes', width: 36, get: (r, i, x) => x.order.treasurer_notes },
   receivedDate: { header: 'Received Date', width: 14, type: 'date', get: (r, i, x) => x.order.received_date },

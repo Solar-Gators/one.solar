@@ -495,6 +495,23 @@ export const api = {
   async finishedSeason(season) {
     return unwrapOr(null, await supabase.rpc('finished_season', { p_season: season }));
   },
+  /** 151: the department has paid somebody back for what they bought. amount: what the page showed, so a cost that changed since isn't confirmed. */
+  async markPaidBack(id, on, amount) {
+    return unwrap(await supabase.rpc('mark_paid_back', { p_id: id, p_on: on, p_amount: amount }));
+  },
+  async undoPaidBack(id) {
+    unwrap(await supabase.rpc('undo_paid_back', { p_id: id }));
+  },
+  /** 151: what somebody gets back, less refunds: for whoever paid and people who see Finances, else null. */
+  async owedBack(id) {
+    const owed = unwrapOr(null, await supabase.rpc('owed_back', { p_id: id }));
+    return owed === null ? null : Number(owed);
+  },
+  /** 151: how many are still owed in earlier seasons: [{ season, n }]. */
+  async owedBefore(season) {
+    const rows = unwrapOr([], await supabase.from('requests').select('season').eq('already_paid', true).eq('status', 'Received').is('paid_back_on', null).lt('season', season).order('season', { ascending: false }).limit(PAGE_SIZE));
+    return [...new Set(rows.map((r) => r.season))].map((s) => ({ season: s, n: rows.filter((r) => r.season === s).length }));
+  },
   /** 138: categories renamed or combined, oldest first: [{ id, season, from_name, to_name }]. */
   async categoryRenames() {
     return unwrapOr([], await supabase.from('category_renames').select('id, season, from_name, to_name').order('id'));

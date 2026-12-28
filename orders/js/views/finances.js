@@ -124,7 +124,7 @@ export async function renderFinances(el, ctx) {
   const schema = Number(config.schemaVersion);
   const years = seasonYears(season);
   const lastSeason = years ? `${years[0] - 1}-${years[0]}` : '';
-  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames] = await Promise.all([
+  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames, owedBefore] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -140,6 +140,7 @@ export async function renderFinances(el, ctx) {
     mayEdit ? load(api.hasOldSheets(), false, 'whether there are old custom sheets to download') : false,
     over && schema >= 138 ? api.finishedSeason(season) : null,
     schema >= 138 ? load(api.categoryRenames(), [], 'which categories were renamed') : [],
+    schema >= 151 && !over ? load(api.owedBefore(season), [], 'who is still owed from earlier seasons') : [],
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -339,7 +340,7 @@ export async function renderFinances(el, ctx) {
   // what came after the day it ended is shown apart from the season itself
   const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
   const closing = past?.kept ? seasonNumbers({ season, ...keptThen(past.kept, purchases || []) }) : null;
-  const shared = { ...ctx, org, mayEdit, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
+  const shared = { ...ctx, org, mayEdit, mayPay: mayEdit && schema >= 151, owedBefore, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
     source, due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   const endedBox = el.querySelector('#fin-ended');
   if (endedBox) endedBox.innerHTML = closingCard(shared);
@@ -391,7 +392,7 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   for (const l of byDate) {
     const row = (l.status === 'cancelled' ? wsC : ws).addRow({
       vendor: l.vendor || (l.request?.vendors || []).join(', '), subsystem: l.request ? l.request.subsystem || '' : l.orgName || '', requester: l.request?.requester || '',
-      status: stepOf(l.status).label, description: l.description, amount: l.amount, dept: l.dept, category: l.category,
+      status: l.pay ? { owed: 'To be paid back', back: 'Paid back', none: 'Refunded' }[l.pay] : stepOf(l.status).label, description: l.description, amount: l.amount, dept: l.dept, category: l.category,
       order: l.orderNumber, number: l.number || '', date: l.date ? new Date(`${l.date}T00:00:00Z`) : null, notes: l.notes,
     });
     row.getCell('status').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: FILLS[stepOf(l.status).tone] } };

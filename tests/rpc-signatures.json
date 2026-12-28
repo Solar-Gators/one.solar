@@ -1164,6 +1164,11 @@
   "returns": "void",
   "anon": false
  },
+ "mark_paid_back": {
+  "args": "p_id uuid, p_on date, p_amount numeric",
+  "returns": "jsonb",
+  "anon": false
+ },
  "mark_received": {
   "args": "p_id uuid, p_received_date date, p_notes text",
   "returns": "void",
@@ -1215,6 +1220,11 @@
   "anon": false
  },
  "my_notice_updates_118": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_notice_updates_150": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -1372,6 +1382,11 @@
  "os_watch_info": {
   "args": "p_kind text, p_id uuid",
   "returns": "jsonb",
+  "anon": false
+ },
+ "owed_back": {
+  "args": "p_id uuid",
+  "returns": "numeric",
   "anon": false
  },
  "person_org_fill_from_evals": {
@@ -1844,6 +1859,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "request_state": {
+  "args": "r requests",
+  "returns": "text",
+  "anon": false
+ },
  "request_steps": {
   "args": "p_season text",
   "returns": "jsonb",
@@ -2277,6 +2297,11 @@
  "undo_new_season": {
   "args": "",
   "returns": "text",
+  "anon": false
+ },
+ "undo_paid_back": {
+  "args": "p_id uuid",
+  "returns": "void",
   "anon": false
  },
  "undo_received": {
