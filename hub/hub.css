@@ -168,7 +168,7 @@ a.today-stat:hover, a.today-stat:focus-visible { background: var(--row-hover, va
   font-weight: 700; font-size: var(--fs-xs, 12px); text-align: center; font-variant-numeric: tabular-nums; }
 .today-act { flex: none; pointer-events: none; }
 .today-date { flex: none; width: 40px; display: grid; justify-items: center; padding: 3px 0; border: 1px solid var(--border); border-radius: var(--r, 6px); line-height: 1.1; }
-.today-date span { font-size: 12px; font-weight: 700; color: var(--orange-strong, var(--orange)); }
+.today-date span { font-size: 12px; font-weight: 700; color: var(--orange-text, var(--orange)); }
 .today-date b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .today-empty { margin: 4px 0 8px; color: var(--muted); font-size: var(--fs-sm, 13px); }
 .today-label { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-xs, 12px); font-weight: 600; }
