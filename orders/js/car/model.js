@@ -21,9 +21,9 @@ function noChip() {
 
 /**
  * onPick(area or null, its part's name, event), onHover({ area, part, cover } or null, event).
- * plain: { cls, label, fold, moved } for a car inside an ordinary page. The wheel and an upward swipe still scroll that page, nothing
- * opens by pointing, and fold(found) decides what is picked as one (areas.js bySubsystem). The car has real-looking materials (look.js)
- * and garages across the track (pit.js); moved() is called after each picture, for the names that are ordinary text over it.
+ * plain: { cls, label, fold, moved } for a car inside an ordinary page. The wheel and an upward swipe still scroll that page, the
+ * camera only moves when someone drags, and fold(found) decides what is picked as one (areas.js bySubsystem). The car has real-looking materials (look.js)
+ * and garages across the track (pit.js); moved() is called after each picture.
  * An area with quiet can be named, not picked.
  * Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }.
  */
@@ -244,7 +244,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   let glide = null, before = null;
   /** Step towards what opened. The spot under the mouse stays under the mouse. */
   function closer(spot) {
-    if (still()) return;
+    if (still() || page) return;   // in a page the picture stays where it is
     before ||= [camera.position.clone(), controls.target.clone()];
     if (camera.position.distanceTo(spot) < size * 0.45) return;
     glide = { t: 0, from: [camera.position.clone(), controls.target.clone()], to: [camera.position, controls.target].map((v) => v.clone().sub(spot).multiplyScalar(0.86).add(spot)) };
@@ -315,15 +315,15 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    if (page) camera.fov = Math.min(50, Math.max(28, (360 / Math.PI) * Math.atan(1.3 / camera.aspect)));   // about as wide on any shape of page, so the car stays large
+    if (page) camera.fov = Math.min(56, Math.max(28, (360 / Math.PI) * Math.atan(1.3 / camera.aspect)));   // about as wide on any shape of page, so the car stays large
     camera.updateProjectionMatrix();
-    if (pit) pit.layout(w);
+    if (pit) pit.layout(w, h);
     if (!touched) home(!!glide);
     draw();
   });
   /** The whole car, or all of the subsystem that's alone. */
   function placed() {
-    if (page) return pit.placed(near);
+    if (page) return pit.placed();
     const b = new T.Box3();
     if (alone) for (const s of shapesAlone()) b.union(restBox.get(s));
     const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * (faint.size ? 0.42 : 0.08)) : size;
@@ -376,29 +376,37 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const area = cover || gone2 || (s ? of(partOf.get(s)) : null);
     return { area, part: s && !cover && !gone2 ? labelOf(partOf.get(s)) : '', cover: !!cover, opens, spot: found?.point };
   };
-  let overPart = '', down = null, checked = 0, peeks = !page;
+  let overPart = '', down = null, checked = 0, peeks = true, later = 0, unseen = false;   // unseen: the mouse has moved since it was last looked at
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
-  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (page && e.button) return void (down = null); const h = e.pointerType === 'mouse' && !page ? { area: over, part: overPart } : hit(e); onPick(h.area, h.part, e); } down = null; });
+  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (page && e.button) return void (down = null); const h = e.pointerType === 'mouse' && !unseen && over ? { area: over, part: overPart } : hit(e); onPick(h.area, h.part, e); } down = null; });
   el.addEventListener('pointercancel', () => { down = null; });
   if (page) for (const type of ['pointerdown', 'pointermove']) el.addEventListener(type, wake);
-  let near = '';   // the garage the camera went up to
-  el.addEventListener('pointermove', (e) => {
-    if (e.buttons || e.pointerType === 'touch' || performance.now() - checked < 60) return;
+  const see = (e) => {
+    clearTimeout(later);
+    if (gone || ready !== true) return;
     checked = performance.now();
+    unseen = false;
     const at2 = hit(e);
     overPart = at2.part;
     if (peeks && !still()) point(at2.opens, e, at2.spot);
     if (at2.area !== over) { over = at2.area; el.style.cursor = over && !over.quiet ? 'pointer' : ''; paint(); }
     onHover(at2, e);
+  };
+  el.addEventListener('pointermove', (e) => {
+    if (e.buttons || e.pointerType === 'touch') return;
+    unseen = true;
+    clearTimeout(later);
+    const wait = 60 - (performance.now() - checked);
+    if (wait > 0) later = setTimeout(see, wait, e); else see(e);
   });
-  el.addEventListener('pointerleave', () => { over = null; point([]); paint(); onHover(null); });
+  el.addEventListener('pointerleave', () => { clearTimeout(later); over = null; point([]); paint(); onHover(null); });
   controls.addEventListener('change', draw);
   controls.addEventListener('start', () => { touched = true; glide = before = null; });
   sizer.observe(el);
   function dispose() {
     if (gone) return;
     gone = true;
-    clearTimeout(rest);
+    clearTimeout(rest); clearTimeout(later);
     sizer.disconnect(); controls.dispose(); pm.dispose();
     shapes.forEach((s) => s.geometry.dispose());
     [...tinted.values(), ...plain.values()].forEach((m) => m.dispose());
@@ -446,10 +454,14 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     show(key) { const a = list.find((x) => x.key === key) || null; if (a !== listed) { listed = a; paint(); } },
     /** The same for several at once: a whole division. */
     showSome(keys) { const all = list.filter((a) => keys.includes(a.key)); listed = all.length ? { key: keys.join(), parts: all.flatMap((a) => a.parts) } : null; paint(); },
-    /** In a page: the buildings across the track (pit.js), where one's board is on the page, which is lit up, and going up to one ('' to come back). */
-    places(list2) { if (el.clientWidth) pit.layout(el.clientWidth); if (pit.places(list2)) { near = ''; home(); } },
-    board: (key) => pit.board(key, el.clientWidth, el.clientHeight), markPlace(key) { if (pit.mark(key)) draw(); },
-    goTo(key) { near = key; home(true); }, wake,
+    /** In a page: the buildings across the track (pit.js), and which one of them, and which name on it, is lit up. */
+    places(list2) { const w = el.clientWidth, h = el.clientHeight; if (w && h) pit.layout(w, h); if (pit.places(list2) || !touched) home(); },
+    markPlace(key, name) { if (pit.mark(key, name)) draw(); },
+    get named() { return pit.named; }, spot: (key, name) => pit.spot(key, name, el.clientWidth, el.clientHeight),
+    /** Whether pointing at something opens it now. */
+    get lifts() { return peeks && !still(); }, get lifted() { return [...stack]; },
+    /** Look at what's under the mouse, for one that was there before the car. */
+    see, wake,
     hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => hiddenOnes.add(s)); only(alone); draw(); },
     showAll() { hiddenOnes.clear(); only(alone); draw(); },
     watch() { const w = el.parentElement; if (w) { sizer.disconnect(); sizer.observe(w); } draw(); },

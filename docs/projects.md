@@ -38,16 +38,18 @@ you were on the page (`orders/js/wayBack.js`).
 ### The car (migration 135)
 
 The first page opens on the team's 3D model on the track, if an Admin has added one in the PLM Vault (`docs/vault.md`). Across the
-track is a garage for each division of the car, with its subsystems on the board. Point at a garage and its whole division lights up on
-the car; point at a name, or at the car, and that subsystem does. One click on a subsystem opens its Space; a click on a garage goes up
-to it, so its names are large (on a phone they only show then). **All Spaces as a list** under it has the same as ordinary links.
+track is a garage for each division of the car, with its name and its subsystems painted on the board. Point at a garage and its whole
+division lights up on the car (a click keeps it lit); point at a name, or at the car, and that subsystem does. Panels open while the mouse
+is on them, except where the computer is set to show less movement. One click on a subsystem opens its Space. **All Spaces as a list**
+under it has the same as ordinary links. On a phone, or wherever the names on the boards would be under 13 dots high, that list is always
+open as buttons and the boards only name the divisions.
 
 - The garages come from Admin → Divisions & people: a division gets one as soon as one of its subsystems has parts on the car. All its
   subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
 - A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
-  other Space is behind the last door, **Other Spaces**.
-- What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`). The garages are worked out in a worker (`pit-worker.js`) and appear a moment after the car. A board
-  with more names than fit ends in "+2 more"; a click on the garage shows them all.
+  other Space is behind the last door, **Other Spaces**, which opens the list.
+- What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`). The garages are worked out in a worker (`pit-worker.js`) and appear a moment after the car. The names are
+  painted by `pit-signs.js`, which makes the boards as high as they need.
 - The sky is Gainesville's now, by the clock and the airport's public weather station. The small button in the corner changes the hour
   or the weather for that person only, until they leave. The world itself is `orders/js/car/outside/`; its pictures of plants, road and
   grass are our own drawings (`tools/car-pictures.js`). A computer without a graphics chip gets a plain sky and ground (`flat.js`).
