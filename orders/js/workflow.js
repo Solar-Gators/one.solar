@@ -22,7 +22,7 @@ export const EVENTS = [
   { key: 'cancelled', label: 'Cancelled', who: 'The requester (says why)' },
   { key: 'ordered', label: 'Ordered', who: 'The requester' },
   { key: 'received', label: 'Received', who: 'The requester' },
-  { key: 'purchase_step', label: 'Purchasing step changed', who: 'The requester and watchers, when the Treasurer moves an approved request to another step (e.g. "Request sent"). Only if Finances → Edit steps shows steps to requesters' },
+  { key: 'purchase_step', label: 'Purchasing step changed', who: 'The requester and watchers, when the Treasurer moves an approved request to another step (e.g. "Request sent"). Only if Finances → ⋯ → Edit purchase steps… shows steps to requesters' },
   { key: 'items_changed', label: 'Items changed', who: 'The requester, when the Treasurer changes the items on an approved / ordered request' },
   { key: 'request_update', label: 'Watched request changed', who: 'People watching the request (not the requester)' },
   { key: 'sponsor_update', app: 'Sponsors', label: 'Sponsor card updated', who: 'People watching the card (Sponsors board)' },

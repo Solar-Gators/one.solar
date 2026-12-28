@@ -221,7 +221,7 @@ function comingHTML() {
 
 function requestsHTML() {
   const rows = today?.requests || [];
-  return `<h2 class="today-card-head">Your open requests<a class="today-head-link" href="${esc(appUrl('orders/#/requests'))}">All</a></h2>${rows.length ? rows.map((r) => `<a class="today-row today-req" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">
+  return `<h2 class="today-card-head">Your open requests<a class="today-head-link" href="${esc(appUrl('orders/#/requests?owner=mine'))}">All</a></h2>${rows.length ? rows.map((r) => `<a class="today-row today-req" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">
       <span class="badge" data-status="${esc(r.status)}" style="--fill:${STATUS_FILL[r.status] ?? 0}%" title="${esc(r.status)}"></span>
       <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta"><span class="today-id">${esc(r.number)}</span> · ${esc(r.status)}</span></span></a>`).join('')
     : `<p class="today-empty">Nothing open. <a href="${esc(appUrl('orders/#/new'))}">New request</a></p>`}`;
@@ -520,7 +520,7 @@ function cardHTML(a, { edit = false, s = settings } = {}) {
 
 function draw() {
   drawAnnouncement();
-  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, onSignOut: signOut });
+  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: signOut });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) setAccess(null);
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);

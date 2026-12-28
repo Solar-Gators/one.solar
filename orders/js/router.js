@@ -97,6 +97,12 @@ const tabPerms = (name) => ADMIN_TABS.find(([key]) => key === name)[2];
 
 /** A page your role can't open: say who to ask, and give a way out. */
 const WHO_TO_ASK = { finances: 'the Treasurer or an Admin', sponsors: 'the Business Coordinator or an Admin', admin: 'an Admin', orders: 'a Chief Engineer or an Admin', inventory: 'an inventory manager or an Admin', projects: 'an Admin', events: 'a Subsystem Lead, a Chief Engineer or an Admin' };
+/** This person may open the app itself: then it's only this one page that's closed. */
+const appOpens = () => {
+  if (APP === 'admin') return ADMIN_TABS.some(([, , perms]) => perms?.some((p) => auth.can(p)));
+  const front = ROUTES.find((r) => r.pattern?.test(homePath()));
+  return !front?.perm || front.perm.some((p) => auth.can(p));
+};
 async function noAccess(perms) {
   const name = APPS[APP].name;
   // U-2: name the permission and the roles that have it (both readable by everyone signed in).
@@ -104,12 +110,12 @@ async function noAccess(perms) {
     .then(([permissions, rolePermissions]) => needsText(perms, { permissions, rolePermissions, roles: auth.roles }))
     .catch(() => '');
   return `<section class="card no-access">
-    <h1>You don't have access to ${APP === 'orders' ? 'this page' : esc(name)}</h1>
+    <h1>${appOpens() ? "You can't open this page" : `You don't have access to ${esc(name)}`}</h1>
     ${needs ? `<p data-needs>${esc(needs)}</p>` : ''}
     <p class="muted">Your role (${esc(auth.roleLabel)}) can't open it. If you need it, ask ${WHO_TO_ASK[APP]} to give you a role that can.</p>
     <div class="form-actions">
       <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
-      ${APP !== 'orders' ? `<a class="btn" href="${esc(appUrl('orders/'))}">Orders</a>` : '<a class="btn" href="#/home">Orders home</a>'}
+      ${appOpens() && APP !== 'orders' ? `<a class="btn" href="#${esc(homePath())}">${esc(name)}</a>` : APP !== 'orders' ? `<a class="btn" href="${esc(appUrl('orders/'))}">Orders</a>` : '<a class="btn" href="#/home">Orders home</a>'}
     </div>
   </section>`;
 }

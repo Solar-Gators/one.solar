@@ -39,7 +39,7 @@ export const APPS = [
     access: 'signedIn',
     links: [
       { label: 'New request', href: 'orders/#/new' },
-      { label: 'My requests', href: 'orders/#/requests' },
+      { label: 'My requests', href: 'orders/#/requests?owner=mine' },
       { label: 'Queue', href: 'orders/#/queue', access: ['request.review', 'request.order'] },
     ],
   },

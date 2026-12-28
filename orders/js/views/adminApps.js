@@ -65,7 +65,7 @@ const OTHER_APPS = [
       ['Settings', 'The board\'s stages, sponsor types, and which Finances funding line received money goes to.', 'sponsors/'],
       ['Tags', 'Rename or merge the tags used on sponsor cards (it spots lookalikes such as "In-kind" and "inkind").', 'sponsors/'],
     ],
-    where: 'On the Sponsors board: the <strong>⚙ Settings</strong> and <strong>Tags</strong> buttons.',
+    where: 'On the Sponsors board: <strong>⋯ → Settings</strong> and <strong>⋯ → Tags…</strong>',
   },
   {
     icon: '💵', name: 'Finances', perm: 'finances.edit', who: 'Edit Finances',

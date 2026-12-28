@@ -5,6 +5,7 @@
  *     user,                 // the Supabase user, or null when signed out
  *     name, role,           // shown on the button ("Riley Tester", "Chief Engineer")
  *     onSignOut,            // async () => …
+ *     ai: true,             // "Your AI" under My account (accepted team members only: guests can't connect one)
  *     links: [{ label, href }],  // extra menu items (optional)
  *     signIn: true,         // show "Sign in" when signed out (false for apps without accounts)
  *   });
@@ -53,14 +54,14 @@ const themeButtons = () => {
     .join('');
 };
 
-export function renderAccount(host, { user, name = '', role = '', onSignOut, links = [], signIn = true } = {}) {
+export function renderAccount(host, { user, name = '', role = '', onSignOut, ai = false, links = [], signIn = true } = {}) {
   if (!user) {
     const dark = document.documentElement.dataset.theme === 'dark';
     host.innerHTML = `<button type="button" class="btn btn-ghost btn-sm theme-flip" title="Switch to ${dark ? 'light' : 'dark'}" aria-label="Switch to ${dark ? 'light' : 'dark'}">${dark ? '☀️' : '🌙'}</button>
       ${signIn ? `<a class="btn btn-primary btn-sm" href="${esc(signInUrl())}">Sign in</a>` : ''}`;
     host.querySelector('.theme-flip').onclick = () => {
       setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-      renderAccount(host, { user, name, role, onSignOut, links, signIn });
+      renderAccount(host, { user, name, role, onSignOut, ai, links, signIn });
     };
     return;
   }
@@ -71,6 +72,7 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, lin
       </button>
       <div class="account-pop" hidden>
         <a href="${esc(appUrl('account/'))}">My account &amp; notifications</a>
+        ${ai ? `<a href="${esc(appUrl('account/#/account/ai'))}">Your AI</a>` : ''}
         ${links.map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join('')}
         <div class="theme-pick" role="group" aria-label="Appearance">
           <span>Appearance</span>

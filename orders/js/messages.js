@@ -49,5 +49,5 @@ export function rolesWith(keys, rolePermissions, roles) {
 export function needsText(keys, { permissions = [], rolePermissions = [], roles = [] } = {}) {
   const what = permissionNames(keys, permissions);
   const who = rolesWith(keys, rolePermissions, roles);
-  return `This page needs ${what}.${who.length ? ` People with it: ${who.join(', ')}.` : ' No role has it right now; an Admin can add it under Admin → Roles.'}`;
+  return `This page needs ${what}.${who.length ? ` People with it: ${who.join(', ')}.` : ' No role has it right now; an Admin can add it under Admin → Roles & permissions.'}`;
 }

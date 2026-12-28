@@ -259,7 +259,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
       ${st.edit ? `<span><button type="button" class="btn btn-sm btn-ghost" data-w-up ${n ? '' : 'disabled'} aria-label="Move earlier">↑</button><button type="button" class="btn btn-sm btn-ghost" data-w-down ${n < widgets.length - 1 ? '' : 'disabled'} aria-label="Move later">↓</button>
         <button type="button" class="btn btn-sm btn-ghost" data-w-edit>Rename</button><button type="button" class="btn btn-sm btn-ghost" data-w-del>Remove</button></span>` : ''}</div>${body(w)}</section>`).join('')}</div>
     ${st.edit ? `<div class="pm-filters"><select data-add-widget aria-label="Add a widget"><option value="">+ Add a widget…</option>${Object.entries(WIDGETS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
-      <span class="muted small">Then "Save" or "Save as…" to keep this dashboard, for yourself or shared with the team.</span></div>` : ''}`;
+      <span class="muted small">Then "Save changes" or "Save as a new dashboard…" to keep this dashboard, for yourself or shared with the team.</span></div>` : ''}`;
   bindScope();
   const set = (list) => ((st.config = { ...st.config, widgets: list }), (st.dirty = true), rerender());
   bindViewPicker(el, { b, kind: 'dashboard', views, current, noun: 'dashboard', getConfig: () => ({ scope: sc, widgets }), onPick: (v, id) => (applyView(v, id), rerender()) });
@@ -269,7 +269,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
     if (!type) return;
     if (type !== 'filter') return set([...widgets, { type }]);
     const lists = (await loadViews()).filter((v) => v.kind === 'list');
-    if (!lists.length) return toast('Save a list view first (a space\'s List → "Save as…"), then add it here.', 'bad');
+    if (!lists.length) return toast('Save a list view first (a space\'s List, then "Save as a new view…"), then add it here.', 'bad');
     const pick = await formDialog({ title: 'Which saved list?', submit: 'Add', body: `<div class="field"><label for="wf-view">Saved list view</label><select id="wf-view" name="view">${lists.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')}</select></div>`,
       onSubmit: (f) => ({ id: f.elements.view.value, name: f.elements.view.selectedOptions[0].textContent }) });
     if (pick) set([...widgets, { type, view_id: pick.id, title: pick.name }]);

@@ -1207,7 +1207,7 @@ async function showGuest(){
 }
 /** The shared account menu (../shared/account-menu.js): My account, Appearance, Sign out. */
 function drawAccount(who = me){
-  renderAccount($("#acct"), { user: who && { email: who.email }, name: who?.name, role: who?.roleLabel, signIn: false,
+  renderAccount($("#acct"), { user: who && { email: who.email }, name: who?.name, role: who?.roleLabel, ai: !!me, signIn: false,
     onSignOut: async () => {
       if (!(await saveAll()) && !leaveUnsaved("Sign out")) return;
       dropUnsaved(evalState);
@@ -1475,7 +1475,7 @@ function chartEditorHTML(){
   const free = positions.filter(p => !chartBoxOf(p.key));
   return `<div class="card scard ch-edit" id="chEditor"><h3>${chartEdit.isNew ? "Add a position" : `Edit: ${esc(roleLabel(role))}`}</h3>
     ${chartEdit.isNew ? srow("Position", `<select class="fi" data-ch="role"><option value="">Pick a position…</option>${free.map(p => `<option value="${esc(p.key)}"${p.key === role ? " selected" : ""}>${esc(p.label)}</option>`).join("")}</select>`,
-      `Not there? Add it in Admin → Roles & permissions → New position.`) : ""}
+      `Not there? Add it in Admin → Roles & permissions → + Add role.`) : ""}
     ${srow("Sits under", `<select class="fi" data-ch="reports_to"><option value="">The top of the chart</option>${chart.filter(c => c.role !== role && !below.has(c.role)).map(c =>
       `<option value="${esc(c.role)}"${c.role === d.reports_to ? " selected" : ""}>${esc(roleLabel(c.role))}</option>`).join("")}</select>`, "Where the box is drawn. Usually the position that evaluates it.")}
     ${srow("Eval type", `<select class="fi" data-ch="type_id">${types.map(t => `<option value="${esc(t.id)}"${t.id === d.type_id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>`, "The kind of eval people in this position get.")}
@@ -3378,7 +3378,7 @@ function renderSetup(){
       ${srow("The evaluator", `<input class="fi" data-sp="settings.labels.evaluator" value="${L2("evaluator")}" maxlength="40">`)}
       ${srow("Someone giving input", `<input class="fi" data-sp="settings.labels.input" value="${L2("input")}" maxlength="40">`)}
       ${srow("A variant of the form", `<input class="fi" data-sp="settings.labels.variant" value="${L2("variant")}" maxlength="40">`, "e.g. Division, or Position.")}</div>
-    <div class="card scard"><h3>Who evaluates whom</h3><p class="sd">Use a permission, a one.solar position, a group (Setup → Groups), or one person. Nobody needs a new position just for evals.</p>
+    <div class="card scard"><h3>Who evaluates whom</h3><p class="sd">Use a permission, a one.solar position, a group (Settings → Groups), or one person. Nobody needs a new position just for evals.</p>
       ${srow(`Who is evaluated (${L2("subject")})`, ruleHTML("settings.subjects", s.subjects, {chart:true, except:"Someone in any of these doesn't get this eval, even if they fit the rule above: they can't start its self-eval, and nobody can start one about them. E.g. leave Subsystem Leads out of the Member eval when they get the Leadership eval."}))}
       ${s.subjects.rule !== "none" && s.subjects.rule !== "person" ? srow("Their own eval comes first", chk("settings.subjects.except_others", !!s.subjects.except_others, "Leave out people whose position has its own eval"),
         (() => { const pos = [...new Set(chart.filter(c => c.type_id !== setupView.id && typeById(c.type_id)?.active).map(c => roleLabel(c.role)))];
@@ -3419,7 +3419,7 @@ function renderSetup(){
         <tr><td>Also: ${v.extraWho.rule === "none" ? "nobody" : esc(ruleText(v.extraWho))}</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.extra", ANS_LEVELS, v.answers.extra, "When") : '<span class="fixed">—</span>'}</td><td>${pick("settings.visibility.eval.extra", EVAL_LEVELS.extra, v.eval.extra, "When")}</td></tr>
       </tbody></table></div>
       ${srow("“Also” is", ruleHTML("settings.visibility.extraWho", v.extraWho, {none:"Nobody"}), "e.g. the e-board position, or a group of advisors.")}
-      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles (evals.view). Subsystem leads are people in the Subsystem Lead position who are in the same subsystem (People, or the subsystem on the self-eval).</div></div>
+      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles &amp; permissions. Subsystem leads are people in the Subsystem Lead position who are in the same subsystem (People, or the subsystem on the self-eval).</div></div>
     <div class="card scard" data-spot="setup-emails"><h3>Emails</h3><p class="sd">Sent only if notifications are on in Admin, and each person can still turn them off for themselves.</p>
       ${NOTIFY.map(([k, l, hint]) => srow(l, chk(`settings.notify.${k}`, s.notify[k], hint))).join("")}</div>
   </div>`;

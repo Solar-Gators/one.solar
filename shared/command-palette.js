@@ -14,6 +14,7 @@
  * doesn't load shared/onesolar.css); they use the shared colour tokens when present and follow data-theme.
  */
 import { appUrl, getTheme, setTheme } from './onesolar.js';
+import { typedCommands } from './commands-list.js';
 import { rememberResults } from './way-back.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -80,6 +81,8 @@ const RECORD = {
   schedule: { label: 'Shifts', icon: '📅', href: (id) => appUrl(`events/#/events/s/${encodeURIComponent(id)}`) },
   poll: { label: 'Poll', icon: '🗳️', href: (id) => appUrl(`events/#/events/poll/${encodeURIComponent(id)}`) },
 };
+/** What people still call an app: typing it finds the app. */
+const OLD_NAMES = { projects: 'projects' };
 const STATUS_WORD = { todo: 'To do', doing: 'In progress', done: 'Done' };
 
 const CSS = `
@@ -183,7 +186,10 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     };
     const here = location.href.split('#')[0];
     add('Go to', pageLinks().map((p) => ({ ...p, icon: '→', hint: 'Page' })), q ? 6 : 8);
-    add('Actions', [...state.commands.values(), ...builtIns()].map((c) => ({ icon: '＋', ...c })), q ? 6 : 5);
+    // Pages of the other apps, for apps that haven't put them forward themselves (Today, Solar Evals): once you type
+    const shown = new Set(pageLinks().map((p) => p.title));
+    const typed = q && state.access?.member ? typedCommands((p) => state.access.can(p)).filter((c) => !state.commands.has(c.id) && !shown.has(c.title)).map((c) => ({ ...c, href: appUrl(c.href) })) : [];
+    add('Actions', [...state.commands.values(), ...typed, ...builtIns()].map((c) => ({ icon: '＋', ...c })), q ? 6 : 5);
     if (q.length >= 2 && settings) {
       const found = settings.findSettings(q, settings.who, 8, { every: true }).map((s) => ({
         title: `${s.name}: ${s.line[0].toLowerCase() === s.line[0] || /^[A-Z]{2}/.test(s.line) ? s.line : s.line[0].toLowerCase() + s.line.slice(1)}`,
@@ -193,7 +199,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
       if (found.some(yours)) groups.push(['Yours', found.filter(yours).slice(0, 3)]);
       if (!found.every(yours)) groups.push(['Settings you can change', found.filter((r) => !yours(r)).slice(0, 5)]);
     }
-    add('Apps', appList.map((a) => ({ title: a.name, icon: a.icon, href: a.url, hint: a.url.split('#')[0] === here ? 'This app' : 'App', external: a.external })), q ? 5 : 0);
+    add('Apps', appList.map((a) => ({ title: a.name, keywords: OLD_NAMES[a.id], icon: a.icon, href: a.url, hint: a.url.split('#')[0] === here ? 'This app' : 'App', external: a.external })), q ? 5 : 0);
     if (q.length >= 2 && recordsFor === q && records.length) {
       groups.push(['Found', records.map((r) => {
         const k = RECORD[r.kind];

@@ -78,7 +78,7 @@ async function renderTop() {
     role = { team: 'Team', alum: 'Alum', pending: 'Alum (pending)', former: 'Former member', guest: 'Guest' }[hub?.viewer] || '';
   }
   renderAccount($('#account'), {
-    user, name, role,
+    user, name, role, ai: hub?.viewer === 'team',
     links: [...(mayHaveCard() ? [{ label: 'My directory card', href: '#/profile' }] : []), ...(canManage() ? [{ label: 'Manage SGAA', href: '#/manage' }] : [])],
     onSignOut: async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); },
   });

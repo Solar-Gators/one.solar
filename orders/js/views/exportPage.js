@@ -50,7 +50,7 @@ export async function renderExport(el, { config, rerender }) {
         <div class="field">
           <label for="export-template">Template</label>
           <select id="export-template">${templates.map((t) => `<option value="${esc(t.id)}" ${t.id === template.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
-          <div class="hint">${template.rowPer === 'request' ? 'One row per request' : 'One row per item'} · ${cols.length} columns${template.statuses?.length ? ` · only ${template.statuses.map(esc).join(', ')}` : ''}${template.builtIn ? '' : ' · made in Admin → Excel templates'}</div>
+          <div class="hint">${template.rowPer === 'request' ? 'One row per request' : 'One row per item'} · ${cols.length} columns${template.statuses?.length ? ` · only ${template.statuses.map(esc).join(', ')}` : ''}${template.builtIn ? '' : ' · made in Settings → Lists, layout &amp; Excel'}</div>
         </div>
         ${
           template.rowPer === 'request'

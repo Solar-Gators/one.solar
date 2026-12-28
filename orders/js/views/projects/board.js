@@ -328,7 +328,7 @@ function boardSettings(scope, columns, config) {
   const extras = [...CARD_EXTRAS, ...scope.fields.filter((f) => !f.archived_at && f.type !== 'formula' && f.type !== 'longtext' && f.type !== 'richtext').map((f) => [`cf.${f.key}`, f.name])];
   return formDialog({
     title: 'Columns and cards', submit: 'Apply', wide: true,
-    body: `<p class="muted">A column can hold several statuses. A limit warns when a column has too much in it at once. Apply, then "Save" or "Save as…" to keep it.</p>
+    body: `<p class="muted">A column can hold several statuses. A limit warns when a column has too much in it at once. Apply, then "Save changes" or "Save as a new board…" to keep it.</p>
       <div data-cols></div><p class="hint" data-missing></p><p><button type="button" class="btn btn-sm" data-add-col>+ Column</button></p>
       <fieldset class="pm-section"><legend>Also show on each card</legend><div class="pm-checks"><label class="pm-check"><input type="checkbox" name="show_parent" ${config.hide_parent ? '' : 'checked'}> Parent</label><label class="pm-check"><input type="checkbox" name="show_top" ${config.show_top ? 'checked' : ''}> Top-level items (epics) as cards of their own</label>${extras.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="extra" value="${esc(k)}" ${(config.card_fields || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>`,
     onOpen(form) {

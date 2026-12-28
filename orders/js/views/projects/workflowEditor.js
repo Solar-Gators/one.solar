@@ -240,7 +240,7 @@ export async function renderWorkflows(el, scope) {
   el.innerHTML = `<div class="pm-toolbar pm-wf-bar"><div class="card-actions"><label class="inline-field">Workflow <select data-wf-pick>${flows.map((w) => `<option value="${esc(w.id)}" ${w.id === wfId ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}${wf ? '' : '<option selected>New workflow</option>'}</select></label>
         <a class="btn btn-sm btn-ghost" href="${scope.base}/workflows/new">+ New workflow</a></div>
       <div class="card-actions"><span class="muted small" data-wf-dirty aria-live="polite"></span><button type="button" class="btn" data-wf-save>Save workflow</button></div></div>
-    <p class="muted small">${wf ? `Used by ${usedBy.map((t) => `<strong>${esc(t.name)}</strong>`).join(', ') || 'no work type yet (pick it on a type in Work types)'}. Version ${wf.version}.` : 'Not saved yet. Pick it on a work type to use it.'}</p>
+    <p class="muted small">${wf ? `Used by ${usedBy.map((t) => `<strong>${esc(t.name)}</strong>`).join(', ') || 'no kind of work yet (pick it in Settings → Kinds of work)'}. Version ${wf.version}.` : 'Not saved yet. Pick it in Settings → Kinds of work to use it.'}</p>
     <section class="card"><h2>Statuses</h2><p class="hint">Type to rename. Drag ⋮⋮ to reorder, or into another column to change whether it counts as to do, in progress or done. New items start in the first one.</p>
       <div class="pm-wf-lanes" data-wf-statuses></div></section>
     <section class="card"><h2>How items move</h2>
@@ -454,7 +454,7 @@ function moveDialog(b, cfg, m, tr, { fixed = false } = {}) {
           <label class="pm-check"><input type="checkbox" name="approval" ${tr?.require_approval ? 'checked' : ''}> Approval by someone whose role may approve</label>
           <label class="pm-check"><input type="checkbox" name="noself" ${tr?.no_self_approval ? 'checked' : ''}> …who isn't the item's owner</label></div>
         <p>Only when: <span data-cond-text class="muted">${esc(filterText(conditions) || 'always')}</span> <button type="button" class="btn btn-sm" data-cond>Set a condition</button></p>
-        <p class="hint">More fields can be asked for (not required) on this move's own form: Settings → Forms → "When making a move".</p></fieldset>
+        <p class="hint">More fields can be asked for (not required) on this move's own form: Settings → Kinds of work → Form &amp; fields → "When making a move".</p></fieldset>
       <fieldset class="pm-section"><legend>Then, right after the move</legend>${acts.html()}</fieldset>`,
     onOpen(form) {
       acts.bind(form);

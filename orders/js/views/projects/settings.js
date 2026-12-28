@@ -10,7 +10,7 @@ import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { pm } from '../../projects/api.js';
 import { CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
-import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, formSections, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
+import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, formSections, canCreateProjects, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
 import { renderWorkflows, actionsEditor } from './workflowEditor.js';
 import { applyConfigDialog, download } from './templates.js';
 
@@ -185,7 +185,7 @@ async function people(el, { b, project, cfg, reload }) {
       <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: outside.map((p) => p.id) })}
         <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => r.key === 'contributor')?.id)}</select><button type="submit" class="btn">Add</button></form>
       <p class="hint">You can only hand out roles that can do no more than your own.</p></section>
-    ${crew.length ? `<section class="card"><h2>In ${esc(sub)}</h2><p class="muted">They're in the subsystem, so they can work here without being added above. Who is in it is set in Admin.</p>
+    ${crew.length ? `<section class="card"><h2>In ${esc(sub)}</h2><p class="muted">They're in the subsystem, so they can work here without being added above. Who is in it is set on <a href="../people/#/people">People</a>.</p>
       <ul class="pm-mini">${crew.map((x) => `<li>${avatar(b, x.user_id)} ${esc(personName(b, x.user_id))}${x.leads ? ' <span class="muted">Subsystem lead</span>' : ''}</li>`).join('')}</ul></section>` : ''}`;
   el.addEventListener('change', async (e) => {
     const user = e.target.closest('[data-user]')?.dataset.user;
@@ -598,7 +598,7 @@ async function templates(el, { b, project, reload }) {
       <div class="pm-filters"><select data-from aria-label="Take it from"><optgroup label="Templates">${list.map((t) => opt(`t:${t.id}`, t.name)).join('')}</optgroup>
         ${others.length ? `<optgroup label="Other spaces">${others.map((p) => opt(`p:${p.id}`, p.name)).join('')}</optgroup>` : ''}</select>
         <button type="button" class="btn" data-apply>Choose parts and preview…</button></div>
-      <p class="hint"><a href="#/projects/templates">All templates</a></p></section>`;
+      ${canCreateProjects() ? '<p class="hint"><a href="#/projects/templates">All templates</a></p>' : ''}</section>`;
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     if (!t) return;

@@ -405,7 +405,7 @@ export async function stockDialog(kind, b, ctx) {
           <div class="field span-2"><label for="a-source">Where it came from</label><input id="a-source" name="source" maxlength="200" placeholder="e.g. donation, leftover from the old car"></div>
           <div class="field span-2"><label for="a-cost">Cost per ${esc(item.unit)} <span class="muted">(optional)</span></label><input id="a-cost" name="unit_cost" type="number" min="0" step="any" inputmode="decimal"></div>
         </div>
-        <p class="hint">Bought through Orders? Receive it from the order instead (Receive → From Orders), so Orders knows it arrived.</p>
+        <p class="hint">Bought through Orders? Receive it from the order instead (More tools → Receive part of an order), so Orders knows it arrived.</p>
         <label class="inline-check"><input type="checkbox" name="quarantine"> Set it aside on arrival (to be checked before anyone uses it)</label>
         ${dateField}${note}`,
       open: toggleNewLot,
