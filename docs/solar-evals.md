@@ -107,6 +107,7 @@ You can copy questions from the defaults, other questionnaires and other evaluat
 - **If something can't be saved** (your answers, your comments or your notes), it says so and keeps trying. Going to another page keeps you on the eval once, with your text still there; leave again to go without saving it. Mark finished, Share, Submit and the meeting wait until everything is saved.
 - **Mark finished** checks for unrated rows and for missing evidence. Then the buttons follow the kind: **Schedule meeting**, **Share**.
 - **The banner** on every eval says who can read it now and who will next.
+- **If Evals can't load** (a dropped connection), it says so with **Try again**. You're still signed in: the sign-in page only shows when nobody is.
 - **Print / PDF** prints the filled-in form on the same landscape pages as the paper one.
 
 For testing on your own computer, run `npm run dev:fake` and open `/evals/`: it shares the practice copy's in-browser database with every other app.

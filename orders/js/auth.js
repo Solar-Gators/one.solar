@@ -8,6 +8,7 @@
 import { supabase, siteUrl } from './supabase.js';
 import { emailLink } from './emailLink.js';
 import { draftsFor, forgetDrafts } from '../../shared/drafts.js';
+import { personIs, askWith } from './whoAsked.js';
 
 /** The apps the home screen last showed this person: the next one on this computer starts without them. */
 const forgetApps = () => { try { localStorage.removeItem('onesolar:apps'); } catch {} };
@@ -20,6 +21,12 @@ const state = {
   recovering: false, // true after opening a password-reset link
   removed: false, // signed in, but the account was removed (035): signed out with a note
 };
+
+// The sign-in itself, for a read that failed: it goes a moment before this page hears of signing out.
+askWith(async () => {
+  const { data, error } = await supabase.auth.getSession();
+  return error ? undefined : data.session?.user?.id || null;
+});
 
 async function loadProfile() {
   const uid = state.session?.user?.id;
@@ -42,6 +49,7 @@ async function loadProfile() {
     // Their account was removed while they were signed in: sign out, and say why on the sign-in page.
     state.removed = true;
     state.session = null;
+    personIs(null);
     state.permissions = new Set();
     forgetDrafts();
     forgetApps();
@@ -131,6 +139,7 @@ export const auth = {
   async init(onChange, readSettings) {
     const { data } = await supabase.auth.getSession();
     state.session = data.session;
+    personIs(state.session?.user?.id);
     const uid = () => state.session?.user?.id;
     const asked = uid();
     const early = readSettings();
@@ -140,6 +149,7 @@ export const auth = {
     supabase.auth.onAuthStateChange((event, session) => {
       const userChanged = session?.user?.id !== state.session?.user?.id;
       state.session = session;
+      personIs(session?.user?.id);
       if (event === 'PASSWORD_RECOVERY') state.recovering = true;
       // Token refreshes also fire events; only re-render when the user changes.
       // (Supabase advises not awaiting its own calls inside this callback.)
