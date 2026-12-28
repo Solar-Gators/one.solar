@@ -178,9 +178,13 @@ const quantityIn = (text) => {
 const cents = (n) => Math.round(n * 100) / 100;
 const near = (a, b, by = 0.011) => Math.abs(a - b) <= by;
 /** What a column's own name says it holds: 'one' (the price of one), 'all' (the whole row), or '' when it doesn't say. */
-const priceKind = (name) => (/unit|each|\bper\b|\//i.test(name) ? 'one' : /total|gross|\ball\b/i.test(name) ? 'all' : '');
+const priceKind = (name) => (/unit|each|\bper\b|\/\s*(ea|pcs?|pieces?|items?|one)\b/i.test(name) ? 'one' : /total|gross|\ball\b/i.test(name) ? 'all' : '');
 /** Whether a total has shipping in it: 'in', 'out', or '' when its name doesn't say. */
-const shippingKind = (name) => (/before|excl|without|w\/o|\bno\b|gross|\bsub/i.test(name) ? 'out' : /incl|with|after/i.test(name) ? 'in' : /total|amount/i.test(name) ? '' : 'out');
+const shippingKind = (name) => {
+  if (/gross|\bsub/i.test(name) || /(before|excl|without|w\/o|\bno\b).*ship/i.test(name)) return 'out';
+  if (/(incl|with|after|w\/|\+|and|&).*ship|shipped/i.test(name)) return 'in';
+  return /total|amount/i.test(name) ? '' : 'out';
+};
 /** The one thing every row that shows it agrees on. */
 const agreed = (list) => (list.length && list.every((x) => x === list[0]) ? list[0] : '');
 
@@ -218,7 +222,8 @@ export function readMoney(sheet, m, answers = {}) {
   const wonder = (key, x) => (ask[key] ||= []).push(x);
 
   for (const x of rows) {
-    const byPrice = () => (kind === 'all' ? x.price : x.price * x.qty);
+    const priceShipped = priceCol && shippingKind(priceCol) === 'in' && x.ship <= x.price ? x.ship : 0;   // "Cost incl. shipping"
+    const byPrice = () => (kind === 'all' ? x.price - priceShipped : x.price * x.qty);
     const byTotal = () => {
       if (!x.ship || x.ship > x.total) return x.total;
       const has = x.shipped || shipped;
@@ -283,8 +288,8 @@ export function guessSubsystem(value, subsystems) {
 
 // "Not ordered yet", "To be ordered", "Waiting to order": what hasn't happened, taken out before looking for what has
 const NOT_YET = /\b(not|never|no|to be|to|will|should|can|must|needs?|waiting (for|on|to)|awaiting|pending|ready to)\s+((yet|to|be|been|being)\s+)*(?!(but|and|yet)\b)\w+/g;
-const NO_ANSWER = /^(no|n|none|false|n\/?a|[-?]+|tb[dac]|unapproved|maybe|undecided|(pending|waiting|awaiting|not|needs?|on hold|in review|under review)\b.*)$/i;   // in the approval column: nobody approved it
-const REFUSED = /^(denied|rejected|declined|disapproved|refused)\b|\bdo not\b(?!.*\byet\b)/i;
+const NO_ANSWER = /^(n|none|nope|false|n\/?a|[-?]+|tb[dac]|unapproved|maybe|undecided|(no|never|pending|waiting|awaiting|not|needs?|ask|on hold|in review|under review)\b.*|.*(\?|\bpending\b.*))$/i;   // in the approval column: nobody approved it
+const REFUSED = /^(?!.*\bnot (denied|rejected|declined|refused)\b).*\b(denied|rejected|declined|disapproved|refused)\b|\bdo not\b(?!.*\byet\b)/i;
 const WAITS = /\b(not|never|no|to|will|should|can|must|needs?)\b.*\b(order|buy|bought|purchas|approv|plac|submit|review|start|sent|paid)|\bunordered|pending|wait|on hold|submitted|requested|in review|under review|^new$|^open$|^to ?-?do$|^tb[da]$/;
 /** "Haven't", "havent" and "haven’t" all say "not". */
 const plainNot = (text) => text.toLowerCase().replace(/\b(ha(ve|s|d)|is|are|wa?s|were|did|do|does|could|would|should|wo|ca)n['’]?t\b/g, (w) => (/^do(es)?n/.test(w) ? 'do not' : 'not'));
@@ -357,10 +362,12 @@ export function toRequests(sheet, { config, itemFields, subsystemMap = {}, answe
     const subteam = get(first, m.subteam);
     if (subteam) subteams.add(subteam);
     const statusText = get(first, m.status);
-    const approver = NO_ANSWER.test(plainNot(get(first, m.approver)).trim()) ? '' : get(first, m.approver);
+    const approval = get(first, m.approver);
+    const open = NO_ANSWER.test(plainNot(approval).trim()) && !REFUSED.test(plainNot(approval));
+    const approver = open ? '' : approval;
     const { status, refused, unknown } = readStatus(statusText, approver);
     // what the order itself won't show
-    const sheetSaid = [unknown && `Status in the sheet: ${unknown}`, approver && ['Submitted', refused && 'Rejected'].includes(status) && `Approval in the sheet: ${approver}`];
+    const sheetSaid = [open && /\w\W+\w+\W+\w|\w.*[?(]/.test(approval) && `Approval in the sheet: ${approval}`, unknown && `Status in the sheet: ${unknown}`, approver && ['Submitted', refused && 'Rejected'].includes(status) && `Approval in the sheet: ${approver}`];
 
     const items = rows.map((r, i) => {
       const qtyText = get(r, m.quantity);

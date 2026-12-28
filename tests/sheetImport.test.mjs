@@ -181,6 +181,23 @@ test('orders that weren\'t placed or approved don\'t come in as if they were; an
   }
 });
 
+test('a "/" in a name isn\'t the price of one, and shipping inside a cost isn\'t added again', () => {
+  for (const name of ['Cost w/o shipping', 'Cost w/ shipping', 'Price (w/o tax)']) assert.deepEqual(asked(built(['Requester', 'Item', 'Qty', name], [['Sam', 'Cells', '10', '100']])), { price: [2] }, name);
+  assert.deepEqual(totals(built(['Requester', 'Item', 'Qty', 'Price/ea'], [['Sam', 'Cells', '10', '100']])), [1000]);
+  for (const name of ['Cost w/ shipping', 'Cost incl. shipping']) assert.deepEqual(totals(built(['Requester', 'Item', 'Qty', name, 'Shipping'], [['Sam', 'Cells', '10', '108', '8']], { price: 'all' })), [108], name);
+  const taxed = [['Sam', 'Cells', '10', '8', '107']];
+  assert.deepEqual(asked(built(['Requester', 'Item', 'Qty', 'Shipping', 'Total (incl. tax)'], taxed)), { shipping: [2] }, 'tax isn\'t shipping');
+  assert.deepEqual(totals(built(['Requester', 'Item', 'Qty', 'Shipping', 'Total (with tax & shipping)'], taxed)), [107]);
+});
+
+test('an approval column that says no, or not yet, in more words', () => {
+  const read = (a) => toRequests(sheetOf(['Requester', 'Item', 'Status', 'Approved by'], ['Sam', 'Fuse', '', a]), { config: CONFIG, itemFields: [] }).requests[0];
+  for (const a of ['No, too expensive', 'No - over budget', 'Blake (pending)', 'Blake said maybe?', 'Ask Blake Hall']) assert.deepEqual([read(a).status, read(a).approver, read(a).items[0].notes], ['Submitted', '', `Approval in the sheet: ${a}`], a);
+  for (const a of ['Blake denied', 'Blake: rejected', 'No, Blake rejected it']) assert.deepEqual([read(a).status, read(a).approver], ['Rejected', ''], a);
+  for (const a of ['Blake', 'Noah', 'Yes', 'Blake - approved']) assert.deepEqual([read(a).status, read(a).approver, read(a).items[0].notes], ['Approved', a, ''], a);
+  assert.equal(read('No').items[0].notes, '');
+});
+
 test('a quantity like 1,000 is a thousand, and 30 February is no date', () => {
   const r = built(['Requester', 'Date', 'Item', 'Qty', 'Unit price'], [['Sam', '2026-02-30', 'Screws', '1,000', '0.1']]).requests[0];
   assert.deepEqual([r.total, r.date, r.undated], [100, null, [2]]);
