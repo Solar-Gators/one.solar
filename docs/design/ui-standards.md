@@ -35,7 +35,7 @@ app's stylesheet: dark mode only follows the variables.
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
 - Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
-- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Opened with Enter, the panel takes the
+- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Back closes the panel, Forward opens it again. Opened with Enter, the panel takes the
   keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few
   things people scan for; the rest is on the item itself. Their toolbar opens from one Filter button: `filterSheet()` in

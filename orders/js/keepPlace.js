@@ -12,6 +12,11 @@ const newKey = () => Math.random().toString(36).slice(2, 10);
 let spots = {};
 let key = null;
 let release = 0;
+let stepper = null, drawn = null;
+
+/** `fn(state)`: Back or Forward between two entries of the same page (the panel beside a list open, or not: peek.js). True if it set the
+ *  address itself. `shown()`: a page was just drawn. */
+export const onStep = (fn, shown) => ([stepper, drawn] = [fn, shown]);
 
 const save = () => {
   try {
@@ -50,16 +55,28 @@ export function startPlaces() {
   let back = arrive();
   let moving = true;   // on the way to another page: what scrolls now isn't the person
   let sameAddress = 0;
-  const stayed = () => (moving = false);
+  let away = false;     // …and that page isn't drawn yet
+  const stayed = () => (moving = away = false);
   addEventListener('scroll', () => {
     if (!moving) spots[key] = Math.round(window.scrollY);
   }, { passive: true });
   addEventListener('pagehide', save);
+  // Back or Forward stayed on this page: { placed: its address is right }. Two quick ones can both come before the first hashchange.
+  let step = null;
   addEventListener('popstate', () => {   // just before the hashchange (there's none for a link to this same address)
-    moving = true;
+    const was = key;
     back = arrive();
-    sameAddress = setTimeout(stayed);
+    away ||= was !== key;
+    step = stepper && !away ? { placed: stepper(history.state) } : null;
+    moving = !step;
+    clearTimeout(sameAddress);
+    if (!step) sameAddress = setTimeout(stayed, 100);
   });
+  addEventListener('hashchange', (e) => {   // before anyone else hears it: this page isn't left, and keeps the filters it has now
+    if (!step || history.state?.place !== key) return;
+    if (!step.placed) history.replaceState(history.state, '', e.oldURL);
+    e.stopImmediatePropagation();
+  }, true);
   return {
     here() {   // Finances changes the address itself, without a hashchange: that's a new entry too
       if (history.state?.place === key) return;
@@ -75,7 +92,8 @@ export function startPlaces() {
         if (y) room(y + window.innerHeight);
         window.scrollTo(0, y);
       }
-      moving = false;
+      moving = away = false;
+      drawn?.();
     },
   };
 }

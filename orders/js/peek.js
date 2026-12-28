@@ -7,6 +7,8 @@
  *   - Ctrl / ⌘ / Shift / middle click, and phones (up to 760px wide), still open the full page.
  *   - Drawn again after a save, it keeps its place, the focus and what was being typed (keepTyping.js). Anything changed
  *     in it shows in the list behind it: at once where the address says which record is open (share), else when it closes.
+ *   - The open panel is one step in the browser's history: Back closes it (the list stays as it is), Forward opens it
+ *     again. With a dialog open, Back closes only that, and asks first if something was typed in it. The next record takes the same step. history.state: { panel: its record, over: a step of its own, who }.
  *   - Opened from the keyboard, the panel takes the keyboard; closing it goes back to the row.
  *
  *   bindPeek(listContainer, { ctx: { config, rerender } });        // rows: <tr data-href="#/requests/SG27-104">
@@ -16,9 +18,12 @@
  */
 import { esc, errorBox } from './ui.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
-import { keepSections } from './keepPlace.js';
+import { keepSections, onStep } from './keepPlace.js';
+import { askLeave } from './leaveGuard.js';
+import { closePicker } from './views/projects/pick.js';
 import { toast } from '../../shared/toast.js';
 import { draftOwner } from '../../shared/drafts.js';
+import { isLocked } from '../../shared/person-lock.js';
 
 // Which pages can be peeked, by their address: the record's id from the address, and how to draw its page.
 const KINDS = [
@@ -44,6 +49,64 @@ const byKeyboard = (e) => e.detail === 0;
 const focusRow = (row) => (row?.matches('tr:not([tabindex])') ? row.querySelector(`a[href="${CSS.escape(hrefOf(row))}"]`) || row.querySelector('a[href]') || row : row)?.focus({ preventScroll: true });
 
 let panel = null;   // the one panel on the page: { el, body, list, href, changed, ctx, seq }
+let closing = null;   // × or Esc is on its way back to the list's own step: { p, done (a promise) }
+const bound = new WeakMap();   // the lists that open records beside them ([data-peeks]): { ctx, share }
+
+/** The address and history.state for the open record: a new step when the panel opens over its list, else the one there is. */
+function mark(href, share, opened) {
+  const state = { ...history.state, panel: href, who: draftOwner() };
+  if (opened && !history.state?.panel) history.pushState({ ...state, over: true }, '', share?.(href));
+  else history.replaceState(state, '', share?.(href));
+}
+
+/** Closed with × or Esc: the panel's step goes too, or Back would do nothing the next time. `gone`: Forward has nothing to open. */
+async function unmark(p, gone) {
+  const { panel: open, over, who, ...list } = history.state || {};
+  if (!over || gone) history.replaceState(list, '', p.share?.(null));
+  if (!over) return;
+  const done = new Promise((ok) => {
+    addEventListener('popstate', () => setTimeout(ok), { once: true });
+    setTimeout(ok, 1000);
+  });
+  closing = { p, done };
+  history.back();
+  await done;
+  closing = null;
+}
+
+/** The record this step in the history is about. True: the address is right too. */
+function openMarked() {
+  const { panel: href, who, over, ...list } = history.state;
+  if (who !== draftOwner()) return void history.replaceState(list, '');   // someone else had it open
+  const lists = [...document.querySelectorAll('[data-peeks]')];
+  const at = lists.find((l) => rowsOf(l).some((r) => hrefOf(r) === href)) || lists[0];
+  return !!at && openPeek(at, href, bound.get(at)) && !!bound.get(at).share;
+}
+
+const typedIn = new WeakSet();   // dialogs something was typed or picked in
+document.addEventListener('input', (e) => { const d = e.target.closest?.('dialog'); if (d) typedIn.add(d); }, true);
+async function closeDialog(dialog) {
+  if (!typedIn.has(dialog) || await askLeave()) dialog.close();
+}
+
+onStep((state) => {
+  if (isLocked()) return true;
+  const { share } = closing?.p || panel || {};
+  if (closing) share && history.replaceState(state, '', share(null));
+  else if (panel && !state?.panel) {
+    const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+    if (dialog) {   // Back closes that first: the panel stays, and so does its step
+      history.forward();
+      closeDialog(dialog);
+    } else {
+      closePicker();
+      close({ stepped: true });
+    }
+  } else if (state?.panel) return state.panel === panel?.href || openMarked();   // (the same one: a dialog was closed instead)
+  return !!share;
+}, () => {   // after a page is drawn: back from a record's full page, or loaded again, the panel is as it was
+  if (history.state?.panel && !panel && !closing && !isLocked()) openMarked();
+});
 
 function rowsOf(list) {
   // rows with data-href, or (W1) links to records: one per record, in page order
@@ -55,7 +118,7 @@ function rowsOf(list) {
   });
 }
 
-async function close({ refresh = true, leaving = false } = {}) {
+async function close({ refresh = true, leaving = false, stepped = false, gone = false } = {}) {
   if (!panel) return;
   const p = panel;
   const had = p.el.contains(document.activeElement);
@@ -65,9 +128,10 @@ async function close({ refresh = true, leaving = false } = {}) {
   document.querySelectorAll('.is-peeked').forEach((r) => r.classList.remove('is-peeked'));
   removeEventListener('hashchange', onHash);
   // on the way to another page the address is that page's already: putting the board's there would send the next save back to the board
-  if (p.share && !leaving) history.replaceState(history.state, '', p.share(null));
+  if (stepped && p.share) history.replaceState(history.state, '', p.share(null));
   document.removeEventListener('keydown', onKey, true);
   if (refresh) focusRow(p.lastRow);
+  if (!leaving && !stepped) await unmark(p, gone);
   if (!refresh || !p.changed || !(p.share || p.list.isConnected)) return;
   await p.ctx.rerender?.();
   // the list was drawn again, so that row is a new one (unless they've gone on to something else meanwhile)
@@ -101,10 +165,12 @@ function onKey(e) {
   show(panel.list, next, panel.ctx);
 }
 
-async function show(list, row, ctx, share = null, takeKeyboard = false) {
+async function show(list, row, ctx, share = null, takeKeyboard = false, linked = false) {
+  if (closing) await closing.done;
   const href = hrefOf(row);
   const found = kindOf(href);
   if (!found) return;
+  const opened = !panel && !linked;
   if (!panel) {
     const el = document.createElement('aside');
     el.className = 'peek';
@@ -137,8 +203,7 @@ async function show(list, row, ctx, share = null, takeKeyboard = false) {
   panel.el.classList.toggle('peek-wide', !!found.kind.wide);
   document.querySelectorAll('.is-peeked').forEach((r) => r.classList.remove('is-peeked'));
   if (row.isConnected) (markOf(row).classList.add('is-peeked'), row.scrollIntoView({ block: 'nearest' }));
-  // the address says which record is open (replaceState: no page change, no new history entry)
-  if (panel.share) history.replaceState(history.state, '', panel.share(href));
+  mark(href, panel.share, opened);
   panel.el.querySelector('.peek-title').textContent = found.kind.label;
   panel.el.querySelector('[data-peek-full]').setAttribute('href', href);
   panel.at = -1;
@@ -211,8 +276,11 @@ async function refreshList(p) {
   steps();
 }
 
+const binds = (list, how) => (list.setAttribute('data-peeks', ''), bound.set(list, how));
+
 export function bindPeek(list, { ctx }) {
   if (!list) return;
+  binds(list, { ctx, share: null });
   list.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || narrow()) return;
     const row = e.target.closest('tr[data-href]');
@@ -232,6 +300,7 @@ export function bindPeek(list, { ctx }) {
  */
 export function bindPeekLinks(list, { ctx, share = null }) {
   if (!list) return;
+  binds(list, { ctx, share });
   list.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || narrow()) return;
     const a = e.target.closest('a[href^="#/"]');
@@ -245,7 +314,7 @@ export function bindPeekLinks(list, { ctx, share = null }) {
 /** W1: open one record in the panel by its address (e.g. from ?item= in a shared link). */
 export function openPeek(list, href, { ctx, share = null }) {
   if (!kindOf(href) || narrow()) return false;
-  const a = [...(list?.querySelectorAll('a[href^="#/"]') || [])].find((x) => x.getAttribute('href') === href) || Object.assign(document.createElement('a'), { href });
+  const a = (list && rowsOf(list).find((r) => hrefOf(r) === href)) || [...(list?.querySelectorAll('a[href^="#/"]') || [])].find((x) => x.getAttribute('href') === href) || Object.assign(document.createElement('a'), { href });
   if (!a.isConnected) a.setAttribute('href', href);
   if (panel?.href === href) {   // it's open already: only the list behind it is new
     Object.assign(panel, { list: list || document.body, ctx, share, lastRow: a });
@@ -253,12 +322,12 @@ export function openPeek(list, href, { ctx, share = null }) {
     steps();
     return true;
   }
-  show(list || document.body, a, ctx, share);
+  show(list || document.body, a, ctx, share, false, true);
   return true;
 }
 
 /** The record in the panel is gone (deleted): close it, and draw the list without it. */
-export const closeAfter = () => { if (panel) panel.changed = true; close(); };
+export const closeAfter = () => { if (panel) panel.changed = true; close({ gone: true }); };
 
 /** Close the panel (e.g. before a list redraws itself from scratch). */
 export const closePeek = () => close({ refresh: false });
