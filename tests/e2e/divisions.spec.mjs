@@ -1,5 +1,5 @@
 /**
- * Admin → Divisions & subsystems (143) on the fake backend: adding, choosing a lead, moving, archiving with Undo, and
+ * Admin → Divisions & subsystems (146) on the fake backend: adding, choosing a lead, moving, archiving with Undo, and
  * Orders' subsystem choices following a rename. Linking an old choice, and taking that back.
  */
 import { test, expect } from '@playwright/test';
@@ -75,6 +75,34 @@ test.describe.serial('divisions and subsystems', () => {
     await expect(page.locator('[data-link="Aero"]')).toBeVisible();
     await page.click('[data-own="Other"]');
     await expect(page.locator('[data-own="Other"]')).toHaveCount(0);
+  });
+
+  test('one of Orders\' own choices is no name for a subsystem; the page says the Space keeps its name', async () => {
+    await open(page, '/admin/#/admin/org', '.orgl-row');
+    await expect(page.locator('#app')).toContainText('Its Workbench Space keeps the name it has');
+    await expect(page.locator('#app')).not.toContainText('everywhere at once');
+    await menu('Motor', 'rename-sub');
+    await page.fill('#ask-text', 'Other');
+    await answer(page);
+    await expect(page.locator('[data-err]')).toContainText('"Other" is a choice of its own in Orders');
+    await expect(row('Motor')).toHaveCount(1);
+  });
+
+  test('an Inventory manager renames: Orders keeps its name, and the page says so', async () => {
+    const mine = `(select id from profiles where email = $1)`;
+    await sql(page, `delete from profile_roles where user_id = ${mine}`, [ADMIN.email]);
+    await sql(page, `insert into profile_roles (user_id, role) select id, r from profiles, unnest(array['member', 'inventory_manager']) r where email = $1`, [ADMIN.email]);
+    await page.goto('about:blank');   // a fresh page, with the new role
+    await open(page, '/admin/#/admin/org', '.orgl-row');
+    await menu('Motor', 'rename-sub');
+    await page.fill('#ask-text', 'Drive');
+    await answer(page);
+    await expect(page.locator('.os-toast')).toContainText('Motor is Drive now. Orders still says Motor');
+    const [{ list }] = await sql(page, `select value -> 'subsystems' as list from app_settings where key = 'form'`);
+    expect(list).toContain('Motor');
+    expect(list).not.toContain('Drive');
+    await page.click('.os-toast-undo');
+    await expect(row('Motor')).toHaveCount(1);
   });
 
   test('a member doesn\'t get the page', async () => {

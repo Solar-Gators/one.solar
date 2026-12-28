@@ -1,5 +1,5 @@
 /**
- * Orders' subsystem list and the team's divisions & subsystems are one linked list (143): the first run changes nothing,
+ * Orders' subsystem list and the team's divisions & subsystems are one linked list (146): the first run changes nothing,
  * a rename follows everywhere a name was kept, adding and archiving follow, Orders keeps choices of its own, and linking
  * an old choice can be undone. Who may do it stays as it was.
  *
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb, MIGRATIONS_DIR } from './support/supabase-stub.mjs';
 
-const db = await freshDb({ upTo: 142 });
+const db = await freshDb({ upTo: 145 });
 let passed = 0;
 async function test(name, fn) {
   try {
@@ -75,11 +75,11 @@ const electrical = await mkSub('Electrical', 30);
 const q1 = await ask('Battery'), q2 = await ask('Elec'), q3 = await ask('Solar  array'), q4 = await ask('Other');
 await db.query(`insert into season_budgets (season, budgets) values ('2024-2025', '{"amounts": {"Battery": "50.00"}, "order": ["Battery"]}')`).catch(() => {});
 
-console.log('Orders and the team share one subsystem list (143)');
+console.log('Orders and the team share one subsystem list (146)');
 
 await test('the first run changes no name, choice, rule or budget; a request whose name only differs in spaces gets its link', async () => {
   const before = JSON.stringify([await setting('form'), await setting('workflow'), await setting('appearance')]);
-  await db.exec(readFileSync(new URL('143_people_and_org.sql', MIGRATIONS_DIR), 'utf8'));
+  await db.exec(readFileSync(new URL('146_people_and_org.sql', MIGRATIONS_DIR), 'utf8'));
   assert.equal(JSON.stringify([await setting('form'), await setting('workflow'), await setting('appearance')]), before);
   assert.deepEqual([(await req(q3)).subsystem, (await req(q3)).subsystem_id, (await req(q2)).subsystem_id, (await req(q4)).subsystem_id], ['Solar  array', array, null, null]);
 });
@@ -182,9 +182,109 @@ await test('"Other" stays Orders\' own; settings changed since: Undo says so ins
 
 await test('an approval rule can\'t be changed by a rename: refused when the new name has a rule of its own', async () => {
   const w = await setting('workflow');
-  await put('workflow', { ...w, rules: [...w.rules, { id: 'r2', when: { field: 'subsystem', op: 'equals', value: 'Aero' }, then: { type: 'any' } }] });
-  await rejects(rpc(admin, 'org_save_subsystem', { p_id: battery, p_division: div, p_name: 'Aero', p_sort: 10 }), /approval rule treats it differently/);
-  assert.equal((await one('select name from org_subsystems where id = $1', [battery])).name, 'Battery');
+  await put('workflow', { ...w, rules: [...w.rules, { id: 'r2', when: { field: 'subsystem', op: 'equals', value: 'Battery Trailer' }, then: { type: 'any' } }] });
+  await rejects(rpc(admin, 'org_save_subsystem', { p_id: electrical, p_division: div, p_name: 'Battery Trailer', p_sort: 10 }), /approval rule treats it differently/);
+  assert.equal((await one('select name from org_subsystems where id = $1', [electrical])).name, 'Electrical');
+});
+
+// ---- What a rename may never do: take in what wasn't the subsystem's, or do more than the person could do in Orders ----
+const rename = (by, id, name) => rpc(by, 'org_save_subsystem', { p_id: id, p_division: div, p_name: name, p_sort: null });
+const strip = (w) => ({ ...w, budgets: { ...w.budgets, rev: 0 } });
+const orders = async () => ({ form: { ...(await setting('form')), renamedSubsystems: 0 }, workflow: strip(await setting('workflow')), look: await setting('appearance') });
+const lines = async () => (await db.query(`select id, subsystem, subsystem_id, data ->> 'budget_line' line from requests order by id`)).rows;
+
+await test('a rename to one of Orders\' own choices is refused, and nothing changes', async () => {
+  const [o, l] = [await orders(), await lines()];
+  assert.ok((await choices()).includes('Other'));
+  for (const name of ['Other', 'OTHER', 'Aero']) await rejects(rename(admin, electrical, name), /is a choice of its own in Orders.*Pick another name/s);
+  assert.equal((await one('select name from org_subsystems where id = $1', [electrical])).name, 'Electrical');
+  assert.deepEqual([await orders(), await lines()], [o, l]);
+});
+
+await test('renamed and back: only the subsystem\'s own requests and money move, not others that already had the name', async () => {
+  // requests and a purchase with a name that is no choice any more, and no subsystem's
+  const wing = await rpc(admin, 'org_save_subsystem', { p_id: null, p_division: div, p_name: 'Wing', p_sort: 90 });
+  const w = await setting('workflow');
+  await put('workflow', { ...w, budgets: { ...w.budgets, amounts: { ...w.budgets.amounts, Wing: '70.00' } } });
+  const [mine, stray] = [await ask('Wing'), await ask('Other')];
+  await db.exec('alter table requests disable trigger user');
+  await db.query(`update requests set subsystem = 'Shell', subsystem_id = null, data = data || '{"budget_line": "Shell"}' where id = $1`, [stray]);
+  await db.exec('alter table requests enable trigger user');
+  const bill = (c) => one(`insert into finance_purchases (season, description, amount, category) values (current_season(), 'Resin', 5, $1) returning id`, [c]);
+  const [myBill, strayBill] = [(await bill('Wing')).id, (await bill('Shell')).id];
+  const category = async (id) => (await one('select category c from finance_purchases where id = $1', [id])).c;
+  for (const settingsChanged of [false, true]) {
+    const before = [await req(mine), await req(stray)];
+    await rename(admin, wing, 'Shell');
+    assert.deepEqual([(await req(mine)).subsystem, (await req(mine)).line, await category(myBill)], ['Shell', 'Shell', 'Shell']);
+    const since = await ask('Shell');
+    if (settingsChanged) await put('form', { ...(await setting('form')), oneVendorPerRequest: true });
+    await rename(admin, wing, 'Wing');
+    assert.deepEqual([await req(mine), await req(stray)], before);
+    assert.deepEqual([await category(myBill), await category(strayBill)], ['Wing', 'Shell']);
+    assert.deepEqual([(await req(since)).subsystem, (await req(since)).line], ['Wing', 'Wing'], 'asked for in between: this subsystem\'s, so it comes along');
+  }
+  // on to a third name: the others still stay
+  await rename(admin, wing, 'Shell');
+  await rename(admin, wing, 'Skin');
+  assert.deepEqual([(await req(mine)).subsystem, (await req(stray)).subsystem, (await req(stray)).line, await category(strayBill)], ['Skin', 'Shell', 'Shell', 'Shell']);
+  await rename(admin, wing, 'Wing');
+});
+
+await test('renamed onto another subsystem\'s name and back: the form\'s "show if", rules, colors and budget are as they were', async () => {
+  const other = (await one(`select id from org_divisions where name = 'Operations'`)).id;
+  const gears = await rpc(admin, 'org_save_subsystem', { p_id: null, p_division: other, p_name: 'Gears', p_sort: 50 });
+  const f = await setting('form');
+  await put('form', { ...f, requestFields: f.requestFields.map((x) => (x.key === 'hv' ? { ...x, showIf: { field: 'subsystem', op: 'equals', value: 'Electrical' } } : x)) });
+  const [a, b, o] = [await ask('Gears'), await ask('Electrical'), await orders()];
+  await rpc(admin, 'org_save_subsystem', { p_id: gears, p_division: other, p_name: 'Electrical', p_sort: null });
+  await rpc(admin, 'org_save_subsystem', { p_id: gears, p_division: other, p_name: 'Gears', p_sort: null });
+  assert.deepEqual(await orders(), o);
+  assert.deepEqual([(await req(a)).subsystem, (await req(b)).subsystem, (await req(b)).subsystem_id], ['Gears', 'Electrical', electrical]);
+});
+
+const kit = await person('Kit Keeper', ['member', 'inventory_manager']);
+await test('an Inventory manager can still rename, add, archive, restore and reorder, and Orders stays exactly as it was', async () => {
+  const [o, l] = [await orders(), await lines()];
+  await rename(kit, battery, 'Kit Battery');
+  assert.equal((await one('select name from org_subsystems where id = $1', [battery])).name, 'Kit Battery');
+  await rpc(kit, 'org_archive_subsystem', { p_id: electrical, p_archived: true });
+  await rpc(kit, 'org_archive_subsystem', { p_id: electrical, p_archived: false });
+  await rpc(kit, 'org_add_subsystems', { p_division: div, p_names: ['Kit Corner', 'Shell'] });
+  await rpc(kit, 'org_reorder', { p_kind: 'subsystem', p_ids: [battery, array] });
+  assert.deepEqual([await orders(), await lines()], [o, l]);
+  await rejects(rename(kit, battery, 'Other'), /choice of its own in Orders/);
+  // the old name still means it, as before 146; and its own name can always come back
+  assert.equal((await req(await ask('Battery'))).subsystem_id, battery);
+  await rename(kit, battery, 'Battery');
+  assert.deepEqual(await orders(), o);
+  await rename(kit, battery, 'Kit Battery');
+  await rename(admin, battery, 'Battery');   // an Admin puts it back
+  assert.deepEqual(await orders(), o);
+  // ... and the next rename Orders follows still takes its requests and money along
+  const wing = (await one(`select id from org_subsystems where name = 'Wing'`)).id;
+  const flap = await ask('Wing');
+  await rename(kit, wing, 'Kit Wing');
+  await rename(admin, wing, 'Wing');
+  await rename(admin, wing, 'Fin');
+  assert.deepEqual([(await req(flap)).subsystem, (await req(flap)).line], ['Fin', 'Fin']);
+  await rename(admin, wing, 'Wing');
+});
+
+await test('settings.edit alone: the form follows a rename, but never an approval rule or a budget line they couldn\'t change in Orders', async () => {
+  await db.query(`insert into roles (key, label) values ('form_editor', 'Form editor') on conflict do nothing`);
+  await db.query(`insert into role_permissions (role, permission) values ('form_editor', 'settings.edit')`);
+  const fay = await person('Fay Form', ['member', 'form_editor']);
+  await rename(fay, array, 'Panels');
+  assert.ok((await choices()).includes('Panels'), 'no rule and no budget names it: Orders follows');
+  await rename(fay, array, 'Solar Array');
+  const [o, l] = [await orders(), await lines()];
+  await rename(fay, battery, 'Fay Battery');   // a rule and a budget line name it
+  assert.deepEqual([await orders(), await lines()], [o, l]);
+  await rename(fay, battery, 'Battery');
+  const w = await setting('workflow');
+  await put('workflow', { ...w, budgets: { ...w.budgets, amounts: { ...w.budgets.amounts, Aero: '1.00' } } });
+  await rejects(rpc(fay, 'orders_link_subsystem', { p_choice: 'Aero', p_subsystem: battery }), /approval rule or a budget/);
 });
 
 await test('a Member, a Subsystem Lead, a Guest and someone signed out can\'t rename, link, undo or read the links', async () => {

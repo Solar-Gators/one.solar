@@ -144,9 +144,9 @@ Triggers: season_plan_money
 - `import_requests_once(requests jsonb, source_file text, allow_repeat bool)` → int · 142:565 · needs `seasons.manage` · Same as 048, plus: the file's name for the history.
 - `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 013:241 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
 - `mark_received(id uuid, received_date date, notes text)` → void · 033:84 · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
-- `orders_link_subsystem(choice text, subsystem uuid)` → bigint · 143:398 · needs `settings.edit`
-- `orders_subsystem_links()` → jsonb · 143:459 · needs `settings.edit`
-- `orders_unlink_subsystem(change bigint)` → void · 143:427 · needs `settings.edit`
+- `orders_link_subsystem(choice text, subsystem uuid)` → bigint · 146:488 · needs `settings.edit`
+- `orders_subsystem_links()` → jsonb · 146:555 · needs `settings.edit`
+- `orders_unlink_subsystem(change bigint)` → void · 146:520 · needs `settings.edit`
 - `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
 - `rename_category(from text, to text, drop_budget bool)` → int · 097:141 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
 - `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 112:83
@@ -155,7 +155,7 @@ Triggers: season_plan_money
 - `restore_request(id uuid)` → text · 025:281 · needs `request.order`
 - `review_request(id uuid, decision text, comment text)` → void · 117:150 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
 - `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 119:64
-- `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 143:373 · save_request: same as 010, plus History entries for submitting / resubmitting.
+- `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 146:463 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 045:131
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 128:49 · needs `seasons.manage`
 - `save_season_step_seen(season text, step int, choices jsonb, done bool, seen jsonb)` → void · 128:130 · needs `seasons.manage`
@@ -203,7 +203,7 @@ Triggers: season_plan_money
 - `request_name_key(name text)` → text · 112:34
 - `request_part_key(part text, vendor text)` → text · 112:20
 - `request_snapshot(id uuid)` → jsonb · 013:41 · The request and its items as one value, for comparing versions.
-- `request_subsystem(name text, person uuid)` → uuid · 143:340
+- `request_subsystem(name text, person uuid)` → uuid · 146:430
 - `request_total(request_id uuid)` → numeric · 010:57
 - `request_visible(id uuid)` → bool · 099:17 · needs `request.review` / `request.order`
 - `rule_matches(when jsonb, request jsonb, total numeric)` → bool · 010:75 · Does a rule's "when" match this request? Empty conditions match everything.
@@ -244,7 +244,7 @@ Triggers: season_plan_money
 - `notify_request_watchers` · 033:179
 - `os_notice_request` · 113:31
 - `request_item_link` · 142:663
-- `requests_fill_subsystem` · 143:355
+- `requests_fill_subsystem` · 146:445
 - `season_closed_guard` · 138:218
 - `season_keep` · 138:121
 - `season_keep_money` · 138:145

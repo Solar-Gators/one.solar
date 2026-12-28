@@ -108,13 +108,13 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
 - `org_archive_division(id uuid, archived bool)` → void · 050:891 · needs `inventory.manage` / `settings.edit`
 - `org_archive_subsystem(id uuid, archived bool)` → void · 050:946 · needs `inventory.manage` / `settings.edit`
-- `org_choose_leads(subsystem uuid, people uuid[])` → void · 143:26 · needs `users.manage`
+- `org_choose_leads(subsystem uuid, people uuid[])` → void · 146:29 · needs `users.manage`
 - `org_copy_from_evals()` → int · 050:990 · needs `inventory.manage` / `settings.edit`
-- `org_reorder(kind text, ids uuid[])` → void · 143:308
+- `org_reorder(kind text, ids uuid[])` → void · 146:397 · needs `settings.edit`
 - `org_save_division(id uuid, name text, sort int)` → uuid · 050:866 · needs `inventory.manage` / `settings.edit`
 - `org_save_subsystem(id uuid, division uuid, name text, sort int)` → uuid · 050:915 · needs `inventory.manage` / `settings.edit`
 - `person_org_fill_from_evals()` → int · 057:76 · needs `users.manage`
-- `person_save(user uuid, roles text[], items jsonb)` → void · 143:488
+- `person_save(user uuid, roles text[], items jsonb)` → void · 146:584
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 142:171 · needs `users.manage` · Same as 044, except: only once.
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
@@ -135,7 +135,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (54)
+## Helpers, only used inside the database (55)
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
@@ -147,14 +147,15 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `is_former_member(user uuid)` → bool · 044:32
 - `leave_led_subsystem(user uuid, sub uuid)` → jsonb · 115:468
 - `log_role_change(target uuid, old text[], new text[], via text, note text)` → void · 042:96
-- `org_choices_sorted(list jsonb)` → jsonb · 143:262
-- `org_cond_renamed(cond jsonb, old text, new text, both bool)` → jsonb · 143:92
-- `org_form_renamed(form jsonb, old text, new text, both bool)` → jsonb · 143:116
-- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 143:206
+- `org_choices_sorted(list jsonb)` → jsonb · 146:334
+- `org_cond_renamed(cond jsonb, old text, new text, both bool)` → jsonb · 146:95
+- `org_form_renamed(form jsonb, old text, new text, both bool)` → jsonb · 146:119
+- `org_may_change_orders(name text)` → bool · 146:175 · needs `settings.edit` / `workflow.edit` / `request.order`
+- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 146:237
 - `org_reorder_050(kind text, ids uuid[])` → void · 050:969 · needs `inventory.manage` / `settings.edit`
-- `org_rules_renamed(workflow jsonb, old text, new text, both bool)` → jsonb · 143:139
-- `org_rules_tell_apart(workflow jsonb, old text, new text)` → bool · 143:149
-- `org_settings_hash()` → text · 143:197
+- `org_rules_renamed(workflow jsonb, old text, new text, both bool)` → jsonb · 146:142
+- `org_rules_tell_apart(workflow jsonb, old text, new text)` → bool · 146:152
+- `org_settings_hash()` → text · 146:224
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
 - `person_details_expire()` → void · 142:595
@@ -203,8 +204,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `link_after_profile_change` · 012:123 · Someone signs up or fixes their name: pick up their old requests.
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110
-- `org_names_now` · 143:320
-- `org_subsystem_orders` · 143:272
+- `org_names_now` · 146:410
+- `org_subsystem_orders` · 146:348
 - `org_subsystem_renamed` · 099:573
 - `person_account_deleted` · 142:32
 - `person_lead_settle` · 128:21

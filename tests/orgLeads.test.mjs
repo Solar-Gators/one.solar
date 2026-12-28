@@ -1,5 +1,5 @@
 /**
- * Choosing who leads a subsystem on Admin → Divisions & subsystems (143, org_choose_leads): the same rules as giving the
+ * Choosing who leads a subsystem on Admin → Divisions & subsystems (146, org_choose_leads): the same rules as giving the
  * role and setting someone's subsystems, for an Admin, Chief Engineer, Subsystem Lead, Member and Guest; all or nothing.
  *
  *   node tests/orgLeads.test.mjs
@@ -61,7 +61,7 @@ const choose = (by, s, who) => as(by, () => db.query('select org_choose_leads($1
 const leads = async (u) => (await db.query('select s.name from person_org o join org_subsystems s on s.id = o.subsystem_id where o.user_id = $1 and o.leads order by 1', [u])).rows.map((r) => r.name).join();
 const has = async (u) => !!(await one('select 1 from profile_roles where user_id = $1 and role = $2', [u, LEAD]));
 
-console.log('Choosing a subsystem\'s lead (143)');
+console.log('Choosing a subsystem\'s lead (146)');
 
 await test('an Admin picks someone from another subsystem: they get the role and the place, and lead only what was picked', async () => {
   await choose(admin, chassis, [mo]);

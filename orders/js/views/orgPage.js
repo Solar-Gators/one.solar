@@ -4,7 +4,8 @@
  * an extra (kanbanDnd.js): "Move up" and "Move down" do the same for keyboards and phones.
  *
  * Who may change what is as it was (the database decides): the list needs "Manage inventory" or "Edit settings"
- * (org_* functions, 050); choosing a lead gives a role, so it needs whoever may give that role (org_choose_leads, 143).
+ * (org_* functions, 050). Orders follows only for someone who may change the same things there (org_may_change_orders,
+ * 146), so what the page says after a rename is read back from Orders' form. Choosing a lead gives a role, so it needs whoever may give that role (org_choose_leads, 146).
  */
 import { supabase } from '../supabase.js';
 import { api } from '../api.js';
@@ -17,6 +18,7 @@ import { bindKanbanDnd } from '../kanbanDnd.js';
 import { openPicker } from './projects/pick.js';
 import { adminHeader } from './admin.js';
 import { ceRole, leadRole, loadOrg } from './peopleOrg.js';
+import { nameKey } from './orgChoices.js';
 
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const onTeam = (p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni');
@@ -31,25 +33,30 @@ export async function renderOrgPage(el, ctx) {
   const edit = auth.can('inventory.manage') || auth.can('settings.edit');
   const lead = leadRole();
   const ce = ceRole();
-  let org, people, spaces, load;
+  let org, people, spaces, load, choices = [];
   const read = async () => {
     load = softReads();
-    [org, people, spaces] = await Promise.all([
+    [org, people, spaces, choices] = await Promise.all([
       loadOrg(),
       load(api.listProfiles().then((all) => all.filter((p) => !isDeleted(p))), [], 'who leads each one'),
       load(supabase.from('pm_projects').select('key, subsystem_id, archived_at').is('archived_at', null).then(({ data, error }) => {
         if (error) throw error;
         return data;
       }), [], 'their Spaces'),
+      load(api.getSettings().then((s) => (s.form?.subsystems || []).map(nameKey)), [], 'Orders\' choices'),
     ]);
     people = people.filter(onTeam);
   };
   // whoever may not give the Subsystem Lead role sees who leads, and can't change it
   const [, why] = await Promise.all([read(), !lead || !auth.can('users.manage') ? 'no'
     : auth.hasRole('admin') ? '' : api.roleChangeProblems([lead]).then((x) => x[lead] || '', () => 'no')]);
-  const mayLead = !why && Number(ctx.config.schemaVersion) >= 143;
+  const mayLead = !why && Number(ctx.config.schemaVersion) >= 146;
 
   const placesOf = (p) => org.byUser.get(p.id) || [];
+  const inOrders = (name) => choices.includes(nameKey(name));
+  /** After a change here: does Orders offer the same? Only for someone who may change it there. */
+  const orNot = (names, was = '') => (names.every(inOrders) ? ', in Orders too.' : was && inOrders(was)
+    ? `. Orders still says ${was}: someone who can edit its settings changes it there.` : '. Orders doesn\'t offer it until someone who can edit its settings adds it.');
   const inSub = (id) => people.filter((p) => placesOf(p).some((r) => r.subsystem_id === id));
   const leadsOf = (id) => people.filter((p) => placesOf(p).some((r) => r.subsystem_id === id && r.leads));
   const inDiv = (id) => people.filter((p) => placesOf(p).some((r) => r.division_id === id));
@@ -114,7 +121,7 @@ export async function renderOrgPage(el, ctx) {
       ${now.map((d, i) => divCard(d, i, now)).join('') || `<p class="empty">No divisions yet.${edit ? ' Add them, or <button type="button" class="link-btn" data-act="copy">copy the CE tracks from Solar Evals</button>.' : ''}</p>`}
       ${gone.length ? `<button type="button" class="orgl-old" data-old="divisions" aria-expanded="${opened.has('divisions')}">${count(gone.length, 'archived division')} <span aria-hidden="true">${opened.has('divisions') ? '▾' : '▸'}</span></button>
         ${opened.has('divisions') ? gone.map((d, i) => divCard(d, i, gone)).join('') : ''}` : ''}
-      ${about('<p>A new name shows everywhere at once, and history keeps the name it had then. Orders offers the same subsystems: its form, requests, approval rules and budget line follow a new name. Archiving hides one from new choices; nothing about it is deleted. Moving a subsystem to another division takes its people along; parts it used before stay with the old division.</p><p>Choosing a lead gives them the Subsystem Lead role, so it needs someone who may give that role.</p>', 'How this works', 'org-list')}`;
+      ${about('<p>A new name shows wherever people pick a subsystem, and in Orders: its form, requests, approval rules and budget line. Its Workbench Space keeps the name it has; change that in the Space, under Settings. Orders follows when you can change those things there too; if you can\'t, it keeps the old name until someone does. A name that is a choice of Orders\' own can\'t be used.</p><p>Archiving hides one from new choices; nothing about it is deleted. Moving a subsystem to another division takes its people along; parts it used before stay with the old division.</p><p>Choosing a lead gives them the Subsystem Lead role, so it needs someone who may give that role.</p>', 'How this works', 'org-list')}`;
     // (on a laptop the page's own button is the one in the top bar)
     if (focus) [box.querySelector(focus), box.querySelector('[data-act="add-div"]'), document.querySelector('.os-create-btn')].find((b) => b?.offsetParent)?.focus({ preventScroll: true });
   };
@@ -218,12 +225,12 @@ export async function renderOrgPage(el, ctx) {
     'add-sub': async (id) => {
       const text = await askText({ title: `Add subsystems to ${org.divById.get(id).name}`, label: 'Name, or several: one per line', multiline: true, ok: 'Add' });
       const names = (text || '').split('\n').map((x) => x.trim()).filter(Boolean);
-      if (names.length) await save(() => inv.addSubsystems(id, names), `${and(names)} added, in Orders too.`, { focus: `[data-act="add-sub"][data-id="${id}"]` });
+      if (names.length) await save(() => inv.addSubsystems(id, names), () => `${and(names)} added${orNot(names)}`, { focus: `[data-act="add-sub"][data-id="${id}"]` });
     },
     'rename-sub': async (id) => {
       const s = org.subById.get(id);
       const name = await askText({ title: `Rename ${s.name}`, label: 'Name', value: s.name, ok: 'Rename' });
-      if (name && name !== s.name) await save(() => inv.saveSubsystem(id, s.division_id, name, s.sort), `${s.name} is ${name} now, in Orders too.`, { undo: () => inv.saveSubsystem(id, s.division_id, s.name, s.sort), focus: `[data-card="${id}"] summary` });
+      if (name && name !== s.name) await save(() => inv.saveSubsystem(id, s.division_id, name, s.sort), () => `${s.name} is ${name} now${orNot([name], s.name)}`, { undo: () => inv.saveSubsystem(id, s.division_id, s.name, s.sort), focus: `[data-card="${id}"] summary` });
     },
     'move-sub': async (id, btn) => {
       const s = org.subById.get(id);
