@@ -70,16 +70,18 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (39)
+## Functions the website calls (41)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 134:577
+- `my_notice_updates()` → jsonb · 150:559
 - `my_notice_updates_113()` → jsonb · 113:105
 - `my_notice_updates_118()` → jsonb · 118:116
+- `my_notice_updates_148()` → jsonb · 134:577
+- `my_notice_updates_149()` → jsonb · 149:1066
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
@@ -116,7 +118,7 @@ Read: only through functions
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 124:106 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
-- `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 034:175 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
+- `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 149:702 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
 - `finish_notification_unsure(id bigint, error text)` → void · 124:161 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
 - `fmt_money(p numeric)` → text · 034:28
@@ -128,7 +130,7 @@ Read: only through functions
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
 - `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
-- `notification_outdated(event text, request uuid, payload jsonb)` → text · 124:40 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
+- `notification_outdated(event text, request uuid, payload jsonb)` → text · 149:762 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
@@ -150,8 +152,8 @@ Read: only through functions
 
 ## Trigger functions (5)
 
-- `notify_status_change` · 033:156 · Status messages: same as 025 / 016, but quiet during an undo.
+- `notify_status_change` · 149:627 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
-- `os_notice_eval` · 105:32
+- `os_notice_eval` · 150:91 · 101's: "from …" is whoever wrote it, also when an Admin shares it for them.
 - `os_notice_event` · 105:54
 - `touch_updated_at` · 045:22
