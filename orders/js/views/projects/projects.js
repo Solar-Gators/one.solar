@@ -92,6 +92,7 @@ export async function renderProjects(el, { config, rerender }) {
 export async function createProjectDialog(b, templateId = null) {
   const templates = await attempt(() => pm.templates());
   if (!templates) return null;
+  templateId ||= templates.find((t) => !t.suggest)?.id;   // Build is picked on purpose, never by coming first in the list
   const keyFrom = (name) => (name.toUpperCase().match(/[A-Z0-9]+/g) || []).map((w, i, all) => (all.length === 1 ? w.slice(0, 4) : w[0])).join('').replace(/^[0-9]+/, '').slice(0, 6);
   return formDialog({
     title: 'New space', submit: 'Create space', wide: true,
@@ -110,9 +111,18 @@ export async function createProjectDialog(b, templateId = null) {
     onOpen(form) {
       bindOrgPickers(form);
       const about = () => (form.querySelector('[data-template-about]').textContent = templates.find((t) => t.id === form.elements.template.value)?.description || '');
-      about();
-      form.elements.template.onchange = about;
       let typedKey = false;
+      // 150: a template can have a usual name and key; what was typed stays
+      let usual = null;
+      const suggest = () => {
+        const now = templates.find((t) => t.id === form.elements.template.value)?.suggest || null;
+        for (const k of ['name', 'key']) if (!form.elements[k].value || form.elements[k].value === usual?.[k]) form.elements[k].value = now?.[k] || '';
+        usual = now;
+        typedKey = !!now && form.elements.key.value === now.key;
+      };
+      about();
+      suggest();
+      form.elements.template.onchange = () => (about(), suggest());
       form.elements.key.oninput = () => (typedKey = true);
       form.elements.name.oninput = () => !typedKey && (form.elements.key.value = keyFrom(form.elements.name.value));
     },
