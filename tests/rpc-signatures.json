@@ -1164,11 +1164,6 @@
   "returns": "jsonb",
   "anon": false
  },
- "my_held_notifications": {
-  "args": "",
-  "returns": "integer",
-  "anon": false
- },
  "my_inbox": {
   "args": "",
   "returns": "jsonb",
@@ -1912,11 +1907,6 @@
  "sees_finances": {
   "args": "",
   "returns": "boolean",
-  "anon": false
- },
- "send_held_notifications": {
-  "args": "p_only_count boolean",
-  "returns": "jsonb",
   "anon": false
  },
  "set_budgets": {

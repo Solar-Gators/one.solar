@@ -296,9 +296,6 @@ const STATUS_TONE = { sent: 'tone-green', pending: 'tone-amber', sending: 'tone-
 /** Failed, or waiting for its next try: what "Retry all failed" sends again. */
 const needsRetry = (m) => m.event !== 'test' && ((m.status === 'failed' && !m.maybe_arrived) || (m.status === 'pending' && m.attempts > 0));
 
-/** 134: over the sender's daily limit, so it waits for an Admin. */
-const isHeld = (m) => m.status === 'failed' && /^Held: /.test(m.error || '');
-
 /** A message's status in words. Teams only tells us it took the message, not that it arrived. */
 function statusText(m) {
   if (m.status === 'sent' && m.channel === 'teams') return 'handed to Teams';
@@ -378,7 +375,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     if (logError) return errorBox(logError);
     if (!log.length) return '<p class="empty small">Nothing sent yet.</p>';
     return `<p class="muted small">A message that doesn't go out is tried again after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed.
-        "Handed to Teams" means Teams took it. one.solar can't see whether it arrived.</p>
+        "Handed to Teams" means Teams took it. one.solar can't see whether it arrived. After a year, a message's address and text are cleared.</p>
       <div class="table-wrap flat"><table class="table notif-log stack-mobile">
       <thead><tr><th>When</th><th>Event</th><th>To</th><th>Via</th><th>Status</th><th></th></tr></thead>
       <tbody>${log
@@ -386,12 +383,12 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           (m) => `<tr>
           <td class="nowrap" data-label="When">${fmtDateTime(m.created_at)}</td>
           <td data-label="Event">${esc(EVENTS.find((e) => e.key === m.event)?.label || (m.event === 'test' ? 'Test' : m.event))}${m.payload?.request_number ? ` <a class="mono small" href="#/requests/${esc(m.payload.request_number)}">${esc(m.payload.request_number)}</a>` : ''}</td>
-          <td data-label="To">${esc(m.email)}</td>
+          <td data-label="To">${m.email ? esc(m.email) : '<span class="muted">Cleared after a year</span>'}</td>
           <td data-label="Via">${m.channel === 'teams' ? 'Teams' : 'Email'}</td>
           <td data-label="Status"><span class="badge ${m.maybe_arrived ? 'tone-amber' : STATUS_TONE[m.status] || ''}">${esc(statusText(m))}</span>${m.attempts > 1 ? ` <span class="muted small">${m.attempts} tries</span>` : ''}
             ${m.status === 'pending' && m.attempts ? `<div class="muted small">Next try ${fmtDateTime(m.send_after)}</div>` : ''}
             ${m.error ? `<div class="small error-text">${esc(m.error)}</div>` : ''}</td>
-          <td>${m.status === 'failed' ? `<button type="button" class="btn btn-sm" data-retry="${m.id}">Retry</button>` : ''}</td>
+          <td>${m.status === 'failed' && m.email ? `<button type="button" class="btn btn-sm" data-retry="${m.id}">Retry</button>` : ''}</td>
         </tr>`
         )
         .join('')}</tbody></table></div>`;
@@ -403,8 +400,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   };
   const drawLog = () => {
     el.querySelector('#log').innerHTML = logTable();
-    el.querySelector('#retry-all').hidden = !log.some((m) => needsRetry(m) && !isHeld(m));
-    el.querySelector('#send-held').hidden = !log.some(isHeld);
+    el.querySelector('#retry-all').hidden = !log.some(needsRetry);
   };
 
   el.innerHTML = `
@@ -448,7 +444,6 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
     <section class="card">
       <div class="card-head"><h2>Recent messages</h2><div class="card-actions"><button type="button" class="btn btn-sm" id="retry-all" hidden>Retry all failed</button>
-        <button type="button" class="btn btn-sm" id="send-held" hidden>Send held messages</button>
         <button type="button" class="btn btn-sm" id="send-now">Send waiting messages now</button></div></div>
       <div id="send-result"></div>
       <div id="log"></div>
@@ -532,21 +527,6 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     } else if (btn.id === 'send-now') {
       btn.disabled = true;
       await sendNow(el.querySelector('#send-result'));
-      btn.disabled = false;
-    } else if (btn.id === 'send-held') {
-      btn.disabled = true;
-      const box = el.querySelector('#send-result');
-      try {
-        const { sent: n, left_out: left } = await api.sendHeldMessages({ onlyCount: true });
-        const note = left ? `<p class="muted small">${left} left out: no longer true (the event or shift is over, cancelled or has another time, or the person isn't on it any more), or a newer message about the same thing goes instead.</p>` : '';
-        if (!n) box.innerHTML = `<div class="alert alert-info">None of the held messages are still in date, so there is nothing to send.</div>${note}`;
-        else if (await ask({ title: `Send ${n} held message${n === 1 ? '' : 's'}?`, text: 'They waited because one person had reached the daily limit. Only what is still true goes out, and only the latest message about each event or shift. Gmail sends about 500 emails a day for the whole team.', ok: n === 1 ? 'Send it' : 'Send them' })) {
-          await api.sendHeldMessages();
-          await sendNow(box, note);
-        }
-      } catch (err) {
-        box.innerHTML = errorBox(err);
-      }
       btn.disabled = false;
     } else if (btn.id === 'retry-all') {
       btn.disabled = true;

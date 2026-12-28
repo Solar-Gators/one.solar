@@ -1,711 +1,27 @@
 select public.migration_begin(135);
 
 -- =============================================================================
--- 134: safer accounts
+-- 135: safer accounts
 -- =============================================================================
 --
---   1. One person can cause at most 300 emails (and 300 Teams messages) in 24 hours; inviting the whole team is about 60.
---      Cancelled, moved and back-on messages have 150 of their own, so invitations never hold them up.
---      What's over it is held: it shows as failed in the notification log, which tells the Admins (113), who can send what
---      is still in date with one button. The planner is told. What the person did is saved, and still shows in people's
---      Inbox. Admins have no limit, nor have messages the site sends by itself.
---   2. Deleting an account deletes the login and what was only theirs. The profile stays with just the name on it, so
+--   1. Deleting an account deletes the login and what was only theirs. The profile stays with just the name on it, so
 --      everything that points at it (comments, evaluations, orders, attendance…) keeps the name, for exactly the people who
---      could see it before. Boards and views they shared go to somebody who may manage them.
---   3. A name has at most 80 letters and can't be one somebody else on the team (or formerly on it) has. A change is kept
+--      could see it before. Boards and views they shared go to somebody who may manage them. A deleted person is nobody
+--      to pick, and approval and eval rules that name them fall back to the general rule.
+--   2. A name has at most 80 letters and can't be one somebody else on the team (or formerly on it) has. A change is kept
 --      in the role history, at most 5 a day.
---   4. Sharing Workbench work with alumni needs to be able to see it. From a private Space only somebody who can edit there
+--   3. Sharing Workbench work with alumni needs to be able to see it. From a private Space only somebody who can edit there
 --      may share, and it starts as a draft. The public page doesn't name a private Space.
---   5. Signed-out errors: one that's already in the list is still counted during a flood, what's left out is counted, at most
---      2,000 are kept, and old ones go by themselves.
---   6. Limits on what an order holds (far above any real one), 50 open drafts per person, and no links that run code.
---      Orders over a limit already can still be saved, as long as they don't grow.
+--   4. Orders imported into this season wait for approval, unless an Admin imports them; what the sheet said stays on the
+--      order. Every imported order says who imported it.
+--   5. After one year: the message log's addresses and texts, and the email addresses of deleted people, are cleared.
+--   6. Security fixes: a link that runs code can't be saved on an order; signed-out errors are counted during a flood, and
+--      at most 2,000 are kept.
 --
 --   No function's arguments change, so pages opened before this keep working.
 -- =============================================================================
 
--- ---- 1. a day's messages per person ---------------------------------------------------------------------------------
-alter table public.notification_outbox
-  add column if not exists caused_by uuid,                       -- who was signed in; no foreign key: kept if the account goes
-  add column if not exists held boolean not null default false;  -- over the day's limit: not sent
-create index if not exists notification_outbox_caused_idx on public.notification_outbox (caused_by, channel, created_at) where caused_by is not null;
-
-/** News about something people already count on: cancelled, moved, back on. (These words are the site's own: 075, 103.) */
-create or replace function public.notification_is_change(p_event text, p_payload jsonb)
-returns boolean
-language sql immutable set search_path = pg_catalog
-as $$
-  select p_event in ('event_invite', 'event_schedule')
-    and coalesce(p_payload ->> 'what', '') ~ '^(Cancelled|Back on|Shift cancelled|Shift moved|Shift changed|Taken off a shift): ';
-$$;
-
-create or replace function public.notification_sender_limit()
-returns trigger
-language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  -- Gmail stops at about 500 a day, for the whole team
-  v_change boolean := notification_is_change(new.event, new.payload);
-  v_limit  int := case when v_change then 150 else 300 end;
-  v_sent   int;
-  v_held   int;
-begin
-  new.caused_by := auth.uid();
-  if new.caused_by is null or new.status <> 'pending' or is_admin() then return new; end if;
-  perform pg_advisory_xact_lock(hashtext('team_message_limit'), hashtext(new.caused_by::text));   -- two pages at once count each other's
-  select count(*) filter (where not held), count(*) filter (where held) into v_sent, v_held from notification_outbox
-  where caused_by = new.caused_by and channel = new.channel and created_at > now() - interval '24 hours'
-    and notification_is_change(event, payload) = v_change;
-  if v_sent < v_limit then return new; end if;
-  if v_held >= 1000 then   -- far past any real day: the log would only fill up
-    perform set_config('onesolar.mail_dropped', (coalesce(nullif(current_setting('onesolar.mail_dropped', true), ''), '0')::int + 1)::text, true);
-    return null;
-  end if;
-  perform set_config('onesolar.mail_held', (coalesce(nullif(current_setting('onesolar.mail_held', true), ''), '0')::int + 1)::text, true);
-  new.status := 'failed';
-  new.held := true;
-  new.failed_at := now();
-  new.error := format('Held: %s had already caused %s of these in 24 hours, the most one person can.', coalesce(nullif(my_display_name(), ''), 'this person'), v_limit);
-  return new;
-end;
-$$;
--- (after the other two by name: a former member's message is never counted)
-drop trigger if exists team_message_limit on public.notification_outbox;
-create trigger team_message_limit before insert on public.notification_outbox
-  for each row execute function public.notification_sender_limit();
-
--- Same as 124, plus: held back.
-create or replace function public.notification_doubt(m public.notification_outbox)
-returns text
-language sql stable security definer set search_path = public, pg_temp
-as $$
-  select concat_ws(' ',
-    case when m.held then 'It was held back: whoever caused it had sent too many in a day.' end,
-    case when m.recipient_id is not null and is_former_member(m.recipient_id) then 'This person left the team.' end,
-    case when m.maybe_arrived then 'It may have arrived already, so the person could get it twice.' end,
-    nullif(notification_outdated(m.event, m.request_id, m.payload), ''));
-$$;
-
-/** Why a held message shouldn't go out any more ('' if it's still true). A shift message says which shift in its link (?shift=). */
-create or replace function public.notification_held_outdated(m public.notification_outbox)
-returns text
-language plpgsql stable security definer set search_path = public, pg_temp
-as $$
-declare
-  c_uuid  constant text := '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-  v_path  text := coalesce(m.payload ->> 'app_path', '');
-  v_what  text := coalesce(m.payload ->> 'what', '');
-  v_text  text := coalesce(m.payload ->> 'details', '');
-  v_shift uuid := substring(v_path from '[?]shift=(' || c_uuid || ')')::uuid;
-  v_id    uuid := substring(v_path from c_uuid)::uuid;
-  v_why   text := notification_outdated(m.event, m.request_id, m.payload);
-  e       ev_events;
-  v_tz    text;
-  v_place text;   -- the person's place on the shift
-begin
-  if v_why <> '' then return v_why; end if;
-  if m.recipient_id is not null and is_former_member(m.recipient_id) then return 'This person left the team.'; end if;
-  if m.maybe_arrived then return 'It may have arrived already.'; end if;
-  if m.event = 'event_invite' and v_id is not null
-     and not exists (select 1 from ev_invitees where event_id = v_id and user_id = m.recipient_id and not excused) then
-    return 'They aren''t invited any more.';
-  end if;
-  if m.event <> 'event_schedule' then return ''; end if;
-
-  if v_shift is not null then
-    select * into e from ev_events where id = v_shift;
-    if not found then return 'The shift was deleted.'; end if;
-    if e.starts_at <= now() then return 'The shift is over.'; end if;
-    if (e.cancelled_at is not null) <> (v_what like 'Shift cancelled: %') then return 'The shift was cancelled, or is back on.'; end if;
-    select tz into v_tz from ev_schedules where id = e.schedule_id;
-    if v_what <> 'Swap turned down' and position(evx_when(e.starts_at, v_tz) in v_text) = 0 then return 'The shift has another time now.'; end if;
-    select status into v_place from ev_commitments
-    where event_id = v_shift and user_id = m.recipient_id and status in ('requested', 'pending', 'confirmed', 'waitlisted') limit 1;
-    return case
-      when v_what like 'Shift cancelled: %' then ''
-      when v_what like 'Can you take a shift? %' then case when exists (
-        select 1 from ev_swaps where event_id = v_shift and to_user = m.recipient_id and status = 'offered') then '' else 'The shift isn''t on offer any more.' end
-      when v_what like 'Sign-up to approve: %' then case when exists (
-        select 1 from ev_commitments where event_id = v_shift and status = 'requested') then '' else 'Nobody is waiting for approval.' end
-      when v_what like 'Can''t make it: %' then ''
-      when v_what ~ '^(Taken off a shift|Not this time|Your shift was taken): ' then case when v_place is null then '' else 'They''re on the shift again.' end
-      when v_what like 'Confirm your shift: %' then case when v_place = 'pending' then '' else 'There is nothing to confirm any more.' end
-      when v_place is null then 'They aren''t on the shift any more.'
-      else '' end;
-  elsif v_path like '%?schedule=%' then
-    if not exists (select 1 from ev_commitments c join ev_events x on x.id = c.event_id
-                   where c.schedule_id = v_id and c.user_id = m.recipient_id and x.cancelled_at is null and x.starts_at > now()
-                     and c.status = any (case when v_what like 'Confirm %' then '{pending}' else '{pending,confirmed}' end::text[])) then
-      return 'They have no shifts left there.';
-    end if;
-  elsif v_path like '%/poll/%' then
-    if not exists (select 1 from ev_polls where id = v_id and closed_at is null and (deadline is null or deadline > now())) then return 'The poll is over.'; end if;
-  elsif v_path like '%/s/%' then
-    if not exists (select 1 from ev_schedules where id = v_id and status = 'published')
-       or (exists (select 1 from ev_events where schedule_id = v_id)
-           and not exists (select 1 from ev_events where schedule_id = v_id and cancelled_at is null and starts_at > now())) then
-      return 'The schedule is closed or over.';
-    end if;
-  elsif v_path like '%/e/%' then
-    select * into e from ev_events where id = v_id;
-    if not found or e.cancelled_at is not null or e.starts_at <= now() then return 'The event is over or cancelled.'; end if;
-    select tz into v_tz from ev_polls where event_id = v_id order by closed_at desc nulls last limit 1;
-    if position(evx_when(e.starts_at, v_tz) in v_text) = 0 then return 'The event has another time now.'; end if;
-  else
-    return 'It doesn''t say which shift it is about.';
-  end if;
-  return '';
-end;
-$$;
-
-/**
- * What a held message is about: of those about the same thing for one person, only the latest goes out. About events that
- * is the event, shift or poll; messages about somebody else's place, and every other kind, are each a thing of their own.
- */
-create or replace function public.notification_held_about(m public.notification_outbox)
-returns text
-language sql immutable set search_path = pg_catalog
-as $$
-  select concat_ws('|', m.recipient_id, m.channel, m.event, case
-    when m.event in ('event_invite', 'event_schedule') and coalesce(m.payload ->> 'what', '') !~ '^(Can you take a shift[?]|Sign-up to approve:|Can''t make it:) '
-      then m.payload ->> 'app_path'
-    when m.request_id is not null then m.request_id::text || coalesce(m.payload ->> 'status', '')
-    else m.payload::text end);
-$$;
-
-/**
- * Admin → Notifications → "Send held messages": everything held in the last 7 days that's still true, each once.
- * An invitation goes out with the event's time and place as they are now.
- */
-create or replace function public.send_held_notifications(p_only_count boolean default false)
-returns jsonb
-language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  v_all  bigint[];
-  v_ids  bigint[];
-begin
-  perform require_permission('site.admin');
-  perform pg_advisory_xact_lock(hashtext('send_held_notifications'));   -- two Admins at once: the second finds nothing left
-  select coalesce(array_agg(id), '{}') into v_all from notification_outbox
-  where held and status = 'failed' and due_at >= now() - interval '7 days';
-  select coalesce(array_agg(o.id), '{}') into v_ids from notification_outbox o
-  where o.id = any (v_all) and notification_held_outdated(o) = '' and not exists (   -- a later one says how it is now
-    select 1 from notification_outbox x where x.recipient_id = o.recipient_id and x.id > o.id and x.event = o.event
-      and (x.held or x.status in ('pending', 'sending', 'sent')) and notification_held_about(x) = notification_held_about(o));
-  if not p_only_count then
-    update notification_outbox o set status = 'pending', held = false, attempts = 0, error = '', failed_at = null, send_after = now(), retried_at = now(),
-      payload = coalesce((
-        select o.payload || jsonb_build_object('what', 'You''re invited: ' || e.title,
-          'details', coalesce(nullif(o.payload ->> 'actor', ''), 'Someone') || ' invited you to ' || e.title || ' on ' || evx_when(e.starts_at)
-                     || case when e.location <> '' then ' at ' || e.location else '' end || '.'
-                     || case when e.ask_rsvp then ' Let them know if you can make it.' else '' end)
-        from ev_events e where o.event = 'event_invite' and o.payload ->> 'what' like 'You''re invited: %'
-          and o.payload ->> 'app_path' = 'events/#/events/e/' || e.id), o.payload)
-    where o.id = any (v_ids) and o.held and o.status = 'failed';
-  end if;
-  return jsonb_build_object('sent', cardinality(v_ids), 'left_out', cardinality(v_all) - cardinality(v_ids));
-end;
-$$;
-
-/** How much of the email I caused in the last minute is held (after sending shifts out, which returns only a count). */
-create or replace function public.my_held_notifications()
-returns int
-language sql stable security definer set search_path = public, pg_temp
-as $$
-  select count(*)::int from notification_outbox where caused_by = auth.uid() and held and status = 'failed' and created_at > now() - interval '1 minute';
-$$;
-
-/** Tells the planner's page how much of the email this save caused waits for an Admin (email_held), or won't go (email_dropped). */
-create or replace function public.evx_with_held(p_saved jsonb)
-returns jsonb
-language sql stable set search_path = pg_catalog
-as $$
-  select p_saved || jsonb_build_object('email_held', coalesce(nullif(current_setting('onesolar.mail_held', true), ''), '0')::int,
-                                       'email_dropped', coalesce(nullif(current_setting('onesolar.mail_dropped', true), ''), '0')::int);
-$$;
-
--- Same as 076, plus what's held.
-create or replace function public.ev_save_event(p_id uuid, p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-begin
-  perform set_config('onesolar.mail_held', '', true), set_config('onesolar.mail_dropped', '', true);
-  if p_id is not null then perform evx_not_a_shift(p_id); end if;
-  return evx_with_held(evx_save_event_064(p_id, evx_keep_joined(coalesce(p, '{}'), (select invite from ev_events where id = p_id))));
-end;
-$$;
-
-create or replace function public.ev_save_poll(p_id uuid, p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-begin
-  perform set_config('onesolar.mail_held', '', true), set_config('onesolar.mail_dropped', '', true);
-  return evx_with_held(evx_save_poll_075(p_id, evx_keep_joined(coalesce(p, '{}'), (select invite from ev_polls where id = p_id))));
-end;
-$$;
-
-create or replace function public.ev_save_schedule(p_id uuid, p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-begin
-  perform set_config('onesolar.mail_held', '', true), set_config('onesolar.mail_dropped', '', true);
-  return evx_with_held(evx_save_schedule_075(p_id, evx_keep_joined(coalesce(p, '{}'), (select invite from ev_schedules where id = p_id))));
-end;
-$$;
-
--- Same as 075, plus what's held.
-create or replace function public.ev_publish_schedule(p_schedule uuid, p_status text, p_notify boolean default false)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  s ev_schedules;
-  v_was text;
-  v_people uuid[];
-begin
-  perform set_config('onesolar.mail_held', '', true), set_config('onesolar.mail_dropped', '', true);
-  s := evx_require_runs_schedule(p_schedule);
-  v_was := s.status;
-  if p_status not in ('draft', 'published', 'closed') then raise exception 'Choose draft, published or closed.'; end if;
-  if s.is_template and p_status = 'published' then raise exception 'A template can''t be published. Use it to make a schedule.'; end if;
-  if p_status = 'draft' and exists (select 1 from ev_commitments where schedule_id = p_schedule and status in ('requested', 'pending', 'confirmed', 'waitlisted')) then
-    raise exception 'People are already on shifts, so it can''t go back to a draft. Close sign-up instead.';
-  end if;
-  update ev_schedules set status = p_status, updated_at = now() where id = p_schedule returning * into s;
-  perform evx_sync_schedule_invitees(p_schedule);
-  perform evx_log_about(null, null, p_schedule, 'schedule_' || p_status);
-  if p_status = 'published' and v_was = 'draft' and p_notify then
-    select coalesce(array_agg(user_id), '{}') into v_people from ev_schedule_invitees where schedule_id = p_schedule;
-    perform evx_notify(v_people, 'Shifts: ' || s.title,
-      case when s.mode = 'self' then coalesce(my_display_name(), 'Someone') || ' posted shifts for ' || s.title || '. Pick the ones you can do'
-             || case when s.signup_closes_at is not null then ' by ' || evx_when(s.signup_closes_at, s.tz) else '' end || '.'
-           else coalesce(my_display_name(), 'Someone') || ' posted the schedule for ' || s.title || '.' end,
-      'events/#/events/s/' || s.id);
-  end if;
-  return evx_with_held(to_jsonb(s));
-end;
-$$;
-
--- Same as 075, except: a message about one shift says which one in its link.
-create or replace function public.evx_shift_changed(p_event uuid, p_moved boolean, p_cancelled boolean, p_why text default '')
-returns void language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  e ev_events;
-  s ev_schedules;
-  v_people uuid[];
-begin
-  select * into e from ev_events where id = p_event;
-  select * into s from ev_schedules where id = e.schedule_id;
-  select coalesce(array_agg(distinct user_id), '{}') into v_people from ev_commitments
-  where event_id = p_event and status in ('requested', 'pending', 'confirmed', 'waitlisted');
-  if p_cancelled then
-    update ev_commitments set status = 'cancelled', cancelled_at = now(), updated_at = now(), cancel_reason = 'The shift was cancelled'
-    where event_id = p_event and status in ('proposed', 'requested', 'pending', 'confirmed', 'waitlisted');
-    perform evx_notify(v_people, 'Shift cancelled: ' || e.title, 'Your shift ' || e.title || ' on ' || evx_when(e.starts_at, s.tz)
-      || ' was cancelled' || case when coalesce(p_why, '') <> '' then ': ' || p_why else '.' end, 'events/#/events?shift=' || e.id);
-  elsif p_moved then
-    update ev_commitments set status = 'pending', confirmed_at = null, updated_at = now()
-    where event_id = p_event and status = 'confirmed';
-    perform evx_notify(v_people, 'Shift moved: ' || e.title, 'Your shift ' || e.title || ' is now ' || evx_when(e.starts_at, s.tz)
-      || '. Confirm you can still make it.', 'events/#/events?shift=' || e.id);
-  end if;
-  perform evx_sync_invitees(p_event);
-end;
-$$;
-
-create or replace function public.evx_promote(p_role uuid)
-returns int language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  r ev_shift_roles;
-  e ev_events;
-  s ev_schedules;
-  c ev_commitments;
-  v_held int;
-  n int := 0;
-begin
-  select * into r from ev_shift_roles where id = p_role for update;
-  if r.id is null then return 0; end if;
-  select * into e from ev_events where id = r.event_id;
-  if e.cancelled_at is not null or e.starts_at < now() then return 0; end if;
-  select * into s from ev_schedules where id = e.schedule_id;
-  loop
-    select count(*) into v_held from ev_commitments where role_id = p_role and status in ('requested', 'pending', 'confirmed');
-    exit when r.max_people is not null and v_held >= r.max_people;
-    select * into c from ev_commitments where role_id = p_role and status = 'waitlisted' order by waitlist_pos, created_at limit 1;
-    exit when c.id is null;
-    update ev_commitments set status = 'confirmed', source = 'waitlist', confirmed_at = now(), waitlist_pos = null, updated_at = now() where id = c.id;
-    perform evx_log_about(e.id, null, s.id, 'waitlist_promoted', c.user_id, jsonb_build_object('role', r.name));
-    perform evx_notify(array[c.user_id], 'You''re in: ' || e.title, 'A place opened on ' || e.title || ' (' || r.name || ') on '
-      || evx_when(e.starts_at, s.tz) || ', and you were next on the waitlist, so it''s yours. Can''t make it any more? Cancel it in Events.',
-      'events/#/events?shift=' || e.id);
-    n := n + 1;
-    c := null;
-  end loop;
-  if n > 0 then perform evx_sync_invitees(e.id); end if;
-  return n;
-end;
-$$;
-
-create or replace function public.ev_sign_up(p_role uuid, p_note text default '')
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  r ev_shift_roles;
-  e ev_events;
-  s ev_schedules;
-  c ev_commitments;
-  v_held int;
-begin
-  perform evx_require_member();
-  -- The lock: one sign-up per role at a time, so two people can't both take the last place.
-  select * into r from ev_shift_roles where id = p_role for update;
-  if r.id is null or not ev_sees(r.event_id) then raise exception 'That shift doesn''t exist, or you aren''t asked.' using errcode = 'P0002'; end if;
-  select * into e from ev_events where id = r.event_id;
-  select * into s from ev_schedules where id = e.schedule_id;
-  if s.status <> 'published' then raise exception 'Sign-up for % is closed.', s.title; end if;
-  if s.mode <> 'self' then raise exception 'The organizers give out these shifts. Ask them if you''d like one.'; end if;
-  if s.signup_opens_at is not null and now() < s.signup_opens_at then raise exception 'Sign-up opens %.', evx_when(s.signup_opens_at, s.tz); end if;
-  if s.signup_closes_at is not null and now() > s.signup_closes_at then raise exception 'Sign-up closed %. Ask the organizers.', evx_when(s.signup_closes_at, s.tz); end if;
-  perform evx_check_place(r, auth.uid(), true);
-  select count(*) into v_held from ev_commitments where role_id = p_role and status in ('requested', 'pending', 'confirmed');
-  if r.max_people is null or v_held < r.max_people then
-    insert into ev_commitments (schedule_id, event_id, role_id, user_id, status, source, note, by_id, by_name, confirmed_at)
-    values (s.id, e.id, r.id, auth.uid(), case when s.approve_signups then 'requested' else 'confirmed' end, 'signup',
-            left(trim(coalesce(p_note, '')), 500), auth.uid(), coalesce(my_display_name(), ''), case when not s.approve_signups then now() end)
-    returning * into c;
-  elsif s.waitlist then
-    insert into ev_commitments (schedule_id, event_id, role_id, user_id, status, source, waitlist_pos, note, by_id, by_name)
-    values (s.id, e.id, r.id, auth.uid(), 'waitlisted', 'signup',
-            coalesce((select max(waitlist_pos) from ev_commitments where role_id = p_role and status = 'waitlisted'), 0) + 1,
-            left(trim(coalesce(p_note, '')), 500), auth.uid(), coalesce(my_display_name(), ''))
-    returning * into c;
-  else
-    raise exception 'The % role on this shift is full.', r.name;
-  end if;
-  perform evx_sync_invitees(e.id);
-  perform evx_log_about(e.id, null, s.id, 'signed_up', auth.uid(), jsonb_build_object('role', r.name, 'status', c.status));
-  if c.status = 'requested' then
-    perform evx_notify(array_remove(s.cohosts || s.host_id, null), 'Sign-up to approve: ' || e.title,
-      coalesce(my_display_name(), 'Someone') || ' signed up for ' || e.title || ' (' || r.name || ') on ' || evx_when(e.starts_at, s.tz) || '.',
-      'events/#/events/s/' || s.id || '?shift=' || e.id);
-  end if;
-  return jsonb_build_object('commitment', to_jsonb(c), 'conflicts', evx_conflicts(auth.uid(), e.starts_at, e.ends_at, e.id));
-end;
-$$;
-
-create or replace function public.ev_cancel_commitment(p_id uuid, p_reason text default '')
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  c ev_commitments;
-  e ev_events;
-  s ev_schedules;
-  v_runs boolean;
-begin
-  perform evx_require_member();
-  select * into c from ev_commitments where id = p_id;
-  if c.id is null then raise exception 'That sign-up doesn''t exist.' using errcode = 'P0002'; end if;
-  v_runs := ev_runs_schedule(c.schedule_id);
-  if c.user_id <> auth.uid() and not v_runs then raise exception 'Only the person or the organizers can cancel that.' using errcode = '42501'; end if;
-  if c.status not in ('proposed', 'requested', 'pending', 'confirmed', 'waitlisted') then raise exception 'That''s already cancelled.'; end if;
-  perform 1 from ev_shift_roles where id = c.role_id for update;
-  select * into e from ev_events where id = c.event_id;
-  select * into s from ev_schedules where id = c.schedule_id;
-  if not v_runs and c.status in ('confirmed', 'pending') and s.cancel_cutoff_h > 0 and now() > e.starts_at - make_interval(hours => s.cancel_cutoff_h) then
-    raise exception 'It''s less than % hours before the shift, so ask the organizers to take you off (or give it to someone).', s.cancel_cutoff_h;
-  end if;
-  if c.status = 'proposed' then
-    delete from ev_commitments where id = p_id;
-    return null;
-  end if;
-  update ev_commitments set status = case when c.user_id = auth.uid() and c.status = 'pending' then 'declined' else 'cancelled' end,
-    cancelled_at = now(), updated_at = now(), waitlist_pos = null,
-    cancel_reason = left(coalesce(nullif(trim(p_reason), ''), case when c.user_id = auth.uid() then '' else 'Taken off by ' || coalesce(my_display_name(), 'an organizer') end), 500)
-  where id = p_id returning * into c;
-  update ev_swaps set status = 'withdrawn', decided_at = now() where commitment_id = p_id and status = 'offered';
-  perform evx_log_about(e.id, null, s.id, case when c.user_id = auth.uid() then 'cancelled_own' else 'removed' end, c.user_id,
-    jsonb_build_object('note', c.cancel_reason));
-  if c.user_id <> auth.uid() then
-    perform evx_notify(array[c.user_id], 'Taken off a shift: ' || e.title, 'You were taken off ' || e.title || ' on ' || evx_when(e.starts_at, s.tz)
-      || case when trim(coalesce(p_reason, '')) <> '' then ': ' || trim(p_reason) else '.' end, 'events/#/events?shift=' || e.id);
-  end if;
-  perform evx_promote(c.role_id);
-  perform evx_sync_invitees(e.id);
-  return to_jsonb(c);
-end;
-$$;
-
-create or replace function public.ev_assign(p_role uuid, p_user uuid, p_proposed boolean default false)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  r ev_shift_roles;
-  e ev_events;
-  s ev_schedules;
-  c ev_commitments;
-  o ev_commitments;
-  v_held int;
-  v_status text;
-begin
-  perform evx_require_member();
-  select * into r from ev_shift_roles where id = p_role for update;
-  if r.id is null then raise exception 'That role doesn''t exist.' using errcode = 'P0002'; end if;
-  select * into e from ev_events where id = r.event_id;
-  s := evx_require_runs_schedule(e.schedule_id);
-  -- A proposal for this person on this shift becomes the real thing.
-  select * into o from ev_commitments where event_id = e.id and user_id = p_user and status = 'proposed';
-  if o.id is not null then delete from ev_commitments where id = o.id; end if;
-  -- On this shift's waitlist: assigning takes them off it.
-  if not p_proposed then
-    update ev_commitments set status = 'cancelled', cancelled_at = now(), updated_at = now(), waitlist_pos = null, cancel_reason = 'Assigned instead'
-    where event_id = e.id and user_id = p_user and status = 'waitlisted';
-  end if;
-  perform evx_check_place(r, p_user, false);
-  select count(*) into v_held from ev_commitments where role_id = p_role
-    and (status in ('requested', 'pending', 'confirmed') or (p_proposed and status = 'proposed'));
-  if r.max_people is not null and v_held >= r.max_people then
-    raise exception 'The % role on this shift is full (% of %).', r.name, v_held, r.max_people;
-  end if;
-  v_status := case when p_proposed then 'proposed' when s.confirm_assignments and p_user <> auth.uid() then 'pending' else 'confirmed' end;
-  insert into ev_commitments (schedule_id, event_id, role_id, user_id, status, source, by_id, by_name, confirmed_at)
-  values (s.id, e.id, r.id, p_user, v_status, case when p_proposed then 'suggested' else 'assigned' end, auth.uid(), coalesce(my_display_name(), ''),
-          case when v_status = 'confirmed' then now() end)
-  returning * into c;
-  if not p_proposed then
-    -- Off the waitlist for this shift, if they were on it.
-    perform evx_sync_invitees(e.id);
-    perform evx_log_about(e.id, null, s.id, 'assigned', p_user, jsonb_build_object('role', r.name, 'status', v_status));
-    if s.status = 'published' then
-      perform evx_notify(array[p_user], case when v_status = 'pending' then 'Confirm your shift: ' else 'You''re on a shift: ' end || e.title,
-        coalesce(my_display_name(), 'An organizer') || ' put you on ' || e.title || ' (' || r.name || ') on ' || evx_when(e.starts_at, s.tz)
-        || case when v_status = 'pending' then '. Confirm you can make it.' else '.' end, 'events/#/events?shift=' || e.id);
-    end if;
-  end if;
-  return jsonb_build_object('commitment', to_jsonb(c), 'conflicts', evx_conflicts(p_user, e.starts_at, e.ends_at, e.id));
-end;
-$$;
-
-create or replace function public.ev_publish_proposals(p_schedule uuid)
-returns int language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  s ev_schedules;
-  v_user uuid;
-  v_n int;
-  n int := 0;
-begin
-  s := evx_require_runs_schedule(p_schedule);
-  if s.status <> 'published' then raise exception 'Publish the schedule first, so people can see their shifts.'; end if;
-  for v_user, v_n in
-    with up as (
-      update ev_commitments set status = case when s.confirm_assignments then 'pending' else 'confirmed' end,
-        source = 'assigned', confirmed_at = case when s.confirm_assignments then null else now() end, updated_at = now()
-      where schedule_id = p_schedule and status = 'proposed'
-        and event_id in (select id from ev_events where cancelled_at is null and starts_at > now())
-      returning user_id)
-    select user_id, count(*) from up group by user_id
-  loop
-    n := n + v_n;
-    perform evx_notify(array[v_user], case when s.confirm_assignments then 'Confirm your shifts: ' else 'Your shifts: ' end || s.title,
-      coalesce(my_display_name(), 'An organizer') || ' gave you ' || v_n || ' shift' || case when v_n = 1 then '' else 's' end || ' on ' || s.title
-      || case when s.confirm_assignments then '. Confirm the ones you can make.' else '.' end, 'events/#/events?schedule=' || s.id);
-  end loop;
-  delete from ev_commitments where schedule_id = p_schedule and status = 'proposed';   -- past or cancelled shifts
-  perform evx_sync_invitees(id) from ev_events where schedule_id = p_schedule and starts_at > now();
-  perform evx_log_about(null, null, p_schedule, 'proposals_published', null, jsonb_build_object('count', n));
-  return n;
-end;
-$$;
-
-create or replace function public.ev_answer_assignment(p_id uuid, p_yes boolean, p_note text default '')
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  c ev_commitments;
-  e ev_events;
-  s ev_schedules;
-begin
-  perform evx_require_member();
-  select * into c from ev_commitments where id = p_id;
-  if c.id is null or c.user_id <> auth.uid() then raise exception 'That isn''t your shift.' using errcode = 'P0002'; end if;
-  if c.status <> 'pending' then raise exception 'That shift isn''t waiting for you.'; end if;
-  perform 1 from ev_shift_roles where id = c.role_id for update;
-  select * into e from ev_events where id = c.event_id;
-  select * into s from ev_schedules where id = c.schedule_id;
-  if p_yes then
-    update ev_commitments set status = 'confirmed', confirmed_at = now(), updated_at = now() where id = p_id returning * into c;
-  else
-    update ev_commitments set status = 'declined', cancelled_at = now(), updated_at = now(), cancel_reason = left(trim(coalesce(p_note, '')), 500)
-    where id = p_id returning * into c;
-    perform evx_notify(array_remove(s.cohosts || s.host_id, null), 'Can''t make it: ' || e.title,
-      coalesce(my_display_name(), 'Someone') || ' can''t make ' || e.title || ' on ' || evx_when(e.starts_at, s.tz)
-      || case when trim(coalesce(p_note, '')) <> '' then ': ' || trim(p_note) else '.' end, 'events/#/events/s/' || s.id || '?shift=' || e.id);
-    perform evx_promote(c.role_id);
-  end if;
-  perform evx_log_about(e.id, null, s.id, case when p_yes then 'confirmed' else 'declined' end, auth.uid(), jsonb_build_object('note', trim(coalesce(p_note, ''))));
-  perform evx_sync_invitees(e.id);
-  return to_jsonb(c);
-end;
-$$;
-
-create or replace function public.ev_decide_signup(p_id uuid, p_yes boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  c ev_commitments;
-  e ev_events;
-  s ev_schedules;
-begin
-  select * into c from ev_commitments where id = p_id;
-  if c.id is null then raise exception 'That sign-up doesn''t exist.' using errcode = 'P0002'; end if;
-  s := evx_require_runs_schedule(c.schedule_id);
-  if c.status <> 'requested' then raise exception 'That sign-up isn''t waiting for approval.'; end if;
-  perform 1 from ev_shift_roles where id = c.role_id for update;
-  select * into e from ev_events where id = c.event_id;
-  update ev_commitments set status = case when p_yes then 'confirmed' else 'declined' end, confirmed_at = case when p_yes then now() end,
-    cancelled_at = case when p_yes then null else now() end, updated_at = now() where id = p_id returning * into c;
-  perform evx_log_about(e.id, null, s.id, case when p_yes then 'signup_approved' else 'signup_declined' end, c.user_id);
-  perform evx_notify(array[c.user_id], case when p_yes then 'You''re on: ' else 'Not this time: ' end || e.title,
-    case when p_yes then 'Your sign-up for ' || e.title || ' on ' || evx_when(e.starts_at, s.tz) || ' was approved.'
-         else 'Your sign-up for ' || e.title || ' on ' || evx_when(e.starts_at, s.tz) || ' wasn''t approved. Try another shift.' end, 'events/#/events?shift=' || e.id);
-  if not p_yes then perform evx_promote(c.role_id); end if;
-  perform evx_sync_invitees(e.id);
-  return to_jsonb(c);
-end;
-$$;
-
-create or replace function public.ev_move_commitment(p_id uuid, p_role uuid)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  c ev_commitments;
-  r ev_shift_roles;
-  e ev_events;
-  o ev_events;
-  s ev_schedules;
-  v_held int;
-  n ev_commitments;
-begin
-  select * into c from ev_commitments where id = p_id;
-  if c.id is null then raise exception 'That sign-up doesn''t exist.' using errcode = 'P0002'; end if;
-  s := evx_require_runs_schedule(c.schedule_id);
-  if c.status not in ('proposed', 'requested', 'pending', 'confirmed', 'waitlisted') then raise exception 'That sign-up was cancelled.'; end if;
-  select * into r from ev_shift_roles where id = p_role for update;
-  select * into e from ev_events where id = r.event_id;
-  if e.schedule_id is distinct from c.schedule_id then raise exception 'You can only move people within one schedule.'; end if;
-  select * into o from ev_events where id = c.event_id;
-  -- Free the old place first (same shift, other role: the unique index would object).
-  update ev_commitments set status = 'cancelled', cancelled_at = now(), updated_at = now(), cancel_reason = 'Moved to ' || e.title || ' (' || r.name || ')'
-  where id = p_id;
-  perform evx_check_place(r, c.user_id, false);
-  select count(*) into v_held from ev_commitments where role_id = p_role and status in ('requested', 'pending', 'confirmed');
-  if r.max_people is not null and v_held >= r.max_people and c.status <> 'proposed' then
-    raise exception 'The % role on that shift is full.', r.name;
-  end if;
-  insert into ev_commitments (schedule_id, event_id, role_id, user_id, status, source, by_id, by_name, confirmed_at)
-  values (s.id, e.id, r.id, c.user_id,
-          case when c.status = 'proposed' then 'proposed'
-               when e.id <> o.id and s.confirm_assignments and (e.starts_at <> o.starts_at or e.ends_at <> o.ends_at) then 'pending'
-               when c.status = 'waitlisted' then 'confirmed' else c.status end,
-          case when c.status = 'proposed' then 'suggested' else 'assigned' end, auth.uid(), coalesce(my_display_name(), ''), null)
-  returning * into n;
-  if n.status = 'confirmed' then update ev_commitments set confirmed_at = now() where id = n.id returning * into n; end if;
-  perform evx_log_about(e.id, null, s.id, 'moved', c.user_id, jsonb_build_object('from', o.title, 'from_starts_at', o.starts_at, 'role', r.name));
-  if n.status <> 'proposed' then
-    perform evx_notify(array[c.user_id], 'Shift changed: ' || e.title, coalesce(my_display_name(), 'An organizer') || ' moved you from '
-      || o.title || ' (' || evx_when(o.starts_at, s.tz) || ') to ' || e.title || ' (' || r.name || ', ' || evx_when(e.starts_at, s.tz) || ')'
-      || case when n.status = 'pending' then '. Confirm you can make it.' else '.' end, 'events/#/events?shift=' || e.id);
-  end if;
-  perform evx_promote(c.role_id);
-  perform evx_sync_invitees(o.id);
-  perform evx_sync_invitees(e.id);
-  return to_jsonb(n);
-end;
-$$;
-
-create or replace function public.ev_offer_swap(p_commitment uuid, p_to uuid, p_note text default '')
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  c ev_commitments;
-  s ev_schedules;
-  e ev_events;
-  w ev_swaps;
-begin
-  perform evx_require_member();
-  select * into c from ev_commitments where id = p_commitment;
-  if c.id is null or c.user_id <> auth.uid() then raise exception 'That isn''t your shift.' using errcode = 'P0002'; end if;
-  if c.status not in ('pending', 'confirmed') then raise exception 'You can only give away a shift you''re on.'; end if;
-  select * into s from ev_schedules where id = c.schedule_id;
-  select * into e from ev_events where id = c.event_id;
-  if not s.allow_swaps then raise exception 'This schedule doesn''t allow swaps. Ask the organizers.'; end if;
-  if e.starts_at < now() then raise exception 'This shift has already started.'; end if;
-  if p_to = auth.uid() then raise exception 'Pick someone else.'; end if;
-  if p_to is not null and not exists (select 1 from ev_schedule_invitees where schedule_id = s.id and user_id = p_to) then
-    raise exception 'They aren''t asked on this schedule.';
-  end if;
-  insert into ev_swaps (commitment_id, schedule_id, event_id, from_user, to_user, note)
-  values (p_commitment, s.id, e.id, auth.uid(), p_to, left(trim(coalesce(p_note, '')), 500))
-  on conflict (commitment_id) where status = 'offered' do update set to_user = excluded.to_user, note = excluded.note, created_at = now()
-  returning * into w;
-  perform evx_log_about(e.id, null, s.id, 'swap_offered', p_to, jsonb_build_object('note', w.note));
-  if p_to is not null then
-    perform evx_notify(array[p_to], 'Can you take a shift? ' || e.title, coalesce(my_display_name(), 'Someone') || ' asks if you can take their shift '
-      || e.title || ' on ' || evx_when(e.starts_at, s.tz) || case when w.note <> '' then ': ' || w.note else '.' end, 'events/#/events?shift=' || e.id);
-  end if;
-  return to_jsonb(w);
-end;
-$$;
-
-create or replace function public.ev_answer_swap(p_swap uuid, p_yes boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  w ev_swaps;
-  c ev_commitments;
-  r ev_shift_roles;
-  e ev_events;
-  s ev_schedules;
-  n ev_commitments;
-begin
-  perform evx_require_member();
-  select * into w from ev_swaps where id = p_swap for update;
-  if w.id is null or (w.to_user is not null and w.to_user <> auth.uid()) or (w.to_user is null and not ev_sees(w.event_id)) then
-    raise exception 'That offer isn''t for you.' using errcode = 'P0002';
-  end if;
-  if w.status <> 'offered' then raise exception 'That offer was already taken or withdrawn.'; end if;
-  if not p_yes then
-    if w.to_user is null then raise exception 'Just leave it: someone else may take it.'; end if;
-    update ev_swaps set status = 'declined', decided_at = now() where id = p_swap returning * into w;
-    perform evx_log_about(w.event_id, null, w.schedule_id, 'swap_declined', auth.uid());
-    perform evx_notify(array[w.from_user], 'Swap turned down', coalesce(my_display_name(), 'They') || ' can''t take your shift. Offer it to someone else, or to anyone.', 'events/#/events?shift=' || w.event_id);
-    return to_jsonb(w);
-  end if;
-  select * into c from ev_commitments where id = w.commitment_id;
-  select * into r from ev_shift_roles where id = c.role_id for update;
-  select * into e from ev_events where id = c.event_id;
-  select * into s from ev_schedules where id = c.schedule_id;
-  if c.status not in ('pending', 'confirmed') then raise exception 'That shift isn''t theirs any more.'; end if;
-  update ev_commitments set status = 'cancelled', cancelled_at = now(), updated_at = now(), cancel_reason = 'Gave it to ' || coalesce(my_display_name(), 'someone')
-  where id = c.id;
-  if not exists (select 1 from ev_schedule_invitees where schedule_id = s.id and user_id = auth.uid()) then
-    raise exception 'You aren''t asked on this schedule.' using errcode = '42501';
-  end if;
-  perform evx_check_place(r, auth.uid(), true);
-  insert into ev_commitments (schedule_id, event_id, role_id, user_id, status, source, by_id, by_name, confirmed_at)
-  values (s.id, e.id, r.id, auth.uid(), 'confirmed', 'swap', auth.uid(), coalesce(my_display_name(), ''), now()) returning * into n;
-  update ev_swaps set status = 'accepted', taken_by = auth.uid(), decided_at = now() where id = p_swap returning * into w;
-  perform evx_log_about(e.id, null, s.id, 'swap_taken', auth.uid(), jsonb_build_object('from', w.from_user));
-  perform evx_notify(array[w.from_user], 'Your shift was taken: ' || e.title, coalesce(my_display_name(), 'Someone') || ' took your shift '
-    || e.title || ' on ' || evx_when(e.starts_at, s.tz) || '. You''re off it.', 'events/#/events?shift=' || e.id);
-  perform evx_sync_invitees(e.id);
-  return to_jsonb(n);
-end;
-$$;
-
--- ---- 2. deleting an account keeps the name on the work --------------------------------------------------------------
+-- ---- 1. deleting an account keeps the name on the work --------------------------------------------------------------
 -- The profile outlives the login, as a nameplate: nothing that points at it changes, and nobody sees more than before.
 alter table public.profiles add column if not exists deleted_at timestamptz;   -- the login is gone; only the name is left
 alter table public.profiles drop constraint if exists profiles_id_fkey;        -- (was: on delete cascade; person_account_deleted() below)
@@ -815,6 +131,41 @@ create trigger deleted_person_stays before insert on public.pm_members for each 
 drop trigger if exists deleted_person_stays on public.sgaa_alumni;
 create trigger deleted_person_stays before insert on public.sgaa_alumni for each row execute function public.deleted_person_stays();
 
+-- Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
+create or replace function public.os_put_back(p_parts jsonb)
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  e    jsonb;
+  t    regclass;
+  v_rows jsonb;
+  c    record;
+begin
+  for e in select x from jsonb_array_elements(coalesce(p_parts, '[]')) x loop
+    t := (e ->> 't')::regclass;
+    v_rows := e -> 'rows';
+    for c in
+      select a.attname, a.attnotnull from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+      where k.contype = 'f' and k.conrelid = t and k.confrelid = 'public.profiles'::regclass and cardinality(k.conkey) = 1
+    loop
+      select coalesce(jsonb_agg(case when x ->> c.attname is null or exists (select 1 from profiles p where p.id = (x ->> c.attname)::uuid) then x
+                                     else jsonb_set(x, array[c.attname::text], 'null') end), '[]')
+        into v_rows
+      from jsonb_array_elements(v_rows) x
+      where not (c.attnotnull and x ->> c.attname is not null and not exists (select 1 from profiles p where p.id = (x ->> c.attname)::uuid));
+    end loop;
+    if t::text in ('notification_outbox', 'pm_notifications', 'pm_people') then   -- 135: what was only a deleted person's own went with the account
+      select coalesce(jsonb_agg(x), '[]') into v_rows from jsonb_array_elements(v_rows) x
+      where (t::text = 'pm_people' and x ->> 'kind' <> 'watch')
+        or not exists (select 1 from profiles p where p.deleted_at is not null and p.id::text = coalesce(x ->> 'user_id', x ->> 'recipient_id'));
+    end if;
+    continue when jsonb_array_length(v_rows) = 0;
+    execute format('insert into %s overriding system value select * from jsonb_populate_recordset(null::%s, $1) on conflict do nothing', t, t) using v_rows;
+  end loop;
+end;
+$$;
+
 -- Same as 044, except: only once.
 create or replace function public.remove_person(p_user_id uuid, p_note text default '')
 returns void
@@ -850,7 +201,7 @@ begin
 end;
 $$;
 
--- ---- 3. names -------------------------------------------------------------------------------------------------------
+-- ---- 2. names -------------------------------------------------------------------------------------------------------
 /** Without invisible letters, and with single spaces: two names that look the same are the same. */
 create or replace function public.clean_person_name(p_name text)
 returns text
@@ -860,7 +211,7 @@ as $$
                               U&'[[:space:][:cntrl:]\00A0\2000-\200A\202F\205F\3000]+', ' ', 'g'));
 $$;
 
--- 001, and 134: the limits, and the history.
+-- 001, and 135: the limits, and the history.
 create or replace function public.update_my_profile(p_full_name text)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -895,7 +246,7 @@ begin
 end;
 $$;
 
--- 052, and 134: a name is cut to 80 letters.
+-- 052, and 135: a name is cut to 80 letters.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
@@ -928,8 +279,8 @@ begin
 end;
 $$;
 
--- ---- 4. private work on the alumni page -----------------------------------------------------------------------------
--- 052, and 134: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
+-- ---- 3. private work on the alumni page -----------------------------------------------------------------------------
+-- 052, and 135: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
 create or replace function public.sgaa_share_from_projects(p_project uuid, p_item uuid, p_on boolean)
 returns uuid
 language plpgsql security definer set search_path = public, pg_temp
@@ -940,7 +291,7 @@ declare
   v_need    sgaa_needs;
   v_editor  boolean := sgaa_can('sgaa.edit');
   v_edits   boolean;   -- may edit it in the Workbench
-  v_public  boolean;   -- 134: goes straight onto the public page
+  v_public  boolean;   -- 135: goes straight onto the public page
 begin
   if auth.uid() is null then raise exception 'You must be signed in.' using errcode = '42501'; end if;
   if p_item is not null then
@@ -1042,8 +393,215 @@ begin
 end;
 $$;
 
--- ---- 5. signed-out errors -------------------------------------------------------------------------------------------
--- 046, and 134: for signed-out pages, what's known is counted before the limit, the rest is counted as left out, and old ones go.
+-- ---- 4. orders brought in from a spreadsheet -------------------------------------------------------------------------
+alter table public.request_events drop constraint if exists request_events_kind_check;
+alter table public.request_events add constraint request_events_kind_check
+  check (kind in ('submitted', 'resubmitted', 'withdrawn', 'ordered', 'received', 'edited', 'cancelled', 'restored',
+                  'arrived', 'unreceived', 'items_edited', 'linked', 'inventory', 'budget_line', 'moved', 'imported'));
+
+-- Same as 008, except: only an Admin brings orders in as already approved (or ordered, or received). Anyone else's wait for
+-- approval, and the order's history keeps what the sheet said. The history always says who imported it.
+create or replace function public.import_requests(p_requests jsonb)
+returns int
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_req    jsonb;
+  v_id     uuid;
+  v_status text;
+  v_date   date;
+  v_at     timestamptz;
+  v_n      int := 0;
+  v_admin  boolean := is_admin();
+  v_sheet  text[];   -- what the sheet said, where the order doesn't show it
+  v_plan   jsonb;
+begin
+  perform require_permission('seasons.manage');
+  if coalesce(jsonb_typeof(p_requests), '') <> 'array' then raise exception 'Nothing to import.'; end if;
+
+  for v_req in select * from jsonb_array_elements(p_requests) loop
+    v_status := coalesce(v_req ->> 'status', 'Submitted');
+    if v_status not in ('Submitted', 'Approved', 'Rejected', 'Ordered', 'Received') then
+      raise exception 'Unsupported status "%".', v_status;
+    end if;
+    v_sheet := '{}';
+    if not v_admin and (v_status in ('Approved', 'Ordered', 'Received') or (v_status = 'Submitted' and trim(coalesce(v_req ->> 'approver', '')) <> '')) then
+      v_sheet := array_remove(array['Status in the sheet: ' || v_status,
+        'Approved by: ' || nullif(left(trim(coalesce(v_req ->> 'approver', '')), 200), ''),
+        'Ticket number: ' || nullif(left(trim(coalesce(v_req ->> 'ticket', '')), 200), ''),
+        'Where it is: ' || nullif(left(trim(coalesce(v_req ->> 'received_notes', '')), 1000), '')], null);
+      v_status := 'Submitted';
+    end if;
+    v_date := case when is_valid_date(v_req ->> 'date') then (v_req ->> 'date')::date else current_date end;
+    v_at := v_date + time '12:00';  -- midday so the date doesn't shift across time zones
+
+    insert into requests (created_by, title, requester, subsystem, priority, justification, status, data, created_at, updated_at)
+    values (null,
+            left(coalesce(nullif(trim(v_req ->> 'title'), ''), 'Imported request'), 200),
+            left(trim(coalesce(v_req ->> 'requester', '')), 200),
+            left(trim(coalesce(v_req ->> 'subsystem', '')), 200),
+            left(trim(coalesce(v_req ->> 'priority', '')), 100),
+            trim(coalesce(v_req ->> 'justification', '')),
+            v_status,
+            case when jsonb_typeof(v_req -> 'data') = 'object' then v_req -> 'data' else '{}' end,
+            v_at, v_at)
+    returning id into v_id;
+
+    insert into request_items (request_id, position, item_name, vendor, product_link, part_number, quantity, unit_price, shipping_cost, notes, data)
+    select v_id, (e.ord - 1)::int,
+           left(coalesce(e.item ->> 'item_name', ''), 500), left(coalesce(e.item ->> 'vendor', ''), 200),
+           coalesce(e.item ->> 'product_link', ''), left(coalesce(e.item ->> 'part_number', ''), 200),
+           case when coalesce(e.item ->> 'quantity', '') ~ '^\d*\.?\d+$' then (e.item ->> 'quantity')::numeric end,
+           case when coalesce(e.item ->> 'unit_price', '') ~ '^\d*\.?\d+$' then (e.item ->> 'unit_price')::numeric end,
+           case when coalesce(e.item ->> 'shipping_cost', '') ~ '^\d*\.?\d+$' then (e.item ->> 'shipping_cost')::numeric end,
+           coalesce(e.item ->> 'notes', ''),
+           case when jsonb_typeof(e.item -> 'data') = 'object' then e.item -> 'data' else '{}' end
+    from jsonb_array_elements(coalesce(v_req -> 'items', '[]')) with ordinality as e(item, ord);
+
+    if trim(coalesce(v_req ->> 'approver', '')) <> '' and cardinality(v_sheet) = 0 then
+      insert into approvals (request_id, approver_id, approver, decision, comment, created_at)
+      values (v_id, null, trim(v_req ->> 'approver'),
+              case when v_status = 'Rejected' then 'reject' else 'approve' end,
+              'Imported from spreadsheet', v_at);
+    end if;
+
+    if v_status in ('Ordered', 'Received') then
+      insert into order_information (request_id, order_date, department_order_number, treasurer_notes, received_notes)
+      values (v_id, v_date, trim(coalesce(v_req ->> 'ticket', '')), 'Imported from spreadsheet',
+              case when v_status = 'Received' then trim(coalesce(v_req ->> 'received_notes', '')) else '' end);
+    end if;
+
+    insert into request_events (request_id, kind, actor_id, actor_name, changes, note)
+    values (v_id, 'imported', auth.uid(), my_display_name(), v_sheet, left(coalesce(current_setting('onesolar.import_file', true), ''), 200));
+    if v_status = 'Submitted' then   -- the team's approval rules, as for any order; nothing is approved by itself
+      v_plan := compute_approval_plan(v_id);
+      if v_plan ->> 'type' = 'auto' then v_plan := v_plan || '{"type": "any"}'; end if;
+      update requests set approval_plan = v_plan where id = v_id;
+    end if;
+
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end;
+$$;
+
+-- Same as 048, plus: the file's name for the history.
+create or replace function public.import_requests_once(p_requests jsonb, p_source_file text default '', p_allow_repeat boolean default false)
+returns int
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_fp text := md5(coalesce(p_requests, 'null'::jsonb)::text);
+  v_n  int;
+begin
+  perform require_permission('seasons.manage');
+  perform refuse_repeat_import('requests', v_fp, p_allow_repeat);
+  perform set_config('onesolar.import_file', left(coalesce(p_source_file, ''), 200), true);
+  v_n := import_requests(p_requests);
+  perform set_config('onesolar.import_file', '', true);
+  insert into import_batches (kind, fingerprint, source_file, row_count, imported_by, imported_by_name)
+  values ('requests', v_fp, left(coalesce(p_source_file, ''), 200), v_n, auth.uid(), my_display_name());
+  return v_n;
+end;
+$$;
+
+-- ---- 5. personal details go after a year -----------------------------------------------------------------------------
+-- Exactly these columns, and nothing else:
+--   notification_outbox  email, payload, error       of messages made more than a year ago
+--   deleted_records      those three, in a deleted order's kept copy of its messages
+--   removed_people       email                       of people removed more than a year ago
+--   role_changes         target_email                of people whose account was deleted more than a year ago
+-- Never what people wrote or did: comments, notes, items, orders, names, evaluations and history stay.
+alter table public.notification_outbox add column if not exists details_cleared_at timestamptz;
+create index if not exists notification_outbox_details_idx on public.notification_outbox (created_at) where details_cleared_at is null;
+
+/** Runs with the Workbench's timed work (below). It takes nothing, and nobody can call it. */
+create or replace function public.person_details_expire()
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare c_before constant timestamptz := now() - interval '1 year';
+begin
+  update notification_outbox set email = '', payload = '{}', error = '', details_cleared_at = now()
+  where created_at < c_before and details_cleared_at is null;
+
+  update role_changes c set target_email = ''
+  where c.target_email <> '' and c.changed_at < c_before and case
+    when exists (select 1 from profiles where id = c.target_id) then exists (select 1 from profiles where id = c.target_id and deleted_at < c_before)
+    -- a guest who never joined, or someone deleted before 135: no profile, so the last thing known about them counts
+    else not exists (select 1 from role_changes l where l.target_id = c.target_id and l.changed_at >= c_before)
+      and not exists (select 1 from removed_people r where lower(r.email) = lower(c.target_email) and r.removed_at >= c_before) end;
+
+  update removed_people set email = '' where removed_at < c_before and email <> '';
+
+  -- The same lines of the message log, in the kept copy of an order that was deleted (083, 107). The rest of the copy stays.
+  update deleted_records d set children = jsonb_set(d.children, '{parts}', (
+    select jsonb_agg(case when part ->> 't' <> 'notification_outbox' then part else jsonb_set(part, '{rows}', (
+        select jsonb_agg(case when (line ->> 'created_at')::timestamptz >= c_before or line ->> 'details_cleared_at' is not null then line
+                              else line || jsonb_build_object('email', '', 'payload', '{}'::jsonb, 'error', '', 'details_cleared_at', now()) end order by m)
+        from jsonb_array_elements(part -> 'rows') with ordinality l(line, m))) end order by n)
+    from jsonb_array_elements(d.children -> 'parts') with ordinality p(part, n)))
+  where jsonb_path_exists(d.children, '$.parts[*] ? (@.t == "notification_outbox").rows[*]') and exists (
+    select 1 from jsonb_path_query(d.children, '$.parts[*] ? (@.t == "notification_outbox").rows[*]') line
+    where (line ->> 'created_at')::timestamptz < c_before and line ->> 'details_cleared_at' is null);
+end;
+$$;
+
+-- Same as 061, plus the line that clears. If that fails, the rest of the timed work goes on.
+create or replace function public.pm_run_scheduled()
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare v jsonb := pmx_run_scheduled_base(); v_n int;
+begin
+  if coalesce((v ->> 'ran')::boolean, false) is false then return v; end if;
+  begin
+    perform person_details_expire();
+  exception when others then
+    raise warning 'Personal details weren''t cleared: %', sqlerrm;
+  end;
+  perform set_config('pm.system', '1', true);
+  v_n := pmx_order_alerts();
+  perform set_config('pm.system', '', true);
+  return v || jsonb_build_object('order_alerts', v_n);
+end;
+$$;
+
+-- Same as 124, except: a message without its text can't be sent again.
+create or replace function public.retry_notification_anyway(p_id bigint)
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  perform require_permission('site.admin');
+  if exists (select 1 from notification_outbox where id = p_id and details_cleared_at is not null) then
+    raise exception 'This message is over a year old, so its address and text were cleared.';
+  end if;
+  update notification_outbox set status = 'pending', attempts = 0, error = '', failed_at = null, maybe_arrived = false, send_after = now(), retried_at = now()
+  where id = p_id and status = 'failed';
+end;
+$$;
+
+-- ---- 6. links on an order --------------------------------------------------------------------------------------------
+/** "amazon.com/…" and "N/A" stay fine. A browser skips spaces and control characters before "javascript:", so this does too. */
+create or replace function public.request_item_link()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  if regexp_replace(new.product_link, '[[:space:][:cntrl:]]', '', 'g') ~* '^(javascript|data|vbscript|blob):'
+     and (tg_op = 'INSERT' or new.product_link is distinct from old.product_link) then
+    raise exception 'The link for "%" isn''t a web address. It should start with https://.', left(new.item_name, 40);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists request_item_link on public.request_items;
+create trigger request_item_link before insert or update of product_link on public.request_items
+  for each row execute function public.request_item_link();
+
+-- ---- 7. signed-out errors -------------------------------------------------------------------------------------------
+-- 046, and 135: for signed-out pages, what's known is counted before the limit, the rest is counted as left out, and old ones go.
 create or replace function public.log_client_error(p jsonb)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -1093,89 +651,7 @@ begin
 end;
 $$;
 
--- ---- 6. what an order holds -----------------------------------------------------------------------------------------
--- An older order over a limit can still be saved and moved on; it just can't grow.
-create or replace function public.request_limits()
-returns trigger
-language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare v_was requests;
-begin
-  if tg_op = 'UPDATE' then v_was := old; end if;
-  if length(new.title) > greatest(200, length(v_was.title)) then
-    raise exception 'The title is too long: 200 letters at most.';
-  end if;
-  if length(new.justification) > greatest(5000, length(v_was.justification)) then
-    raise exception 'The reason is too long: 5,000 letters at most. Attach a file for the rest.';
-  end if;
-  if length(new.requester) > greatest(200, length(v_was.requester)) then
-    raise exception 'The requester''s name is too long: 200 letters at most.';
-  end if;
-  if length(new.data::text) > greatest(50000, length(v_was.data::text)) then
-    raise exception 'There''s too much text in this request''s extra fields. Attach a file instead.';
-  end if;
-  if tg_op = 'INSERT' and new.status = 'Draft' and new.created_by is not null then
-    perform pg_advisory_xact_lock(hashtext('request_limits'), hashtext(new.created_by::text));
-    if (select count(*) from requests where created_by = new.created_by and status = 'Draft') >= 50 then
-      raise exception 'You have 50 drafts already. Submit or delete one before you start another.';
-    end if;
-  end if;
-  return new;
-end;
-$$;
-drop trigger if exists request_limits on public.requests;
-create trigger request_limits before insert or update of title, justification, requester, data on public.requests
-  for each row execute function public.request_limits();
-
--- Saving a draft takes its items out and puts them in again, so what was taken out is remembered until the save ends.
-create or replace function public.request_items_were()
-returns trigger
-language plpgsql security definer set search_path = public, pg_temp
-as $$
-begin
-  perform set_config('onesolar.items_were', coalesce((select jsonb_object_agg(request_id, w) from (
-    select request_id, jsonb_build_object('n', count(*), 'text', max(greatest(length(item_name), length(vendor), length(part_number))),
-      'link', max(length(product_link)), 'notes', max(length(notes)), 'data', max(length(data::text))) as w
-    from gone group by request_id) x), '{}')::text, true);
-  return null;
-end;
-$$;
-drop trigger if exists request_items_were on public.request_items;
-create trigger request_items_were after delete on public.request_items referencing old table as gone
-  for each statement execute function public.request_items_were();
-
-create or replace function public.request_item_limits()
-returns trigger
-language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  v_old request_items;
-  v_was jsonb := '{}';
-begin
-  if tg_op = 'UPDATE' then v_old := old;
-  else v_was := coalesce(nullif(current_setting('onesolar.items_were', true), '')::jsonb -> new.request_id::text, '{}'); end if;
-  if greatest(length(new.item_name), length(new.vendor), length(new.part_number))
-       > greatest(1000, (v_was ->> 'text')::int, length(v_old.item_name), length(v_old.vendor), length(v_old.part_number))
-     or length(new.product_link) > greatest(5000, (v_was ->> 'link')::int, length(v_old.product_link))
-     or length(new.notes) > greatest(5000, (v_was ->> 'notes')::int, length(v_old.notes))
-     or length(new.data::text) > greatest(50000, (v_was ->> 'data')::int, length(v_old.data::text)) then
-    raise exception 'One item has too much text ("%…"). Notes hold 5,000 letters; attach a file for the rest.', left(new.item_name, 40);
-  end if;
-  -- "amazon.com/…" and "N/A" stay fine; a browser skips spaces and control characters before "javascript:"
-  if regexp_replace(new.product_link, '[[:space:][:cntrl:]]', '', 'g') ~* '^(javascript|data|vbscript|file|blob):'
-     and (tg_op = 'INSERT' or new.product_link is distinct from old.product_link) then
-    raise exception 'The link for "%" isn''t a web address. It should start with https://.', left(new.item_name, 40);
-  end if;
-  if tg_op = 'INSERT' and (select count(*) from request_items where request_id = new.request_id) >= greatest(200, (v_was ->> 'n')::int) then
-    raise exception 'A request holds 200 items at most. Split it into two.';
-  end if;
-  return new;
-end;
-$$;
-drop trigger if exists request_item_limits on public.request_items;
-create trigger request_item_limits before insert or update of item_name, vendor, part_number, product_link, notes, data on public.request_items
-  for each row execute function public.request_item_limits();
-
+-- ---- 8. a deleted account is nobody to pick -------------------------------------------------------------------------
 -- Same as 010, 053, 048 and 027, except: a deleted account is nobody to pick or to match by name.
 create or replace function public.compute_approval_plan(p_request_id uuid)
 returns jsonb
@@ -1355,11 +831,7 @@ begin
 end;
 $$;
 
-revoke execute on function public.notification_sender_limit(), public.notification_is_change(text, jsonb), public.notification_held_outdated(public.notification_outbox),
-  public.notification_held_about(public.notification_outbox), public.evx_with_held(jsonb), public.person_account_deleted(), public.deleted_person_stays(), public.clean_person_name(text), public.request_limits(),
-  public.request_items_were(), public.request_item_limits()
-  from public, anon, authenticated;
-revoke execute on function public.send_held_notifications(boolean), public.my_held_notifications() from public, anon;
-grant execute on function public.send_held_notifications(boolean), public.my_held_notifications() to authenticated;
+revoke execute on function public.person_account_deleted(), public.deleted_person_stays(), public.clean_person_name(text),
+  public.person_details_expire(), public.request_item_link() from public, anon, authenticated;
 
 select public.migration_done(135, '135_safer_accounts.sql');

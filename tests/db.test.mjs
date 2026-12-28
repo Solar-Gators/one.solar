@@ -427,7 +427,9 @@ await test('import this season\'s sheet as requests with history', async () => {
     { title: 'Waiting', requester: 'Zach', subsystem: 'Battery', date: '2026-09-10', status: 'Submitted', items: [{ item_name: 'Cells', quantity: '2', unit_price: '5' }] },
   ];
   await as(member, () => rejects(rpc('import_requests', [sheet]), /does not allow/));
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'admin')`, [ce]);   // 135: only an Admin brings them in as already approved (tests/saferAccounts.test.mjs: the others)
   const { rows } = await as(ce, () => rpc('import_requests', [sheet]));
+  await db.query(`delete from profile_roles where user_id = $1 and role = 'admin'`, [ce]);
   assert.equal(rows[0].result, 3);
   const got = await db.query(`
     select r.title, r.status, r.created_at::date::text as day, r.created_by,
@@ -1138,16 +1140,16 @@ await test('imported requests are linked to accounts by name (012)', async () =>
     { title: 'Tape', requester: 'bella  nguyen', subsystem: 'Battery', date: '2026-09-12', status: 'Received', items: [{ item_name: 'Tape', quantity: '1', unit_price: '3' }] },
     { title: 'Wire', requester: 'Zach A.', subsystem: 'Battery', date: '2026-09-12', status: 'Received', items: [{ item_name: 'Wire', quantity: '1', unit_price: '3' }] },
   ];
-  await as(ce, () => rpc('import_requests', [sheet]));
+  await as(admin, () => rpc('import_requests', [sheet]));
   assert.equal(await ownerOf('bella  nguyen'), 'Bella Nguyen');
   assert.equal(await ownerOf('Zach A.'), 'Zach Adams');
 
   // Several people share a first name: "Zach" alone isn't guessed.
-  await as(ce, () => rpc('import_requests', [[{ title: 'Nuts', requester: 'Zach', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Nuts', quantity: '1', unit_price: '1' }] }]]));
+  await as(admin, () => rpc('import_requests', [[{ title: 'Nuts', requester: 'Zach', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Nuts', quantity: '1', unit_price: '1' }] }]]));
   assert.equal((await db.query(`select created_by from requests where title = 'Nuts'`)).rows[0].created_by, null);
 
   // 048: renaming yourself no longer picks up requests (someone could rename to take them); joining does.
-  await as(ce, () => rpc('import_requests', [[{ title: 'Bolts', requester: 'Pat Quinn', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Bolts', quantity: '1', unit_price: '1' }] }]]));
+  await as(admin, () => rpc('import_requests', [[{ title: 'Bolts', requester: 'Pat Quinn', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Bolts', quantity: '1', unit_price: '1' }] }]]));
   const pat = await signUp('pat@ufl.edu', 'PQ');
   assert.equal(await ownerOf('Pat Quinn'), null);
   await as(pat, () => rpc('update_my_profile', ['Pat Quinn']));
@@ -2418,7 +2420,7 @@ console.log('People: roles except Admin, removing someone (035)');
     await as(boss, () => rpc('deactivate_person', [leaver, 'Graduated']));
     await as(boss, () => rpc('remove_person', [leaver, 'Graduated in May']));
     assert.equal((await db.query(`select count(*)::int n from auth.users where id = $1`, [leaver])).rows[0].n, 0);
-    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 134
+    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 135
     const req = (await db.query(`select requester, created_by from requests where request_number = $1`, [num])).rows[0];
     assert.deepEqual(req, { requester: 'Lee Leaver', created_by: leaver });
     const rec = (await db.query(`select email, full_name, roles, note, removed_by_name, cleared_at from removed_people where email = 'leaver@ufl.edu'`)).rows[0];
@@ -2766,7 +2768,7 @@ console.log('Former members: deactivate instead of delete (044)');
     await as(admin, () => rpc('remove_person', [leaving, 'Left in 2026']));
     const note = (await db.query(`select author_id, author_name, body from eval_input_notes where eval_id = $1`, [otherEval])).rows;
     assert.deepEqual(note, [{ author_id: leaving, author_name: 'Lou Leaving', body: 'Solid work.' }]);
-    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 134: the name stays, so they stay where they are
+    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 135: the name stays, so they stay where they are
     assert.deepEqual(own, [{ questions: [{ id: 'q1', text: 'What went well?' }] }]);
     const rec = (await db.query(`select roles from removed_people where email = 'd.leaving@ufl.edu' order by removed_at desc limit 1`)).rows[0];
     assert.deepEqual(rec.roles, ['member']); // what they had before they were deactivated
@@ -2894,7 +2896,7 @@ console.log('Diagnostics: errors and problem reports (046)');
     for (let i = 0; i < 15; i++) await log(ce, { kind: 'error', message: `CE error ${i}` });
     assert.equal((await rows(`user_id = '${ce}'`)).length, 10);
     for (let i = 0; i < 40; i++) await log(null, { kind: 'error', message: `Anon error ${i}` });
-    // 134: 30, and one line that counts the ones left out (11: an earlier test logged one too)
+    // 135: 30, and one line that counts the ones left out (11: an earlier test logged one too)
     assert.equal((await rows(`user_id is null`)).length, 31);
     assert.deepEqual((await rows(`user_id is null and message like 'More signed-out%'`)).map((r) => r.count), [11]);
   });

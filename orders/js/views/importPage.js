@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, statusBadge, errorBox, setFlash, takeFlash } from '../ui.js';
 import { itemFields, requestFields, fieldOptions } from '../formFields.js';
 import { readWorkbook, pickSheet, guessSeason, toArchiveRows, toRequests, guessSubsystem, detectColumns } from '../sheetImport.js';
+import { auth } from '../auth.js';
 import { adminTop } from './admin.js';
 import { ask } from '../../../shared/ask.js';
 
@@ -15,6 +16,7 @@ import { ask } from '../../../shared/ask.js';
 const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {} };
 
 /** Same person + same day + same total (or title) as a request already on the site. */
+const DECIDED = ['Approved', 'Ordered', 'Received'];   // 135: only an Admin brings these in as they are (the database decides)
 const nameKey = (s) => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const rowId = (r) => [r.date, nameKey(r.requester), r.title, r.total.toFixed(2)].join('|');
 function findExisting(r, existing) {
@@ -253,6 +255,9 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     for (const row of rows) if (!(row.id in state.picked)) state.picked[row.id] = !row.dup;
     const chosen = () => rows.filter((row) => state.picked[row.id]).map((row) => row.r);
     const dupCount = rows.filter((row) => row.dup).length;
+    const asIs = auth.hasRole('admin');
+    const waits = (r) => !asIs && DECIDED.includes(r.status);
+    const waiting = requests.filter(waits).length;
     const buttonText = () => {
       const n = chosen().length;
       return `Import ${n} request${n === 1 ? '' : 's'} into ${config.season}`;
@@ -263,8 +268,12 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         <h2>2. Preview — ${sheet.rows.length} rows → ${requests.length} requests</h2>
         <p>Rows with the same requester, date, subteam, ticket #, and status become one request.
           ${Object.entries(counts).map(([s, n]) => `${n} ${statusBadge(s)}`).join(' ')} · ${fmtMoney(total)} total.</p>
+        ${waiting ? `<div class="alert alert-warning" data-import-waits><strong>${waiting === 1 ? '1 order' : `${waiting} orders`} marked Approved, Ordered or Received will wait for approval.</strong>
+          Only an Admin can import orders as already approved. What the sheet says about them (status, approver, ticket, where it is) stays on each request.
+          If they were really ordered already, ask an Admin to import this sheet.</div>` : ''}
         <ul class="small import-notes">
-          <li><strong>CE Approval</strong> becomes the approval, <strong>Order Status</strong> and <strong>Ticket Number</strong> become the order history. The Treasurer can keep marking deliveries.</li>
+          <li>Each request will say that you imported it${asIs ? '. As an Admin, you bring them in with the status in the sheet' : ''}.</li>
+          ${asIs ? '<li><strong>CE Approval</strong> becomes the approval, <strong>Order Status</strong> and <strong>Ticket Number</strong> become the order history. The Treasurer can keep marking deliveries.</li>' : ''}
           <li><strong>Gross Cost</strong> is the line total, so unit price = cost ÷ quantity. Quantities like "1 (Pack of 50)" keep their original text in Notes.</li>
           ${newItemFields.length ? `<li>These columns will be added as item fields (edit them later in Admin → Request form): ${newItemFields.map((f) => `<span class="chip">${esc(f.label)}</span>`).join(' ')}</li>` : ''}
           <li>Imported requests are linked to people's accounts by the Requester name when it matches someone (leads can fix it on the request's page).</li>
@@ -306,7 +315,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
               ({ r, id, dup }) => `<tr class="${state.picked[id] ? '' : 'is-off'}"><td><input type="checkbox" data-pick="${esc(id)}" aria-label="Import ${esc(r.title)}" ${state.picked[id] ? 'checked' : ''}></td>
                 <td class="nowrap">${fmtDate(r.date)}${dup ? ` <a class="field-tag" href="#/requests/${esc(dup.request_number)}" target="_blank" title="Already on the site">${esc(dup.request_number)}</a>` : ''}</td><td>${esc(r.requester)}</td><td>${esc(valueOf(r))}</td>
                 <td>${esc(r.title)}</td><td class="num">${r.items.length}</td><td class="num">${fmtMoney(r.total)}</td>
-                <td>${statusBadge(r.status)}</td><td>${esc(r.approver || '—')}</td><td>${esc(r.ticket || '—')}</td></tr>`
+                <td>${waits(r) ? `${statusBadge('Submitted')}<div class="muted small">Sheet: ${esc(r.status)}</div>` : statusBadge(r.status)}</td><td>${esc(r.approver || '—')}</td><td>${esc(r.ticket || '—')}</td></tr>`
             )
             .join('')}</tbody></table></div>
         <div class="form-actions">

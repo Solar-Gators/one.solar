@@ -46,6 +46,7 @@ const admin = await person('d-admin@ufl.edu', 'Ada Admin', ['admin']);
 const host = await person('d-host@ufl.edu', 'Hal Host', ['member']);
 const mel = await person('d-mel@ufl.edu', 'Mel Member', ['member']);
 const leaver = await person('d-lee@ufl.edu', 'Lee Leaving', ['member']);
+const goner = await person('d-gus@ufl.edu', 'Gus Gone', ['member']);
 
 // an event with invitees, an answer, a comment and a link
 const event = (await one(`insert into ev_events (title, starts_at, host_id) values ('Design review', now() + interval '2 days', $1) returning id`, [host])).id;
@@ -71,14 +72,14 @@ await test('deleting an event keeps it, with its invitees, answers, comments and
   assert.equal((await by(mel, 'os_recently_deleted')).length, 0);
 });
 
-await test('putting the event back brings everything back, without people who have left since', async () => {
+await test('putting the event back brings everything back, as on an event that was never deleted', async () => {
   await db.query(`delete from auth.users where id = $1`, [leaver]);
   const id = Number((await by(host, 'os_recently_deleted'))[0].id);
   await assert.rejects(by(mel, 'restore_deleted_record', id), /whoever deleted it/);
   const out = await by(host, 'restore_deleted_record', id);
   assert.equal(out.path, `events/#/events/e/${event}`);
   assert.equal(await count(`ev_events where id = $1`, [event]), 1);
-  assert.deepEqual((await db.query(`select user_id from ev_invitees where event_id = $1`, [event])).rows.map((r) => r.user_id), [mel]);
+  assert.deepEqual((await db.query(`select user_id from ev_invitees where event_id = $1 order by user_id`, [event])).rows.map((r) => r.user_id), [mel, leaver]);   // 135: a deleted person's name stays
   assert.equal(await count(`ev_rsvps where event_id = $1`, [event]), 1);
   assert.equal(await count(`os_comments where kind = 'event' and ref_id = $1`, [event]), 1);
   assert.equal(await count(`attachments where ev_event_id = $1`, [event]), 1);
@@ -89,6 +90,8 @@ await test('putting the event back brings everything back, without people who ha
 await test('deleting a Workbench item keeps it and what\'s under it; only people who may delete there see the copy', async () => {
   const before = await count(`pm_checklist where item_id = $1`, [top.id]);
   assert.equal(before, 1);
+  await db.query(`insert into pm_people (item_id, user_id, kind) values ($1, $2, 'watch'), ($1, $3, 'watch'), ($1, $2, 'input')`, [top.id, goner, mel]);
+  await db.query(`insert into pm_notifications (user_id, item_id, title) values ($1, $2, 'x'), ($3, $2, 'x')`, [goner, top.id, mel]);
   await by(admin, 'pm_delete_item', top.id, false);
   assert.equal(await count(`pm_items where id = any($1)`, [[top.id, under.id]]), 0);
   const list = await by(admin, 'os_recently_deleted');
@@ -99,8 +102,12 @@ await test('deleting a Workbench item keeps it and what\'s under it; only people
 });
 
 await test('putting the item back brings both items, the checklist and the link between them', async () => {
+  await db.query(`delete from auth.users where id = $1`, [goner]);
   const id = Number((await by(admin, 'os_recently_deleted'))[0].id);
   const out = await by(admin, 'restore_deleted_record', id);
+  // 135: what a deleted person watched and was told isn't brought back; what they did for the item is
+  assert.deepEqual((await db.query(`select user_id, kind from pm_people where item_id = $1 and user_id = any($2) order by kind`, [top.id, [goner, mel]])).rows, [{ user_id: goner, kind: 'input' }, { user_id: mel, kind: 'watch' }]);
+  assert.deepEqual((await db.query(`select user_id from pm_notifications where item_id = $1 and title = 'x'`, [top.id])).rows.map((r) => r.user_id), [mel]);
   assert.equal(out.path, `projects/#/projects/item/${top.key}`);
   assert.equal((await one(`select parent_id from pm_items where id = $1`, [under.id])).parent_id, top.id);
   assert.equal(await count(`pm_checklist where item_id = $1`, [top.id]), 1);

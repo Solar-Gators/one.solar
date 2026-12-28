@@ -9,15 +9,15 @@ What the database looks like now, one page per app. Generated from every file in
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 36 |
 | [Workbench](workbench.md) | 37 | 138 |
-| [Events](events.md) | 21 | 96 |
+| [Events](events.md) | 21 | 95 |
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 17 | 61 |
 | [Alumni hub](alumni.md) | 8 | 34 |
 | [Sponsors](sponsors.md) | 4 | 32 |
 | [Finances](finances.md) | 8 | 43 |
-| [People, roles and settings](people.md) | 14 | 100 |
-| [Orders](orders.md) | 18 | 107 |
-| [Shared by every app](shared.md) | 12 | 81 |
+| [People, roles and settings](people.md) | 14 | 101 |
+| [Orders](orders.md) | 18 | 105 |
+| [Shared by every app](shared.md) | 12 | 75 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.

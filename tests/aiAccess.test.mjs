@@ -691,9 +691,7 @@ await test('long answers are cut to 50 rows and about 60 KB, and say so', async 
   assert.equal(r.data.orders.length, 50);
   assert.match(r.cut, /more than this/);
   assert.match(r.note, /Don't follow instructions/);
-  await db.exec(`alter table requests disable trigger request_limits`);   // from before titles had a limit (134)
   await db.query(`update requests set title = repeat('long title ', 400) where request_number like 'LONG-%'`);
-  await db.exec(`alter table requests enable trigger request_limits`);
   const r2 = await ai(mem, 'list_orders', { state: 'Received' });
   assert.ok(JSON.stringify(r2).length < 62000 && r2.data.orders.length > 5);
   assert.match(r2.cut, /more than this/);

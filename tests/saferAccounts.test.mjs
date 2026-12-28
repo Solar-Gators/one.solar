@@ -1,6 +1,6 @@
 /**
- * Safer accounts (migration 134): one person can't use up the day's team email, an account with Workbench history can be
- * deleted, names, private work on the alumni page, signed-out errors, and what an order holds.
+ * Safer accounts (migration 135): deleting an account keeps the name on the work, names, private work on the alumni page,
+ * orders imported from a spreadsheet, personal details that go after a year, links on orders, and signed-out errors.
  *
  *   node tests/saferAccounts.test.mjs
  */
@@ -65,164 +65,6 @@ const everyRole = [];
 for (const r of ROLES) everyRole.push([r, await person(`Every ${r}`, ['member', r])]);
 for (let i = 0; i < 60; i++) await person(`Team ${i}`, ['member']);
 await db.query(`insert into role_permissions (role, permission) values ('coordinator', 'sgaa.edit') on conflict do nothing`);
-
-// ---- 1. the day's email -------------------------------------------------------------------------------------------
-console.log('Email');
-const on = () => db.exec(`update app_settings set value = value || '{"enabled": true}' where key = 'notifications'`);
-const invite = (who, i) => by(who, 'ev_save_event', null, { title: `Meeting ${i}`, starts_at: new Date(Date.now() + 864e5 * (i + 1)).toISOString(), invite: { all: true }, notify: true });
-const box = async (where = 'true') => (await one(`select count(*)::int n from notification_outbox where ${where}`)).n;
-
-await test('inviting the whole team goes out, also a few times a day; one person never passes 300', async () => {
-  await on();
-  await invite(lead, 0);
-  const team = await box();
-  assert.ok(team >= 65, `${team} people asked`);
-  for (let i = 1; i < 3; i++) await invite(lead, i);
-  assert.equal(await box('held'), 0, 'three meetings for everyone: nothing held back');
-  for (let i = 3; i < 12; i++) await invite(lead, i);
-  assert.equal(await box('not held'), 300);
-  assert.equal((await one(`select count(*)::int n from ev_events`)).n, 12, 'the events are all saved');
-  assert.equal((await one(`select count(distinct event_id)::int n from ev_invitees`)).n, 12, 'and everybody is invited on the site');
-  assert.equal(await box('held'), team * 12 - 300, 'the rest waits');
-  for (let i = 12; i < 26; i++) await invite(lead, i);
-  assert.equal(await box('held'), 1000, 'and the log doesn\'t fill up');
-  assert.match((await one(`select error from notification_outbox where held limit 1`)).error, /Liam Lead had already caused 300/);
-});
-
-await test('other people\'s messages still go out, the sender never takes a held one, and Admins hear about it', async () => {
-  await on();
-  for (let i = 0; i < 6; i++) await invite(lead, i);
-  const before = await box('not held');
-  await invite(admin, 20);
-  assert.ok(await box('not held') > before + 60);
-  const claimed = await all(`select * from claim_notifications(2000)`);
-  assert.ok(claimed.length > 300 && claimed.every((m) => !m.held));
-  assert.match(JSON.stringify(await by(admin, 'my_site_inbox')), /could not be sent/);
-  assert.deepEqual(await by(lead, 'my_site_inbox'), []);
-  const r = await by(admin, 'retry_failed_notifications', false);
-  assert.equal(r.retried, 0, '"Retry all failed" leaves them out');
-  const { id } = await one(`select id from notification_outbox where held limit 1`);
-  await refused(admin, /held back/, 'retry_notification', id);
-  await by(admin, 'retry_notification_anyway', id);
-  assert.equal((await one(`select status from notification_outbox where id = $1`, [id])).status, 'pending', 'an Admin can still send one');
-});
-
-await test('Admins have no limit, and neither has the site itself', async () => {
-  await on();
-  for (let i = 0; i < 6; i++) await invite(admin, i);
-  assert.ok(await box() > 390);
-  await db.query(`insert into notification_outbox (event, email, channel, payload) select 'approved', 'x@ufl.edu', 'teams', '{}' from generate_series(1, 400)`);
-  assert.equal(await box('held'), 0);
-});
-
-await test('the limit is a day\'s: tomorrow the person can send again', async () => {
-  await on();
-  for (let i = 0; i < 6; i++) await invite(lead, i);
-  assert.ok(await box('held') > 0);
-  await db.exec(`update notification_outbox set created_at = created_at - interval '25 hours'`);
-  const held = await box('held');
-  await invite(lead, 9);
-  assert.equal(await box('held'), held);
-});
-
-const change = (who, id, p) => by(who, 'ev_save_event', id, p);
-const cancels = (where) => box(`payload ->> 'what' like 'Cancelled: %' and ${where}`);
-
-await test('the planner is told how many invitations wait; a cancellation never waits behind invitations', async () => {
-  await on();
-  const first = await invite(lead, 0);
-  assert.deepEqual([first.email_held, first.email_dropped], [0, 0]);
-  const team = await box();
-  const made = [first];
-  for (let i = 1; i < 6; i++) made.push(await invite(lead, i));
-  assert.equal(made.reduce((n, e) => n + e.email_held, 0), await box('held'), 'each save says its own');
-  assert.equal(made[5].email_held, team);
-  await change(lead, first.id, { cancelled: true, cancel_note: 'Rain' });
-  assert.equal(await cancels('not held'), team, 'everyone hears it');
-  for (const e of made.slice(1, 4)) await change(lead, e.id, { cancelled: true });
-  assert.equal(await cancels('not held'), 150, 'they have a limit of their own');
-  assert.ok(await cancels('held') > 0);
-  // other people's titles can't pass for one
-  const e = await change(lead, null, { title: 'Cancelled: x', starts_at: new Date(Date.now() + 864e5).toISOString(), invite: { all: true }, notify: true });
-  assert.equal(e.email_held, team);
-});
-
-await test('an Admin sends everything held that is still in date, once, as the event is now', async () => {
-  await on();
-  const made = [];
-  for (let i = 0; i < 9; i++) made.push(await invite(lead, i));
-  const team = (await one(`select count(*)::int n from ev_invitees where event_id = $1`, [made[8].id])).n - 1;   // not the planner
-  const [moved, off, started, uninvited] = [made[8], made[7], made[6], made[5]];
-  await change(lead, moved.id, { title: 'Moved meeting', location: 'Weil 270' });
-  await change(lead, off.id, { cancelled: true });
-  await db.query(`update ev_events set starts_at = now() - interval '1 hour' where id = $1`, [started.id]);
-  await change(lead, uninvited.id, { invite: { people: [felix] } });
-  for (const who of [lead, coord, felix, gus, jonah, null]) await refused(who, /./, 'send_held_notifications', false);
-  const count = await by(admin, 'send_held_notifications', true);
-  assert.equal(await box(`status = 'pending'`), 300 + team, 'counting sends nothing (300, and one cancellation for everyone)');
-  const r = await by(admin, 'send_held_notifications', false);
-  assert.deepEqual(r, count);
-  assert.equal(await box(`payload ->> 'app_path' like '%${moved.id}' and status = 'pending'`), team);
-  assert.equal(await box(`payload ->> 'app_path' like '%${off.id}' and status = 'pending' and payload ->> 'what' like 'You%'`), 0);
-  assert.equal(await box(`payload ->> 'app_path' like '%${started.id}' and status = 'pending'`), 0);
-  assert.equal(await box(`payload ->> 'app_path' like '%${uninvited.id}' and status = 'pending' and held is false and retried_at is not null`), 1, 'only who is still invited');
-  const { payload } = await one(`select payload from notification_outbox where payload ->> 'app_path' like '%${moved.id}' limit 1`);
-  assert.equal(payload.what, 'You\'re invited: Moved meeting');
-  assert.match(payload.details, /^Liam Lead invited you to Moved meeting on .* at Weil 270\. Let them know/);
-  assert.equal((await by(admin, 'send_held_notifications', false)).sent, 0, 'a second press sends nothing');
-  assert.equal((await one(`select max(n)::int n from (select count(*) n from notification_outbox where status = 'pending' group by recipient_id, payload ->> 'app_path', payload ->> 'what') x`)).n, 1, 'nobody gets one twice');
-  assert.equal(r.left_out, await box(`held and status = 'failed'`));
-});
-
-await test('shift messages: only what is still true, and only the latest about each shift, for each person', async () => {
-  await on();
-  const at = (h) => new Date(Date.now() + h * 36e5).toISOString();
-  const s = await by(lead, 'ev_save_schedule', null, { title: 'Crew', invite: { all: true }, mode: 'assign' });
-  assert.equal((await by(lead, 'ev_publish_schedule', s.id, 'published', false)).email_held, 0);
-  const shift = async (label, h) => {
-    const e = await by(lead, 'ev_save_shift', null, { schedule_id: s.id, label, title: label, starts_at: at(h), ends_at: at(h + 1), roles: [{ name: 'Anyone', min: 1, max: 9 }] });
-    return { ...e, role: (await one(`select id from ev_shift_roles where event_id = $1`, [e.id])).id };
-  };
-  const [booth, over, off, kept, swap, gone] = [await shift('Booth', 50), await shift('Over', 51), await shift('Off', 52), await shift('Kept', 53), await shift('Swap', 54), await shift('Gone', 55)];
-  // the lead has caused all they may today, of both kinds
-  await db.query(`insert into notification_outbox (event, email, channel, payload, status, caused_by) select 'event_invite', 'x@ufl.edu', 'email', jsonb_build_object('what', w), 'sent', null
-    from generate_series(1, 300) g, unnest(array['You''re invited: x', 'Cancelled: x']) w`);
-  await db.query(`update notification_outbox set caused_by = $1`, [lead]);
-  const put = (sh, who) => by(lead, 'ev_assign', sh.role, who, false);
-  for (const sh of [booth, over, off, kept, swap]) await put(sh, felix);
-  await put(kept, dante);
-  await put(gone, felix);
-  const c = await one(`select id from ev_commitments where event_id = $1`, [gone.id]);
-  await by(lead, 'ev_save_shift', booth.id, { starts_at: at(60), ends_at: at(61) });
-  await by(lead, 'ev_save_shift', booth.id, { starts_at: at(70), ends_at: at(71) });
-  await by(lead, 'ev_save_shift', off.id, { cancelled: true, cancel_note: 'Rain' });
-  await db.query(`update ev_events set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = $1`, [over.id]);
-  await by(lead, 'ev_cancel_commitment', c.id, 'Not needed');
-  const held = await all(`select payload ->> 'what' w from notification_outbox where held order by id`);
-  assert.equal(held.length, 11, JSON.stringify(held));
-  assert.equal(await by(lead, 'my_held_notifications'), 11);
-  assert.equal(await by(felix, 'my_held_notifications'), 0);
-  const r = await by(admin, 'send_held_notifications', false);
-  const out = await all(`select recipient_id u, payload ->> 'what' w, payload ->> 'details' d from notification_outbox where status = 'pending' and retried_at is not null order by id`);
-  assert.deepEqual(out.map((m) => [m.u === felix ? 'Felix' : 'Dante', m.w]), [['Felix', 'Confirm your shift: Crew · Kept'], ['Felix', 'Confirm your shift: Crew · Swap'], ['Dante', 'Confirm your shift: Crew · Kept'],
-    ['Felix', 'Shift moved: Crew · Booth'], ['Felix', 'Shift cancelled: Crew · Off'], ['Felix', 'Taken off a shift: Crew · Gone']]);
-  const { t } = await one(`select evx_when(starts_at) t from ev_events where id = $1`, [booth.id]);
-  assert.ok(out[3].d.includes(t), 'the time it has now');
-  assert.deepEqual(r, { sent: 6, left_out: 5 });
-  assert.deepEqual(await by(admin, 'send_held_notifications', false), { sent: 0, left_out: 5 });
-});
-
-await test('publishing a schedule says how many messages wait; closed or over, none of them goes', async () => {
-  await on();
-  const s = await by(lead, 'ev_save_schedule', null, { title: 'Crew', invite: { people: [felix, dante] } });
-  await db.query(`insert into notification_outbox (event, email, channel, payload, status) select 'event_invite', 'x@ufl.edu', 'email', '{}', 'sent' from generate_series(1, 300)`);
-  await db.query(`update notification_outbox set caused_by = $1`, [lead]);
-  const p = await by(lead, 'ev_publish_schedule', s.id, 'published', true);
-  assert.deepEqual([p.status, p.email_held, p.email_dropped], ['published', 2, 0]);
-  assert.equal((await by(admin, 'send_held_notifications', true)).sent, 2);
-  await by(lead, 'ev_publish_schedule', s.id, 'closed', false);
-  assert.deepEqual(await by(admin, 'send_held_notifications', false), { sent: 0, left_out: 2 });
-});
 
 // ---- 2. deleting an account -----------------------------------------------------------------------------------------
 console.log('Deleting an account');
@@ -477,68 +319,203 @@ await test('at most 2,000 are kept, repeated ones longest, and old ones go by th
   assert.equal((await errors(`message = 'ancient'`)).n, 0);
 });
 
-// ---- 6. orders ------------------------------------------------------------------------------------------------------
-console.log('What an order holds');
+// ---- links on an order ----------------------------------------------------------------------------------------------
+console.log('Links on an order');
 const ITEM = { item_name: 'Bolt', vendor: 'V', product_link: 'https://a.b', part_number: '1', quantity: '1', unit_price: '1', shipping_cost: '0', notes: 'n' };
 const draft = (who, r = {}, items = [ITEM]) => by(who, 'save_request', null, { title: 'Bolts', data: {}, ...r }, JSON.stringify(items), 'draft');
 
-await test('too much text, too many items and links that run code are refused for everyone', async () => {
+await test('a link that runs code is refused for everyone, also in an import; anything else is as before, at any size', async () => {
   for (const who of [dante, admin, ...everyRole.map(([, id]) => id)]) {
-    await assert.rejects(draft(who, { title: 'x'.repeat(201) }), /200 letters/);
-    await assert.rejects(draft(who, { justification: 'x'.repeat(5001) }), /5,000 letters/);
-    await assert.rejects(draft(who, {}, [{ ...ITEM, notes: 'x'.repeat(5001) }]), /too much text/);
-    for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x']) await assert.rejects(draft(who, {}, [{ ...ITEM, product_link: bad }]), /web address/);
+    for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'vbscript:x']) await assert.rejects(draft(who, {}, [{ ...ITEM, product_link: bad }]), /web address/);
   }
-  await assert.rejects(draft(dante, {}, Array(201).fill(ITEM)), /200 items/);
-  await draft(dante, { title: 'x'.repeat(200), justification: 'y'.repeat(5000) }, Array(200).fill(ITEM));
+  await refused(admin, /web address/, 'import_requests', JSON.stringify([{ title: 'x', date: '2026-09-08', items: [{ ...ITEM, product_link: 'javascript:1' }] }]));
   for (const fine of ['amazon.com/bolts', 'N/A', '', 'http://a.b', 'Home Depot: aisle 5']) await draft(dante, {}, [{ ...ITEM, product_link: fine }]);
+  await draft(dante, { justification: 'y'.repeat(20000) }, Array(250).fill({ ...ITEM, notes: 'z'.repeat(9000) }));
 });
 
-await test('50 open drafts each; sending or deleting one makes room', async () => {
-  let last;
-  for (let i = 0; i < 50; i++) last = await draft(dante);
-  await assert.rejects(draft(dante), /50 drafts/);
-  await draft(felix);
-  const { id } = await one(`select id from requests where request_number = $1`, [last]);
-  await by(dante, 'save_request', id, { title: 'Still editable', data: {} }, JSON.stringify([ITEM]), 'draft');
-  await db.query(`update requests set status = 'Submitted' where id = $1`, [id]);
-  await draft(dante);
-});
-
-await test('a draft over a limit can still be saved, as long as it doesn\'t grow', async () => {
-  const items = (n, notes = 5) => Array.from({ length: n }, (_, i) => ({ item_name: `Bolt ${i}`, vendor: 'McMaster', quantity: 1, unit_price: 1, notes: 'n'.repeat(notes) }));
-  const number = await by(dante, 'save_request', null, { title: 'Bolts' }, items(3), 'draft');
-  const { id } = await one(`select id from requests where request_number = $1`, [number]);
-  await db.exec(`set session_replication_role = replica`);
-  await db.query(`update requests set title = $2, justification = $3 where id = $1`, [id, 't'.repeat(300), 'j'.repeat(6000)]);
-  await db.query(`update request_items set notes = $2 where request_id = $1 and position = 0`, [id, 'n'.repeat(7000)]);
-  await db.query(`insert into request_items (request_id, position, item_name, vendor, quantity) select $1, g, 'Nut', 'McMaster', 1 from generate_series(3, 219) g`, [id]);
-  await db.exec(`set session_replication_role = origin`);
-  const save = (title, just, list) => [dante, 'save_request', id, { title, justification: just }, list, 'draft'];
-  await by(...save('Shorter title', 'j'.repeat(6000), items(220, 7000)));
-  await by(...save('Shorter title', 'j'.repeat(5900), items(210)));
-  await refused(dante, /200 items/, ...save('Shorter title', '', items(211)).slice(1));
-  await refused(dante, /too long/, ...save('Shorter title', 'j'.repeat(5901), items(3)).slice(1));
-  await refused(dante, /too much text/, ...save('Shorter title', '', items(3, 5001)).slice(1));
-  // what one order had doesn't make room in another
-  await refused(dante, /200 items/, 'save_request', null, { title: 'New' }, items(201), 'draft');
-});
-
-await test('an older order over a limit can still move on', async () => {
+await test('an order that has such a link already can still move on', async () => {
   const number = await draft(dante);
-  await db.exec(`alter table requests disable trigger request_limits; alter table request_items disable trigger request_item_limits`);
-  await db.query(`update requests set title = repeat('x', 400), justification = repeat('y', 9000) where request_number = $1`, [number]);
-  await db.query(`update request_items set notes = repeat('z', 9000), product_link = 'javascript:1' where request_id = (select id from requests where request_number = $1)`, [number]);
-  await db.exec(`alter table requests enable trigger request_limits; alter table request_items enable trigger request_item_limits`);
-  await db.query(`update requests set status = 'Received', title = title, justification = justification where request_number = $1`, [number]);
-  await db.query(`update request_items set arrived_on = current_date, notes = notes, product_link = product_link where request_id = (select id from requests where request_number = $1)`, [number]);
+  await db.exec(`set session_replication_role = replica; update request_items set product_link = 'javascript:1'; set session_replication_role = origin`);
+  await db.query(`update requests set status = 'Received' where request_number = $1`, [number]);
+  await db.exec(`update request_items set arrived_on = current_date, notes = notes, product_link = product_link`);
+});
+
+// ---- orders from a spreadsheet ----------------------------------------------------------------------------------------
+console.log('Orders from a spreadsheet');
+const SHEET = ['Submitted', 'Approved', 'Rejected', 'Ordered', 'Received'].map((status) => ({ title: `Sheet ${status}`, requester: 'Somebody Else', date: '2026-09-08', status,
+  approver: status === 'Submitted' ? '' : 'Griffin', ticket: '6157', received_notes: 'In the office', items: [ITEM] }));
+const brought = () => all(`select r.title, r.status, r.approval_plan ->> 'type' plan, (select string_agg(decision || ' ' || approver, ',') from approvals where request_id = r.id) said,
+    (select count(*)::int from order_information where request_id = r.id) ordered, e.actor_name who, e.note, e.changes
+  from requests r left join request_events e on e.request_id = r.id and e.kind = 'imported' where r.title like 'Sheet %' order by array_position(array['Submitted','Approved','Rejected','Ordered','Received'], substr(r.title, 7))`);
+const bring = (who, sheet = SHEET) => by(who, 'import_requests_once', JSON.stringify(sheet), 'Orders.xlsx', false);
+
+await test('an Admin brings them in as the sheet says; each says who imported it, and from what', async () => {
+  await bring(admin);
+  const got = await brought();
+  assert.deepEqual(got.map((r) => [r.status, r.said, r.ordered]), [['Submitted', null, 0], ['Approved', 'approve Griffin', 0], ['Rejected', 'reject Griffin', 0], ['Ordered', 'approve Griffin', 1], ['Received', 'approve Griffin', 1]]);
+  for (const r of got) assert.deepEqual([r.who, r.note, r.changes], ['Ada Admin', 'Orders.xlsx', []]);
+});
+
+await test('anyone else who may import: approved, ordered and received ones wait for approval, and keep what the sheet said', async () => {
+  let could = 0;
+  for (const [role, id] of [['member', dante], ['guest', gus], ...everyRole.filter(([r]) => r !== 'admin')]) {
+    await db.exec('savepoint one');
+    const may = !!(await one(`select user_has_permission($1, 'seasons.manage') ok`, [id])).ok;
+    if (!may) await refused(id, /does not allow/, 'import_requests_once', JSON.stringify(SHEET), 'Orders.xlsx', false);
+    else {
+      could++;
+      for (const fn of [() => bring(id), () => by(id, 'import_requests', JSON.stringify(SHEET))]) {   // the older function too
+        await db.exec('savepoint two');
+        await fn();
+        const got = await brought();
+        assert.deepEqual(got.map((r) => [r.status, r.said, r.ordered]), [['Submitted', null, 0], ['Submitted', null, 0], ['Rejected', 'reject Griffin', 0], ['Submitted', null, 0], ['Submitted', null, 0]], role);
+        assert.deepEqual(got[4].changes, ['Status in the sheet: Received', 'Approved by: Griffin', 'Ticket number: 6157', 'Where it is: In the office']);
+        assert.deepEqual([got[0].changes, got[1].changes[0], got[3].changes[0]], [[], 'Status in the sheet: Approved', 'Status in the sheet: Ordered']);
+        assert.ok(got.every((r) => r.who), 'who imported it');
+        await db.exec('rollback to savepoint two');
+      }
+    }
+    await db.exec('rollback to savepoint one');
+  }
+  assert.ok(could >= 2, `${could} roles besides Admin may import`);
+});
+
+await test('no way around it: an approver on a waiting row counts for nothing, and a rule that approves by itself doesn\'t', async () => {
+  await db.query(`insert into app_settings (key, value) values ('workflow', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify({ rules: [{ name: 'Small', when: [], then: { type: 'auto' } }] })]);
+  const [, ce] = everyRole.find(([r]) => r === 'ce');
+  await bring(ce, [{ ...SHEET[0], approver: 'Griffin' }]);
+  const [r] = await brought();
+  assert.deepEqual([r.status, r.plan, r.said, r.changes], ['Submitted', 'any', null, ['Status in the sheet: Submitted', 'Approved by: Griffin', 'Ticket number: 6157', 'Where it is: In the office']]);
+});
+
+// ---- personal details, one year ------------------------------------------------------------------------------------------
+console.log('Personal details go after a year');
+const MAY = new Set(['notification_outbox.email', 'notification_outbox.payload', 'notification_outbox.error', 'notification_outbox.details_cleared_at', 'removed_people.email', 'role_changes.target_email']);
+const expire = () => db.query(`select person_details_expire()`);
+/** Every row of every table as { table: [row, …] }, to see exactly which values changed. */
+async function rowsOfAll() {
+  const out = {};
+  for (const { t } of await all(`select relname t from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`)) {
+    out[t] = (await all(`select ctid::text as at, to_jsonb(x) as r from public."${t}" x order by to_jsonb(x)::text`)).map((x) => x.r);
+  }
+  return out;
+}
+
+await test('just inside and just outside a year: the message log, removed people and the role history', async () => {
+  const INSIDE = `now() - interval '1 year' + interval '1 minute'`, OUTSIDE = `now() - interval '1 year' - interval '1 minute'`;
+  const at = async (who, when) => {
+    await by(admin, 'deactivate_person', who, 'Left');
+    await by(admin, 'remove_person', who, '');
+    await db.query(`update removed_people set removed_at = ${when} where full_name = (select full_name from profiles where id = $1)`, [who]);
+    await db.query(`update role_changes set changed_at = ${when} where target_id = $1`, [who]);
+    await db.exec(`set session_replication_role = replica`);
+    await db.query(`update profiles set deleted_at = ${when} where id = $1`, [who]);
+    await db.exec(`set session_replication_role = origin`);
+  };
+  await at(dante, OUTSIDE);
+  await at(felix, INSIDE);
+  for (const [when, what] of [[OUTSIDE, 'old'], [INSIDE, 'new']]) for (const status of ['sent', 'failed', 'cancelled', 'pending'])
+    await db.query(`insert into notification_outbox (created_at, event, recipient_id, email, channel, payload, status, error, due_at) values (${when}, 'test', $1, 'a@b.c', 'email', $2, $3, 'to a@b.c', ${when})`, [lead, { what }, status]);
+  // Somebody still here, and a former member who isn't deleted, with a history of over a year: kept
+  await db.query(`update role_changes set changed_at = now() - interval '3 years' where target_id = any($1)`, [[lead, jonah]]);
+  await db.query(`insert into role_changes (changed_at, target_id, target_email, via) values (now() - interval '3 years', $1, 'liam@ufl.edu', 'x'), (now() - interval '3 years', $2, 'jonah@ufl.edu', 'x')`, [lead, jonah]);
+  // Deleted before this update: no profile. By the last thing known about them.
+  const [longGone, recent, removedLate] = [randomUUID(), randomUUID(), randomUUID()];
+  for (const [id, mail, last] of [[longGone, 'long@ufl.edu', OUTSIDE], [recent, 'recent@ufl.edu', INSIDE], [removedLate, 'late@ufl.edu', OUTSIDE]])
+    await db.query(`insert into role_changes (changed_at, target_id, target_email, via) values (now() - interval '2 years', $1, $2, 'x'), (${last}, $1, $2, 'remove_person')`, [id, mail]);
+  await db.query(`insert into removed_people (email, full_name, removed_at) values ('Late@ufl.edu', 'Late', ${INSIDE})`);
+
+  await expire();
+  assert.deepEqual(await all(`select distinct payload ->> 'what' w, email, error, details_cleared_at is null kept from notification_outbox where event = 'test' order by 2`), [{ w: null, email: '', error: '', kept: false }, { w: 'new', email: 'a@b.c', error: 'to a@b.c', kept: true }]);
+  assert.equal((await one(`select count(*)::int n from notification_outbox where event = 'test'`)).n, 8, 'the lines themselves stay');
+  const mails = async (id) => (await all(`select distinct target_email e from role_changes where target_id = $1`, [id])).map((r) => r.e !== '');
+  assert.deepEqual([await mails(dante), await mails(longGone)], [[false], [false]], 'over a year');
+  for (const [who, id] of Object.entries({ felix, lead, jonah, recent, removedLate })) assert.ok((await mails(id)).every(Boolean), `${who} is kept`);
+  assert.deepEqual((await all(`select full_name n, email <> '' kept from removed_people order by 1`)).map((r) => [r.n, r.kept]), [['Dante Diaz', false], ['Felix Member', true], ['Late', true]]);
+  // the names stay, and nothing can be sent without its text
+  assert.equal((await one(`select full_name from profiles where id = $1`, [dante])).full_name, 'Dante Diaz');
+  const { id } = await one(`select id from notification_outbox where status = 'failed' and details_cleared_at is not null`);
+  await refused(admin, /over a year old/, 'retry_notification_anyway', id);
+  await db.query(`select * from claim_notifications(50)`);
+  assert.equal((await one(`select count(*)::int n from notification_outbox where details_cleared_at is not null and status in ('sending', 'pending')`)).n, 0, 'never sent');
+});
+
+await test('a deleted order\'s kept copy: only its old messages lose their address and text, and putting it back works', async () => {
+  const number = await draft(dante, { title: 'Kept copy', justification: 'dante.diaz@ufl.edu asked for it' });
+  const { id } = await one(`select id from requests where request_number = $1`, [number]);
+  await db.query(`insert into request_events (request_id, kind, actor_name, note) values ($1, 'edited', 'Dante', 'dante.diaz@ufl.edu wrote this')`, [id]);
+  await db.query(`insert into request_watchers (request_id, user_id) values ($1, $2), ($1, $3) on conflict do nothing`, [id, lead, jonah]);
+  for (const [event, when, who] of [['old', '1 year 1 minute', lead], ['new', '364 days', lead], ['gone', '364 days', jonah]])
+    await db.query(`insert into notification_outbox (created_at, event, request_id, recipient_id, email, channel, payload, status, error) values (now() - $1::interval, $2, $3, $4, 'a@b.c', 'email', '{"text": "Hello"}', 'sent', 'to a@b.c')`, [when, event, id, who]);
+  const copy = (await one(`insert into deleted_records (kind, record_id, label, season, snapshot, children, deleted_at) select 'request', id, 'x', '', to_jsonb(r), jsonb_build_object('parts', os_capture('public.requests'::regclass, array[id])), now() - interval '3 years' from requests r where id = $1 returning id`, [id])).id;
+  await db.query(`insert into deleted_records (kind, record_id, label, snapshot, children) values ('sponsor_card', gen_random_uuid(), 'other', '{}', '{}'), ('sponsor_card', gen_random_uuid(), 'other', '{}', '{"parts": {"t": "x"}}'), ('sponsor_card', gen_random_uuid(), 'other', '{}', '[]')`);
+  await db.query(`delete from requests where id = $1`, [id]);
+  await by(admin, 'deactivate_person', jonah, 'Left').catch(() => {});
+  await by(admin, 'remove_person', jonah, '');
+
+  const others = () => all(`select id, children from deleted_records where id <> $1 order by id`, [copy]);
+  const [before, rest] = [await one(`select * from deleted_records where id = $1`, [copy]), await others()];
+  await expire();
+  const after = await one(`select * from deleted_records where id = $1`, [copy]);
+  const want = structuredClone(before);
+  const line = want.children.parts.find((x) => x.t === 'notification_outbox').rows.find((r) => r.event === 'old');
+  Object.assign(line, { email: '', payload: {}, error: '', details_cleared_at: after.children.parts.find((x) => x.t === 'notification_outbox').rows.find((r) => r.event === 'old').details_cleared_at });
+  assert.ok(line.details_cleared_at);
+  assert.deepEqual(after, want, 'exactly those three values');
+  assert.deepEqual(await others(), rest);
+  await expire();
+  assert.deepEqual(await one(`select * from deleted_records where id = $1`, [copy]), after, 'a second time changes nothing');
+
+  await db.query(`select os_put_back(children -> 'parts') from deleted_records where id = $1`, [copy]);
+  assert.equal((await one(`select justification from requests where id = $1`, [id])).justification, 'dante.diaz@ufl.edu asked for it');
+  assert.deepEqual(await all(`select event, email, details_cleared_at is null kept from notification_outbox where request_id = $1 order by event`, [id]), [{ event: 'new', email: 'a@b.c', kept: true }, { event: 'old', email: '', kept: false }], 'and nothing for somebody whose account was deleted since');
+  assert.deepEqual((await all(`select user_id from request_watchers where request_id = $1 and user_id = any($2)`, [id, [lead, jonah]])).map((r) => r.user_id), [lead]);
+});
+
+await test('nothing else is touched, however old: every table filled, everything ten years old, compared value by value', async () => {
+  await by(admin, 'deactivate_person', dante, 'Left');
+  await by(admin, 'remove_person', dante, '');
+  await db.exec(`set session_replication_role = replica`);
+  const tables = (await all(`select relname t from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'`)).map((r) => r.t);
+  let filled = 0;
+  for (const t of tables) {
+    for (const { c } of await all(`select conname c from pg_constraint where conrelid = $1::regclass and contype = 'c'`, [t])) await db.exec(`alter table "${t}" drop constraint "${c}"`);
+    const cols = await all(`select a.attname c, format_type(a.atttypid, null) ty from pg_attribute a
+      where a.attrelid = $1::regclass and a.attnum > 0 and not a.attisdropped and a.attidentity = '' and a.attgenerated = ''`, [t]);
+    const value = (c, ty) => (ty === 'uuid' ? `'${dante}'` : /\[\]$/.test(ty) ? `'{}'` : /^json/.test(ty) ? `'{"text": "dante.diaz@ufl.edu wrote this"}'` : /^timestamp/.test(ty) ? (/cleared|deleted_at/.test(c) ? 'null' : `now() - interval '10 years'`)
+      : ty === 'date' ? `current_date - 3650` : /^(int|big|small|num|double|real)/.test(ty) ? '987' : ty === 'boolean' ? 'false' : /^time/.test(ty) ? `'09:00'` : ty === 'text' ? `'dante.diaz@ufl.edu wrote this'` : null);
+    const set = cols.map((x) => [x.c, value(x.c, x.ty)]).filter(([, v]) => v !== null);
+    await db.exec('savepoint row');
+    try { await db.exec(`insert into "${t}" (${set.map(([c]) => `"${c}"`).join(', ')}) values (${set.map(([, v]) => v).join(', ')})`); filled++; } catch { await db.exec('rollback to savepoint row'); }
+    for (const { c } of cols.filter((x) => /^timestamp/.test(x.ty) && !/cleared/.test(x.c))) await db.exec(`update "${t}" set "${c}" = now() - interval '10 years' where "${c}" is not null`);
+  }
+  await db.exec(`set session_replication_role = origin`);
+  assert.ok(filled > tables.length * 0.9, `${filled} of ${tables.length} tables filled`);
+  const before = await rowsOfAll();
+  await expire();
+  const after = await rowsOfAll();
+  const changed = new Set();
+  for (const t of Object.keys(before)) {
+    assert.equal(after[t].length, before[t].length, `${t}: no row goes`);
+    const key = (r) => JSON.stringify(Object.entries(r).filter(([c]) => !MAY.has(`${t}.${c}`)));
+    const [a, b] = [before[t], after[t]].map((list) => [...list].sort((x, y) => (key(x) < key(y) ? -1 : 1)));
+    a.forEach((r, i) => Object.keys(r).forEach((c) => JSON.stringify(r[c]) !== JSON.stringify(b[i][c]) && changed.add(`${t}.${c}`)));
+  }
+  assert.deepEqual([...changed].sort(), [...MAY].sort());
+});
+
+await test('it runs with the Workbench\'s timed work; nobody can call it, and a fault in it stops nothing', async () => {
+  await db.exec(`insert into notification_outbox (created_at, event, email, channel, payload, status) values (now() - interval '2 years', 'test', 'a@b.c', 'email', '{}', 'sent')`);
+  for (const who of [null, dante, admin]) await assert.rejects(as(who, () => db.query(`select person_details_expire()`)), /permission denied/);
+  await db.exec(`update pm_schedule_state set last_run = null`);
+  assert.equal((await by(dante, 'pm_run_scheduled')).ran, true);
+  assert.equal((await one(`select count(*)::int n from notification_outbox where email = 'a@b.c'`)).n, 0);
+  await db.exec(`update pm_schedule_state set last_run = null; alter table removed_people rename to removed_people_x`);
+  assert.equal((await by(dante, 'pm_run_scheduled')).ran, true);
 });
 
 await test('nobody can call the new helpers', async () => {
-  for (const who of [null, dante, admin]) {
-    await assert.rejects(as(who, () => db.query(`select clean_person_name('x')`)), /permission denied/);
-    await assert.rejects(as(who, () => db.query(`update notification_outbox set held = false`)), /permission denied/);
-  }
+  for (const who of [null, dante, admin]) await assert.rejects(as(who, () => db.query(`select clean_person_name('x')`)), /permission denied/);
 });
 
 console.log(`\n${passed} passed`);

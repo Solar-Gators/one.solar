@@ -41,11 +41,12 @@ test('the first person\'s page is cleared and saves nothing; reloading opens it 
   expect(JSON.stringify(await sql(page, `select title from requests`))).not.toContain('Secret motor');
 
   // The other apps
-  for (const [path, landmark] of [['/', '.os-topbar, .topbar'], ['/evals/', '#tabs'], ['/sgaa/', '#sgaa-nav'], ['/projects/', '#app h1'], ['/account/', '#profile-form']]) {
+  for (const [path, landmark] of [['/', '.os-topbar, .topbar'], ['/evals/', '#tabs'], ['/sgaa/', '#sgaa-nav'], ['/projects/', '#app h1'], ['/account/', '#profile-form'], ['/gatorwire/', '.studio-shell']]) {
     await elsewhere(tab, ana);
     await page.goto('about:blank');
     await open(page, path, landmark);
-    await expect(page.locator('body'), path).toContainText('Ana');
+    if (path === '/gatorwire/') await expect(page.locator('.gwt-state'), path).toBeVisible();   // it doesn't show who you are
+    else await expect(page.locator('body'), path).toContainText('Ana');
     await elsewhere(tab, ben);
     await expect(page.locator('.os-lock'), path).toBeVisible();
     expect(await page.evaluate(() => document.body.innerText), path).not.toContain('Ana');

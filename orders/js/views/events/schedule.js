@@ -142,7 +142,7 @@ export async function renderScheduleForm(el, ctx) {
     try {
       const saved = await ev.saveSchedule(editing || null, p);
       releaseGuard();
-      setFlash((editing ? 'Saved.' : `Made "${saved.title}". Add its shifts, then publish it.`) + ev.heldNote(saved));
+      setFlash(editing ? 'Saved.' : `Made "${saved.title}". Add its shifts, then publish it.`);
       location.hash = scheduleHref(saved.id);
     } catch (e2) {
       btn.disabled = false;
@@ -379,7 +379,6 @@ function bindTop(el, { s }, ctx) {
     const ok = await formDialog({ title: `Publish ${esc(s.title)}?`, submit: 'Publish',
       body: `<p>The people asked can see its shifts${s.mode === 'self' ? ' and sign up' : ''}.</p><label class="pm-check"><input type="checkbox" name="notify" checked> Email them</label>`,
       onSubmit: (f) => ev.publishSchedule(s.id, 'published', f.elements.notify.checked) });
-    if (ok?.email_held) toast(`Published.${ev.heldNote(ok)}`);
     if (ok) ctx.rerender();
   };
   el.querySelector('[data-publish]')?.addEventListener('click', publish);
@@ -526,8 +525,7 @@ function coverageTab(box, data, ctx) {
     if (s.status !== 'published') return toast('Publish the schedule first, so people can see their shifts.', 'bad');
     const n = await attempt(() => ev.publishProposals(s.id));
     if (n !== undefined) {
-      const held = n ? await ev.myHeld().catch(() => 0) : 0;   // (before 134: 0)
-      toast(`Sent out ${n} shift${n === 1 ? '' : 's'}${held ? `.${ev.heldNote({ email_held: held })}` : ''}`);
+      toast(`Sent out ${n} shift${n === 1 ? '' : 's'}`);
       reload();
     }
   });

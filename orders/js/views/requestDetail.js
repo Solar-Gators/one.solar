@@ -325,6 +325,7 @@ function propsList(r, config) {
   const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f));
   const row = (label, html, cls = '') => `<div class="os-prop"><dt>${label}</dt><dd class="${cls}">${html}</dd></div>`;
   const o = r.order || {};
+  const imported = (r.events || []).find((e) => e.kind === 'imported');   // 135
   return `<dl class="os-props">${[
     ...fields.map((f) => {
       const value = getValue(r, f);
@@ -342,6 +343,8 @@ function propsList(r, config) {
     o.received_notes && row('Where', esc(o.received_notes)),
     row('Total', `<span class="copy-wrap mono">${totalText(r)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
     r.season && row('Season', esc(r.season)),
+    imported && row('Imported', `By ${esc(imported.actor_name || 'unknown')}, ${fmtDate(imported.created_at)}${imported.note ? `<div class="muted small">${esc(imported.note)}</div>` : ''}`),
+    imported?.changes?.length && row('In the sheet', imported.changes.map((c) => `<div>${esc(c)}</div>`).join('')),
   ].filter(Boolean).join('')}</dl>`;
 }
 
@@ -400,6 +403,15 @@ function historyEntries(r) {
       // 079: the Treasurer moved the request to another budget line
       const [from = '', to = ''] = e.changes || [];
       events.push({ when: e.created_at, text: `<strong>Budget line changed</strong> by ${esc(e.actor_name || 'unknown')}: ${esc(budgetPathFor(from) || 'none')} → ${esc(budgetPathFor(to) || 'none')}`, comment: e.note || '', kind: 'edited' });
+      continue;
+    }
+    if (e.kind === 'imported') {
+      // 135: who brought it in from a spreadsheet, and what the sheet said when it waits for approval instead.
+      events.push({
+        when: e.created_at,
+        text: `<strong>Imported</strong> by ${esc(e.actor_name || 'unknown')}${e.note ? ` from ${esc(e.note)}` : ''}${(e.changes || []).map((c) => `<div class="muted small">${esc(c)}</div>`).join('')}`,
+        kind: e.kind,
+      });
       continue;
     }
     if (e.kind === 'linked') {

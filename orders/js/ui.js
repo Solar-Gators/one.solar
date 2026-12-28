@@ -526,7 +526,7 @@ export function takeFlash() {
   return '';
 }
 
-/** 134: a deleted account: only the name is left, for what they did. Never somebody to pick. */
+/** 135: a deleted account: only the name is left, for what they did. Never somebody to pick. */
 export const isDeleted = (p) => /^deleted:/.test(p?.email || '');
 
 // ---- Copy to clipboard (Treasurer: paste into purchasing forms) ------------
