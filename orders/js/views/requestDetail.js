@@ -325,7 +325,7 @@ function propsList(r, config) {
   const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f));
   const row = (label, html, cls = '') => `<div class="os-prop"><dt>${label}</dt><dd class="${cls}">${html}</dd></div>`;
   const o = r.order || {};
-  const imported = (r.events || []).find((e) => e.kind === 'imported');   // 139
+  const imported = (r.events || []).find((e) => e.kind === 'imported');   // 141
   return `<dl class="os-props">${[
     ...fields.map((f) => {
       const value = getValue(r, f);
@@ -406,7 +406,7 @@ function historyEntries(r) {
       continue;
     }
     if (e.kind === 'imported') {
-      // 139: who brought it in from a spreadsheet, and what the sheet said when it waits for approval instead.
+      // 141: who brought it in from a spreadsheet, and what the sheet said when it waits for approval instead.
       events.push({
         when: e.created_at,
         text: `<strong>Imported</strong> by ${esc(e.actor_name || 'unknown')}${e.note ? ` from ${esc(e.note)}` : ''}${(e.changes || []).map((c) => `<div class="muted small">${esc(c)}</div>`).join('')}`,

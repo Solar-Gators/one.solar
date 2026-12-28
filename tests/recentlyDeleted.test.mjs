@@ -79,7 +79,7 @@ await test('putting the event back brings everything back, as on an event that w
   const out = await by(host, 'restore_deleted_record', id);
   assert.equal(out.path, `events/#/events/e/${event}`);
   assert.equal(await count(`ev_events where id = $1`, [event]), 1);
-  assert.deepEqual((await db.query(`select user_id from ev_invitees where event_id = $1 order by user_id`, [event])).rows.map((r) => r.user_id), [mel, leaver]);   // 139: a deleted person's name stays
+  assert.deepEqual((await db.query(`select user_id from ev_invitees where event_id = $1 order by user_id`, [event])).rows.map((r) => r.user_id), [mel, leaver]);   // 141: a deleted person's name stays
   assert.equal(await count(`ev_rsvps where event_id = $1`, [event]), 1);
   assert.equal(await count(`os_comments where kind = 'event' and ref_id = $1`, [event]), 1);
   assert.equal(await count(`attachments where ev_event_id = $1`, [event]), 1);
@@ -105,7 +105,7 @@ await test('putting the item back brings both items, the checklist and the link 
   await db.query(`delete from auth.users where id = $1`, [goner]);
   const id = Number((await by(admin, 'os_recently_deleted'))[0].id);
   const out = await by(admin, 'restore_deleted_record', id);
-  // 139: what a deleted person watched and was told isn't brought back; what they did for the item is
+  // 141: what a deleted person watched and was told isn't brought back; what they did for the item is
   assert.deepEqual((await db.query(`select user_id, kind from pm_people where item_id = $1 and user_id = any($2) order by kind`, [top.id, [goner, mel]])).rows, [{ user_id: goner, kind: 'collab' }, { user_id: mel, kind: 'watch' }]);
   assert.deepEqual((await db.query(`select user_id from pm_notifications where item_id = $1 and title = 'x'`, [top.id])).rows.map((r) => r.user_id), [mel]);
   assert.equal(out.path, `projects/#/projects/item/${top.key}`);

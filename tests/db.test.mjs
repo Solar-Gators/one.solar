@@ -427,7 +427,7 @@ await test('import this season\'s sheet as requests with history', async () => {
     { title: 'Waiting', requester: 'Zach', subsystem: 'Battery', date: '2026-09-10', status: 'Submitted', items: [{ item_name: 'Cells', quantity: '2', unit_price: '5' }] },
   ];
   await as(member, () => rejects(rpc('import_requests', [sheet]), /does not allow/));
-  await db.query(`insert into profile_roles (user_id, role) values ($1, 'admin')`, [ce]);   // 139: only an Admin brings them in as already approved (tests/saferAccounts.test.mjs: the others)
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'admin')`, [ce]);   // 141: only an Admin brings them in as already approved (tests/saferAccounts.test.mjs: the others)
   const { rows } = await as(ce, () => rpc('import_requests', [sheet]));
   await db.query(`delete from profile_roles where user_id = $1 and role = 'admin'`, [ce]);
   assert.equal(rows[0].result, 3);
@@ -2424,7 +2424,7 @@ console.log('People: roles except Admin, removing someone (035)');
     await as(boss, () => rpc('deactivate_person', [leaver, 'Graduated']));
     await as(boss, () => rpc('remove_person', [leaver, 'Graduated in May']));
     assert.equal((await db.query(`select count(*)::int n from auth.users where id = $1`, [leaver])).rows[0].n, 0);
-    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 139
+    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 141
     const req = (await db.query(`select requester, created_by from requests where request_number = $1`, [num])).rows[0];
     assert.deepEqual(req, { requester: 'Lee Leaver', created_by: leaver });
     const rec = (await db.query(`select email, full_name, roles, note, removed_by_name, cleared_at from removed_people where email = 'leaver@ufl.edu'`)).rows[0];
@@ -2772,7 +2772,7 @@ console.log('Former members: deactivate instead of delete (044)');
     await as(admin, () => rpc('remove_person', [leaving, 'Left in 2026']));
     const note = (await db.query(`select author_id, author_name, body from eval_input_notes where eval_id = $1`, [otherEval])).rows;
     assert.deepEqual(note, [{ author_id: leaving, author_name: 'Lou Leaving', body: 'Solid work.' }]);
-    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 139: the name stays, so they stay where they are
+    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 141: the name stays, so they stay where they are
     assert.deepEqual(own, [{ questions: [{ id: 'q1', text: 'What went well?' }] }]);
     const rec = (await db.query(`select roles from removed_people where email = 'd.leaving@ufl.edu' order by removed_at desc limit 1`)).rows[0];
     assert.deepEqual(rec.roles, ['member']); // what they had before they were deactivated
@@ -2900,7 +2900,7 @@ console.log('Diagnostics: errors and problem reports (046)');
     for (let i = 0; i < 15; i++) await log(ce, { kind: 'error', message: `CE error ${i}` });
     assert.equal((await rows(`user_id = '${ce}'`)).length, 10);
     for (let i = 0; i < 40; i++) await log(null, { kind: 'error', message: `Anon error ${i}` });
-    // 139: 30, and one line that counts the ones left out (11: an earlier test logged one too)
+    // 141: 30, and one line that counts the ones left out (11: an earlier test logged one too)
     assert.equal((await rows(`user_id is null`)).length, 31);
     assert.deepEqual((await rows(`user_id is null and message like 'More signed-out%'`)).map((r) => r.count), [11]);
   });

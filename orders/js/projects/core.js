@@ -320,6 +320,6 @@ export function treeOrder(items, closed = new Set()) {
  */
 export function spaceWords(message) {
   return String(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
-    : part.replace(/\b(Project Administrator|Project Manager|project manager)\b|\b(Projects?|projects?)\b/g, (m, role, w) => role
+    : part.replace(/\bproject manager\b/g, 'space lead').replace(/\b(Project Administrator|Project Manager)\b|\b(Projects?|projects?)\b/g, (m, role, w) => role
       || ({ Project: 'Space', Projects: 'Spaces', project: 'space', projects: 'spaces' })[w]))).join('');
 }

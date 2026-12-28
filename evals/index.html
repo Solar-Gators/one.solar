@@ -825,7 +825,7 @@ let permRows = [];          // which position has which permission: [{role, perm
 let roleList = [];          // positions: [{key, label}]
 let permList = [];          // permissions: [{key, label}]
 const can = p => !!me && me.perms.has(p);
-const gone = p => /^deleted:/.test(p?.email || "");   // 139: a deleted account, only the name is left: never somebody to pick
+const gone = p => /^deleted:/.test(p?.email || "");   // 141: a deleted account, only the name is left: never somebody to pick
 const personName = id => { const p = people.find(x => x.id === id); return p ? (p.full_name || p.email) : ""; };
 const listText = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 

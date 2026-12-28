@@ -164,7 +164,7 @@ async function renderPeople(el, { rerender, config }, part) {
   const v52 = Number(config?.schemaVersion) >= 52;
   const load = softReads();
   const [people, removed, problems, changes, alums, org, needed] = await Promise.all([
-    api.listProfiles().then((all) => all.filter((p) => !isDeleted(p))),   // 139: only the name is left of a deleted account
+    api.listProfiles().then((all) => all.filter((p) => !isDeleted(p))),   // 141: only the name is left of a deleted account
     part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
     showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],

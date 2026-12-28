@@ -44,7 +44,7 @@ test('Workbench: a dashboard number, a status and a person open exactly those it
   await nums.nth(2).click();
   await expect(rows).toHaveCount(2);
   await expect(back(page)).toHaveText('← Back to Dashboards');
-  await page.locator('.pm-quick [data-show="blocked"]').click();   // another choice on the same list keeps the way back
+  await page.locator('.pm-quick [data-quick="blocked"]').click();   // another choice on the same list keeps the way back
   await expect(rows).toHaveCount(1);
   await back(page).click();
   await expect(nums.first()).toBeVisible();

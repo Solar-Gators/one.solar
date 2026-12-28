@@ -643,6 +643,7 @@ dialog::backdrop { background: #0b254566; }
 .peek-body { flex: 1; overflow: auto; padding: 16px 18px 40px; }
 .peek-body .back-link, .peek-body .page-tabs { display: none; }
 .peek-loading { padding: 20px 0; }
+.pm-comment-form .os-enter-hint, .pm-desc-form .os-enter-hint { margin-right: auto; align-self: center; }
 .table tr.is-peeked td { background: var(--row-selected, var(--surface-2)); }
 .table tr.is-peeked td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
 @keyframes peek-in { from { transform: translateX(24px); opacity: 0; } }
@@ -729,6 +730,9 @@ body.os-framed .topbar .brand-logo, body.os-framed .topbar .brand-divider, body.
 body.os-framed .topbar .menu-btn, body.os-framed .topbar .os-switch, body.os-framed .topbar .new-cta { display: none !important; }
 body.os-framed .topbar .brand { pointer-events: none; }
 body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
+a.brand-app { text-decoration: none; }
+body.os-framed .topbar a.brand-app { padding: 5px 8px; margin: 0 -8px; border-radius: var(--r); font-weight: 600; }
+body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-decoration: underline; }
 .os-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .os-menu { display: none; width: 36px; height: 36px; place-items: center; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); cursor: pointer; padding: 0; }
 .os-create { position: relative; }
@@ -1013,6 +1017,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-crumbs .os-crumb-id { font: 600 13px var(--font-mono, monospace); }
 .os-crumb-sep { color: var(--border-strong, #9aa8b8); }
 @media (max-width: 760px) { .os-crumbs { display: none; } }
+/* a narrow window: the logo, where you are, then the buttons */
+@media (min-width: 761px) and (max-width: 1023px) {
+  body.os-framed .topbar .brand { order: 0; flex: none; }
+  body.os-framed .topbar .os-crumbs { order: 0; flex: 1; }
+}
+@media (min-width: 1024px) { body.os-framed .topbar .brand:has(+ a.brand-app) { display: none; } }   /* only its name shows here, and that's a link of its own */
 
 /* ---- Record pages (approved record layout): the record down the middle, Properties and the rest on the side ---- */
 .os-record { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr; gap: 0; align-items: start;

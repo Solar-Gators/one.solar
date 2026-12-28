@@ -56,7 +56,7 @@ Read: signed out: `published` or `(published OR sgaa_can('sgaa.edit'::text))`
 - `sgaa_delete_update(id uuid)` → void · 052:503 · needs `sgaa.edit`
 - `sgaa_directory()` → TABLE(user_id uuid, full_name text, grad_year int, majo… · 052:758
 - `sgaa_event_rsvps(event uuid)` → TABLE(user_id uuid, full_name text, email text, guests inte… · 052:571 · needs `sgaa.edit`
-- `sgaa_hub()` → jsonb · 139:344 · needs `sgaa.edit` / `sgaa.messages` / `sgaa.alumni`; signed-out too · Same as 052, except: a private Space isn't named.
+- `sgaa_hub()` → jsonb · 141:344 · needs `sgaa.edit` / `sgaa.messages` / `sgaa.alumni`; signed-out too · Same as 052, except: a private Space isn't named.
 - `sgaa_my_profile()` → jsonb · 052:690
 - `sgaa_request_alum(p jsonb)` → void · 052:795
 - `sgaa_review_alum(user uuid, approve bool, note text)` → void · 052:852 · needs `sgaa.alumni`
@@ -69,7 +69,7 @@ Read: signed out: `published` or `(published OR sgaa_can('sgaa.edit'::text))`
 - `sgaa_save_update(id uuid, p jsonb)` → uuid · 052:464 · needs `sgaa.edit`
 - `sgaa_send_message(contact uuid, need uuid, subject text, body text)` → uuid · 052:604
 - `sgaa_set_alum(user uuid, on bool)` → void · 052:888 · needs `users.manage`
-- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 139:285 · needs `sgaa.edit` · 052, and 139: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
+- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 141:285 · needs `sgaa.edit` · 052, and 141: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
 - `sgaa_shared_from_projects(project uuid, item uuid)` → jsonb · 052:1067
 
 ## Helpers, only used inside the database (7)

@@ -40,8 +40,8 @@ const PRACTICE_CSP = "connect-src 'self' https://api.weather.gov";   // weather:
 const PRACTICE_MARK = `<style>.practice-mark{position:fixed;z-index:3000;top:0;left:50%;transform:translateX(-50%);pointer-events:none;padding:1px 10px 2px;border-radius:0 0 8px 8px;background:#6b21a8;color:#fff;font:600 11px/1.4 system-ui,sans-serif;white-space:nowrap}@media print{.practice-mark{display:none}}</style>
 <div class="practice-mark" role="note">Practice: nothing here is real</div>
 `;
-// More for every practice page, for a start command of its own (tools/gatorwire-practice.mjs).
-const PRACTICE_MORE = globalThis.practiceMore || '';
+// More for every practice page, and files from elsewhere on this computer ({ address: path }), for a start command of its own (tools/workbench-practice.mjs, gatorwire-practice.mjs).
+const PRACTICE_MORE = globalThis.practiceMore || '', PRACTICE_FILES = globalThis.practiceFiles || {};
 // A page an earlier "npm run dev" saved for offline use would still know the real address: forget them all.
 const PRACTICE_SW = `self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.registration.unregister())));
@@ -110,8 +110,8 @@ createServer(async (req, res) => {
   if (path.endsWith('/')) path += 'index.html';
   if (FAKE && path === '/orders/js/supabase.js') path = '/tools/fake-supabase.js';
 
-  const file = normalize(join(ROOT, path));
-  if (!file.startsWith(ROOT.replace(/[\\/]$/, '') + sep)) {
+  const file = (FAKE && PRACTICE_FILES[path]) || normalize(join(ROOT, path));
+  if (file !== PRACTICE_FILES[path] && !file.startsWith(ROOT.replace(/[\\/]$/, '') + sep)) {
     res.writeHead(403).end();
     return;
   }

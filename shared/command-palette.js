@@ -70,6 +70,7 @@ const CSS = `
 .os-pal-row[aria-selected=true]{background:var(--nav-active,#e8eef8)}
 .os-pal-ic{flex:none;width:22px;text-align:center;font-size:15px}
 .os-pal-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.os-pal-u{display:block;color:var(--muted,#5d6d7e);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .os-pal-h{flex:none;color:var(--muted,#5d6d7e);font-size:12px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .os-pal-none{padding:18px 12px;color:var(--muted,#5d6d7e);text-align:center}
 .os-pal-foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border,#dde3ea);color:var(--muted,#5d6d7e);font-size:12px;background:var(--surface-2,#f8fafc)}
@@ -159,7 +160,8 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     if (q.length >= 2 && recordsFor === q && records.length) {
       groups.push(['Found', records.map((r) => {
         const k = RECORD[r.kind];
-        return { title: r.title, icon: k.icon, href: k.href(r.id), hint: [k.label, STATUS_WORD[r.sub] || r.sub].filter(Boolean).join(' · ') };
+        const under = r.kind === 'item' && !STATUS_WORD[r.sub] ? r.sub : '';   // 139: found by what's written in it: "In a comment: …"
+        return { title: r.title, under, icon: k.icon, href: k.href(r.id), hint: [k.label, !under && (STATUS_WORD[r.sub] || r.sub)].filter(Boolean).join(' · ') };
       })]);
     }
     rows = groups.flatMap(([g, list]) => list.map((r) => ({ ...r, group: g })));
@@ -169,7 +171,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
       ? groups.map(([g, list]) => `<div class="os-pal-group" role="presentation">${esc(g)}</div>${list.map((r) => {
           i++;
           return `<div class="os-pal-row" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
-            <span class="os-pal-ic" aria-hidden="true">${esc(r.icon || '')}</span><span class="os-pal-t">${esc(r.title)}${r.external ? ' ↗' : ''}</span>${r.hint ? `<span class="os-pal-h">${esc(r.hint)}</span>` : ''}</div>`;
+            <span class="os-pal-ic" aria-hidden="true">${esc(r.icon || '')}</span><span class="os-pal-t">${esc(r.title)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${esc(r.under)}</small>` : ''}</span>${r.hint ? `<span class="os-pal-h">${esc(r.hint)}</span>` : ''}</div>`;
         }).join('')}`).join('')
       : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a sponsor or a page name.'}</p>`;
     box.setAttribute('aria-activedescendant', rows.length ? `os-pal-${sel}` : '');
