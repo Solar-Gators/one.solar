@@ -76,6 +76,8 @@ const WORK = {
   VDR: { about: 'The papers inspectors read before the race, one for each part of the car.', key: 'VDR', lead: 'vic', health: 'on_track', say: ['vic', 'Three of eight papers are written.'], items: [
     ['Papers for inspection', 'doing', 'vic', 35, { big: 1, start: -15 }], ['Battery paper', 'doing', 'lee', 7, { under: 'Papers for inspection', after: ['Vent path drawing'], steps: ['x Cell data sheet', 'Fuse sizes', 'Vent path picture'] }], ['Roll cage paper', 'todo', 'sam', 9, { under: 'Papers for inspection', after: ['Roll cage sums'] }],
     ['Lights paper', 'todo', '', 12, { under: 'Papers for inspection' }], ['Brakes paper', 'done', 'sue', -3, { under: 'Papers for inspection' }], ['Send everything', 'todo', 'vic', 35, { day: 1 }]] },
+  Build: { about: 'Parts made for the team: 3D prints first.', key: 'MAKE', lead: 'sam', items: [
+    ['Print a duct for the battery fan', 'doing', 'sam', 3, { start: -1 }], ['Print two spare cell holders', 'todo', '', 6, {}], ['Print the mirror brackets', 'done', 'sam', -4, {}]] },
 };
 
 /** All of it in one go, by the same functions the site calls, each as the person it's from. */
