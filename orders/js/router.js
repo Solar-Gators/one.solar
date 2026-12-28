@@ -19,9 +19,8 @@ import { dropDraftsOf, draftOwner, pageShownTo } from '../../shared/drafts.js';
 import { unsaved, askLeave, releaseGuard } from './leaveGuard.js';
 import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
 import { appUrl, signInUrl } from '../../shared/onesolar.js';
-import { reloadFresh } from '../../shared/version-check.js';
 import { ADMIN_TABS, INV_PERMS, PM_PERMS } from './access.js';
-import { pageCode } from './pageCode.js';
+import { pageCode, reloadFresh } from './pageCode.js';
 
 // The pages. Each file is fetched when its page is opened (pageCode.js); only sign-in comes with every app.
 const { renderAccount, renderResetPassword } = pageCode(() => import('./views/account.js'));

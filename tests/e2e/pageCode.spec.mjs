@@ -126,3 +126,17 @@ test('The browser tab is named after the page', async ({ page }) => {
   await page.goto('/projects/');
   await expect(page).toHaveTitle('My work · Workbench · one.solar');
 });
+
+test('An app opens beside an older shared file the browser still has from just before an update', async ({ page }) => {
+  const problems = await watch(page);
+  // as the home screen left it: version-check.js from before newerVersion and reloadFresh
+  await page.route('**/shared/version-check.js', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace('export async function newerVersion', 'async function newerVersion').replace('export async function reloadFresh', 'async function reloadFresh') });
+  });
+  await signUp(page, { name: 'Pia Page', email: 'pia@ufl.edu', password }, ['member']);
+  await open(page, '/orders/', '#app h1');
+  await go(page, '#/new');
+  await expect(page).toHaveTitle(/request · Orders · one\.solar$/i);
+  expect(mine(problems)).toEqual([]);
+});

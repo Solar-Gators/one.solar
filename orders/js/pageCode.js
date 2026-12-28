@@ -7,7 +7,12 @@
  * when the file belongs to a newer one.solar than the one this tab is running, or '' when all is well. Write the
  * address out in full like that: tests/pageCode.test.mjs checks that the file is there and has that name.
  */
-import { newerVersion } from '../../shared/version-check.js';
+import * as versionCheck from '../../shared/version-check.js';
+
+// Browsers keep a file for 10 minutes. Someone who had the home screen open just before an update still has the old
+// version-check.js, without these two. Asking for them by name would then stop the whole app, so do without for that long.
+const newerVersion = () => versionCheck.newerVersion?.() ?? Promise.resolve('');
+export const reloadFresh = () => (versionCheck.reloadFresh ? versionCheck.reloadFresh() : location.reload());
 
 export function pageCode(load, newer = newerVersion) {
   let file = null;   // kept once it's here; a failed one is forgotten, so the next try asks again
