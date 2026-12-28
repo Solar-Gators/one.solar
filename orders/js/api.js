@@ -420,18 +420,10 @@ export const api = {
    * 125: this season's budgets and how much of each is used, added up by the database (the same sum as its approval check):
    * [{ value, amount, used, pending, remaining, over, near }]. `used` counts approved, ordered and received requests plus
    * the Treasurer's own purchases; `pending` is what's waiting for approval. except: a request to leave out (the one
-   * being edited). Only for people who see Finances (seesBudgets in workflow.js); everyone else asks one of the two below.
+   * being edited). Only for people who see Finances (seesBudgets in workflow.js); nobody else is told about budgets (136).
    */
   async budgetUse(except = null) {
     return budgetRows(unwrap(await supabase.rpc('budget_use', { p_except: except })));
-  },
-  /** 125: which of these requests put a budget over, and by how much: [{ id, name, over }]. */
-  async budgetOver(ids) {
-    return ids.length ? unwrap(await supabase.rpc('budget_over', { p_requests: ids.slice(0, 500) })) : [];
-  },
-  /** 125: by how much `total` on this budget line would go over: { name, over }, or null when it fits. */
-  async budgetOverIf(line, total, except = null) {
-    return unwrap(await supabase.rpc('budget_over_if', { p_line: line, p_total: total, p_except: except }));
   },
   /** 058: the latest money moves, newest first. */
   async budgetMoves(limit = 50) {

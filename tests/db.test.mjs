@@ -999,7 +999,7 @@ await test('budgets can block the approval that would go over', async () => {
   const first = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
   await review(ce, first, 'approve');
   const second = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
-  await rejects(review(ce, second, 'approve'), /would put Aero \$20\.00 over budget\./);
+  await rejects(review(ce, second, 'approve'), /This goes over its budget\. To approve it anyway/); // this CE can't see Finances here (136)
   assert.equal(await statusOf(second), 'Submitted');
   await review(ce, second, 'reject', 'Over budget'); // rejecting is always allowed
   // Without "block" it's only shown on the website.
@@ -1222,7 +1222,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
   assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [], rev: 1 });   // 095: rev goes up with each change
   assert.ok(Array.isArray(wf.rules)); // the rules are left alone
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], unit_price: 400 }]));
-  await rejects(review(ce, number, 'approve'), /would put Aero \$470\.00 over budget\..*add a note saying why/);
+  await rejects(review(ce, number, 'approve'), /This goes over its budget\..*add a note saying why/);
   await review(ce, number, 'approve', 'Competition is next week');
   assert.equal(await statusOf(number), 'Approved');
   const { rows } = await db.query(`select comment from approvals a join requests r on r.id = a.request_id where r.request_number = $1`, [number]);

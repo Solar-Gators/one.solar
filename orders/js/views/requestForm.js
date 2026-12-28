@@ -14,7 +14,7 @@ import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
-import { workflowSettings, budgetFor, budgetLine, hasBudgets, seesBudgets, overSentence } from '../workflow.js';
+import { workflowSettings, budgetFor, hasBudgets, seesBudgets } from '../workflow.js';
 
 // Example placeholders for built-in item columns (custom fields use their help text).
 const ITEM_PLACEHOLDERS = {
@@ -359,12 +359,10 @@ export async function renderRequestForm(el, ctx) {
   // ---- Heads-up when this request would go over its budget (Finances → Budget) ----
   const budgetBox = el.querySelector('#budget-heads');
   let budgets = null; // loaded the first time it matters
-  let overAsked = null; // the line and total last asked about
-  let overTimer = 0;
   const loadBudgets = () =>
     (budgets ||= api.budgetUse(existing?.id).catch((err) => (console.error(err), (budgets = null))));   // tried again at the next change
   function updateBudget() {
-    if (!hasBudgets(config)) return;
+    if (!seesBudgets() || !hasBudgets(config)) return;
     const unknown = () => {
       budgetBox.hidden = !requestTotal();
       budgetBox.className = 'budget-note is-near';
@@ -372,28 +370,6 @@ export async function renderRequestForm(el, ctx) {
     };
     const block = workflowSettings(config).budgets.block;
     const andNow = `You can still submit it; ${block ? 'the approver has to give a reason to approve it.' : 'the approver sees the same warning.'}`;
-    if (!seesBudgets()) {
-      // 125: the database says only by how much it goes over. Asked a moment after the last change.
-      const [line, total] = [budgetLine(config, currentRequest()), requestTotal()];
-      if (`${line}|${total}` === overAsked) return;
-      overAsked = `${line}|${total}`;
-      clearTimeout(overTimer);
-      if (!line || !(total > 0)) return void (budgetBox.hidden = true);
-      const asked = overAsked;
-      overTimer = setTimeout(async () => {
-        try {
-          const o = await api.budgetOverIf(line, total, existing?.id);
-          if (asked !== overAsked) return;   // changed meanwhile
-          budgetBox.hidden = !o;
-          budgetBox.className = 'budget-note is-over';
-          if (o) budgetBox.innerHTML = `${overSentence(o)} ${andNow}`;
-        } catch (err) {
-          console.error(err);
-          if (asked === overAsked) (overAsked = null), unknown();   // tried again at the next change
-        }
-      }, 400);
-      return;
-    }
     loadBudgets().then((summary) => {
       if (!summary) return unknown();
       const b = budgetFor(config, currentRequest(), summary);

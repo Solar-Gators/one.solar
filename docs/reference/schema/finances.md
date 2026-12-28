@@ -50,13 +50,11 @@ season text pk, budgets jsonb!, saved_at timestamptz!
 
 Read: `( SELECT sees_finances() AS sees_finances)`
 
-## Functions the website calls (31)
+## Functions the website calls (29)
 
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
 - `add_receipt_to_several(owners jsonb, path text, file_name text, size bigint, mime text)` → uuid[] · 137:420 · The file is uploaded once, to the first one's folder (add_attachment checks that); the others list the same f…
-- `budget_over(requests uuid[])` → jsonb · 125:201 · needs `request.review` / `request.order`
-- `budget_over_if(line text, total numeric, except uuid)` → jsonb · 125:220
 - `budget_rename_parents(from text, to text, deleting bool)` → void · 079:348 · needs `request.order` / `workflow.edit`
 - `budget_use(except uuid)` → jsonb · 125:138
 - `copy_season_budgets(from text)` → int · 097:59 · needs `request.order` / `workflow.edit`
@@ -92,7 +90,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `budget_counted(field text, season text, except uuid)` → TABLE(line text, used numeric, pending numeric) · 125:116
 - `budget_given(amounts jsonb, parents jsonb, name text)` → numeric · 095:105
 - `budget_over_by(line text, total numeric, season text, except uuid, waiting bool)` → jsonb · 125:161
-- `budget_problem(request_id uuid)` → text · 125:233 · 097's check for approving, adding up with budget_counted. It says only by how much: the message reaches appro…
+- `budget_problem(request_id uuid)` → text · 136:11 · 097's check for approving, adding up with budget_counted. It says only by how much: the message reaches appro…
 - `budgets_named_now(budgets jsonb, season text)` → jsonb · 138:394
 - `ledger_step_kind(key text)` → text · 025:35
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
