@@ -34,7 +34,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   const slow = page && noChip();
   await breath();
   const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, { makeWorld }, look, pits] = await Promise.all([library(), blob.arrayBuffer(), import(page ? (slow ? './flat.js' : './outside/world.js') : './world.js'), page && !slow && import('./look.js'), page && import('./pit.js')]);
-  const gltf = await new GLTFLoader().parseAsync(bytes, '');
+  const gltf = await new GLTFLoader().parseAsync(bytes, '').catch((e) => { throw Object.assign(new Error('The model can\'t be read.', { cause: e }), { unreadable: true }); });
   await breath();
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, page ? 1.5 : 2));
