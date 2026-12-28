@@ -298,12 +298,10 @@ test('the only Treasurer: a warning before Graduated, Deactivate and taking the 
   }, theo);
 
   await page.goto('about:blank');
-  await open(page, '/admin/#/admin/users', '.people-table');
-  const row = page.locator('tr[data-user]:has-text("Theo Tran")');
+  await open(page, '/people/#/people', '[data-user]');
   const menu = async (what) => {
-    const button = row.locator(what);
-    if (!(await button.isVisible())) await row.locator('summary, .more-btn, [aria-haspopup="menu"]').first().click();
-    await button.click();
+    if (!(await page.locator('.ppl-panel').count())) await page.click('[data-user]:has-text("Theo Tran") [data-edit]');
+    await page.click(`.ppl-panel ${what}`);
   };
   await menu('[data-deactivate]');
   await expect(page.locator('.ask-dialog .alert-warning')).toContainText('Theo Tran is the only Treasurer. Give someone else that role first. 1 approved order would have nobody to place it.');
@@ -401,7 +399,7 @@ test('notes for a role: written any time, kept until saved, and found by the nex
   expect(problems.filter((x) => !/403|400/.test(x))).toEqual([]);
 });
 
-test('115: Divisions & people says who leads what; it is checked once, chosen for someone in several, and shown on People', async ({ page }) => {
+test('115: People says who leads what; it is checked once, chosen for someone in several, and shown on their page', async ({ page }) => {
   const { problems, q } = await start(page);
   const [nia, omar] = ['00000000-0000-0000-0000-0000000005f1', '00000000-0000-0000-0000-0000000005f2'];
   await q(`insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'nia-l@ufl.edu', 'x', '{"full_name":"Nia Lead"}'), ($2, 'omar-l@ufl.edu', 'x', '{"full_name":"Omar Two"}')`, [nia, omar]);
@@ -411,22 +409,26 @@ test('115: Divisions & people says who leads what; it is checked once, chosen fo
   await q(`insert into org_subsystems (division_id, name) values ($1, 'Wings'), ($1, 'Doors')`, [d]);
   await q(`insert into person_org (user_id, division_id, subsystem_id, main, leads) select p, s.division_id, s.id, s.name = 'Doors', p = $2 from org_subsystems s, unnest(array[$1, $2]::uuid[]) p where s.division_id = $3`, [nia, omar, d]);
 
-  await open(page, '/admin/#/admin/users', '.people-table');
-  await page.click(`[data-edit-roles="${nia}"]`);
+  await open(page, '/people/#/people', '[data-user]');
+  await page.click(`[data-edit="${nia}"]`);
+  await page.click('.ppl-panel [data-roles]');
   await page.fill('.pm-pick-q', 'Subsystem Lead');
   await page.locator('.pm-pick-opt', { hasText: 'Subsystem Lead' }).click();
   await page.click('[data-pick-save]');
-  await expect(page.locator('body')).toContainText('Leads no subsystem yet: choose it in Divisions & people.');
+  await page.click('.ppl-panel [data-save]');
+  await expect(page.locator('body')).toContainText('Leads no subsystem yet: open Edit to choose it.');
 
-  await open(page, '/admin/#/admin/people', '[data-org-rows] tr');
-  const check = page.locator('[data-org-check]');
+  await open(page, '/admin/#/admin/people', '[data-user]');   // the old address
+  await page.click('.ppl-need[data-show="leads"]');
+  const check = page.locator('[data-note]');
   await expect(check).toContainText('Omar Two leads Doors, Wings');
   await expect(check).toContainText('Nia Lead is Subsystem Lead, but of no subsystem yet');
-  await page.click(`[data-org-right="${omar}"]`);
+  await page.click(`[data-right="${omar}"]`);
   await expect(check).not.toContainText('Omar Two');
-  await page.getByRole('button', { name: 'Lead of Lead Division · Wings' }).and(page.locator(`[data-org-editor="${nia}"] button`)).click();
-  await expect(page.locator(`[data-org-editor="${nia}"] [aria-pressed="true"]`)).toHaveCount(1);
-  await expect(check).toBeEmpty();
+  await page.click(`[data-edit="${nia}"]`);
+  await page.getByRole('checkbox', { name: 'Leads Wings' }).check();
+  await page.click('.ppl-panel [data-save]');
+  await expect(page.locator('.ppl-need[data-show="leads"]')).toHaveCount(0);
   expect(await q(`select s.name, o.leads_by_name by from person_org o join org_subsystems s on s.id = o.subsystem_id where o.leads and o.user_id = $1`, [nia])).toEqual([{ name: 'Wings', by: 'Ada Admin' }]);
   await open(page, `/people/#/people/${nia}`, '.os-phead');
   await expect(page.locator('.os-phead')).toContainText('Lead Division · Wings (lead)');

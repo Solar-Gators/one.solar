@@ -79,7 +79,7 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
   decides the rest (that column's status, that sprint, that parent). **Shift+Enter** or **More…** opens the full
   form with the title in it. Undo takes it away (it's archived).
 - **Sensible starting values.** A new item is yours (owner: you) and in the project's subsystem, or yours from
-  People (Admin → Divisions & people) when the project has none. Change either right away.
+  People when the project has none. Change either right away.
 - **Several at once.** Tick the box on rows or cards (Shift-click ticks a range; X ticks the one under the mouse)
   in List, Board, Backlog, Timeline or My work. A bar at the bottom changes their status, owner, due date, priority,
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
@@ -108,7 +108,7 @@ Two layers:
    them or make your own.
 
 **Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
-Chief Engineer in its division (Admin → Divisions & people) can do everything in it without being given a role:
+Chief Engineer in its division (People) can do everything in it without being given a role:
 archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
 - deleting items for good, which needs *Archive and delete items*;
 - moving the Space to another subsystem, making it private, or archiving it. That takes a role with both *Space
@@ -456,7 +456,7 @@ app says what matches a search and what each record is now. Adding an app needs 
   item shows what's left after other open items' reservations ("short by 4" in red when there isn't enough), and the
   part's page in Inventory lists **Reserved for projects**.
 - **CE divisions and subsystems**: the same list Inventory uses (`org_divisions` / `org_subsystems`, edited in Admin →
-  CE divisions & subsystems). A project has an owning division / subsystem and others taking part; new items take the
+  Divisions & subsystems). A project has an owning division / subsystem and others taking part; new items take the
   project's unless they say otherwise. Renaming keeps the link; history keeps the names of the time.
 - **Solar Evals**: nothing is sent to it and nothing is scored. "Copy what I finished" on My work gives a member a
   plain list to paste into a self-evaluation if they want to.
@@ -518,7 +518,7 @@ app says what matches a search and what each record is now. Adding an app needs 
 3. Check: the yellow "database needs an update" banner is gone for Admins; `/projects/` opens; the home screen shows
    the Projects card.
 4. First use (anyone with *Create projects*): Projects → **New project**, pick a template, add people in Settings →
-   People & roles. CE divisions and subsystems come from Admin → CE divisions & subsystems.
+   People & roles. CE divisions and subsystems come from Admin → Divisions & subsystems.
 5. Optional: **email / Teams** for Projects: Admin → Notifications → turn *Project updates* on.
 6. Optional: run [`supabase/ops/cron_projects.sql`](../supabase/ops/cron_projects.sql) once, so reminders and timed
    rules also run on days nobody opens Projects. Without it they run when someone does (at most every 30 minutes).

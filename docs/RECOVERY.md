@@ -9,8 +9,8 @@ Most accidents can be undone on the site, without a backup:
 - **A sponsor card, Finances record, Workbench item, event, evaluation or draft request** deleted by mistake: sidebar → **Recently deleted**, for 90 days.
   It comes back as it was. Each person sees only what they may put back: if it isn't there, ask an Admin to look.
 - **Settings**, forms and permissions: the **History** link on each Admin page.
-- **Someone who left:** they were *deactivated*, not deleted; Admin → Users → Former members → **Reactivate** (044).
-- **A role change:** Admin → Users → Role changes shows who changed what (042).
+- **Someone who left:** they were *deactivated*, not deleted; People → Former members → **Reactivate** (044).
+- **A role change:** People → ⋯ → Role changes shows who changed what (042).
 
 ## What has to be saved
 

@@ -1,16 +1,13 @@
 /**
  * Admin pages for users with users.manage / settings.edit (CE and Treasurer):
- *   #/admin/users      — see everyone, change roles (Admin role: Admins only), remove someone who left (035)
+ *   (people themselves: the People app, peopleList.js; #/admin/users and #/admin/people go there)
  *   #/admin/roles      — roles and what each can do (changing them: "Edit roles & permissions", Admins)
  *   #/settings/fields     — the request form's fields (see js/formFields.js)
  *   #/settings/dropdowns  — dropdown options and request rules
  *   #/admin/season     — team info and starting a new season
  * Shared: adminHeader() — the Admin title, section tabs and sub-tabs.
  */
-import { handOver } from './handOver.js';
-import { personHref } from './people.js';
 import { api } from '../api.js';
-import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { esc, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
 import { guardLeaving } from '../leaveGuard.js';
@@ -18,7 +15,8 @@ import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { renderImport } from './importPage.js';
-import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
+import { bindSubsystemChoices, loadLinks, readChoices, subsystemChoicesHTML } from './orgChoices.js';
+import { loadOrg } from './peopleOrg.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
@@ -35,8 +33,6 @@ const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.m
  * templates are sections of "Lists, layout & Excel", and History opens from the "History" link on each page.
  */
 export const ADMIN_TABS = [
-  ['users', 'Users', ['users.manage'], 'one.solar'],
-  ['people', 'Divisions & people', ['users.manage', 'people.subsystems'], 'one.solar'],
   ['roles', 'Roles & permissions', ['users.manage', 'roles.edit'], 'one.solar'],
   ['season', 'Team & season', ['settings.edit', 'seasons.manage'], 'one.solar'],
   ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
@@ -47,7 +43,8 @@ export const ADMIN_TABS = [
   ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
   ['ai', 'AI access', ['site.admin'], 'one.solar'],
   ['home', 'Home screen', ['site.customize'], 'one.solar'],
-  ['org', 'CE divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
+  ['org', 'Divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
+  ['users', 'People', ['users.manage', 'people.subsystems'], 'one.solar'],   // opens the People app; last, so "Admin" itself opens a page of its own
   ['fields', 'Request form', ['settings.edit'], 'Orders'],
   ['dropdowns', 'Dropdowns & rules', ['settings.edit'], 'Orders'],
   ['workflow', 'Approval rules', ['workflow.edit'], 'Orders'],
@@ -70,7 +67,7 @@ const GROUP_SCOPE = {
 const PARENT = { lists: 'display', page: 'display', exports: 'display' };
 /** Which settings each page changes, for its "History" link. */
 const HISTORY_KEYS = {
-  users: 'permissions', roles: 'permissions', season: 'general', fields: 'form', dropdowns: 'form',
+  roles: 'permissions', season: 'general', fields: 'form', dropdowns: 'form',
   display: 'lists,layout,exports', lists: 'lists', page: 'layout', exports: 'exports',
   appearance: 'appearance', brand: 'appearance', text: 'appearance', intros: 'appearance', workflow: 'workflow', notifications: 'notifications',
 };
@@ -125,198 +122,21 @@ document.addEventListener('change', (e) => {
 /** A short "how this works" note that opens on click, instead of a big box on every visit (ui.js → shared/help.js). */
 export { about };
 
-// ---- Users --------------------------------------------------------------------
+// ---- Roles --------------------------------------------------------------------
 
-export const renderUsers = (el, ctx) => renderPeople(el, ctx, 'users');
-/** 056: Admin → Divisions & people. */
-export const renderDivisionsPeople = (el, ctx) => renderPeopleOrg(el, ctx, { adminHeader, listProfiles: () => api.listProfiles() });
-export const renderRoles = (el, ctx) => renderPeople(el, ctx, 'roles');
-
-/** Not cleared yet, and the account was made after the removal: they signed up again. */
-export const rejoinedFlag = (person, removed) =>
-  removed.find((r) => !r.cleared_at && r.email.toLowerCase() === (person.email || '').toLowerCase()
-    && new Date(r.removed_at) <= new Date(person.created_at)) || null;
-
-/** "Added Treasurer; removed CE", "Accepted", "Removed from the site: note", from a role_changes row (042). */
-export function describeRoleChange(c, roles) {
-  const label = (k) => roles.find((r) => r.key === k)?.label || k;
-  const before = c.old_roles || [];
-  const after = c.new_roles || [];
-  if (c.via === 'sign-up') return 'Signed up (Guest)';
-  if (c.via === 'accept_member') return 'Accepted as Member';
-  if (c.via === 'remove_person') return `Removed from the site${c.note ? `: ${c.note}` : ''}`;
-  if (c.via === 'sgaa_review_alum') return 'Approved as an alum (alumni hub)';
-  if (c.via === 'sgaa_set_alum') return 'Marked as an alum';
-  const one = c.via === 'database' && /^(added|removed) (.+)$/.exec(c.note || ''); // one role row, changed outside the site
-  if (one) return `${one[1] === 'added' ? 'Added' : 'Removed'} ${label(one[2])}`;
-  const added = after.filter((k) => !before.includes(k) && k !== 'member' && k !== 'guest').map(label);
-  const taken = before.filter((k) => !after.includes(k) && k !== 'member' && k !== 'guest').map(label);
-  const parts = [added.length ? `Added ${added.join(', ')}` : '', taken.length ? `removed ${taken.join(', ')}` : ''].filter(Boolean);
-  if (!parts.length) return before.includes('guest') && !after.includes('guest') ? 'Accepted as Member' : 'No change';
-  const text = parts.join('; ');
-  return text[0].toUpperCase() + text.slice(1);
-}
-
-async function renderPeople(el, { rerender, config }, part) {
+export async function renderRoles(el, { rerender }) {
   const roles = auth.roles;
-  const showChanges = part === 'users' && Number(config?.schemaVersion) >= 42 && auth.can('users.manage');
-  const v52 = Number(config?.schemaVersion) >= 52;
-  const load = softReads();
-  const [people, removed, problems, changes, alums, org, needed] = await Promise.all([
-    api.listProfiles(),
-    part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
-    showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
-    showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
-    part === 'users' && v52 ? load(api.listAlumStatuses(), {}, 'who is an alum') : {},
-    part === 'users' && Number(config?.schemaVersion) >= 56 ? load(loadOrg(), null, 'divisions and subsystems') : null,   // 056: divisions & subsystems
-    showChanges && !auth.hasRole('admin') && Number(config?.schemaVersion) >= 117 ? api.approverLeavingProblems().catch(() => ({})) : {},   // 117
-  ]);
-  const me = auth.user.id;
-  // 035: only Admins give or take the Admin role (or change an Admin), and only "Edit roles &
-  // permissions" changes roles themselves. Before 035, "Manage people" did everything.
-  const v35 = Number(config?.schemaVersion) >= 35;
-  const iAmAdmin = auth.hasRole('admin');
-  const canEditRoles = v35 ? auth.can('roles.edit') : auth.can('users.manage');
-  const canManage = auth.can('users.manage');
-  // 042: nobody but an Admin changes their own roles, and a people manager only gives or takes roles
-  // whose permissions they hold (never Admin, or a role that manages people / roles / the workflow).
-  const v42 = Number(config?.schemaVersion) >= 42;
-  // 044: people who leave are deactivated (Former member) and keep their history; only Admins delete accounts.
-  const v44 = Number(config?.schemaVersion) >= 44;
-  const lockedRow = (p) => (v35 && !iAmAdmin && (p.roles || []).includes('admin')) || (v42 && !iAmAdmin && p.id === me);
-  const lockedWhy = (p) => (p.id === me && v42 ? 'Only an Admin can change your roles' : 'Only an Admin can change an Admin&#39;s roles');
-  const flagOf = (p) => rejoinedFlag(p, removed);
-  const flagged = people.filter(flagOf);
-  // Member is what you are with no other role, so it isn't a checkbox. Guest (040) is what you are
-  // until someone accepts you: Accept (or ticking any role) makes them a member.
-  const assignable = roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key));
+  const people = await api.listProfiles();
+  // 035: only "Edit roles & permissions" changes roles themselves.
+  const canEditRoles = auth.can('roles.edit');
   const BUILT_IN = new Set(['member', 'ce', 'treasurer', 'admin', 'guest', 'alumni']);
-  const isFormer = (p) => (p.roles || []).includes('alumni');
-  const formers = people.filter(isFormer);
-  // 052: an alum is a former member who graduated: they may sign in, to the alumni hub (SGAA) only.
-  const isAlum = (p) => isFormer(p) && alums[p.id] === 'alum';
-  const askedAsAlum = (p) => alums[p.id] === 'pending';
-  /** The buttons at the end of a row. */
-  const actionsFor = (p) => {
-    if (p.id === me || lockedRow(p) || flagOf(p)) return '';
-    if (!v44) return `<button type="button" class="btn btn-sm btn-ghost danger-link" data-remove="${esc(p.id)}" title="For someone who left the team">Remove…</button>`;
-    if (isFormer(p)) {
-      const alumButton = !v52 ? '' : isAlum(p)
-        ? `<button type="button" class="btn btn-sm btn-ghost" data-alum-off="${esc(p.id)}" title="They can't use the alumni hub any more">Not an alum</button> `
-        : `<button type="button" class="btn btn-sm" data-alum-on="${esc(p.id)}" title="They graduated: they can sign in to the alumni hub">Mark as alum</button> `;
-      return `${alumButton}<button type="button" class="btn btn-sm" data-reactivate="${esc(p.id)}">Reactivate</button>${iAmAdmin
-        ? ` <button type="button" class="btn btn-sm btn-ghost danger-link" data-remove="${esc(p.id)}" data-permanent>Delete permanently…</button>` : ''}`;
-    }
-    if (isGuest(p)) return iAmAdmin ? `<button type="button" class="btn btn-sm btn-ghost danger-link" data-remove="${esc(p.id)}">Delete…</button>` : '';
-    // Deactivating takes their roles away, so the same rule as unticking them applies (042).
-    const why = (p.roles || []).map((r) => problems[r]).find(Boolean) || needed[p.id]; // 117: an approval rule names them
-    const graduate = (attrs) => (v52 ? `<button type="button" class="btn btn-sm" ${attrs}>Graduated…</button> ` : '');
-    if (why) return `${graduate(`disabled title="${esc(why)}"`)}<button type="button" class="btn btn-sm btn-ghost" disabled title="${esc(why)}">Deactivate…</button>${needed[p.id] ? `<p class="muted small" data-needed>${esc(needed[p.id])}</p>` : ''}`;
-    return `${graduate(`data-graduate="${esc(p.id)}" title="They graduated: they leave the team and become an alum"`)}<button type="button" class="btn btn-sm btn-ghost danger-link" data-deactivate="${esc(p.id)}" title="For someone who left the team">Deactivate…</button>`;
-  };
-  const holds = (p, key) => (p.roles || []).includes(key);
-  const isGuest = (p) => (p.roles || []).length > 0 && p.roles.every((r) => r === 'guest');
-  const canAccept = auth.can('people.accept');
-  const guests = people.filter((p) => isGuest(p) && !askedAsAlum(p)); // alumni sign-ups are approved on SGAA (052)
-  const count = (key) => people.filter((p) => (key === 'member' ? !p.roles.some((r) => r !== 'member') : holds(p, key))).length;
-
-  const team = people.filter((p) => !isFormer(p) && !guests.includes(p));
-  const others = people.filter(isFormer);
-  /** "Today", "Yesterday" or the date someone signed up. */
-  const askedWhen = (iso) => {
-    const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);
-    return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : esc(fmtDate(iso));
-  };
-  const roleTags = (p) => {
-    if (askedAsAlum(p)) return `<span class="chip">Asked to join as an alum</span> <a class="small" href="${esc(appUrl('sgaa/#/manage/alumni'))}" title="Alumni are approved on the alumni hub, not here">Review</a>`;
-    if (isFormer(p)) return isAlum(p) ? '<span class="chip" title="Graduated: can sign in to the alumni hub only; history kept">Alum</span>' : '<span class="chip" title="Deactivated: no access, history kept">Former member</span>';
-    return `<span class="chip">Member</span> ${assignable.filter((r) => holds(p, r.key)).map((r) => `<span class="chip users-role">${esc(r.label)}</span>`).join(' ')}`;
-  };
-  /** Someone who was removed and signed up again (035). */
-  const rejoined = (p) => (!flagOf(p) ? '' : `<div class="rejoined-flag"><span class="flag-text">⚠ ${removedWhen(flagOf(p))}. Signed up again ${fmtDate(p.created_at)}.</span>
-    <span class="flag-actions"><button type="button" class="btn btn-sm" data-let-back="${esc(p.email)}">Let them back in</button>
-    ${!v44 || iAmAdmin ? `<button type="button" class="btn btn-sm btn-danger" data-remove="${esc(p.id)}">Remove again</button>` : ''}</span></div>`);
-  /** Graduated, Deactivate, Reactivate, Delete: behind the row's "⋯". */
-  const rowMenu = (p) => (v35 && canManage ? moreMenu([actionsFor(p)], `More for ${p.full_name || p.email}`) : '');
-
-  const summary = `${people.length} account${people.length === 1 ? '' : 's'} · ${roles.map((r) => `${count(r.key)} ${esc(r.label)}`).join(' · ')}`;
-  const removedWhen = (r) => `Removed ${fmtDate(r.removed_at)}${r.removed_by_name ? ` by ${esc(r.removed_by_name)}` : ''}${r.note ? `: “${esc(r.note)}”` : ''}`;
-  const usersPart = `
-    ${about(`New people create their own account from the sign-in page and start as <strong>Guest</strong>: they see only the public
-      tools until someone on the team accepts them (on the one.solar home screen, or <strong>Accept</strong> here), which makes them a <strong>Member</strong>.
-      <strong>Edit roles</strong> sets the roles each person should have. Someone can have several (e.g. Treasurer + Admin) and gets everything those roles allow.
-      What each role can do is set under <a href="#/admin/roles">Roles &amp; permissions</a>.
-      ${v35 ? `Only an <strong>Admin</strong> can make someone an Admin, take it away, or change an Admin's roles.` : ''}
-      ${v42 ? `Only an Admin can change their own roles or hand out roles that manage people, roles, or the workflow (like CE and Treasurer).
-      Others who manage people can give or take only roles whose abilities they have themselves; a greyed-out role says why.` : ''}
-      At least one person must always be able to manage people, so the site won't let the last one lose that ability.
-      ${v44 ? `<br><br><strong>Deactivate</strong> is for someone who left the team: they become a <strong>Former member</strong>, lose access to
-      everything (evals included) and can't sign in, and everything they did stays, with their name. <strong>Reactivate</strong> brings them back.
-      Only an Admin can delete an account for good, and only a former member's or a guest's.
-      ${v52 ? `<br><br><strong>Graduated</strong> is Deactivate for someone who graduated: they also become an <strong>alum</strong>, so they can
-      still sign in, to the alumni hub (SGAA) only, and are asked to switch to a personal email before UF turns theirs off.
-      <strong>Mark as alum</strong> does the same for someone already deactivated. Alumni who were never on one.solar join from the
-      hub and are approved there (Manage → Alumni).` : ''}`
-      : v35 ? `<br><br><strong>Remove</strong> is for someone who left the team: their login is deleted so they can't sign in, and
-      their requests, approvals and evals keep their name. If the same email signs up again, they're flagged here.` : ''}`)}
-    ${flagged.length ? `<div class="alert alert-warning" role="status"><strong>${flagged.length === 1 ? '1 person who was removed has' : `${flagged.length} people who were removed have`} signed up again:</strong>
-      ${flagged.map((p) => esc(p.full_name || p.email)).join(', ')}. Let them back in, or remove them again, on their row.</div>` : ''}
-    <div id="user-errors"></div>
-    ${guests.length ? `<section class="users-waiting"><h2 class="section-title">Waiting to join <span class="muted">${guests.length}</span></h2>
-      <div class="table-wrap"><table class="table people-table"><thead><tr><th>Name</th><th>Email</th><th class="hide-mobile">Asked</th><th><span class="sr-only">Accept</span></th></tr></thead>
-      <tbody>${guests.map((p) => `<tr data-guest="${esc(p.id)}"><td class="users-name"><strong>${esc(p.full_name || '—')}</strong>${rejoined(p)}</td><td class="users-email">${esc(p.email)}</td><td class="hide-mobile">${askedWhen(p.created_at)}</td>
-        <td class="users-act">${canAccept ? `<button type="button" class="btn btn-sm" data-accept="${esc(p.id)}">Accept</button>` : '<span class="muted small">Needs someone who can accept people</span>'}${rowMenu(p)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-    <h2 class="section-title">On the team <span class="muted">${team.length}</span></h2>
-    <div class="toolbar">
-      <input type="search" id="people-q" placeholder="Search name or email" aria-label="Search people">
-      <select id="people-filter" aria-label="Show">
-        <option value="">Everyone on the team</option>
-        <option value="leads">Only people with a role</option>
-        ${others.length ? `<option value="former">Former members (${others.length})</option>` : ''}
-        ${assignable.map((r) => `<option value="${esc(r.key)}">${esc(r.label)}</option>`).join('')}
-      </select>
-      <span class="muted" id="people-count"></span>
-    </div>
-    <div class="table-wrap">
-      <table class="table people-table">
-        <thead><tr><th>Name</th><th class="hide-mobile">Subsystem</th><th>Roles</th><th><span class="sr-only">Change</span></th></tr></thead>
-        <tbody>${[...team, ...others].map((p) => {
-          const name = p.full_name || p.email;
-          const where = org ? orgText(org, p.id) : '';
-          return `<tr data-user="${esc(p.id)}" class="${flagOf(p) ? 'is-flagged' : ''}">
-            <td class="users-name"><a class="os-plink" href="${esc(personHref(p.id))}" title="${esc(p.email)} · joined ${esc(fmtDate(p.created_at))}"><strong>${esc(name)}</strong></a>${p.id === me ? ' <span class="muted small">(you)</span>' : ''}${rejoined(p)}</td>
-            <td class="users-where hide-mobile" title="${esc(where)}">${esc(where) || '<span class="muted">—</span>'}</td>
-            <td class="users-roles">${roleTags(p)}</td>
-            <td class="users-act">${isFormer(p) || askedAsAlum(p) ? '' : `<button type="button" class="btn btn-sm" data-edit-roles="${esc(p.id)}" aria-haspopup="dialog" ${lockedRow(p) ? `disabled title="${lockedWhy(p)}"` : ''} aria-label="Edit roles for ${esc(name)}">Edit roles</button>`}${rowMenu(p)}</td></tr>`;
-        }).join('')}</tbody>
-      </table>
-    </div>
-    ${removed.length ? `<details class="about removed-list"><summary>Removed people (${removed.length})</summary><div>
-      <div class="table-wrap flat"><table class="table stack-mobile">
-        <thead><tr><th>Name</th><th>Email</th><th>Had</th><th>Removed</th></tr></thead>
-        <tbody>${removed.map((r) => `<tr>
-          <td class="cell-primary" data-label="">${esc(r.full_name || '—')}</td>
-          <td data-label="Email">${esc(r.email)}</td>
-          <td data-label="Had">${esc((r.roles || []).map((k) => roles.find((x) => x.key === k)?.label || k).join(', ') || 'Member')}</td>
-          <td data-label="Removed">${removedWhen(r)}${r.cleared_at ? `<div class="muted small">Signed up again; let back in by ${esc(r.cleared_by_name || 'someone')} ${fmtDate(r.cleared_at)}</div>` : ''}</td>
-        </tr>`).join('')}</tbody>
-      </table></div></div></details>` : ''}
-    ${changes.length ? `<details class="about removed-list" id="role-changes"><summary>Role changes (${changes.length === 200 ? 'latest 200' : changes.length})</summary><div>
-      <div class="table-wrap flat"><table class="table stack-mobile">
-        <thead><tr><th>When</th><th>Person</th><th>Change</th><th>By</th></tr></thead>
-        <tbody>${changes.map((c) => `<tr>
-          <td class="nowrap" data-label="When">${fmtDate(c.changed_at)}</td>
-          <td class="cell-primary" data-label="">${esc(c.target_name || c.target_email || '—')}</td>
-          <td data-label="Change">${esc(describeRoleChange(c, roles))}</td>
-          <td data-label="By">${esc(c.actor_name || (c.via === 'sign-up' ? 'Signed up' : 'Database (not through the site)'))}</td>
-        </tr>`).join('')}</tbody>
-      </table></div></div></details>` : ''}`;
+  const count = (key) => people.filter((p) => (key === 'member' ? !p.roles.some((r) => r !== 'member') : p.roles.includes(key))).length;
   const rolesPart = `
     <section class="card" id="roles">
       <h2>Roles</h2>
       <p class="muted small">Add roles like "Subsystem Lead" or "Faculty Advisor", then choose what they can do under Permissions.
         Built-in roles can be renamed but not deleted.</p>
-      ${canEditRoles ? '' : '<div class="alert alert-info">Only Admins change roles and what they can do. You can give people roles under <a href="#/admin/users">Users</a>.</div>'}
+      ${canEditRoles ? '' : '<div class="alert alert-info">Only Admins change roles and what they can do. You can give people roles in <a href="#/admin/users">People</a>.</div>'}
       <div id="role-errors"></div>
       <div class="table-wrap flat">
         <table class="table roles-table stack-mobile">
@@ -351,255 +171,11 @@ async function renderPeople(el, { rerender, config }, part) {
 
   el.innerHTML = `
     ${takeFlash()}
-    ${load.note()}
-    ${adminHeader(part, part === 'users' ? summary : 'Rename roles, add new ones, and choose what each can do.')}
-    ${part === 'users' ? usersPart : rolesPart}`;
+    ${adminHeader('roles', 'Rename roles, add new ones, and choose what each can do.')}
+    ${rolesPart}`;
 
-  const userErrors = el.querySelector('#user-errors');
   const roleErrors = el.querySelector('#role-errors');
   const label = (key) => roles.find((r) => r.key === key)?.label || key;
-
-  // Find someone: by name / email, and by role.
-  const filterPeople = () => {
-    const words = el.querySelector('#people-q').value.toLowerCase().split(/\s+/).filter(Boolean);
-    const role = el.querySelector('#people-filter').value;
-    let shown = 0;
-    for (const p of [...team, ...others]) {
-      const row = el.querySelector(`tr[data-user="${CSS.escape(p.id)}"]`);
-      const text = `${p.full_name} ${p.email}`.toLowerCase();
-      // former members show when asked for, or when a search finds them
-      const ok = words.every((w) => text.includes(w)) &&
-        (role === 'former' ? isFormer(p) : isFormer(p) ? !role && words.length > 0
-          : !role || (role === 'leads' ? p.roles.some((r) => !['member', 'guest', 'alumni'].includes(r)) : holds(p, role)));
-      row.hidden = !ok;
-      if (ok) shown++;
-    }
-    el.querySelector('#people-count').textContent = shown === team.length && !role && !words.length ? '' : `${shown} shown`;
-  };
-  if (part === 'users') filterPeople();
-  el.querySelector('#people-q')?.addEventListener('input', filterPeople);
-  el.querySelector('#people-filter')?.addEventListener('change', filterPeople);
-
-  // Edit roles: the searchable dropdown, several at once, saved together.
-  /** Nobody else has this role: said before it goes, since it's easy to graduate the only Treasurer. '' when someone does. */
-  const lastOne = async (p, keys = p.roles || []) => {
-    const only = assignable.filter((r) => keys.includes(r.key) && holds(p, r.key) && !people.some((x) => x.id !== p.id && !isFormer(x) && holds(x, r.key)));
-    if (!only.length) return '';
-    const orders = only.some((r) => r.key === 'treasurer') ? await api.countByStatus('Approved').catch(() => 0) : 0;
-    return `${p.id === me ? 'You are' : `${p.full_name || p.email} is`} the only ${only.map((r) => r.label).join(' and the only ')}. Give someone else that role first.${orders
-      ? ` ${orders} approved order${orders === 1 ? ' would have' : 's would have'} nobody to place ${orders === 1 ? 'it' : 'them'}.` : ''}`;
-  };
-  el.querySelectorAll('[data-edit-roles]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const person = people.find((p) => p.id === button.dataset.editRoles);
-      const self = person.id === me;
-      const had = assignable.filter((r) => holds(person, r.key)).map((r) => r.key);
-      const next = await openPicker(button, { label: `Roles for ${person.full_name || person.email}`, placeholder: 'Find a role', search: true, width: 300, multi: had,
-        options: assignable.map((r) => ({ value: r.key, label: r.label,
-          off: problems[r.key] || (v35 && r.key === 'admin' && !iAmAdmin ? 'Only an Admin can give or take the Admin role' : '') })) });
-      if (!next || (next.length === had.length && next.every((k) => had.includes(k)))) return;
-      const lost = had.filter((k) => !next.includes(k));
-      const gap = await lastOne(person, lost);
-      if (gap && !(await ask({ title: `Take away the ${lost.map(label).join(' and ')} role anyway?`, text: gap, ok: 'Take it away', danger: true }))) return;
-      if (self && lost.length && !(await ask({ title: `Remove your own ${lost.map(label).join(' and ')} role?`, text: "You'll lose what it lets you do right away.", ok: 'Remove my role', danger: true }))) return;
-      button.disabled = true;
-      userErrors.innerHTML = '';
-      try {
-        await api.setUserRoles(person.id, next);
-        if (self) await auth.refresh(); // your menus and access change right away
-        // 115: a lead leads the one subsystem they're in; with several (or none) someone chooses
-        const lead = next.find((k) => !had.includes(k) && k === leadRole());
-        const org = lead ? await loadOrg().catch(() => null) : null;
-        const led = (org?.byUser.get(person.id) || []).filter((r) => r.leads).map((r) => org.subById.get(r.subsystem_id)?.name);
-        setFlash(`${self ? 'You are' : `${person.full_name || person.email} is`} now: ${['Member', ...next.map(label)].join(' + ')}.${!org ? ''
-          : led.length ? ` Leads ${led.join(' and ')}.` : ' Leads no subsystem yet: choose it in Divisions & people.'}`);
-        await rerender();
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-        button.disabled = false;
-      }
-    })
-  );
-
-  // Accept someone who signed up (040).
-  el.querySelectorAll('[data-accept]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const person = people.find((p) => p.id === button.dataset.accept);
-      userErrors.innerHTML = '';
-      button.disabled = true;
-      try {
-        await api.acceptMember(person.id);
-        setFlash(`${person.full_name || person.email} is on the team now, as a Member.`);
-        await rerender();
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-        button.disabled = false;
-      }
-    })
-  );
-
-  // Remove someone who left (035); "Remove again" on a flagged row does the same.
-  el.querySelectorAll('[data-remove]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const person = people.find((p) => p.id === button.dataset.remove);
-      const name = person.full_name || person.email;
-      if (v44) {
-        const typed = await askText({
-          title: `Delete ${name}'s account for good?`,
-          label: `Type their email (${person.email}) to confirm`,
-          placeholder: person.email,
-          hint: 'Their login is deleted and can\'t be brought back. Their requests, approvals, evals and eval notes keep their name. If they sign up again, they\'re flagged here.',
-          ok: 'Delete permanently',
-          danger: true,
-        });
-        if (typed === null) return;
-        if (typed.toLowerCase() !== (person.email || '').toLowerCase()) {
-          userErrors.innerHTML = errorBox(new Error("That isn't their email address, so nothing was deleted."));
-          return;
-        }
-        userErrors.innerHTML = '';
-        button.disabled = true;
-        try {
-          await api.removePerson(person.id, isFormer(person) ? 'Deleted (former member)' : 'Deleted (guest)');
-          setFlash(`${name}'s account was deleted.`);
-          await rerender();
-        } catch (err) {
-          userErrors.innerHTML = errorBox(err);
-          button.disabled = false;
-        }
-        return;
-      }
-      const note = await askText({
-        title: `Remove ${name}?`,
-        label: 'Why? (optional, kept for the record)',
-        placeholder: 'e.g. Graduated, left the team',
-        hint: `Their login is deleted, so they can't sign in. Their requests, approvals and evals keep their name. If ${person.email} signs up again, they're flagged here.`,
-        ok: 'Remove',
-        danger: true,
-        multiline: true,
-        required: false,
-      });
-      if (note === null) return;
-      userErrors.innerHTML = '';
-      button.disabled = true;
-      try {
-        await api.removePerson(person.id, note);
-        setFlash(`${name} was removed.`);
-        await rerender();
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-        button.disabled = false;
-      }
-    })
-  );
-  // 044: deactivate / reactivate.
-  el.querySelectorAll('[data-deactivate]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const person = people.find((p) => p.id === button.dataset.deactivate);
-      const name = person.full_name || person.email;
-      const note = await askText({
-        title: `Deactivate ${name}?`,
-        warn: await lastOne(person),
-        label: 'Why? (optional, kept for the record)',
-        placeholder: 'e.g. Graduated, left the team',
-        hint: `They lose access to every one.solar app (evals included) and can't sign in. Their roles are recorded, and everything they did keeps their name. You can reactivate them later.`,
-        ok: 'Deactivate',
-        multiline: true,
-        required: false,
-      });
-      if (note === null) return;
-      userErrors.innerHTML = '';
-      button.disabled = true;
-      try {
-        await api.deactivatePerson(person.id, note);
-        setFlash(`${name} is now a former member.`);
-        await rerender();
-        await handOver(person.id, name, { left: true });
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-        button.disabled = false;
-      }
-    })
-  );
-  // 052: graduated (former member + alum), and alum on / off for a former member.
-  el.querySelectorAll('[data-graduate]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const person = people.find((p) => p.id === button.dataset.graduate);
-      const name = person.full_name || person.email;
-      const note = await askText({
-        title: `${name} graduated?`,
-        warn: await lastOne(person),
-        label: 'Note (optional, kept for the record)',
-        placeholder: 'e.g. Graduated Spring 2027',
-        hint: `They leave the team like Deactivate (no team apps, history kept) and become an alum: they can still sign in, to the alumni hub only.
-          ${SCHOOL_EMAIL.test(person.email || '') ? 'They\'ll be asked to switch to a personal email, since UF turns theirs off soon.' : ''}`,
-        ok: 'Graduated',
-        multiline: true,
-        required: false,
-      });
-      if (note === null) return;
-      userErrors.innerHTML = '';
-      button.disabled = true;
-      try {
-        await api.graduatePerson(person.id, note);
-        setFlash(`${name} is now an alum.`);
-        await rerender();
-        await handOver(person.id, name, { left: true });
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-        button.disabled = false;
-      }
-    })
-  );
-  el.querySelectorAll('[data-alum-on], [data-alum-off]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const on = 'alumOn' in button.dataset;
-      const person = people.find((p) => p.id === (button.dataset.alumOn || button.dataset.alumOff));
-      const name = person.full_name || person.email;
-      if (!on && !(await ask({ title: `Mark ${name} as not an alum?`, ok: 'Not an alum', danger: true,
-        text: `${name} won't be an alum any more: no alumni hub${config?.formerMembersCanSignIn ? '' : ', and they can\'t sign in'}.` }))) return;
-      userErrors.innerHTML = '';
-      button.disabled = true;
-      try {
-        await api.setAlum(person.id, on);
-        setFlash(on ? `${name} is now an alum: they can sign in to the alumni hub.` : `${name} is no longer an alum.`);
-        await rerender();
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-        button.disabled = false;
-      }
-    })
-  );
-  el.querySelectorAll('[data-reactivate]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const person = people.find((p) => p.id === button.dataset.reactivate);
-      const name = person.full_name || person.email;
-      if (!(await ask({ title: `Reactivate ${name}?`, text: 'They come back as a Member and can sign in again. Tick any other roles they need afterwards.', ok: 'Reactivate' }))) return;
-      userErrors.innerHTML = '';
-      button.disabled = true;
-      try {
-        await api.reactivatePerson(person.id, []);
-        setFlash(`${name} is back on the team, as a Member.`);
-        await rerender();
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-        button.disabled = false;
-      }
-    })
-  );
-
-  el.querySelectorAll('[data-let-back]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      userErrors.innerHTML = '';
-      try {
-        await api.clearRemovedFlag(button.dataset.letBack);
-        setFlash(`${button.dataset.letBack} is no longer flagged. Give them roles as usual.`);
-        await rerender();
-      } catch (err) {
-        userErrors.innerHTML = errorBox(err);
-      }
-    })
-  );
 
   // Rename: the button appears once the name changes.
   el.querySelectorAll('input[data-rename]').forEach((input) => {
@@ -650,7 +226,7 @@ async function renderPeople(el, { rerender, config }, part) {
     }
   });
 
-  if (part === 'roles') await renderPermissions(el.querySelector('#permissions-section'), { rerender, canEditRoles });
+  await renderPermissions(el.querySelector('#permissions-section'), { rerender, canEditRoles });
 }
 
 // ---- Permissions (what each role can do) -------------------------------------------
@@ -749,6 +325,10 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
   const general = settings.general || {};
   const form = settings.form || {};
 
+  // 135: the Subsystem choices are the team's own list, once it has one
+  const org = part === 'dropdowns' && Number(general.schemaVersion) >= 135 ? await loadOrg().catch(() => null) : null;
+  const links = org?.subs.some((s) => !s.archived_at) ? await loadLinks().catch(() => []) : null;
+
   // Season rollover: "2026-2027" → "2027-2028", numbered SG27-001…
   const startYear = Number((general.season || '').split('-')[0]) || new Date().getFullYear();
   const nextSeason = `${startYear + 1}-${startYear + 2}`;
@@ -765,6 +345,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
     .filter((f) => f.type === 'select')
     .map((f) => ({ ...f, options: f.builtin && LIST_FIELDS[f.key] ? form[LIST_FIELDS[f.key]] || [] : f.options || [] }));
   const listBox = (f) => {
+    if (links && f.key === 'subsystem' && f.builtin) return subsystemChoicesHTML(f, form, org, links);
     const id = `dd-${f.kind}-${f.key}`;
     return `<div class="field ${f.hidden ? 'is-hidden-field' : ''}">
       <label for="${esc(id)}">${esc(f.label)} <span class="muted">(${esc(f.where)} · one per line)</span></label>
@@ -783,7 +364,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
           <h2>Dropdown lists</h2>
           <p class="muted small">Every dropdown on the request form.</p>
           ${about(`<p>To add a new dropdown, go to <a href="#/settings/fields">Request form</a>, add a field, and set its type to <strong>Dropdown</strong>. It then appears here.
-            Renaming an option doesn't change requests that already used the old one. Colors are under <a href="#/settings/appearance">Statuses &amp; colors</a>.</p>`)}
+            Renaming an option doesn't change requests that already used the old one (a subsystem renamed in Divisions &amp; subsystems does). Colors are under <a href="#/settings/appearance">Statuses &amp; colors</a>.</p>`)}
           ${visibleLists.map(listBox).join('') || '<p class="muted">There are no dropdowns on the form.</p>'}
           ${
             hiddenLists.length
@@ -911,7 +492,9 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
     };
     const empty = [];
     for (const box of e.target.querySelectorAll('textarea[data-key]')) {
-      const options = lines(box.value);
+      const team = box.closest('[data-orgc]');
+      if (team) Object.assign(nextForm, readChoices(team, form, lines));
+      const options = team ? nextForm.subsystems : lines(box.value);
       const list = box.dataset.kind === 'request' ? nextForm.requestFields : nextForm.itemFields;
       const field = list.find((f) => f.key === box.dataset.key);
       if (!options.length) empty.push(field.label);
@@ -940,6 +523,11 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
       button.disabled = false;
     }
   });
+  if (links) {
+    let edited = false;
+    el.querySelector('#settings-form')?.addEventListener('input', () => (edited = true));
+    bindSubsystemChoices(el, org, { changed: () => edited, again: async () => { await reloadConfig(); await rerender(); } });
+  }
 
 }
 

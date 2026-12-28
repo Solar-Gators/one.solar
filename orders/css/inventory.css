@@ -82,11 +82,7 @@ tr.is-recount td { background: var(--surface-2); }
 
 /* Setup */
 .inv-tree li { padding: 4px 0 4px calc(var(--depth, 0) * 22px); }
-.inv-tree li.is-archived, .inv-org.is-archived, li.is-archived { color: var(--muted); }
-.inv-org { padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
-.inv-org-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.inv-org-tools { display: inline-flex; gap: 10px; }
-.inv-org-subs { margin: 6px 0 0 18px; }
+.inv-tree li.is-archived, li.is-archived { color: var(--muted); }
 .inv-steps { padding-left: 20px; }
 .inv-mapping .field label { font-size: 13px; }
 tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }

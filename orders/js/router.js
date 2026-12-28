@@ -12,7 +12,7 @@ import { auth } from './auth.js';
 import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
 import { renderAccount, renderResetPassword } from './views/account.js';
-import { renderUsers, renderDivisionsPeople, renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders, ADMIN_TABS } from './views/admin.js';
+import { renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders, ADMIN_TABS } from './views/admin.js';
 import { renderAppearance, renderBrand, renderHistory } from './views/adminSetup.js';
 import { renderDisplay, renderTextBanner, renderIntros } from './views/adminPages.js';
 import { renderHomeScreen, renderOtherApps } from './views/adminApps.js';
@@ -27,7 +27,8 @@ import { renderOsInbox } from './views/osInbox.js';
 import { renderOsDeleted } from './views/osDeleted.js';
 import { renderOsSeason } from './views/osSeason.js';
 import { renderNewSeason } from './views/newSeason.js';
-import { renderPeople, renderPerson } from './views/people.js';
+import { renderPerson } from './views/people.js';
+import { renderPeople } from './views/peopleList.js';
 import { renderHome } from './views/home.js';
 import { renderRequestForm } from './views/requestForm.js';
 import { renderRequestList } from './views/requestList.js';
@@ -51,7 +52,8 @@ import { renderInvReceive } from './views/inventory/receive.js';
 import { renderInvActivity } from './views/inventory/activity.js';
 import { renderInvCounts, renderInvCount } from './views/inventory/counts.js';
 import { renderInvReports } from './views/inventory/reports.js';
-import { renderInvSetup, renderAdminOrg } from './views/inventory/setup.js';
+import { renderInvSetup } from './views/inventory/setup.js';
+import { renderOrgPage } from './views/orgPage.js';
 import { renderInvLabels } from './views/inventory/labels.js';
 import { renderInvScan } from './views/inventory/scan.js';
 import { INV_PERMS } from './views/inventory/kit.js';
@@ -240,8 +242,8 @@ const ROUTES = [
   { pattern: /^\/events\/s\/([^/]+)(?:\/(sheet|people|log))?$/, nav: 'ev-mine', view: renderSchedule },
   { pattern: /^\/events\/setup$/, nav: 'ev-setup', view: renderEventSetup, perm: ['events.create'] },
   { pattern: /^\/export$/, nav: 'requests', view: renderExport },
-  { pattern: /^\/admin\/users$/, nav: 'admin', view: renderUsers, perm: tabPerms('users') },
-  { pattern: /^\/admin\/people$/, nav: 'admin', view: renderDivisionsPeople, perm: tabPerms('people') },
+  // Users and Divisions & people were pages here until 2026-12; People does both now.
+  { pattern: /^\/admin\/(?:users|people)$/, view: async (el, { params }) => location.replace(`${appUrl('people/')}#/people${params.query?.size ? `?${params.query}` : ''}`) },
   { pattern: /^\/settings\/fields$/, nav: 'settings', view: renderFormFields, perm: tabPerms('fields') },
   { pattern: /^\/admin\/roles$/, nav: 'admin', view: renderRoles, perm: tabPerms('roles') },
   { pattern: /^\/settings\/dropdowns$/, nav: 'settings', view: renderDropdowns, perm: tabPerms('dropdowns') },
@@ -261,7 +263,7 @@ const ROUTES = [
   { pattern: /^\/admin\/brand$/, nav: 'admin', view: renderBrand, perm: tabPerms('brand') },
   { pattern: /^\/admin\/intros$/, nav: 'admin', view: renderIntros, perm: tabPerms('intros') },
   { pattern: /^\/admin\/home$/, nav: 'admin', view: renderHomeScreen, perm: tabPerms('home') },
-  { pattern: /^\/admin\/org$/, nav: 'admin', view: renderAdminOrg, perm: tabPerms('org') },
+  { pattern: /^\/admin\/org$/, nav: 'admin', view: renderOrgPage, perm: tabPerms('org') },
   { pattern: /^\/admin\/apps$/, nav: 'admin', view: renderOtherApps, perm: tabPerms('apps') },
   { pattern: /^\/admin\/text$/, nav: 'admin', view: renderTextBanner, perm: tabPerms('text') },
   { pattern: /^\/settings\/workflow$/, nav: 'settings', view: renderWorkflow, perm: tabPerms('workflow') },

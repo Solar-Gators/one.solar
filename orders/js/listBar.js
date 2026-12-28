@@ -7,7 +7,7 @@
  *
  * filters: [{ key, label, all: 'Any status', options: [[value, label], …] }]; values: { key: value } (changed in place).
  * The filters picked are remembered per list in this browser (localStorage "onesolar:list:<id>"), so a list opens the
- * way it was left. extra: more controls placed after the Filter menu (e.g. a season picker); end: a button after the
+ * way it was left (a filter's `was(value)` gives a renamed choice's new name). extra: more controls placed after the Filter menu (e.g. a season picker); end: a button after the
  * count (e.g. "+ Add").
  *
  * Views (Linear-style tabs above the bar): views: [{ key, label, values }] are ready-made sets of filter choices;
@@ -50,7 +50,8 @@ const same = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].ever
 /** The tabs above the bar: the list's views, then yours, then "+ Save view" when the filters in use aren't a view. */
 function viewsHTML(id, views, count, values, filters) {
   const keys = new Set(filters.map((f) => f.key));
-  const only = (vals) => Object.fromEntries(Object.entries(vals).filter(([k]) => keys.has(k)));
+  const now = (k, v) => filters.find((f) => f.key === k)?.was?.(v) ?? v;
+  const only = (vals) => Object.fromEntries(Object.entries(vals).filter(([k]) => keys.has(k)).map(([k, v]) => [k, now(k, v)]));
   const mine = savedViews(id).map((v, i) => ({ ...v, key: `saved:${i}`, saved: true, values: only(v.values) }));
   const all = [...views, ...mine];
   const current = only(values);
@@ -67,7 +68,10 @@ export function rememberedFilters(id, filters) {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY(id)) || '{}');
     const out = {};
-    for (const f of filters) if (saved[f.key] && f.options.some(([v]) => v === saved[f.key])) out[f.key] = saved[f.key];
+    for (const f of filters) {
+      const v = f.was?.(saved[f.key]) ?? saved[f.key];
+      if (v && f.options.some(([o]) => o === v)) out[f.key] = v;
+    }
     return out;
   } catch {
     return {};

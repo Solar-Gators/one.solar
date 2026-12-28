@@ -24,7 +24,9 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Filters only a link can set: ordered or received together, a subsystem by its id (renamed or not), a list of requests. */
 function linkFilters(query, filters, config, all) {
-  const out = filters.map((f) => (f.key === 'status' && query.get('status') === SPENT
+  // a subsystem that was archived isn't a choice any more, but its requests can still be found
+  const names = (f) => [...new Set(all.map((r) => r.subsystem).filter((s) => s && !f.options.some(([v]) => v === s)))].sort().map((s) => [s, s]);
+  const out = filters.map((f) => (f.key === 'subsystem' ? { ...f, options: [...f.options, ...names(f)] } : f)).map((f) => (f.key === 'status' && query.get('status') === SPENT
     ? { ...f, options: [[SPENT, 'Ordered or received'], ...f.options], match: (r, v, ctx) => (v === SPENT ? SPENT_STATUSES.includes(r.status) : f.match(r, v, ctx)) } : f));
   // a filter this list doesn't normally show still counts when a link asks for it
   for (const f of availableFilters(config)) if (query.get(f.key) && !out.some((x) => x.key === f.key)) out.push(f.key === 'status' ? linkFilters(query, [f], config, all)[0] : f);
@@ -69,7 +71,8 @@ export async function renderRequestList(el, { config, rerender, params }) {
 
   const columns = listColumns('requests', config);
   const filters = linkFilters(query, listFilters(config), config, all);
-  if (linked) state.values = Object.fromEntries(filters.filter((f) => f.options.some(([v]) => v === query.get(f.key)) || (f.key === 'numbers' && numbers)).map((f) => [f.key, f.key === 'numbers' ? f.options[0][0] : query.get(f.key)]));
+  const asked = (f) => f.was?.(query.get(f.key)) ?? query.get(f.key);
+  if (linked) state.values = Object.fromEntries(filters.filter((f) => f.options.some(([v]) => v === asked(f)) || (f.key === 'numbers' && numbers)).map((f) => [f.key, f.key === 'numbers' ? f.options[0][0] : asked(f)]));
   state.values ||= rememberedFilters('requests', filters);
   // Start from the configured default sort; re-apply it if an admin changes the default.
   const defaultSort = listSort('requests', config);

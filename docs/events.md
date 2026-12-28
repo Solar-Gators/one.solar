@@ -28,8 +28,8 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 **+ New event** (top bar): title, category, start (and optional end), where, notes. Then:
 
 - **Who's invited:** everyone on the team, or any mix of **divisions** (everyone in them), **subsystems**, **positions**
-  (e.g. every Chief Engineer) and **people**. Divisions and subsystems are the ones in Admin → CE divisions &
-  subsystems, and who's in which is Admin → Divisions & people. The invite list is worked out
+  (e.g. every Chief Engineer) and **people**. Divisions and subsystems are the ones in Admin → Divisions &
+  subsystems, and who's in which is People. The invite list is worked out
   when you save, and it keeps following the team until the event starts (a new member of Battery is invited to
   Battery's upcoming events). After the event it's frozen, so past stats don't change when people move.
   People who RSVP'd, checked in or were excused stay on it even if the invite changes.

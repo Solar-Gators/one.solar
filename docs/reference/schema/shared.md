@@ -106,7 +106,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 113:273
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (32)
+## Helpers, only used inside the database (33)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 124:106 · Same as 013, plus: nothing goes out more than a day late, and nothing that may have gone out is sent again.
@@ -126,6 +126,7 @@ Read: only through functions
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
+- `os_name_key(p text)` → text · 135:69
 - `os_put_back(parts jsonb)` → void · 083:84
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188

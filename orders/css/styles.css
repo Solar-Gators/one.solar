@@ -1629,12 +1629,10 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .table.stack-mobile.is-stacked.ask-list td.cell-primary { padding-right: 34px; }
 /* ---- END GENERATED ---- */
 
-/* Admin → Users: locked Admin checkboxes, someone removed who signed up again (035) */
+/* People: someone removed who signed up again (035) */
 .role-chip.is-locked { opacity: .6; cursor: not-allowed; }
-.people-table tr.is-flagged td { background: #fff7e0; }
 .rejoined-flag { margin-top: 6px; font-size: .85rem; color: #6b4304; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .rejoined-flag .flag-actions { display: inline-flex; gap: 6px; }
-[data-theme="dark"] .people-table tr.is-flagged td { background: #2a2108; }
 [data-theme="dark"] .rejoined-flag { color: #ffd98a; }
 .removed-list { margin-top: 16px; }
 .hint.hint-warn { color: #8a5a00; }
@@ -1671,7 +1669,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .recently-deleted > summary { cursor: pointer; font-weight: 600; }
 .recently-deleted > p { margin: 8px 0; }
 
-/* 056: divisions & subsystems (Admin → Divisions & people, My account) */
+/* 056: divisions & subsystems (People → Edit, My account) */
 .org-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .org-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--border, #d0d7e2); border-radius: 999px; background: var(--surface-2, #f4f6fa); font-size: 13.5px; }
 .org-chip.is-main { border-color: var(--accent, #f26b1d); }
@@ -1683,8 +1681,6 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .org-add { max-width: 220px; font-size: 13.5px; padding: 3px 6px; }
 .org-err:empty { display: none; }
 .org-err { flex-basis: 100%; }
-.org-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0; }
-.org-toolbar label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
 
 /* 058: budget categories inside categories */
 .budget-alloc { margin-top: 2px; }
@@ -1777,24 +1773,6 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .sp-funnel-row strong { text-align: right; }
 @media (max-width: 760px) { .sp-funnel-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; } .sp-funnel-row strong { grid-area: 1 / 2; } .sp-funnel-bar, .sp-funnel-row .muted { grid-column: 1 / -1; } }
 .list-count strong { color: var(--text); font-variant-numeric: tabular-nums; }
-
-/* Admin → Users: one line per person */
-.people-table td { height: 40px; padding: 4px 12px; }
-.users-act { text-align: right; white-space: nowrap; }
-.users-act .head-more { margin-left: 4px; }
-.users-act .head-more > summary { height: 28px; padding: 0 8px; }
-.users-where { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.users-email { overflow-wrap: anywhere; }
-.users-role { background: #e3edff; color: #1d4ed8; border-color: transparent; }
-[data-theme="dark"] .users-role { background: #123763; color: #bcd6ff; }
-@media (max-width: 640px) {
-  .people-table thead { display: none; }
-  .people-table tbody tr:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 12px; border-bottom: 1px solid var(--border-soft); }
-  .people-table tbody tr:last-child { border-bottom: 0; }
-  .people-table td { height: auto; padding: 0; border: 0; grid-column: 1; }
-  .people-table td.users-act { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
-  .people-table td.hide-mobile { display: none; }
-}
 
 /* Requests on a phone: two lines each. Title and total; then status, priority, needed-by date and requester. */
 @media (max-width: 760px) {
@@ -2175,3 +2153,13 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
   .ns-row > div { grid-column: 1; grid-row: auto; }
   .ns-pick { min-height: 38px; }
 }
+
+/* Orders → Settings → Dropdowns: the team's subsystems as choices (orgChoices.js) */
+.orgc-label { font-weight: 600; font-size: 13px; }
+.orgc-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; margin: 8px 0 12px; }
+.orgc-team .inline-check { min-height: 30px; }
+.orgc-new { display: grid; gap: 4px; }
+.orgc-new ul, .orgc-done { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.orgc-new li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.orgc-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 760px) { .orgc-team .inline-check, .orgc-acts .btn { min-height: 38px; } }

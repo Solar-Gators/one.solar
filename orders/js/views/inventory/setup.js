@@ -1,6 +1,5 @@
 /**
- * Inventory → Settings (inventory managers): locations, categories, CE divisions & subsystems (also in Admin, since
- * other apps can use them), settings (count frequency, when a count needs approval, expiry warnings, blind counts)
+ * Inventory → Settings (inventory managers): locations, categories, settings (count frequency, when a count needs approval, expiry warnings, blind counts)
  * and importing an existing spreadsheet: pick the file, match its columns, see every problem before anything is
  * saved, then import all or nothing (and undo the whole import later if needed).
  */
@@ -13,23 +12,26 @@ import { IMPORT_FIELDS, parseCsv, tableToSheet, detectMapping, checkRows, fileHa
 import { suggestClasses } from '../../inventory/reports.js';
 import { loadBase, invalidate, header, needsDatabase, can, locHref, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
 import { setLabelSelection } from './labels.js';
-import { adminHeader } from '../admin.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 
-const TABS = [['locations', 'Locations'], ['categories', 'Categories'], ['org', 'CE divisions & subsystems'], ['settings', 'Settings'], ['import', 'Import a spreadsheet']];
+const TABS = [['locations', 'Locations'], ['categories', 'Categories'], ['settings', 'Settings'], ['import', 'Import a spreadsheet']];
+/** What parts are used for: the team's own list, in Admin. Inventory managers change it there too. */
+const ORG_PAGE = () => `${appUrl('admin/')}#/admin/org`;
 const KINDS = ['shop', 'room', 'cabinet', 'shelf', 'bin', 'other'];
 
 export async function renderInvSetup(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
+  if (ctx.params.id === 'org') return location.replace(ORG_PAGE());   // one page for the whole site since 135
   const tab = TABS.some(([k]) => k === ctx.params.id) ? ctx.params.id : 'locations';
-  const editable = tab === 'org' ? can.org() : can.manage();
+  const editable = can.manage();
   el.innerHTML = `${takeFlash()}${header('Settings', 'How the shop is laid out and how Inventory behaves.')}
-    <nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#/inventory/setup/${k}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>
+    <nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#/inventory/setup/${k}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${esc(l)}</a>`).join('')}${can.org() ? `<a href="${esc(ORG_PAGE())}">Divisions &amp; subsystems</a>` : ''}</nav>
     ${editable ? '' : '<p class="alert alert-info">You can look; changing these needs "Manage inventory".</p>'}
     <div data-tab></div>`;
   const box = el.querySelector('[data-tab]');
   const b = await loadBase();
-  await { locations: locationsTab, categories: categoriesTab, org: (x, y, z) => renderOrgEditor(x, y, z), settings: settingsTab, import: importTab }[tab](box, ctx, b);
+  await { locations: locationsTab, categories: categoriesTab, settings: settingsTab, import: importTab }[tab](box, ctx, b);
 }
 
 const reload = (ctx, msg) => {
@@ -115,99 +117,6 @@ async function categoriesTab(box, ctx, b) {
       (await run(() => inv.archiveCategory(btn.dataset.archive, !!btn.dataset.on))) !== null && reload(ctx, btn.dataset.on ? 'Archived.' : 'Restored.');
     }
   });
-}
-
-// ---- CE divisions & subsystems (also Admin → CE divisions & subsystems) -------------------------------
-
-/**
- * The CE division → subsystem list that Inventory (and later other apps) attribute use to. Renaming keeps
- * history right (history keeps the name it had then); archiving hides it from new choices. A subsystem can move
- * to another division; earlier use stays with the division it was recorded under.
- */
-export async function renderOrgEditor(box, ctx, b = null) {
-  // Admin's copy loads just the lists (an Admin may have no Inventory permission).
-  if (!b) {
-    const [divisions, subsystems] = await Promise.all([inv.divisions(), inv.subsystems()]);
-    b = { divisions, subsystems };
-  }
-  const run = guard(box);
-  const edit = can.org();
-  const divisions = b.divisions;
-  const subsOf = (id) => b.subsystems.filter((s) => s.division_id === id);
-  box.innerHTML = `<section class="card"><div class="card-head"><h2>CE divisions & subsystems</h2>
-      ${edit ? `<button type="button" class="btn btn-sm" data-add-div data-main="Add a division">Add a division</button>${divisions.length ? '' : '<button type="button" class="btn btn-sm" data-copy>Copy from Solar Evals</button>'}` : ''}</div>
-    <p class="muted small">What parts are used for: each Chief Engineer's division and its subsystems.</p>
-    ${about('<p>Inventory asks for one when parts are taken out. Renaming keeps the history right; archiving hides it from new choices but keeps its history.</p>', 'How this works', 'inventory-divisions')}
-    ${divisions.length ? divisions.map((d, i) => `<div class="inv-org ${d.archived_at ? 'is-archived' : ''}">
-      <div class="inv-org-head"><strong>${esc(d.name)}</strong>${d.archived_at ? ' <span class="chip chip-tone tone-gray">archived</span>' : ''}
-        ${edit ? `<span class="inv-org-tools"><button type="button" class="link-btn" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
-          <button type="button" class="link-btn" data-rename-div="${esc(d.id)}">rename</button>
-          <button type="button" class="link-btn" data-archive-div="${esc(d.id)}" data-on="${d.archived_at ? '' : '1'}">${d.archived_at ? 'restore' : 'archive'}</button>
-          <button type="button" class="link-btn" data-add-sub="${esc(d.id)}">add subsystems</button></span>` : ''}</div>
-      <ul class="plain-list inv-org-subs">${subsOf(d.id).map((s) => `<li class="${s.archived_at ? 'is-archived' : ''}">${esc(s.name)}${s.archived_at ? ' <span class="muted small">archived</span>' : ''}
-        ${edit ? `<button type="button" class="link-btn small" data-edit-sub="${esc(s.id)}">edit</button> <button type="button" class="link-btn small" data-archive-sub="${esc(s.id)}" data-on="${s.archived_at ? '' : '1'}">${s.archived_at ? 'restore' : 'archive'}</button>` : ''}</li>`).join('') || '<li class="muted small">No subsystems yet.</li>'}</ul>
-    </div>`).join('') : '<p class="empty">No divisions yet. Add them, or copy the CE tracks from Solar Evals.</p>'}</section>`;
-  if (!edit) return;
-
-  const done = (m) => {
-    invalidate();
-    setFlash(m);
-    ctx.rerender();
-  };
-  box.addEventListener('click', async (e) => {
-    const t = e.target;
-    const nameDialog = (title, value = '') => formDialog({ title, body: `<div class="field"><label for="o-name">Name</label><input id="o-name" name="name" required maxlength="80" value="${esc(value)}"></div>`, onSubmit: (f) => f.name.value.trim() });
-    if (t.closest('[data-add-div]')) {
-      const name = await nameDialog('Add a CE division');
-      if (name && (await run(() => inv.saveDivision(null, name))) !== null) done('Division added.');
-    } else if (t.closest('[data-copy]')) {
-      const n = await run(() => inv.copyDivisionsFromEvals());
-      if (n !== null) done(`Copied ${n} division${n === 1 ? '' : 's'} from Solar Evals.`);
-    } else if (t.closest('[data-rename-div]')) {
-      const d = divisions.find((x) => x.id === t.closest('[data-rename-div]').dataset.renameDiv);
-      const name = await nameDialog('Rename division', d.name);
-      if (name && (await run(() => inv.saveDivision(d.id, name, d.sort))) !== null) done('Renamed.');
-    } else if (t.closest('[data-archive-div]')) {
-      const btn = t.closest('[data-archive-div]');
-      if ((await run(() => inv.archiveDivision(btn.dataset.archiveDiv, !!btn.dataset.on))) !== null) done(btn.dataset.on ? 'Archived.' : 'Restored.');
-    } else if (t.closest('[data-up]')) {
-      const i = Number(t.closest('[data-up]').dataset.up);
-      const ids = divisions.map((d) => d.id);
-      [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
-      if ((await run(() => inv.reorderOrg('division', ids))) !== null) done('Moved.');
-    } else if (t.closest('[data-add-sub]')) {
-      const id = t.closest('[data-add-sub]').dataset.addSub;
-      const names = await formDialog({
-        title: `Subsystems of ${esc(divisions.find((d) => d.id === id).name)}`,
-        body: '<div class="field"><label for="o-names">One per line</label><textarea id="o-names" name="names" rows="6" required placeholder="Battery&#10;Motor controller&#10;Wiring harness"></textarea></div>',
-        onSubmit: (f) => f.names.value.split('\n').map((s) => s.trim()).filter(Boolean),
-      });
-      if (names?.length && (await run(() => inv.addSubsystems(id, names))) !== null) done('Subsystems added.');
-    } else if (t.closest('[data-edit-sub]')) {
-      const s = b.subsystems.find((x) => x.id === t.closest('[data-edit-sub]').dataset.editSub);
-      const saved = await formDialog({
-        title: 'Edit subsystem',
-        body: `<div class="field"><label for="o-sname">Name</label><input id="o-sname" name="name" required maxlength="80" value="${esc(s.name)}"></div>
-          <div class="field"><label for="o-div">Division</label><select id="o-div" name="division">${divisions.filter((d) => !d.archived_at || d.id === s.division_id).map((d) => `<option value="${esc(d.id)}" ${d.id === s.division_id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
-            <div class="hint">Moving it keeps earlier use with the division it was recorded under.</div></div>`,
-        onSubmit: (f) => inv.saveSubsystem(s.id, f.division.value, f.name.value.trim(), s.sort),
-      });
-      if (saved) done('Saved.');
-    } else if (t.closest('[data-archive-sub]')) {
-      const btn = t.closest('[data-archive-sub]');
-      if ((await run(() => inv.archiveSubsystem(btn.dataset.archiveSub, !!btn.dataset.on))) !== null) done(btn.dataset.on ? 'Archived.' : 'Restored.');
-    }
-  });
-}
-
-/** Admin → CE divisions & subsystems: the same editor, for Admins without Inventory. */
-export async function renderAdminOrg(el, ctx) {
-  if (Number(ctx.config.schemaVersion) < 50) {
-    el.innerHTML = `${adminHeader('org')}<p class="alert alert-warning">This needs the database update 050_inventory.sql.</p>`;
-    return;
-  }
-  el.innerHTML = `${adminHeader('org', 'What parts and work are for: the CE divisions and their subsystems. Inventory uses them now; other apps can later.')}<div data-org></div>`;
-  await renderOrgEditor(el.querySelector('[data-org]'), ctx);
 }
 
 // ---- Settings ----------------------------------------------------------------------------------------

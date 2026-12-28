@@ -301,7 +301,7 @@ async function accept(btn) {
   drawWaiting();
   loadInbox().then(draw);   // its line in "Waiting on you" (102)
   const note = $('#waiting-done');
-  note.textContent = `${w.full_name || w.email} is on the team now, as a Member. Give them other roles in Admin → Users if they need them.`;
+  note.textContent = `${w.full_name || w.email} is on the team now, as a Member. Give them other roles in People if they need them.`;
   note.hidden = false;
 }
 
@@ -338,7 +338,7 @@ async function decline(btn) {
   const w = waiting.find((x) => x.id === btn.dataset.decline);
   if (!w) return;
   const who = w.full_name || w.email;
-  const note = await askText({ title: `Turn away ${who}?`, text: 'Their account is deleted. If they sign up again, Admin → Users flags it.', label: 'Why (optional; only people who manage people see it)', ok: 'Turn away', required: false, danger: true });
+  const note = await askText({ title: `Turn away ${who}?`, text: 'Their account is deleted. If they sign up again, People flags it.', label: 'Why (optional; only people who manage people see it)', ok: 'Turn away', required: false, danger: true });
   if (note === null) return;
   btn.disabled = true;
   const { error } = await sb.rpc('decline_guest', { p_user: w.id, p_note: note });
