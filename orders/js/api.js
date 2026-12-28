@@ -979,6 +979,10 @@ export const api = {
   async myUpdates() {
     return unwrap(await supabase.rpc('my_updates', {})) || { unread: 0, items: [] };
   },
+  /** Allow someone to edit the wiring in GatorWire, or not now (134). The request comes with its line in my_inbox. */
+  async answerWiringAccess(id, yes) {
+    unwrap(await supabase.rpc('gw_answer', { p_request: id, p_yes: yes }));
+  },
   /** Mark these updates as read, or all of them (null). */
   async readUpdates(ids = null) {
     unwrap(await supabase.rpc('my_updates_read', { p_ids: ids }));

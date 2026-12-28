@@ -116,49 +116,51 @@ await db.query(`insert into sharepoint_files (library, item_id, is_folder, last_
 
 console.log('People\'s own AI (130)');
 
-await test('for now only Admins: every other role is refused everywhere, whatever the team\'s switch says', async () => {
+await test('133: everyone on the team, whatever their roles, at two levels; guests and former members not', async () => {
   await team();
-  await connect(admin);
-  assert.equal((await good(admin, 'whoami')).name, 'Ada Admin');
-  assert.equal((await by(admin, 'ai_home')).open, true);
-  const others = (await all(`select key from roles where key not in ('admin', 'guest', 'alumni') and not exists (select 1 from role_permissions where role = key and permission = 'site.admin')`)).map((r) => r.key);
-  assert.ok(others.length >= 4 && ['member', 'treasurer', 'subsystem_lead'].every((r) => others.includes(r)), others.join());
-  for (const [i, role] of [...others, 'all of them'].entries()) {
-    const uid = await person(`a-role${i}@ufl.edu`, `Role ${role}`, role === 'all of them' ? others : [role]);
-    // as if they had connected one, and it had asked for something
-    await db.query(`insert into ai_connections (user_id, client_id, name, level) values ($1, $2, 'Claude', 'admin')`, [uid, CLAUDE]);
-    const r = (await one(`insert into ai_requests (user_id, client_id, action, args, summary) values ($1, $2, 'role_change', '{}', 'x') returning id`, [uid, CLAUDE])).id;
-    assert.deepEqual(await by(uid, 'ai_home'), { on: false, open: false }, role);
-    for (const c of [['ai_connect', 'client-new', 'x', 'read'], ['ai_set_level', CLAUDE, 'read'], ['ai_request_decide', r, true], ['ai_request_decide', r, false], ['ai_log_recent'], ['ai_save_team', { on: true, ceiling: 'read', apps_off: [] }]]) {
-      await assert.rejects(by(uid, ...c), /only open to Admins/, `${role}: ${c[0]}`);
+  const roles = (await all(`select key from roles where key not in ('guest', 'alumni')`)).map((r) => r.key);
+  assert.ok(['member', 'treasurer', 'subsystem_lead', 'admin'].every((r) => roles.includes(r)), roles.join());
+  for (const [i, role] of roles.entries()) {
+    const uid = await person(`a-role${i}@ufl.edu`, `Role ${role}`, [role]);
+    const h = await by(uid, 'ai_home');
+    assert.deepEqual([h.open, h.on, h.highest, h.ceiling], [true, true, 'act', 'act'], role);
+    await assert.rejects(connect(uid, 'admin'), /doesn't allow that level/, role);
+    for (const level of ['read', 'act']) {
+      await connect(uid, level);
+      assert.equal((await good(uid, 'whoami')).name, `Role ${role}`);
+      const names = await tools(uid);
+      assert.equal(names.some((n) => n.startsWith('request_')), false, `${role}: ${names}`);
+      assert.equal(names.some((n) => n.startsWith('vault_')), (await one(`select count(*)::int c from role_permissions where role = $1 and permission = 'site.admin'`, [role])).c > 0, `${role}: the Vault's tools only for who it is open to`);
+      await refused('level', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });
     }
-    await refused('not_open', /only open to Admins/, uid, 'whoami');
-    await assert.rejects(tools(uid), /only open to Admins/, role);
-    await by(uid, 'ai_disconnect', CLAUDE);   // cutting off their own always works
-    assert.equal((await one(`select count(*)::int c from ai_connections where user_id = $1 and revoked_at is null`, [uid])).c, 0);
+    await assert.rejects(by(uid, 'ai_set_level', CLAUDE, 'admin'), /doesn't allow that level/);
+    // written straight into the table, the third level still counts as the second
+    await db.query(`update ai_connections set level = 'admin' where user_id = $1`, [uid]);
+    await refused('level', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });
     await db.query('delete from auth.users where id = $1', [uid]);
   }
-  for (const uid of [guest, null]) for (const c of [['ai_home'], ['ai_connect', 'x', 'x', 'read']]) await assert.rejects(by(uid, ...c), /on the team|permission denied/);
-  await refused('not_member', null, guest, 'whoami');
-  for (const u of [mem, admin]) await assert.rejects(by(u, 'ai_who_may', admin), /permission denied/, 'the helper isn\'t for the pages');
+  const old = await person('a-old@ufl.edu', 'Al Umni', ['alumni']);
+  for (const uid of [guest, old, null]) for (const c of [['ai_home'], ['ai_connect', 'x', 'x', 'read'], ['ai_log_recent']]) await assert.rejects(by(uid, ...c), /on the team|permission denied/);
+  for (const uid of [guest, old]) await refused('not_member', null, uid, 'whoami');
+  await db.query('delete from auth.users where id = $1', [old]);
+  for (const u of [mem, admin]) for (const c of [['ai_who_may', admin], ['ai_highest']]) await assert.rejects(by(u, ...c), /permission denied/, 'the helpers aren\'t for the pages');
   assert.equal(await call('ai_who_may', null), false);
 });
 
-await test('an Admin who loses the role loses their AI at once', async () => {
-  const second = await person('a-brief@ufl.edu', 'Bo Brief', ['member', 'admin']);
-  await connect(second);
+await test('133: someone taken off the team loses their AI at once', async () => {
+  const second = await person('a-brief@ufl.edu', 'Bo Brief', ['member']);
+  await connect(second, 'act');
   await good(second, 'whoami');
-  await by(admin, 'set_user_roles', second, ['member']);
-  await refused('not_open', null, second, 'whoami');
-  await assert.rejects(tools(second), /only open to Admins/);
-  assert.deepEqual(await by(second, 'ai_home'), { on: false, open: false });
+  await db.query(`update profile_roles set role = 'guest' where user_id = $1`, [second]);
+  await refused('not_member', null, second, 'whoami');
+  await assert.rejects(tools(second), /on the team/);
   await db.query('delete from auth.users where id = $1', [second]);
 });
 
-// From here on it's open to everyone on the team, the way a later migration would do it: one function changes.
+// The third level (asking an Admin's kind of changes) is put away by one function. It keeps its tests, with that function the way it would come back.
 await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
-await db.exec(`create or replace function public.ai_who_may(p_user uuid) returns boolean language sql stable security definer set search_path = public, pg_temp
-  as $$ select p_user is not null and is_member(p_user) $$; delete from ai_log; delete from ai_requests; delete from ai_connections; delete from app_settings where key = 'ai'`);
+await db.exec(`create or replace function public.ai_highest() returns text language sql immutable set search_path = public, pg_temp as $$ select 'admin' $$;
+  delete from ai_log; delete from ai_requests; delete from ai_connections; delete from app_settings where key = 'ai'`);
 
 await test('off by default: the ceiling is read, nobody can connect, and an AI is refused', async () => {
   const h = await by(mem, 'ai_home');
@@ -195,15 +197,15 @@ await test('a person connects their own AI, never above the ceiling; guests and 
 await test('level 1 reads only, level 2 can not ask for admin things, and ai_tools lists exactly what works', async () => {
   await team();
   const read = await tools(mem);
-  assert.ok(read.includes('search') && read.length === 16);
+  assert.ok(read.includes('search') && read.length === 14 && !read.includes('vault_list'));
   assert.ok(!read.some((t) => /^(comment|create|update|vault_add|request)/.test(t)));
   await refused('level', null, mem, 'create_item', { title: 'x', space: 'opn' });
   await refused('level', null, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await by(mem, 'ai_set_level', CLAUDE, 'act');
-  assert.equal((await tools(mem)).length, 21);
+  assert.equal((await tools(mem)).length, 17);
   await refused('level', null, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
   await by(mem, 'ai_set_level', CLAUDE, 'admin');
-  assert.equal((await tools(mem)).length, 24);
+  assert.equal((await tools(mem)).length, 20);
   // The steps behind ai_run ask again, so going around it gains nothing.
   await by(mem, 'ai_set_level', CLAUDE, 'read');
   await assert.rejects(as(mem, () => call('ai_act', 'create_item', { title: 'x', space: 'opn' }), CLAUDE), /isn't allowed/);

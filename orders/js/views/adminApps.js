@@ -90,9 +90,9 @@ const OTHER_APPS = [
     where: 'On the page: <strong>✎ Edit</strong>, then <strong>Save file</strong>.',
   },
   {
-    icon: '🔌', name: 'GatorWire', who: 'Anyone with a GitHub token for the shared file',
-    items: [['Shared project', 'Which wiring file the team works on, shared through GitHub.', 'gatorwire/']],
-    where: 'In GatorWire: the <strong>Share</strong> button at the top right.',
+    icon: '🔌', name: 'GatorWire', who: 'Everyone on the team looks. Chief Engineers and leads of the chosen divisions, and people they allow, edit',
+    items: [['Who can edit', 'Give access, answer requests, and choose the divisions that look after the wiring.', 'gatorwire/#access']],
+    where: 'In GatorWire: the <strong>Saved</strong> button at the top right, then <strong>Who can edit</strong>.',
   },
 ];
 
