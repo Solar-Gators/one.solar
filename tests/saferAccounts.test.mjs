@@ -260,7 +260,7 @@ async function everything() {
   }
   return out;
 }
-const ONLY_THEIRS = ['ai_connections', 'ai_log', 'ai_requests', 'inventory_prefs', 'notification_outbox', 'os_mentions', 'os_notices', 'pm_members', 'pm_notifications',
+const ONLY_THEIRS = ['ai_connections', 'ai_log', 'ai_requests', 'gw_editors', 'gw_requests', 'inventory_prefs', 'notification_outbox', 'os_mentions', 'os_notices', 'pm_members', 'pm_notifications',
   'pm_prefs', 'pm_views', 'request_watchers', 'sgaa_alumni', 'sgaa_contacts', 'sponsor_watchers', 'vault_prefs'];
 
 await test('someone who used everything is deleted: every table that points at a person, before and after', async () => {

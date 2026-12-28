@@ -59,20 +59,24 @@ export function withCsp(html, url) {
 
 /**
  * GatorWire's policy. It opens project files other people made, so no inline code runs except its own script, named by
- * its SHA-256 (code hidden in a drawing can't match). It talks to GitHub (sharing) and frames Draw.io (Edit drawing).
+ * its SHA-256 (code hidden in a drawing can't match). It talks to our Supabase project (the team's wiring) and frames
+ * Draw.io (Edit drawing). jsDelivr is allowed only for supabase-js and what it loads (it's in orders/js/supabase.js): after
+ * upgrading supabase-js, open GatorWire signed in and look in the console for a script this refuses.
  */
 export function gatorwireCsp(html) {
   const inline = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
   if (inline.length !== 1) throw new Error(`gatorwire/index.html has ${inline.length} inline module scripts; expected 1`);
   // Browsers read CRLF as LF, and a Windows checkout has CRLF.
   const hash = createHash('sha256').update(inline[0][1].replace(/\r\n?/g, '\n')).digest('base64');
+  const host = new URL(supabaseUrl()).host;
+  const cdn = ['@supabase/', 'tslib@2.8.1/', 'iceberg-js@0.8.1/'].map((p) => `https://cdn.jsdelivr.net/npm/${p}`).join(' ');
   return [
     "default-src 'self'",
-    `script-src 'self' 'sha256-${hash}'`,
+    `script-src 'self' 'sha256-${hash}' ${cdn}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     "img-src 'self' data: blob: https:",   // a drawing can link to pictures
-    "connect-src 'self' https://api.github.com",
+    `connect-src 'self' https://${host} wss://${host}`,
     'frame-src https://embed.diagrams.net',
     "object-src 'none'",
     "base-uri 'self'",

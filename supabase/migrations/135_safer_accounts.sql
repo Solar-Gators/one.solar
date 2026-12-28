@@ -1,4 +1,4 @@
-select public.migration_begin(134);
+select public.migration_begin(135);
 
 -- =============================================================================
 -- 134: safer accounts
@@ -762,6 +762,8 @@ begin
   delete from pm_people where user_id = old.id and kind = 'watch';
   delete from eval_assignments where (subject_kind = 'person' and subject_value = old.id::text)   -- as 053 does: the general rule takes over
     or (evaluator_kind = 'person' and evaluator_value = old.id::text);
+  delete from gw_editors where user_id = old.id;
+  delete from gw_requests where user_id = old.id;
   delete from pm_prefs where user_id = old.id;
   delete from pm_notifications where user_id = old.id;
   delete from os_notices where user_id = old.id;
@@ -1360,4 +1362,4 @@ revoke execute on function public.notification_sender_limit(), public.notificati
 revoke execute on function public.send_held_notifications(boolean), public.my_held_notifications() from public, anon;
 grant execute on function public.send_held_notifications(boolean), public.my_held_notifications() to authenticated;
 
-select public.migration_done(134, '134_safer_accounts.sql');
+select public.migration_done(135, '135_safer_accounts.sql');

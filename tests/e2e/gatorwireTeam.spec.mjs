@@ -1,0 +1,375 @@
+/**
+ * The team's wiring in GatorWire (migration 134): looking without access, asking for it, a lead allowing it, saving by
+ * itself, two people at once, a failed save, a new car, bringing in a file, a locked car, and a phone. Made-up wiring only.
+ * Three people take turns in one browser: switching is changing who the fake backend thinks is signed in.
+ */
+import { test, expect } from '@playwright/test';
+import { open, signUp, sql, watch } from './helpers.mjs';
+import { demoProject } from '../support/gatorwire-demo.mjs';
+
+test.describe.configure({ timeout: 240_000 });   // several people signing in one after another, each a fresh page
+
+const LEAD = { name: 'Eli Electrical', email: 'eli@ufl.edu', password: 'password-1' };
+const shape = (page, id) => page.locator(`.diagram-paper g[data-cell-id="cell-${id}"]`);
+const side = (page, label) => page.locator('.gw-side').getByLabel(label, { exact: true });
+const state = (page) => page.locator('.gwt-state b');
+const box = (page) => page.locator('.gwt-window');
+const menu = async (page, name) => { await page.locator('.gwt-state').click(); await box(page).getByRole('button', { name }).click(); };
+const text = (change) => JSON.stringify(demoProject(change));
+const stored = async (page) => JSON.parse((await sql(page, 'select v.body from gw_versions v join gw_cars c on c.id = v.car_id and c.version = v.version order by c.created_at limit 1')).at(0).body).dataset;
+const by = async (page, email, fn, args) => (await sql(page,   // a teammate, on another computer
+  `select ${fn}(${args.map((_, i) => `$${i + 2}`).join(', ')}) as r from (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = $1), false)) who`, [email, ...args]))[0].r;
+
+async function become(page, email, path = '/gatorwire/', landmark = '.studio-shell') {
+  const [who] = await sql(page, 'select id, email from auth.users where email = $1', [email]);
+  await page.evaluate((u) => { const s = JSON.parse(localStorage.getItem('sg-orders-fake-session')); s.user = { ...s.user, ...u }; localStorage.setItem('sg-orders-fake-session', JSON.stringify(s)); }, who);
+  await page.goto('about:blank');
+  await open(page, path, landmark);
+}
+/** Eli leads Telemetry in Electrical; Vic and Gia are members. `car` false: no car yet. */
+async function team(page, { car = true } = {}) {
+  const problems = await watch(page);
+  await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('gatorwire:details', 'open'); });
+  await signUp(page, LEAD, ['member']);
+  await sql(page, `insert into org_divisions (id, name, sort) values ('10000000-0000-0000-0000-000000000001', 'Electrical', 1) on conflict do nothing`);
+  await sql(page, `insert into org_subsystems (id, division_id, name, sort) values ('20000000-0000-0000-0000-000000000001', (select id from org_divisions where lower(name) = 'electrical' limit 1), 'Telemetry', 1) on conflict do nothing`);
+  await sql(page, `update app_settings set value = jsonb_build_object('divisions', (select jsonb_agg(id) from org_divisions where lower(name) = 'electrical')) where key = 'gatorwire'`);
+  await sql(page, `insert into roles (key, label) values (eval_seed_key('subsystem_lead'), 'Subsystem Lead') on conflict do nothing`);
+  await sql(page, `insert into profile_roles (user_id, role) select id, eval_seed_key('subsystem_lead') from profiles where email = 'eli@ufl.edu' on conflict do nothing`);
+  await sql(page, `insert into person_org (user_id, division_id, subsystem_id, main, leads) select p.id, s.division_id, s.id, true, true from profiles p, org_subsystems s where p.email = 'eli@ufl.edu' and s.name = 'Telemetry'`);
+  for (const [name, email] of [['Vic Viewer', 'vic@ufl.edu'], ['Gia Granted', 'gia@ufl.edu']]) {
+    await sql(page, `insert into auth.users (email, password, raw_user_meta_data, email_confirmed_at) values ($1, 'practice-only-1', jsonb_build_object('full_name', $2::text), now())`, [email, name]);
+    await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = $1 on conflict do nothing`, [email]);
+    await sql(page, `delete from profile_roles where role = 'guest' and user_id = (select id from profiles where email = $1)`, [email]);
+  }
+  if (car) await by(page, LEAD.email, 'gw_start', ['Demo Car 5', null, 'file', null, text()]);
+  return problems;
+}
+
+test('without access: everything can be looked at, nothing invites a change, and asking once is enough', async ({ page }) => {
+  const problems = await team(page);
+  await become(page, 'vic@ufl.edu');
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
+  await expect(state(page)).toHaveText('View only');
+  await shape(page, 'J-001').click();
+  await expect(page.locator('.gw-side')).toBeVisible();
+
+  // Plain text, no boxes to fill in, and one line that says what to do about it.
+  const panel = page.locator('.gw-side');
+  await expect(panel.locator('.gw-reading')).toContainText('Connector typeNot filled in yet');
+  await expect(panel.locator('.gw-fold').locator('input, select, textarea')).toHaveCount(0);
+  await expect(panel).toContainText('You can look at the wiring, but not change it.');
+  await expect(page.getByRole('button', { name: 'Edit drawing' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'File' }).click();
+  await expect(page.locator('.gw-file .menu-popover')).toContainText('Save file');
+  await expect(page.locator('.gw-file .menu-popover')).not.toContainText(/Upload a drawing|Clear all/);
+  await page.keyboard.press('Escape');
+
+  // The board: every pin and wire, none of the controls for changing them, by mouse or by keyboard.
+  await page.getByRole('button', { name: 'Open pins and wires' }).click();
+  await expect(page.locator('.ce-head-hint')).toHaveText('Click a wire to see where it goes.');
+  await expect(page.locator('.gw-main .ce-contact').first()).toBeVisible();
+  for (const control of ['.ce-grip', '.ce-node-title > button:not(.ce-node-name)', '.ce-drop-node', '.ce-place', '.ce-contact-add', '.ce-gap-insert', '.ce-extend', '.gw-card-facts.empty']) {
+    expect(await page.locator(`.gw-main ${control}`).evaluateAll((all) => all.filter((el) => el.checkVisibility()).length), control).toBe(0);
+  }
+  await page.locator('.gw-main .ce-contact').first().dispatchEvent('click');
+  await page.locator('.gw-main button.ce-node-name').first().dispatchEvent('click');
+  await expect(page.locator('.ce-hint, .ce-node-rename')).toHaveCount(0);
+  await page.locator('.ce-line-hit').first().dispatchEvent('click');
+  await expect(panel.locator('.gw-reading')).toContainText('GaugeNot filled in yet');
+  await page.getByRole('button', { name: 'Back to the drawing' }).click();
+
+  // The list, without tick boxes for changing several.
+  await page.getByRole('button', { name: /Parts & wires/ }).click();
+  await expect(page.locator('.gw-rows tbody tr')).toHaveCount(15);
+  await expect(page.locator('.gw-rows input')).toHaveCount(0);
+  await page.locator('.gw-table .gw-close').click();
+
+  await panel.getByRole('button', { name: 'Ask for access' }).click();
+  await expect(box(page)).toContainText('Eli Electrical will see it.');
+  await box(page).getByLabel(/What do you want to change/).fill('Adding the horn');
+  await box(page).getByRole('button', { name: 'Ask for access' }).click();
+  await expect(box(page)).toContainText(/Asked on \w+ \d+\./);
+  await expect(box(page).getByRole('button', { name: 'Ask for access' })).toHaveCount(0);
+  await box(page).getByRole('button', { name: 'Keep looking' }).click();
+  await expect(panel).toContainText(/You asked to change it on \w+ \d+\./);
+  await page.reload();   // …and it still knows next time
+  await shape(page, 'J-001').click();
+  await expect(panel).toContainText(/You asked to change it on/);
+  await expect(panel.getByRole('button', { name: 'Ask for access' })).toHaveCount(0);
+
+  // A car nobody has drawn yet: no buttons that wouldn't work.
+  await by(page, LEAD.email, 'gw_start', ['Demo Car 6', null, 'blank', null, JSON.stringify({ ...demoProject(), dataset: demoProject((ds) => { for (const k of ['components', 'connectors', 'junctions', 'segments', 'links', 'enclosures']) ds[k] = []; }).dataset, diagram: { drawio: '<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420"><text>No drawing yet</text></svg>' } })]);
+  await page.reload();
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');   // a car just started doesn't take everyone along
+  await page.locator('.gwt-car').click();
+  await Promise.all([page.waitForEvent('load'), page.locator('.pm-pick-opt', { hasText: 'Demo Car 6' }).click()]);
+  await expect(page.locator('.gw-empty-page')).toHaveText('Nothing drawn yet for this car');
+
+  // The database refuses too, whatever the page shows.
+  const id = (await sql(page, `select id from gw_cars where name = 'Demo Car 5'`)).at(0).id;
+  await expect(by(page, 'vic@ufl.edu', 'gw_save', [id, 1, text((ds) => { ds.connectors[0].notes = 'sneaked in'; })])).rejects.toThrow(/access/i);
+  expect((await sql(page, 'select count(*)::int as n from gw_requests')).at(0).n).toBe(1);
+  expect((await stored(page)).connectors[0].overrides?.manufacturer).toBeUndefined();
+  expect(problems).toEqual([]);
+});
+
+test('a lead allows it from the Inbox; then the change saves by itself, and says who made it', async ({ page }) => {
+  const problems = await team(page);
+  await by(page, 'vic@ufl.edu', 'gw_ask', [null, 'Adding the horn']);
+  await become(page, LEAD.email, '/inbox/', '.os-inbox-row');
+  await page.locator('.os-inbox-row', { hasText: 'Vic Viewer asks to edit the wiring' }).click();
+  await expect(page.locator('.os-inbox-preview')).toContainText('Adding the horn');
+  await page.locator('.os-inbox-preview').getByRole('button', { name: 'Allow' }).click();
+  await expect(page.locator('.os-inbox-row', { hasText: 'Vic Viewer' })).toHaveCount(0);
+
+  await become(page, 'vic@ufl.edu', '/inbox/#/inbox/updates', '.os-inbox-row');
+  await expect(page.locator('.os-inbox-row').first()).toContainText('You can edit the wiring now');
+  await open(page, '/gatorwire/', '.studio-shell');
+  await expect(state(page)).toHaveText('Saved');
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('Deutsch');
+  await side(page, 'Maker').press('Enter');
+  await expect(state(page)).toHaveText(/Saving/);
+  await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value, { timeout: 20_000 }).toBe('Deutsch');
+  await expect(page.locator('.gwt-state')).toContainText('Saved by you');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith(':draft')))).toEqual([]);
+
+  await become(page, 'gia@ufl.edu');
+  await expect(page.locator('.gwt-state')).toContainText('Saved by Vic Viewer');
+  expect(problems).toEqual([]);
+});
+
+test('a window that was closed is gone at once, also when the browser is slow to say so', async ({ page }) => {
+  await team(page);
+  await become(page, LEAD.email);
+  await page.evaluate(() => document.addEventListener('close', (e) => e.stopImmediatePropagation(), true));   // it never says so
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.gwt-state').click();
+    await expect(box(page)).toBeVisible();
+    await box(page).locator('.gwt-x').click();
+    await expect(box(page)).toHaveCount(0);
+  }
+});
+
+test('giving access with the picker, answering in GatorWire, and ending it', async ({ page }) => {
+  await team(page);
+  await by(page, 'vic@ufl.edu', 'gw_ask', [null, '']);
+  await become(page, LEAD.email, '/gatorwire/#access');
+  await expect(box(page)).toContainText('Vic Viewer');
+  await box(page).getByRole('button', { name: 'Not now' }).click();
+  await expect(box(page).getByText('Asking')).toHaveCount(0);
+  await box(page).getByRole('button', { name: 'Give someone access' }).click();
+  await page.locator('.pm-pick-q').fill('gia');
+  await page.locator('.pm-pick-opt').click();
+  await expect(box(page)).toContainText('Eli Electrical gave it on');
+  await box(page).getByRole('button', { name: 'End access' }).click();
+  await page.locator('.ask-dialog [data-ask-ok]').click();
+  await expect(box(page)).toContainText('Nobody yet.');
+  await become(page, 'vic@ufl.edu');
+  await menu(page, 'Ask for access to edit');
+  await expect(box(page)).toContainText('Eli Electrical said not now');
+});
+
+test('two people at once: both changes are kept, and the same thing changed twice is asked about', async ({ page }) => {
+  await team(page);
+  await become(page, LEAD.email);
+  await expect(state(page)).toHaveText('Saved');
+  const id = (await sql(page, 'select id from gw_cars')).at(0).id;
+  // Gia, elsewhere, writes a note on the battery plug while Eli fills in its maker: both are kept, with nothing to ask.
+  await sql(page, `insert into gw_editors (user_id) select id from profiles where email = 'gia@ufl.edu'`);
+  await by(page, 'gia@ufl.edu', 'gw_save', [id, 1, text((ds) => { ds.connectors.find((c) => c.id === 'J-001').notes = 'Gia was here'; ds.connectors.find((c) => c.id === 'J-004').notes = 'Gia: spare'; })]);
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('Deutsch');
+  await side(page, 'Maker').press('Enter');
+  await expect.poll(async () => { const c = (await stored(page)).connectors; return [c.find((x) => x.id === 'J-001').overrides?.manufacturer?.value, c.find((x) => x.id === 'J-001').notes]; }, { timeout: 20_000 }).toEqual(['Deutsch', 'Gia was here']);
+  await page.locator('.gw-close').click();
+
+  const { version, text: now } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);
+  const next = JSON.parse(now);
+  next.dataset.connectors.find((c) => c.id === 'J-004').notes = 'Gia: for the horn';
+  await by(page, 'gia@ufl.edu', 'gw_save', [id, version, JSON.stringify(next)]);
+  await shape(page, 'J-004').click();
+  await side(page, 'Notes').fill('Eli: for the fan');
+  await side(page, 'Notes').blur();
+  await page.locator('.gw-close').click();
+  await expect(page.getByRole('dialog', { name: 'Changes that clash' })).toBeVisible({ timeout: 20_000 });
+  await page.getByText('Take theirs').first().click();
+  await page.locator('.share-actions .primary').click();
+  await expect(state(page)).toHaveText('Saved', { timeout: 20_000 });
+  expect((await stored(page)).connectors.find((c) => c.id === 'J-004').notes).toBe('Gia: for the horn');
+});
+
+test('a save that fails is said, kept in this browser, and sent later, even after closing the page', async ({ page }) => {
+  await team(page);
+  await become(page, LEAD.email);
+  await expect(state(page)).toHaveText('Saved');
+  await page.evaluate(() => localStorage.setItem('sg-fake-fail', 'gw_save, gw_look, gw_open'));
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('Deutsch');
+  await side(page, 'Maker').press('Enter');
+  await expect(state(page)).toHaveText('Not saved', { timeout: 20_000 });
+  await expect(page.locator('.gwt-state')).toContainText('Kept in this browser');
+  await page.goto('about:blank');
+  await open(page, '/gatorwire/', '.studio-shell');
+  await shape(page, 'J-001').click();
+  await expect(side(page, 'Maker')).toHaveValue('Deutsch');
+  await page.evaluate(() => localStorage.removeItem('sg-fake-fail'));
+  await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value, { timeout: 60_000 }).toBe('Deutsch');
+});
+
+test('access that ends, or a car that gets locked, while someone is editing: their work isn\'t lost', async ({ page }) => {
+  await team(page);
+  await sql(page, `insert into gw_editors (user_id) select id from profiles where email = 'vic@ufl.edu'`);
+  await become(page, 'vic@ufl.edu');
+  await expect(state(page)).toHaveText('Saved');
+  await sql(page, 'delete from gw_editors');
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('Deutsch');
+  await side(page, 'Maker').press('Enter');
+  await expect(state(page)).toHaveText('Not saved', { timeout: 20_000 });
+  await page.locator('.gw-close').click();
+  await page.locator('.gwt-state').click();
+  await expect(box(page)).toContainText('You have changes that weren\'t saved');
+  const [file] = await Promise.all([page.waitForEvent('download'), box(page).getByRole('button', { name: 'Save my changes as a file' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^demo-car-5-my-changes-.*\.json$/);
+  await box(page).getByRole('button', { name: 'Throw my changes away' }).click();
+  await page.locator('.ask-dialog [data-ask-ok]').click();
+  await expect(state(page)).toHaveText('View only', { timeout: 20_000 });
+});
+
+test('locking, unlocking, naming and bringing back an older version', async ({ page }) => {
+  await team(page);
+  await become(page, LEAD.email);
+  await menu(page, 'Lock, so nobody can change it');
+  await expect(box(page).getByRole('button', { name: 'Unlock' })).toBeVisible();
+  await box(page).getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.gwt-car')).toContainText('Locked');
+  await shape(page, 'J-001').click();
+  await expect(page.locator('.gw-side')).toContainText('Eli Electrical locked Demo Car 5');
+  await page.locator('.gw-side').getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.locator('.ask-dialog')).toContainText('Demo Car 5 is locked');
+  await page.locator('.ask-dialog [data-ask-ok]').click();   // Unlock
+  await expect(page.locator('.gwt-car')).not.toContainText('Locked');
+  await side(page, 'Maker').fill('Deutsch');
+  await side(page, 'Maker').press('Enter');
+  await expect(page.locator('.gwt-state')).toContainText('Saved by you', { timeout: 20_000 });
+  await expect(state(page)).toHaveText('Saved', { timeout: 20_000 });
+  await page.locator('.gw-close').click();
+  await menu(page, 'Older versions');
+  await expect(box(page).locator('li').first()).toContainText('1 connector changed');
+  await box(page).locator('li').last().getByRole('button', { name: 'Name it' }).click();
+  await page.fill('#ask-text', 'As drawn');
+  await page.locator('.ask-dialog [data-ask-ok]').click();
+  await expect(box(page).locator('li').last()).toContainText('As drawn');
+  await box(page).locator('li').last().getByRole('button', { name: 'Bring back' }).click();
+  await Promise.all([page.waitForEvent('load'), page.locator('.ask-dialog [data-ask-ok]').click()]);   // the page opens again with it
+  await expect(state(page)).toHaveText('Saved');
+  expect((await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer).toBeUndefined();
+});
+
+test('bringing in a file says it matches; then a new car copies it, with the lengths to check again', async ({ page }) => {
+  const problems = await team(page, { car: false });
+  await become(page, LEAD.email);
+  await expect(page.locator('.gwt-car')).toContainText('On my own');
+  await page.locator('.gwt-car').click();
+  await page.locator('.pm-pick-opt', { hasText: 'Bring in a file' }).click();
+  await page.setInputFiles('#gwt-file', { name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(text((ds) => { ds.segments[0].length_mm = { state: 'VALUE', value: 350 }; ds.segments[0].notes = 'Under the seat'; })) });
+  await expect(box(page).locator('.gwt-counts')).toContainText('15');
+  await page.fill('#gwt-name', 'Demo Car 5');
+  await box(page).getByRole('button', { name: 'Bring it in' }).click();
+  await expect(box(page)).toContainText('It all matches the file.');
+  await box(page).getByRole('button', { name: 'Open it' }).click();
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
+
+  await page.locator('.gwt-car').click();
+  await page.locator('.pm-pick-opt', { hasText: 'Start a new car' }).click();
+  await page.fill('#gwt-name', 'Demo Car 6');
+  await box(page).getByRole('button', { name: 'Start the car' }).click();
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 6');
+  await expect(shape(page, 'J-001')).toBeVisible();
+  const six = JSON.parse((await sql(page, `select body from gw_versions v join gw_cars c on c.id = v.car_id where c.name = 'Demo Car 6'`)).at(0).body).dataset;
+  expect([six.project.name, six.segments[0].length_mm, six.segments[0].notes]).toEqual(['Demo Car 6', { state: 'TBD' }, 'Under the seat\nLength on Demo Car 5: 350 mm. Check it again.']);
+  expect((await stored(page)).segments[0].length_mm).toEqual({ state: 'VALUE', value: 350 });
+  expect(problems).toEqual([]);
+});
+
+test('signed out: GatorWire still works on your own, and the old GitHub copy is offered as a file', async ({ page }) => {
+  const problems = await watch(page);
+  await page.goto('/gatorwire/onesolar-light.css');
+  await page.evaluate((t) => {
+    const changed = JSON.parse(t);
+    changed.dataset.segments[0].notes = 'never sent';
+    localStorage.setItem('gatorwire:shared', '{"owner":"a","repo":"b","path":"project.json"}');
+    localStorage.setItem('gatorwire:shared:token', 'not-a-real-token');
+    localStorage.setItem('gatorwire:shared:base', JSON.stringify({ sha: 'x', text: t }));
+    localStorage.setItem('gatorwire:workspace:draft', JSON.stringify(changed));
+  }, text());
+  await open(page, '/gatorwire/', '.studio-shell');
+  await expect(state(page)).toHaveText('Only in this browser');
+  await expect(shape(page, 'J-001')).toBeVisible();
+  await expect(page.locator('.gwt-old')).toContainText('changes that were never sent');
+  expect(await page.evaluate(() => localStorage.getItem('gatorwire:shared:token'))).toBeNull();   // the file doesn't need it
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.gwt-old [data-save]').click()]);
+  expect(file.suggestedFilename()).toMatch(/\.json$/);
+  await page.locator('.gwt-old [data-done]').click();
+  expect(await page.evaluate(() => [localStorage.getItem('gatorwire:shared:token'), !!localStorage.getItem('gatorwire:workspace:draft')])).toEqual([null, true]);
+  await expect(page.locator('.os-signin')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('while one.solar is being updated: a calm message, your own copy, and the way in once it\'s there', async ({ page }) => {
+  const problems = await team(page);
+  await page.evaluate((t) => { localStorage.setItem('gatorwire:shared', '{}'); localStorage.setItem('gatorwire:workspace:draft', t); }, text());
+  await sql(page, 'alter function public.gw_home() rename to gw_home_later');   // the page went live before the migration ran
+  await page.clock.install();
+  await become(page, LEAD.email);
+  const bar = page.locator('.gwt-old');
+  await expect(bar).toContainText('GatorWire is being updated');
+  await expect(bar).toHaveCount(1);
+  await expect(shape(page, 'J-001')).toBeVisible();   // what this browser had
+  await page.locator('.gwt-car').click();
+  await expect(page.locator('.pm-pick-opt', { hasText: 'Sign in' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await sql(page, 'alter function public.gw_home_later() rename to gw_home');
+  await page.clock.fastForward(61_000);
+  await bar.getByRole('button', { name: 'Open them' }).click();
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
+  expect(problems).toEqual([]);
+});
+
+test('a guest doesn\'t get the team\'s wiring; a file opened in a car opens on your own', async ({ page }) => {
+  await team(page);
+  await sql(page, `delete from profile_roles where user_id = (select id from profiles where email = 'gia@ufl.edu')`);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'guest' from profiles where email = 'gia@ufl.edu'`);
+  await become(page, 'gia@ufl.edu');
+  await expect(page.locator('.gwt-car')).toContainText('On my own');
+  await expect(shape(page, 'J-001')).toHaveCount(0);
+  await page.locator('.gwt-state').click();
+  await expect(box(page)).toContainText('The team\'s wiring is for people on the team');
+  await sql(page, `update profile_roles set role = 'alumni' where user_id = (select id from profiles where email = 'gia@ufl.edu')`);
+  await become(page, 'gia@ufl.edu');
+  await expect(page.locator('.gwt-car')).toContainText('On my own');
+  await expect(shape(page, 'J-001')).toHaveCount(0);
+  await become(page, LEAD.email);
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
+  await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(text((ds) => { ds.connectors[0].name = 'My own plug'; })) });
+  await page.locator('.ask-dialog [data-ask-ok]').click();
+  await expect(page.locator('.gwt-car')).toContainText('On my own');
+  expect((await stored(page)).connectors[0].name).toBe('Battery plug');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true });
+  test('the car, the state and asking for access fit', async ({ page }) => {
+    await team(page);
+    await become(page, 'vic@ufl.edu');
+    await expect(page.locator('.gwt-car')).toBeInViewport();
+    await expect(page.locator('.gwt-state')).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await menu(page, 'Ask for access to edit');
+    const b = await box(page).boundingBox();
+    expect(b.x >= 0 && b.x + b.width <= 390).toBe(true);
+    await expect(box(page).getByRole('button', { name: 'Ask for access' })).toBeInViewport();
+  });
+});

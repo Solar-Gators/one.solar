@@ -112,17 +112,17 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 
 ## Functions the website calls (56)
 
-- `ev_answer_assignment(id uuid, yes bool, note text)` → jsonb · 134:522
-- `ev_answer_swap(swap uuid, yes bool)` → jsonb · 134:662
-- `ev_assign(role uuid, user uuid, proposed bool)` → jsonb · 134:440
-- `ev_cancel_commitment(id uuid, reason text)` → jsonb · 134:398
+- `ev_answer_assignment(id uuid, yes bool, note text)` → jsonb · 135:522
+- `ev_answer_swap(swap uuid, yes bool)` → jsonb · 135:662
+- `ev_assign(role uuid, user uuid, proposed bool)` → jsonb · 135:440
+- `ev_cancel_commitment(id uuid, reason text)` → jsonb · 135:398
 - `ev_check_in(event uuid, code text, answers jsonb)` → jsonb · 064:569
 - `ev_checkin_code(event uuid)` → jsonb · 064:532
 - `ev_checkin_info(event uuid)` → jsonb · 064:547
 - `ev_clear_proposals(schedule uuid)` → int · 075:1524
 - `ev_copy_schedule(schedule uuid, start date, title text, template bool)` → jsonb · 075:1776
 - `ev_decide_poll(poll uuid, event uuid)` → jsonb · 075:713
-- `ev_decide_signup(id uuid, yes bool)` → jsonb · 134:553
+- `ev_decide_signup(id uuid, yes bool)` → jsonb · 135:553
 - `ev_delete_event(id uuid)` → void · 083:116
 - `ev_delete_poll(poll uuid)` → void · 075:632
 - `ev_delete_schedule(schedule uuid)` → void · 075:849
@@ -131,13 +131,13 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_host_check_in(event uuid, user uuid, late bool, answers jsonb)` → jsonb · 064:604
 - `ev_invite_link(kind text, id uuid, new bool)` → text · 076:213
 - `ev_join_link(token text)` → jsonb · 076:253
-- `ev_move_commitment(id uuid, role uuid)` → jsonb · 134:579
+- `ev_move_commitment(id uuid, role uuid)` → jsonb · 135:579
 - `ev_my_conflicts()` → jsonb · 075:1756
-- `ev_offer_swap(commitment uuid, to uuid, note text)` → jsonb · 134:628
+- `ev_offer_swap(commitment uuid, to uuid, note text)` → jsonb · 135:628
 - `ev_poll_results(poll uuid)` → jsonb · 075:688
 - `ev_propose(schedule uuid, rows jsonb)` → int · 075:1469
-- `ev_publish_proposals(schedule uuid)` → int · 134:490
-- `ev_publish_schedule(schedule uuid, status text, notify bool)` → jsonb · 134:258 · Same as 075, plus what's held.
+- `ev_publish_proposals(schedule uuid)` → int · 135:490
+- `ev_publish_schedule(schedule uuid, status text, notify bool)` → jsonb · 135:258 · Same as 075, plus what's held.
 - `ev_remove_attendance(event uuid, user uuid)` → jsonb · 064:641
 - `ev_restore_attendance(event uuid, user uuid, was jsonb)` → void · 064:655
 - `ev_rsvp(event uuid, answer text, note text)` → jsonb · 064:486
@@ -146,12 +146,12 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_runs_schedule(schedule uuid)` → bool · 075:248
 - `ev_save_availability(poll uuid, marks jsonb, note text)` → jsonb · 075:642
 - `ev_save_category(id uuid, p jsonb)` → jsonb · 064:686 · needs `events.create`
-- `ev_save_event(id uuid, p jsonb)` → jsonb · 134:229 · Same as 076, plus what's held.
+- `ev_save_event(id uuid, p jsonb)` → jsonb · 135:229 · Same as 076, plus what's held.
 - `ev_save_lesson(event uuid, text text, was text)` → jsonb · 121:18
 - `ev_save_list(id uuid, p jsonb)` → jsonb · 075:1830
-- `ev_save_poll(id uuid, p jsonb)` → jsonb · 134:239
+- `ev_save_poll(id uuid, p jsonb)` → jsonb · 135:239
 - `ev_save_roles(event uuid, roles jsonb)` → jsonb · 075:989
-- `ev_save_schedule(id uuid, p jsonb)` → jsonb · 134:248
+- `ev_save_schedule(id uuid, p jsonb)` → jsonb · 135:248
 - `ev_save_series(id uuid, p jsonb, from date)` → jsonb · 075:1148
 - `ev_save_shift(id uuid, p jsonb)` → jsonb · 075:936
 - `ev_save_template(id uuid, p jsonb)` → jsonb · 064:714 · needs `events.create`
@@ -164,7 +164,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_set_excused(event uuid, user uuid, excused bool, note text)` → void · 064:670
 - `ev_set_late(event uuid, user uuid, late bool)` → void · 064:630
 - `ev_set_poll_open(poll uuid, open bool)` → jsonb · 075:617
-- `ev_sign_up(role uuid, note text)` → jsonb · 134:351
+- `ev_sign_up(role uuid, note text)` → jsonb · 135:351
 - `ev_sync()` → int · 075:1916
 - `ev_withdraw_swap(swap uuid)` → void · 075:1728
 - `search_events_extra(q text, limit int)` → jsonb · 075:2002 · Search: events (not each shift), schedules and polls.
@@ -191,7 +191,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_log_about(event uuid, poll uuid, schedule uuid, action text, user uuid, details jsonb)` → void · 075:377
 - `evx_not_a_shift(event uuid)` → void · 075:1937 · ev_save_event and ev_delete_event refuse shifts (064's versions, with that one check added first).
 - `evx_notify(users uuid[], what text, details text, path text)` → void · 075:414
-- `evx_promote(role uuid)` → int · 134:317
+- `evx_promote(role uuid)` → int · 135:317
 - `evx_questions(p jsonb)` → jsonb · 064:295
 - `evx_require_creator()` → void · 075:342 · needs `events.create`
 - `evx_require_member()` → void · 064:202
@@ -202,12 +202,12 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_save_event_064(id uuid, p jsonb)` → jsonb · 103:54 · needs `events.create` · 076's event save; new: the "103" part near the end.
 - `evx_save_poll_075(id uuid, p jsonb)` → jsonb · 075:520
 - `evx_save_schedule_075(id uuid, p jsonb)` → jsonb · 075:741
-- `evx_shift_changed(event uuid, moved bool, cancelled bool, why text)` → void · 134:290 · Same as 075, except: a message about one shift says which one in its link.
+- `evx_shift_changed(event uuid, moved bool, cancelled bool, why text)` → void · 135:290 · Same as 075, except: a message about one shift says which one in its link.
 - `evx_sync_invitees(event uuid)` → uuid[] · 075:443
 - `evx_sync_poll_invitees(poll uuid)` → uuid[] · 075:491
 - `evx_sync_schedule_invitees(schedule uuid)` → uuid[] · 075:474
 - `evx_tell_invited(event uuid, cancelled bool)` → void · 103:17
 - `evx_when(at timestamptz, tz text)` → text · 075:437
-- `evx_with_held(saved jsonb)` → jsonb · 134:220
+- `evx_with_held(saved jsonb)` → jsonb · 135:220
 - `schedules_link_describe(ids uuid[])` → SETOF os_link_row · 075:1977
 - `schedules_link_search(q text, limit int)` → SETOF os_link_row · 075:1985

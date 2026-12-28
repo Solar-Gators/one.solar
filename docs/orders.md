@@ -270,7 +270,7 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
 - **Sponsors:** **⋯ → Settings…** (the board's stages, sponsor types, and which Finances funding line received money goes to) and **⋯ → Tags** (rename or merge tags), both on the Sponsors board.
 - **Finances:** **⋯ → Edit purchase steps…** (the department's purchasing steps), and the **Budget** and **Custom sheets** tabs.
 - **Solar Evals:** the **Rubrics** and **Questions** tabs.
-- **CE Scope Map** (✎ Edit, then Save file) and **GatorWire** (the Share button).
+- **CE Scope Map** (✎ Edit, then Save file) and **GatorWire** (**Who can edit**, under the Saved button).
 
 ---
 

@@ -20,6 +20,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Events | `node tests/run-all.mjs events scheduling invite`; `events`, `scheduling`, `inviteLinks` specs |
 | Solar Evals | `node tests/run-all.mjs eval`; the `eval…` specs |
 | Alumni hub | `node tests/run-all.mjs sgaa`; `sgaa` spec |
+| GatorWire (`tools/gatorwire/`, then `npm run gatorwire`) | `node tests/run-all.mjs site gatorwire`; `gatorwire`, `gatorwireRuns`, `gatorwireTeam` specs |
 | People, roles, Admin | `node tests/run-all.mjs db people`; `smoke`, `onboarding` specs |
 | Comments, mentions, watching, Inbox, links between apps | `node tests/run-all.mjs comments mentions watch inbox link` |
 | Notification emails | `node tests/run-all.mjs notify` |

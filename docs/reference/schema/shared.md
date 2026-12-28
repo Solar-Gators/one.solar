@@ -65,15 +65,17 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (38)
+## Functions the website calls (40)
 
-- `log_client_error(p jsonb)` → void · 134:1045 · signed-out too · 046, and 134: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
+- `log_client_error(p jsonb)` → void · 135:1047 · signed-out too · 046, and 134: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
-- `my_held_notifications()` → int · 134:212
-- `my_inbox()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_held_notifications()` → int · 135:212
+- `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 117:214 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
-- `my_notice_updates()` → jsonb · 118:116
+- `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_notice_updates()` → jsonb · 134:577
 - `my_notice_updates_113()` → jsonb · 113:105
+- `my_notice_updates_118()` → jsonb · 118:116
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
@@ -97,7 +99,7 @@ Read: only through functions
 - `retry_notification(id bigint)` → void · 124:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 124:186 · needs `site.admin` · The Admin was told what the doubt is, and wants it sent.
 - `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
-- `send_held_notifications(only_count bool)` → jsonb · 134:180 · needs `site.admin`
+- `send_held_notifications(only_count bool)` → jsonb · 135:180 · needs `site.admin`
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
@@ -121,10 +123,10 @@ Read: only through functions
 - `my_display_name()` → text · 001:253
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
-- `notification_doubt(m notification_outbox)` → text · 134:78 · Same as 124, plus: held back.
-- `notification_held_about(m notification_outbox)` → text · 134:165
-- `notification_held_outdated(m notification_outbox)` → text · 134:90
-- `notification_is_change(event text, payload jsonb)` → bool · 134:34
+- `notification_doubt(m notification_outbox)` → text · 135:78 · Same as 124, plus: held back.
+- `notification_held_about(m notification_outbox)` → text · 135:165
+- `notification_held_outdated(m notification_outbox)` → text · 135:90
+- `notification_is_change(event text, payload jsonb)` → bool · 135:34
 - `notification_outdated(event text, request uuid, payload jsonb)` → text · 124:40 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
@@ -146,7 +148,7 @@ Read: only through functions
 
 ## Trigger functions (6)
 
-- `notification_sender_limit` · 134:42
+- `notification_sender_limit` · 135:42
 - `notify_status_change` · 033:156 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
 - `os_notice_eval` · 105:32

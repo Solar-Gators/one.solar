@@ -160,7 +160,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `approver_needed()` → TABLE(user_id uuid, why text) · 117:87
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, OUT o_data jsonb, OUT o_errors text[])` → record · 002:137 · Validates and cleans the answers to custom (non built-in) fields.
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
-- `compute_approval_plan(request_id uuid)` → jsonb · 134:1178 · Same as 010, 053, 048 and 027, except: a deleted account is nobody to pick or to match by name.
+- `compute_approval_plan(request_id uuid)` → jsonb · 135:1180 · Same as 010, 053, 048 and 027, except: a deleted account is nobody to pick or to match by name.
 - `current_season()` → text · 006:15
 - `describe_request_changes(old jsonb, new jsonb, form jsonb)` → text[] · 013:57 · What changed between two snapshots, in words: "Needed by: 2026-10-30 → 2026-11-05", "Item 2 Unit price: 5 → 7…
 - `field_visible(field jsonb, request jsonb, item jsonb)` → bool · 009:29 · Is a field shown, given its showIf condition? Item fields look at their own item first, then the request.
@@ -214,7 +214,7 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
 - `os_notice_request` · 113:31
-- `request_item_limits` · 134:1145
-- `request_items_were` · 134:1129 · Saving a draft takes its items out and puts them in again, so what was taken out is remembered until the save…
-- `request_limits` · 134:1096 · An older order over a limit can still be saved and moved on; it just can't grow.
+- `request_item_limits` · 135:1147
+- `request_items_were` · 135:1131 · Saving a draft takes its items out and puts them in again, so what was taken out is remembered until the save…
+- `request_limits` · 135:1098 · An older order over a limit can still be saved and moved on; it just can't grow.
 - `requests_fill_subsystem` · 099:604
