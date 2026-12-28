@@ -116,7 +116,7 @@ Read: `(( SELECT inv_can_view() AS inv_can_view) AND (EXISTS ( SELECT 1 FROM pm_
 - `inventory_import(op uuid, p jsonb)` → jsonb · 050:2290 · needs `inventory.manage`
 - `inventory_link_order_line(line uuid, item uuid, units_per numeric)` → void · 050:1754 · needs `inventory.receive` / `inventory.manage`
 - `inventory_order_lines(request uuid, open_only bool)` → jsonb · 099:139 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage`
-- `inventory_overview()` → jsonb · 143:597 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage` · waitingLines counts exactly the lines on the Receive page (inventory_order_lines): ordered ones not put away…
+- `inventory_overview()` → jsonb · 143:596 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage` · waitingLines counts exactly the lines on the Receive page (inventory_order_lines): ordered ones not put away…
 - `inventory_quarantine(op uuid, p jsonb)` → jsonb · 050:1650 · needs `inventory.manage` / `inventory.receive` / `inventory.count`
 - `inventory_receive(op uuid, p jsonb)` → jsonb · 050:1432 · needs `inventory.receive` / `inventory.manage`
 - `inventory_receive_order(op uuid, p jsonb)` → jsonb · 050:1791 · needs `inventory.manage` / `inventory.receive`
