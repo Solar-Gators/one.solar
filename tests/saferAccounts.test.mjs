@@ -1,5 +1,5 @@
 /**
- * Safer accounts (migration 135): deleting an account keeps the name on the work, names, private work on the alumni page,
+ * Safer accounts (migration 138): deleting an account keeps the name on the work, names, private work on the alumni page,
  * orders imported from a spreadsheet, personal details that go after a year, links on orders, and signed-out errors.
  *
  *   node tests/saferAccounts.test.mjs
