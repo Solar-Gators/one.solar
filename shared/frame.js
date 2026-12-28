@@ -125,7 +125,7 @@ function sidebarHTML({ app, apps, member, can }) {
     const external = /^https?:/i.test(a.href);
     const on = a.id === app;
     return `<div class="os-app${on ? ' open' : ''}" data-app-id="${esc(a.id)}">
-      <a class="os-row" href="${esc(external ? a.href : appUrl(a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${icon(ICONS[a.id] ? a.id : 'link')}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
+      <a class="os-row" href="${esc(external ? a.href : appUrl(on && a.id === 'projects' ? 'projects/#/projects' : a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${icon(ICONS[a.id] ? a.id : 'link')}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
       ${on ? '<div class="os-subs" data-os-subs></div>' : ''}
     </div>`;
   };
@@ -196,7 +196,7 @@ export function updateCrumbs() {
     box = document.createElement('nav');
     box.className = 'os-crumbs';
     box.setAttribute('aria-label', 'Breadcrumb');
-    bar.querySelector('.brand')?.after(box);
+    (bar.querySelector('a.brand-app') || bar.querySelector('.brand'))?.after(box);
   }
   const main = document.getElementById('app');
   const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
@@ -213,7 +213,7 @@ export function updateCrumbs() {
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
   document.querySelectorAll('.os-subnav details').forEach((d) => { if (d.querySelector('a.active')) d.open = true; });
   box.innerHTML = [
-    inside ? (inside.name ? `${sep}<a href="${esc(inside.href)}">${esc(inside.name)}</a>` : '') : section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
+    inside ? (inside.name ? `${sep}<a href="${esc(inside.href)}" data-up>${esc(inside.name)}</a>` : '') : section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
     last ? `${sep}<span aria-current="page" class="${/^[A-Z0-9]+-\d+$/i.test(named) ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
   ].join('');
 }
@@ -264,6 +264,13 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   // ---- top bar: the app's name, Create, the bell ----
   const bar = document.querySelector('.topbar-inner');
   if (bar) {
+    // "Workbench" at the top left goes to its front page (it's inside the logo's link, which goes to Today: so it moves out of it)
+    const name = bar.querySelector('.brand > .brand-app');
+    if (name && app === 'projects') {
+      const a = Object.assign(document.createElement('a'), { className: 'brand-app', href: appUrl('projects/#/projects'), textContent: name.textContent, title: 'Workbench\'s front page' });
+      name.closest('.brand').after(a);
+      name.remove();
+    }
     const tools = document.createElement('div');
     tools.className = 'os-tools';
     const items = member ? createItems(app, can) : [];

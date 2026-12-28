@@ -2,9 +2,11 @@
  * "Peek": a click on a row in a list opens that record in a panel on the right, without leaving the list
  * (Orders → Requests, Inventory → Items; W1: Workbench work items from the List, Board, Backlog, Timeline and
  * Calendar). The panel shows the record's own page, so everything on it works the same.
- *   - Esc or × closes it; ↑ / ↓ (or K / J) open the previous / next row; "Open full page" goes to the record's page.
+ *   - Only × or Esc closes it, never something done to the record. Esc first closes what's open in it, or leaves the box
+ *     being written in. ↑ / ↓ (or K / J) open the previous / next row; "Open full page" goes to the record's page.
  *   - Ctrl / ⌘ / Shift / middle click, and phones (up to 760px wide), still open the full page.
- *   - Anything changed in the panel shows in the list once the panel closes.
+ *   - Drawn again after a save, it keeps its place, the focus and what was being typed (keepTyping.js). Anything changed
+ *     in it shows in the list behind it: at once where the address says which record is open (share), else when it closes.
  *   - Opened from the keyboard, the panel takes the keyboard; closing it goes back to the row.
  *
  *   bindPeek(listContainer, { ctx: { config, rerender } });        // rows: <tr data-href="#/requests/SG27-104">
@@ -13,6 +15,9 @@
  *   with the record open can be copied and sent; openPeek(container, href, opts) opens one from such an address.
  */
 import { esc, errorBox } from './ui.js';
+import { carryTyping, restoreTyping } from './keepTyping.js';
+import { toast } from '../../shared/toast.js';
+import { draftOwner } from '../../shared/drafts.js';
 
 // Which pages can be peeked, by their address: the record's id from the address, and how to draw its page.
 const KINDS = [
@@ -49,7 +54,7 @@ function rowsOf(list) {
   });
 }
 
-async function close({ refresh = true } = {}) {
+async function close({ refresh = true, leaving = false } = {}) {
   if (!panel) return;
   const p = panel;
   const had = p.el.contains(document.activeElement);
@@ -58,24 +63,29 @@ async function close({ refresh = true } = {}) {
   document.body.classList.remove('has-peek');
   document.querySelectorAll('.is-peeked').forEach((r) => r.classList.remove('is-peeked'));
   removeEventListener('hashchange', onHash);
-  if (p.share) history.replaceState(history.state, '', p.share(null));
+  // on the way to another page the address is that page's already: putting the board's there would send the next save back to the board
+  if (p.share && !leaving) history.replaceState(history.state, '', p.share(null));
   document.removeEventListener('keydown', onKey, true);
   if (refresh) focusRow(p.lastRow);
-  if (!refresh || !p.changed || !p.list.isConnected) return;
+  if (!refresh || !p.changed || !(p.share || p.list.isConnected)) return;
   await p.ctx.rerender?.();
   // the list was drawn again, so that row is a new one (unless they've gone on to something else meanwhile)
   if (!had || panel || document.activeElement !== document.body) return;
   const list = p.list.isConnected ? p.list : p.list.id && document.getElementById(p.list.id);
   if (list) focusRow(rowsOf(list).find((r) => hrefOf(r) === p.href));
 }
-const onHash = () => close({ refresh: false });   // a link in the panel went to another page
+const onHash = () => close({ refresh: false, leaving: true });   // a link in the panel went to another page
 
 function onKey(e) {
   if (!panel || document.querySelector('dialog[open], .os-pal:not([hidden])')) return;
   if (e.key === 'Escape') {
+    const t = e.target, menu = panel.body.querySelector('details[open].pm-more, details[open].head-more');
+    if (menu) menu.open = false;
+    else if (document.querySelector('.pm-pick, .rt-link:not([hidden])') || t.closest?.('.pm-ief')) return;   // it closes itself
+    else if (typing(t)) return void setTimeout(() => document.activeElement === t && !e.defaultPrevented && t.blur());   // out of the box; the next Esc closes the panel
+    else close();
     e.preventDefault();
-    e.stopPropagation();
-    return close();
+    return e.stopPropagation();
   }
   if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
   const step = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[e.key];
@@ -143,16 +153,22 @@ async function show(list, row, ctx, share = null, takeKeyboard = false) {
     if (had && !p.el.contains(document.activeElement)) p.el.focus({ preventScroll: true });
   };
   const draw = async () => {
-    const target = document.createElement('div');
+    const target = document.createElement('div'), who = draftOwner(), again = !!p.body.querySelector('.peek-page');
     target.className = 'peek-page';
     try {
       const view = await found.kind.view();
       await view(target, { ...ctx, params: { id: found.id, query: new URLSearchParams(), parts: [found.id] }, rerender: () => ((p.changed = true), draw().then(() => refreshList(p))) });
     } catch (err) {
+      if (again && panel === p && p.seq === seq) return void toast('It\'s saved, but the newest version didn\'t load. Close it and open it again.', 'bad');
       target.innerHTML = errorBox(err);
     }
     if (panel !== p || p.seq !== seq) return;   // closed, or another row was picked meanwhile
-    keep(() => p.body.replaceChildren(target));
+    const typeOn = again && carryTyping(p.body, target, who);
+    keep(() => {
+      p.body.replaceChildren(target);
+      if (typeOn) typeOn();
+      restoreTyping(target);
+    });
   };
   keep(() => (p.body.innerHTML = `<p class="muted peek-loading">Loading ${esc(found.kind.label.toLowerCase())}…</p>`));
   await draw();
@@ -171,7 +187,13 @@ function steps() {
 
 /** Something was saved in the panel: a queue behind it (ctx.live) is drawn again straight away, counts included. */
 async function refreshList(p) {
-  if (panel !== p || !p.ctx.live || !p.list.id) return;
+  if (panel !== p) return;
+  if (p.share) {   // the page draws itself again behind the panel, and openPeek hands it the new list
+    clearTimeout(p.later);
+    p.later = setTimeout(() => { if (panel === p) ((p.changed = false), p.ctx.rerender?.()); }, 400);
+    return;
+  }
+  if (!p.ctx.live || !p.list.id) return;
   await p.ctx.rerender();
   const list = document.getElementById(p.list.id);
   if (panel !== p || !list) return;
@@ -218,9 +240,18 @@ export function openPeek(list, href, { ctx, share = null }) {
   if (!kindOf(href) || narrow()) return false;
   const a = [...(list?.querySelectorAll('a[href^="#/"]') || [])].find((x) => x.getAttribute('href') === href) || Object.assign(document.createElement('a'), { href });
   if (!a.isConnected) a.setAttribute('href', href);
+  if (panel?.href === href) {   // it's open already: only the list behind it is new
+    Object.assign(panel, { list: list || document.body, ctx, share, lastRow: a });
+    if (a.isConnected) markOf(a).classList.add('is-peeked');
+    steps();
+    return true;
+  }
   show(list || document.body, a, ctx, share);
   return true;
 }
+
+/** The record in the panel is gone (deleted): close it, and draw the list without it. */
+export const closeAfter = () => { if (panel) panel.changed = true; close(); };
 
 /** Close the panel (e.g. before a list redraws itself from scratch). */
 export const closePeek = () => close({ refresh: false });

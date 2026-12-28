@@ -999,7 +999,7 @@ await test('budgets can block the approval that would go over', async () => {
   const first = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
   await review(ce, first, 'approve');
   const second = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
-  await rejects(review(ce, second, 'approve'), /would put Aero \$20\.00 over budget\./);
+  await rejects(review(ce, second, 'approve'), /This goes over its budget\. To approve it anyway/); // this CE can't see Finances here (136)
   assert.equal(await statusOf(second), 'Submitted');
   await review(ce, second, 'reject', 'Over budget'); // rejecting is always allowed
   // Without "block" it's only shown on the website.
@@ -1222,7 +1222,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
   assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [], rev: 1 });   // 095: rev goes up with each change
   assert.ok(Array.isArray(wf.rules)); // the rules are left alone
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], unit_price: 400 }]));
-  await rejects(review(ce, number, 'approve'), /would put Aero \$470\.00 over budget\..*add a note saying why/);
+  await rejects(review(ce, number, 'approve'), /This goes over its budget\..*add a note saying why/);
   await review(ce, number, 'approve', 'Competition is next week');
   assert.equal(await statusOf(number), 'Approved');
   const { rows } = await db.query(`select comment from approvals a join requests r on r.id = a.request_id where r.request_number = $1`, [number]);
@@ -1583,9 +1583,13 @@ await test('Budget categories: rename, combine (budgets add up), delete, and kee
   const cat = async (description) => (await db.query(`select category from finance_purchases where description = $1`, [description])).rows[0].category;
   await as(treasurer, () => rpc('set_budgets', [{ field: 'subsystem', amounts: { 'Old A': '100', 'Old B': '50', Suspension: '10' }, block: false, order: ['Suspension', 'Old A', 'Old B', ' '] }]));
   assert.deepEqual((await budgetsNow()).order, ['Suspension', 'Old A', 'Old B']);
-  for (const [description, category, season] of [['Seat foam', 'old a', thisSeason], ['Old harness', 'Old A', '2020-2021'], ['Visor', 'Old B', thisSeason]]) {
+  for (const [description, category, season] of [['Seat foam', 'old a', thisSeason], ['Visor', 'Old B', thisSeason]]) {
     await as(treasurer, () => rpc('save_purchase', [null, { description, amount: '5', category, season }]));
   }
+  await as(treasurer, () => rejects(rpc('save_purchase', [null, { description: 'Old harness', amount: '5', category: 'Old A', season: '2020-2021' }]), /2020-2021 has ended/));   // 138
+  await db.query(`select set_config('onesolar.season_fix', 'on', false)`);   // one from back then
+  await db.query(`insert into finance_purchases (season, description, amount, category) values ('2020-2021', 'Old harness', 5, 'Old A')`);
+  await db.query(`select set_config('onesolar.season_fix', '', false)`);
   // A request answering Suspension, moved to Old A by the Treasurer.
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Suspension' }));
   await review(ce, number, 'approve');
@@ -1595,9 +1599,9 @@ await test('Budget categories: rename, combine (budgets add up), delete, and kee
 
   await as(member, () => rejects(rpc('rename_category', ['Old A', 'X', false]), /Only the Treasurer/));
   await as(treasurer, () => rejects(rpc('rename_category', ['Old A', '  ', false]), /Give the category a name/));
-  // Rename: every season, the request's line too; the budget and its place go along.
-  assert.equal((await as(treasurer, () => rpc('rename_category', ['Old A', 'Cost center 1', false]))).rows[0].result, 3);
-  assert.deepEqual([await cat('Seat foam'), await cat('Old harness'), await linked()], ['Cost center 1', 'Cost center 1', 'Cost center 1']);
+  // Rename: this season's, the request's line too; the budget and its place go along. A season that ended keeps its names (138).
+  assert.equal((await as(treasurer, () => rpc('rename_category', ['Old A', 'Cost center 1', false]))).rows[0].result, 2);
+  assert.deepEqual([await cat('Seat foam'), await cat('Old harness'), await linked()], ['Cost center 1', 'Old A', 'Cost center 1']);
   let b = await budgetsNow();
   assert.deepEqual([b.amounts, b.order], [{ Suspension: '10', 'Old B': '50', 'Cost center 1': '100.00' }, ['Suspension', 'Cost center 1', 'Old B']]);
   // Combine: budgets add up.

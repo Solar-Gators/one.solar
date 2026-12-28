@@ -68,7 +68,7 @@ export async function renderTreasurer(el, { config, rerender }) {
       ? `<div class="alert alert-warning small">Over budget: ${budgets
           .filter((b) => b.over)
           .map((b) => `<strong>${esc(b.value)}</strong> by ${fmtMoney(-b.remaining)}`)
-          .join(', ')}. <a href="#/finances">See budgets in Finances</a></div>`
+          .join(', ')}. <a href="#/finances/budget">See budgets in Finances</a></div>`
       : ''}
     ${budgets.some((b) => b.near)
       ? `<p class="hint">Nearly used up: ${budgets.filter((b) => b.near).map((b) => `<strong>${esc(b.value)}</strong> ${Math.round((b.used / b.amount) * 100)}%, ${fmtMoney(b.remaining)} left`).join(' · ')}</p>`

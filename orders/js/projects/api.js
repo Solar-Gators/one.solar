@@ -29,6 +29,7 @@ function unwrap({ data, error }) {
 }
 const rows = async (build) => unwrap(await allPages(build));
 const call = async (fn, args) => unwrap(await supabase.rpc(fn, args));
+const sayWhat = (page, q) => (page.items.forEach((i) => i.found && (i.found.q = q.trim())), page);
 /** 074: { cars: filter } (the car cycles chosen at the top, cycles.js carFilter) added to the search's filter. */
 const only = ({ cars, ...p }) => (!cars ? p : { ...p, filter: { all: [...(p.filter ? [p.filter] : []), cars] } });
 const of = (table, projectId, order = 'id') => rows(() => supabase.from(table).select('*').eq('project_id', projectId).order(order).order('id'));
@@ -44,10 +45,14 @@ export const pm = {
   /** Who leads a subsystem (118): user ids. */
   subsystemLeads: (id) => call('subsystem_leads', { p_sub: id }),
   myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', userId).order('main', { ascending: false })) : []),
+  /** Who is in a subsystem (People): they can work in its Space without being added to it. */
+  subsystemPeople: async (id) => unwrap(await supabase.from('person_org').select('user_id, leads').eq('subsystem_id', id).order('leads', { ascending: false })),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),
   divisions: () => rows(() => supabase.from('org_divisions').select('*').order('sort').order('name').order('id')),
+  /** The 3D car for the first page (140): { path, parts }, or null. */
+  carModel: () => call('pm_car_model'),
   subsystems: () => rows(() => supabase.from('org_subsystems').select('*').order('sort').order('name').order('id')),
 
   /** Everything that says how a project works. */
@@ -67,13 +72,14 @@ export const pm = {
     const [statuses, types, transitions, fields, layouts] = await Promise.all([get('pm_statuses'), get('pm_types'), get('pm_transitions'), get('pm_fields'), get('pm_layouts')]);
     return { statuses, types, transitions, fields, layouts };
   },
-  search: (p) => call('pm_search', { p: only(p) }),
+  /** { total, items }; with `q`, an item found by what's written in it says where: found { in, text, q } (139). */
+  search: async (p) => sayWhat(await call('pm_search', { p: only(p) }), p.q),
   /** Every item matching a filter, a page at a time, up to `max` (boards, timelines, calendars). */
   async searchAll(p, max = 3000) {
     const items = [];
     let total = 0;
     for (let offset = 0; offset < max; offset += 1000) {
-      const page = await call('pm_search', { p: { ...only(p), limit: 1000, offset } });
+      const page = sayWhat(await call('pm_search', { p: { ...only(p), limit: 1000, offset } }), p.q);
       total = page.total;
       items.push(...page.items);
       if (items.length >= total || !page.items.length) break;
@@ -190,6 +196,11 @@ export const pm = {
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
   comment: (itemId, body, mentions) => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }),
+  /** 139: pin a comment to the top of its item, or unpin it. */
+  pinComment: (id, on) => call('pm_pin_comment', { p_id: id, p_on: on }),
+  /** 139: a folder path next to the item's files (text only), and a name for a file, link or path. */
+  addPath: (itemId, path, label = '') => call('pm_add_path', { p_item: itemId, p_path: path, p_label: label }),
+  nameFile: (id, label) => call('pm_name_file', { p_id: id, p_label: label }),
   editComment: (id, body) => call('pm_edit_comment', { p_id: id, p_body: body }),
   /** 127: one change to a checklist, { kind: 'add' | 'tick' | 'remove', id, text, done }; gives back the whole list after it. */
   saveCheck: (itemId, c) => (c.kind === 'add' ? call('pm_add_check', { p_item: itemId, p_step: c.id, p_text: c.text })

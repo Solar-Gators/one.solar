@@ -156,7 +156,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
 
   el.innerHTML = `
     ${takeFlash()}
-    ${adminHeader('workflow', 'Who approves which requests. Budgets are set by the Treasurer on the <a href="#/finances">Finances page</a>.')}
+    ${adminHeader('workflow', 'Who approves which requests. Budgets are set by the Treasurer on the <a href="#/finances/budget">Finances page</a>.')}
     <div id="wf-errors"></div>
     <section class="card">
       <div class="card-head"><h2>Approval rules</h2><button type="button" class="btn btn-sm" id="add-rule">+ Add rule</button></div>

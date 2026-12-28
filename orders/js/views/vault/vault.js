@@ -1,7 +1,7 @@
 /**
  * PLM Vault: #/vault (the divisions), #/vault/d/<division>, #/vault/s/<subsystem>, #/vault/f/<project or folder>. Works like a folder window:
  * the folder list on the left, what's in the open folder in the middle, a file's details on the right. Leads and above set it
- * up; it starts empty. How it looks (columns, sizes, sorting, pins) is each person's own. The 3D model (model.js) is a second way
+ * up; it starts empty. How it looks (columns, sizes, sorting, pins) is each person's own. The 3D model (js/car/model.js) is a second way
  * in: the Vault opens on it when the car has one, and its assemblies open the folders the leads chose.
  */
 import { esc, fmtDate, moreMenu, takeFlash } from '../../ui.js';
@@ -9,10 +9,10 @@ import { ask, askText } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { friendlyMessage } from '../../messages.js';
 import { vaultApi } from '../../vault/api.js';
-import { labelOf } from '../../vault/areas.js';
+import { labelOf } from '../../car/areas.js';
 import { divisionsOf, COLUMNS, readView, buildTree, sorted, grouped, search, fileType, openLabel } from '../../vault/core.js';
 import { aroundHtml } from '../../vault/around.js';
-import { SKIES, lookOf, weatherNow } from '../../vault/sky.js';
+import { SKIES, lookOf, weatherNow } from '../../car/sky.js';
 import { newProject, newFolders, fileForm, phasesForm, moveForm, linkForm, removedList } from './dialogs.js';
 
 const PATHS = {
@@ -207,7 +207,7 @@ export async function renderVault(el, ctx) {
       if (car3d?.path !== model.path || car3d.view?.gone) {
         car3d?.view?.dispose();
         const mine = (car3d = { path: model.path, view: null });
-        const { openModel } = await import('./model.js');
+        const { openModel } = await import('../../car/model.js');
         const view3 = await openModel(await vaultApi.modelFile(model.path), { onPick: (a, part) => mine.tap(a, part), onHover: (a, e) => mine.hover(a, e) });
         mine.view = view3;
       }

@@ -67,6 +67,7 @@ export async function signOut(page) {
 export async function createFromMenu(page, hrefEnd) {
   // a page's own button may be in its place; the arrow beside it opens the menu then (shared/main-action.js)
   const more = page.locator('.os-create-more');
+  await page.locator('.os-create-btn').waitFor();
   await (await more.isVisible() ? more : page.locator('.os-create-btn')).click();
   const entry = page.locator(`.os-create-pop a[href$="${hrefEnd}"]`);
   if (await entry.isVisible()) return entry.click();

@@ -80,7 +80,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
             <td class="${r.late ? 'is-late' : ''}">${r.late ? `${r.late} h` : ''}</td>${w.weeks.map((wk) => cell(r, wk)).join('')}<td>${r.undated ? `${r.undated} h` : ''}</td><td><strong>${Math.round(r.total * 10) / 10} h</strong></td><td>${r.hours ?? '<span class="muted">—</span>'}</td></tr>`).join('')
             || '<tr><td colspan="12" class="muted">No open items in scope.</td></tr>'}</tbody></table></div>
         <p class="hint">A red week means more estimated hours are due that week than the person says they have.</p>
-        ${about('<p>Each person sets their hours a week in Inbox → "What I get notified about". Items without an estimate count as 0 hours and are listed as "not estimated".</p>', 'How this works', 'projects-workload')}</section>
+        ${about('<p>Each person sets their hours a week on <a href="../account/">My account</a>. Items without an estimate count as 0 hours and are listed as "not estimated".</p>', 'How this works', 'projects-workload')}</section>
       <section class="card"><h2>Estimated open work by subsystem</h2>${bySub.size ? `<ul class="pm-hbars">${[...bySub].sort((x, y) => y[1] - x[1]).map(([id, h]) => `<li><span>${esc(b.subsystemById.get(id)?.name || b.divisionById.get(id)?.name || 'No subsystem')}</span>
         <span class="pm-hbar" style="--w:${Math.round((h / most) * 100)}%"></span><span>${Math.round(h)} h</span></li>`).join('')}</ul>` : none('Nothing open.')}</section>`;
     return bindScope();

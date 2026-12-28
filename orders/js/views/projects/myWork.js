@@ -1,5 +1,5 @@
 /**
- * Projects → My work: what's on my plate, without needing to know how any project is set up. Overdue and due
+ * Projects → My work: the 3D car and the Spaces (car.js), then what's on my plate, without needing to know how any project is set up. Overdue and due
  * soon first, what's blocked and why, what's waiting for my approval, and a quick way to move each item along.
  * Every list has the same columns, so titles, dates and statuses line up down the whole page. Select shows tick boxes.
  * At the bottom: what I've worked on lately (changed in the last 30 days) and what I've opened lately on this device.
@@ -14,6 +14,7 @@ import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { recentItems } from './command.js';
+import { carPart, bindCar } from './car.js';
 
 const view = { picking: false, group: 'when', show: 'open', other: 'watching' };
 
@@ -23,12 +24,13 @@ export async function renderMyWork(el, { config, rerender }) {
   const b = await loadBase();
   const load = softReads();
   const viewedKeys = recentItems().map((r) => r.key);
-  const [{ items: mine }, { items: watching }, approvals, { items: workedOn }, { items: viewedRaw }] = await Promise.all([
+  const [{ items: mine }, { items: watching }, approvals, { items: workedOn }, { items: viewedRaw }, model] = await Promise.all([
     pm.search({ filter: { f: 'mine' }, limit: 500, sort: 'due' }),
     pm.search({ filter: { all: [{ f: 'watching' }, { not: { f: 'mine' } }, { f: 'category', op: 'ne', v: 'done' }] }, limit: 50, sort: 'updated', dir: 'desc' }),
     pm.approvals(),
     load(pm.search({ filter: { f: 'worked_on' }, limit: 30, sort: 'updated', dir: 'desc' }), { items: [] }, 'what you worked on'),
     viewedKeys.length ? load(pm.search({ filter: { f: 'key', op: 'in', v: viewedKeys }, limit: 8 }), { items: [] }, 'what you viewed') : { items: [] },
+    Number(config.schemaVersion) >= 140 ? pm.carModel().catch(() => null) : null,   // without it: the list of Spaces only
   ]);
   const viewed = viewedRaw.sort((a, c) => viewedKeys.indexOf(a.key) - viewedKeys.indexOf(c.key));
   const projectIds = [...new Set([...mine, ...watching, ...workedOn, ...viewed].map((i) => i.project_id).concat(approvals.map((a) => a.project_id)))];
@@ -82,22 +84,18 @@ export async function renderMyWork(el, { config, rerender }) {
       <div class="pm-work-act">${mineToDecide ? `<button type="button" class="btn btn-sm btn-primary" data-approve="${esc(a.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(a.id)}">Send back</button>` : '<span class="chip-tone tone-amber">Waiting for approval</span>'}</div></li>`;
   };
 
-  el.innerHTML = `${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
-    `${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
-     <button type="button" class="btn btn-primary" data-new-mine data-shortcut="create">+ New item</button>${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
+  el.innerHTML = `${carPart(b, model)}${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
+    `<label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option><option value="project" ${view.group === 'project' ? 'selected' : ''}>Space</option><option value="status" ${view.group === 'status' ? 'selected' : ''}>Status</option></select></label>${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
+     ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
     ${load.note()}
-    <div class="pm-filters">
-      <label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option>
-        <option value="project" ${view.group === 'project' ? 'selected' : ''}>Space</option><option value="status" ${view.group === 'status' ? 'selected' : ''}>Status</option></select></label>
-    </div>
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
     ${toApprove.length ? `<section class="card pm-work-group is-warn"><h2>Waiting for your approval <span class="muted">${toApprove.length}</span></h2><ul class="pm-work-list">${toApprove.map((a) => approvalRow(a, true)).join('')}</ul></section>` : ''}
     ${open.length ? table(sections.map(block).join('')) : emptyState(b)}
     ${asked.length ? `<section class="card pm-work-group"><h2>You asked for approval <span class="muted">${asked.length}</span></h2><ul class="pm-work-list">${asked.map((a) => approvalRow(a, false)).join('')}</ul></section>` : ''}
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
       ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}`;
+  bindCar(el, b, model);
   el.classList.toggle('is-picking', view.picking);
-  el.querySelector('[data-new-mine]').onclick = () => import('./command.js').then((m) => m.newItem());
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
     view.picking = !view.picking;
     el.classList.toggle('is-picking', view.picking);
@@ -143,9 +141,9 @@ function emptyState(b) {
   const near = b.projects.filter((p) => !p.archived_at && ((sub && p.subsystem_id === sub) || (!sub && div && p.division_id === div)));
   const where = sub ? b.subsystemById.get(sub)?.name : div ? b.divisionById.get(div)?.name : '';
   return `<div class="empty"><p><strong>Nothing assigned to you right now.</strong></p>
-    <p>When someone makes you the owner of an item, or adds you as a collaborator, it shows here. You can also add something for yourself above.</p>
+    <p>When someone makes you the owner of an item, or adds you as a collaborator, it shows here. ${b.projects.some((p) => !p.archived_at && can(b, p.id, 'create')) ? ' You can also add something for yourself above.' : ''}</p>
     ${near.length ? `<p>${esc(where)}'s spaces:</p><p class="pm-empty-links">${near.map((p) => `<a class="btn btn-sm" href="${projectHref(p.key)}">${esc(p.name)}</a>`).join(' ')}</p>` : ''}
-    <p><a class="btn btn-primary" href="#/projects/all">Look at the spaces</a> <button type="button" class="btn btn-ghost" data-shortcuts>Keyboard shortcuts</button></p></div>`;
+    <p><a class="btn" href="#/projects/all">Look at the spaces</a> <button type="button" class="btn btn-ghost" data-shortcuts>Keyboard shortcuts</button></p></div>`;
 }
 
 /**

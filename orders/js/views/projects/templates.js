@@ -21,7 +21,7 @@ export async function renderTemplates(el, { config, rerender }) {
   const configurable = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'configure'));
 
   el.innerHTML = `${takeFlash()}${header('Templates', 'Reusable space set-ups. A new space starts from one; a running space can take parts of one.',
-    `${configurable.length ? '<button type="button" class="btn btn-primary" id="tpl-new">Save a space as a template</button>' : ''}<input type="file" id="tpl-import" accept=".json,application/json" hidden>
+    `${configurable.length ? '<button type="button" class="btn" id="tpl-new">Save a space as a template</button>' : ''}<input type="file" id="tpl-import" accept=".json,application/json" hidden>
      ${moreMenu(['<button type="button" id="tpl-import-pick">Import a file…</button>'])}`)}
     <div class="pm-project-grid">${templates.map((t) => `<section class="card pm-template" data-template="${esc(t.id)}">
       <h3>${esc(t.name)}</h3><p>${esc(t.description || 'No description.')}</p>

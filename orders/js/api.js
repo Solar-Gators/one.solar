@@ -420,18 +420,10 @@ export const api = {
    * 125: this season's budgets and how much of each is used, added up by the database (the same sum as its approval check):
    * [{ value, amount, used, pending, remaining, over, near }]. `used` counts approved, ordered and received requests plus
    * the Treasurer's own purchases; `pending` is what's waiting for approval. except: a request to leave out (the one
-   * being edited). Only for people who see Finances (seesBudgets in workflow.js); everyone else asks one of the two below.
+   * being edited). Only for people who see Finances (seesBudgets in workflow.js); nobody else is told about budgets (136).
    */
   async budgetUse(except = null) {
     return budgetRows(unwrap(await supabase.rpc('budget_use', { p_except: except })));
-  },
-  /** 125: which of these requests put a budget over, and by how much: [{ id, name, over }]. */
-  async budgetOver(ids) {
-    return ids.length ? unwrap(await supabase.rpc('budget_over', { p_requests: ids.slice(0, 500) })) : [];
-  },
-  /** 125: by how much `total` on this budget line would go over: { name, over }, or null when it fits. */
-  async budgetOverIf(line, total, except = null) {
-    return unwrap(await supabase.rpc('budget_over_if', { p_line: line, p_total: total, p_except: except }));
   },
   /** 058: the latest money moves, newest first. */
   async budgetMoves(limit = 50) {
@@ -461,6 +453,15 @@ export const api = {
     seen.set(`purchase:${out.id}`, out.updated_at);
     return out.id;
   },
+  /**
+   * 137: several at once, all or none, each with the checks savePurchase has: [{ id | request_id, fields }], or for a request
+   * that follows its Budget line { request_id, line, was }. Returns [{ id }] in the same order (null for a Budget line).
+   */
+  async savePurchases(changes) {
+    const out = unwrap(await supabase.rpc('save_purchases', { p_changes: changes.map((c) => ({ ...c, expected: (c.id && seen.get(`purchase:${c.id}`)) || null })) }));
+    for (const x of out) if (x.id) seen.set(`purchase:${x.id}`, x.updated_at);
+    return out;
+  },
   async deletePurchase(id) {
     unwrap(await supabase.rpc('delete_purchase', { p_id: id }));
   },
@@ -470,6 +471,21 @@ export const api = {
   /** 104: every dated payment into a funding source, newest first ([] before 104). */
   async listFundPayments() {
     return unwrapOr([], await supabase.from('finance_payments').select('*').order('received_on', { ascending: false }).order('created_at', { ascending: false }));
+  },
+  /** 138: a season that ended, as it was: { kept, ended, cards, late }, or null before 138. */
+  async finishedSeason(season) {
+    return unwrapOr(null, await supabase.rpc('finished_season', { p_season: season }));
+  },
+  /** 138: categories renamed or combined, oldest first: [{ id, season, from_name, to_name }]. */
+  async categoryRenames() {
+    return unwrapOr([], await supabase.from('category_renames').select('id, season, from_name, to_name').order('id'));
+  },
+  /** 138: money ('in'), a 'refund' or a 'bill' that came after a season ended. carry: also changes what this season got from it. */
+  async recordLateMoney(season, kind, fields, carry) {
+    return unwrap(await supabase.rpc('record_late_money', { p_season: season, p_kind: kind, p_fields: fields, p_carry: carry }));
+  },
+  async takeBackLateMoney(id) {
+    unwrap(await supabase.rpc('take_back_late_money', { p_id: id }));
   },
   async addFundPayment(fundId, amount, on, note = '') {
     return unwrap(await supabase.rpc('add_fund_payment', { p_fund: fundId, p_amount: amount, p_on: on, p_note: note }));
@@ -535,6 +551,23 @@ export const api = {
     return unwrap(await supabase.rpc('add_attachment', {
       p_kind: kind, p_owner: ownerId, p_path: null, p_url: url, p_file_name: '', p_size: null, p_mime: '', p_label: label,
     }));
+  },
+  /** 137: one file for several purchases (it's kept once): [{ kind: 'purchase' | 'request', id }]. Returns the attachments' ids. */
+  async addReceiptToSeveral(owners, file) {
+    const safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
+    const path = `${owners[0].kind}/${owners[0].id}/${crypto.randomUUID()}-${safe}`;
+    const up = await supabase.storage.from('attachments').upload(path, file, { contentType: file.type || undefined, upsert: false });
+    if (up.error) throw toError({ message: /mime|type/i.test(up.error.message) ? `"${file.name}" isn't a file type that can be attached.` : up.error.message });
+    const res = await supabase.rpc('add_receipt_to_several', { p_owners: owners, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type || '' });
+    if (res.error) {
+      await supabase.storage.from('attachments').remove([path]); // don't leave an unlisted file behind
+      throw toError(res.error);
+    }
+    return res.data;
+  },
+  async takeOffReceipts(ids) {
+    const path = unwrap(await supabase.rpc('take_off_receipts', { p_ids: ids }));
+    if (path) await supabase.storage.from('attachments').remove([path]);
   },
   async deleteAttachment(id) {
     const path = unwrap(await supabase.rpc('delete_attachment', { p_id: id }));
@@ -638,7 +671,12 @@ export const api = {
     return unwrap(await supabase.rpc('rename_sponsor_tag', { p_from: from, p_to: to }));
   },
 
-  // ---- Finances (migration 014): the Treasurer's own sheets -----------------------
+  // ---- Finances (migration 014): the old custom sheets, only read for their download -----------------------
+
+  /** Is anything saved in them? */
+  async hasOldSheets() {
+    return unwrap(await supabase.from('finance_rows').select('id').limit(1)).length > 0;
+  },
 
   async listFinanceSheets() {
     return unwrap(await supabase.from('finance_sheets').select('*').order('position'));
@@ -648,41 +686,9 @@ export const api = {
     const rows = [];
     for (let from = 0; ; from += 1000) {
       const page = unwrap(await supabase.from('finance_rows').select('*').eq('sheet_id', sheetId).order('position').range(from, from + 999));
-      for (const r of page) seen.set(`cells:${r.id}`, { ...(r.data || {}) });
       rows.push(...page);
       if (page.length < 1000) return rows;
     }
-  },
-  /** Create (id null) or update a sheet. Returns its id. */
-  async saveFinanceSheet(id, name, columns, position = null) {
-    return unwrap(await supabase.rpc('save_finance_sheet', { p_id: id, p_name: name, p_columns: columns, p_position: position }));
-  },
-  async deleteFinanceSheet(id) {
-    unwrap(await supabase.rpc('delete_finance_sheet', { p_id: id }));
-  },
-  /** rows: [{ data, request_id? }] → the new rows. */
-  async addFinanceRows(sheetId, rows) {
-    const added = unwrap(await supabase.rpc('add_finance_rows', { p_sheet: sheetId, p_rows: rows })) || [];
-    for (const r of added) seen.set(`cells:${r.id}`, { ...(r.data || {}) });
-    return added;
-  },
-  /** Refused (OS409) if someone else changed this cell from what the page showed (045). */
-  async setFinanceCell(rowId, key, value) {
-    const cells = seen.get(`cells:${rowId}`);
-    const expected = cells ? String(cells[key] ?? '') : null;
-    const res = await checkedRpc('set_finance_cell_checked', { p_row: rowId, p_key: key, p_value: value, p_expected: expected },
-      'set_finance_cell', { p_row: rowId, p_key: key, p_value: value });
-    if (res.error?.code === 'OS409' && String(value ?? '') !== '') {
-      res.error = { ...res.error, message: `${res.error.message} You typed “${String(value).slice(0, 80)}”.` };
-    }
-    unwrap(res);
-    if (cells) cells[key] = value ?? '';
-  },
-  async moveFinanceRow(rowId, position) {
-    unwrap(await supabase.rpc('move_finance_row', { p_row: rowId, p_position: position }));
-  },
-  async deleteFinanceRows(ids) {
-    unwrap(await supabase.rpc('delete_finance_rows', { p_ids: ids }));
   },
   /** 047: what was deleted in the last 90 days (of these kinds) and not restored yet. [] before 047. */
   async listDeletedRecords(kinds) {

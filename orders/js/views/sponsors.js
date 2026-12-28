@@ -494,7 +494,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       if (before.stage !== stage && kind === 'received' && card.amount) {
         const label = stages.find((s) => s.key === stage).label;
         setFlash(sponsorSettings(config).income.sheet
-          ? `${card.name} moved to ${label}. Its ${fmtMoney(card.amount)} counts on the Finances Funding tab and was added to your income sheet (once per card).`
+          ? `${card.name} moved to ${label}. Its ${fmtMoney(card.amount)} counts on the Finances Funding tab and was copied to the old income sheet (once per card).`
           : `${card.name} moved to ${label}. Its ${fmtMoney(card.amount)} now counts on the Finances Funding tab.`);
         rerender();
       }
@@ -863,31 +863,17 @@ function openImport(box, { config, cards, cars, rerender, onDone }) {
 async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
   const current = sponsorSettings(config);
   const state = { stages: structuredClone(current.stages), kinds: [...current.kinds], income: structuredClone(current.income) };
-  const sheets = auth.can('finances.view') || auth.can('finances.edit') ? await api.listFinanceSheets().catch(() => []) : [];
+  // received money may still be copied to one of Finances' old custom sheets: that can be turned off here, not on
+  const sheets = current.income.sheet && (auth.can('finances.view') || auth.can('finances.edit')) ? await api.listFinanceSheets().catch(() => []) : [];
+  const oldSheet = sheets.find((x) => x.id === current.income.sheet);
   const keyFor = (label) => {
     const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'stage';
     let key = base;
     for (let n = 2; state.stages.some((s) => s.key === key); n++) key = `${base}_${n}`;
     return key;
   };
-  /** Which columns of the income sheet get the date, sponsor, type and amount (matched by name and type). */
-  const mapColumns = (sheet) => {
-    const cols = sheet?.columns || [];
-    const find = (re, types) => cols.find((c) => re.test(c.label) && (!types || types.includes(c.type)))?.key;
-    return Object.fromEntries(
-      Object.entries({
-        date: find(/date/i, ['date', 'text']),
-        from: find(/from|sponsor|donor|name|who/i, ['text', 'select']),
-        type: find(/type|kind|category/i, ['select', 'text']),
-        amount: find(/amount|total|\$|money/i, ['money', 'number']) || cols.find((c) => c.type === 'money')?.key,
-        received: find(/received|paid/i, ['checkbox']),
-        notes: find(/note|memo|description/i, ['text']),
-      }).filter(([, v]) => v)
-    );
-  };
 
   const draw = () => {
-    const sheet = sheets.find((s) => s.id === state.income.sheet);
     box.innerHTML = `<section class="card">
       <h2>Board settings</h2>${showsLine('sponsor-stages')}
       <h3 class="sub-heading">Stages</h3>
@@ -911,13 +897,10 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
       <textarea id="kinds" rows="4" placeholder="One per line">${esc(state.kinds.join('\n'))}</textarea>
 
       <h3 class="sub-heading">When money is received</h3>
-      <p class="muted small">Cards in a "money received" stage count on the <a href="#/finances">Finances</a> Funding tab on their own.</p>
-      ${sheets.length
-        ? `<details class="about" ${state.income.sheet ? 'open' : ''}><summary>Also copy it into one of your own sheets</summary>
-            <div class="field"><label for="income-sheet">Add a row to this Finances sheet</label>
-            <select id="income-sheet"><option value="">Don't add anything</option>${sheets.map((s) => `<option value="${esc(s.id)}" ${s.id === state.income.sheet ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-            ${sheet ? `<div class="hint">Fills in: ${Object.entries(state.income.columns || {}).map(([k, key]) => `${esc({ date: 'date', from: 'sponsor name', type: 'type', amount: 'amount', received: 'received ✓', notes: 'a note' }[k])} → ${esc(sheet.columns.find((c) => c.key === key)?.label || '?')}`).join(', ') || 'nothing (no matching columns)'}.
-              Matched by column names; rename columns in Finances to change it.</div>` : ''}</div></details>`
+      <p class="muted small">Cards in a "money received" stage count on the <a href="#/finances/funding">Finances</a> Funding tab on their own.</p>
+      ${oldSheet
+        ? `<label class="rule-toggle"><input type="checkbox" id="income-sheet" ${state.income.sheet ? 'checked' : ''}><span>Also copy it into the old custom sheet "${esc(oldSheet.name)}"
+            <span class="hint">Those sheets can only be downloaded now (Finances → ⋯). Turned off, it can't be turned on again.</span></span></label>`
         : ''}
       <div id="set-errors"></div>
       <div class="form-actions">
@@ -936,9 +919,7 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
     const li = e.target.closest('li[data-i]');
     if (li && e.target.matches('[data-stage-kind]')) state.stages[Number(li.dataset.i)].kind = e.target.value;
     if (e.target.id === 'income-sheet') {
-      const sheet = sheets.find((s) => s.id === e.target.value);
-      state.income = sheet ? { sheet: sheet.id, columns: mapColumns(sheet) } : {};
-      draw();
+      state.income = e.target.checked ? structuredClone(current.income) : {};
     }
   };
   box.onclick = async (e) => {
@@ -970,7 +951,7 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
       btn.disabled = true;
       try {
         // Keep whatever income sheet was set if this person can't see Finances.
-        const income = sheets.length ? state.income : current.income;
+        const income = oldSheet ? state.income : current.income;
         await api.saveSponsorSettings({ ...(config.sponsors || {}), stages: state.stages.map((s) => ({ ...s, label: s.label.trim() })), kinds: state.kinds, income });
         await reloadConfig();
         setFlash('Board settings saved.');

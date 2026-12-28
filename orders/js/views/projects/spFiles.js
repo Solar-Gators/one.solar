@@ -4,7 +4,7 @@
  *
  *   Item:  files with the item's key in their name (like "BP-42 holder BOM.xlsx") are linked on their own;
  *          others are linked with "Link file" (search the index, or paste a link). Linked files are the
- *          item's SharePoint documents (pm_resources), so they also show under the Space's Documents.
+ *          item's SharePoint documents (pm_resources), so they also show under the Space's Files → Links.
  *   Space: the recent files of the channel(s) mapped to its subsystem (Admin → SharePoint channels).
  *
  * On a laptop, picking a file shows SharePoint's own small preview next to the list (Word, Excel, PowerPoint
@@ -14,10 +14,11 @@ import { esc, fmtDate, askText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { resourceIcon, fileTypeLabel, recognise } from '../../projects/links.js';
 import { sp, previewUrl, whereIn, uidOf, channelFolderUrl, roomForPreview } from '../../sharepoint.js';
+import { auth } from '../../auth.js';
 import { formDialog, attempt, toast } from './kit.js';
-import { addDocDialog } from './docs.js';
+import { addDocDialog, renderDocs } from './docs.js';
 
-/** Documents that live in SharePoint / Teams show in the Files panel instead of "Links & files". */
+/** Documents that live in SharePoint / Teams show in the Files panel (with a preview). */
 export const isSpDoc = (r) => !!r && ['sharepoint', 'teams'].includes(r.provider) && r.kind !== 'folder';
 
 const APP = { docx: 'Word', doc: 'Word', xlsx: 'Excel', xlsm: 'Excel', xls: 'Excel', pptx: 'PowerPoint', ppt: 'PowerPoint' };
@@ -32,8 +33,8 @@ const ago = (iso) => {
   return fmtDate(iso);
 };
 /**
- * The naming tip: a file with the item's key in its name links to the item on its own. Shown big where it's needed
- * most (an item with no files yet), as one line once there are files, and in the picker for next time.
+ * The naming tip: a file with the item's key in its name links to the item on its own. One line
+ * until the item has its first file, and in the picker for next time.
  */
 export async function copyKey(key) {
   try {
@@ -44,9 +45,6 @@ export async function copyKey(key) {
   }
 }
 const keyChip = (key) => `<code class="sp-key">${esc(key)}</code>`;
-export const bigTip = (key) => `<div class="sp-tip"><span class="sp-tip-icon" aria-hidden="true">💡</span><div>
-    <strong>Link files without clicking anything:</strong> put ${keyChip(key)} in the file's name in SharePoint, like ${keyChip(`${key} holder BOM.xlsx`)}. It shows up here on its own, usually within a few minutes.
-    <div class="sp-tip-actions"><button type="button" class="btn btn-sm" data-sp-copy="${esc(key)}">Copy ${esc(key)}</button></div></div></div>`;
 export const lineTip = (key, text) => `<p class="sp-tip-line"><span aria-hidden="true">💡</span> ${text.replace('{key}', keyChip(key))} <button type="button" class="sp-tip-copy" data-sp-copy="${esc(key)}">Copy</button></p>`;
 
 /** One file as the panel shows it: { key, name, ext, where, link, uid, auto, unlinkId } */
@@ -103,12 +101,11 @@ function fileList(box, list, { canUnlink = false, onUnlink, empty, emptyHtml = '
 }
 
 /**
- * The item's Files panel. ctx: { b, project, item, x (item extras: links, resources), mayLink, siteUrl, onChange }.
+ * The SharePoint files in an item's "Files & links" card; resolves with how many there are. ctx: { b, project, item, x (item extras: links, resources), mayLink, siteUrl, onChange }.
  */
 export async function renderItemFiles(card, ctx) {
   const { b, project, item, x, mayLink, onChange } = ctx;
   const body = card.querySelector('[data-sp-body]');
-  const countEl = card.querySelector('[data-sp-count]');
   const linkedDocs = x.links.map((l) => ({ l, r: x.resources.find((q) => q.id === l.resource_id) })).filter(({ r }) => isSpDoc(r));
   let auto = [];
   let known = [];
@@ -116,7 +113,7 @@ export async function renderItemFiles(card, ctx) {
     [auto, known] = await Promise.all([sp.filesForKey(item.key), sp.byLinks(linkedDocs.map(({ r }) => r.url))]);
   } catch {
     body.innerHTML = '<p class="muted">SharePoint files couldn\'t be loaded.</p>';
-    return;
+    return 1;
   }
   const byLink = new Map(known.map((f) => [f.link, f]));
   const linked = linkedDocs.map(({ l, r }) => {
@@ -126,17 +123,16 @@ export async function renderItemFiles(card, ctx) {
   });
   const seen = new Set(linked.map((f) => f.link));
   const list = [...auto.filter((f) => !seen.has(f.link)).map((f) => fromIndex(f, { auto: true })), ...linked];
-  if (countEl) countEl.textContent = list.length ? String(list.length) : '';
   fileList(body, list, {
     canUnlink: mayLink,
-    emptyHtml: bigTip(item.key),
-    after: lineTip(item.key, 'Name a file with {key} and it links here on its own.'),
+    emptyHtml: lineTip(item.key, 'A SharePoint file with {key} in its name shows up here on its own.'),
     onUnlink: async (id) => (await attempt(() => pm.removeResourceLink(id), 'Unlinked. The file is still in SharePoint.')) && onChange(),
   });
   card.querySelector('[data-sp-link]')?.addEventListener('click', async () => {
     const changed = await linkFileDialog(b, project, item, ctx.siteUrl);
     if (changed) onChange();
   });
+  return list.length;
 }
 
 /** "Link a SharePoint file": search the index (this Space's channel first), link one, or paste a link. */
@@ -211,9 +207,10 @@ export async function renderSpaceFiles(el, scope) {
     return;
   }
   if (!channels.length) {
-    el.innerHTML = `<section class="card"><div class="empty"><p><strong>No SharePoint channel for this space yet.</strong></p>
-      <p>A site admin links the team's channel folder to ${project.subsystem_id ? 'this subsystem' : 'this division'} in Admin → SharePoint channels. Then its files show here.</p></div></section>`;
-    return;
+    // no channel: the links are what there is, so show them right here
+    el.innerHTML = `<section class="card pm-nochannel"><p><strong>No SharePoint channel for this space yet.</strong></p>
+      <p>Once ${project.subsystem_id ? 'this subsystem' : 'this division'}'s Teams channel is linked, its files show here by themselves. ${auth.can('site.admin') ? '<a href="../admin/#/admin/sharepoint">Link it in Admin</a>.' : 'Ask a site admin to link it.'} Until then, keep links to them here.</p></section><div data-links></div>`;
+    return renderDocs(el.querySelector('[data-links]'), scope);
   }
   const [counts, sample] = await Promise.all([Promise.all(channels.map((c) => sp.count(c).catch(() => null))), sp.search('', { channels, limit: 1 }).catch(() => [])]);
   const total = counts.includes(null) ? null : counts.reduce((a, c) => a + c, 0);   // null: it couldn't be counted

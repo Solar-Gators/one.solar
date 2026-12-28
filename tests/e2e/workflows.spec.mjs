@@ -61,7 +61,7 @@ test.describe('workflows', () => {
     await expect(page.locator('.alert-success, .os-toast').filter({ hasText: 'marked as ordered' }).first()).toBeVisible();
     await expect(page.locator('#app')).toContainText('T-4242');
 
-    await open(page, '/finances/', '#ledger-add');
+    await open(page, '/finances/', '.fin-tabs');
     await page.locator('[data-tab="purchases"]').click();
     const line = page.locator('tr', { hasText: 'Flow test cells' });
     await expect(line).toContainText('$20.00');
@@ -94,7 +94,7 @@ test.describe('workflows', () => {
     await open(page, '/orders/#/requests', '#app table');
     await expect(page.locator('#app tr', { hasText: 'Flow step test' }).locator('.step-chip')).toHaveText('Request sent');
 
-    await open(page, '/finances/', '#ledger-add');
+    await open(page, '/finances/', '.fin-tabs');
     await page.locator('.page-header .head-more > summary').click();
     await page.locator('#edit-steps').click();
     await page.selectOption('#steps-shown-to', 'requester');
@@ -105,18 +105,16 @@ test.describe('workflows', () => {
   });
 
   test('Finances: a purchase added by hand is saved', async () => {
-    await open(page, '/finances/', '#ledger-add');
-    await page.locator('#ledger-add').click();
-    const row = page.locator('tr[data-line^="p:"]').filter({ has: page.locator('[data-f="description"]') }).first();
-    await row.locator('[data-f="description"]').fill('Zip ties (hardware store)');
-    await row.locator('[data-f="description"]').press('Tab');
-    await row.locator('[data-f="amount"]').fill('12.5');
-    await row.locator('[data-f="amount"]').press('Tab');
+    await open(page, '/finances/', '.fin-tabs');
+    await page.locator('.os-create-btn').click();
+    await page.fill('#ap-what', 'Zip ties (hardware store)');
+    await page.fill('#ap-cost', '12.5');
+    await page.locator('dialog[open] [type="submit"]').click();
     await expect.poll(() => sql(page, `select amount::float a from finance_purchases where description = 'Zip ties (hardware store)'`))
       .toEqual([{ a: 12.5 }]);
 
     await page.reload();
-    await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(1);
+    await expect(page.locator('#ledger-body tr', { hasText: 'Zip ties (hardware store)' })).toHaveCount(1);
   });
 
   test('Sponsors: add a sponsor and comment on its card', async () => {
@@ -151,23 +149,23 @@ test.describe('workflows', () => {
     await expect(page.locator('#app')).toContainText('Emailed their outreach team.'); // its history came back too
     await expect(page.locator('#app')).toContainText(/Restored \(deleted by Flow Lead/);
 
-    await open(page, '/finances/', '#ledger-add');
+    await open(page, '/finances/', '.fin-tabs');
     await page.locator('[data-tab="purchases"]').click();
-    const line = page.locator('tr', { has: page.locator('[data-f="description"][value="Zip ties (hardware store)"]') });
+    const line = page.locator('#ledger-body tr', { hasText: 'Zip ties (hardware store)' });
     await line.locator('[data-open]').click();
     await page.locator('#ledger-panel [data-delete]').click();
-    await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(0);
+    await expect(page.locator('#ledger-body tr', { hasText: 'Zip ties (hardware store)' })).toHaveCount(0);
     // Undo on the toast puts it straight back
     await page.locator('.os-toast-undo').click();
-    await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(1);
+    await expect(page.locator('#ledger-body tr', { hasText: 'Zip ties (hardware store)' })).toHaveCount(1);
     // delete it again: Recently deleted still has it after the toast is gone
     await line.locator('[data-open]').click();
     await page.locator('#ledger-panel [data-delete]').click();
-    await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(0);
+    await expect(page.locator('#ledger-body tr', { hasText: 'Zip ties (hardware store)' })).toHaveCount(0);
     const fin = page.locator('#fin-deleted .recently-deleted');
     await fin.locator('summary').click();
     await fin.locator('tr', { hasText: 'Zip ties' }).getByRole('button', { name: 'Restore' }).click();
-    await expect(page.locator('[data-f="description"][value="Zip ties (hardware store)"]')).toHaveCount(1);
+    await expect(page.locator('#ledger-body tr', { hasText: 'Zip ties (hardware store)' })).toHaveCount(1);
   });
 
   test('Solar Evals: starting an evaluation saves it as a draft', async () => {

@@ -27,15 +27,29 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await open(page, '/finances/', '.fin-tabs');
   await page.locator('[data-tab="purchases"]').click();
   const rows = page.locator('#ledger-body tr[data-line]');
+  await expect(rows).toHaveCount(8);   // the cancelled one is folded away
+  await page.locator('[data-fold="cancelled"]').click();
   await expect(rows).toHaveCount(9);
-  for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(41);
+  for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(48);   // a name, and under it who sold it
   await shot(page, 'm1-finances');
+  // whole words for the status and the category, on a laptop and a small window, with the longest standard step
+  await sql(page, `update finance_purchases set dept_status = 'dept_approved', category = 'Suspension' where description = 'Zip ties'`);
+  await page.reload();
+  await expect(rows).toHaveCount(8);
+  const cut = () => page.evaluate(() => [...document.querySelectorAll('#ledger-body :is(.fp-status, .fp-cat, .fp-next)')].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
+  expect(await cut()).toEqual([]);
+  for (const width of [1240, 1100, 800]) {
+    await page.setViewportSize({ width, height: 768 });
+    expect(await cut()).toEqual([]);
+  }
+  await laptop(page);
 
-  // Editing a cell shows that purchase beside the list; its notes and order number save from there
+  // Picking a purchase shows it beside the list; its notes and order number save from there
   const panel = page.locator('#ledger-panel');
-  const nickel = page.locator('#ledger-body tr', { has: page.locator('[value^="Nickel"]') });
-  await nickel.locator('[data-f="category"]').click();
-  await expect(panel.locator('h2')).toHaveText('Nickel strip 0.2 x 10 mm');
+  const nickel = page.locator('#ledger-body tr', { hasText: 'Nickel strip' });
+  await expect(panel).toBeHidden();
+  await nickel.locator('[data-open]').click();
+  await expect(panel.locator('[data-f="description"]')).toHaveValue('Nickel strip 0.2 x 10 mm');
   await expect(panel.locator('[data-f="notes"]')).toHaveValue('Second roll, first was too thin');
   await panel.locator('[data-f="order_number"]').fill('6046');
   await panel.locator('[data-f="notes"]').fill('Arrived bent');
@@ -132,7 +146,7 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
   const problems = await watch(page);
   await laptop(page);
   await signUp(page, { name: 'Alex Rivera', email: 'alex@ufl.edu', password }, ['member', 'admin']);
-  await open(page, '/projects/#/projects/all', '#new-project');
+  await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
   await page.evaluate(async () => {
     const { supabase } = await import('/orders/js/supabase.js');
     const rpc = async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
@@ -164,20 +178,18 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
   await page.locator('[data-picking]').click();
   await expect(page.locator('.pm-bulkbar')).toBeHidden();
 
-  // the menu: My work and Inbox once; the less-used pages under More
+  // the menu: My work and Inbox once; every page people use in view, the set-up ones under More
   await expect(page.locator('.os-side a', { hasText: /^My work$/ })).toHaveCount(1);
   await expect(page.locator('.os-side a', { hasText: 'nbox' })).toHaveCount(1);
-  await expect(page.locator('[data-nav="pm-boards"]')).toBeHidden();
-  await page.locator('.os-fold > summary').click();
+  await expect(page.locator('[data-nav="pm-kinds"]')).toBeHidden();
   await page.locator('[data-nav="pm-boards"]').click();
   await expect(page).toHaveURL(/projects\/boards/);
 
   await open(page, '/projects/#/projects/p/BATT/list', '.pm-table tr[data-item]');
   await expect(page.locator('.os-crumbs')).toHaveText('/Battery');
-  await expect(page.locator('.pm-tabs-row a')).toHaveText(['Summary', 'List', 'Board', 'Timeline', 'Files']);
+  await expect(page.locator('.pm-tabs-row a')).toHaveText(['Board', 'Timeline', 'Calendar', 'List', 'Files', 'Overview', '⚙']);
   await shot(page, 'm5-space');
-  await page.locator('.tab-more > summary').click();
-  await page.locator('.tab-more a', { hasText: 'Calendar' }).click();
+  await page.locator('.pm-tabs-row a', { hasText: 'Calendar' }).click();
   await expect(page.locator('.pm-tabs-row [aria-current="page"]')).toHaveText('Calendar');
   const key = (await sql(page, `select key from pm_items where title = 'Build module 2'`))[0].key;
   await open(page, `/projects/#/projects/item/${key}`, '.pm-title-edit');

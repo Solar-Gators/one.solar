@@ -68,6 +68,7 @@ export function installShortcuts({ skip = () => false } = {}) {
     }
     if (k === 'c' || k === 'C') {
       const btn = [...document.querySelectorAll('#app [data-shortcut="create"]')].find(visible)
+        || [...document.querySelectorAll('.os-create.is-split .os-create-btn')].find(visible)   // the page's own action (setMainAction)
         || document.querySelector('#app [data-main]')   // on a laptop it's in the top bar (shared/main-action.js)
         || [...document.querySelectorAll('.topbar .new-cta:not([data-nav="inv-scan"])')].find(visible)
         // With the sidebar (shared/frame.js) the app's own "+ New" button is folded into "+ Create" but still works.
