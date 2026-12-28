@@ -209,8 +209,7 @@ async function act(btn) {
   } catch (err) {
     toast(notSaved(err), 'bad');
   }
-  drawInbox();
-  setInboxCount(waitingCount());
+  draw();
   $(`[data-do="${CSS.escape(keyOf(r))}"] button`)?.focus({ preventScroll: true });
 }
 /** Finished here just now: still shown (for Undo), no longer counted. */
@@ -603,7 +602,7 @@ function draw() {
     : me.guest
     ? "You're signed up! Someone on the team needs to accept you before you can use the team's apps. Ask your Chief Engineer or anyone on the e-board. Until then, here are the public tools."
     : me.user && inbox
-    ? `${dayLine()}${!inbox.length && askingSubsystem() ? '' : ` · ${inbox.length ? `${inbox.length} ${inbox.length === 1 ? 'thing is' : 'things are'} waiting on you` : 'nothing is waiting on you'}`}`
+    ? `${dayLine()}${!waitingCount() && askingSubsystem() ? '' : ` · ${waitingCount() ? `${waitingCount()} ${waitingCount() === 1 ? 'thing is' : 'things are'} waiting on you` : 'nothing is waiting on you'}`}`
     : me.failed || inboxFailed
     ? `${dayLine()} · part of this page couldn't load`
     : me.user

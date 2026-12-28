@@ -49,16 +49,12 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
 
   // ---- a Space with work in it, and a meeting that has started
   await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
-  const [sub] = await sql(page, `select s.id, s.division_id from org_subsystems s where s.archived_at is null order by s.name limit 1`);
+  const [sub] = await sql(page, `with d as (insert into org_divisions (name) values ('Example division') returning id) insert into org_subsystems (division_id, name) select id, 'Example Pack' from d returning id, division_id`);
   const space = await page.evaluate(async ([subId, divId, lead]) => {
     const { pm } = await import('/orders/js/projects/api.js');
-    const [{ id: s }] = [await pm.saveProject(null, { key: 'EXA', name: 'Example Pack', subsystem_id: subId, division_id: divId, lead_id: lead })];
-    return s;
-  }, [sub.id, sub.division_id, id.lee]).catch(async (e) => {
-    const [hit] = await sql(page, `select id from pm_projects where subsystem_id = $1 and archived_at is null`, [sub.id]);   // the subsystem has its Space already
-    if (!hit) throw e;
-    return hit.id;
-  });
+    const had = (await pm.projects()).find((p) => p.subsystem_id === subId);   // a new subsystem may have its Space already
+    return had?.id || (await pm.saveProject(null, { key: 'EXA', name: 'Example Pack', subsystem_id: subId, division_id: divId, lead_id: lead })).id;
+  }, [sub.id, sub.division_id, id.lee]);
   const [{ key: spaceKey }] = await sql(page, `select key from pm_projects where id = $1`, [space]);
   for (const k of ['mel', 'sam', 'vic']) await sql(page, `insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true) on conflict do nothing`, [id[k], sub.division_id, sub.id]);
   const items = [
@@ -73,7 +69,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
     const type = cfg.types.find((t) => t.name === 'Task') || cfg.types.find((t) => t.level === 1);
     const out = {};
     for (const i of list) { const r = await pm.createItem(newId(), { project_id: s, type_id: type.id, ...i }); out[i.title] = { id: r.id, key: r.key }; }
-    for (const [from, to] of [['Vent path drawing', 'Fan mount'], ['Vent path drawing', 'Duct mock-up'], ['Busbar drawing', 'Assemble module 5']]) await pm.link({ from: out[from].id, to: out[to].id, from_item: out[from].id, to_item: out[to].id });
+    for (const [from, to] of [['Vent path drawing', 'Fan mount'], ['Vent path drawing', 'Duct mock-up'], ['Busbar drawing', 'Assemble module 5']]) await pm.link({ from: out[from].id, to: out[to].id });
     await pm.saveCheck(out['Weld test strips'].id, { kind: 'add', id: newId(), text: 'Cut the strips' });
     return out;
   }, [space, items]);
@@ -110,6 +106,20 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await work.getByRole('button', { name: 'Not now' }).click();
   await expect(work).toHaveCount(0);
   await expect(page.locator('[data-checked-in]')).toBeVisible();
+
+  // the question's own file can't load: they are checked in all the same, and see just the tick
+  await page.route('**/workingOn.js*', (r) => r.abort());
+  await become(LEE, '/projects/#/projects', '.page-header');
+  const code = await page.evaluate(async (e) => (await (await import('/orders/js/events/api.js')).ev.code(e)).code, event.id);
+  await become(SAM, `/events/#/events/checkin/${event.id}?c=${code}`, '.ev-here');
+  await page.locator('.ev-here').click();
+  await expect(page.locator('[data-checked-in]')).toContainText('You\'re checked in');
+  await page.waitForTimeout(800);
+  await expect(page.locator('.ev-work')).toHaveCount(0);
+  await expect(page.locator('.alert-error')).toHaveCount(0);
+  await page.unroute('**/workingOn.js*');
+  expect(problems.splice(0).filter((x) => !/Failed to load resource/.test(x))).toEqual([]);
+  await become(MEL, '/projects/#/projects', '.page-header');
 
   // ---- upd-02: Today
   await open(page, '/', '#inbox .today-do');
@@ -165,7 +175,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   }).toPass();
   await expect(page.locator('.pm-status-btn')).toContainText('To Do');
   // a file does the same, on another item
-  await open(page, `/projects/#/projects/item/${keys['Print the cell holders'].key}`, '[data-file-pick]');
+  await open(page, `/projects/#/projects/item/${keys['Print the cell holders'].key}`, '.pm-status-btn');
   await page.locator('[data-file-pick]').setInputFiles({ name: 'holder.txt', mimeType: 'text/plain', buffer: Buffer.from('made up') });
   await expect(page.locator('.os-toast')).toContainText('Moved to In Progress, because you added a file.');
   expect(await status('Print the cell holders')).toBe('In Progress');
@@ -197,11 +207,11 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
       expect(await page.locator('.pm-standup').count()).toBe(0);
     }).toPass({ timeout: 60_000 });
   };
-  await open(page, `/projects/#/projects/p/${spaceKey}/board`, '[data-standup]');
+  await open(page, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
   await standup();
   await expect(page.locator('.os-toast')).toContainText('Stand-up done.');
   await expect(page.locator('dialog')).toHaveCount(0);
-  await become(LEE, `/projects/#/projects/p/${spaceKey}/board`, '[data-standup]');
+  await become(LEE, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
   await standup();
   const dialog = page.locator('dialog');
   await expect(dialog).toContainText('Stand-up done. Post this as the update?');

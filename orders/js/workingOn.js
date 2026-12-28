@@ -39,7 +39,7 @@ export async function askWorkingOn(tick) {
     const words = q.value.trim().toLowerCase();
     const rest = list.slice(FIRST).filter((m) => `${m.title} ${m.key}`.toLowerCase().includes(words));
     card.querySelector('[data-rest]').innerHTML = rest.slice(0, FOUND).map(row).join('') + (rest.length ? (rest.length > FOUND ? `<li class="ev-work-note muted small">And ${rest.length - FOUND} more. Type to find one.</li>` : '') : '<li class="ev-work-note muted small">None of your items match.</li>');
-    if (on.size) card.querySelector('[data-not-now]').textContent = 'Close';
+    card.querySelector('[data-not-now]').textContent = on.size ? 'Close' : 'Not now';
   };
   draw();
   q.addEventListener('input', draw);

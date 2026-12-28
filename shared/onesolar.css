@@ -251,6 +251,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
 .os-toast-x:hover { opacity: 1; }
 [data-theme="dark"] .os-toast:not(.is-bad) { background: #1f3a5f; border: 1px solid rgba(255, 255, 255, .18); }
 @keyframes os-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (max-width: 760px) { .os-toast { width: max-content; max-width: calc(100vw - 24px); bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 14px); } }
 @media (prefers-reduced-motion: reduce) { .os-toast { animation: none; } }
 @media print { .os-toast { display: none !important; } }
 

@@ -5,7 +5,7 @@ const SESSION = 'sg-orders-fake-session', CAR = 'practice-car.glb';
 const carUrl = document.querySelector('script[data-car]')?.dataset.car;
 const sql = (q, p = []) => window.fakeSql(q, p);
 
-// ---- the people: [short name, name, roles, subsystem, leads it]. The first four are on the switch.
+// ---- the people: [short name, name, roles, subsystem, leads it]. SWITCH says who is on the switch.
 const PEOPLE = [
   ['ada', 'Ada Admin', ['member', 'admin']],
   ['lee', 'Lee Lead', ['member', 'subsystem_lead'], 'Battery Pack', true],
@@ -22,8 +22,9 @@ const PEOPLE = [
   ['cass', 'Cass Seat', ['member'], 'Cockpit', true],
   ['sue', 'Sue Spring', ['member'], 'Suspension', true],
   ['vic', 'Vic Chek', ['member']],
+  ['nia', 'Nia New', ['member'], 'Battery Pack'],
 ];
-const SWITCH = [['mel', 'Member'], ['lee', 'Lead'], ['ada', 'Admin'], ['gus', 'Guest']];
+const SWITCH = [['mel', 'Member'], ['nia', 'New member'], ['lee', 'Lead'], ['ada', 'Admin'], ['gus', 'Guest']];
 const mail = (k) => `practice-${k}@ufl.edu`;
 const TEAM = {
   Aerostructures: ['Aerobody', 'Structures'],
@@ -48,7 +49,7 @@ const WORK = {
       ['Assemble module 5', 'todo', 'mel', 4, { under: 'Build the pack', start: 1, after: ['Busbar drawing'], pri: 'high' }],
       ['Assemble module 6', 'todo', '', 9, { under: 'Build the pack', start: 5, after: ['Assemble module 5'] }],
       ['Order fuse holders', 'todo', 'lee', 2, { under: 'Prove the pack is safe', wait: 'the supplier\'s price, until Friday' }],
-      ['Vent path drawing', 'todo', '', -5, { under: 'Prove the pack is safe' }],
+      ['Vent path drawing', 'todo', 'mel', -5, { under: 'Prove the pack is safe', steps: ['Measure the box', 'Draw the vent holes', 'Ask Lee to check it'] }],
       ['Isolation test', 'todo', 'lee', 20, { under: 'Prove the pack is safe', start: 14, after: ['Assemble module 6'], about: 'Done when every module reads more than 500 ohms per volt to the box.' }],
       ['Label the pack box', 'todo', '', null, {}],
       ['Sort the cells by capacity', 'done', 'mel', -14, { under: 'Build the pack', start: -28 }],
@@ -165,6 +166,20 @@ async function be(email) {
   localStorage.setItem(SESSION, JSON.stringify({ ...s, user: { ...s.user, id, email, user_metadata: { full_name: PEOPLE.find((p) => mail(p[0]) === email)[1] } } }));
 }
 
+/** A work session that has started, with check-in open, as the person on the switch: the page a scanned code opens. */
+async function checkIn() {
+  const at = (m) => new Date(Date.now() + m * 6e4).toISOString();
+  const [{ id: lead }] = await sql('select id from profiles where email = $1', [mail('lee')]);
+  await sql(`select set_config('request.jwt.claim.sub', $1, false)`, [lead]);
+  const [{ e }] = await sql('select ev_save_event(null, $1::jsonb) as e', [JSON.stringify({ title: 'Work session', category_id: (await sql('select id from ev_categories order by sort limit 1'))[0]?.id || null, location: 'The shop', notes: '',
+    starts_at: at(-10), ends_at: at(110), invite: { all: true }, host_id: null, cohosts: [], ask_rsvp: false, allow_walkins: true, late_after_min: '', questions: [], notify: false })]);
+  const id = e?.id || e;
+  await sql('select ev_set_checkin($1, true)', [id]);
+  const [{ c }] = await sql('select ev_checkin_code($1) as c', [id]);
+  await sql(`select set_config('request.jwt.claim.sub', '', false)`);
+  location.href = `/events/#/events/checkin/${id}?c=${c.code}`;
+}
+
 // ---- the switch, where the practice mark is
 const box = document.createElement('details');
 box.className = 'practice-switch';
@@ -193,6 +208,7 @@ try {
     list.append(b);
   };
   for (const [k, what] of SWITCH) button(`${what}: ${PEOPLE.find((p) => p[0] === k)[1]}`, mail(k) === now, async () => { await be(mail(k)); location.reload(); });
+  button('Check in to a work session', null, checkIn);
   button('Start over: everything new', null, async () => { localStorage.clear(); await window.fakeReset(); location.href = '/projects/'; });
   document.addEventListener('click', (e) => { if (!box.contains(e.target)) box.open = false; });
 } catch (e) {
