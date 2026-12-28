@@ -71,9 +71,9 @@ const OTHER_APPS = [
     icon: '💵', name: 'Finances', perm: 'finances.edit', who: 'Edit Finances',
     items: [
       ['Purchasing steps', 'The department\'s steps a purchase goes through (To submit → Request sent → … → Paid): rename, recolor, hide or add.', 'finances/'],
-      ['Budgets', 'Each budget category and its amount for the season.', 'finances/'],
+      ['Budgets', 'Each budget category and its amount for the season.', 'finances/#/finances/edit-budgets'],
     ],
-    where: 'On the Finances page: <strong>⋯ → Edit purchase steps…</strong> and the <strong>Budget</strong> tab.',
+    where: 'On the Finances page: <strong>⋯ → Edit purchase steps…</strong> and <strong>Budget → Edit budgets</strong>.',
   },
   {
     icon: '📝', name: 'Solar Evals', perm: 'evals.write', who: 'Set up Solar Evals (Settings), Edit eval rubrics (Forms), Fill out evals (their own questions)',
