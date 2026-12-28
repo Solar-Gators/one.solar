@@ -489,3 +489,40 @@ test('A member is told nothing about budgets; the Treasurer sees the amounts (12
   await expect(page.locator('.budget-note')).toContainText('$500.00');
   expect(problems).toEqual([]);
 });
+
+test('144: an order that was partly refunded and is then cancelled gives the money back once, and says so first', async ({ page }) => {
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia3@ufl.edu', password }, ['member', 'treasurer']);
+  const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
+  const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);
+  await q(`update app_settings set value = value || jsonb_build_object('budgets', $1::jsonb) where key = 'workflow'`,
+    [JSON.stringify({ field: 'budget_line', defaultFrom: 'subsystem', block: false, order: ['Aero'], parents: {}, amounts: { Aero: '500' } })]);
+  await q(`insert into requests (request_number, title, status, season, requester, data) values ('SG27-992', 'Foam', 'Ordered', $1, 'Mel', '{"budget_line": "Aero"}')`, [season]);
+  await q(`insert into request_items (request_id, position, item_name, quantity, unit_price, arrived_on) select id, 0, 'Foam sheet', 1, 210, os_today() from requests where request_number = 'SG27-992'`);
+  await q(`insert into order_information (request_id, order_date) select id, os_today() from requests where request_number = 'SG27-992'`);
+  await open(page, '/finances/#/finances/purchases', '[data-tab="purchases"]');
+  const everything = () => page.getByRole('button', { name: /^All / }).first().click();
+  await everything();
+  await page.locator('#ledger-body tr', { hasText: 'SG27-992' }).locator('[data-open]').click();
+  await page.locator('#ledger-panel [data-refund]').click();
+  await page.fill('#rf-amount', '50');
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect((await q(`select r.request_number n from finance_purchases p join requests r on r.id = p.refund_of`))[0].n).toBe('SG27-992');
+
+  await page.goto('/orders/#/requests/SG27-992');
+  await page.locator('.cancel-order summary').click();
+  await expect(page.locator('#cancel-form')).toContainText('$50.00 of its $210.00 was refunded already, so cancelling takes the other $160.00 off the budget.');
+  await expect(page.locator('#cancel-form')).toContainText('Already here: "Foam sheet".');
+  await page.fill('#c-reason', 'Sent back');
+  await page.locator('#cancel-form [type="submit"]').click();
+  await page.locator('dialog[open] .btn-danger').click();
+  await expect(page.locator('#restore-request')).toBeVisible();
+
+  await open(page, '/finances/#/finances/purchases', '[data-tab="purchases"]');
+  await page.locator('main input[type="search"]').first().fill('SG27-992');   // done ones are folded away
+  await page.locator('#ledger-body tr', { hasText: 'Refund: SG27-992' }).locator('[data-open]').click();
+  await expect(page.locator('#ledger-panel')).toContainText("SG27-992 doesn't count any more, so this refund isn't taken off on top.");
+  await page.locator('[data-tab="budget"]').click();
+  await expect(page.locator('[data-item="Aero"]')).toContainText('$500');
+  await expect(page.locator('[data-item="Aero"]')).not.toContainText('$550');
+});

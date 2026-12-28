@@ -136,7 +136,8 @@ function spendCard(b, project, spend, late = [], whole = null) {
   const team = (st, v, word) => orders({ status: st, subsystem_id: project.subsystem_id, season: whole.season }, v > 0, `<strong>${esc(fmtMoney(v))}</strong> ${word}`);
   const all = whole?.count
     ? `<p class="pm-spend-head"><strong>All of ${esc(whole.name)}'s orders in ${esc(whole.season)}</strong> <span class="muted small">${whole.count} request${whole.count === 1 ? '' : 's'}, linked to an item here or not</span></p>
-      <div class="pm-nums">${team('@spent', whole.spent, 'spent')}${team('Approved', whole.committed, 'committed')}${team('Submitted', whole.waiting, 'waiting for approval')}</div>` : '';
+      <div class="pm-nums">${team('@spent', whole.spent, 'spent')}${team('Approved', whole.committed, 'committed')}${team('Submitted', whole.waiting, 'waiting for approval')}</div>
+      <p class="muted small">What the orders cost. Refunds are only counted in Finances.</p>` : '';
   if (!spend.length && budget === null && !mayEdit && !late.length && !all) return '';
   if (!spend.length && budget === null && !late.length && !all) {
     return `<section class="card pm-oneline"><h2>Orders &amp; budget</h2><span class="muted small">No orders and no budget yet.</span>

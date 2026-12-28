@@ -105,6 +105,13 @@ export function endedSeason(past, { season, requests, purchases, funds, stages, 
     orgNames: new Map(k.purchases.filter((p) => p.org_name).map((p) => [p.id, p.org_name])) };
 }
 
+/** What was kept of a season, with which order each refund was for (144). purchases: today's rows, which say it; an order counts here as it did then. */
+export function keptThen(kept, purchases) {
+  const status = new Map(kept.requests.map((r) => [r.id, r.status]));
+  const now = new Map(purchases.filter((p) => p.refund).map((p) => [p.id, p.refund]));
+  return { ...kept, purchases: kept.purchases.map((p) => (now.has(p.id) ? { ...p, refund: { ...now.get(p.id), status: status.get(now.get(p.id).request_id) || now.get(p.id).status } } : p)) };
+}
+
 /** A budget row of a season that ended: what's left is what wasn't spent, whatever was still approved then. */
 export const settled = (r) => (r.budget === null || r.budget === undefined ? r : { ...r, left: round(r.budget - r.spent) });
 

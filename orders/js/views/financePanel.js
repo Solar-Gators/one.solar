@@ -29,7 +29,7 @@ function progress(l) {
 /** What it does to its category's budget. */
 function effect(l, s) {
   const r = l.category && findCategory(s.table.rows, l.category);
-  const says = l.status === 'cancelled' ? "It's cancelled, so it isn't counted." : l.amount === null ? "It's counted once it has a cost." : s.over ? `It counts in ${esc(s.season)}.` : 'This purchase is already counted.';
+  const says = l.refund ? `${esc(l.refund.number || 'Its order')} doesn't count any more, so this refund isn't taken off on top.` : l.status === 'cancelled' ? "It's cancelled, so it isn't counted." : l.amount === null ? "It's counted once it has a cost." : s.over ? `It counts in ${esc(s.season)}.` : 'This purchase is already counted.';
   if (!r) return `<div class="fin-effect"><span class="muted">${l.category ? says : 'No category yet, so no budget counts it.'}</span></div>`;
   return `<div class="fin-effect"><div class="fin-row"><a href="${at(`budget/${encodeURIComponent(r.category)}`)}" data-go-category="${esc(r.category)}"><strong>${esc(r.category)} ›</strong></a><span>${
     r.left === null ? '<span class="muted">No budget</span>' : `<strong class="${r.left < 0 ? 'is-bad' : ''}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${s.over ? 'not used' : 'left'}`}</strong> <span class="muted">of ${whole(r.budget)}</span>`}</span></div>
@@ -47,6 +47,7 @@ export function panelHTML(l, s) {
     ? input('category', l.category, `list="fin-categories" maxlength="80" aria-label="Category" placeholder="${esc((!own && l.answer) || 'Pick or type one')}"${own ? '' : ` title="${esc(moved ? `Moved here by the Treasurer. The request says ${l.answer ? `"${l.answer}"` : 'nothing'}; clear this box to go back to it.` : 'From the request. Type another category to count it there instead.')}"`}`)
     : esc(l.category || 'None');
   const onRequest = !own && ['Received', 'Cancelled'].includes(l.request.status);
+  const steps = !onRequest && !l.refund;   // a refund whose order was cancelled has no step until the order is put back
   const refunds = canEdit && countsIn(l) === 'spent' && l.amount > 0;
   const org = !s.org || !(mine || l.orgName) ? '' : mine
     ? `<select data-f="org" aria-label="Subsystem"><option value="">Not said</option>${orgOptions(s.org, l.org)}${l.org && !l.orgName ? `<option value="x:${esc(l.org)}" selected>One that was removed</option>` : ''}</select>` : esc(l.orgName);
@@ -56,7 +57,7 @@ export function panelHTML(l, s) {
       <button type="button" class="icon-btn" data-panel-close aria-label="Close">&times;</button></div>
     ${own ? '' : `<p><a href="#/requests/${esc(l.number)}">Open ${esc(l.number)}</a>${selfApprovedTag(l.request)}</p>`}
     ${progress(l)}
-    ${canEdit ? `<div class="fin-row">${nextButton(l, s)}${onRequest ? '<span class="muted small">Its step is changed on the request.</span>' : '<button type="button" class="link-btn" data-other-step aria-haspopup="menu" aria-expanded="false">Another step ▾</button>'}</div>` : ''}
+    ${canEdit ? `<div class="fin-row">${nextButton(l, s)}${onRequest ? '<span class="muted small">Its step is changed on the request.</span>' : !steps ? '' : '<button type="button" class="link-btn" data-other-step aria-haspopup="menu" aria-expanded="false">Another step ▾</button>'}</div>` : ''}
     ${effect(l, s)}
     <dl>
       ${line('Category', category)}
@@ -102,7 +103,7 @@ async function refund(l, s) {
       if (!amount || Number(amount) <= 0) throw new Error('Enter an amount more than $0.');
       if (Number(amount) > l.amount) throw new Error(`That's more than the ${fmtMoney(l.amount)} it cost.`);
       await api.savePurchase(null, { season: s.season, description: `Refund: ${l.number ? `${l.number} ` : ''}${l.description}`.slice(0, 200), amount: `-${amount}`, category: l.category,
-        dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim() });
+        dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim(), ...(l.request ? { refund_of: l.request.id } : {}) });
       return `Refund of ${fmtMoney(Number(amount))} recorded.`;
     } });
   if (!done) return;

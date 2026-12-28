@@ -264,6 +264,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "cancel_facts": {
+  "args": "p_id uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "cancel_request": {
   "args": "p_id uuid, p_reason text",
   "returns": "void",
@@ -817,6 +822,11 @@
  "eval_visible_to_me": {
   "args": "s jsonb, p_status text, p_subject uuid, p_member uuid, p_inputs uuid[]",
   "returns": "boolean",
+  "anon": false
+ },
+ "finance_refunds": {
+  "args": "",
+  "returns": "jsonb",
   "anon": false
  },
  "finish_season_people": {

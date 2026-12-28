@@ -97,7 +97,7 @@ export async function lateMoney(s) {
       <div class="form-grid fin-add-form">
         <div class="field span-2" data-for="in"><label for="lm-from">From</label><select id="lm-from" name="fund">${sources.map((f) => `<option value="${esc(f.id)}" data-due="${f.toCome || ''}">${esc(f.name)}${f.toCome ? ` (${whole(f.toCome)} still to come)` : ''}</option>`).join('')}<option value="">Someone else…</option></select></div>
         <div class="field span-2" data-for="new"><label for="lm-source">Who it came from</label><input id="lm-source" name="source" maxlength="120" autocomplete="off"></div>
-        <div class="field span-2" data-for="out"><label for="lm-what">What it was for</label><input id="lm-what" name="what" maxlength="200" autocomplete="off"></div>
+        <div class="field span-2" data-for="out"><label for="lm-what">What it was for</label><input id="lm-what" name="what" maxlength="200" autocomplete="off"><p class="hint">For an order, write its number too, so the two stay together.</p></div>
         <div class="field"><label for="lm-amount">Amount ($)</label><input id="lm-amount" name="amount" inputmode="decimal" required autocomplete="off"></div>
         <div class="field"><label for="lm-on">Day</label><input id="lm-on" name="on" type="date" required value="${todayISO()}"></div>
         <div class="field span-2" data-for="out"><label for="lm-cat">Category <span class="muted">(optional)</span></label><select id="lm-cat" name="category"><option value="">Not said</option>${categories.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>

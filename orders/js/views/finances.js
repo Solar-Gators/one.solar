@@ -25,7 +25,7 @@ import { fieldOptions } from '../formFields.js';
 import { loadExcelJS } from '../excel.js';
 import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory, fundAmounts, dayOf } from '../ledger.js';
 import { seasonYears, moneyDue, findSource } from '../financeMath.js';
-import { seasonFunding, endedSeason, seasonNumbers, settled, namesNow } from '../seasonMath.js';
+import { seasonFunding, endedSeason, seasonNumbers, settled, namesNow, keptThen } from '../seasonMath.js';
 import { seasonButton, bindSeasonMenu, endedBand } from '../seasonMenu.js';
 import { view, at as placeAt, trail, clearFilters, toAmount, saving, changes, typingIn, typedIn, rememberFocus, refocus, SAVED_BOXES, boxError, noBoxError, budgetFields } from './financeState.js';
 import { drawPurchases } from './financePurchases.js';
@@ -335,7 +335,7 @@ export async function renderFinances(el, ctx) {
   const late = past?.late || [];
   // what came after the day it ended is shown apart from the season itself
   const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
-  const closing = past?.kept ? seasonNumbers({ season, ...past.kept }) : null;
+  const closing = past?.kept ? seasonNumbers({ season, ...keptThen(past.kept, purchases || []) }) : null;
   const shared = { ...ctx, org, mayEdit, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
     source, due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   const endedBox = el.querySelector('#fin-ended');

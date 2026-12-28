@@ -657,3 +657,16 @@ export function adminSideNav(root) {
 
 /** Ask for a line of text in a one.solar dialog (shared/ask.js, which also has ask() for yes / no). */
 export { askText } from '../../shared/ask.js';
+
+/** What to know before cancelling an order (144), as sentences. facts: api.cancelFacts(); refunded is null for who doesn't see Finances. */
+export function cancelNotes(facts) {
+  if (!facts) return [];
+  const back = Number(facts.refunded);
+  const total = Number(facts.total);
+  const here = (facts.here || []).map((x) => `"${x}"`);   // a name can have a comma in it
+  const names = here.length > 3 ? `${here.slice(0, 3).join(', ')} and ${here.length - 3} more` : here.join(', ');
+  return [
+    ...(back > 0 ? [back < total ? `${fmtMoney(back)} of its ${fmtMoney(total)} was refunded already, so cancelling takes the other ${fmtMoney(total - back)} off the budget.`
+      : `Its ${fmtMoney(total)} was refunded already, so cancelling changes nothing in the budget.`] : []),
+    ...(here.length ? [`Already here: ${names}. Cancelling takes ${here.length === 1 ? 'its' : 'their'} cost off the budget too. To keep counting what came, don't cancel: use Edit items on the order to take off what isn't coming.`] : [])];
+}

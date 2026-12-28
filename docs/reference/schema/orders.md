@@ -120,7 +120,7 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 Triggers: season_plan_money
 
-## Functions the website calls (49)
+## Functions the website calls (50)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_season(answer text, user uuid)` → void · 117:425 · needs `seasons.manage`
@@ -129,6 +129,7 @@ Triggers: season_plan_money
 - `attachment_counts(kind text)` → jsonb · 018:367
 - `attachment_kind(a attachments)` → text · 080:29 · signed-out too
 - `attachment_owner(a attachments)` → uuid · 080:24 · signed-out too
+- `cancel_facts(id uuid)` → jsonb · 144:45 · needs `request.order` · What to say before cancelling: what was refunded already, and what is here already. refunded is null for who…
 - `cancel_request(id uuid, reason text)` → void · 025:255 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
 - `decide_season_work(project uuid, choice text)` → void · 107:330 · needs `Space role: archive`
 - `delete_archive_import(id uuid)` → void · 008:387 · needs `seasons.manage`

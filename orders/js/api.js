@@ -442,7 +442,12 @@ export const api = {
 
   /** Every ledger row (purchases on their own, and the Treasurer's extras on requests), or null before 018. */
   async listPurchases() {
-    return remember('purchase', unwrapOr(null, await supabase.from('finance_purchases').select('*').order('created_at')));
+    const [list, refunds] = await Promise.all([supabase.from('finance_purchases').select('*').order('created_at'), supabase.rpc('finance_refunds', {})]);
+    // 144: which order a refund is for, and whether that order still counts: p.refund = { request_id, number, status }
+    const of = new Map((unwrapOr(null, refunds) || []).map((x) => [x.id, x]));
+    const purchases = remember('purchase', unwrapOr(null, list));
+    for (const p of purchases || []) if (of.has(p.id)) p.refund = of.get(p.id);
+    return purchases;
   },
   /** Create (id null; pass request_id to add the extras for a request) or update. Returns the id. */
   async savePurchase(id, fields) {
@@ -778,6 +783,10 @@ export const api = {
     return unwrap(await supabase.rpc('fix_request_wording', { p_id: id, p_request: request, p_items: items }));
   },
 
+  /** 144: what to say before cancelling: { total, refunded (null: not for them to see), here: [names of items that came] }. Null before 144. */
+  async cancelFacts(id) {
+    return unwrapOr(null, await supabase.rpc('cancel_facts', { p_id: id }));
+  },
   /** The Treasurer: an approved request isn't going to be ordered after all (migration 024). */
   async cancelRequest(id, reason) {
     unwrap(await supabase.rpc('cancel_request', { p_id: id, p_reason: reason }));

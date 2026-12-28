@@ -86,11 +86,15 @@ export function dayOf(at) {
  * Cancelled after approval, migration 024), plus purchases logged on their own. `field` is the request field budgets go by (e.g.
  * the Cost center), so a request's category is its answer, unless the Treasurer
  * picked another one for its line (migration 020; `answer` keeps the request's own).
+ * A refund counts only while its order does (144, p.refund from api.listPurchases): once that is cancelled, all of its cost is off
+ * already, so the refund's line is cancelled with it (`refund` says which order).
  * asEnded: a season that ended keeps the days it showed then (cut from world time, so an evening approval can be a day late).
  */
 export function ledgerLines({ requests = [], purchases = [], field = '', season = '', asEnded = false }) {
   const byRequest = new Map(purchases.filter((p) => p.request_id).map((p) => [p.request_id, p]));
   const lines = [];
+  const counted = new Set(requests.filter((r) => ['Approved', 'Ordered', 'Received'].includes(r.status)).map((r) => r.id));   // with the deleted ones an ended season kept
+  const off = (p) => !!p.refund && !['Approved', 'Ordered', 'Received'].includes(p.refund.status) && !counted.has(p.refund.request_id);
   for (const r of requests) {
     if (!['Approved', 'Ordered', 'Received', 'Cancelled'].includes(r.status)) continue;
     if (season && r.season && r.season !== season) continue;
@@ -129,7 +133,8 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       amount: p.amount === null || p.amount === undefined || p.amount === '' ? null : num(p.amount),
       category: p.category || '',
       dept: p.dept || '',
-      status: p.dept_status || 'to_submit',
+      status: off(p) ? 'cancelled' : p.dept_status || 'to_submit',
+      refund: off(p) ? p.refund : null,
       orderNumber: p.order_number || '',
       date: String(p.purchased_on || '').slice(0, 10), // blank when not known (e.g. imported)
       sortDate: String(p.purchased_on || p.created_at || ''),
