@@ -1,7 +1,7 @@
 -- Shifts keep their clock times when the clocks change. A repeat's end, and a copied schedule's one-off shifts, were worked
 -- out in hours gone by, so they were an hour off across a change: 10 PM to 6 AM on that night in March ended at 7 AM.
 -- Nothing already saved is changed.
-select public.migration_begin(135);
+select public.migration_begin(137);
 
 /**
  * The moment a wall clock shows p_local in p_tz, as the pages work it out (zonedToUtc in orders/js/events/slots.js): a time
@@ -247,4 +247,4 @@ revoke execute on function public.evx_clock(timestamp, text), public.evx_generat
 revoke execute on function public.ev_save_series(uuid, jsonb, date), public.ev_copy_schedule(uuid, date, text, boolean) from public, anon;
 grant execute on function public.ev_save_series(uuid, jsonb, date), public.ev_copy_schedule(uuid, date, text, boolean) to authenticated;
 
-select public.migration_done(135, '135_event_times.sql');
+select public.migration_done(137, '137_event_times.sql');
