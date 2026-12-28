@@ -12,7 +12,7 @@
  *               cdn.jsdelivr.net    supabase-js and ExcelJS, at exact versions.
  *   style-src   'unsafe-inline'     style="" attributes and inline <style> blocks are everywhere.
  *   img-src     https:              logos and attachment previews can be links to other sites.
- *   connect-src the Supabase project (database, sign-in, storage, Edge Functions), https and wss. PLM Vault: also api.weather.gov.
+ *   connect-src the Supabase project (database, sign-in, storage, Edge Functions), https and wss. PLM Vault and Workbench: also api.weather.gov.
  *   frame-src   only UF's SharePoint: Workbench shows SharePoint's own preview of a file (embedview / embed.aspx).
  * GatorWire has its own, stricter policy (gatorwireCsp below), written by npm run gatorwire.
  */
@@ -46,8 +46,8 @@ export function cspFor(url = supabaseUrl(), more = '') {
 }
 
 export const cspMeta = (url, more) => `<meta http-equiv="Content-Security-Policy" content="${cspFor(url, more)}">`;
-/** PLM Vault alone may read the weather for the sky around the 3D car (National Weather Service, public). */
-const moreFor = (html) => (/<title>PLM Vault/.test(html) ? ' https://api.weather.gov' : '');
+/** PLM Vault and Workbench may read the weather for the sky around the 3D car (National Weather Service, public). */
+const moreFor = (html) => (/<title>(PLM Vault|Workbench)/.test(html) ? ' https://api.weather.gov' : '');
 const TAG = /[ \t]*<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n/;
 
 /** The page with the tag in place: replaced if there, otherwise right after <meta charset>. */

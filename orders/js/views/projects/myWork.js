@@ -1,5 +1,5 @@
 /**
- * Projects → My work: what's on my plate, without needing to know how any project is set up. Overdue and due
+ * Projects → My work: the 3D car and the Spaces (car.js), then what's on my plate, without needing to know how any project is set up. Overdue and due
  * soon first, what's blocked and why, what's waiting for my approval, and a quick way to move each item along.
  * Every list has the same columns, so titles, dates and statuses line up down the whole page. Select shows tick boxes.
  * At the bottom: what I've worked on lately (changed in the last 30 days) and what I've opened lately on this device.
@@ -14,6 +14,7 @@ import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { recentItems } from './command.js';
+import { carPart, bindCar } from './car.js';
 
 const view = { picking: false, group: 'when', show: 'open', other: 'watching' };
 
@@ -23,12 +24,13 @@ export async function renderMyWork(el, { config, rerender }) {
   const b = await loadBase();
   const load = softReads();
   const viewedKeys = recentItems().map((r) => r.key);
-  const [{ items: mine }, { items: watching }, approvals, { items: workedOn }, { items: viewedRaw }] = await Promise.all([
+  const [{ items: mine }, { items: watching }, approvals, { items: workedOn }, { items: viewedRaw }, model] = await Promise.all([
     pm.search({ filter: { f: 'mine' }, limit: 500, sort: 'due' }),
     pm.search({ filter: { all: [{ f: 'watching' }, { not: { f: 'mine' } }, { f: 'category', op: 'ne', v: 'done' }] }, limit: 50, sort: 'updated', dir: 'desc' }),
     pm.approvals(),
     load(pm.search({ filter: { f: 'worked_on' }, limit: 30, sort: 'updated', dir: 'desc' }), { items: [] }, 'what you worked on'),
     viewedKeys.length ? load(pm.search({ filter: { f: 'key', op: 'in', v: viewedKeys }, limit: 8 }), { items: [] }, 'what you viewed') : { items: [] },
+    Number(config.schemaVersion) >= 135 ? pm.carModel().catch(() => null) : null,   // without it: the list of Spaces only
   ]);
   const viewed = viewedRaw.sort((a, c) => viewedKeys.indexOf(a.key) - viewedKeys.indexOf(c.key));
   const projectIds = [...new Set([...mine, ...watching, ...workedOn, ...viewed].map((i) => i.project_id).concat(approvals.map((a) => a.project_id)))];
@@ -82,7 +84,7 @@ export async function renderMyWork(el, { config, rerender }) {
       <div class="pm-work-act">${mineToDecide ? `<button type="button" class="btn btn-sm btn-primary" data-approve="${esc(a.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(a.id)}">Send back</button>` : '<span class="chip-tone tone-amber">Waiting for approval</span>'}</div></li>`;
   };
 
-  el.innerHTML = `${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
+  el.innerHTML = `${carPart(b, model)}${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
     `${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
      ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All spaces</a>'])}`)}
     ${load.note()}
@@ -96,6 +98,7 @@ export async function renderMyWork(el, { config, rerender }) {
     ${asked.length ? `<section class="card pm-work-group"><h2>You asked for approval <span class="muted">${asked.length}</span></h2><ul class="pm-work-list">${asked.map((a) => approvalRow(a, false)).join('')}</ul></section>` : ''}
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
       ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}`;
+  bindCar(el, b, model);
   el.classList.toggle('is-picking', view.picking);
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
     view.picking = !view.picking;

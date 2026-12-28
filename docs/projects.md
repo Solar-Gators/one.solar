@@ -13,7 +13,7 @@ can set up a completely new kind of project without a developer.
 
 | Page | What it's for |
 | --- | --- |
-| **My work** | What's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; every list has the same columns (title, Space, what it's waiting on, due, status). **Select** shows tick boxes to change several. "Copy what I finished" gives a plain list for a self-evaluation or report. |
+| **My work** | The 3D car, with every Space you can see listed beside it: click a subsystem on the car, or its name, to open its Space (see The car below). Then what's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; every list has the same columns (title, Space, what it's waiting on, due, status). **Select** shows tick boxes to change several. "Copy what I finished" gives a plain list for a self-evaluation or report. |
 | **Projects** | Every project you can see, by car cycle, with how each is doing. **New project** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
 | **A Space** | Its tabs, in this order on every screen: Board (where a Space always opens), Timeline, Calendar, List, Files, Overview, and the gear for Settings. Old addresses (`…/summary`, `…/backlog`, `…/docs`, `settings/details`) still open the right page. |
 | **Overview** | How it stands, in sentences that open the items they count: done, late, blocked, no owner, due in 7 days. Then what's coming up, what's finished under each epic or subsystem, people, orders and budget, and what changed lately. |
@@ -30,6 +30,30 @@ can set up a completely new kind of project without a developer.
 | **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team). Every number and bar opens the list of items it counts, with **← Back to Dashboards** (`#/projects/list?show=overdue&subsystem=…`, so the link can be sent); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload**; **Weekly review**. |
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
 | **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, and orders your items wait on that aren't coming (113). Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. |
+
+### The car (migration 135)
+
+The first page opens on the team's 3D model on the track, if an Admin has added one in the PLM Vault (`docs/vault.md`). Across the
+track is a garage for each division of the car, with its subsystems on the board. Point at a garage and its whole division lights up on
+the car; point at a name, or at the car, and that subsystem does. One click on a subsystem opens its Space; a click on a garage goes up
+to it, so its names are large (on a phone they only show then). **All Spaces as a list** under it has the same as ordinary links.
+
+- The garages come from Admin → Divisions & people: a division gets one as soon as one of its subsystems has parts on the car. All its
+  subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
+- A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
+  other Space is behind the last door, **Other Spaces**.
+- What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`). The garages are worked out in a worker (`pit-worker.js`) and appear a moment after the car. A board
+  with more names than fit ends in "+2 more"; a click on the garage shows them all.
+- The sky is Gainesville's now, by the clock and the airport's public weather station. The small button in the corner changes the hour
+  or the weather for that person only, until they leave. The world itself is `orders/js/car/outside/`; its pictures of plants, road and
+  grass are our own drawings (`tools/car-pictures.js`). A computer without a graphics chip gets a plain sky and ground (`flat.js`).
+
+- Whose a part is: what a lead chose in the Vault, by the subsystem's id; otherwise the subsystem with the same name.
+- "No Space you can open" means it has none, or one this person may not see. The page can't tell which.
+- The model (about 4 MB) and the 3D library load after the page, only while the car is in sight. Without a model, or in a browser that
+  can't draw it, the list is there by itself.
+- Everyone accepted on the team can read that one file and which subsystem its parts belong to (`pm_car_model`). The rest of the Vault stays
+  as it was. **The file holds the names of its own parts and assemblies**, so don't add one with a name the team shouldn't see.
 
 ### Lists, numbers and Space updates (migration 101)
 

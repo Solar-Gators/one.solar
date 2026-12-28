@@ -1,9 +1,9 @@
 /**
- * The car in 3D (PLM Vault): turn it, open it up, click an assembly. Loaded only when someone opens the Model view. The page
- * around it is vault.js; what counts as one assembly is ../../vault/areas.js. It draws only when something moves.
+ * The car in 3D: turn it, open it up, click an assembly. Two pages use it: PLM Vault (views/vault/vault.js), and the first page of
+ * Workbench (views/projects/car.js), where it only leads to Spaces. Loaded only when one of them shows it. What counts as one
+ * assembly is areas.js. It draws only when something moves.
  */
-import { findAreas, labelOf } from '../../vault/areas.js';
-import { makeWorld } from './world.js';
+import { findAreas, labelOf } from './areas.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.180.0';
 let lib = null;
@@ -11,22 +11,45 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
   .then(([T, a, b, c]) => ({ T, GLTFLoader: a.GLTFLoader, OrbitControls: b.OrbitControls, RoomEnvironment: c.RoomEnvironment }))
   .catch((err) => { lib = null; throw err; }));
 
-/** onPick(area or null, its part's name), onHover({ area, part, cover } or null, event). Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }. */
-export async function openModel(blob, { onPick, onHover }) {
-  const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes] = await Promise.all([library(), blob.arrayBuffer()]);
+/** Whether the browser draws 3D with the processor, for want of a graphics chip it may use. */
+function noChip() {
+  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|basic render|software/i.test(name);
+}
+
+/**
+ * onPick(area or null, its part's name, event), onHover({ area, part, cover } or null, event).
+ * plain: { cls, label, fold, moved } for a car inside an ordinary page. The wheel and an upward swipe still scroll that page, nothing
+ * opens by pointing, and fold(found) decides what is picked as one (areas.js bySubsystem). The car has real-looking materials (look.js)
+ * and garages across the track (pit.js); moved() is called after each picture, for the names that are ordinary text over it.
+ * An area with quiet can be named, not picked.
+ * Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }.
+ */
+export async function openModel(blob, { onPick, onHover, plain: page = null }) {
+  // In a page it's put together in short pieces: what someone types or clicks meanwhile goes first.
+  const breath = () => page && new Promise((ok) => { setTimeout(ok, 0); });
+  await breath();
+  const slow = page && noChip();
+  await breath();
+  const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, { makeWorld }, look, pits] = await Promise.all([library(), blob.arrayBuffer(), import(page ? (slow ? './flat.js' : './outside/world.js') : './world.js'), page && !slow && import('./look.js'), page && import('./pit.js')]);
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
+  await breath();
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const el = renderer.domElement;
-  el.className = 'vault-canvas';
+  el.className = page?.cls || 'vault-canvas';
   el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', 'The car in 3D. Its assemblies are also in the list beside it.');
+  el.setAttribute('aria-label', page?.label || 'The car in 3D. Its assemblies are also in the list beside it.');
 
+  await breath();
   const scene = new T.Scene(), pm = new T.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   const sun = new T.DirectionalLight(0xffffff, 1.4);
   sun.position.set(4, 8, 5);
+  await breath();
   const root = new T.Group();
   root.add(gltf.scene);
   scene.add(root, sun);
@@ -37,6 +60,11 @@ export async function openModel(blob, { onPick, onHover }) {
   controls.enableDamping = true;
   controls.maxDistance = size * 4;
   controls.minDistance = size / 20;
+  if (page) {
+    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !matchMedia('(prefers-reduced-motion: reduce)').matches, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1, minPolarAngle: 0.95, maxPolarAngle: 1.52 });
+    controls.maxDistance = size * 12;   // back to where every garage is in the picture
+    el.style.touchAction = 'pan-y pinch-zoom';   // a swipe up or down is the page's; sideways turns the car
+  }
 
   // The part each shape is of: the nearest one the file gives an ID or an area, else the shape itself (several materials: one part).
   const top = gltf.scene.children.length === 1 ? gltf.scene.children[0] : gltf.scene;
@@ -49,7 +77,9 @@ export async function openModel(blob, { onPick, onHover }) {
     partOf.set(o, p);
   });
   const parts = [...new Set(partOf.values())];
-  let { list, of } = findAreas(parts, top);
+  const finish = look && look.dress({ T, shapes, partName: (s) => labelOf(partOf.get(s)) });
+  const areasOf = (split) => { const found = findAreas(parts, top, split); return page ? page.fold(found) : found; };
+  let { list, of } = areasOf();
   const shapesOf = (a) => { const mine = new Set(a?.parts); return shapes.filter((s) => mine.has(partOf.get(s))); };
 
   // A housing is the assembly its parts are in, with other subsystems' parts inside. Alone, or seen from those, it's glass around them.
@@ -63,30 +93,47 @@ export async function openModel(blob, { onPick, onHover }) {
   const restBox = new Map(shapes.map((s) => [s, new T.Box3().setFromObject(s)]));
   const plain = new Map(shapes.map((s) => [s, s.material]));
   const tinted = new Map();
-  /** on: picked. over: under the mouse. ghost: the rest of the car. case, clear: a box as glass. top…: the same, but not hazed over by the glass. */
+  /** on: picked. over: under the mouse (pick: the same, in a page). ghost: the rest of the car. case, clear: a box as glass. top…: the same, but not hazed over by the glass. */
   const tint = (m, k) => {
     const key = `${m.uuid}${k}`;
     if (tinted.has(key)) return tinted.get(key);
     const c = m.clone();
     if (/on$/i.test(k)) { c.emissive?.set(k === 'on' ? 0xf26b1d : 0xe04a00); c.emissiveIntensity = k === 'on' ? 0.55 : 0.4; if (k === 'topOn') c.color?.lerp(new T.Color(0xe04a00), 0.85); }
     if (/over$/i.test(k)) { c.emissive?.set(0x78a9ff); c.emissiveIntensity = k === 'over' ? 0.22 : 0.35; if (k === 'topOver') c.color?.lerp(new T.Color(0x2f6fe0), 0.7); }
+    if (/on$|over$|pick/i.test(k) && 'clearcoat' in c) c.clearcoat *= 0.3;
+    if (k === 'pick') { c.color?.lerp(new T.Color(0xf26b1d), 0.75); c.emissive?.set(0xf26b1d); c.emissiveIntensity = 0.25; }
     if (k === 'thin') Object.assign(c, { transparent: true, opacity: 0.22, depthWrite: false });
     if (k.startsWith('top')) Object.assign(c, { transparent: true, depthWrite: true });
     if (k === 'ghost' || k === 'clear') { c.color?.set(k === 'ghost' ? 0x9aa7b5 : 0x5f7fa3); if ('map' in c) c.map = null; }
     if (['ghost', 'case', 'clear'].includes(k)) { c.emissiveIntensity = 0; Object.assign(c, { transparent: true, opacity: { ghost: 0.05, case: 0.2, clear: 0.14 }[k], depthWrite: false }); }
+    if (finish) finish.copy(m, c, ['ghost', 'case', 'clear'].includes(k));
     tinted.set(key, c);
     return c;
   };
+  /** In a page the car is small: what's lit through the rest gets a bright edge a few dots wide, or a wire or a circuit board is only a speck. */
+  const rim = page && new T.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, toneMapped: false, uniforms: { px: { value: new T.Vector2() } },
+    vertexShader: 'uniform vec2 px; void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); vec2 d = normalMatrix[0].xy * normal.x + normalMatrix[1].xy * normal.y + normalMatrix[2].xy * normal.z; float l = length(d); if (l > 1e-4) p.xy += d / l * px * p.w; gl_Position = p; }',
+    fragmentShader: 'void main() { gl_FragColor = vec4(1., .72, .22, 1.); }',
+  });
+  const rims = [];
+  function edge(of2) {
+    rims.splice(0).forEach((m) => m.removeFromParent());
+    if (!rim) return;
+    rim.uniforms.px.value.set(6 / (el.clientWidth || 800), 6 / (el.clientHeight || 400));   // 3 dots each way
+    for (const s of of2) { const m = new T.Mesh(s.geometry, rim); m.renderOrder = 4; m.raycast = () => {}; s.add(m); rims.push(m); }
+  }
   function paint() {
     const main = listed === alone ? chosen : listed || chosen, glass = (listed !== alone && listed) || (through && chosen), hazy = glass || faint.size > 0;
-    const on = new Set(shapesOf(main || (cases.size && faint.size && alone))), near = new Set(shapesOf(over)), its = new Set(faint.size ? shapesAlone() : []);
+    const on = new Set(shapesOf(main || (cases.size && faint.size && alone))), near = new Set(over?.quiet ? [] : shapesOf(over)), its = new Set(faint.size ? shapesAlone() : []);
     for (const s of shapes) {
       const k = cases.has(s) && !(main && on.has(s)) ? (faint.size ? 'clear' : 'case')
-        : near.has(s) && !thin.has(s) && !(main && on.has(s)) ? (hazy ? 'topOver' : 'over') : on.has(s) ? (hazy ? 'topOn' : 'on')
+        : near.has(s) && !thin.has(s) && !(main && on.has(s)) ? (hazy ? 'topOver' : page ? 'pick' : 'over') : on.has(s) ? (hazy ? 'topOn' : 'on')
           : glass || faint.has(s) ? 'ghost' : thin.has(s) ? 'thin' : its.has(s) ? 'top' : '';
       s.material = k ? tint(plain.get(s), k) : plain.get(s);
       s.renderOrder = k.startsWith('top') ? 5 : 0;
     }
+    edge(glass ? [...on] : []);
     draw();
   }
 
@@ -209,14 +256,30 @@ export async function openModel(blob, { onPick, onHover }) {
     draw();
   }
 
-  let sky = null;
-  const world = makeWorld({ T, renderer, scene, camera, sun, draw, still, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
+  let sky = null, paused = false, ready = !page;
+  /** In a page the clouds and the rain stop a while after someone last did something: nothing is drawn while nobody looks. */
+  let awake = performance.now(), crawls = false;   // crawls: too slow a computer for anything that moves by itself
+  const rested = () => still() || crawls || (page && performance.now() - awake > 20000), wake = () => { const was = rested(); awake = performance.now(); if (was) draw(); };
+  if (slow) { crawls = true; renderer.setPixelRatio(0.75); }
+  await breath();
+  const world = makeWorld({ T, renderer, scene, camera, sun, draw, still: rested, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
+  await breath();
+  const pit = page && pits.makePit({ T, renderer, root, camera, floor: -box.getSize(new T.Vector3()).y / 2, reach: box.getSize(new T.Vector3()), plain: slow, draw });
+  if (finish && world.wetness) finish.rain(world.wetness);
   /** A subsystem alone has the plain light and nothing around it. */
-  const light = () => world.set(alone ? null : sky);
+  const light = () => { world.set(alone ? null : sky); if (pit) pit.light(sky); };
 
+  /** In a page the graphics programs are made ready beside it (ready): drawing at once would stop typing and clicking for seconds, the first time. */
+  function prepare() {
+    if (ready === 'soon') return;
+    ready = 'soon';
+    const go = () => { ready = true; draw(); };
+    renderer.compileAsync(scene, camera).then(go, go);
+  }
   function frame() {
     asked = false;
-    if (gone) return;
+    if (gone || paused) return;
+    if (ready !== true) return sky ? prepare() : undefined;
     if (!el.isConnected && wide) { if (++wide > 120) return dispose(); return draw(); }   // the page is being swapped; gone for good after two seconds
     wide = 1;
     const dt = Math.min(clock.getDelta(), 0.1), busy = [...known.values()].some((x) => x.action.isRunning());
@@ -231,7 +294,20 @@ export async function openModel(blob, { onPick, onHover }) {
     const moving = controls.update() || glide;
     const pour = world.step(dt, busy);
     renderer.render(scene, camera);
+    if (page) { page.moved?.(); ease(dt); }
     if (busy || moving || pour) draw();
+  }
+  /** A slow computer gets fewer dots, a step at a time. Only pictures drawn one after another count. */
+  let late = 0, steps = 0, count = 0;
+  function ease(dt) {
+    const row = renderer.info.render.frame === count + 1;
+    count = renderer.info.render.frame;
+    late = row && dt > 0.045 ? late + 1 : Math.max(0, late - 0.5);
+    if (late < 8 || crawls) return;
+    late = 0;
+    if (steps > 2) return void (crawls = true);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, [1.25, 1, 0.75][steps++]));
+    renderer.setSize(el.parentElement.clientWidth, el.parentElement.clientHeight, false);
   }
   function draw() { if (!asked && !gone) { asked = true; requestAnimationFrame(frame); } }
   const sizer = new ResizeObserver(() => {
@@ -239,12 +315,15 @@ export async function openModel(blob, { onPick, onHover }) {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    if (page) camera.fov = Math.min(50, Math.max(28, (360 / Math.PI) * Math.atan(1.3 / camera.aspect)));   // about as wide on any shape of page, so the car stays large
     camera.updateProjectionMatrix();
+    if (pit) pit.layout(w);
     if (!touched) home(!!glide);
     draw();
   });
   /** The whole car, or all of the subsystem that's alone. */
   function placed() {
+    if (page) return pit.placed(near);
     const b = new T.Box3();
     if (alone) for (const s of shapesAlone()) b.union(restBox.get(s));
     const mid = alone ? b.getCenter(new T.Vector3()) : new T.Vector3(), wide2 = alone ? Math.max(b.getSize(new T.Vector3()).length(), size * (faint.size ? 0.42 : 0.08)) : size;
@@ -292,19 +371,24 @@ export async function openModel(blob, { onPick, onHover }) {
     const cover = next && !known.get(next).on ? hides(next, s || shut) : null, last = on.at(-1);
     // Where a cover came off still means what it covered, whatever shows through the opening.
     const gone2 = last && shut && !waysAt(s).includes(last) ? hides(last, shut) : null;
+    const place = page && pit.pick(ray);
+    if (place && !((found || ray.intersectObjects(shapes, false)[0])?.distance < place.distance)) return { area: place.area, part: '', cover: false, opens: on };
     const area = cover || gone2 || (s ? of(partOf.get(s)) : null);
     return { area, part: s && !cover && !gone2 ? labelOf(partOf.get(s)) : '', cover: !!cover, opens, spot: found?.point };
   };
-  let overPart = '', down = null, checked = 0, peeks = true;
+  let overPart = '', down = null, checked = 0, peeks = !page;
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
-  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const h = e.pointerType === 'mouse' ? { area: over, part: overPart } : hit(e); onPick(h.area, h.part); } down = null; });
+  el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (page && e.button) return void (down = null); const h = e.pointerType === 'mouse' && !page ? { area: over, part: overPart } : hit(e); onPick(h.area, h.part, e); } down = null; });
+  el.addEventListener('pointercancel', () => { down = null; });
+  if (page) for (const type of ['pointerdown', 'pointermove']) el.addEventListener(type, wake);
+  let near = '';   // the garage the camera went up to
   el.addEventListener('pointermove', (e) => {
     if (e.buttons || e.pointerType === 'touch' || performance.now() - checked < 60) return;
     checked = performance.now();
     const at2 = hit(e);
     overPart = at2.part;
     if (peeks && !still()) point(at2.opens, e, at2.spot);
-    if (at2.area !== over) { over = at2.area; el.style.cursor = over ? 'pointer' : ''; paint(); }
+    if (at2.area !== over) { over = at2.area; el.style.cursor = over && !over.quiet ? 'pointer' : ''; paint(); }
     onHover(at2, e);
   });
   el.addEventListener('pointerleave', () => { over = null; point([]); paint(); onHover(null); });
@@ -319,6 +403,7 @@ export async function openModel(blob, { onPick, onHover }) {
     shapes.forEach((s) => s.geometry.dispose());
     [...tinted.values(), ...plain.values()].forEach((m) => m.dispose());
     world.dispose();
+    if (pit) { pit.dispose(); rim.dispose(); }
     renderer.dispose(); renderer.forceContextLoss();
   }
   function present(area, part = '') {
@@ -332,22 +417,24 @@ export async function openModel(blob, { onPick, onHover }) {
   return {
     el, get areas() { return list; },
     /** split: the keys of the subsystems picked by project. */
-    group(split) { asked2 = split; ({ list, of } = findAreas(parts, top, split)); chosen = list.find((a) => a.key === chosen?.key) || null; over = listed = null; paint(); },
+    group(split) { asked2 = split; ({ list, of } = areasOf(split)); chosen = list.find((a) => a.key === chosen?.key) || null; over = listed = null; paint(); },
     motions: [...known.keys()], move, isOpen: (name) => open.has(name),
     /** Whether resting the mouse on something opens it: the person's own choice. */
     set peeks(on) { peeks = on; if (!on) point([]); },
-    /** A look from vault/sky.js, or null for the plain light. */
+    /** A look from sky.js, or null for the plain light. */
     set sky(look) { sky = look; light(); },
     home: () => home(true), dispose, get gone() { return gone; },
+    /** Stop drawing while the car is out of sight. */
+    set paused(on) { paused = on; if (!on) draw(); },
     /** Show one subsystem or project by itself, its projects ready to pick. Without a key: the whole car. part: only that one of it. */
     isolate(key, root2 = '', part = '') {
       const sub = root2 || key;
-      ({ list, of } = findAreas(parts, top, new Set([...asked2, ...(sub ? [sub] : [])])));
+      ({ list, of } = areasOf(new Set([...asked2, ...(sub ? [sub] : [])])));
       return present(list.find((a) => a.key === key) || null, part);
     },
     /** A whole division: these subsystems, each still picked on its own. */
     division(name, heads) {
-      ({ list, of } = findAreas(parts, top, asked2));
+      ({ list, of } = areasOf(asked2));
       const mine = list.filter((a) => heads.includes(a.path[0]) && a.path.length > 1);
       return present({ key: `d:${name}`, name, path: [name], parts: [...new Set(mine.flatMap((a) => a.parts))], of: '', whole: true });
     },
@@ -357,6 +444,12 @@ export async function openModel(blob, { onPick, onHover }) {
     select(key, see = false) { through = see; chosen = list.find((a) => a.key === key) || null; paint(); },
     /** Show one from the list, through the rest, while its name is pointed at. */
     show(key) { const a = list.find((x) => x.key === key) || null; if (a !== listed) { listed = a; paint(); } },
+    /** The same for several at once: a whole division. */
+    showSome(keys) { const all = list.filter((a) => keys.includes(a.key)); listed = all.length ? { key: keys.join(), parts: all.flatMap((a) => a.parts) } : null; paint(); },
+    /** In a page: the buildings across the track (pit.js), where one's board is on the page, which is lit up, and going up to one ('' to come back). */
+    places(list2) { if (el.clientWidth) pit.layout(el.clientWidth); if (pit.places(list2)) { near = ''; home(); } },
+    board: (key) => pit.board(key, el.clientWidth, el.clientHeight), markPlace(key) { if (pit.mark(key)) draw(); },
+    goTo(key) { near = key; home(true); }, wake,
     hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => hiddenOnes.add(s)); only(alone); draw(); },
     showAll() { hiddenOnes.clear(); only(alone); draw(); },
     watch() { const w = el.parentElement; if (w) { sizer.disconnect(); sizer.observe(w); } draw(); },

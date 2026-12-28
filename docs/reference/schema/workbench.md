@@ -194,7 +194,7 @@ id uuid pk, project_id uuid! → pm_projects, name text!, description text!, ver
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 
-## Functions the website calls (74)
+## Functions the website calls (75)
 
 - `pm_accept(id uuid, accepted bool)` → jsonb · 051:2781 · needs `Space role: approve`
 - `pm_add_check(item uuid, step uuid, text text)` → jsonb · 127:43
@@ -206,6 +206,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_archived(p jsonb)` → jsonb · 092:13
 - `pm_bulk_update(ids uuid[], p jsonb)` → jsonb · 051:2499
 - `pm_can_open()` → bool · 051:550 · needs `projects.view` / `projects.create` / `projects.manage`
+- `pm_car_model()` → jsonb · 135:10
 - `pm_comment(item uuid, body text, mentions uuid[])` → jsonb · 051:2800 · needs `Space role: comment`
 - `pm_counts(project uuid, filters jsonb)` → jsonb · 101:17
 - `pm_create_item(op uuid, p jsonb)` → jsonb · 051:2287 · needs `Space role: view` / `Space role: create` / `Space role: assign` / `Space role: plan`

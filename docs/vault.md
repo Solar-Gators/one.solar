@@ -48,8 +48,8 @@ and the Teams channel matched to it in Admin. Orders and work name a subsystem, 
 
 ## The 3D model
 
-An Admin adds a `.glb` file (20 MB at most) with **⋯ → Add the 3D model**, one per car. It's kept privately, for people on the
-team. The Vault then opens on it; **Model** and **Files** switch, and each person's choice is remembered.
+An Admin adds a `.glb` file (20 MB at most) with **⋯ → Add the 3D model**, one per car. It's kept privately. The newest one
+of the current car is also the first thing on Workbench, for everyone on the team (135). The Vault then opens on it; **Model** and **Files** switch, and each person's choice is remembered.
 
 Click any part of a subsystem, or its name in the list, to pick the whole subsystem, see its parts and **Open** its folder (or double-click it). A dot in the list
 means it has one. Leads choose which project, folder or subsystem it opens. If the file has motions,
@@ -59,7 +59,7 @@ which is how it works on a phone; **My view** turns opening by pointing off. ⋯
 
 **Sky** (top right) sets the light: *Gainesville now* follows the real sun, and the cloud and rain the National Weather Service
 reports at Gainesville's airport (read by the browser: no name, account or cookie is sent, but like any site it sees the IP address); or pick Sunny, Rain, Night or Plain. The
-car stands on a race track, drawn by formula (`orders/js/views/vault/world.js`), so there are no pictures to load. The
+car stands on a race track, drawn by formula (`orders/js/car/world.js`), so there are no pictures to load. The
 panels glow with the sun, and the lamps come on in the dark and the rain, and the track's floodlights in the dark. The file says which shapes do that by the name of their
 material: `Lamp white`, `Lamp red`, `Lamp amber` and `Solar cells …`. A subsystem shown alone always has the plain light.
 
