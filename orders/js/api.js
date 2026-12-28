@@ -84,8 +84,8 @@ async function selectRequests(build) {
 /** Turn a Supabase/PostgREST error into an Error with a `details` list. */
 function toError(e) {
   const err = new Error(e.message || 'Something went wrong.');
-  err.details = e.details ? String(e.details).split('\n').filter(Boolean) : [];
   err.code = e.code || '';
+  err.details = e.details && err.code ? String(e.details).split('\n').filter(Boolean) : [];   // no code: no answer came, and the details are the browser's own (lines of code)
   err.conflict = e.code === 'OS409'; // 045: someone else saved this after the page read it
   err.repeat = e.code === 'OS410'; // 048: this file was imported before
   return err;
