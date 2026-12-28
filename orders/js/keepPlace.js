@@ -12,6 +12,11 @@ const newKey = () => Math.random().toString(36).slice(2, 10);
 let spots = {};
 let key = null;
 let release = 0;
+let stepper = null, drawn = null;
+
+/** `fn(state)`: Back or Forward between two entries of the same page (the panel beside a list open, or not: peek.js). True if it set the
+ *  address itself. `shown()`: a page was just drawn. */
+export const onStep = (fn, shown) => ([stepper, drawn] = [fn, shown]);
 
 const save = () => {
   try {
@@ -55,11 +60,21 @@ export function startPlaces() {
     if (!moving) spots[key] = Math.round(window.scrollY);
   }, { passive: true });
   addEventListener('pagehide', save);
+  let step = null;   // Back or Forward stayed on this page: { placed: its address is right }
   addEventListener('popstate', () => {   // just before the hashchange (there's none for a link to this same address)
+    const was = key;
     moving = true;
     back = arrive();
-    sameAddress = setTimeout(stayed);
+    step = stepper && was === key ? { placed: stepper(history.state) } : null;
+    if (step) moving = false;
+    sameAddress = setTimeout(() => (stayed(), (step = null)));
   });
+  addEventListener('hashchange', (e) => {   // before anyone else hears it: this page isn't left, and keeps the filters it has now
+    if (!step) return;
+    if (!step.placed) history.replaceState(history.state, '', e.oldURL);
+    step = null;
+    e.stopImmediatePropagation();
+  }, true);
   return {
     here() {   // Finances changes the address itself, without a hashchange: that's a new entry too
       if (history.state?.place === key) return;
@@ -76,6 +91,7 @@ export function startPlaces() {
         window.scrollTo(0, y);
       }
       moving = false;
+      drawn?.();
     },
   };
 }
