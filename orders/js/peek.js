@@ -48,7 +48,7 @@ function rowsOf(list) {
   });
 }
 
-function close({ refresh = true } = {}) {
+function close({ refresh = true, leaving = false } = {}) {
   if (!panel) return;
   const p = panel;
   panel = null;
@@ -56,12 +56,13 @@ function close({ refresh = true } = {}) {
   document.body.classList.remove('has-peek');
   document.querySelectorAll('.is-peeked').forEach((r) => r.classList.remove('is-peeked'));
   removeEventListener('hashchange', onHash);
-  if (p.share) history.replaceState(history.state, '', p.share(null));
+  // on the way to another page the address is that page's already: putting the board's there would send the next save back to the board
+  if (p.share && !leaving) history.replaceState(history.state, '', p.share(null));
   document.removeEventListener('keydown', onKey, true);
   if (refresh && p.changed && (p.share || p.list.isConnected)) p.ctx.rerender?.();
   p.lastRow?.focus?.({ preventScroll: true });
 }
-const onHash = () => close({ refresh: false });   // a link in the panel went to another page
+const onHash = () => close({ refresh: false, leaving: true });   // a link in the panel went to another page
 
 function onKey(e) {
   if (!panel || document.querySelector('dialog[open], .os-pal:not([hidden])')) return;

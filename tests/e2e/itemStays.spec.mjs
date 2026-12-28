@@ -186,12 +186,13 @@ test('Enter posts a comment and the item stays open: beside the board, on its ow
       expect(await count(n + 3)).toBe('- first\n- second');
       await open2();
       // changing one
+      await expect(root.locator('.pm-feed-comment').first()).toContainText('second');
       await root.locator('[data-edit-comment]').first().click();
       await root.locator('[data-comment-body] .rt-area').press('Control+End');
       await page.keyboard.type(' and third');
       await page.keyboard.press('Enter');
       await expect(root.locator('[data-comment-body] form')).toHaveCount(0);
-      expect(await count(n + 3)).toBe('- first\n- second and third');
+      await expect.poll(async () => (await bodies())[n + 2]).toBe('- first\n- second and third');
       await expect(root.locator('.pm-item')).toBeVisible();
       if (where === 'panel') await expect(page).toHaveURL(new RegExp(`item=${it.key}$`));
     });
@@ -218,5 +219,72 @@ test('Enter posts a comment and the item stays open: beside the board, on its ow
     await expect(form.locator('.rt-area')).toBeFocused();
     await expect(form.locator('.rt-area')).toHaveText('');
   });
+  expect(problems).toEqual([]);
+});
+
+test('left from the panel ("Open full page", another item, a request): the address is that page\'s, and saving stays there', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  const it = await setUp(page);
+  const other = (await sql(page, `select id, key from pm_items where title = 'Other work'`))[0];
+  await page.evaluate(async ([from, to]) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const { error } = await supabase.rpc('pm_link', { p: { from, to } });
+    if (error) throw new Error(error.message);
+  }, [other.id, it.id]);
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/p/STY/board', '.kcard');
+  const app = page.locator('#app'), peek = page.locator('.peek'), box = app.locator('[data-comment] .rt-area');
+  const stillOn = async (key) => { await expect(app.locator('.pm-item')).toBeVisible(); await expect(page).toHaveURL(new RegExp(`#/projects/item/${key}$`)); };
+  const comment = async (words) => {
+    await box.click();
+    await page.keyboard.type(words);
+    await page.keyboard.press('Enter');
+    await expect(app.locator('.pm-feed-comment').first()).toContainText(words);
+  };
+
+  await page.locator('.kcard', { hasText: 'Cut the plate' }).locator(`a[href="#/projects/item/${it.key}"]`).first().click();
+  await peek.locator('[data-peek-full]').click();
+  await expect(box).toBeVisible();
+  await expect(peek).toHaveCount(0);
+  await stillOn(it.key);
+  await comment('Written on its own page');
+  await stillOn(it.key);
+  const was = await app.locator('[data-ie="status"]').first().textContent();
+  await app.locator('[data-ie="status"]').first().click();
+  await page.locator('.pm-pick-opt:not(.is-current):not([aria-disabled])').first().click();
+  await expect(app.locator('[data-ie="status"]').first()).not.toHaveText(was);
+  await stillOn(it.key);
+  if (await app.locator('[data-open-card="checklist"]:visible').count()) await app.locator('[data-open-card="checklist"]').click();
+  await app.locator('[data-check-add] input').fill('Measure twice');
+  await app.locator('[data-check-add] input').press('Enter');
+  await app.locator('[data-step]', { hasText: 'Measure twice' }).locator('[data-check]').check();
+  await expect.poll(async () => (await sql(page, 'select count(*)::int n from pm_checklist where item_id = $1 and done', [it.id]))[0].n).toBe(1);
+  await stillOn(it.key);
+
+  await page.goBack();
+  await expect(app.locator('.kcard').first()).toBeVisible();
+  await expect(page).toHaveURL(/#\/projects\/p\/STY\/board/);
+
+  // a link in the panel to another item
+  if (!(await peek.count())) await page.locator('.kcard', { hasText: 'Cut the plate' }).locator(`a[href="#/projects/item/${it.key}"]`).first().click();
+  await peek.locator(`.peek-page a[href="#/projects/item/${other.key}"]`).first().click();
+  await expect(app.locator('h1')).toContainText('Other work');
+  await comment('On the other one');
+  await stillOn(other.key);
+
+  // a request opened from the list in Orders
+  await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-978', 'Panel test', 'Submitted', (select value ->> 'season' from app_settings where key = 'general'), 'Someone Else')`);
+  await open(page, '/orders/#/requests', 'tr[data-href]');
+  await page.locator('#results tr[data-href]', { hasText: 'Panel test' }).click();
+  await peek.locator('[data-peek-full]').click();
+  await expect(peek).toHaveCount(0);
+  await app.locator('[data-comment-form] .rt-area').click();
+  await page.keyboard.type('Ordered it');
+  await page.keyboard.press('Enter');
+  await expect(app.locator('.os-comment')).toContainText('Ordered it');
+  await expect(page).toHaveURL(/#\/requests\/SG27-978$/);
+  await page.goBack();
+  await expect(page.locator('#results tr[data-href]', { hasText: 'Panel test' })).toBeVisible();
   expect(problems).toEqual([]);
 });
