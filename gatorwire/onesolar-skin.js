@@ -1,13 +1,15 @@
 /**
  * GatorWire in one.solar: the one.solar top bar above GatorWire (hooked into the build by
  * tools/gatorwire-onesolar.mjs; looks in onesolar-skin.css). The logo goes to the one.solar home
- * screen, and the switch at the right is the shared Light / Dark setting. GatorWire has no
- * one.solar accounts, so there's no account menu (like the CE Scope Map).
+ * screen, and the switch at the right is the shared Light / Dark setting. Signed out, there's a "Sign in" link too:
+ * the team's wiring needs it, working on your own doesn't.
  */
 import { setTheme } from '../shared/onesolar.js';
 import { syncLogo } from '../shared/account-menu.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 
+let signedIn = false;
+try { signedIn = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$|^sg-orders-fake-session$/.test(k)); } catch { /* storage blocked */ }
 const bar = document.createElement('header');
 bar.className = 'os-bar';
 bar.innerHTML = `
@@ -17,7 +19,7 @@ bar.innerHTML = `
     <span>one<span class="os-accent">.solar</span></span>
     <span class="os-app">GatorWire</span>
   </a>
-  <div class="os-end"><button type="button" class="os-theme"></button></div>`;
+  <div class="os-end">${signedIn ? '' : '<a class="os-signin" href="../sign-in/?next=/gatorwire/">Sign in</a>'}<button type="button" class="os-theme"></button></div>`;
 document.body.prepend(bar);
 syncLogo();
 mountAppSwitcher({ after: bar.querySelector('.os-brand') }); // ⊞: jump to any other one.solar app (Ctrl + K)

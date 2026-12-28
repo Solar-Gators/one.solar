@@ -19,6 +19,7 @@
     "test:smoke": "playwright test",
     "build:site": "node tools/build-site.mjs",
     "gatorwire": "node tools/gatorwire-onesolar.mjs",
+    "gatorwire:practice": "node tools/gatorwire-practice.mjs",
     "new-app": "node tools/new-app.mjs"
   },
   "devDependencies": {

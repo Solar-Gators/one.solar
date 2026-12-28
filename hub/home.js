@@ -135,7 +135,7 @@ let inbox = null;   // null: not loaded (signed out, not on the team, or the dat
 const INBOX_ALL = 'onesolar:inbox-all';
 const INBOX_SHOWN = 6;
 // Someone else can't go on until you do these: first in the list, and never folded behind "Show all"
-const HOLDS_UP = ['join', 'queue', 'approval'];
+const HOLDS_UP = ['join', 'queue', 'approval', 'wiring_access'];
 async function loadInbox() {
   inbox = null;
   if (!me.user || me.guest) return;
@@ -163,8 +163,8 @@ async function loadToday() {
   }
 }
 
-const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', vault: 'PLM Vault', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI' };
-const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', ai_request: 'Decide' };
+const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', vault: 'PLM Vault', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
+const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', ai_request: 'Decide', wiring_access: 'Decide' };
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
 const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
