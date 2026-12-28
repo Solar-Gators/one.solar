@@ -5,15 +5,15 @@
  * Nothing is saved until the lead reviews the preview and clicks Import.
  */
 import { api } from '../api.js';
-import { esc, fmtMoney, fmtDate, fmtDateTime, statusBadge, errorBox, setFlash, takeFlash } from '../ui.js';
+import { esc, fmtMoney, fmtDate, fmtDateTime, statusBadge, errorBox, todayISO, setFlash, takeFlash } from '../ui.js';
 import { itemFields, requestFields, fieldOptions } from '../formFields.js';
-import { readWorkbook, pickSheet, guessSeason, toArchiveRows, toRequests, guessSubsystem, detectColumns } from '../sheetImport.js';
+import { readWorkbook, pickSheet, guessSeason, toArchiveRows, toRequests, guessSubsystem, detectColumns, missingColumns } from '../sheetImport.js';
 import { auth } from '../auth.js';
 import { adminTop } from './admin.js';
 import { ask } from '../../../shared/ask.js';
 
 // Kept between re-renders of this page.
-const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {} };
+const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {}, unfinished: null };
 
 /** Same person + same day + same total (or title) as a request already on the site. */
 const DECIDED = ['Approved', 'Ordered', 'Received'];   // 142: only an Admin brings these in as they are (the database decides)
@@ -22,9 +22,11 @@ const rowId = (r) => [r.date, nameKey(r.requester), r.title, r.total.toFixed(2)]
 function findExisting(r, existing) {
   return existing.find(
     (x) =>
-      (x.created_at || '').slice(0, 10) === r.date &&
       nameKey(x.requester) === nameKey(r.requester) &&
-      (Math.abs(x.total - r.total) < 0.05 || x.title === r.title)
+      // without a date, both the title and the total have to be the same
+      (r.date
+        ? (x.created_at || '').slice(0, 10) === r.date && (Math.abs(x.total - r.total) < 0.05 || x.title === r.title)
+        : Math.abs(x.total - r.total) < 0.05 && x.title === r.title)
   );
 }
 
@@ -43,13 +45,34 @@ function defaultTarget(config) {
   return (teamLike || shown.find((f) => f.key === 'subsystem') || shown[0] || targets[0])?.key || 'subsystem';
 }
 
+/** "3", "3 and 7", "3, 7 and 9" */
+const listed = (list) => [list.slice(0, -1).join(', '), list.at(-1)].filter((x) => x !== undefined && x !== '').join(' and ');
+const NO_COLUMN = {
+  price: ['price', 'orders come in at $0.00, or with only their shipping'],
+  quantity: ['quantity', 'every item comes in as 1'],
+  requester: ['requester', 'nobody is shown as having asked for these orders'],
+};
+/** Said before importing: columns the sheet doesn't have (or that aren't recognized), and rows with no date. */
+function warningsHTML(sheet, requests) {
+  const missing = missingColumns(detectColumns(sheet.columns));
+  const undated = requests.flatMap((r) => r.undated).sort((a, b) => a - b);
+  const some = undated.length > 12 ? [...undated.slice(0, 12), `${undated.length - 12} more`] : undated;
+  return `${missing.length ? `<div class="alert alert-warning" data-import-missing><strong>No ${esc(missing.map((k) => NO_COLUMN[k][0]).join(missing.length === 2 ? ' or ' : ', ').replace(/, ([^,]*)$/, ' or $1'))} column was found.</strong>
+      If you import now: ${missing.map((k) => esc(NO_COLUMN[k][1])).join('; ')}.
+      If the sheet has ${missing.length === 1 ? 'that column' : 'those columns'}, name ${missing.length === 1 ? 'it' : 'them'} ${listed(missing.map((k) => `“${{ price: 'Unit price', quantity: 'Quantity', requester: 'Requester' }[k]}”`))} there and choose the file again.</div>` : ''}
+    ${undated.length ? `<div class="alert alert-warning" data-import-undated><strong>${undated.length === 1 ? `Row ${undated[0]} has no date we can read.` : `Rows ${listed(some)} have no date we can read.`}</strong>
+      ${undated.length === 1 ? 'It gets' : 'They get'} today's date. To keep the real one, fill it in in the sheet and choose the file again.</div>` : ''}`;
+}
+
 export async function renderImport(el, { config, rerender, reloadConfig, embedded }) {
   const imports = await api.listArchiveImports();
 
   el.innerHTML = `
     ${takeFlash()}
     ${embedded ? '<h2 class="section-title">Import old spreadsheets</h2>' : ''}${adminTop('import', "Bring old Excel order sheets into the app. Nothing is saved until you click Import.", embedded)}
-    <div id="import-errors"></div>
+    <div id="import-errors">${state.unfinished ? `<div class="alert alert-warning" data-import-unfinished><strong>The orders are in, but the request form wasn't changed.</strong>
+      ${esc(state.unfinished.what)} still ${state.unfinished.many ? 'have' : 'has'} to be added to it. Don't import the sheet again.
+      <button type="button" class="btn btn-sm" id="finish-form">Try again</button></div>` : ''}</div>
     <section class="card">
       <h2>1. Choose a spreadsheet</h2>
       <input type="file" id="file" accept=".xlsx" aria-label="Excel file">
@@ -79,6 +102,20 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     errors.innerHTML = errorBox(err);
     errors.scrollIntoView({ behavior: 'smooth' });
   };
+
+  el.querySelector('#finish-form')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      await state.unfinished.finish();
+      state.unfinished = null;
+      await reloadConfig();
+      setFlash('Added to the request form.');
+      await rerender();
+    } catch (err) {
+      e.target.disabled = false;
+      e.target.closest('.alert').insertAdjacentHTML('afterend', errorBox(err));
+    }
+  });
 
   el.querySelector('#file').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -187,7 +224,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
           ${sheet.columns.map((c) => `<span class="chip">${esc(c)}</span>`).join(' ')}</p>
         <p class="muted small">Recognised for search and filters: ${Object.entries(detected)
           .filter(([, c]) => c)
-          .map(([k]) => esc(k))
+          .map(([k]) => esc(k.replace('_', ' ')))
           .join(', ')}. Gross cost total: ${fmtMoney(total)}.</p>
         ${dup ? `<div class="alert alert-warning">${esc(state.file.name)} was already imported for ${esc(state.season)}. Importing again will add duplicate rows — delete the old import below first.</div>` : ''}
         <div class="table-wrap flat preview-table"><table class="table">
@@ -196,7 +233,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
             .slice(0, 8)
             .map((r) => `<tr><td class="muted">${r.row_number}</td>${sheet.columns.map((c) => `<td>${esc((r.values[c] || '').slice(0, 60))}</td>`).join('')}</tr>`)
             .join('')}</tbody></table></div>
-        <p class="muted small">Showing the first 8 of ${rows.length} rows.</p>
+        ${rows.length > 8 ? `<p class="muted small">Showing the first 8 of ${rows.length} rows.</p>` : ''}
         <div class="form-actions">
           <button type="button" class="btn btn-primary" id="do-import" ${state.season ? '' : 'disabled'}>
             Import ${rows.length} rows into ${esc(state.season || '…')}
@@ -271,10 +308,15 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         ${waiting ? `<div class="alert alert-warning" data-import-waits><strong>${waiting === 1 ? '1 order' : `${waiting} orders`} marked Approved, Ordered or Received will wait for approval.</strong>
           Only an Admin can import orders as already approved. What the sheet says about them (status, approver, ticket, where it is) stays on each request.
           If they were really ordered already, ask an Admin to import this sheet.</div>` : ''}
+        ${warningsHTML(sheet, requests)}
         <ul class="small import-notes">
           <li>Each request will say that you imported it${asIs ? '. As an Admin, you bring them in with the status in the sheet' : ''}.</li>
           ${asIs ? '<li><strong>CE Approval</strong> becomes the approval, <strong>Order Status</strong> and <strong>Ticket Number</strong> become the order history. The Treasurer can keep marking deliveries.</li>' : ''}
-          <li><strong>Gross Cost</strong> is the line total, so unit price = cost ÷ quantity. Quantities like "1 (Pack of 50)" keep their original text in Notes.</li>
+          <li>${
+            built.columns.unit_price
+              ? `<strong>${esc(built.columns.unit_price)}</strong> is the price of one.`
+              : `<strong>${esc(built.columns.cost || 'Gross Cost')}</strong> is the line total, so unit price = cost ÷ quantity.`
+          } Quantities like "1 (Pack of 50)" keep their original text in Notes.</li>
           ${newItemFields.length ? `<li>These columns will be added as item fields (edit them later in Admin → Request form): ${newItemFields.map((f) => `<span class="chip">${esc(f.label)}</span>`).join(' ')}</li>` : ''}
           <li>Imported requests are linked to people's accounts by the Requester name when it matches someone (leads can fix it on the request's page).</li>
         </ul>
@@ -313,7 +355,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
           <tbody>${rows
             .map(
               ({ r, id, dup }) => `<tr class="${state.picked[id] ? '' : 'is-off'}"><td><input type="checkbox" data-pick="${esc(id)}" aria-label="Import ${esc(r.title)}" ${state.picked[id] ? 'checked' : ''}></td>
-                <td class="nowrap">${fmtDate(r.date)}${dup ? ` <a class="field-tag" href="#/requests/${esc(dup.request_number)}" target="_blank" title="Already on the site">${esc(dup.request_number)}</a>` : ''}</td><td>${esc(r.requester)}</td><td>${esc(valueOf(r))}</td>
+                <td class="nowrap">${r.date ? fmtDate(r.date) : `Today<div class="muted small">No date, row ${listed(r.undated)}</div>`}${dup ? ` <a class="field-tag" href="#/requests/${esc(dup.request_number)}" target="_blank" title="Already on the site">${esc(dup.request_number)}</a>` : ''}</td><td>${esc(r.requester)}</td><td>${esc(valueOf(r))}</td>
                 <td>${esc(r.title)}</td><td class="num">${r.items.length}</td><td class="num">${fmtMoney(r.total)}</td>
                 <td>${waits(r) ? `${statusBadge('Submitted')}<div class="muted small">Sheet: ${esc(r.status)}</div>` : statusBadge(r.status)}</td><td>${esc(r.approver || '—')}</td><td>${esc(r.ticket || '—')}</td></tr>`
             )
@@ -362,27 +404,41 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
       e.target.disabled = true;
       e.target.textContent = 'Importing…';
       try {
-        // Make sure new dropdown options and item fields exist before the requests use them.
-        if (added.length || newItemFields.length) {
+        // The new dropdown options and item fields these orders use. Added once the orders are in, so an import that fails
+        // changes nothing.
+        const finishForm = async () => {
           const form = (await api.getSettings()).form || {};
           const merge = (list) => [...(list || []), ...added.filter((a) => !(list || []).includes(a))];
+          const there = new Set(itemFields(form).map((f) => f.key));
           await api.updateSettings('form', {
             ...form,
             ...(target.key === 'subsystem'
               ? { subsystems: merge(form.subsystems) }
               : { requestFields: requestFields(form).map((f) => (f.key === target.key ? { ...f, options: merge(f.options) } : f)) }),
-            itemFields: [...itemFields(form), ...newItemFields],
+            itemFields: [...itemFields(form), ...newItemFields.filter((f) => !there.has(f.key))],
           });
-        }
+        };
         // One call, so the database imports all of them or none (no half-imported sheets).
-        const sheetRows = picked.map(({ total, subteam, mapped, ...r }) => r);
+        const sheetRows = picked.map(({ total, subteam, mapped, undated, ...r }) => ({ ...r, date: r.date || todayISO() }));
         const created = await api.importRequests(sheetRows, { sourceFile: state.file.name }).catch(async (err) => {
           if (err.repeat && (await ask({ title: 'Import again anyway?', text: err.message.replace(/\s*Import (it )?again( anyway)?\?$/i, ''), ok: 'Import again' }))) return api.importRequests(sheetRows, { sourceFile: state.file.name, allowRepeat: true });
           throw err;
         });
-        await reloadConfig();
-        setFlash(`Imported ${created} requests from ${state.file.name}.`);
+        const fileName = state.file.name;
         Object.assign(state, { file: null, sheets: null, subsystemMap: {}, target: '', picked: {}, existing: null });
+        const adding = [...newItemFields.map((f) => f.label), ...added];
+        if (adding.length) {
+          try {
+            await finishForm();
+          } catch {
+            state.unfinished = { what: listed(adding.map((a) => `“${a}”`)), many: adding.length > 1, finish: finishForm };
+            setFlash(`Imported ${created} requests from ${fileName}.`);
+            await rerender();
+            return;
+          }
+        }
+        await reloadConfig().catch(() => {});   // the orders are in either way
+        setFlash(`Imported ${created} requests from ${fileName}.`);
         location.hash = '#/requests';
       } catch (err) {
         showError(err);

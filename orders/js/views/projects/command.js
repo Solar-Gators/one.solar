@@ -7,6 +7,7 @@
  */
 import { esc, setFlash } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
+import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine } from './kit.js';
 import { setMainAction } from '../../../../shared/frame.js';
@@ -22,6 +23,7 @@ const RECENT = 'pm.recentItems';
 
 /** Remember an item I opened (for the command bar's "Recent"). */
 export function noteRecentItem(item) {
+  if (isLocked()) return;   // somebody else signed in meanwhile
   noteVisit({ id: item.key, title: item.title, href: `projects/#/projects/item/${item.key}`, app: 'projects' });
   try {
     const list = JSON.parse(localStorage.getItem(RECENT) || '[]').filter((x) => x.key !== item.key);
