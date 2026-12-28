@@ -8,15 +8,16 @@ import { auth } from '../../auth.js';
 import { ask } from '../../../../shared/ask.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { pm } from '../../projects/api.js';
-import { CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
+import { builderRole, isProcess, CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
 import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, formSections, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
 import { renderWorkflows, actionsEditor } from './workflowEditor.js';
+import { pickPerson } from './pick.js';
 import { applyConfigDialog, download } from './templates.js';
 
 // [address, name, the capability it takes, its group], or the part it sits under when it isn't in the list itself
 const GROUPS = { day: 'Everyday', work: 'How work is set up' };
-const PARTS = [['about', 'About', 'configure', 'day'], ['people', 'People', 'members', 'day'], ['dates', 'Dates', 'configure', 'day'],
+const PARTS = [['about', 'About', 'configure', 'day'], ['making', 'Processes and builders', 'members', 'day'], ['people', 'People', 'members', 'day'], ['dates', 'Dates', 'configure', 'day'],
   ['types', 'Kinds of work', 'configure', 'work'], ['workflows', 'Statuses', 'workflows', 'work'], ['rules', 'Automatic rules', 'automations', 'work'], ['access', 'Who may do what', 'members', 'work'],
   ['templates', 'Templates', 'configure', 'work'], ['tabs', 'Tabs and planning', 'configure', 'work'], ['archive', 'Archive or delete', 'configure', 'work'],
   ['fields', 'Fields', 'configure', 'types'], ['forms', 'Forms', 'configure', 'types']];
@@ -27,7 +28,7 @@ const TRIGGERS = [['created', 'An item is created'], ['updated', 'An item is cha
 
 export async function renderSettings(el, scope) {
   const { b, project } = scope;
-  const parts = PARTS.filter(([k, , cap]) => can(b, project.id, cap) && (k !== 'archive' || can(b, project.id, 'space') || auth.can('projects.manage')));
+  const parts = PARTS.filter(([k, , cap]) => can(b, project.id, cap) && (k !== 'making' || builderRole(scope.cfg)) && (k !== 'archive' || can(b, project.id, 'space') || auth.can('projects.manage')));
   if (!parts.length) return void (el.innerHTML = '<div class="empty"><p><strong>Your role in this space can\'t change its settings.</strong></p><p>Ask the space lead.</p></div>');
   const asked = OLD[scope.params.sub] || scope.params.sub;
   const [tab, , , under] = parts.find(([k]) => k === asked) || parts[0];
@@ -42,7 +43,7 @@ export async function renderSettings(el, scope) {
     <div class="pm-set-part"><p class="pm-back-line pm-set-back"><a href="${base}">← Settings</a></p>${up ? `<p class="pm-back-line"><a href="${base}/${up[0]}">← ${esc(up[1])}</a></p>` : ''}<div data-pane></div></div></div>`;
   const pane = el.querySelector('[data-pane]');
   const s = { ...scope, base, reload: async () => (invalidate(project.id), await loadConfig(b, project.id), scope.rerender()) };
-  return ({ about, people, dates, types, workflows: renderWorkflows, fields, forms, rules, access, templates, tabs: tabsAndPlanning, archive })[tab](pane, s);
+  return ({ about, making, people, dates, types, workflows: renderWorkflows, fields, forms, rules, access, templates, tabs: tabsAndPlanning, archive })[tab](pane, s);
 }
 
 /** A part that is one form: its Save saves only what's in it. */
@@ -166,6 +167,45 @@ function archive(el, { b, project, rerender }) {
   });
 }
 
+// ---- Processes and builders (150: only in a making Space) ------------------------------------------------
+function making(el, { b, project, cfg, base, reload }) {
+  const list = cfg.types.filter((t) => !t.archived_at && isProcess(cfg, t));
+  const setUp = can(b, project.id, 'configure');
+  const buildersOf = (t) => cfg.builders.filter((x) => x.type_id === t.id);
+  el.innerHTML = `<section class="card"><h2>Processes and builders</h2>
+      <p class="muted">Anyone on the team can send a request. Only a process's builders can review it, start it and say it's ready; so can the people who manage this space.</p>
+      <ul class="pm-mini pm-processes">${list.map((t) => `<li data-type="${esc(t.id)}"><h3>${typeBadge(t, true)}</h3>
+        ${setUp ? `<a href="${base}/forms" data-form-of="${esc(t.id)}">Request form</a>` : ''}
+        <div class="pm-builders">${buildersOf(t).map((x) => `<span class="chip">${esc(personName(b, x.user_id))}<button type="button" class="icon-btn" data-drop="${esc(x.user_id)}" aria-label="Take ${esc(personName(b, x.user_id))} off ${esc(t.name)}" title="Take off the list">&times;</button></span>`).join('') || '<span class="muted">No builders yet. New requests go to the space lead.</span>'}
+          <button type="button" class="btn btn-sm" data-add-builder aria-label="Add a builder for ${esc(t.name)}">+ Builder</button></div></li>`).join('')}</ul>
+      ${setUp ? `<p><button type="button" class="btn" data-add-process ${list.length ? '' : 'disabled'}>Add a process</button></p>
+      <p class="hint">Every process has the same steps and its own request form. Rename or archive one under <a href="${base}/types">Kinds of work</a>.</p>` : ''}</section>`;
+  el.addEventListener('click', async (e) => {
+    const link = e.target.closest('[data-form-of]');
+    if (link) return void Object.assign(formState, { type: link.dataset.formOf, kind: 'create', transition: '', draft: null });
+    const t = e.target.closest('button');
+    const type = t && list.find((x) => x.id === t.closest('[data-type]')?.dataset.type);
+    if (t?.dataset.addBuilder !== undefined) {
+      const on = buildersOf(type).map((x) => x.user_id);
+      const id = await pickPerson(t, b, null, { blank: null, label: `Builder for ${type.name}`, among: b.people.map((p) => p.id).filter((p) => !on.includes(p)) });
+      if (id && (await attempt(() => pm.setBuilder(type.id, id, true), `${personName(b, id)} can build: ${type.name}.`))) reload();
+    } else if (t?.dataset.drop) {
+      const name = personName(b, t.dataset.drop);
+      if (await ask({ title: `Take ${name} off ${type.name}?`, text: 'They can\'t make builder moves any more. Requests they have stay theirs until someone else takes them.', ok: 'Take off the list' })
+        && (await attempt(() => pm.setBuilder(type.id, t.dataset.drop, false), `${name} is off the list.`))) reload();
+    } else if (t?.dataset.addProcess !== undefined) {
+      const made = await formDialog({ title: 'Add a process', submit: 'Add',
+        body: `<div class="form-grid"><div class="field span-2"><label for="pr-name">Name</label><input id="pr-name" name="name" type="text" maxlength="40" required placeholder="Waterjet"></div>
+            <div class="field"><label for="pr-icon">Icon (optional)</label><input id="pr-icon" name="icon" type="text" maxlength="8" placeholder="⚙"></div>
+            <div class="field"><label for="pr-color">Color</label><select id="pr-color" name="color">${TONES.map((x) => opt(x, x, x === 'teal')).join('')}</select></div>
+            <div class="field span-4"><label for="pr-from">Start its request form as a copy of</label><select id="pr-from" name="from">${list.map((x) => opt(x.id, x.name)).join('')}</select>
+              <div class="hint">You can change the form afterwards. The copy keeps to itself.</div></div></div>`,
+        onSubmit: (f) => pm.addProcess(project.id, { name: f.elements.name.value.trim(), icon: f.elements.icon.value.trim(), color: f.elements.color.value, copy_from: f.elements.from.value }) });
+      if (made) (toast(`${made.name} is added. Pick its builders and check its request form.`), reload());
+    }
+  });
+}
+
 // ---- People, and who may do what -----------------------------------------------------------------------
 const withinMine = (b, project) => {
   const mine = new Set(b.caps[project.id]);
@@ -173,7 +213,7 @@ const withinMine = (b, project) => {
 };
 async function people(el, { b, project, cfg, reload }) {
   const within = withinMine(b, project);
-  const roleOpts = (sel) => cfg.roles.map((r) => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''} ${within(r.caps) ? '' : 'disabled'}>${esc(r.name)}</option>`).join('');
+  const roleOpts = (sel) => cfg.roles.filter((r) => r.key !== 'builder').map((r) => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''} ${within(r.caps) ? '' : 'disabled'}>${esc(r.name)}</option>`).join('');
   const outside = b.people.filter((p) => !cfg.members.some((m) => m.user_id === p.id));
   const crew = project.subsystem_id ? (await pm.subsystemPeople(project.subsystem_id).catch(() => [])).filter((x) => b.personById.get(x.user_id) && !cfg.members.some((m) => m.user_id === x.user_id)) : [];
   const sub = b.subsystemById.get(project.subsystem_id)?.name || 'the subsystem';
@@ -183,7 +223,7 @@ async function people(el, { b, project, cfg, reload }) {
         <td>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))}</td><td><select data-role aria-label="Role of ${esc(personName(b, m.user_id))}">${roleOpts(m.role_id)}</select></td>
         <td><button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button></td></tr>`).join('')}</tbody></table></div>` : ''}
       <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: outside.map((p) => p.id) })}
-        <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => r.key === 'contributor')?.id)}</select><button type="submit" class="btn">Add</button></form>
+        <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => ['contributor', 'requester'].includes(r.key))?.id)}</select><button type="submit" class="btn">Add</button></form>
       <p class="hint">You can only hand out roles that can do no more than your own.</p></section>
     ${crew.length ? `<section class="card"><h2>In ${esc(sub)}</h2><p class="muted">They're in the subsystem, so they can work here without being added above. Who is in it is set in Admin.</p>
       <ul class="pm-mini">${crew.map((x) => `<li>${avatar(b, x.user_id)} ${esc(personName(b, x.user_id))}${x.leads ? ' <span class="muted">Subsystem lead</span>' : ''}</li>`).join('')}</ul></section>` : ''}`;
@@ -203,7 +243,8 @@ async function people(el, { b, project, cfg, reload }) {
 }
 
 function access(el, scope) {
-  const { b, project, cfg, reload } = scope;
+  const { b, project, reload } = scope;
+  const cfg = { ...scope.cfg, roles: scope.cfg.roles.filter((r) => r.key !== 'builder') };   // 150: builders are a list, not a role to hand out
   const within = withinMine(b, project);
   const locked = lockedFor(b, project);
   const save = can(b, project.id, 'configure');

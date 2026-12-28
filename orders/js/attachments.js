@@ -10,7 +10,9 @@ import { esc, fmtDate, errorBox } from './ui.js';
 import { ask } from '../../shared/ask.js';
 
 const MAX_SIZE = 10 * 1024 * 1024;
-const ALLOWED = /^(image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
+// 3D files: browsers don't know their types, so the end of the name says it (150)
+const CAD = { stl: 'model/stl', step: 'model/step', stp: 'model/step', '3mf': 'model/3mf' };
+const ALLOWED = /^(model\/(stl|step|3mf)|image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
 
 export const sizeText = (n) => (n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 export const kindText = (a) => {
@@ -39,10 +41,11 @@ export async function uploadFiles(kind, ownerId, files, { label = '', status = (
   let done = 0;
   for (const picked of files) {
     const heic = /^image\/hei[cf]/.test(picked.type) || /\.hei[cf]$/i.test(picked.name);
-    const file = heic ? await heicToJpeg(picked) : picked;
+    const cad = CAD[picked.name.split('.').pop().toLowerCase()];
+    const file = heic ? await heicToJpeg(picked) : cad ? new File([picked], picked.name, { type: cad }) : picked;
     if (!file) problems.push(`"${picked.name}" is an iPhone photo (HEIC) that this browser can't read. Send it to yourself as a JPEG, or take a screenshot of it.`);
     else if (file.size > MAX_SIZE) problems.push(`"${file.name}" is over 10 MB.`);
-    else if (!ALLOWED.test(file.type)) problems.push(`"${file.name}" isn't a file type that can be attached (PDF, images, Office files, text, zip).`);
+    else if (!ALLOWED.test(file.type)) problems.push(`"${file.name}" isn't a file type that can be attached (PDF, images, Office files, STL, STEP, 3MF, text, zip).`);
     else {
       status(`Uploading ${file.name}…`);
       try {

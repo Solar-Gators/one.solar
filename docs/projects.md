@@ -249,7 +249,16 @@ rule that runs 60 times in a minute is paused; a timed rule runs once per item p
 from one. *Apply to a project* brings chosen parts into a running project after a preview of exactly what would be
 added or updated; it matches by name, never removes anything and never touches existing items. Templates can be
 exported and imported as a file; an imported file is tried on a scratch project that is thrown away, and refused whole
-if any part is wrong. Three come built in: *Simple board*, *Engineering design*, *Manufacturing*.
+if any part is wrong. Four come built in: *Simple board*, *Engineering design*, *Manufacturing* and *Making (3D prints)*.
+
+**A making Space** (150): people ask for a part and its builders make it. Start one with *New space* → *Making (3D prints)*.
+- **Requesters** are everyone on the team. **Builders** are a list per process, under *Settings → Processes and builders*: someone
+  can build one process and not another. Only that list and the people who manage the Space make builder moves.
+- The steps: Requested → Reviewing → In progress → Ready to pickup → Done, or Not made. Whoever reviews or starts a request owns it.
+  Going back and *Can't make it* need a reason; *Ready to pickup* needs the good pieces and where they are. Both are in the requester's notice.
+- *Add a process* makes a kind of work on the same workflow, with a copy of a request form to change under *Request form*.
+- How it works: the Space has a role with the key `builder`. A move limited to it asks `pm_builders` for the item's kind of work instead
+  of the person's role. Such a Space doesn't get the team's kinds of work.
 
 **Smaller set-up and everyday helpers (draft, with 069):**
 - *Work types → Form & fields* opens that type's form with the project's unused fields beside it. Click a field to add

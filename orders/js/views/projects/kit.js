@@ -11,10 +11,11 @@ import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
-import { kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
+import { isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
+import { uploadFiles } from '../../attachments.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -87,7 +88,7 @@ export function withLookups(b, project, c) {
     ...c, project,
     statusById: new Map(c.statuses.map((s) => [s.id, s])),
     typeById: new Map(c.types.map((t) => [t.id, t])),
-    who: { roleIds: [myRole, project?.visibility === 'team' ? project.team_role_id : null].filter(Boolean), manage: auth.can('projects.manage') },
+    who: { roleIds: [myRole, project?.visibility === 'team' ? project.team_role_id : null].filter(Boolean), manage: auth.can('projects.manage'), lead: !!project && can(b, project.id, 'members'), me: b.me },
   };
 }
 export const invalidate = (projectId = null) => {
@@ -453,6 +454,8 @@ export const smartDefaults = (b, project, given = {}) => {
     : b.myOrg ? { division_id: b.myOrg.division_id, subsystem_id: b.myOrg.subsystem_id } : {};
   return { owner_id: b.me, ...org, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) };
 };
+/** 150: nobody has a new request for a process yet: a builder takes it. */
+export const unclaimed = (cfg, typeId, given = {}) => (isProcess(cfg, cfg.typeById.get(typeId)) ? { owner_id: given.owner_id ?? null } : {});
 export async function createItemDialog(b, cfg, given = {}) {
   const defaults = smartDefaults(b, cfg.project, given);
   const types = cfg.types.filter((t) => !t.archived_at);
@@ -471,9 +474,15 @@ export async function createItemDialog(b, cfg, given = {}) {
       const pt = cfg.typeById.get(p.type_id);
       return pt && (type.parent_type_ids?.length ? type.parent_type_ids.includes(pt.id) : pt.level < type.level);
     });
-    const ctx = { b, cfg, item: { ...type.defaults, ...defaults, custom: defaults.custom || {} }, parents: allowed, collaborators: [] };
+    const ctx = { b, cfg, item: { ...type.defaults, ...defaults, ...unclaimed(cfg, typeId, given), custom: defaults.custom || {} }, parents: allowed, collaborators: [] };
     const all = layoutFor(cfg, typeId, 'create').flatMap((s) => s.fields);
     const input = (f) => fieldInput(f.key, ctx, { required: !!f.required });
+    // 150: a process's request form shows just what its lead chose, in that order, and has room for the files
+    if (isProcess(cfg, type)) {
+      return `${formSections(layoutFor(cfg, typeId, 'create'), ctx)}
+        <div class="field"><label for="pm-new-files">Files</label><label class="attach-drop"><input type="file" multiple id="pm-new-files" name="files">
+          <span class="muted small">STL, STEP, 3MF, PDF or pictures, up to 10 MB each. For a bigger one, paste a link to it.</span></label></div>`;
+    }
     const desc = all.find((f) => f.key === 'description');
     const picks = all.filter((f) => CREATE_PICKS.includes(f.key));
     const rest = all.filter((f) => f !== desc && !picks.includes(f));
@@ -484,10 +493,11 @@ export async function createItemDialog(b, cfg, given = {}) {
       ${must.length ? `<div class="form-grid">${must.map(input).join('')}</div>` : ''}
       ${more.length ? `<details class="pm-create-more"><summary>More fields (${more.length})</summary><div class="form-grid">${more.map(input).join('')}</div></details>` : ''}`;
   };
+  const request = isProcess(cfg, cfg.typeById.get(typeId));
   const res = await formDialog({
-    title: `New item in ${esc(cfg.project.name)}`, submit: 'Create', wide: true,
+    title: `New ${request ? 'request' : 'item'} in ${esc(cfg.project.name)}`, submit: request ? 'Send request' : 'Create', wide: true,
     body: `<div class="pm-create-head"><label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>
-        <label class="sr-only" for="pm-new-title">Title</label><input id="pm-new-title" class="pm-create-title" name="title" type="text" maxlength="200" required placeholder="Title" value="${esc(defaults.title || '')}"></div>
+        <label class="sr-only" for="pm-new-title">Title</label><input id="pm-new-title" class="pm-create-title" name="title" type="text" maxlength="200" required placeholder="${request ? 'What do you need made?' : 'Title'}" value="${esc(defaults.title || '')}"></div>
       <div data-fields>${fields()}</div>
       <label class="pm-check pm-create-again"><input type="checkbox" name="again"> Create another <span class="muted small">(keeps the kind and parent)</span></label>`,
     onOpen(form) {
@@ -504,8 +514,14 @@ export async function createItemDialog(b, cfg, given = {}) {
       form.querySelector('#pm-new-title').focus();
     },
     async onSubmit(form) {
-      const made = await pm.createItem(newId(), { ...defaults, ...readFields(form, cfg), project_id: cfg.project.id, type_id: typeId, title: form.elements.title.value.trim() });
+      const made = await pm.createItem(newId(), { ...defaults, ...unclaimed(cfg, typeId, given), ...readFields(form, cfg), project_id: cfg.project.id, type_id: typeId, title: form.elements.title.value.trim() });
       last = made;
+      const files = [...(form.elements.files?.files || [])];
+      if (files.length) {
+        const { problems } = await uploadFiles('item', made.id, files);
+        if (problems.length) toast(`${made.key} is sent, but not every file went with it. ${problems.join(' ')} You can add it on the request's page.`, 'bad');
+        form.elements.files.value = '';
+      }
       if (!form.elements.again.checked) return made;
       // keep the dialog open for the next one: same kind and parent, a fresh title and description
       toast(`Created ${made.key}. Type the next one.`);
@@ -871,7 +887,8 @@ export async function shapesFor(b, projectIds) {
   const per = new Map(projectIds.map((id) => [id, withLookups(b, b.projectById.get(id), {
     statuses: s.statuses.filter((x) => x.project_id === id), types: s.types.filter((x) => x.project_id === id),
     transitions: s.transitions.filter((x) => x.project_id === id), fields: s.fields.filter((x) => x.project_id === id),
-    layouts: s.layouts.filter((x) => x.project_id === id), sprints: [], members: [], roles: [], views: [],
+    layouts: s.layouts.filter((x) => x.project_id === id), sprints: [], members: [], views: [],
+    roles: s.roles.filter((x) => x.project_id === id), builders: s.builders.filter((x) => x.project_id === id),
   })]));
   return { all: s, cfgOf: (item) => per.get(item.project_id) || null, per };
 }

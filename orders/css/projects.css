@@ -160,6 +160,9 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-mini, .pm-activity, .pm-work-list, .pm-checklist, .pm-comments { list-style: none; margin: 0; padding: 0; }
 .pm-mini li { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border-soft); }
 .pm-mini li:last-child { border-bottom: 0; }
+.pm-processes h3 { margin: 0; flex: 1; }
+.pm-builders { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; flex-basis: 100%; }
+.pm-builders .chip { display: inline-flex; align-items: center; gap: 2px; }
 .pm-activity li { padding: 4px 0; }
 
 /* My work */

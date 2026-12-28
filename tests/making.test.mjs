@@ -1,0 +1,264 @@
+/**
+ * A making Space (migration 150): anyone on the team asks, each process keeps its own list of builders, and every process
+ * shares one workflow with its own request form.
+ *
+ *   node tests/making.test.mjs
+ */
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { freshDb } from './support/supabase-stub.mjs';
+
+const db = await freshDb();
+let passed = 0;
+/** Each test runs inside a transaction that is taken back, so it starts from the same Space. */
+async function test(name, fn) {
+  await db.exec('begin');
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}\n    ${String(err.message).split('\n').slice(0, 8).join('\n    ')}`);
+    process.exitCode = 1;
+  }
+  await db.exec('rollback');
+}
+const all = async (q, p = []) => (await db.query(q, p)).rows;
+const one = async (q, p = []) => (await all(q, p))[0];
+async function as(uid, fn) {
+  await db.exec('savepoint s');
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid || '']);
+  await db.exec(uid ? 'set role authenticated' : 'set role anon');
+  try {
+    return await fn();
+  } catch (err) {
+    await db.exec('rollback to savepoint s');
+    throw err;
+  } finally {
+    await db.exec('reset role');
+    await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  }
+}
+const by = (uid, fn, ...args) => as(uid, async () => (await one(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).r);
+const refused = (why, promise) => assert.rejects(promise, why);
+let n = 0;
+async function person(name, ...roles) {
+  const id = `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, `${name.toLowerCase()}${n}@ufl.edu`, { full_name: `${name} Tester` }]);
+  await db.query(`delete from profile_roles where user_id = $1`, [id]);
+  for (const r of roles.length ? roles : ['member']) await db.query(`insert into profile_roles (user_id, role) values ($1, $2)`, [id, r]);
+  return id;
+}
+const ada = await person('Ada', 'member', 'admin');
+const lea = await person('Lea');            // leads the Space
+const pat = await person('Pat');            // builds 3D prints
+const wes = await person('Wes');            // builds the other process
+const rae = await person('Rae');            // asks
+const otis = await person('Otis');          // asks too
+const gus = await person('Gus', 'guest');
+const alum = await person('Alma', 'alumni');
+
+const template = await one(`select id, config from pm_templates where name = 'Making (3D prints)'`);
+await db.exec('begin');
+const S = (await by(ada, 'pm_save_project', null, { key: 'MAKE', name: 'Making', template_id: template?.id })).id;
+await db.exec('commit');   // the team's own kinds of work come in here, at the end of the transaction
+await db.exec('begin');
+await by(ada, 'pm_save_project', S, { lead_id: lea });
+const print = (await one(`select id from pm_types where project_id = $1 and name = '3D print'`, [S])).id;
+await by(lea, 'pm_set_builder', print, pat, true);
+const jet = (await by(lea, 'pm_add_process', S, { name: 'Example process', icon: '✂', color: 'teal', copy_from: print })).id;
+await by(lea, 'pm_set_builder', jet, wes, true);
+await db.exec('commit');
+
+const ask = async (uid, type = print, extra = {}) => (await by(uid, 'pm_create_item', randomUUID(), {
+  project_id: S, type_id: type, title: 'Sensor bracket', due_date: '2027-02-01', ...extra, custom: { how_many: 4, material: 'Example material', ...extra.custom } })).id;
+const row = (id) => one(`select i.*, s.name as step from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [id]);
+async function move(uid, id, name, p = {}) {
+  const i = await row(id);
+  const t = await one(`select id from pm_transitions where project_id = $1 and name = $2 and from_status = $3`, [S, name, i.status_id]);
+  assert.ok(t, `a move "${name}" from ${i.step}`);
+  await by(uid, 'pm_transition', id, t.id, p);
+  return (await row(id)).step;
+}
+const pickup = { comment: 'On the second shelf', fields: { custom: { good_pieces: 4 } } };
+const told = (uid) => all(`select kind, title, body from pm_notifications where user_id = $1 order by id`, [uid]);
+
+console.log('A making Space');
+await test('the start sets up one process, the five steps and Not made, and no team kinds of work', async () => {
+  assert.deepEqual((await all(`select name from pm_types where project_id = $1 order by sort`, [S])).map((t) => t.name), ['3D print', 'Example process']);
+  assert.deepEqual((await all(`select name from pm_statuses where project_id = $1 order by sort`, [S])).map((t) => t.name),
+    ['Requested', 'Reviewing', 'In progress', 'Ready to pickup', 'Done', 'Not made']);
+  assert.equal((await all(`select 1 from pm_workflows where project_id = $1`, [S])).length, 1, 'one shared workflow');
+  const cols = (await one(`select config from pm_views where project_id = $1 and kind = 'board'`, [S])).config.columns.flatMap((c) => c.status_ids);
+  assert.equal((await all(`select 1 from pm_statuses where project_id = $1 and id = any($2::uuid[])`, [S, cols])).length, 6, 'every step is on the board');
+  await by(ada, 'pm_save_kind', null, { name: 'Another kind' });
+  assert.equal((await all(`select 1 from pm_types where project_id = $1`, [S])).length, 2);
+});
+
+await test('from request to done, and the requester hears where it is', async () => {
+  const id = await ask(rae);
+  assert.equal((await row(id)).owner_id, null);
+  assert.equal(await move(pat, id, 'Review'), 'Reviewing');
+  assert.equal((await row(id)).owner_id, pat, 'whoever reviews it owns it');
+  assert.equal(await move(pat, id, 'Start'), 'In progress');
+  await refused(/Good Pieces|Good pieces/i, move(pat, id, 'Ready to pickup', { comment: 'Shelf' }));
+  await refused(/comment/, move(pat, id, 'Ready to pickup', { fields: pickup.fields }));
+  assert.equal(await move(pat, id, 'Ready to pickup', pickup), 'Ready to pickup');
+  const mine = await told(rae);
+  assert.ok(mine.some((x) => /Ready to pickup/.test(x.title) && /On the second shelf/.test(x.body)), JSON.stringify(mine));
+  assert.ok(!mine.some((x) => /Owner/.test(x.body)), 'no second notice about the owner');
+  await refused(/For the requester/, move(otis, id, 'Got it'));
+  assert.equal(await move(rae, id, 'Got it'), 'Done');
+});
+
+await test('going back needs a reason, and the requester sees it', async () => {
+  const id = await ask(rae);
+  await move(pat, id, 'Review');
+  await move(pat, id, 'Start');
+  await refused(/comment/, move(pat, id, 'Try again'));
+  assert.equal(await move(pat, id, 'Try again', { comment: 'It came off the bed' }), 'Reviewing');
+  assert.ok((await told(rae)).some((x) => /came off the bed/.test(x.body)));
+  await move(pat, id, 'Start');
+  await move(pat, id, 'Ready to pickup', pickup);
+  assert.equal(await move(rae, id, 'Doesn\'t fit', { comment: 'The hole is too small' }), 'Reviewing');
+  assert.ok((await told(pat)).some((x) => /hole is too small/.test(x.body)));
+  assert.equal(await move(pat, id, 'Can\'t make it', { comment: 'The wall is too thin' }), 'Not made');
+  assert.ok((await told(rae)).some((x) => /wall is too thin/.test(x.body)));
+});
+
+await test('a requester withdraws their own, only before a builder looks', async () => {
+  const id = await ask(rae);
+  await refused(/For the requester/, move(otis, id, 'Withdraw'));
+  assert.equal(await move(rae, id, 'Withdraw'), 'Not made');
+  const later = await ask(rae);
+  await move(pat, later, 'Review');
+  assert.equal((await one(`select count(*)::int c from pm_transitions where project_id = $1 and name = 'Withdraw' and from_status = $2`, [S, (await row(later)).status_id])).c, 0);
+});
+
+await test('only that process\'s builders, the lead and Admins make builder moves', async () => {
+  for (const [who, why] of [[rae, /Only a builder for "3D print"/], [wes, /Only a builder for "3D print"/], [gus, /./], [alum, /./], [null, /./]])
+    await refused(why, move(who, await ask(rae), 'Review'));
+  await refused(/Only a builder for "Example process"/, move(pat, await ask(rae, jet), 'Review'));
+  for (const who of [pat, lea, ada]) assert.equal(await move(who, await ask(rae), 'Review'), 'Reviewing');
+  assert.equal(await move(wes, await ask(rae, jet), 'Review'), 'Reviewing');
+});
+
+await test('making a request straight into a later step follows the same rule', async () => {
+  const st = (await one(`select id from pm_statuses where project_id = $1 and name = 'Reviewing'`, [S])).id;
+  await refused(/Only a builder/, ask(rae, print, { status_id: st }));
+});
+
+await test('someone taken off the list, or off the team, can\'t build any more', async () => {
+  const a = await ask(rae);
+  await by(lea, 'pm_set_builder', print, pat, false);
+  await refused(/Only a builder/, move(pat, a, 'Review'));
+  await by(lea, 'pm_set_builder', print, pat, true);
+  await db.query(`delete from profile_roles where user_id = $1`, [pat]);
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'alumni')`, [pat]);
+  await refused(/./, move(pat, a, 'Review'));
+  await db.query(`delete from pm_notifications`);
+  await ask(rae);
+  assert.equal((await told(pat)).length, 0, 'and hears nothing');
+});
+
+await test('the builder list is the lead\'s: nobody else changes it, and only the team is on it', async () => {
+  for (const who of [rae, pat, gus, alum, null]) await refused(/./, by(who, 'pm_set_builder', print, otis, true));
+  for (const who of [gus, alum, randomUUID()]) await refused(/on the team/, by(lea, 'pm_set_builder', print, who, true));
+  await refused(/permission denied/, as(rae, () => db.query(`insert into pm_builders (type_id, user_id, project_id) values ($1, $2, $3)`, [print, rae, S])));
+  await by(lea, 'pm_set_builder', print, otis, true);
+  await by(lea, 'pm_set_builder', print, otis, true);
+  assert.equal((await as(rae, () => all(`select 1 from pm_builders where type_id = $1`, [print]))).length, 2, 'the team can see who builds');
+  assert.equal((await as(gus, () => all(`select 1 from pm_builders`))).length, 0, 'guests can\'t');
+  const other = (await by(ada, 'pm_save_project', null, { key: 'OTHR', name: 'Other' })).id;
+  const task = (await one(`select id from pm_types where project_id = $1 limit 1`, [other])).id;
+  await refused(/no moves for builders/, by(ada, 'pm_set_builder', task, pat, true));
+});
+
+await test('a private making Space: only someone added to it can be a builder', async () => {
+  await by(ada, 'pm_save_project', S, { visibility: 'private' });
+  await refused(/People and roles first/, by(ada, 'pm_set_builder', print, otis, true));
+});
+
+await test('a new request tells that process\'s builders, or the lead when there are none', async () => {
+  await ask(rae);
+  const got = await told(pat);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].title, 'New request: Sensor bracket');
+  assert.match(got[0].body, /Rae Tester asked for MAKE-\d+ \(3D print\), needed by Feb 1\./);
+  assert.equal((await told(wes)).length, 0);
+  assert.equal((await told(lea)).length, 0);
+  await by(lea, 'pm_set_builder', print, pat, false);
+  await ask(rae);
+  assert.equal((await told(lea)).length, 1);
+});
+
+await test('a request changed to another process tells those builders', async () => {
+  const id = await ask(rae);
+  await by(rae, 'pm_update_item', id, null, { type_id: jet });
+  assert.equal((await told(wes)).length, 1);
+  await refused(/Only a builder for "Example process"/, move(pat, id, 'Review'));
+});
+
+await test('the request form asks for what it needs', async () => {
+  await refused(/Material/, by(rae, 'pm_create_item', null, { project_id: S, type_id: print, title: 'x', due_date: '2027-02-01' }));
+  await refused(/less than 1/, ask(rae, print, { custom: { how_many: 0 } }));
+  await refused(/./, ask(gus));
+  await refused(/./, ask(alum));
+});
+
+await test('a new process shares the workflow and has a form of its own', async () => {
+  const [a, b] = await Promise.all([print, jet].map((t) => one(`select workflow_id from pm_types where id = $1`, [t])));
+  assert.equal(a.workflow_id, b.workflow_id);
+  const form = (t) => one(`select sections from pm_layouts where type_id = $1 and kind = 'create'`, [t]);
+  assert.deepEqual((await form(jet)).sections, (await form(print)).sections, 'a copy to start from');
+  await by(lea, 'pm_save_layout', S, { type_id: jet, kind: 'create', sections: [{ title: '', fields: [{ key: 'description', required: true }] }] });
+  assert.equal((await form(print)).sections[0].fields.length, 7, 'the first one stays as it was');
+  await refused(/Description/, by(rae, 'pm_create_item', null, { project_id: S, type_id: jet, title: 'x' }));
+  assert.equal((await all(`select 1 from pm_builders where type_id = $1 and user_id = $2`, [jet, pat])).length, 0, 'builders aren\'t copied');
+});
+
+await test('a field only on one process is on its copies too', async () => {
+  await by(lea, 'pm_save_field', S, null, { key: 'nozzle', name: 'Nozzle', type: 'text', type_ids: [print] });
+  const id = (await by(lea, 'pm_add_process', S, { name: 'Third', copy_from: print })).id;
+  assert.deepEqual((await one(`select type_ids from pm_fields where project_id = $1 and key = 'nozzle'`, [S])).type_ids, [print, id]);
+});
+
+await test('only the lead adds a process, with a new name', async () => {
+  for (const who of [rae, pat, gus, null]) await refused(/./, by(who, 'pm_add_process', S, { name: 'Mine', copy_from: print }));
+  await refused(/already has/, by(lea, 'pm_add_process', S, { name: ' 3d PRINT ', copy_from: print }));
+  await refused(/name/, by(lea, 'pm_add_process', S, { name: ' ', copy_from: print }));
+  await refused(/Pick one/, by(lea, 'pm_add_process', S, { name: 'x', copy_from: randomUUID() }));
+});
+
+await test('archived: no new requests, no new builders, and an archived request stays put', async () => {
+  const id = await ask(rae);
+  await db.query(`update pm_items set archived_at = now() where id = $1`, [id]);
+  await refused(/archived/, move(pat, id, 'Review'));
+  await by(lea, 'pm_save_type', S, jet, { archived: true });
+  await refused(/Pick one/, ask(rae, jet));
+  await refused(/archived/, by(lea, 'pm_set_builder', jet, otis, true));
+  await by(ada, 'pm_save_project', S, { archived: true });
+  await refused(/archived/, ask(rae));
+});
+
+await test('the Builder role can\'t be deleted, so builder moves never open to everyone', async () => {
+  const role = (await one(`select id from pm_roles where project_id = $1 and key = 'builder'`, [S])).id;
+  await refused(/Processes and builders/, by(ada, 'pm_delete_role', role));
+  // holding the role by itself doesn't make someone a builder: the list does
+  await by(ada, 'pm_set_member', S, otis, role);
+  await refused(/Only a builder/, move(otis, await ask(rae), 'Review'));
+});
+
+await test('other Spaces: a move limited to a role works as before', async () => {
+  const P = (await by(ada, 'pm_save_project', null, { key: 'REG', name: 'Regular' })).id;
+  const role = (await one(`select id from pm_roles where project_id = $1 and key = 'contributor'`, [P])).id;
+  const type = await one(`select id, workflow_id from pm_types where project_id = $1 and name = 'Task'`, [P]);
+  const t = (await one(`update pm_transitions set role_ids = array[$2::uuid] where id = (select id from pm_transitions where workflow_id = $1 order by sort desc limit 1) returning id`, [type.workflow_id, role])).id;
+  await by(ada, 'pm_set_member', P, otis, role);
+  await by(ada, 'pm_set_member', P, wes, (await one(`select id from pm_roles where project_id = $1 and key = 'approver'`, [P])).id);
+  const id = (await by(ada, 'pm_create_item', null, { project_id: P, type_id: type.id, title: 'Task' })).id;
+  await refused(/Only Contributor can make the move/, by(wes, 'pm_transition', id, t, {}));
+  await by(otis, 'pm_transition', id, t, {});
+});
+
+console.log(`\n${passed} passed`);

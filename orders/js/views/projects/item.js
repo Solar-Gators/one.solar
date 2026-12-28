@@ -9,7 +9,7 @@ import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads } fr
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
-import { PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
+import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
@@ -169,9 +169,11 @@ export async function renderItem(el, { config, params, rerender }) {
   // C2: empty fields are folded away (unless you choose to see them), except ones you can fill in right here
   const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && !(INLINE[k] && mayEdit);
   const emptyCount = allRows.filter((q) => !facts.includes(q) && foldable(q[0])).length;
+  const process = isProcess(cfg, cfg.typeById.get(item.type_id));   // 150: a request has a requester and a builder
+  const labelOf = (k) => (process && k === 'owner' ? 'Builder' : fieldLabel(k, cfg.fields));
   const dlRow = ([k, v]) => {
     const on = prefs.pinned.includes(k);
-    const label = fieldLabel(k, cfg.fields);
+    const label = labelOf(k);
     // a value I can change: click it (or Enter) and it turns into its own input, saved on its own
     const value = inPlace(k)
       ? `<div class="pm-fv" data-edit-field="${esc(k)}" role="button" tabindex="0" title="Click to change" aria-label="${esc(`Change ${label}`)}">${v || '<span class="pm-fv-add">+ Add</span>'}</div>`
@@ -274,7 +276,7 @@ export async function renderItem(el, { config, params, rerender }) {
        <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
-    ${facts.length ? `<dl class="pm-facts">${facts.map(([k, v]) => `<div><dt>${esc({ due_date: 'Due' }[k] || fieldLabel(k, cfg.fields))}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`).join('')}</dl>` : ''}
+    ${facts.length ? `<dl class="pm-facts">${facts.map(([k, v]) => `<div><dt>${esc({ due_date: 'Due' }[k] || labelOf(k))}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`).join('')}</dl>` : ''}
     ${readOnly}
     ${pending ? `<div class="alert alert-info pm-approval"><strong>Waiting for approval:</strong> ${esc(personName(b, pending.requested_by))} asked for "${esc(cfg.transitions.find((t) => t.id === pending.transition_id)?.name || 'a move')}" ${esc(relDay(pending.requested_at))}.
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
@@ -338,7 +340,7 @@ export async function renderItem(el, { config, params, rerender }) {
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
-        <h3>People</h3><dl class="pm-dl"><div><dt>Reporter</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
+        <h3>People</h3><dl class="pm-dl"><div><dt>${process ? 'Requester' : 'Reporter'}</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
         <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p></section>
         <div class="card pm-side-card" data-watch-panel></div>${alumniCard}</aside>
     </div>`;

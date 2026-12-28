@@ -301,6 +301,15 @@ test('moves: only the workflow\'s own, from where the item is, that the person\'
   assert.deepEqual(movesFor(cfg, it).map((t) => t.name), ['Reopen']);
   assert.deepEqual(movesFor(cfg, it, { roleIds: ['r-mgr'] }).map((t) => t.name), ['Review', 'Reopen']);
   assert.deepEqual(movesFor(cfg, it, { manage: true }).map((t) => t.name), ['Review', 'Reopen']);
+  // 150: a builder's move goes by the process's list, and "me as the requester" is only offered to the requester
+  const making = { roles: [{ id: 'r-b', key: 'builder' }], builders: [{ type_id: 'print', user_id: 'pat' }], types: [{ id: 'print', workflow_id: 'w' }, { id: 'jet', workflow_id: 'w' }],
+    transitions: [{ id: 1, name: 'Review', workflow_id: 'w', from_status: 'a', to_status: 'b', role_ids: ['r-b'], sort: 1 },
+      { id: 2, name: 'Withdraw', workflow_id: 'w', from_status: 'a', to_status: 'c', role_ids: [], sort: 2, conditions: { any: [{ f: 'reporter', op: 'eq', v: 'me' }] } }] };
+  const names = (type_id, who) => movesFor(making, { type_id, status_id: 'a', reporter_id: 'rae', owner_id: null }, who).map((t) => t.name);
+  assert.deepEqual(names('print', { me: 'pat' }), ['Review']);
+  assert.deepEqual(names('jet', { me: 'pat' }), []);
+  assert.deepEqual(names('jet', { me: 'rae', roleIds: ['r-b'] }), ['Withdraw']);
+  assert.deepEqual(names('jet', { me: 'lea', lead: true }), ['Review']);
   assert.equal(moveTo(cfg, { type_id: 't1', status_id: 's1' }, 's2').name, 'Start', 'the specific move beats "from any"');
   assert.equal(moveTo(cfg, { type_id: 't1', status_id: 's3' }, 's2').name, 'Any → doing');
   assert.equal(moveTo(cfg, { type_id: 't1', status_id: 's1' }, 's3'), null);
