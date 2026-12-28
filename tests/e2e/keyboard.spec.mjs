@@ -112,14 +112,12 @@ test.describe('on a phone', () => {
 
 test('white text on the orange button can be read', async ({ page }) => {
   await signUp(page, { name: 'Cole Contrast', email: 'cole-contrast@ufl.edu', password: 'fake-only-keyboard-pass-5' }, ['admin']);
-  for (const colorScheme of ['light']) {   // dark mode keeps its brighter orange, as the team chose
-    await page.emulateMedia({ colorScheme });
-    await open(page, '/orders/#/new', 'main .btn-primary');
-    const ratio = await page.locator('main .btn-primary').first().evaluate((b) => {
-      const lum = (c) => { const [r, g, bl] = c.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
-      const s = getComputedStyle(b);
-      return (lum(s.color) + 0.05) / (lum(s.backgroundColor) + 0.05);
-    });
-    expect(ratio, colorScheme).toBeGreaterThanOrEqual(4.5);
-  }
+  await page.emulateMedia({ colorScheme: 'light' });   // dark mode keeps its brighter orange, as the team chose
+  await open(page, '/orders/#/new', 'main .btn-primary');
+  const ratio = await page.locator('main .btn-primary').first().evaluate((b) => {
+    const lum = (c) => { const [r, g, bl] = c.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+    const s = getComputedStyle(b);
+    return (lum(s.color) + 0.05) / (lum(s.backgroundColor) + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
