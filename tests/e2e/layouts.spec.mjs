@@ -27,21 +27,16 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await open(page, '/finances/', '.fin-tabs');
   await page.locator('[data-tab="purchases"]').click();
   const rows = page.locator('#ledger-body tr[data-line]');
+  await expect(rows).toHaveCount(8);   // the cancelled one is folded away
+  await page.locator('[data-fold="cancelled"]').click();
   await expect(rows).toHaveCount(9);
-  for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(41);
+  for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(48);   // a name, and under it who sold it
   await shot(page, 'm1-finances');
   // whole words for the status and the category, on a laptop and a small window, with the longest standard step
   await sql(page, `update finance_purchases set dept_status = 'dept_approved', category = 'Suspension' where description = 'Zip ties'`);
   await page.reload();
-  await expect(rows).toHaveCount(9);
-  const cut = () => page.evaluate(() => {
-    const pen = document.createElement('canvas').getContext('2d');
-    return [...document.querySelectorAll('#ledger-body .step-select, #ledger-body [data-f="category"]')].filter((x) => {
-      const c = getComputedStyle(x);
-      pen.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-      return pen.measureText(x.value && x.selectedOptions ? x.selectedOptions[0].text : x.value).width > x.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
-    }).map((x) => x.selectedOptions?.[0].text || x.value);
-  });
+  await expect(rows).toHaveCount(8);
+  const cut = () => page.evaluate(() => [...document.querySelectorAll('#ledger-body :is(.fp-status, .fp-cat, .fp-next)')].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
   expect(await cut()).toEqual([]);
   for (const width of [1240, 1100, 800]) {
     await page.setViewportSize({ width, height: 768 });
@@ -49,11 +44,12 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   }
   await laptop(page);
 
-  // Editing a cell shows that purchase beside the list; its notes and order number save from there
+  // Picking a purchase shows it beside the list; its notes and order number save from there
   const panel = page.locator('#ledger-panel');
-  const nickel = page.locator('#ledger-body tr', { has: page.locator('[value^="Nickel"]') });
-  await nickel.locator('[data-f="category"]').click();
-  await expect(panel.locator('h2')).toHaveText('Nickel strip 0.2 x 10 mm');
+  const nickel = page.locator('#ledger-body tr', { hasText: 'Nickel strip' });
+  await expect(panel).toBeHidden();
+  await nickel.locator('[data-open]').click();
+  await expect(panel.locator('[data-f="description"]')).toHaveValue('Nickel strip 0.2 x 10 mm');
   await expect(panel.locator('[data-f="notes"]')).toHaveValue('Second roll, first was too thin');
   await panel.locator('[data-f="order_number"]').fill('6046');
   await panel.locator('[data-f="notes"]').fill('Arrived bent');

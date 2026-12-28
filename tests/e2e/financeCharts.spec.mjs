@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp } from './helpers.mjs';
 
-test('pie and cash flow open the purchases behind them', async ({ page }) => {
+test('the pie and the months open what is behind them', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia3@ufl.edu', password: 'correct-horse-9' }, ['member', 'treasurer']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
@@ -16,59 +16,59 @@ test('pie and cash flow open the purchases behind them', async ({ page }) => {
     ($1, 'Vans', 40, 'Travel', 'received', null), ($1, 'Tubes', 30, 'Chassis', 'received', $2), ($1, 'Seat', 20, 'Cockpit', 'received', $2),
     ($1, 'Diodes', 15, 'Array', 'received', $2), ($1, 'Flyers', 10, 'Outreach', 'received', $2)`, [season, `${year}-09-10`, `${year}-10-10`]);
   await q(`insert into finance_funds (season, name, kind, expected, received, received_on) values ($1, 'University', 'University allocation', 5000, 2000, $2)`, [season, `${year}-09-01`]);
-  const count = page.locator('[data-list-count]');
+  const sum = page.locator('[data-purchases-sum]');       // on a category's page
+  const count = page.locator('[data-list-count]');        // on Purchases
   const back = page.locator('[data-back]');
+  const items = page.locator('.fin-budgets [data-item]');
 
   await open(page, '/finances/', '[data-tab="budget"]');
   await page.locator('[data-tab="budget"]').click();
-  await page.locator('[data-budget-as="pie"]').click();
   await expect(page.locator('.fin-pie-mid')).toContainText('$6,900');   // Motor is inside Electrical, not added again
+  await expect(page.locator('.fin-big')).toHaveText('$5,725 left');
   await expect(page.locator('.fin-pie-ring path')).toHaveCount(7);
   await page.locator('[data-pie-by="spent"]').click();
-  await page.locator('.fin-pie-list button', { hasText: 'Electrical' }).hover();
+  await items.filter({ hasText: 'Electrical' }).hover();
   await expect(page.locator('.fin-pie-mid')).toContainText('$1,000');
-  // a category with sub-budgets opens theirs too: the list adds up to the slice
-  await page.locator('.fin-pie-list button', { hasText: 'Electrical' }).click();
-  await expect(count).toContainText('2 of 8 · $1,000.00');
+  // a category with sub-budgets counts theirs too: its page adds up to the slice
+  await page.getByRole('link', { name: 'Electrical', exact: true }).click();
+  await expect(sum).toHaveText('2 · $1,000.00');
+  await expect(page).toHaveURL(/#\/finances\/budget\/Electrical$/);
   await expect(back).toHaveText('← Back to Budget');
   await back.click();
   await page.locator('[data-slice=""]').dispatchEvent('click');
-  await expect(page.locator('.fin-pie-list button')).toHaveCount(1);
-  await expect(page.locator('.fin-pie-list')).toContainText('1%');      // of the whole, not of what's left over
+  await expect(items).toHaveCount(1);
+  await items.hover();
+  await expect(page.locator('.fin-pie-mid')).toContainText('1%');      // of the whole, not of what's left over
   await page.locator('[data-slice="Outreach"]').dispatchEvent('click');
-  await expect(count).toContainText('1 of 8 · $10.00');
+  await expect(sum).toHaveText('1 · $10.00');
 
-  // sub-categories: an outer ring and rows under their category; the choice also holds on the Overview
+  // sub-categories: an outer ring and rows under their category
   await back.click();
-  await expect(page.locator('.fin-pie-list .is-sub')).toHaveCount(0);
+  await expect(page.locator('.fin-budgets .is-sub')).toHaveCount(0);
   await page.locator('[data-subs]').check();
-  await expect(page.locator('.fin-pie-list .is-sub')).toContainText(['Motor']);
+  await expect(page.locator('.fin-budgets .is-sub')).toContainText(['Motor']);
   await page.locator('path.is-sub[data-slice="Motor"]').dispatchEvent('click');
-  await expect(count).toContainText('1 of 8 · $150.00');
-  await page.locator('[data-tab="overview"]').click();
-  await page.locator('[data-show="flow"]').click();
-  await page.locator('.fin-bands [data-go-category="Motor"] .is-hit').click();
-  await expect(count).toContainText('1 of 8 · $150.00');
-  await back.click();
-  await page.locator('[data-show="budget"]').click();
-  await expect(page.locator('.fin-cats .is-sub')).toContainText('of $1,000');
+  await expect(sum).toHaveText('1 · $150.00');
+  await expect(page.locator('.fin-cat')).toContainText('part of Electrical');
+  await page.goBack();
   await page.locator('[data-subs]').uncheck();
-  await expect(page.locator('.fin-cats .is-sub')).toHaveCount(0);
-  await page.locator('[data-show="flow"]').click();
-  await expect(page.locator('.fin-bands [data-go-category="Motor"]')).toHaveCount(0);
-  await expect(page.locator('[data-back]')).toHaveCount(0);
+  await expect(page.locator('.fin-budgets .is-sub')).toHaveCount(0);
+
+  // Funding: a month, its purchases and back, still on that month
+  await page.locator('[data-tab="funding"]').click();
+  await expect(back).toHaveCount(0);
   await page.locator(`[data-month="${year}-10"]`).first().click();
   await page.locator('.fin-see button').click();
   await expect(count).toContainText('1 of 8 · $150.00');
   await back.click();
-  await expect(page.locator('.fin-month.is-on')).toHaveAttribute('data-month', `${year}-10`);   // still on that month
-  await page.locator('[data-when="none"]').click();
+  await expect(page.locator('.fin-month.is-on')).toHaveAttribute('data-month', `${year}-10`);
+  await page.locator('.fin-key [data-when="none"]').click();
   await expect(count).toContainText('1 of 8 · $40.00');
   await back.click();
-  await page.locator('.fin-bands [data-go-category="Electrical"] .is-hit').click();
-  await expect(count).toContainText('2 of 8 · $1,000.00');
-  await back.click();
-  await page.locator('.fin-bands [data-source="University"] .is-hit').click();
-  await expect(page.locator('.fund-card.is-picked')).toHaveAttribute('aria-label', 'University');
+  await page.locator(`.fin-month[data-month="${year}-09"]`).click();
+  await page.locator('.fin-from [data-source="University"]').click();
+  await expect(page.locator('tbody.is-picked')).toHaveAttribute('aria-label', 'University');
+  await page.locator('[data-done]').click();
+  await expect(page.locator('.fin-months')).toBeVisible();
   expect(problems).toEqual([]);
 });
