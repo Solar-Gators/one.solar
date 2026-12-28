@@ -6,7 +6,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stepTag, takeFlash, introText, helpOpen, softReads } from '../ui.js';
+import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stateBadge, stepTag, takeFlash, introText, helpOpen, softReads } from '../ui.js';
 import { budgetFor, seesBudgets, waitingOnMe, workflowSettings } from '../workflow.js';
 import { shippingPerRequest } from '../formFields.js';
 import { sponsorFollowUps } from './sponsors.js';
@@ -114,7 +114,7 @@ export async function renderHome(el, { config, rerender }) {
                     (r) => `<li><a href="#/requests/${esc(r.request_number)}">
                       <span class="recent-title"><strong>${esc(r.title || 'Untitled request')}</strong>
                         <span class="muted small">${esc(r.request_number)} · ${fmtDate(r.created_at)} · ${fmtMoney(r.total)}</span></span>
-                      <span class="nowrap">${statusBadge(r.status)}${stepTag(r)}</span>
+                      <span class="nowrap">${stateBadge(r)}${stepTag(r)}</span>
                     </a></li>`
                   )
                   .join('')}</ul>`

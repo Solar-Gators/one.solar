@@ -50,7 +50,7 @@ season text pk, budgets jsonb!, saved_at timestamptz!
 
 Read: `( SELECT sees_finances() AS sees_finances)`
 
-## Functions the website calls (30)
+## Functions the website calls (33)
 
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
@@ -64,9 +64,11 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `delete_fund_payment(id uuid)` → void · 104:65 · needs `finances.edit`
 - `delete_purchase(id uuid)` → void · 047:122 · needs `finances.edit`
 - `finance_refunds()` → jsonb · 144:51 · The same for Finances (and what an AI reads for someone who sees Finances): [{ id, request_id, number, status…
+- `mark_paid_back(id uuid, on date, amount numeric)` → jsonb · 151:67 · needs `finances.edit`
 - `move_budget(from text, to text, amount numeric, note text)` → void · 125:251 · needs `request.order` / `workflow.edit`
 - `move_finance_row(row uuid, position float8)` → void · 014:162 · needs `finances.edit`
 - `old_pages_still_open()` → bool · 125:31
+- `owed_back(id uuid)` → numeric · 151:58
 - `record_late_money(season text, kind text, fields jsonb, carry bool)` → jsonb · 138:304
 - `save_finance_season(season text, fields jsonb)` → void · 018:201 · needs `finances.edit`
 - `save_finance_sheet(id uuid, name text, columns jsonb, position int)` → uuid · 014:74 · needs `finances.edit`
@@ -82,6 +84,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `set_request_budget_line(request_id uuid, line text, note text)` → text · 138:380 · needs `request.order` / `finances.edit`
 - `take_back_late_money(id bigint)` → void · 138:354 · needs `finances.edit`
 - `take_off_receipts(ids uuid[])` → text · 137:449 · Takes them off again together. Returns the file's path when nothing lists it any more, so the page can delete…
+- `undo_paid_back(id uuid)` → void · 151:101 · needs `finances.edit`
 
 ## Helpers, only used inside the database (16)
 
@@ -98,12 +101,13 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
 - `season_budgets_rename(from text, to text)` → void · 097:99
-- `season_finances(season text, budgets jsonb)` → jsonb · 138:89
+- `season_finances(season text, budgets jsonb)` → jsonb · 151:823
 - `set_request_budget_line_079(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
 - `workflow_without_amounts(value jsonb)` → jsonb · 125:46
 
-## Trigger functions (5)
+## Trigger functions (6)
 
+- `already_paid_is_here` · 151:25
 - `budgets_keep` · 125:83 · 095, plus: someone who can't see the amounts saves the approval rules; the budgets stay as they are
 - `keep_workflow_open` · 125:56
 - `notify_purchase_step` · 049:65 · "Purchasing step changed": tell the requester and watchers (when they're allowed to see steps).

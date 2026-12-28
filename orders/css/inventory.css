@@ -190,7 +190,6 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf-group:first-child { border-top: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .shelf-group h2 { margin: 0; font-size: 14px; }
 button.shelf-level { border: 0; font: inherit; font-size: 12px; cursor: pointer; }
-.os-toast { width: max-content; max-width: calc(100vw - 24px); }
 .x-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .x-more { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 0; }
 .inv-tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }

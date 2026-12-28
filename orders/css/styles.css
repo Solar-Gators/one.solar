@@ -1947,6 +1947,10 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fp-group strong { margin-right: 6px; color: var(--text); font-size: 15px; }
 .fp-group.is-month > td { height: 34px; font-size: 13px; }
 .fp-group.is-month strong { font-size: 13px; }
+.fp-earlier > td { height: 34px; color: var(--muted); font-size: 13px; }
+.fin-pay { justify-content: flex-start; align-items: end !important; }
+.fin-pay .field { margin: 0; }
+.segmented.who-pays { align-self: start; margin: 0; }
 .fp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 11px 10px; background: var(--surface-2); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .fp-head h2 { margin: 0; font-size: 15px; }
 .fp-card > .fin-none { margin: 0; padding: 12px 10px; }
@@ -2054,7 +2058,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fp-table, .fp-table :is(tbody, tfoot), .fin-budgets, .fin-budgets tbody { display: block; }
   .fp-table td, .fin-budgets td { display: block; width: auto; height: auto; padding: 0; border: 0; }
   .fp-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 11px 12px; border-top: 1px solid var(--border-soft); }
-  .fp-table tr:is(.fp-group, .fs-more) { display: block; padding: 8px 12px; background: var(--surface-2); }
+  .fp-table tr:is(.fp-group, .fp-earlier, .fs-more) { display: block; padding: 8px 12px; background: var(--surface-2); }
   .fp-table tr.fs-more[hidden] { display: none; }
   .fp-table .fp-group > td, .fp-table .fs-more > td { background: none; }
   .fp-table tr[data-line] { grid-template-areas: "name cost" "status next"; }

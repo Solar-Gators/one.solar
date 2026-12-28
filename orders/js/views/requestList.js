@@ -7,7 +7,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { softReads, esc, fmtMoney, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
+import { softReads, esc, fmtMoney, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, stateBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
 import { listColumns, listSort, listFilters, availableFilters, OPEN } from '../listColumns.js';
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
@@ -115,7 +115,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
           .map(
             (r) => `<li>
               <a href="#/requests/${esc(r.request_number)}"><span class="mono small">${esc(r.request_number)}</span> ${esc(r.title || 'Untitled request')}</a>
-              ${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)}
+              ${stateBadge(r)}${stepTag(r)}${selfApprovedTag(r)}
               <span class="muted small">${r.status === 'Changes Requested' ? `${esc(r.latest_approval?.approver || 'A reviewer')} asked for changes` : 'Not submitted yet'}${r.season && r.season !== config.season ? ` · ${esc(r.season)} season` : ''}</span>
             </li>`
           )

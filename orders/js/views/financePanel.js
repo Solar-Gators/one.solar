@@ -12,19 +12,32 @@ import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeS
 import { whole, useBar, plural } from './financeParts.js';
 import { orgOptions, orgFields, vendorsOf } from './financeAdd.js';
 import { endedBand } from '../seasonMenu.js';
-import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName } from './financePurchases.js';
+import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName, payBack, undoPayBack } from './financePurchases.js';
 
 const SHORT = { sent: 'Sent', dept_approved: 'Approved' };
 const input = (f, value, attrs = '') => `<input data-f="${f}" value="${esc(value ?? '')}" ${attrs}>`;
 
 /** The steps it goes through, with the one it's at. */
 function progress(l) {
+  if (l.pay && l.pay !== 'none') {   // 151: somebody's own money
+    const at = l.pay === 'owed' ? 1 : 2;
+    return `<ol class="fin-steps" aria-label="How far along it is">${['Approved', 'Owed', 'Paid back'].map((x, i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"${i === at ? ' aria-current="step"' : ''}>${x}</li>`).join('')}</ol>`;
+  }
   // Cancelled, Paid, or a step of the team's own that counts as bought: nothing comes before or after it
   if (l.status === 'cancelled' || (SPENT.has(l.status) && !['ordered', 'received'].includes(l.status))) return `<p>${stepChip(l.status)}</p>`;
   const all = STEPS.filter((x) => x.key === l.status || (!x.hidden && (x.counts === 'pipeline' || ['ordered', 'received'].includes(x.key))));
   const at = all.findIndex((x) => x.key === l.status);
   const label = (x) => (SHORT[x.key] && STANDARD_STEPS.find((y) => y.key === x.key).label === x.label ? SHORT[x.key] : x.label);
   return `<ol class="fin-steps" aria-label="How far along it is">${all.map((x, i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"${i === at ? ' aria-current="step"' : ''}>${esc(label(x))}</li>`).join('')}</ol>`;
+}
+/** 151: paying somebody back, or that it's done. Also in a season that ended: the money can come later. */
+function payRow(l, s) {
+  const who = esc(l.request.paid_by_name || 'the person who paid');
+  if (l.pay === 'none') return `<p class="muted small">The shop refunded all of it, so ${who} isn't owed anything.</p>`;
+  if (l.pay === 'back') return `<div class="fin-row"><span>The department paid ${who} back on <strong>${fmtDate(l.request.paid_back_on)}</strong>.</span>${s.mayPay ? '<button type="button" class="link-btn" data-undo-paid>Undo</button>' : ''}</div>`;
+  const less = l.refunded ? `<p class="muted small">${fmtMoney(l.owed)} is owed: the shop refunded the rest.</p>` : '';
+  return s.mayPay ? `<div class="fin-row fin-pay"><label class="field"><span>The department paid them on</span><input type="date" data-paid-on value="${todayISO()}" min="${esc(l.request.paid_on || '')}" max="${todayISO()}"></label><button type="button" class="btn" data-pay-back>Mark paid back</button></div>${less}`
+    : `<p class="muted small">${who[0].toUpperCase()}${who.slice(1)} isn't paid back yet.</p>${less}`;
 }
 /** What it does to its category's budget. */
 function effect(l, s) {
@@ -57,17 +70,17 @@ export function panelHTML(l, s) {
       <button type="button" class="icon-btn" data-panel-close aria-label="Close">&times;</button></div>
     ${own ? '' : `<p><a href="#/requests/${esc(l.number)}">Open ${esc(l.number)}</a>${selfApprovedTag(l.request)}</p>`}
     ${progress(l)}
-    ${canEdit ? `<div class="fin-row">${nextButton(l, s)}${onRequest ? '<span class="muted small">Its step is changed on the request.</span>' : !steps ? '' : '<button type="button" class="link-btn" data-other-step aria-haspopup="menu" aria-expanded="false">Another step ▾</button>'}</div>` : ''}
+    ${l.pay ? payRow(l, s) : canEdit ? `<div class="fin-row">${nextButton(l, s)}${onRequest ? '<span class="muted small">Its step is changed on the request.</span>' : !steps ? '' : '<button type="button" class="link-btn" data-other-step aria-haspopup="menu" aria-expanded="false">Another step ▾</button>'}</div>` : ''}
     ${effect(l, s)}
     <dl>
       ${line('Refunded so far', refundedSoFar(l))}
       ${line('Category', category)}
       ${line('For', own ? org : esc(l.request.subsystem || ''))}
       ${line('Vendor', mine && schema >= 137 ? input('vendor', l.vendor, 'list="fin-vendors" maxlength="120" placeholder="Who sold it" aria-label="Vendor"') : esc(vendorOf(l)))}
-      ${own ? '' : line('Asked by', esc(l.request.requester || ''))}
-      ${line('Date', mine ? input('purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : 'None')}
-      ${line('Order #', mine ? input('order_number', l.orderNumber, `aria-label="Order #" maxlength="60"${countsIn(l) === 'pipeline' ? ' placeholder="Comes when it\'s ordered"' : ''}`) : esc(l.orderNumber))}
-      ${line('<abbr title="Who orders it: M is MAE, E is ECE, A is other">M/E</abbr>', canEdit ? input('dept', l.dept, 'list="fin-depts" maxlength="20" aria-label="M/E"') : esc(l.dept))}
+      ${own ? '' : line(l.pay ? 'Paid by' : 'Asked by', esc((l.pay && l.request.paid_by_name) || l.request.requester || ''))}
+      ${line(l.pay ? 'Paid on' : 'Date', mine ? input('purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : 'None')}
+      ${l.pay ? '' : line('Order #', mine ? input('order_number', l.orderNumber, `aria-label="Order #" maxlength="60"${countsIn(l) === 'pipeline' ? ' placeholder="Comes when it\'s ordered"' : ''}`) : esc(l.orderNumber))}
+      ${l.pay ? '' : line('<abbr title="Who orders it: M is MAE, E is ECE, A is other">M/E</abbr>', canEdit ? input('dept', l.dept, 'list="fin-depts" maxlength="20" aria-label="M/E"') : esc(l.dept))}
       ${line('Notes', canEdit ? `<textarea data-f="notes" rows="2" maxlength="2000" aria-label="Notes">${esc(l.notes || '')}</textarea>` : esc(l.notes))}
     </dl>
     ${files ? `<button type="button" class="btn btn-sm" data-files>📎 ${plural(files, 'file')}</button>` : ''}
@@ -174,6 +187,14 @@ export function bindPanel(box, s, { lineOf, redraw, close }) {
     if (b.dataset.next) {
       b.disabled = true;
       return void moveTo(l, b.dataset.next, s).finally(() => { b.disabled = false; });
+    }
+    if (b.hasAttribute('data-undo-paid')) {
+      b.disabled = true;
+      return void undoPayBack(l, s);
+    }
+    if (b.hasAttribute('data-pay-back')) {
+      b.disabled = true;
+      return void payBack(l, s, side.querySelector('[data-paid-on]').value || todayISO()).finally(() => { b.disabled = false; });
     }
     if (b.hasAttribute('data-add-receipt')) return void addReceipt(l, s);
     if (b.hasAttribute('data-other-step')) return rowMenu(b, otherSteps(l, s));

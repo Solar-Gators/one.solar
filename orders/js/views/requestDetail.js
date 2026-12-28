@@ -14,7 +14,7 @@ import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { typed } from '../keepTyping.js';
-import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, statusBadge, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, stateBadge, isPaidAlready, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
@@ -24,6 +24,7 @@ import { fmtNum } from '../inventory/core.js';
 import { arriveDialog, arrivedMessage } from './inventory/arrive.js';
 import { canAddToInventory } from './receiveButtons.js';
 import { confetti } from '../confetti.js';
+import { toast } from '../../../shared/toast.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { ask } from '../../../shared/ask.js';
 import { relatedPanel, requestRelated } from '../related.js';
@@ -76,7 +77,7 @@ function itemFieldsShown(config, r = null) {
 const ITEMS_SHOWN = 15;
 
 /** Items arriving one by one (025): shown once it's Ordered; ticked by the Treasurer or the requester. */
-const arrivals = (r) => [STATUS.ORDERED, STATUS.RECEIVED].includes(r.status) && r.items.some((i) => 'arrived_on' in i);
+const arrivals = (r) => !r.already_paid && [STATUS.ORDERED, STATUS.RECEIVED].includes(r.status) && r.items.some((i) => 'arrived_on' in i);
 const canMarkArrived = (r) => r.status === STATUS.ORDERED && arrivals(r) && (auth.can('request.order') || r.created_by === auth.user.id);
 
 function arrivedCell(i, r) {
@@ -144,7 +145,7 @@ function itemsTable(r, config) {
 
 /** Statuses in which the Treasurer can still adjust costs. */
 const COST_EDITABLE = [STATUS.APPROVED, STATUS.ORDERED, STATUS.RECEIVED];
-const canEditCosts = (r) => auth.can('request.order') && COST_EDITABLE.includes(r.status);
+const canEditCosts = (r) => auth.can('request.order') && !r.paid_back_on && COST_EDITABLE.includes(r.status);
 
 /** The Treasurer can change what's being bought while it's Approved or Ordered (034), e.g. something is out of stock. */
 const canEditItems = (r, config) => auth.can('request.order') && [STATUS.APPROVED, STATUS.ORDERED].includes(r.status) && Number(config.schemaVersion) >= 34;
@@ -323,7 +324,7 @@ function longFields(r, config) {
   }).join('');
 }
 function propsList(r, config) {
-  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f));
+  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f) && !(r.already_paid && ['needed_by', 'priority'].includes(f.key)));
   const row = (label, html, cls = '') => `<div class="os-prop"><dt>${label}</dt><dd class="${cls}">${html}</dd></div>`;
   const o = r.order || {};
   const imported = (r.events || []).find((e) => e.kind === 'imported');   // 142
@@ -338,8 +339,11 @@ function propsList(r, config) {
       return row(`${esc(f.label)}${leadOnly}`, `<span class="copy-wrap">${shown}${f.type === 'budget' ? '' : copyFor(f, value)}</span>${change}`, f.key === 'needed_by' && isOverdue(r) ? 'overdue' : '');
     }),
     row('Vendor', esc(r.vendors.join(', ') || '—')),
+    r.already_paid && row('Paid by', r.paid_by_name ? personChip(r.paid_by_name) : '—'),   // 151
+    r.already_paid && row('Paid on', r.paid_on ? fmtDate(r.paid_on) : '—'),
+    isPaidAlready(r) && row('Paid back', r.paid_back_on ? fmtDate(r.paid_back_on) : 'Not yet'),
     o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
-    o.order_date && row('Ordered', fmtDate(o.order_date)),
+    o.order_date && !r.already_paid && row('Ordered', fmtDate(o.order_date)),
     o.received_date && row('Received', fmtDate(o.received_date)),
     o.received_notes && row('Where', esc(o.received_notes)),
     row('Total', `<span class="copy-wrap mono">${totalText(r)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
@@ -369,13 +373,19 @@ function historyEntries(r) {
     }
     if (e.kind === 'cancelled' || e.kind === 'restored') {
       // The Treasurer cancelled it, or put it back (024; 025 says where it went back to).
-      const back = e.note === 'Ordered' ? 'Put back (Ordered)' : 'Put back in To order';
+      const back = e.note === 'Paid' ? 'Put back (to be paid back)' : e.note === 'Ordered' ? 'Put back (Ordered)' : 'Put back in To order';
       events.push({
         when: e.created_at,
         text: `<strong>${e.kind === 'cancelled' ? 'Cancelled' : back}</strong> by ${esc(e.actor_name || 'unknown')}`,
         comment: e.kind === 'cancelled' ? e.note : '',
         kind: e.kind,
       });
+      continue;
+    }
+    if (e.kind === 'paid_back' || e.kind === 'paid_back_undone') {
+      // 151: the department paid the person back, or that was a mistake
+      events.push({ when: e.created_at, text: `<strong>${e.kind === 'paid_back' ? 'Paid back' : 'Paid back undone'}</strong> · ${e.kind === 'paid_back' ? 'marked by' : 'by'} ${esc(e.actor_name || 'unknown')}`,
+        comment: e.note || '', kind: e.kind === 'paid_back' ? 'received' : 'restored' });
       continue;
     }
     if (e.kind === 'moved') {
@@ -458,7 +468,7 @@ function historyEntries(r) {
       kind: a.decision,
     });
   }
-  if (r.order) {
+  if (r.order && !r.already_paid) {
     const orderedBy = by('ordered');
     events.push({
       when: r.order.order_date,
@@ -526,15 +536,16 @@ function budgetNote(r, config, budget) {
 /** Cancel: Approved (024) or Ordered (025), for the Treasurer. */
 function cancelBox(r, config, facts) {
   const ordered = r.status === STATUS.ORDERED;
+  const paid = r.already_paid;
   if (!auth.can('request.order') || Number(config.schemaVersion) < (ordered ? 25 : 24)) return '';
   return `<details class="cancel-order">
-    <summary>${ordered ? 'Order fell through? Cancel it' : 'Not ordering it after all?'}</summary>
+    <summary>${paid ? 'Not paying it back after all? Cancel it' : ordered ? 'Order fell through? Cancel it' : 'Not ordering it after all?'}</summary>
     <form id="cancel-form" novalidate>
       ${cancelNotes(facts).map((x) => `<div class="alert alert-warning">${esc(x)}</div>`).join('')}
       <div class="field">
         <label for="c-reason">Why is it cancelled? <span class="req">*</span></label>
-        <textarea id="c-reason" data-typing="request:${esc(r.id)}:cancel" name="reason" rows="2" required placeholder="${ordered ? 'e.g. The vendor cancelled the order' : 'e.g. Found spares in the shop, or the vendor is out of stock'}"></textarea>
-        <p class="hint">${esc(r.requester || 'The requester')} is told why. It ${ordered ? 'leaves Awaiting delivery' : 'leaves To order'} and stops counting toward the budget; you can put it back afterwards.</p>
+        <textarea id="c-reason" data-typing="request:${esc(r.id)}:cancel" name="reason" rows="2" required placeholder="${paid ? 'e.g. Taken back to the shop' : ordered ? 'e.g. The vendor cancelled the order' : 'e.g. Found spares in the shop, or the vendor is out of stock'}"></textarea>
+        <p class="hint">${esc(r.requester || 'The requester')} is told why. It ${paid ? 'leaves Owed to people' : ordered ? 'leaves Awaiting delivery' : 'leaves To order'} and stops counting toward the budget; you can put it back afterwards.</p>
       </div>
       <button type="submit" class="btn btn-danger btn-block">Cancel this request</button>
     </form>
@@ -560,7 +571,7 @@ function changedNotice(err) {
     <ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`;
 }
 
-function actionPanel(r, config, { names = {}, budget = null, purchase = null, facts = null } = {}) {
+function actionPanel(r, config, { names = {}, budget = null, purchase = null, facts = null, owed = null } = {}) {
   const isOwner = r.created_by === auth.user.id;
 
   if (config.editableStatuses.includes(r.status)) {
@@ -585,7 +596,8 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
       ? `<p class="muted small" data-step-in>You aren't one of the listed approvers, but your role can step in${state.needAll && !state.finish
         ? `: you can request changes or reject it. If you approve, that is recorded, but it still waits for ${state.waitingOn.map((id) => esc(names[id] || 'someone')).join(' and ')}` : ' and decide anyway'}.</p>`
       : '';
-    const who = approvalNote(r, names) + budgetNote(r, config, budget) + steppingIn;
+    const spentAlready = r.already_paid ? `<p class="small" data-paid-already><strong>${esc(r.paid_by_name || r.requester || 'The requester')}</strong> already paid for this${r.paid_on ? ` on ${fmtDate(r.paid_on)}` : ''}. Once it's approved, the department pays them back.</p>` : '';
+    const who = spentAlready + approvalNote(r, names) + budgetNote(r, config, budget) + steppingIn;
     // The requester can pull it back (no longer needed, or to change it before review).
     const withdraw = isOwner
       ? `<div id="action-errors"></div>
@@ -649,14 +661,36 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
     </section>`;
   }
 
+  if (isPaidAlready(r)) {
+    const mine = r.paid_by === auth.user.id;
+    const name = esc(r.paid_by_name || 'the person who paid');
+    const marks = auth.can('finances.edit');
+    if (r.paid_back_on) {
+      return `<section class="card action-card" id="pay-card"><h2>${mine ? 'You were paid back' : 'Paid back'}</h2>
+        <p><strong>${fmtMoney(r.paid_back_amount)}</strong>${mine ? '' : ` to ${name}`} on ${fmtDate(r.paid_back_on)}</p>
+        ${mine ? '<p class="muted small">Didn’t get it? Tell the Treasurer in a comment.</p>' : ''}
+        <div id="action-errors"></div>
+        ${marks ? '<button type="button" class="btn btn-block" id="undo-paid-back">Undo</button>' : ''}</section>`;
+    }
+    if (owed === 0) return `<section class="card action-card" id="pay-card"><h2>Nothing to pay back</h2><p class="muted small">The shop refunded all of it.</p><div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
+    return `<section class="card action-card" id="pay-card"><h2>Waiting to be paid back</h2>
+      <p>${owed === null ? `To ${name}` : `<strong>${fmtMoney(owed)}</strong> to ${name}`}</p>
+      ${marks ? `<form id="pay-form" novalidate><div class="field"><label for="pay-on">The department paid them on</label>
+          <input id="pay-on" name="on" type="date" value="${todayISO()}" min="${esc(r.paid_on || '')}" max="${todayISO()}"></div>
+        <div id="action-errors"></div><button type="submit" class="btn btn-primary btn-block">Mark paid back</button></form>`
+        : `<p class="muted small">It’s approved. The Treasurer marks it here when the department has paid ${mine ? 'you' : 'them'}.</p><div id="action-errors"></div>`}
+      ${cancelBox(r, config, facts)}</section>`;
+  }
+
   if (r.status === STATUS.CANCELLED) {
+    const wasOrdered = r.order && !r.already_paid;
     const ev = [...(r.events || [])].reverse().find((e) => e.kind === 'cancelled');
     return `<section class="card action-card">
       <h2>Cancelled</h2>
-      <p class="muted">${r.order ? 'Ordered' : 'Approved'}, then cancelled${ev ? ` by ${esc(ev.actor_name || 'the Treasurer')} on ${fmtDate(ev.created_at)}` : ''}${r.order ? '' : ' before it was ordered'}.</p>
+      <p class="muted">${wasOrdered ? 'Ordered' : 'Approved'}, then cancelled${ev ? ` by ${esc(ev.actor_name || 'the Treasurer')} on ${fmtDate(ev.created_at)}` : ''}${wasOrdered || r.already_paid ? '' : ' before it was ordered'}.</p>
       ${ev?.note ? `<blockquote class="ce-comment">${esc(ev.note)}</blockquote>` : ''}
       ${auth.can('request.order') ? `<div id="action-errors"></div>
-        <button type="button" class="btn btn-block" id="restore-request">${r.order ? 'Put it back (Ordered)' : 'Put it back in To order'}</button>` : ''}
+        <button type="button" class="btn btn-block" id="restore-request">${r.already_paid ? 'Put it back (to be paid back)' : wasOrdered ? 'Put it back (Ordered)' : 'Put it back in To order'}</button>` : ''}
     </section>`;
   }
 
@@ -807,13 +841,14 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // People (approvers' names, whose request it is) and the budget, for the side panel.
   const showWatchers = r.status !== STATUS.DRAFT;
   const load = softReads();
-  const [people, summary, purchase, facts] = await Promise.all([
+  const [people, summary, purchase, facts, owed] = await Promise.all([
     isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
     isLead() && seesBudgets() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
       ? api.budgetUse().catch((err) => (console.error(err), null))
       : [],
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
-    auth.can('request.order') && [STATUS.APPROVED, STATUS.ORDERED].includes(r.status) && Number(config.schemaVersion) >= 144 ? api.cancelFacts(r.id).catch((err) => (console.error(err), null)) : null,
+    auth.can('request.order') && ([STATUS.APPROVED, STATUS.ORDERED].includes(r.status) || (isPaidAlready(r) && !r.paid_back_on)) && Number(config.schemaVersion) >= 144 ? api.cancelFacts(r.id).catch((err) => (console.error(err), null)) : null,
+    isPaidAlready(r) && !r.paid_back_on ? load(api.owedBack(r.id), null, 'how much is owed') : null,
   ]);
   const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
   const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
@@ -827,7 +862,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     ${refused ? changedNotice(refused.err) : ''}
     <div class="os-record">
       <header class="os-record-head">
-        <div class="os-record-meta">${statusBadge(r.status)}${stepTag(r)}${selfApprovedTag(r)} ${priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
+        <div class="os-record-meta">${stateBadge(r)}${stepTag(r)}${selfApprovedTag(r)} ${r.already_paid ? '' : priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
         <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
         <div class="os-record-id muted small"><span class="copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span> · <span class="mono">${totalText(r)}</span>${r.season ? ` · ${esc(r.season)} season` : ''}</div>
       </header>
@@ -850,7 +885,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <div id="activity"></div>
       </div>
       <aside class="os-record-side" aria-label="Details">
-        ${actionPanel(r, config, { names, budget, purchase, facts })}
+        ${actionPanel(r, config, { names, budget, purchase, facts, owed })}
         <section class="os-record-props" aria-label="Properties"><h2 class="os-label">Properties</h2>${propsList(r, config)}</section>
         ${showWatchers ? '<div id="watch-panel"></div>' : ''}
         <div class="os-related" id="related">
@@ -888,7 +923,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     try {
       await fn();
       form.querySelectorAll('[data-typing]').forEach((b) => typed(b.dataset.typing));
-      setFlash(typeof message === 'function' ? await message() : message);
+      const said = typeof message === 'function' ? await message() : message;
+      if (said) setFlash(said);
       await rerender();
     } catch (err) {
       // Someone else acted first (this page was out of date): show the latest instead.
@@ -952,6 +988,16 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
   });
 
+  // ---- 151: the department paid the person back ----
+  el.querySelector('#pay-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(e.target, async () => {
+      const done = await api.markPaidBack(r.id, e.target.on.value || todayISO(), owed);
+      toast(`${done.name || 'They'} ${done.name ? 'was' : 'were'} paid back ${fmtMoney(done.amount)}`, 'ok', { undo: () => api.undoPaidBack(r.id).then(rerender).catch((err) => toast(err.message, 'bad')) });
+    }, '');
+  });
+  el.querySelector('#undo-paid-back')?.addEventListener('click', (e) => run(e.target.closest('section'), () => api.undoPaidBack(r.id), 'Undone: it\'s still to be paid back.'));
+
   el.querySelector('#review-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const decision = e.submitter?.dataset.decision;
@@ -1002,7 +1048,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     const where = r.order ? 'Ordered (Awaiting delivery)' : 'Approved (To order)';
     if (!(await ask({ title: `Put ${r.request_number} back?`, text: `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
     let to = '';
-    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Ordered' ? 'Ordered, awaiting delivery' : 'in To order'}.`);
+    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Paid' ? 'to be paid back' : to === 'Ordered' ? 'Ordered, awaiting delivery' : 'in To order'}.`);
   });
 
   // ---- Treasurer: purchasing step, own notes, deleting (025) ------------------------------------
@@ -1356,6 +1402,7 @@ async function inventoryPanel(box, r, config) {
   if (!box || Number(config.schemaVersion) < 50 || ![STATUS.ORDERED, STATUS.RECEIVED].includes(r.status) || !INV_PERMS.some((p) => auth.can(p))) return;
   const lines = await inv.orderLines(r.id, false).catch(() => null);
   if (!lines?.length || !box.isConnected) return;
+  if (r.already_paid && !lines.some((l) => Number(l.received) > 0)) return;   // 151: nothing is coming
   const got = lines.filter((l) => Number(l.received) > 0).length;
   const open = lines.filter((l) => Number(l.outstanding) > 0).length;
   const canReceive = auth.can('inventory.receive') || auth.can('inventory.manage');

@@ -160,7 +160,7 @@ async function loadPerson(id, config) {
   const [work, requests, attended, invited, shifts, used] = await Promise.all([
     tryRead(supabase.from('pm_items').select('id, key, title, category, due_date, status_id, project_id').eq('owner_id', id).is('archived_at', null)
       .neq('category', 'done').order('due_date', { ascending: true, nullsFirst: false }).limit(60)),
-    tryRead(supabase.from('requests').select('id, request_number, title, status, season, created_at')
+    tryRead(supabase.from('requests').select('*')
       .eq('created_by', id).order('created_at', { ascending: false }).limit(100)),
     tryRead(supabase.from('ev_attendance').select('event_id, checked_in_at, late').eq('user_id', id)),
     seesAttendance ? tryRead(supabase.from('ev_invitees').select('event_id').eq('user_id', id)) : null,
@@ -280,7 +280,7 @@ function tabRows(tab, p) {
     return `<div class="os-plist">${p.requests.map((r) => `<a class="os-prow" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.request_number)}`))}">
         <span class="os-prow-code">${esc(r.request_number)}</span>
         <span class="os-prow-title">${esc(r.title || 'Untitled request')}</span>
-        <span class="os-prow-meta">${statusBadge(r.status)}</span>
+        <span class="os-prow-meta">${stateBadge(r)}</span>
         <span class="os-prow-meta">${esc(fmtMoney(r.total))}</span>
         <span class="os-prow-when">${esc(fmtDate(r.created_at))}${r.season ? ` · ${esc(r.season)}` : ''}</span>
       </a>`).join('')}</div>`;
