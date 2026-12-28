@@ -149,4 +149,5 @@ export const MIGRATIONS = [
   '147_whose_is_it.sql',
   '148_making_space.sql',
   '149_teams_meetings.sql',
+  '150_subsystem_names.sql',
 ];

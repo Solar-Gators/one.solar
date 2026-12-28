@@ -351,7 +351,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `projects_link_describe(ids uuid[])` → SETOF os_link_row · 069:241
 - `projects_link_search(q text, limit int)` → SETOF os_link_row · 069:251
 
-## Trigger functions (9)
+## Trigger functions (10)
 
 - `pmx_comment_mentions` · 093:84
 - `pmx_item_car` · 074:22
@@ -360,5 +360,6 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_permanent` · 051:668
 - `pmx_project_kinds` · 063:135
 - `pmx_space_for_subsystem` · 072:64
+- `pmx_space_renamed` · 150:76
 - `pmx_tell_builders` · 148:365
 - `pmx_type_kind` · 063:110
