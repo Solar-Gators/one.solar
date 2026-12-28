@@ -1,6 +1,6 @@
 /** Finances: typing straight on while the last change saves, adding a purchase (and to which season), and changing several at once. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp } from './helpers.mjs';
+import { watch, open, signUp, undoStays } from './helpers.mjs';
 
 const password = 'correct-horse-9';
 const q = (page, text) => page.evaluate(async (t) => {
@@ -163,6 +163,7 @@ test('Looking at last season: it says so, nothing there is asked for, and nothin
 
 test('Several purchases at once: the next step, the category and who for, left out ones named, and Undo', async ({ page }) => {
   const problems = await watch(page);
+  await undoStays(page);
   await treasurer(page);
   await page.evaluate(() => window.fakeSql(`with d as (insert into org_divisions (name) values ('Zed') returning id) insert into org_subsystems (division_id, name) select id, 'Zed Pack' from d`));
   const season = `(select value ->> 'season' from app_settings where key = 'general')`;

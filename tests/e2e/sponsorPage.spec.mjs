@@ -3,11 +3,12 @@
  * fields wait behind a button; typing isn't lost when something else saves; people who can't edit see it without boxes.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
 test('a sponsor: read it first, change what you need', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, { name: 'Bea Coordinator', email: 'bea-sponsors@ufl.edu', password: 'fake-only-sponsor-pass-1' }, ['admin', 'coordinator']);
   await sql(page, `insert into sponsor_cards (name, stage, season, amount, follow_up, owner_id, contact_name, contact_email)
     values ('Ford', 'contacted', current_season(), 1250, current_date - 3, (select id from profiles where email = 'bea-sponsors@ufl.edu'), 'Jamie Contact', 'contact@example.com')`);

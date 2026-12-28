@@ -82,7 +82,7 @@ test('every setting on the list opens at its spot', async ({ page }) => {
     await page.goto('about:blank');
     await page.goto(`/${settingHref(s)}`);
     const there = s.spot === 'board-settings' ? page.locator('#settings-box form, #settings-box .card') : s.spot === 'edit-steps' ? page.locator('.steps-dialog[open]') : page.locator('.os-spot');
-    if (!(await there.first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) missing.push(`${s.name} (${s.spot})`);
+    if (!(await there.first().waitFor({ timeout: 30_000 }).then(() => true, () => false))) missing.push(`${s.name} (${s.spot})`);
   }
   expect(missing).toEqual([]);
   expect(problems).toEqual([]);

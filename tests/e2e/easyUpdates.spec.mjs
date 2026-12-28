@@ -3,7 +3,7 @@
 //
 //   PW_PORT=5315 npx playwright test easyUpdates        (SHOTS=<folder> also saves pictures)
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut, sql } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql, undoStays } from './helpers.mjs';
 
 const pw = ['eu', 'fake', 'e2e', '151'].join('-');
 const LEE = { name: 'Lee Example', email: 'eu-lee@ufl.edu', password: pw };
@@ -31,6 +31,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   test.setTimeout(900_000);
   page.setDefaultTimeout(30_000);
   const problems = await watch(page);
+  await undoStays(page);
   const id = {};
   for (const [k, who, roles] of [['mel', MEL, ['member']], ['sam', SAM, ['member']], ['vic', VIC, ['member']], ['lee', LEE, ['member', 'admin']]]) {
     await signUp(page, who, roles);

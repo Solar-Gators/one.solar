@@ -5,7 +5,7 @@
  *   PW_PORT=5180 npx playwright test itemStays
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
 const ADA = { name: 'Ada Admin', email: 'stay-ada@ufl.edu', password: ['stay', 'fake', 'e2e', '1'].join('-') };
 
@@ -81,6 +81,7 @@ async function everything(page, root) {
 test('beside the board: comments, fields and undo leave the item open, Esc leaves the box first, and the board keeps up', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);
+  await undoStays(page);
   const it = await setUp(page);
   await page.setViewportSize({ width: 814, height: 768 });
   await page.goto('about:blank');
@@ -125,6 +126,7 @@ test('beside the board: comments, fields and undo leave the item open, Esc leave
 test('on its own page: the same, and the place on the page stays', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);
+  await undoStays(page);
   const it = await setUp(page);
   await page.goto('about:blank');
   await open(page, `/projects/#/projects/item/${it.key}`, '[data-feed]');
