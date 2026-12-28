@@ -1,8 +1,8 @@
 /**
- * The first thing on Workbench: the team's car on the track, and across it a garage for each of the car's divisions with its name and
- * its subsystems painted on the board. Point at a garage and its whole division lights up on the car; click a subsystem, there or on
- * the car, and its Space opens. Under it the same as ordinary links, there at once and for every Space: folded up while the picture
- * works, or always open where the picture is too small to read the subsystems on the boards. The car itself is ../../car/model.js, which
+ * The first thing on Workbench: the team's car on the track, and across it a garage for each of the car's divisions with its name over
+ * the door. Point at a garage and its whole division lights up on the car; click it and its subsystems are listed under the name: point
+ * at one and its parts light up, click it, or a part of the car, and its Space opens. The names are also buttons, for the keyboard and
+ * for screen readers, and every Space is an ordinary link in the list under the picture. The car itself is ../../car/model.js, which
  * PLM Vault uses too; its file and 3D library are only fetched once the page is drawn and the car is in sight. Members may read that
  * one file and nothing else of the Vault (135).
  */
@@ -66,9 +66,9 @@ export function carPart(b, model) {
   if (!list.length && !model) return '';
   const drawn = model && canDraw(), touch = matchMedia('(hover: none)').matches;
   return `<section class="pm-car${drawn ? '' : ' is-list'}" aria-label="Spaces by subsystem">
-    ${drawn ? `<div class="pm-car-side"><div class="pm-car-stage" data-car><p class="pm-car-wait">Loading the 3D car…</p></div>
-      <p class="pm-car-how">${touch ? 'Tap a part of the car, or a name, to open its Space.' : 'Click a subsystem, on the car or its garage, to open its Space. Drag to look around.'}</p></div>` : ''}
-    ${drawn ? `<details class="pm-car-all"${openList() ? ' open' : ''}><summary>All Spaces as a list</summary>` : ''}<nav class="pm-car-list" aria-label="Spaces">${list.length ? list.map(([name, spaces, id]) => `<div>${name ? `<h2>${id ? `<button type="button" data-car-div="${esc(id)}">${esc(name)}</button>` : esc(name)}</h2>` : ''}<ul>${spaces.map((p) => `<li><a href="${projectHref(p.key)}" data-car-key="${esc(p.subsystem_id || `space:${p.id}`)}">${esc(p.name)}</a></li>`).join('')}</ul></div>`).join('')
+    ${drawn ? `<div class="pm-car-stage" data-car><p class="pm-car-wait">Loading the 3D car…</p></div>
+      <p class="pm-car-how">${touch ? 'Tap a division, or a part of the car. Pinch to zoom.' : 'Click a division, or a part of the car. Drag to look around, Ctrl + wheel to zoom.'}</p>` : ''}
+    ${drawn ? `<details class="pm-car-all"${openList() ? ' open' : ''}><summary>All Spaces</summary>` : ''}<nav class="pm-car-list" aria-label="Spaces">${list.length ? list.map(([name, spaces, id]) => `<div>${name ? `<h2${id ? ` data-car-div="${esc(id)}"` : ''}>${esc(name)}</h2>` : ''}<ul>${spaces.map((p) => `<li><a href="${projectHref(p.key)}" data-car-key="${esc(p.subsystem_id || `space:${p.id}`)}">${esc(p.name)}</a></li>`).join('')}</ul></div>`).join('')
       : '<p class="muted">There are no Spaces you can open yet.</p>'}</nav>${drawn ? '</details>' : ''}</section>`;
 }
 
@@ -77,7 +77,7 @@ export function bindCar(el, b, model) {
   const stage = el.querySelector('[data-car]');
   if (!stage) return;
   const known = { links: model.parts, subsystems: b.subsystems, divisions: b.divisions };
-  let bays = [], held = '', last = null;   // held: the garage someone clicked, lit until they click elsewhere. last: where the mouse is
+  let bays = [], held = '', last = null, menu = null;   // held: the garage whose list is open (menu), lit until it closes. last: where the mouse is
   const tip = document.createElement('div');
   tip.className = 'pm-car-tip';
   tip.setAttribute('role', 'status');
@@ -101,60 +101,117 @@ export function bindCar(el, b, model) {
     hover: (at, e) => {
       const area = at?.area;
       say(area?.place && !area.quiet ? null : area, e, at?.cover);
-      if (area?.place) return light(area.key, area.bay);
+      if (area?.place) return light(area.key);
       if (!area) return light('');
       const v = shown?.view, through = at.cover && !area.quiet && !v?.lifts;   // behind a panel that doesn't open: seen through it
       v?.show(through ? area.key : '');
       mark(area.key);
     },
     tap: (area, e) => {
-      const bay = area?.place && bays.find((x) => x.key === area.key), name = area?.bay && bays.find((x) => x.key === area.bay)?.names.find((n) => n.key === area.key);
-      const href = bay ? bay.href : name ? name.href : area && !area.quiet && projectHref(spaceOf(b, area.key)?.key);
-      if (bay?.key === 'rest') return others();
-      hold(bay && !href && bay.key !== held ? bay.key : '');
+      const bay = area?.place && bays.find((x) => x.key === area.key), href = bay ? bay.href : area && !area.quiet && projectHref(spaceOf(b, area.key)?.key);
+      list(bay && !href && bay.key !== held ? bay.key : '');
       if (href) location.hash = href;
-      else say(area, e);
+      else if (!bay) say(area, e);
     },
-    moved: () => { const wait = stage.querySelector('.pm-car-wait'); if (!wait) return; wait.remove(); if (last && stage.matches(':hover')) shown.view.see(last); },
+    moved: () => { follow(); const wait = stage.querySelector('.pm-car-wait'); if (!wait) return; wait.remove(); if (last && stage.matches(':hover')) shown.view.see(last); },
   };
   const nav = el.querySelector('.pm-car-list'), all = el.querySelector('.pm-car-all');
-  all.querySelector('summary').addEventListener('click', () => { try { localStorage.setItem('pm-car-list', all.open ? '' : '1'); } catch { /* not remembered */ } });
+  all.querySelector('summary').addEventListener('click', () => { if (!all.open) requestAnimationFrame(() => nav.scrollIntoView({ block: 'nearest' })); try { localStorage.setItem('pm-car-list', all.open ? '' : '1'); } catch { /* not remembered */ } });
   const homeOf = (key) => bays.find((x) => x.key === key) || bays.find((x) => x.names.some((n) => n.key === key));
-  /** Its name, on the board and in the list. */
-  const mark = (key, home = homeOf(key), whole = '') => {
-    shown?.view?.markPlace(whole, key && key !== home?.key ? key : '');
-    nav.querySelectorAll('[data-car-key]').forEach((a) => a.classList.toggle('is-on', !!key && a.dataset.carKey === key));
+  /** Its garage, and its name in both lists. */
+  const mark = (key) => {
+    shown?.view?.markPlace(homeOf(key)?.key || '');
+    for (const a of [...nav.querySelectorAll('[data-car-key]'), ...(menu?.querySelectorAll('[data-car-key]') || [])]) a.classList.toggle('is-on', !!key && a.dataset.carKey === key);
   };
-  /** Light up a garage with its whole division on the car, or one subsystem: '' for what's held, or nothing. */
-  const light = (key, home = '') => {
+  /** Light up a garage with its whole division on the car, or one subsystem: '' for the open list's, or nothing. */
+  const light = (key) => {
     const v = shown?.view, k = key || held, bay = bays.find((x) => x.key === k);
     if (!v) return;
     v.wake();
     if (bay) v.showSome(bay.names.map((n) => n.key)); else v.show(k);
-    mark(k, bays.find((x) => x.key === home) || homeOf(k), bay ? bay.key : '');
+    mark(k);
   };
-  /** Keep a division lit: for a finger, and to look around with it lit. */
-  const hold = (key) => {
-    if (key === held) return;
-    held = key;
-    nav.querySelectorAll('[data-car-div]').forEach((x) => x.setAttribute('aria-pressed', String(`d:${x.dataset.carDiv}` === held)));
+
+  // ---- the names over the doors as buttons, exactly where they're painted (a mouse or a finger uses the picture), and the list under one ----
+  const doors = document.createElement('div');
+  doors.className = 'pm-car-doors';
+  const doorOf = (key) => [...doors.querySelectorAll('[data-door]')].find((x) => x.dataset.door === key);
+  const put2 = (x, at) => { const now2 = Object.entries(at).map(([k, n]) => `${k}:${Math.round(n)}px`).join(';'); if (x.style.cssText !== now2 && x.at !== now2) { x.at = now2; x.style.cssText = now2; } };
+  /** Everything over the picture goes where the picture is now, and stays inside it. */
+  const follow = () => {
+    const v = shown?.view, w = stage.clientWidth, h = stage.clientHeight, inside = (x, size, all2) => Math.max(8, Math.min(x, all2 - size - 8));
+    if (!v || v.gone || !w) return;
+    for (const d of doors.querySelectorAll('[data-door]')) {
+      const b2 = v.board(d.dataset.door);
+      if (!b2) continue;
+      const wide = Math.min(b2.w, w - 16), high = Math.min(b2.bottom - b2.top, h - 16);
+      put2(d, { left: inside(b2.x - wide / 2, wide, w), top: inside(b2.top, high, h), width: wide, height: high });
+      if (d.dataset.door === held && menu) put2(menu, { left: inside(b2.x - menu.offsetWidth / 2, menu.offsetWidth, w), top: inside(b2.bottom + 6, menu.offsetHeight, h) });
+    }
+    if (whole.hidden !== v.whole) { if (v.whole && document.activeElement === whole) nearer.focus({ preventScroll: true }); whole.hidden = v.whole; }
+  };
+  const escape = (e) => {
+    if (!stage.isConnected) return document.removeEventListener('keydown', escape);
+    if (e.key !== 'Escape' || !held || mood.open) return;
+    const back = menu.contains(document.activeElement) && doorOf(held);
+    list('');
+    back?.focus?.({ preventScroll: true });
+  };
+  const elsewhere = (e) => { if (!stage.isConnected) return document.removeEventListener('pointerdown', elsewhere, true); if (held && !e.target.closest?.('.pm-car-menu, .pm-car-canvas, .pm-car-zoom')) list(''); };
+  /** Open the list under one name, or close it (''). */
+  const list = (key) => {
+    const bay = bays.find((x) => x.key === key && !x.href);
+    menu?.remove();
+    menu = null;
+    held = bay ? key : '';
+    if (shown) shown.held = held;
+    doors.querySelectorAll('button').forEach((x) => x.setAttribute('aria-expanded', String(x.dataset.door === held)));
+    document.removeEventListener('keydown', escape);
+    document.removeEventListener('pointerdown', elsewhere, true);
+    if (bay) {
+      tip.hidden = true;
+      menu = document.createElement('ul');
+      menu.className = `pm-car-menu${bay.names.length > 7 ? ' is-long' : ''}`;
+      menu.setAttribute('aria-label', bay.name.trim());
+      menu.innerHTML = bay.names.map((n) => `<li>${n.href ? `<a href="${n.href}" data-car-key="${esc(n.key)}">${esc(n.name)}</a>` : `<span data-car-key="${esc(n.key)}">${esc(n.name)}<small>No Space you can open</small></span>`}</li>`).join('');
+      doorOf(key).after(menu);
+      document.addEventListener('keydown', escape);
+      document.addEventListener('pointerdown', elsewhere, true);
+      follow();
+    }
     light('');
   };
-  /** Every Space without a garage is in the list. */
-  const others = () => {
-    all.open = true;
-    const first = nav.querySelector(`[href="${CSS.escape(bays.find((x) => x.key === 'rest').names[0].href)}"]`) || nav.querySelector('a');
-    first.focus({ preventScroll: true });
-    first.scrollIntoView({ block: 'nearest' });
-  };
+  doors.addEventListener('click', (e) => { const x = e.target.closest('button[data-door]'); if (x) list(x.dataset.door === held ? '' : x.dataset.door); });
+  // the keyboard on a name that's out of the picture: back to the whole of it
+  doors.addEventListener('focusin', (e) => {
+    const b2 = e.target.matches('[data-door]:focus-visible') && shown?.view.board(e.target.dataset.door);
+    if (b2 && (b2.x < 0 || b2.x > stage.clientWidth || b2.bottom < 0 || b2.top > stage.clientHeight)) shown.view.home();
+  });
+
+  // ---- zoom: these buttons, two fingers (car/model.js), or the wheel with Ctrl. The wheel alone is the page's. ----
+  const tools = document.createElement('div');
+  tools.className = 'pm-car-zoom';
+  tools.setAttribute('role', 'group');
+  tools.setAttribute('aria-label', 'Zoom');
+  tools.innerHTML = '<button type="button" data-whole hidden>Whole picture</button><button type="button" data-zoom="1.45" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-zoom="0.69" aria-label="Zoom out" title="Zoom out">−</button>';
+  const whole = tools.querySelector('[data-whole]'), nearer = tools.querySelector('[data-zoom]');
+  const how = el.querySelector('.pm-car-how'), learned = () => { how.hidden = true; if (shown) shown.learned = true; };
+  tools.addEventListener('click', (e) => { const x = e.target.closest('button'), v = shown?.view; if (!x || !v) return; learned(); v.wake(); if (x === whole) v.home(); else v.zoom(Number(x.dataset.zoom)); });
+  stage.addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || !shown) return;
+    e.preventDefault();
+    learned();
+    const by = e.deltaY * (e.deltaMode ? 16 : 1);
+    shown.view.zoom(Math.exp(-Math.max(-25, Math.min(25, by)) * 0.01), e.clientX, e.clientY);
+  }, { passive: false });
+  stage.addEventListener('pointerdown', learned);
   stage.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; });
 
   const over = (e) => {
-    const x = e.type === 'pointerleave' || e.type === 'focusout' ? null : e.target.closest('[data-car-key], [data-car-div]');
-    light(x ? x.dataset.carKey || (bays.some((y) => y.key === `d:${x.dataset.carDiv}`) ? `d:${x.dataset.carDiv}` : '') : '');
+    const x = e.type === 'pointerleave' || e.type === 'focusout' ? null : e.target.closest('[data-car-key], [data-car-div], [data-door]');
+    light(x ? x.dataset.carKey || x.dataset.door || (bays.some((y) => y.key === `d:${x.dataset.carDiv}`) ? `d:${x.dataset.carDiv}` : '') : '');
   };
-  for (const type of ['pointerover', 'pointerleave', 'focusin', 'focusout']) nav.addEventListener(type, (e) => { if (e.pointerType !== 'touch') over(e); });
-  nav.addEventListener('click', (e) => { const x = e.target.closest('[data-car-div]'), key = x && `d:${x.dataset.carDiv}`; if (x) hold(key === held || !bays.some((y) => y.key === key) ? '' : key); });
+  for (const type of ['pointerover', 'pointerleave', 'focusin', 'focusout']) for (const part of [nav, doors]) part.addEventListener(type, (e) => { if (e.pointerType !== 'touch') over(e); });
 
   // ---- the weather: Gainesville's, unless this person picks another for fun. Forgotten when they leave. ----
   const mood = document.createElement('details');
@@ -186,21 +243,20 @@ export function bindCar(el, b, model) {
     weatherNow().then((w) => { if (shown && shown.view === v && JSON.stringify(w) !== JSON.stringify(shown.weather || null)) { shown.weather = w; set(w); } });
     clock = setTimeout(outside, 300000);
   };
-  /** Too small a picture to read the subsystems on the boards: then they're always there under it. */
-  const fits = () => {
-    const v = shown?.view, part = stage.closest('.pm-car');
-    if (!v || v.gone || !part || part.classList.contains('is-strip') === !v.named) return;
-    part.classList.toggle('is-strip', !v.named);
-    all.open = !v.named || openList();
-  };
-  new ResizeObserver((_, self) => { if (stage.isConnected) requestAnimationFrame(fits); else if (shown) self.disconnect(); }).observe(stage);
+  /** The picture goes from under what's above it down to a strip of the window, where My work begins (projects.css). */
+  const part = stage.closest('.pm-car'), room = () => { if (stage.isConnected) part.style.setProperty('--car-top', `${Math.round(stage.getBoundingClientRect().top + scrollY)}px`); else if (shown) seen.disconnect(); };
+  const seen = new ResizeObserver(() => requestAnimationFrame(room));
+  seen.observe(stage);
   const put = (first) => {
     Object.assign(shown, now);
     shown.view.group(new Set());   // the Spaces may have changed since
     bays = garages(b, new Set(shown.view.areas.map((a) => a.key)));
-    stage.replaceChildren(shown.view.el, mood, tip);
-    shown.view.places(bays.map(({ key, name, kind, small, names }) => ({ key, name, kind, small: !!small, names: names.map((n) => ({ key: n.key, name: n.name, quiet: !n.href })) })));
-    fits();
+    doors.innerHTML = bays.map((x) => (x.href ? `<a href="${x.href}" data-door="${esc(x.key)}">${esc(x.name.trim())}</a>` : `<button type="button" data-door="${esc(x.key)}" aria-expanded="false">${esc(x.name.trim())}</button>`)).join('');
+    stage.replaceChildren(shown.view.el, doors, tools, mood, tip);
+    shown.view.places(bays.map(({ key, name, kind, small }) => ({ key, name: name.trim(), kind, small: !!small })));
+    how.hidden = !!shown.learned;
+    part.classList.remove('is-off');
+    if (shown.held) list(shown.held);
     if (first) stage.insertAdjacentHTML('beforeend', '<p class="pm-car-wait">Loading the 3D car…</p>');   // until the first picture
     pressed();
     shown.view.paused = false;
@@ -209,6 +265,8 @@ export function bindCar(el, b, model) {
   };
   const trouble = (text, again) => {
     all.open = true;
+    list('');
+    part.classList.add('is-off');
     stage.innerHTML = `<p class="pm-car-wait">${text} The Spaces are all in the list.</p>${again ? '<p><button type="button" class="btn btn-sm">Try again</button></p>' : ''}`;
     stage.querySelector('button')?.addEventListener('click', () => { stage.innerHTML = '<p class="pm-car-wait">Loading the 3D car…</p>'; load(); });
   };
@@ -223,7 +281,7 @@ export function bindCar(el, b, model) {
       const mine = { path: model.path, ...now };
       mine.view = stage.car = await openModel(blob, {
         onPick: (area, part, e) => mine.tap(area, e), onHover: (at, e) => mine.hover(at, e),
-        plain: { cls: 'pm-car-canvas', label: 'The team\'s car in 3D, with its divisions\' garages and their subsystems. Every Space is also in the list below it.', fold: (found) => mine.fold(found), moved: () => mine.moved() },
+        plain: { cls: 'pm-car-canvas', label: 'The team\'s car in 3D, with a garage for each division. Every Space is also in the list below it.', fold: (found) => mine.fold(found), moved: () => mine.moved() },
       });
       if (!stage.isConnected) return mine.view.dispose();   // they've gone to another page meanwhile
       shown?.view.dispose();

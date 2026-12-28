@@ -22,7 +22,7 @@ function noChip() {
 /**
  * onPick(area or null, its part's name, event), onHover({ area, part, cover } or null, event).
  * plain: { cls, label, fold, moved } for a car inside an ordinary page. The wheel and an upward swipe still scroll that page, the
- * camera only moves when someone drags, and fold(found) decides what is picked as one (areas.js bySubsystem). The car has real-looking materials (look.js)
+ * camera only moves when someone drags, pinches or zooms (zoom below), and fold(found) decides what is picked as one (areas.js bySubsystem). The car has real-looking materials (look.js)
  * and garages across the track (pit.js); moved() is called after each picture.
  * An area with quiet can be named, not picked.
  * Returns { el, areas, motions, select, show, hide, showAll, move, home, dispose }.
@@ -61,9 +61,9 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   controls.maxDistance = size * 4;
   controls.minDistance = size / 20;
   if (page) {
-    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !matchMedia('(prefers-reduced-motion: reduce)').matches, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1, minPolarAngle: 0.95, maxPolarAngle: 1.52 });
+    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !matchMedia('(prefers-reduced-motion: reduce)').matches, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1, minPolarAngle: 0.95, maxPolarAngle: 1.52, minDistance: 0.2 });
     controls.maxDistance = size * 12;   // back to where every garage is in the picture
-    el.style.touchAction = 'pan-y pinch-zoom';   // a swipe up or down is the page's; sideways turns the car
+    el.style.touchAction = 'pan-y';   // a swipe up or down is the page's; sideways turns the car, two fingers zoom
   }
 
   // The part each shape is of: the nearest one the file gives an ID or an area, else the shape itself (several materials: one part).
@@ -276,6 +276,42 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const go = () => { ready = true; draw(); };
     renderer.compileAsync(scene, camera).then(go, go);
   }
+  // ---- zoom, in a page: towards a spot, never into the car, the garages or the ground ----
+  let aim = null, aimed = false, homeAt = null;   // aim: where the camera is going. aimed: someone chose the spot. homeAt: the whole picture
+  const ground = -box.getSize(new T.Vector3()).y / 2, body = new T.Box3().setFromCenterAndSize(new T.Vector3(), box.getSize(new T.Vector3())).expandByScalar(0.7), good = new T.Vector3();
+  const tight = (p) => p.y < ground + 0.35 || p.z < pit.front + 1.6 || body.containsPoint(p);
+  const whole = () => !aim && !glide && (!homeAt || [camera.position, controls.target].every((p, i) => p.distanceTo(homeAt[i]) < 0.02 * homeAt[0].distanceTo(homeAt[1])));
+  /** What's at a spot of the picture, to zoom to. */
+  function spotAt(x, y) {
+    const r = el.getBoundingClientRect();
+    ray.setFromCamera(at.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera);
+    const road = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -ground), new T.Vector3());
+    const all = [ray.intersectObjects(shapes, false)[0]?.point, pit.pick(ray)?.point, road].filter(Boolean).sort((a, b) => a.distanceTo(camera.position) - b.distanceTo(camera.position))[0], far = controls.target.distanceTo(camera.position);
+    return all && all.distanceTo(camera.position) < far * 2 ? all : ray.ray.at(far, new T.Vector3());
+  }
+  /** by: 1.3 is nearer, 1 / 1.3 further. x, y: where on the screen, else the car (or what was zoomed to). now: no gliding, for fingers. */
+  function zoom(by, x, y, now = false) {
+    if (!page || !homeAt || ready !== true) return;
+    const [p, to] = aim || [camera.position.clone(), controls.target.clone()], far = p.distanceTo(to), most = homeAt[0].distanceTo(homeAt[1]);
+    let next;
+    if (by < 1) {   // back out, and towards the middle of the whole picture
+      const d = Math.max(far, Math.min(far / by, most)), k = most - far < 0.01 ? 1 : (d - far) / (most - far), to2 = to.clone().lerp(homeAt[1], k);
+      next = [p.clone().sub(to).setLength(d).add(to2), to2];
+      if (k === 1) aimed = false;
+    } else {
+      const spot = x === undefined ? (aimed ? to.clone() : new T.Vector3()) : spotAt(x, y), go = (s) => p.clone().sub(spot).multiplyScalar(s).add(spot);
+      const free = (s) => { for (let i = 1; i < 7; i++) if (tight(go(1 + ((s - 1) * i) / 6))) return false; return true; };
+      let s = Math.min(1, Math.max(1 / by, 1.8 / p.distanceTo(spot)));
+      if (!free(s)) { let a = s, b = 1; for (let i = 0; i < 12; i++) { const c = (a + b) / 2; if (free(c)) b = c; else a = c; } s = b; }
+      if (s > 0.999) return;
+      if (x !== undefined) aimed = true;
+      next = [go(s), to.sub(spot).multiplyScalar(s).add(spot)];
+    }
+    before = glide = null; touched = true;
+    if (now || still()) { camera.position.copy(next[0]); controls.target.copy(next[1]); aim = null; } else aim = next;
+    draw();
+  }
+
   let lazy = false, last = 0;   // lazy: only the rain moves, which needs no more than 30 pictures a second
   function frame(at) {
     asked = false;
@@ -294,7 +330,13 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
       controls.target.lerpVectors(glide.from[1], glide.to[1], k);
       if (glide.t === 1) glide = null;
     }
-    const moving = controls.update() || glide;
+    if (aim) {
+      const k = 1 - Math.exp(-dt * 12);
+      camera.position.lerp(aim[0], k); controls.target.lerp(aim[1], k);
+      if (camera.position.distanceTo(aim[0]) < 0.004) { camera.position.copy(aim[0]); controls.target.copy(aim[1]); aim = null; }
+    }
+    const moving = controls.update() || glide || aim;
+    if (page && !glide && !aim) { if (!tight(camera.position)) good.copy(camera.position); else if (!tight(good)) { camera.position.copy(good); camera.lookAt(controls.target); } }   // turning stops at a wall
     const pour = world.step(dt, busy);
     renderer.render(scene, camera);
     if (page) { page.moved?.(); ease(dt); }
@@ -318,11 +360,12 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const w = el.parentElement?.clientWidth, h = el.parentElement?.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    const all = whole();
     camera.aspect = w / h;
     if (page) camera.fov = Math.min(56, Math.max(28, (360 / Math.PI) * Math.atan(1.3 / camera.aspect)));   // about as wide on any shape of page, so the car stays large
     camera.updateProjectionMatrix();
     if (pit) pit.layout(w, h);
-    if (!touched) home(!!glide);
+    if (!touched || all) home(!!glide); else if (page) homeAt = placed();
     draw();
   });
   /** The whole car, or all of the subsystem that's alone. */
@@ -336,7 +379,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   }
   function home(slowly = false) {
     const to = placed();
-    before = glide = null;
+    before = glide = aim = null; aimed = false; homeAt = to.map((q) => q.clone());
     if (slowly && !still()) glide = { t: 0, from: [camera.position.clone(), controls.target.clone()], to };
     else { camera.position.copy(to[0]); controls.target.copy(to[1]); }
     touched = false;
@@ -384,6 +427,23 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   el.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (page && e.button) return void (down = null); const h = e.pointerType === 'mouse' && !unseen && over ? { area: over, part: overPart } : hit(e); onPick(h.area, h.part, e); } down = null; });
   el.addEventListener('pointercancel', () => { down = null; });
+  if (page) {
+    // two fingers zoom to the spot between them; that's never a tap, nor the page scrolling
+    let span = 0;
+    const pinch = (e) => {
+      if (e.touches.length !== 2) { if (span) controls.enabled = true; span = 0; return; }
+      if (e.cancelable) e.preventDefault();
+      const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      controls.enabled = false; down = null;
+      if (span && d) zoom(d / span, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, true);
+      span = d;
+    };
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) el.addEventListener(type, pinch, { passive: false });
+    // Safari's own events for a pinch on a trackpad; the others send the wheel with Ctrl
+    let scale = 1;
+    el.addEventListener('gesturestart', (e) => { e.preventDefault(); scale = 1; });
+    el.addEventListener('gesturechange', (e) => { e.preventDefault(); if (span) return; zoom(e.scale / scale, e.clientX, e.clientY, true); scale = e.scale; });
+  }
   if (page) for (const type of ['pointerdown', 'pointermove']) el.addEventListener(type, wake);
   const see = (e) => {
     clearTimeout(later);
@@ -405,7 +465,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   });
   el.addEventListener('pointerleave', () => { clearTimeout(later); over = null; point([]); paint(); onHover(null); });
   controls.addEventListener('change', draw);
-  controls.addEventListener('start', () => { touched = true; glide = before = null; });
+  controls.addEventListener('start', () => { touched = true; glide = before = aim = null; });
   sizer.observe(el);
   function dispose() {
     if (gone) return;
@@ -457,11 +517,12 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     /** Show one from the list, through the rest, while its name is pointed at. */
     show(key) { const a = list.find((x) => x.key === key) || null; if (a !== listed) { listed = a; paint(); } },
     /** The same for several at once: a whole division. */
-    showSome(keys) { const all = list.filter((a) => keys.includes(a.key)); listed = all.length ? { key: keys.join(), parts: all.flatMap((a) => a.parts) } : null; paint(); },
-    /** In a page: the buildings across the track (pit.js), and which one of them, and which name on it, is lit up. */
+    showSome(keys) { const all = list.filter((a) => keys.includes(a.key)); listed = all.length ? { key: keys.join(), keys: all.map((a) => a.key), parts: all.flatMap((a) => a.parts) } : null; paint(); },
+    /** In a page: the buildings across the track (pit.js), and which one of them is lit up. */
     places(list2) { const w = el.clientWidth, h = el.clientHeight; if (w && h) pit.layout(w, h); if (pit.places(list2) || !touched) home(); },
-    markPlace(key, name) { if (pit.mark(key, name)) draw(); },
-    get named() { return pit.named; }, spot: (key, name) => pit.spot(key, name, el.clientWidth, el.clientHeight),
+    markPlace(key) { if (pit.mark(key)) draw(); },
+    board: (key) => pit.board(key, el.clientWidth, el.clientHeight),
+    zoom, get whole() { return whole(); }, get lit() { return listed ? listed.keys || [listed.key] : []; }, get eye() { return [camera.position, controls.target].map((p) => p.toArray()); },
     /** Whether pointing at something opens it now. */
     get lifts() { return peeks && !still(); }, get lifted() { return [...stack]; },
     /** Look at what's under the mouse, for one that was there before the car. */

@@ -15,10 +15,10 @@ function shell(k, s, n, first, last) {
   for (const at of [-half, half]) k.box(0.26, s.h, s.d, at, 0, -s.d / 2, M.render, { c: 0.02 });
   k.box(s.w + 0.26, s.top, s.d, 0, s.h, -s.d / 2, M.render, { c: 0.02 });
   // the board: a frame, its face, and lamps on arms over it
-  const bw = s.w - 0.1, bh = s.top - 0.4, by = s.h + 0.2;
+  const bw = s.board.w + 0.1, bh = s.board.h + 0.1, by = s.h + 0.14 + (s.top - 0.14 - bh) / 2;
   k.box(bw, bh, 0.05, 0, by, 0.025, M.frame); for (const e of [-1, 1]) { k.box(0.05, bh, 0.05, e * (bw / 2 - 0.025), by, 0.055, M.steel, { ghost: true }); k.box(bw, 0.05, 0.05, 0, e > 0 ? by + bh - 0.05 : by, 0.055, M.steel, { ghost: true }); }
   k.print('full', bw - 0.1, bh - 0.1, 0, by + 0.05, 0.052, M.sign);
-  k.fine(() => { for (let i = 0, m = s.small ? 2 : 4; i < m; i++) { const x = ((i + 0.5) / m - 0.5) * s.w * 0.92; k.pipe([[x, top - 0.1, 0.02], [x, top - 0.08, 0.26], [x, top - 0.13, 0.34]], 0.014, M.frame); k.at(x, top - 0.2, 0.33, [0.5, 0, 0], () => { k.box(0.34, 0.05, 0.12, 0, 0, 0, M.frame); k.box(0.3, 0.012, 0.08, 0, -0.012, 0, M.lampOut, { ghost: true, c: 0 }); }); } });
+  k.fine(() => { for (let i = 0, m = s.small ? 2 : 4; i < m; i++) { const x = ((i + 0.5) / m - 0.5) * bw * 0.94; k.pipe([[x, top - 0.1, 0.02], [x, top - 0.08, 0.26], [x, top - 0.13, 0.34]], 0.014, M.frame); k.at(x, top - 0.2, 0.33, [0.5, 0, 0], () => { k.box(0.34, 0.05, 0.12, 0, 0, 0, M.frame); k.box(0.3, 0.012, 0.08, 0, -0.012, 0, M.lampOut, { ghost: true, c: 0 }); }); } });
   // the roof's edge with its gutter, and the line that lights up
   k.box(s.w + 0.42, 0.14, s.d + 0.6, 0, top, -s.d / 2 + 0.2, M.roof); k.box(s.w + 0.42, 0.17, 0.05, 0, top - 0.02, 0.52, M.cap, { c: 0.012 }); k.box(s.w + 0.42, 0.03, 0.12, 0, top + 0.13, 0.5, M.cap);
   k.box(s.w + 0.26, 0.09, 0.06, 0, s.h + 0.02, 0.03, M.strip, { c: 0.01 });

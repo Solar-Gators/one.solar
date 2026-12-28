@@ -1182,14 +1182,37 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 2px 14px; }
 button.pm-fv-add { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
 button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
-/* The 3D car on the first page, the names over its garages, and the Spaces under it (views/projects/car.js) */
-.pm-car { margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--r-lg, 12px); overflow: hidden; background: var(--surface); }
-.pm-car-stage { position: relative; height: clamp(300px, calc((100svh - 56px) * .7), 940px); overflow: hidden; text-align: center; background: var(--surface-2); }
+/* The 3D car on the first page, what lies over it, and the Spaces under it (views/projects/car.js). The picture fills the window from
+   what's above it (--car-top) down to a strip where My work begins, so it's plain that the page goes on. */
+main:has(.pm-car-stage) { --gut: 20px; max-width: none; padding: 0 var(--gut) 40px; }
+main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: auto; margin-right: auto; }
+.pm-car { position: relative; margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--r-lg, 12px); overflow: hidden; background: var(--surface); }
+.pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - 96px)); margin: 0 calc(-1 * var(--gut)) 10px; border-width: 0 0 1px; border-radius: 0; }
+.pm-car.is-off.is-off { --car-h: 130px; }
+.pm-car-stage { position: relative; height: var(--car-h); overflow: hidden; text-align: center; background: var(--surface-2); }
 .pm-car-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .pm-car-wait { margin: 0; padding: 14% 16px 12px; color: var(--muted); }
-.pm-car-how { margin: 0; padding: 8px 210px 8px 16px; font-size: var(--fs-sm); color: var(--muted); }
-.pm-car-all > summary { width: max-content; margin: -34px 8px 4px auto; padding: 4px 8px; font-size: var(--fs-sm); color: var(--link, var(--blue)); cursor: pointer; }
+.pm-car.is-off .pm-car-wait { padding-top: 24px; }
+.pm-car-how { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--car-h) - 36px); width: max-content; max-width: calc(100% - 330px); margin: 0 auto; padding: 4px 12px; border-radius: 99px; background: #14294acc; color: #fff; font-size: var(--fs-sm); text-align: center; pointer-events: none; }
+.pm-car.is-off .pm-car-how, .pm-car:has(.pm-car-wait) .pm-car-how, .pm-car.is-off .pm-car-all > summary { display: none; }
+.pm-car-all > summary { position: absolute; z-index: 3; left: 8px; top: calc(var(--car-h) - 40px); height: 32px; padding: 0 14px 0 10px; line-height: 32px; border-radius: 99px; background: #14294acc; color: #fff; font-size: var(--fs-sm); cursor: pointer; }
 .pm-car-all > .pm-car-list { border-top: 1px solid var(--border); }
+/* the names painted over the doors, as buttons for the keyboard: a mouse or a finger goes through them to the picture */
+.pm-car-doors > [data-door] { position: absolute; padding: 0; border: 0; border-radius: 4px; background: none; color: transparent; font-size: 1px; overflow: hidden; pointer-events: none; }
+.pm-car-doors > [data-door]:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 6px var(--orange, #f26b1d); }
+.pm-car-menu { position: absolute; z-index: 4; list-style: none; margin: 0; padding: 5px; min-width: 180px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-lg, 10px); background: var(--surface); box-shadow: 0 8px 26px #0005; text-align: left; }
+.pm-car-menu.is-long { width: 400px; columns: 2; column-gap: 4px; }
+.pm-car-menu li { break-inside: avoid; }
+.pm-car-menu :is(a, span) { display: block; padding: 7px 12px; border-radius: var(--r); color: var(--text); font-size: 15px; font-weight: 500; text-decoration: none; }
+.pm-car-menu span { color: var(--muted); }
+.pm-car-menu small { display: block; font-weight: 400; }
+.pm-car-menu :is(a, span):is(:hover, .is-on) { background: var(--st-info-bg); color: var(--st-info-fg); }
+@media (hover: none) { .pm-car-menu :is(a, span) { padding: 11px 14px; font-size: 16px; } }
+.pm-car-zoom { position: absolute; right: 8px; bottom: 48px; z-index: 3; display: grid; justify-items: end; gap: 6px; }
+.pm-car-zoom button { min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: 99px; background: #14294acc; color: #fff; font: 600 20px/1 var(--font); cursor: pointer; }
+.pm-car-zoom [data-whole] { padding: 0 14px; font-size: var(--fs-sm); }
+.pm-car-zoom [hidden] { display: none; }
+.pm-car :is(.pm-car-zoom button, .pm-car-sky > summary, .pm-car-all > summary):is(:hover, :focus-visible) { background: #14294a; }
 .pm-car-tip { position: absolute; z-index: 2; padding: 5px 10px; border-radius: var(--r); background: #14294a; color: #fff; font-size: var(--fs-sm); text-align: left; pointer-events: none; max-width: 240px; }
 .pm-car-tip small { display: block; opacity: .85; }
 .pm-car-sky { position: absolute; right: 8px; bottom: 8px; z-index: 3; text-align: left; }
@@ -1201,25 +1224,18 @@ button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 .pm-car-sky-pop button[aria-pressed="true"] { background: var(--st-info-bg); color: var(--st-info-fg); border-color: currentColor; }
 .pm-car-sky-pop > [data-real] { border: 0; padding: 2px 4px; color: var(--blue); }
 .pm-car-list { display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 12px 16px 4px; }
-@media (max-width: 600px) { .pm-car-stage { height: clamp(260px, 50svh, 520px); } }
-/* the picture is too small to read the subsystems on it: they're buttons right under it */
-.pm-car.is-strip .pm-car-all > summary { display: none; }
-.pm-car.is-strip .pm-car-how { padding-right: 16px; }
-.pm-car.is-strip .pm-car-list { border-top: 0; gap: 8px 24px; padding: 8px 14px 14px; }
-.pm-car.is-strip .pm-car-list ul { display: contents; }
-.pm-car.is-strip .pm-car-list > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.pm-car.is-strip .pm-car-list h2 { margin: 0 4px 0 0; }
-.pm-car.is-strip .pm-car-list a { padding: 6px 10px; border: 1px solid var(--border); font-size: 14px; }
-.pm-car-list h2 button { padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.pm-car-list h2 button:is(:hover, [aria-pressed="true"]) { color: var(--text); text-decoration: underline; text-decoration-color: var(--orange, #f26b1d); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .pm-car-list h2 { margin: 0 0 2px; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
 .pm-car-list ul { list-style: none; margin: 0 0 10px -8px; padding: 0; display: flex; flex-wrap: wrap; gap: 2px; }
 .pm-car-list a { display: block; padding: 4px 8px; border-radius: var(--r); color: var(--text); text-decoration: none; }
 .pm-car-list a:is(:hover, .is-on) { background: var(--st-info-bg); color: var(--st-info-fg); }
 @media (max-width: 860px) {
-  .pm-car { margin-bottom: 18px; }
-  .pm-car-how { padding: 8px 14px 0; }
-  .pm-car-all > summary { margin: 0 0 4px 6px; padding: 8px; }
+  main:has(.pm-car-stage) { --gut: 16px; }
   .pm-car-list { padding: 10px 14px 4px; }
   .pm-car-list a { padding: 8px; }
 }
+@media (max-width: 759px) {   /* the tabs along the bottom are on the window too */
+  .pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - var(--tabs-h) - env(safe-area-inset-bottom) - 88px)); }
+  .pm-car.is-off.is-off { --car-h: 130px; }
+  .pm-car-how { top: calc(var(--car-h) - 74px); max-width: calc(100% - 110px); }
+}
+@media (hover: none) { .pm-car :is(.pm-car-zoom button, .pm-car-sky > summary) { min-width: 40px; height: 40px; } .pm-car-sky > summary { width: 40px; } .pm-car-zoom { bottom: 54px; } }
