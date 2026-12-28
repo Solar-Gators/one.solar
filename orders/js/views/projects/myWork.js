@@ -9,6 +9,7 @@ import { pm } from '../../projects/api.js';
 import { relDay } from '../../projects/core.js';
 import { toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn } from './kit.js';
+import { carsAt } from './cycles.js';
 import { askText, moreMenu, softReads } from '../../ui.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
@@ -22,6 +23,7 @@ export async function renderMyWork(el, { config, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
   const b = await loadBase();
+  carsAt(b, 'home');   // a Space opened from here starts on the current car
   const load = softReads();
   const viewedKeys = recentItems().map((r) => r.key);
   const [{ items: mine }, { items: watching }, approvals, { items: workedOn }, { items: viewedRaw }, model] = await Promise.all([

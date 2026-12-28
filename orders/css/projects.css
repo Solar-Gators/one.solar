@@ -649,8 +649,10 @@ body.is-loading::after { content: ""; position: fixed; z-index: 2000; top: 0; le
 }
 
 /* ---- car cycles, levels and the team's kinds of work (063) ---- */
-.pm-cycles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
-.pm-cycles-label { color: var(--muted); font-size: 13px; font-weight: 600; }
+.pm-cycles { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0; }
+.pm-cycles-label { color: var(--muted); font-size: 14px; font-weight: 600; }
+.pm-cycles .pm-seg button { min-height: 38px; padding: 0 16px; font-size: 16px; font-weight: 700; }
+.pm-other-car { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 14px; padding: 9px 14px; border: 1px solid var(--orange); border-left-width: 5px; border-radius: 10px; background: var(--surface); }
 .pm-cycles .pm-seg button.is-on { background: var(--navy); color: var(--surface); }
 .pm-cycle-now { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle; }
 .pm-g-crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; font-size: 14px; }

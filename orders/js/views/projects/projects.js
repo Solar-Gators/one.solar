@@ -10,7 +10,7 @@ import { progressOf, attention } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, invalidate, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
 import { updateLine } from './updates.js';
-import { cyclesOf, currentCycle, cycleDialog, newCycleDialog } from './cycles.js';
+import { cyclesOf, currentCycle, carsAt, cycleDialog, newCycleDialog } from './cycles.js';
 
 const view = { archived: false, q: '' };
 
@@ -24,6 +24,7 @@ export async function renderProjects(el, { config, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
   const [b, rollup, latest] = await Promise.all([loadBase(), pm.rollup(), pm.latestUpdates().catch(() => ({}))]);
+  carsAt(b, 'home');
   const byProject = new Map();
   for (const g of rollup.groups) (byProject.get(g.project_id) || byProject.set(g.project_id, []).get(g.project_id)).push(g);
   const q = view.q.trim().toLowerCase();

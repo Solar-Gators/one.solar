@@ -2,15 +2,30 @@
  * Workbench → car cycles (063, 074). A car cycle is a program with dates; one of them is the current car. Spaces
  * last across cars; each item has its car (074). The switcher at the top of a Space, the team timeline, Boards,
  * Calendar, All work and Dashboards shows the work of this car, another car, both (this and the next), or
- * everything. Items with no car count as the current car's. The choice is remembered in this browser.
+ * everything. Items with no car count as the current car's. A Space always opens on the current car; another choice
+ * lasts while you stay in that Space (its tabs, its items, a reload), so nobody adds work to the wrong car days later.
  */
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { formDialog, invalidate } from './kit.js';
 
 const KEY = 'pm.cycle';
-const read = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
-const write = (v) => { try { localStorage.setItem(KEY, v); } catch { /* not kept: fine */ } };
+/** { where, v }: the choice, and the page it was made on. Only a reload or the browser's Back brings it back. */
+const fresh = { where: '', v: '' };
+let chosen = fresh;
+try {
+  localStorage.removeItem(KEY);   // it used to be remembered for good
+  if (['reload', 'back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type)) chosen = JSON.parse(sessionStorage.getItem(KEY)) || fresh;
+} catch { /* not kept: fine */ }
+const choose = (next) => {
+  chosen = next;
+  try { sessionStorage.setItem(KEY, JSON.stringify(next)); } catch { /* not kept: fine */ }
+};
+/** Opened a page with the switcher: a Space's id, 'team' (the pages across Spaces) or 'home'. Another page than before starts on the current car. */
+export function carsAt(b, where) {
+  if (chosen.where !== where) choose({ where, v: '' });
+  pm.newCar = cycleForNew(b) || null;
+}
 
 /** Car cycles that aren't archived, oldest first (by start date, then the order they were set in). */
 export const cyclesOf = (b) => b.programs.filter((g) => !g.archived_at)
@@ -25,13 +40,13 @@ export const nextCycle = (b) => {
 
 /** What's chosen: 'now' (the current car), 'both', 'all' or a car cycle's id. */
 export function cycleChoice(b) {
-  const v = read();
+  const { v } = chosen;
   if (v === 'both' && nextCycle(b)) return 'both';
   if (v === 'all') return 'all';
   if (v && cyclesOf(b).some((g) => g.id === v)) return v;
   return 'now';
 }
-export const setCycleChoice = (v) => write(v);
+export const setCycleChoice = (v) => choose({ ...chosen, v });
 
 /** The car cycle ids in view, or null for everything. */
 export function cyclesInView(b) {
@@ -85,10 +100,18 @@ export function cycleSwitch(b) {
   const next = nextCycle(b);
   const btn = (v, label, title) => `<button type="button" data-cycle="${esc(v)}" class="${c === v || (v === cur.id && c === 'now') ? 'is-on' : ''}" aria-pressed="${c === v || (v === cur.id && c === 'now')}" title="${esc(title)}">${label}</button>`;
   const dates = (g) => [g.start_date && fmtDate(g.start_date), g.end_date && fmtDate(g.end_date)].filter(Boolean).join(' – ');
-  return `<div class="pm-cycles"><span class="pm-cycles-label">Car</span><div class="pm-seg" role="group" aria-label="Which car cycle">
+  return `<div class="pm-cycles"><span class="pm-cycles-label">Working on</span><div class="pm-seg" role="group" aria-label="Which car cycle">
     ${all.map((g) => btn(g.id, `${esc(g.name)}${g.id === cur.id ? ' <span class="pm-cycle-now">now</span>' : ''}`, `${g.name}${dates(g) ? `: ${dates(g)}` : ''}${g.id === cur.id ? ' (the current car)' : ''}`)).join('')}
     ${next ? btn('both', 'Both', `${cur.name} and ${next.name} together, on one time axis`) : ''}
     ${all.length > 2 ? btn('all', 'Everything', 'Every car cycle') : ''}</div></div>`;
+}
+/** Said while another car than the current one is shown: which one, where new items go, and the way back. */
+export function otherCarNote(b) {
+  const g = cyclesOf(b).find((x) => x.id === cycleChoice(b));
+  const cur = currentCycle(b);
+  if (!g || g === cur) return '';
+  return `<div class="pm-other-car" role="status"><span>You're looking at <strong>${esc(g.name)}</strong>. New items you add here are for ${esc(g.name)}.</span>
+    <button type="button" class="btn btn-sm" data-cycle="${esc(cur.id)}">Back to ${esc(cur.name)}</button></div>`;
 }
 export function bindCycleSwitch(el, b, rerender) {
   el.querySelectorAll('[data-cycle]').forEach((x) => x.addEventListener('click', () => {
@@ -138,7 +161,7 @@ export function newCycleDialog(b) {
       const e = form.elements;
       const cycle = await pm.saveProgram(null, { name: e.name.value, vehicle: e.vehicle.value, start_date: e.start.value, end_date: e.end.value, current: e.current.checked });
       invalidate();
-      setCycleChoice(e.current.checked ? '' : cycle.id);
+      setCycleChoice('');
       return { cycle };
     },
   });

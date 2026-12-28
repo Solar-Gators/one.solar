@@ -297,8 +297,9 @@ A car cycle (Car 7, Car 8…) has a name, an optional vehicle, start and end dat
 car**. Every project belongs to one; projects made before there were car cycles count as the current car's.
 
 - **The switcher** at the top of Projects, the team Timeline, Boards, Calendar, All work and Dashboards shows one
-  car, **Both** (this car and the next on one time axis, each its own group) or **Everything**. It opens on the
-  current car and remembers your choice in this browser. With only one car cycle there's nothing to switch.
+  car, **Both** (this car and the next on one time axis, each its own group) or **Everything**. A Space
+  always opens on the current car. Another choice lasts while you stay in that Space (its tabs, its items, a reload);
+  meanwhile a line under the tabs says which car you're looking at, and has the way back. With only one car cycle there's nothing to switch.
 - **Start a new car cycle** (Projects): name, dates, whether it's the current car now, and which of this car's
   projects to start from. Each one ticked is copied with its set-up (kinds, workflows, fields, forms, boards, rules),
   division, subsystem, manager and visibility, but **no items**, under a new key (BAT → BAT8). The old car is
