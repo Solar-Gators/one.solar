@@ -51,6 +51,26 @@ export const locLabel = (b, id) => {
   const l = b.locById.get(id);
   return l ? `${l.code}${l.name && l.name !== l.code ? ` · ${l.name}` : ''}` : '—';
 };
+/**
+ * A long list of rows (<li>…): the first three, then "Show all 12" (shortListClicks). Fewer than five show as they are:
+ * folding one row away saves nothing.
+ */
+export const shortList = (rows, cls = '') => {
+  const few = rows.length < 5 ? rows.length : 3;
+  return `<ul${cls ? ` class="${cls}"` : ''}>${rows.map((r, i) => (i < few ? r : r.replace('<li', '<li hidden data-later'))).join('')}</ul>${
+    rows.length > few ? `<button type="button" class="link-btn inv-show-all" data-show-all>Show all ${rows.length}</button>` : ''}`;
+};
+/** Make "Show all" work inside `el`; the keyboard lands on the first row that appeared. */
+export const shortListClicks = (el) => el.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-show-all]');
+  if (!b) return;
+  const later = [...b.previousElementSibling.querySelectorAll('[data-later]')];
+  later.forEach((li) => (li.hidden = false));
+  b.remove();
+  const to = later[0]?.querySelector('a, button') || later[0];
+  if (to && !to.matches('a, button')) to.tabIndex = -1;
+  to?.focus();
+});
 export const itemHref = (id) => `#/inventory/items/${encodeURIComponent(id)}`;
 export const locHref = (id) => `#/inventory/locations/${encodeURIComponent(id)}`;
 

@@ -7,7 +7,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, fmtDate, neededSoon, neededWords, NEEDED_SOON_DAYS, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, neededWords, NEEDED_SOON_DAYS, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
 import { fromEarlier } from '../../../shared/open-requests.js';
 import { stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
@@ -20,17 +20,11 @@ import { withReceive, bindReceive } from './receiveButtons.js';
 // Only what's late or needed within a week. Kept while the page redraws (marking one received), like each list's sort.
 let soonOnly = false;
 
-/** "Nov 30": the year only shows when the day is over half a year away, so the extra column fits on a laptop. */
-const shortDate = (iso) => {
-  const full = fmtDate(iso);
-  const near = Math.abs(Date.now() - new Date(iso)) < 183 * 86400000;
-  return `<span class="nowrap" title="${esc(full)}">${near ? full.replace(/, \d{4}$/, '') : full}</span>`;
-};
 /** Here the needed-by date says how close it is, also once ordered: it can still arrive too late. */
 const DATE_CELLS = {
-  requested: (r) => shortDate(r.created_at),
-  approvedOn: (r) => (r.latest_approval ? shortDate(r.latest_approval.created_at) : '—'),
-  needed_by: (r) => (r.needed_by ? `${shortDate(r.needed_by)} ${neededWords(r)}` : '—'),
+  requested: (r) => listDate(r.created_at),
+  approvedOn: (r) => (r.latest_approval ? listDate(r.latest_approval.created_at) : '—'),
+  needed_by: (r) => (r.needed_by ? `${listDate(r.needed_by)} ${neededWords(r)}` : '—'),
 };
 const withDates = (columns) => columns.map((c) => (DATE_CELLS[c.key] ? { ...c, cell: DATE_CELLS[c.key] } : c));
 

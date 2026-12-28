@@ -24,7 +24,7 @@ export async function renderInvDashboard(el, ctx) {
   const history = await loadHistory({}, 15);
 
   el.innerHTML = `${takeFlash()}<div data-made></div>${header('Overview', `${items.length} item${items.length === 1 ? '' : 's'} · about ${fmtMoney(value)} on the shelves`,
-    can.receive() ? `<a class="btn btn-primary" href="#/inventory/receive">Receive</a>${moreMenu(['<a href="#/inventory/scan">Scan a label</a>'])}` : '<a class="btn" href="#/inventory/scan">Scan a label</a>')}
+    can.receive() ? `<a class="btn" href="#/inventory/receive">Receive</a>${moreMenu(['<a href="#/inventory/scan">Scan a label</a>'])}` : '<a class="btn" href="#/inventory/scan">Scan a label</a>')}
     <form class="inv-find" data-find role="search">
       <input type="search" name="q" placeholder="Find an item…" title="Search by name, SKU or part number" aria-label="Find an item by name, SKU or part number" autocomplete="off">
       <button class="btn" type="submit">Find</button>
@@ -37,7 +37,7 @@ export async function renderInvDashboard(el, ctx) {
     </div>
 
     <section class="card">
-      <div class="card-head"><h2>Needs reordering</h2>${low.length ? '<button type="button" class="btn btn-sm btn-primary" data-restock>Start an Orders request</button>' : ''}</div>
+      <div class="card-head"><h2>Needs reordering</h2>${low.length ? '<button type="button" class="btn btn-sm" data-restock>Start an Orders request</button>' : ''}</div>
       ${low.length ? `<p class="muted small">Only stock that's ordered counts as coming; requests not ordered yet are shown but don't cover the gap.</p>
       <div class="table-wrap"><table class="table" data-fit><thead><tr><th><input type="checkbox" data-all aria-label="Select all" checked></th><th>Item</th><th class="num">Available</th><th class="num">Reorder at</th><th class="num">On order</th><th class="num">Suggested</th><th>State</th></tr></thead><tbody>
         ${low.map((i) => `<tr><td data-label=""><input type="checkbox" data-pick="${esc(i.id)}" checked aria-label="Include ${esc(i.name)}"></td>

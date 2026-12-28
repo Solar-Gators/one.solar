@@ -243,6 +243,15 @@ table.rub td.lv::after{content:"";position:absolute;top:calc(9*var(--u));right:c
 /* ---------- evaluations list ---------- */
 .filters{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
 .filters .fi{max-width:320px;flex:1 1 220px;padding:8px 11px}
+.filters .sel{flex:0 1 160px;width:auto;min-width:0}
+/* one line each; what you can do with an eval is in the ⋯ at the end */
+@media (min-width:761px){
+  .ev-rows td{white-space:nowrap}
+  .ev-rows .ev-inp{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+}
+.ev-rows .ev-act{width:44px;padding-block:2px;text-align:right}
+.ev-rows .head-more > summary{border-color:transparent;background:none;box-shadow:none;padding:2px 9px;min-height:0}
+.ev-rows .head-more > summary:is(:hover,:focus-visible){background:var(--border-soft)}
 .chk2{display:inline-flex;gap:7px;align-items:center;font-size:13.5px;color:var(--ink-2);cursor:pointer}
 table.list{font-size:14px;min-width:720px}
 table.list tbody tr[data-act]{cursor:pointer}
@@ -760,7 +769,11 @@ import { startErrorReporter } from "../shared/error-reporter.js";
 import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame } from "../shared/frame.js";
+import { showWayBack } from "../shared/way-back.js";
+import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
+import { moreMenu } from "../shared/more-menu.js";
+import { followMainAction } from "../shared/main-action.js";
 import { toast as sharedToast } from "../shared/toast.js";
 import { ask } from "../shared/ask.js";
 import { startPlaces } from "../orders/js/keepPlace.js";
@@ -877,7 +890,7 @@ async function loadSubsystems(){
     subsystemList = [...new Set((r[0]?.value?.subsystems || []).map(x => String(x).trim()).filter(Boolean))];
   } catch { subsystemList = []; }
 }
-/* 056: who is in which CE division and subsystem (Admin → Divisions & people, My account). [] before 056. */
+/* 056: who is in which CE division and subsystem (People, My account). [] before 056. */
 let personOrg = [], orgDivNames = new Map(), orgSubNames = new Map();
 /* The team's CE divisions and subsystems that are in use (not archived), in their set order: what people pick on an eval. */
 let orgDivs = [], orgSubs = [];
@@ -907,7 +920,7 @@ function variantForDivision(kids, uid){
 /** A Subsystem dropdown from that list. A saved value that isn't on the list (older evals) stays as a choice. */
 function subsystemControl(attrs, value, label = "Subsystem", required = false){
   value = String(value || "").trim();
-  if (orgSubs.length) {   // the team's subsystems (Admin → Divisions & people), under their divisions
+  if (orgSubs.length) {   // the team's subsystems (Admin → Divisions & subsystems), under their divisions
     const listed = orgSubs.some(x => x.name === value);
     return `<select ${attrs} aria-label="${esc(label)}"${required ? " required" : ""}><option value="">Pick a subsystem</option>${orgDivs.map(d => {
       const ss = orgSubs.filter(x => x.division_id === d.id);
@@ -940,7 +953,7 @@ const typeById = id => types.find(t => t.id === id);
 const activeTypes = () => types.filter(t => t.active);
 const S = e => e?.type_settings || typeById(e?.type_id)?.settings || DEFAULT_SETTINGS;   // an eval's own copy of its settings
 
-/* ---------- CE division and subsystem, picked from the team's lists (Admin → Divisions & people), with "Other" ----------
+/* ---------- CE division and subsystem, picked from the team's lists (Admin → Divisions & subsystems), with "Other" ----------
    Eval types whose variants are something else (e.g. positions) keep using the variant as their division. */
 const OTHER = "__other__";
 const typeUsesDivisions = s => !!s && !(s.form?.variants && variantsOf(s.form.track).length && !/division/i.test(L(s, "variant")));
@@ -1154,6 +1167,7 @@ async function boot(session){
       $("#tabs").hidden = false; drawAccount();
       // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
       mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true });
+      followMainAction($("#main"));   // the page's main button goes in the top bar
       route();
     } catch (e) {
       // Signed out (or someone else signed in) while this was loading: start over as whoever it is now, that's no failure.
@@ -1330,7 +1344,7 @@ let routeSeq = 0;
 async function route(){
   if (!me || me.guest) return;
   const seq = ++routeSeq;                       // if a newer navigation starts while this one waits, it wins
-  const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
+  const [a, b, c] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
   if (evalState && !(a === "evals" && b === evalState.row.id)) {
     const st = evalState, saved = await saveAll();
     if (seq !== routeSeq) return;
@@ -1359,6 +1373,7 @@ async function route(){
   else section = "evals";
   render();
   places.moved(); places.shown();
+  showWayBack($("#main")); arriveAtSpot($("#main"));   // opened from a search for a setting
 }
 window.addEventListener("hashchange", () => { places.heard(); route().finally(places.stayed); });
 function go(trackId, versionId=null, mode="view"){
@@ -1544,7 +1559,7 @@ function renderAssign(){
   const rs = assignments.filter(a => a.type_id === ty.id);
   let h = toolbarHTML("Evaluation chart", `<div class="meta">Who evaluates whom, and whose feedback goes in. Only people whose role can “Assign evaluators” change it; everyone sees the result when they start an eval.</div>`, "", "var(--orange)");
   h += `<div class="setup ch-page">`;
-  h += `<div class="card scard"><h3>The chart</h3><p class="sd">Click a box to change it. Boxes are one.solar positions: give people their positions in Admin → Users.</p>${chartTreeHTML()}${chartEditorHTML()}</div>`;
+  h += `<div class="card scard"><h3>The chart</h3><p class="sd">Click a box to change it. Boxes are one.solar positions: give people their positions in People.</p>${chartTreeHTML()}${chartEditorHTML()}</div>`;
   h += chartUseHTML();
   h += `<h3 class="ch-h">Exceptions, and who's covered</h3>`;
   h += `<div class="sum-bar" style="margin-bottom:12px"><label class="sum-ctl">Eval type <select class="sel" data-act="asgType">${types.map(t =>
@@ -1636,7 +1651,7 @@ async function loadSummary(force=false){
   try { sumRows = (await rows(sb.from("evals").select(cols + ", type_id, subject_id")).catch(() => rows(sb.from("evals").select(cols)))).map(placeEval); sumErr = ""; }
   catch (e) { sumRows = []; sumErr = e.message || String(e); }
 }
-/** Where the Summary puts each eval: the person's division and subsystem in Admin → Divisions & people (their main
+/** Where the Summary puts each eval: the person's division and subsystem in People (their main
     place there), so it matches Admin. Someone not listed there keeps what their eval says, read loosely: spelling
     and punctuation don't matter ("Aero-Structures" = "Aero / Structures"), and a division's name typed as the
     subsystem ("Electrical") counts as that division. `admin` / `placed` let the page say which. */
@@ -1803,7 +1818,7 @@ function sumMakeupHTML(allSems){
       <div class="kpi"><div class="k">CE divisions</div><div class="v">${mk.divisions.filter(d => d.name !== "No division").length}</div><div class="s">biggest: ${esc(mk.divisions[0].name)} (${mk.divisions[0].count})</div></div>
       <div class="kpi"><div class="k">Subsystems</div><div class="v">${subsCount}</div><div class="s">with people this semester</div></div>
     </div>
-    <section class="sum-card"><h3>CE divisions · ${esc(sem)}</h3><div class="sub">Each person once, in their division and subsystem in <a href="${esc(appUrl("admin/#/admin/people"))}">Admin → Divisions &amp; people</a>.${(() => {
+    <section class="sum-card"><h3>CE divisions · ${esc(sem)}</h3><div class="sub">Each person once, in their division and subsystem in <a href="${esc(appUrl("people/#/people"))}">People</a>.${(() => {
       const rows = sumRows.filter(e => e.unlisted && (e.type_id || "member") === sumView.type && (e.semester || "").trim() === sem);
       const names = [...new Map(rows.map(e => [e.subject_id || e.member_id || e.id, (e.member_name || "").trim() || "someone"])).values()].sort((a, b) => a.localeCompare(b));
       return names.length ? ` <b>${names.length} ${names.length === 1 ? "person" : "people"} ${names.length === 1 ? "isn't" : "aren't"} listed there yet</b>, so they're placed from what their eval says: ${esc(listText(names.slice(0, 12)))}${names.length > 12 ? ` and ${names.length - 12} more` : ""}. Add them in Admin to place them for sure.` : "";
@@ -2556,7 +2571,7 @@ function inboxHTML(){
       <td>${esc([r.division, r.subsystem].filter(Boolean).join(" · "))}</td><td>${fmtDate(r.submitted_at)}</td>
       <td>${r.ce_eval_id ? statusBadge(r.ce_status) : '<span class="st draft">Not started</span>'}</td>
       <td>${r.meeting_at ? esc(fmtWhen(r.meeting_at)) : '<span class="savest">—</span>'}</td>
-      <td>${r.ce_eval_id ? `<a class="btn" href="#/evals/${esc(r.ce_eval_id)}">Open your eval</a>` : `<button class="btn btn-primary" data-act="evStart" data-id="${esc(r.self_id)}">Start your eval</button>`}</td></tr>`).join("")}
+      <td>${r.ce_eval_id ? `<a class="btn" href="#/evals/${esc(r.ce_eval_id)}" aria-label="${r.ce_status === "draft" ? "Continue" : "Open"} your eval of ${esc(r.member_name || "them")}">${r.ce_status === "draft" ? "Continue" : "Open"}</a>` : `<button class="btn" data-act="evStart" data-id="${esc(r.self_id)}">Start your eval</button>`}</td></tr>`).join("")}
     </tbody></table></div>${done ? `<p class="savest">${done} more ${done === 1 ? "is" : "are"} done: see the list below.</p>` : ""}</section>`;
 }
 
@@ -2572,15 +2587,15 @@ function renderList(){
     .filter(e => !(e.kind === "self" && evals.some(x => x.kind !== "self" && x.self_eval_id === e.id)));
   const hasSelf = e => e.kind !== "self" && e.self_eval_id && evals.some(x => x.id === e.self_eval_id);
   const who = "Evals you write, your own, ones you're asked to give input on, and the others your position lets you see.";
-  const acts = (subject ? `<button class="btn${writer ? "" : " btn-primary"}" data-act="newSelf">${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
-    + (writer ? `<button class="btn btn-primary" data-act="newEval">New evaluation</button>` : "");
+  const acts = (subject ? `<button class="btn" data-act="newSelf"${writer ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
+    + (writer ? `<button class="btn" data-act="newEval" data-main="New evaluation">New evaluation</button>` : "");
   let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)") + inboxHTML();
   if (!setupReady && can("evals.types")) h += `<div class="banner"><span class="bt">The database doesn't have the eval-types update yet (036_eval_types.sql), so only the Member eval works. Run it in Supabase.</span></div>`;
   if (!evals.length) {
     h += writer ? `<div class="empty"><h3>No evaluations yet</h3><p>Self-evals sent to you show up above. You can also start an eval yourself; it's a draft until you mark it finished.</p>
-        <div class="row"><button class="btn btn-primary" data-act="newEval">New evaluation</button></div></div>`
+        <div class="row"><button class="btn" data-act="newEval">New evaluation</button></div></div>`
       : subject ? `<div class="empty"><h3>Start with your self-evaluation</h3><p>Answer a few questions about your semester and submit them. Your evaluator writes their eval of you next, and you'll be told when it's ready.</p>
-        <div class="row"><button class="btn btn-primary" data-act="newSelf">Fill out my self-eval</button></div></div>`
+        <div class="row"><button class="btn" data-act="newSelf">Fill out my self-eval</button></div></div>`
       : `<div class="empty"><h3>Nothing here yet</h3><p>Evals you're allowed to see, or asked to give input on, will show up here.</p></div>`;
     m.innerHTML = h + deletedHTML(); bindDeleted(); return;
   }
@@ -2591,15 +2606,17 @@ function renderList(){
       <select class="sel" id="fSt" aria-label="Status"><option value="">Any status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === filt.status ? " selected" : ""}>${v}</option>`).join("")}</select>
       ${writer ? `<label class="chk2"><input type="checkbox" id="fMine"${filt.mine ? " checked" : ""}> Only ones I wrote</label>` : ""}
     </div>
-    <div class="table-wrap tablewrap"><table class="table list ev-rows"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th><th>Details</th><th>Input from</th><th>Evaluator</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+    <div class="table-wrap tablewrap"><table class="table list ev-rows"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th><th>Subsystem</th><th>Input from</th><th>Evaluator</th><th>Status</th><th>Updated</th>${can("evals.assign") ? `<th><span class="sr-only">Actions</span></th>` : ""}</tr></thead><tbody>
     ${shown.map(e => `<tr data-act="openEval" data-id="${esc(e.id)}" tabindex="0">
         <td class="ev-who"><b>${esc(e.member_name || "Unnamed")}</b>${e.member_id === me.id || e.subject_id === me.id ? ' <span class="badge">You</span>' : ""}${(e.input_ids || []).includes(me.id) ? ' <span class="badge">Your input</span>' : ""}</td>
         ${several ? `<td class="ev-kind">${esc(typeName(e))}</td>` : ""}
-        <td class="ev-sem">${esc(e.semester)}</td><td class="ev-org">${esc([e.division, e.subsystem].filter(Boolean).join(" · "))}</td>
-        <td>${esc(listText(inputNames(e)))}</td><td>${esc(personName(writerOf(e)))}${can("evals.assign") ? ` <button type="button" class="linkbtn" data-act="chgEvaluator" data-id="${esc(e.id)}" title="Change who the evaluator is">Change…</button>` : ""}</td>
-        <td class="ev-st">${statusBadge(e.status, e.kind, e)}${hasSelf(e) ? ' <span class="badge" title="Their self-eval is linked on this evaluation">+ self-eval</span>' : ""}${e.member_commented_at ? ' <span class="badge" title="They added comments">Comments</span>' : ""}${
+        <td class="ev-sem">${esc(e.semester)}</td><td class="ev-org">${esc(e.subsystem || e.division || "")}</td>
+        <td class="ev-inp" title="${esc(listText(inputNames(e)))}">${esc(listText(inputNames(e)))}</td><td>${esc(personName(writerOf(e)))}</td>
+        <td class="ev-st">${statusBadge(e.status, e.kind, e)}${hasSelf(e) ? ' <span class="savest" title="Their self-eval is linked on this evaluation">+ self-eval</span>' : ""}${e.member_commented_at ? ' <span class="badge" title="They added comments">Comments</span>' : ""}${
           e.meeting_at && e.status !== "shared" && new Date(e.meeting_at) > Date.now() - 6 * 3600e3 ? ` <span class="badge" title="Eval meeting">${esc(fmtWhen(e.meeting_at))}</span>` : ""}</td>
-        <td>${fmtDate(e.updated_at)}${can("evals.assign") ? ` <button type="button" class="linkbtn" data-act="evRemove" data-id="${esc(e.id)}" title="Delete an eval made by mistake">Delete…</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="${several ? 8 : 7}" class="none">No evaluations match.</td></tr>`}
+        <td>${fmtDate(e.updated_at)}</td>${can("evals.assign") ? `<td class="ev-act">${moreMenu([`<a href="#/evals/${esc(e.id)}">Open</a>`,
+          `<button type="button" data-act="chgEvaluator" data-id="${esc(e.id)}">Change evaluator…</button>`,
+          `<button type="button" data-act="evRemove" data-id="${esc(e.id)}">Delete…</button>`], `More for ${e.member_name || "this evaluation"}`)}</td>` : ""}</tr>`).join("") || `<tr><td colspan="${(several ? 8 : 7) + (can("evals.assign") ? 1 : 0)}" class="none">No evaluations match.</td></tr>`}
     </tbody></table></div>`;
   m.innerHTML = h + deletedHTML();
   // phones: the filters open from one button
@@ -2644,7 +2661,7 @@ $("#main").addEventListener("input", e => {
 });
 $("#main").addEventListener("keydown", e => {
   const tr = e.target.closest("tr[data-act='openEval']");
-  if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); location.hash = "#/evals/" + tr.dataset.id; }
+  if (tr && !e.target.closest(".head-more") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); location.hash = "#/evals/" + tr.dataset.id; }
 });
 
 /* ---------- starting one ---------- */
@@ -2742,7 +2759,7 @@ function fillNewSelf(){
   // A variant without a version of its own yet uses the main form's latest.
   const choice = t => (latest(t.id) || latest(top))?.id || "";
   const showVariants = s.form.variants && kids.length;
-  // CE division and subsystem from the team's lists (yours from Admin → Divisions & people, if set); what's picked stays when the type changes
+  // CE division and subsystem from the team's lists (yours from People, if set); what's picked stays when the type changes
   const was = $("#sfOrg [data-orgpick]") ? readOrg($("#sfOrg [data-orgpick]")) : $("#sfSub") ? {division:"", subsystem:$("#sfSub").value} : null;
   const pre = was || {division:mainDivision(me.id), subsystem:subsystemFor(me.id)};
   const org = usesOrg(s), sub = formHasBind(top, "subsystem");
@@ -3412,8 +3429,8 @@ function renderSetup(){
         <tr><td>Also: ${v.extraWho.rule === "none" ? "nobody" : esc(ruleText(v.extraWho))}</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.extra", ANS_LEVELS, v.answers.extra, "When") : '<span class="fixed">—</span>'}</td><td>${pick("settings.visibility.eval.extra", EVAL_LEVELS.extra, v.eval.extra, "When")}</td></tr>
       </tbody></table></div>
       ${srow("“Also” is", ruleHTML("settings.visibility.extraWho", v.extraWho, {none:"Nobody"}), "e.g. the e-board position, or a group of advisors.")}
-      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles (evals.view). Subsystem leads are people in the Subsystem Lead position who are in the same subsystem (Admin → Divisions &amp; people, or the subsystem on the self-eval).</div></div>
-    <div class="card scard"><h3>Emails</h3><p class="sd">Sent only if notifications are on in Admin, and each person can still turn them off for themselves.</p>
+      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles (evals.view). Subsystem leads are people in the Subsystem Lead position who are in the same subsystem (People, or the subsystem on the self-eval).</div></div>
+    <div class="card scard" data-spot="setup-emails"><h3>Emails</h3><p class="sd">Sent only if notifications are on in Admin, and each person can still turn them off for themselves.</p>
       ${NOTIFY.map(([k, l, hint]) => srow(l, chk(`settings.notify.${k}`, s.notify[k], hint))).join("")}</div>
   </div>`;
   m.innerHTML = h;
@@ -3917,6 +3934,7 @@ document.addEventListener("click", async e => {
   const rate = e.target.closest("[data-rate]");
   if (rate && evalLive()) { setRating(rate.dataset.rate, rate.dataset.v === "NO" ? "NO" : +rate.dataset.v); return; }
   const b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT") return;
+  if (b.matches("tr") && e.target.closest(".head-more")) return;   // the row's ⋯, not the row
   const d = b.dataset, act = d.act;
   if (b.disabled) return;
   if (section === "rubrics" && draft && view.mode === "edit" && (b.classList.contains("eb") || ["resetPage", "scaleLess", "scaleMore", "addPage", "undo", "movePage", "dupPage", "delPage"].includes(act))) { editAct(act, d); return; }

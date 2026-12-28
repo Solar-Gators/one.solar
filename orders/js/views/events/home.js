@@ -11,7 +11,7 @@ import { ev } from '../../events/api.js';
 import { phase, whenText, standing, semesterOf } from '../../events/core.js';
 import { HOLDING, STATUS_WORDS, STATUS_TONES } from '../../events/shifts.js';
 import { loadBase, needsDatabase, header, eventHref, pollHref, scheduleHref, categoryChip, phaseChip, standingChip, inviteWords, attempt,
-  organizes, tone, dayText, spanText, personName } from './kit.js';
+  organizes, tone, dayText, spanText, personName, newEventAction } from './kit.js';
 import { pollOpen } from './poll.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 
@@ -138,22 +138,22 @@ export async function renderEventsHome(el, ctx) {
   const shiftsCame = pastShifts.filter((x) => attOf.has(x.id)).length;
 
   const needs = toAnswer.length + toConfirm.length + offeredMe.length;
-  el.innerHTML = `${takeFlash()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.',
+  el.innerHTML = `${takeFlash()}${newEventAction()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.',
     forCalendar.length ? '<button type="button" class="btn" data-calendar>Add to my calendar</button>' : '')}
     ${load.note()}
     ${needs ? `<section class="card ev-needs"><h2>Needs you <span class="ev-count">${needs}</span></h2><ul class="ev-plain">
       ${toAnswer.map((p) => `<li><span>${tone('blue', 'When are you free?')} <strong>${esc(p.title)}</strong>${p.deadline ? ` <span class="muted small">by ${esc(dayText(p.deadline))}</span>` : ''}</span>
-        <a class="btn btn-sm btn-primary" href="${pollHref(p.id)}">Answer</a></li>`).join('')}
+        <a class="btn btn-sm" href="${pollHref(p.id)}">Answer</a></li>`).join('')}
       ${toConfirm.map((c) => {
         const x = shiftById.get(c.event_id);
         return `<li data-c="${esc(c.id)}"><span>${tone('amber', 'Confirm your shift')} <strong>${esc(schById.get(c.schedule_id)?.title || x.title)}</strong> ${esc(dayText(x.starts_at))} ${esc(spanText(x))}</span>
-          <span><button type="button" class="btn btn-sm btn-primary" data-confirm>Confirm</button><button type="button" class="btn btn-sm" data-cant>Can't</button></span></li>`;
+          <span><button type="button" class="btn btn-sm" data-confirm>Confirm</button><button type="button" class="btn btn-sm" data-cant>Can't</button></span></li>`;
       }).join('')}
       ${offeredMe.map((w) => {
         const x = shiftById.get(w.event_id);
         return `<li data-swap="${esc(w.id)}"><span>${tone('purple', 'Shift offered to you')} ${esc(personName(b, w.from_user))}: <strong>${esc(schById.get(w.schedule_id)?.title || x?.title || 'a shift')}</strong>
           ${x ? `${esc(dayText(x.starts_at))} ${esc(spanText(x))}` : ''}${w.note ? ` · “${esc(w.note)}”` : ''}</span>
-          <span><button type="button" class="btn btn-sm btn-primary" data-take>Take it</button><button type="button" class="btn btn-sm" data-no-swap>No thanks</button></span></li>`;
+          <span><button type="button" class="btn btn-sm" data-take>Take it</button><button type="button" class="btn btn-sm" data-no-swap>No thanks</button></span></li>`;
       }).join('')}</ul></section>` : ''}
     ${checkInNow.length ? `<section class="card ev-now"><h2>Check in now</h2>
       <div class="ev-grid">${checkInNow.map((e) => eventCard(b, e, { actions: `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here</a>` })).join('')}</div></section>` : ''}

@@ -150,7 +150,7 @@ export async function renderVault(el, ctx) {
     if (lost) return empty('This was moved or removed', 'The link is old, or a lead took it out.', '<a class="btn" href="#/vault">Go to the Vault</a>');
     if (!sub) return data.subs.length
       ? `<div class="vault-tiles is-list">${(division ? division.subs : top).map((s) => { const c = kidsOf(s).length; return `<div class="vault-tile"><a class="vault-name" href="${href(s)}" data-key="n-${esc(s.id)}">${icon('folder')}<span>${esc(s.name)}</span></a><small>${c || 'No'} ${s.division === true ? 'subsystem' : 'project'}${c === 1 ? '' : 's'}</small></div>`; }).join('')}</div>`
-      : empty('No subsystems yet', 'An Admin adds them in Admin → Divisions & people.');
+      : empty('No subsystems yet', 'An Admin adds them in Admin → Divisions & subsystems.');
     if (!folder) {
       const list = sorted(tree.projects(sub.id, car.id), view).folders;
       return list.length ? listing(list, []) : empty(`No projects in ${esc(sub.name)} yet`, edit ? 'A project is one thing you design, with its own folders.' : 'Its leads add projects, folders and files here.', edit ? '<button type="button" class="btn btn-primary" data-act="project" data-key="new-project">New project</button>' : '');

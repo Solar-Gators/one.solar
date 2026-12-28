@@ -6,6 +6,7 @@
  *   #/admin/text     — one.solar: announcement banner, sign-in message, Help page
  *   #/admin/intros   — Orders: the line under each Orders page's title
  */
+import { setGroup, setRow } from '../setRows.js';
 import { api } from '../api.js';
 import { esc, errorBox, setFlash, takeFlash, statusLabel, renderRichText, about } from '../ui.js';
 import { COPY_MODES, pageLayout, detailCandidates, itemCandidates } from '../pageLayout.js';
@@ -393,36 +394,29 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
       : 'What everyone sees across one.solar: a banner for news, a note on the sign-in page, and the Help page.')}
     <div id="text-errors"></div>
     <form id="text-form" novalidate>
-      ${intros ? introsCard : `<section class="card">
-        <h2>Announcement banner</h2>
-        <p class="muted small">Shown at the top of the home screen and every app for signed-in people, e.g. "No orders during finals week".</p>
-        <div class="field"><label for="ann-text">Message <span class="muted">(leave empty for no banner)</span></label>
-          <textarea id="ann-text" data-rich name="annText" rows="2" maxlength="500">${esc(ann.text || '')}</textarea></div>
-        <div class="form-grid">
-          <div class="field"><label for="ann-tone">Style</label>
-            <select id="ann-tone" name="annTone">${[['info', 'Blue (information)'], ['warning', 'Amber (heads up)'], ['success', 'Green (good news)'], ['error', 'Red (urgent)']]
+      ${intros ? introsCard : `<div class="card set-card">
+        ${setGroup('Announcement banner', [
+          setRow({ id: 'ann-text', name: 'Banner message', line: 'On top of every app. Leave empty for no banner.', wide: true,
+            help: 'Shown at the top of the home screen and every app for signed-in people, e.g. "No orders during finals week".',
+            control: `<textarea id="ann-text" data-rich name="annText" rows="2" maxlength="500" aria-describedby="ann-text-line">${esc(ann.text || '')}</textarea>` }),
+          setRow({ id: 'ann-tone', name: 'Style', line: 'The color of the banner',
+            control: `<select id="ann-tone" name="annTone">${[['info', 'Blue (information)'], ['warning', 'Amber (heads up)'], ['success', 'Green (good news)'], ['error', 'Red (urgent)']]
               .map(([k, l]) => `<option value="${k}" ${ann.tone === k ? 'selected' : ''}>${l}</option>`)
-              .join('')}</select></div>
-          <div class="field"><label for="ann-until">Hide automatically after <span class="muted">(optional)</span></label>
-            <input id="ann-until" name="annUntil" type="date" value="${esc(ann.until || '')}"></div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Sign-in page message</h2>
-        <div class="field"><label for="signin-msg">Shown under the sign-in box <span class="muted">(optional; one sign-in page for every app)</span></label>
-          <textarea id="signin-msg" data-rich name="signIn" rows="2" maxlength="500" placeholder="e.g. Use your @ufl.edu email. Questions? Ask the Treasurer.">${esc(a.signInMessage || '')}</textarea></div>
-      </section>
-
-      <section class="card">
-        <h2>Help page</h2>
-        <p class="muted small">When filled in, <strong>Help</strong> appears for everyone in the account menu of Orders, Finances, Sponsors and Admin.</p>
-        <div class="two-col">
-          <div class="field"><label for="help-text">Help text</label>
-            <textarea id="help-text" data-rich name="help" rows="14" maxlength="20000">${esc(a.helpText || '')}</textarea></div>
-          <div class="field"><label>Preview</label><div class="help-preview card rt-text" id="help-preview"></div></div>
-        </div>
-      </section>`}
+              .join('')}</select>` }),
+          setRow({ id: 'ann-until', name: 'Hide it after', line: 'Optional',
+            control: `<input id="ann-until" name="annUntil" type="date" value="${esc(ann.until || '')}">` }),
+        ])}
+        ${setGroup('Sign-in page', [
+          setRow({ id: 'signin-msg', name: 'Sign-in message', line: 'Under the sign-in box. Optional.', wide: true, help: 'There is one sign-in page for every app.',
+            control: `<textarea id="signin-msg" data-rich name="signIn" rows="2" maxlength="500" placeholder="e.g. Use your @ufl.edu email. Questions? Ask the Treasurer.">${esc(a.signInMessage || '')}</textarea>` }),
+        ])}
+        ${setGroup('Help page', [
+          setRow({ id: 'help-text', name: 'Help text', line: 'Leave empty for no Help page of your own', wide: true,
+            help: 'When filled in, <strong>Help</strong> appears for everyone in the account menu of Orders, Finances, Sponsors and Admin.',
+            control: `<textarea id="help-text" data-rich name="help" rows="12" maxlength="20000">${esc(a.helpText || '')}</textarea>
+              <details class="about set-preview" open><summary>Preview</summary><div class="help-preview rt-text" id="help-preview"></div></details>` }),
+        ])}
+      </div>`}
 
       <div class="form-actions sticky-actions">
         <button type="submit" class="btn btn-primary">${intros ? 'Save page intros' : 'Save banner & messages'}</button>
