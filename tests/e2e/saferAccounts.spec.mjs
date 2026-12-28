@@ -11,7 +11,7 @@ test('a deleted person\'s name stays, and they are nobody to pick', async ({ pag
   await sql(page, `update profiles set full_name = 'Camila Comments' where email = 'member1@ufl.edu'`);
   await sql(page, `insert into profile_roles (user_id, role) select id, 'alumni' from profiles where email = 'member1@ufl.edu'`);
   await open(page, '/admin/#/admin/users', '[data-user]');   // the old address opens People
-  await page.locator('input[type=search]').first().fill('Camila');   // a search finds former members too
+  await page.fill('#people-q', 'Camila');   // a search finds former members too
   await page.locator('[data-user]', { hasText: 'Camila Comments' }).locator('[data-edit]').click();
   await page.locator('[data-do=remove][data-permanent]').click();
   const box = page.locator('.ask-dialog');
