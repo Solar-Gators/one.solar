@@ -37,6 +37,8 @@ import { startPlaces } from '../orders/js/keepPlace.js';
 import { FINISHED, openCounts, fromEarlier, whereTo, noteOf } from '../shared/open-requests.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
+import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
+import { toast } from '../shared/toast.js';
 import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
 
 const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
@@ -160,8 +162,66 @@ async function loadInbox() {
   if (!error && Array.isArray(data)) {
     const rows = data.filter((r) => safeHref(r.href));
     inbox = [...rows.filter((r) => HOLDS_UP.includes(r.kind)), ...rows.filter((r) => !HOLDS_UP.includes(r.kind))];
+    await loadMoves(inbox);
   }
 }
+
+// Start, Done and Stuck on my Workbench items in that list (153). Without an answer the row has Open, as before.
+const rpc = async (fn, args) => {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw error;
+  return data;
+};
+const keyOf = (r) => (r.kind === 'item' ? decodeURIComponent(r.href.split('/item/')[1] || '') : '');
+async function loadMoves(rows) {
+  const mine = rows.filter(keyOf);
+  if (!mine.length) return;
+  const can = await easyMoves(rpc, { keys: mine.map(keyOf) }).catch(() => new Map());
+  for (const r of mine) r.move = can.get(keyOf(r)) || null;
+}
+const DID = { doing: 'Started just now', done: 'Done just now', pending: 'Asked for approval just now' };
+/** The buttons of one row: [what it does, its label]. None: the row keeps its Open. */
+function actsOf(r) {
+  const m = r.move;
+  if (!m || m.process) return [];
+  if (r.did === 'done') return [['undo', 'Undo']];
+  if (r.did === 'pending') return [];
+  return [r.did && ['undo', 'Undo'], m.start && ['doing', 'Start'], m.done && ['done', 'Done'], m.edit && r.did !== 'stuck' && ['stuck', 'Stuck']].filter(Boolean);
+}
+async function act(btn) {
+  const r = inbox.find((x) => keyOf(x) && keyOf(x) === btn.closest('[data-do]').dataset.do);
+  const what = btn.dataset.act;
+  const all = [...btn.parentElement.children];
+  all.forEach((x) => (x.disabled = true));
+  try {
+    if (what === 'undo') {
+      await (r.did === 'stuck' ? unstick(rpc, r.before) : undoMove(rpc, r.move));
+      r.did = null;
+    } else if (what === 'stuck') {
+      const why = await stuck(rpc, r.move);
+      if (why !== null) Object.assign(r, { did: 'stuck', before: r.move, why });
+    } else {
+      const done = await press(rpc, r.move, what);
+      if (done?.open) return void (location.href = appUrl(r.href));
+      if (done) r.did = done.pending ? 'pending' : what;
+    }
+    await loadMoves([r]);
+  } catch (err) {
+    toast(notSaved(err), 'bad');
+  }
+  drawInbox();
+  setInboxCount(waitingCount());
+  $(`[data-do="${CSS.escape(keyOf(r))}"] button`)?.focus({ preventScroll: true });
+}
+/** Finished here just now: still shown (for Undo), no longer counted. */
+const waitingCount = () => inbox.filter((r) => r.did !== 'done').length;
+/** The line under a row's title. */
+const metaOf = (r) => {
+  const note = noteOf(r, today?.open?.ordered);
+  if (r.did === 'done') return esc(DID.done);
+  if (r.did) return esc([r.did === 'stuck' ? `Waiting on: ${r.why}` : DID[r.did], note.replace(/^(Workbench|Projects) · /, '')].join(' · '));
+  return `${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(note)}`;
+};
 
 // ---- Today (078): the team at a glance, coming up, my requests, recently visited --------------------------
 
@@ -285,16 +345,17 @@ function drawInbox() {
   try { all = localStorage.getItem(INBOX_ALL) === '1'; } catch {}
   const shown = Math.max(INBOX_SHOWN, inbox.filter((r) => HOLDS_UP.includes(r.kind)).length);
   const rows = all ? inbox : inbox.slice(0, shown);
-  box.innerHTML = `<h2 class="today-card-head">Waiting on you<span class="today-n inbox-n">${inbox.length}</span></h2>
+  box.innerHTML = `<h2 class="today-card-head">Waiting on you<span class="today-n inbox-n">${waitingCount()}</span></h2>
     ${inbox.length
-      ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="today-row inbox-row today-wait${r.urgent ? ' is-urgent' : ''}" href="${r.kind === 'join' ? '#waiting' : esc(appUrl(whereTo(r)))}">
+      ? `<ul class="inbox-list">${rows.map((r) => { const acts = actsOf(r); return `<li${acts.length || r.did ? ` class="today-do" data-do="${esc(keyOf(r))}"` : ''}><a class="today-row inbox-row today-wait${r.urgent && !r.did ? ' is-urgent' : ''}" href="${r.kind === 'join' ? '#waiting' : esc(appUrl(whereTo(r)))}">
           <span class="today-app app-${esc(r.app)}">${esc(APP_LABEL[r.app] || r.app)}</span>
-          <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(noteOf(r, today?.open?.ordered))}</span></span>
+          <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${metaOf(r)}</span></span>
           ${r.count ? `<span class="today-count">${esc(r.count)}</span>` : ''}
-          <span class="btn btn-sm today-act">${esc(ACTION[r.kind] || 'Open')}</span></a></li>`).join('')}</ul>
+          ${acts.length || r.did ? '' : `<span class="btn btn-sm today-act">${esc(ACTION[r.kind] || 'Open')}</span>`}</a>${acts.length ? `<span class="today-acts">${acts.map(([k, l]) => `<button type="button" class="btn btn-sm" data-act="${k}" aria-label="${esc(`${l}: ${r.title}`)}">${l}</button>`).join('')}</span>` : ''}</li>`; }).join('')}</ul>
         <div class="today-card-foot">${inbox.length > shown ? `<button type="button" class="link-btn" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : '<span></span>'}<a href="${esc(appUrl('inbox/'))}">Open Inbox</a></div>`
       : askingSubsystem() ? '<p class="today-empty">Nothing yet. Start with the question at the top.</p>'
       : '<p class="today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
+  box.querySelectorAll('[data-act]').forEach((x) => (x.onclick = () => act(x)));
   $('#inbox-more')?.addEventListener('click', () => {
     try { localStorage.setItem(INBOX_ALL, all ? '0' : '1'); } catch {}
     drawInbox();
@@ -530,7 +591,7 @@ function draw() {
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
   if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
-  if (inbox) setInboxCount(inbox.length);
+  if (inbox) setInboxCount(waitingCount());
   $('#hello').innerHTML = greeting();
   // Today: the date and how much is waiting, under the greeting (team members).
   $('#lede').innerHTML = me.alum === 'alum' && me.former

@@ -215,6 +215,10 @@ export const pm = {
   saveCheck: (itemId, c) => (c.kind === 'add' ? call('pm_add_check', { p_item: itemId, p_step: c.id, p_text: c.text })
     : c.kind === 'tick' ? call('pm_tick_check', { p_item: itemId, p_step: c.id, p_done: c.done })
     : call('pm_remove_check', { p_item: itemId, p_step: c.id })),
+  /** 153: my own To Do item starts when I tick a step or add a file ('step' | 'file'): the item, or null when nothing moved; my last one-press move taken back. */
+  startByItself: (itemId, why) => call('pm_start_by_itself', { p_item: itemId, p_why: why }),
+  undoMove: (itemId) => call('pm_undo_move', { p_item: itemId }),
+  rpc: (fn, args) => call(fn, args),   // for easyMoves.js, which the home screen uses with its own connection
   watch: (itemId, on) => call('pm_watch', { p_item: itemId, p_on: on }),
   link: (p) => call('pm_link', { p }),
   unlink: (id) => call('pm_unlink', { p_id: id }),
