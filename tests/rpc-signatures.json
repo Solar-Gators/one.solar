@@ -289,11 +289,6 @@
   "returns": "integer",
   "anon": false
  },
- "correct_season": {
-  "args": "p_season text, p_action text, p_args jsonb",
-  "returns": "uuid",
-  "anon": false
- },
  "create_role": {
   "args": "p_label text",
   "returns": "text",
@@ -1929,11 +1924,6 @@
   "returns": "jsonb",
   "anon": false
  },
- "season_team": {
-  "args": "p_season text",
-  "returns": "jsonb",
-  "anon": false
- },
  "season_undo_problem": {
   "args": "",
   "returns": "text",
@@ -2182,6 +2172,11 @@
  "subsystem_leads": {
   "args": "p_sub uuid",
   "returns": "uuid[]",
+  "anon": false
+ },
+ "take_back_late_money": {
+  "args": "p_id bigint",
+  "returns": "void",
   "anon": false
  },
  "take_off_receipts": {

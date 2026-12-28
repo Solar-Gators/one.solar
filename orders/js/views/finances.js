@@ -148,6 +148,7 @@ export async function renderFinances(el, ctx) {
     await saving;
     return renderFinances(el, ctx);
   }
+  if (view.season !== season) return;   // another season was opened while this one loaded
   rememberFocus();
   // 138: an earlier season is shown with everything named as it was when it ended
   const then = over ? endedSeason(past, { season, requests: requestsNow, purchases, funds, stages: config.sponsors?.stages, budgets: budgetsOf(config, season, filed) }) : null;

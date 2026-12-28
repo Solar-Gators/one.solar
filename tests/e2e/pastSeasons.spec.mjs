@@ -147,6 +147,16 @@ test('Compare: nothing yet, then the same day last season, all of it, renamed, n
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.locator('.fc-table')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  // the site is out a few minutes before its database: still the warning, still nothing to change, just no late money yet
+  await q(page, `update app_settings set value = value || '{"schemaVersion": 136}' where key = 'general'`);
+  for (const place of ['purchases', 'budget', 'funding', 'compare']) {
+    await page.goto(`/finances/#/finances/${last}/${place}`);
+    await page.reload();
+    await expect(band(page), place).toContainText(last);
+    await expect(page.locator('#fin-tab > *').first(), place).toBeVisible();
+    await expect(page.locator('#fin-late, #fin-tab [data-next], [data-edit-budgets], [data-edit-fund]'), place).toHaveCount(0);
+  }
   expect(problems).toEqual([]);
 });
 
