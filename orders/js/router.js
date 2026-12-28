@@ -8,6 +8,7 @@
  * and Treasurer) can view both workflow queues, but each page only offers the
  * actions their role allows; the database enforces the same rules.
  */
+import { returnToPlace } from './wayBack.js';
 import { auth } from './auth.js';
 import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
@@ -431,8 +432,9 @@ export function startRouter(ctx, { onRender } = {}) {
       releaseGuard();
       dropDraftsOf(mine.from);
     }
-    render();
+    const drawn = render();
     window.scrollTo(0, 0);
+    drawn.then(returnToPlace);
   });
   render();
   return render;

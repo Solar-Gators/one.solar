@@ -25,6 +25,7 @@ import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
 import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
+import { lastAt } from '../../wayBack.js';
 import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
 
 const posting = new Set();   // items whose comment is being posted
@@ -261,7 +262,7 @@ export async function renderItem(el, { config, params, rerender }) {
       : team ? `Only people in ${esc(team.name)} change its work. Need to? Ask ${leads.length ? esc(leads.join(' or ')) : 'its lead'}${may('comment') ? ', or leave a comment below' : ''}.`
         : 'Ask whoever leads this Space to add you.'}</div>`;
 
-  el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${projectHref(project.key, 'list')}">← ${esc(project.name)}</a>
+  el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${esc(lastAt(projectHref(project.key)))}" data-up>‹ ${esc(project.name)}</a>
     ${header(`${typeBadge(type)} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
       `<button type="button" class="pm-key pm-key-copy" data-copy-link title="Copy a link to ${esc(item.key)}">${esc(item.key)}</button> · ${esc(type?.name || '')}${item.program_id && b.programs.find((g) => g.id === item.program_id) ? ` · <span class="pm-item-car" title="The car cycle this is for">${esc(b.programs.find((g) => g.id === item.program_id).name)}</span>` : ''}
         ${item.archived_at ? '<span class="chip-tone tone-gray">Archived</span>' : ''}`,

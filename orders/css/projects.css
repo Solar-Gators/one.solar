@@ -1103,9 +1103,18 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
   .pm-bl-row .pm-add-under { display: none; }
   .pm-bl-owner { flex: 1; width: auto; }
 }
+/* "‹ Workbench" above the name: only where the top bar has the logo instead of the app's name */
+.pm-up { display: none; }
+@media (max-width: 1023px) { .pm-up { display: table; } }
+/* a narrow card: icon and number stay together, and what doesn't fit goes on a line of its own, whole */
+.pm-card .pm-card-foot { flex-wrap: wrap; }
+.pm-card-foot > span:first-child { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pm-card-foot .pm-card-end { flex-wrap: wrap; justify-content: flex-end; }
 /* A card's ⋯ takes no height of its own; with a mouse, the tick box comes up in place of the kind's icon */
 .kcard-head .pm-card-menu { margin: -4px -6px -6px 0; }
-@media (hover: hover) and (min-width: 861px) {
+@media (hover: hover) {
+  .kcard:not(:hover) .pm-card-foot .pm-pickbox:not(:checked, :focus-visible) { opacity: 0; }
+  .has-picked .pm-card-foot .pm-pickbox.pm-pickbox { opacity: 1; }
   .pm-card-foot > span:first-child { position: relative; }
   .pm-card-foot .pm-pickbox { position: absolute; z-index: 1; left: 2px; top: 50%; margin: 0; transform: translateY(-50%); }
   .kcard:hover .pm-card-foot .pm-type, .has-picked .pm-card-foot .pm-type, .pm-card-foot .pm-pickbox:focus-visible ~ .pm-type, .pm-card-foot .pm-pickbox:checked ~ .pm-type { opacity: 0; }

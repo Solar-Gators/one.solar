@@ -132,7 +132,9 @@ export function dueDays(item) {
 }
 /** `crumb`: what the top bar calls this page, e.g. { name: 'Battery' } or { name: 'BATT-3', up: 'Battery', href: '#/projects/p/BATT' }. */
 export const crumbAttrs = (c) => (c ? ` data-crumb="${esc(c.name)}" data-crumb-up="${esc(c.up || '')}" data-crumb-href="${esc(c.href || '')}"` : '');
-export const header = (title, subtitle = '', actions = '', crumb = null) => `<div class="page-header pm-head">
+/** "‹ Workbench" above a page's name, where the top bar has no room to say it (narrow windows and phones). */
+const up = () => (/^#\/projects\/?(\?|$)|^#\/projects\/item\//.test(location.hash || '#/projects') ? '' : '<a class="back-link pm-up" href="#/projects" data-up>‹ Workbench</a>');
+export const header = (title, subtitle = '', actions = '', crumb = null) => `${up()}<div class="page-header pm-head">
   <div><h1${crumbAttrs(crumb)}>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
   ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
 

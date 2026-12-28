@@ -31,6 +31,10 @@ can set up a completely new kind of project without a developer.
 | **Templates** | Reusable project set-ups: make a project from one, save a project as one, apply one to a running project, export / import. |
 | **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, and orders your items wait on that aren't coming (113). Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. |
 
+**Getting back here.** "Workbench" at the top left, and in the side menu, open the front page from anywhere in it. In a narrow window or on
+a phone, "‹ Workbench" stands above a page's name and "‹ Battery Pack" above an item's. Those links and the browser's Back return to where
+you were on the page (`orders/js/wayBack.js`).
+
 ### The car (migration 135)
 
 The first page opens on the team's 3D model on the track, if an Admin has added one in the PLM Vault (`docs/vault.md`). Across the

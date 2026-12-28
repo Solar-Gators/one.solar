@@ -48,6 +48,44 @@ document.addEventListener('click', (e) => {
   if (to === page(s.to) && (page(address(location)) !== to || !url.hash.includes('?'))) write(null);
 }, true);
 
+/**
+ * Back to a page puts you where you were on it: with the browser's own Back and Forward, and with a link up to it (data-up,
+ * "‹ Workbench"). Kept in memory, per address; a link that isn't one of these starts at the top as ever.
+ */
+const seen = new Map();
+let returning = false, at = 0, atHash = location.hash;
+window.navigation?.addEventListener?.('navigate', (e) => { if (e.navigationType === 'traverse') returning = true; });
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[data-up]');
+  if (a && a.hash !== location.hash && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey) returning = true;
+}, true);
+window.addEventListener('pageshow', () => { returning = false; });
+window.addEventListener('hashchange', (e) => {   // (the page left is still the one on screen)
+  const left = new URL(e.oldURL).hash || '#/projects';   // (Workbench opened without an address: its front page)
+  seen.delete(left);
+  seen.set(left, at);
+  [at, atHash] = [0, location.hash];
+});
+window.addEventListener('scroll', () => { if (location.hash === atHash) at = window.scrollY; }, { passive: true });
+/** The last address I was at that starts with this one (a Space, on the tab I left it on), or itself. */
+export const lastAt = (href) => [...seen.keys()].reverse().find((h) => h === href || h.startsWith(`${href}/`) || h.startsWith(`${href}?`)) || href;
+/** After a page is drawn at a new address. It may still be growing, so it tries for a moment, until the person moves. */
+export function returnToPlace() {
+  const y = returning && seen.get(location.hash);
+  [returning, at] = [false, window.scrollY];
+  if (!y) return;
+  const hash = location.hash, until = Date.now() + 2000;
+  let mine = true;
+  const stop = () => { mine = false; };
+  for (const k of ['wheel', 'touchstart', 'keydown', 'mousedown']) window.addEventListener(k, stop, { once: true, passive: true });
+  const go = () => {
+    if (!mine || location.hash !== hash) return;
+    window.scrollTo(0, y);
+    if (Math.abs(window.scrollY - y) > 2 && Date.now() < until) setTimeout(go, 60);
+  };
+  go();
+}
+
 export function showWayBack() {
   const s = read();
   if (!s) return;
