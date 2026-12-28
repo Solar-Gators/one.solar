@@ -36,6 +36,8 @@ import { setAccess } from '../shared/command-palette.js';
 import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
+import { startPlaces } from '../orders/js/keepPlace.js';
+import { FINISHED, openCounts, fromEarlier, whereTo, noteOf, lineWords } from '../shared/open-requests.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
@@ -175,6 +177,11 @@ async function loadToday() {
   const { data, error } = await sb.rpc('my_today', {});
   todayFailed = didNotLoad(error);
   if (!error && data && typeof data === 'object') today = data;
+  // The team's requests as the list they open counts them: this season's (my_today counts every season's).
+  if (today?.season && today.counts?.open_requests != null) {
+    const { data: rows, error: failed } = await FINISHED.reduce((q, status) => q.neq('status', status), sb.from('requests').select('status').eq('season', today.season));
+    today.open = failed || !rows ? null : openCounts(rows, today.counts);
+  }
   // 107: a new season's welcome; asked for only until this season's was seen
   seasonHello = null;
   if (today?.season && seenSeason() !== today.season) {
@@ -198,12 +205,13 @@ const STATUS_FILL = { Draft: 0, Submitted: 25, 'Changes Requested': 25, Approved
 function statsHTML() {
   const c = today?.counts || {};
   const next = (today?.coming || [])[0];
+  const o = today?.open;
   const cell = (label, value, sub, href) => `<${href ? `a href="${esc(appUrl(href))}"` : 'div'} class="today-stat">
       <span class="today-stat-label">${esc(label)}</span><span class="today-stat-value">${esc(value)}</span><span class="today-stat-sub">${esc(sub)}</span></${href ? 'a' : 'div'}>`;
   return [
     today?.season ? cell('Season', String(today.season).replace('-', '–'), 'the current season', '') : '',
     cell('Next up', next ? whenDated(next.starts_at) : 'Nothing', next ? `${next.title}${next.kind === 'shift' ? ` · your shift${next.role ? `: ${next.role}` : ''}` : ''}` : 'in the next two weeks', next ? next.href : 'events/'),
-    c.open_requests != null ? cell('Open requests', c.open_requests, [c.to_approve ? `${c.to_approve} awaiting approval` : '', c.to_order ? `${c.to_order} to order` : ''].filter(Boolean).join(' · ') || 'nothing awaiting approval', 'orders/#/requests') : '',
+    c.open_requests == null ? '' : cell('Open requests', o ? o.open : '–', o ? [o.toApprove ? `${o.toApprove} awaiting approval` : '', o.toOrder ? `${o.toOrder} to order` : '', fromEarlier(o.earlier)].filter(Boolean).join(' · ') || 'nothing awaiting approval' : "couldn't be counted", 'orders/#/requests?status=%40open'),
     c.my_work != null ? cell('Your work', c.my_work, c.my_overdue ? `${c.my_overdue} overdue` : 'nothing overdue', 'projects/#/projects') : '',
   ].join('');
 }
@@ -282,9 +290,9 @@ function drawInbox() {
   const rows = all ? inbox : inbox.slice(0, shown);
   box.innerHTML = `<h2 class="today-card-head">Waiting on you<span class="today-n inbox-n">${inbox.length}</span></h2>
     ${inbox.length
-      ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="today-row inbox-row today-wait${r.urgent ? ' is-urgent' : ''}" href="${r.kind === 'join' ? '#waiting' : esc(appUrl(safeHref(r.href)))}">
+      ? `<ul class="inbox-list">${rows.map((r) => `<li><a class="today-row inbox-row today-wait${r.urgent ? ' is-urgent' : ''}" href="${r.kind === 'join' ? '#waiting' : esc(appUrl(whereTo(r)))}">
           <span class="today-app app-${esc(r.app)}">${esc(APP_LABEL[r.app] || r.app)}</span>
-          <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(r.note)}</span></span>
+          <span class="today-text"><span class="today-title">${esc(lineWords(r.title))}</span><span class="today-meta">${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(noteOf(r, today?.open?.ordered))}</span></span>
           ${r.count ? `<span class="today-count">${esc(r.count)}</span>` : ''}
           <span class="btn btn-sm today-act">${esc(ACTION[r.kind] || 'Open')}</span></a></li>`).join('')}</ul>
         <div class="today-card-foot">${inbox.length > shown ? `<button type="button" class="link-btn" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : '<span></span>'}<a href="${esc(appUrl('inbox/'))}">Open Inbox</a></div>`
@@ -555,7 +563,8 @@ function draw() {
 
   const cards = cardsOf(settings);
   const shown = cards.filter((c) => sees(c));
-  if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs); // for the app switcher in every app's top bar
+  if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs, sectionsOf(settings, cards),
+    cards.filter((c) => !sees(c) && allowed(c.access)).map((c) => c.id)); // for the sidebar and the app switcher in every app's top bar
   const match = (c) => !query || `${c.name} ${c.blurb}`.toLowerCase().includes(query);
   $('#search-wrap').hidden = shown.length < 7 && !query;
 
@@ -1078,12 +1087,15 @@ async function signOut() {
   draw();
 }
 
+const places = startPlaces();   // Back to Today returns to the same spot
 try {
   await Promise.all([loadMe(), loadSettings()]);
 } catch {
   // Database unreachable: still show the public apps.
 }
 draw();
+places.shown();
+window.addEventListener('hashchange', () => { places.heard(); places.shown(); });
 if (location.hash === '#waiting') $('#waiting').scrollIntoView({ block: 'center' });   // from the Inbox (102)
 // Admin → Home screen → "Open the home screen editor" comes here with ?edit.
 if (new URLSearchParams(location.search).has('edit') && canCustomize() && !settingsFailed) {

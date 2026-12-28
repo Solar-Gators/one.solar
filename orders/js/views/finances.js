@@ -23,9 +23,9 @@ import { setMainAction } from '../../../shared/frame.js';
 import { ask } from '../../../shared/ask.js';
 import { fieldOptions } from '../formFields.js';
 import { loadExcelJS } from '../excel.js';
-import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory } from '../ledger.js';
+import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory, fundAmounts, dayOf } from '../ledger.js';
 import { seasonYears, moneyDue, findSource } from '../financeMath.js';
-import { seasonFunding, endedSeason, seasonNumbers, settled, namesNow } from '../seasonMath.js';
+import { seasonFunding, endedSeason, seasonNumbers, settled, namesNow, keptThen } from '../seasonMath.js';
 import { seasonButton, bindSeasonMenu, endedBand } from '../seasonMenu.js';
 import { view, at as placeAt, trail, clearFilters, toAmount, saving, changes, typingIn, typedIn, rememberFocus, refocus, SAVED_BOXES, boxError, noBoxError, budgetFields } from './financeState.js';
 import { drawPurchases } from './financePurchases.js';
@@ -37,7 +37,7 @@ import { drawSources } from './financeSources.js';
 import { drawSource } from './financeSource.js';
 import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
-import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack, dayOf } from './financeSeason.js';
+import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack } from './financeSeason.js';
 import { drawCompare } from './financeCompare.js';
 
 const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding']];
@@ -162,7 +162,7 @@ export async function renderFinances(el, ctx) {
   const copyFrom = last && { season: last.season, count: Object.keys(last.budgets.amounts || {}).map(namesNow(renames, last.season, season)).filter((k) => !hasAmount.has(k.trim().toLowerCase())).length };
   // "+ Add a purchase" used to save a blank row right away; one left untouched for an hour was
   // abandoned, so tidy it away instead of showing an empty line forever.
-  // Not when the file counts didn't load: a row could hold nothing but its receipt.
+  // Not when the file counts didn't load: a row could hold nothing but its file.
   if (canEdit && purchaseFiles) {
     const abandoned = purchases.filter(
       (p) => !p.request_id && !String(p.description || '').trim() && (p.amount === null || p.amount === '') && !p.notes && !p.order_number &&
@@ -173,10 +173,10 @@ export async function renderFinances(el, ctx) {
       api.deletePurchase(p.id).catch(() => {});
     }
   }
-  const lines = ledgerLines({ requests, purchases: then?.purchases || purchases, field: budgets.field, season });
+  const lines = ledgerLines({ requests, purchases: then?.purchases || purchases, field: budgets.field, season, asEnded: over });
   const table = budgetTable(lines, budgets.amounts, budgets.order, schema >= 58 ? budgets.parents : {});
   if (over) Object.assign(table, { rows: table.rows.map(settled), total: settled(table.total) });
-  const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason }) : [];
+  const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason, asEnded: true }) : [];
   const nowCalled = namesNow(renames, lastSeason, season);   // renamed since: the same category
   if (renames.length) for (const l of lastLines) l.category = l.category && nowCalled(l.category);
 
@@ -209,7 +209,7 @@ export async function renderFinances(el, ctx) {
   }
   view.sourceName = source?.name || '';
   if (view.tab === 'budget' && view.edit && !thisBudget) view.edit = false;   // only for people who set budgets, and this season's
-  if (location.hash === at && at !== hashOf(view)) history.replaceState(null, '', hashOf(view) + (at.match(/\?spot=[\w-]+$/)?.[0] || ''));   // (spot: a setting to go to, shared/spot.js)
+  if (location.hash === at && at !== hashOf(view)) history.replaceState(history.state, '', hashOf(view) + (at.match(/\?spot=[\w-]+$/)?.[0] || ''));   // (spot: a setting to go to, shared/spot.js)
 
   // a number on a tab is always something to look at there
   const count = (list, says) => (list.length ? [list.length, says] : null);
@@ -223,7 +223,7 @@ export async function renderFinances(el, ctx) {
   const back = trail.at(-1) || (view.page && { name: 'Budget', hash: placeAt('budget') }) || (view.source && !view.edit && { name: 'Funding', hash: placeAt('funding') });
   el.innerHTML = `
     ${takeFlash()}
-    ${load.note('Receipts may show as missing when they aren\'t.')}
+    ${load.note('Files attached to a purchase may not show.')}
     <div class="page-header">
       <div>
         <div class="season-title"><h1>Finances</h1>${seasonButton({ season, now: config.season })}</div>
@@ -258,7 +258,7 @@ export async function renderFinances(el, ctx) {
 
   /** Another place in Finances, at its own address (so the browser's Back works). from: keep the way back to this one. */
   const go = async (to, { from = false } = {}) => {
-    const here = { name: nameOf(view), hash: hashOf(view), filters: { q: view.q, status: view.status, category: view.category, receipt: view.receipt, when: view.when } };
+    const here = { name: nameOf(view), hash: hashOf(view), filters: { q: view.q, status: view.status, category: view.category, when: view.when } };
     const next = { tab: view.tab, edit: false, compare: false, with: '', page: '', source: '', ...to };
     if (hashOf(next) !== here.hash) {
       if (from) trail.push(here);
@@ -338,8 +338,8 @@ export async function renderFinances(el, ctx) {
   const late = past?.late || [];
   // what came after the day it ended is shown apart from the season itself
   const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
-  const closing = past?.kept ? seasonNumbers({ season, ...past.kept }) : null;
-  const shared = { ...ctx, org, mayEdit, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines, receiptsKnown: !!(purchaseFiles && requestFiles),
+  const closing = past?.kept ? seasonNumbers({ season, ...keptThen(past.kept, purchases || []) }) : null;
+  const shared = { ...ctx, org, mayEdit, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
     source, due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   const endedBox = el.querySelector('#fin-ended');
   if (endedBox) endedBox.innerHTML = closingCard(shared);
@@ -418,7 +418,9 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   wsF.columns = [{ header: 'Source', key: 'n', width: 28 }, { header: 'Type', key: 'k', width: 20 }, { header: 'Expected', key: 'e', width: 14 },
     { header: 'Received', key: 'r', width: 14 }, { header: 'Expected by', key: 'eo', width: 13 }, { header: 'Received on', key: 'ro', width: 13 }, { header: 'Notes', key: 'x', width: 40 }];
   for (const f of funds) {
-    wsF.addRow({ n: f.name, k: f.kind, e: f.expected === null ? null : Number(f.expected), r: f.received === null ? null : Number(f.received),
+    // with the sponsor cards that count toward it, as on the page, so the sources add up to the total
+    const sum = fundAmounts(f, null);
+    wsF.addRow({ n: f.name, k: f.kind, e: sum.expected, r: sum.received,
       eo: f.expected_on || null, ro: f.received_on || null, x: f.notes });
   }
   if (sponsors.received || sponsors.pledged) {

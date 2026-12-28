@@ -14,7 +14,7 @@ import { fromAddress } from './list.js';
 import { from } from '../../wayBack.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { judgeSpaces, scheduleHtml } from './onSchedule.js';
-import { cycleSwitch, bindCycleSwitch, carFilter, cyclesOf } from './cycles.js';
+import { cycleSwitch, bindCycleSwitch, carFilter, cyclesOf, carsAt, otherCarNote } from './cycles.js';
 
 const WIDGETS = {
   numbers: 'Open, overdue, blocked, unassigned', projects: 'Spaces: progress and who needs help', subsystems: 'Progress by CE division and subsystem', status: 'Items by status',
@@ -29,6 +29,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   if (missing) return void (el.innerHTML = missing);
   const tab = ['schedule', 'workload', 'review'].includes(params.id) ? params.id : 'board';
   const b = await loadBase();
+  carsAt(b, 'team');
   const views = viewsFor(await loadViews(), 'dashboard', null);
   if (st.view === undefined) applyView(pickView(views, null, b.me));
   const current = views.find((v) => v.id === st.view) || null;
@@ -60,7 +61,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   if (tab === 'schedule') {
     const updates = await pm.latestUpdates().catch(() => ({}));
     const answer = judgeSpaces(projects.map((p) => ({ space: p, items: items.filter((i) => i.project_id === p.id), milestones: items.filter((i) => i.project_id === p.id && isMs(i)), update: updates[p.id] })), today);
-    el.innerHTML = `${header('Dashboards', 'Is the car on schedule? Worked out from the milestones in each Space.')}${cycleSwitch(b)}${tabs}${scopeBar}${scheduleHtml(b, answer)}`;
+    el.innerHTML = `${header('Dashboards', 'Is the car on schedule? Worked out from the milestones in each Space.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${scheduleHtml(b, answer)}`;
     return bindScope();
   }
 
@@ -73,7 +74,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const bySub = new Map();
     for (const i of items) bySub.set(i.subsystem_id || i.division_id || '', (bySub.get(i.subsystem_id || i.division_id || '') || 0) + (Number(i.estimate_hours) || 0));
     const most = Math.max(1, ...bySub.values());
-    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this uses the estimates on open items and their due dates.')}${cycleSwitch(b)}${tabs}${scopeBar}
+    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this uses the estimates on open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}
       <section class="card"><h2>Open work by person and week due</h2>
         <div class="table-wrap"><table class="table pm-table pm-load"><thead><tr><th>Person</th><th>Items</th><th>Overdue</th>${w.weeks.map((x) => `<th>Week of ${esc(fmtDate(x))}</th>`).join('')}<th>No date</th><th>Total</th><th>Has (h/week)</th></tr></thead><tbody>
           ${w.rows.filter((r) => r.items).map((r) => `<tr class="${r.id ? '' : 'pm-unassigned'}"><td>${r.id ? `${avatar(b, r.id)} ${esc(personName(b, r.id))}` : '<strong>No owner</strong>'}</td><td>${to({ owner: r.id || 'none' }, r.items)}${r.unestimated ? ` <span class="muted small">(${r.unestimated} not estimated)</span>` : ''}</td>
@@ -111,7 +112,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
       ['Decisions needed', [...waiting.map((a) => li(byId.get(a.item_id), `<span class="chip-tone tone-amber">Waiting for approval since ${esc(relDay(a.requested_at))}</span>`)),
         ...items.filter((i) => (i.labels || []).includes('decision')).map((i) => li(i, '<span class="chip">decision</span>'))], 'Nothing is waiting on an approval, and nothing is labeled "decision".'],
     ];
-    el.innerHTML = `${header('Dashboards', 'A summary to walk through at the weekly meeting.', '<button type="button" class="btn" data-copy>Copy as text</button>')}${cycleSwitch(b)}${tabs}${scopeBar}
+    el.innerHTML = `${header('Dashboards', 'A summary to walk through at the weekly meeting.', `${cycleSwitch(b)}<button type="button" class="btn" data-copy>Copy as text</button>`)}${otherCarNote(b)}${tabs}${scopeBar}
       <div class="pm-filters"><label class="inline-field">Looking back <select data-days>${[7, 14, 30].map((n) => `<option value="${n}" ${st.days === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></label></div>
       <div class="pm-review">${parts.map(([title, rows, empty]) => `<section class="card"><h2>${esc(title)} <span class="muted">${rows.length}</span></h2>${rows.length ? `<ul class="pm-mini">${rows.join('')}</ul>` : none(empty)}</section>`).join('')}</div>
       <p class="hint">Label an item <code>decision</code> to bring it to this list. Only Spaces you can see are included.</p>`;
@@ -252,7 +253,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
     }
   };
   const wide = new Set(['numbers', 'projects', 'subsystems', 'schedule']);
-  el.innerHTML = `${header('Dashboards', 'Progress across the Spaces you can see. Hover a number to see how it was worked out.')}${cycleSwitch(b)}${tabs}
+  el.innerHTML = `${header('Dashboards', 'Progress across the Spaces you can see. Hover a number to see how it was worked out.', cycleSwitch(b))}${otherCarNote(b)}${tabs}
     <div class="pm-toolbar">${viewPicker(b, views, current, { noun: 'dashboard', dirty: st.dirty })}<div class="card-actions"><button type="button" class="btn btn-sm${st.edit ? ' is-on' : ''}" data-edit-widgets>${st.edit ? 'Done editing' : 'Edit widgets'}</button></div></div>
     ${scopeBar}
     <div class="pm-dash">${widgets.map((w, n) => `<section class="card pm-widget${wide.has(w.type) ? ' pm-wide' : ''}" data-widget="${n}"><div class="pm-widget-head"><h2>${esc(w.title || WIDGETS[w.type] || w.type)}</h2>

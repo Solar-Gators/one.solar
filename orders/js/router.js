@@ -16,6 +16,7 @@ import { errorBox, esc } from './ui.js';
 import { api } from './api.js';
 import { needsText, rolesWith, isCodeError } from './messages.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
+import { startPlaces, keepSections, keepHeight } from './keepPlace.js';
 import { dropDraftsOf, draftOwner, pageShownTo } from '../../shared/drafts.js';
 import { pageFor } from '../../shared/person-lock.js';
 import { unsaved, askLeave, releaseGuard } from './leaveGuard.js';
@@ -347,6 +348,7 @@ function fetchNextPages() {
 }
 
 let renderToken = 0;
+let shownAt = null;     // its whole address, without the filters: Finances' tabs are places of their own
 let shownPath = null;   // W7: the page on screen, so a redraw of the same page never flashes placeholders
 const pageOf = (path) => path.replace(/^\/finances\/.*/, '/finances');   // (its tabs and category pages are one page)
 
@@ -381,9 +383,11 @@ function placeholder(path) {
 }
 
 export function startRouter(ctx, { onRender } = {}) {
+  const places = startPlaces();
   let leaving = null;   // while "Leave this page without saving?" is up: { from: the page's address, stop() }
   const render = async () => {
     leaving?.stop();   // the page is being replaced (it finished saving), so there's nothing left to ask
+    places.here();
     const token = ++renderToken;
     // A page that takes more than a moment shows a thin bar at the top (apps that style body.is-loading).
     const slow = setTimeout(() => token === renderToken && document.body.classList.add('is-loading'), 250);
@@ -472,11 +476,18 @@ export function startRouter(ctx, { onRender } = {}) {
     if (token !== renderToken) return;
     const app = document.getElementById('app');
     const typeOn = carryTyping(app, el, who);   // someone was typing while this was drawn: it moves over
+    const here = location.hash.split('?')[0];
+    const same = shownAt === here;
+    shownAt = here;
+    const stayOn = keepSections(app, el, same);
+    if (same) keepHeight();   // the same page drawn again stays where it is
     app.replaceChildren(el);
     pageShownTo(who);
     pageFor(auth.user?.id);
     typeOn();
+    stayOn();
     restoreTyping(el);
+    places.shown();
     onRender?.();
     if (shownPath === null && auth.signedIn) fetchNextPages();
   };
@@ -486,11 +497,13 @@ export function startRouter(ctx, { onRender } = {}) {
   // coming back to this page's own address takes the question away.
   let reverting = false;
   window.addEventListener('hashchange', async (e) => {
+    places.heard();
     if (reverting) {
       reverting = false;
+      places.stayed();
       return;
     }
-    if (leaving && location.hash === leaving.from) return leaving.stop();
+    if (leaving && location.hash === leaving.from) return void (places.stayed(), leaving.stop());
     if (unsaved()) {
       if (leaving) return;
       const question = new AbortController();
@@ -508,8 +521,8 @@ export function startRouter(ctx, { onRender } = {}) {
       dropDraftsOf(mine.from);
     }
     const drawn = render();
-    window.scrollTo(0, 0);
-    drawn.then(returnToPlace);
+    places.moved();   // to the top; Back returns to where they were, once the page is drawn
+    drawn.then(returnToPlace);   // a link up to a page ("‹ Workbench") does too
   });
   render();
   return render;

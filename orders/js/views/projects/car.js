@@ -8,6 +8,8 @@
  */
 import { esc } from '../../ui.js';
 import { supabase } from '../../supabase.js';
+import { carFile, dropCarFile } from '../../../../shared/car-file.js';
+import { draftOwner, signedOutOnPurpose } from '../../../../shared/drafts.js';
 import { bySubsystem, subsystemOf } from '../../car/areas.js';
 import { kindOf } from '../../car/pit.js';
 import { lookOf, weatherNow, sunAt } from '../../car/outside/sky.js';
@@ -26,11 +28,15 @@ function groups(b) {
   return out.filter(([, list]) => list.length);
 }
 const spaceOf = (b, sub) => b.projects.filter((p) => !p.archived_at && p.subsystem_id === sub).sort((x, y) => (x.created_at < y.created_at ? -1 : 1))[0];
-const SMALL = 3;   // the most small bays; one more holds the names of the rest
+const SMALL = 4;   // the most small bays; with more Spaces than that, the last one holds the names of the rest
+/** The Space where parts are made (Build), by its key: a key is given once and can't change, so it may be called anything. */
+const MAKE = 'MAKE';
+const smallKind = (b, p) => (p.key === MAKE ? 'printing' : kindOf(b.subsystemById.get(p.subsystem_id)?.name || p.name));
 
 /**
  * The garages. The car's divisions are those with a subsystem on it (onCar: their ids); each lists all its subsystems, and Spaces of its
- * own. Beside them a small bay for a Space with no division, and for one that has a building of its own kind (inspection, printing).
+ * own. Beside them a small bay for a Space with no division, and for one that has a building of its own kind (inspection, printing);
+ * those two kinds go first when there isn't room for all. A Space someone can't see has none.
  * Every other Space is behind one last door, so all of them are somewhere on the picture.
  */
 function garages(b, onCar) {
@@ -42,8 +48,9 @@ function garages(b, onCar) {
     names.push(...live.filter((p) => !p.subsystem_id && p.division_id === d.id).map((p) => ({ key: `space:${p.id}`, name: p.name, href: link(p) })));
     return { key: `d:${d.id}`, name: d.name, kind: kindOf(d.name, names.map((n) => n.name)), names };
   });
-  const beside = groups(b).flatMap(([, list]) => list).filter((p) => !big.some((d) => d.id === divOf(b, p))).map((p) => ({ p, kind: kindOf(b.subsystemById.get(p.subsystem_id)?.name || p.name) }))
-    .filter(({ p, kind }) => !divOf(b, p) || ['inspection', 'printing'].includes(kind)).slice(0, SMALL);
+  const own = ({ kind }) => ['inspection', 'printing'].includes(kind), alone = groups(b).flatMap(([, list]) => list).filter((p) => !big.some((d) => d.id === divOf(b, p))).map((p) => ({ p, kind: smallKind(b, p) }));
+  const could = alone.filter((x) => !divOf(b, x.p) || own(x)), room = could.length === alone.length && alone.length <= SMALL ? SMALL : SMALL - 1;
+  const first = new Set([...could.filter(own), ...could.filter((x) => !own(x))].slice(0, room)), beside = could.filter((x) => first.has(x));
   const shown2 = new Set([...out.flatMap((x) => x.names.map((n) => n.href)), ...beside.map(({ p }) => link(p))]), rest = groups(b).flatMap(([, list]) => list).filter((p) => !shown2.has(link(p)));
   return [...out, ...beside.map(({ p, kind }) => ({ key: `space:${p.id}`, name: p.name, kind, small: true, href: link(p), names: [] })),
     ...(rest.length ? [{ key: 'rest', name: 'Other Spaces', kind: 'screens', small: true, names: rest.map((p) => ({ key: p.subsystem_id || `space:${p.id}`, name: p.name, href: link(p) })) }] : [])];
@@ -277,12 +284,19 @@ export function bindCar(el, b, model) {
     if (!probe) return trouble('This browser can\'t show the car in 3D.', false);
     probe.getExtension('WEBGL_lose_context')?.loseContext();
     try {
-      const [{ openModel }, blob] = await Promise.all([import('../../car/model.js'), file?.path === model.path ? file.blob : fetchFile(model.path)]);
+      let [{ openModel }, blob] = await Promise.all([import('../../car/model.js'), file?.path === model.path ? file.blob : fetchFile(model.path)]);
       file = { path: model.path, blob };
       const mine = { path: model.path, ...now };
-      mine.view = await openModel(blob, {
+      const show = () => openModel(blob, {
         onPick: (area, part, e) => mine.tap(area, e), onHover: (at, e) => mine.hover(at, e),
         plain: { cls: 'pm-car-canvas', label: 'The team\'s car in 3D, with a garage for each division. Every Space is also in the list below it.', fold: (found) => mine.fold(found), moved: () => mine.moved() },
+      });
+      mine.view = await show().catch(async (e) => {
+        if (!e?.unreadable) throw e;
+        await dropCarFile();   // a kept file that can't be read: once more, from the start
+        blob = await fetchFile(model.path);
+        file = { path: model.path, blob };
+        return show();
       });
       if (!stage.isConnected) return mine.view.dispose();   // they've gone to another page meanwhile
       shown?.view.dispose();
@@ -312,10 +326,14 @@ export function bindCar(el, b, model) {
   leave();
 }
 
-async function fetchFile(path) {
-  const { data, error } = await supabase.storage.from('vault-models').download(path);
-  if (error) throw error;
-  return data;
+/** The model's file: the one this browser kept, or downloaded. */
+function fetchFile(path) {
+  const who = draftOwner();
+  return carFile(path, who, async () => {
+    const { data, error } = await supabase.storage.from('vault-models').download(path);
+    if (error) throw error;
+    return data;
+  }, () => draftOwner() === who && !signedOutOnPurpose());
 }
 
 /** Let go of the car when its page is taken away. A redraw of the same page has already moved it by then. */

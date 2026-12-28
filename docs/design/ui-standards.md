@@ -72,9 +72,17 @@ app's stylesheet: dark mode only follows the variables.
   `softReads()` (`orders/js/ui.js`) and put `note()` near the top, which says what's missing. If it's money, a check for
   duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
-
 - **Someone else signed in in another tab:** the page is cleared and locked (`shared/person-lock.js`). A page that makes its
   own Supabase client passes `global: { fetch: personFetch }` and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
+
+## Staying where you are
+An action doesn't mean the person is finished. After a save, a comment, an approval or a tick, the page stays: same scroll,
+open sections, filters and half-typed text. It closes or moves on only when they say so, or when the thing itself is gone.
+- `rerender()` does this by itself ([`keepPlace.js`](../../orders/js/keepPlace.js)), and Back returns to the same spot in a
+  list. Don't scroll to the top after a save: the message is a toast, seen from anywhere.
+- A box that can be half filled in gets a `data-typing` name with the record's id in it
+  ([`keepTyping.js`](../../orders/js/keepTyping.js)); after saving it, `typed(name)`.
+- Filters, a search and "Show more" live in the address or in the module, not in a variable inside the view.
 
 ## Record pages (a request, a part, an event, an item)
 The same three parts are ready for any app: watching ([`watch.js`](../../orders/js/watch.js)), Activity with comments

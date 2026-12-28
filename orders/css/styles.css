@@ -129,6 +129,8 @@
 .import-setup { margin-top: 14px; }
 .import-notes { padding-left: 18px; color: var(--muted); }
 .import-notes li { margin-bottom: 4px; }
+.import-ask { margin-inline: 0; min-width: 0; }
+[data-import-open] { align-self: center; }
 .map-grid { display: grid; grid-template-columns: max-content minmax(0, 260px); gap: 8px 14px; align-items: center; margin-bottom: 12px; }
 .map-grid label { font-weight: 600; }
 .preview-table { max-height: 420px; overflow: auto; margin-bottom: 12px; }
@@ -286,6 +288,7 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 
 .season-tag { font-size: 12px; font-weight: 600; color: var(--purple); background: #ece6fe; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .readonly-value { padding: 8px 10px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface-2); font-weight: 600; }
+#awaiting { scroll-margin-top: 80px; }
 .season-card { margin-top: 16px; scroll-margin-top: 80px; }
 .season-steps { padding-left: 20px; margin: 6px 0 10px; }
 .season-steps li { margin-bottom: 4px; }
@@ -1761,7 +1764,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 [data-theme="dark"] .fin-pill.is-ok { background: #163d22; color: #9be0aa; }
 [data-theme="dark"] .fin-pill.is-near { background: #3d2e0d; color: #f5c96b; }
 [data-theme="dark"] .fin-pill.is-over { background: #3d141c; color: #ffb3b3; }
-.is-bad { color: var(--red); }
+strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-num { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 3px; font-variant-numeric: tabular-nums; text-align: left; }
 .fin-num:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fin-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0; }
@@ -2040,7 +2043,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
 .fp-pick input { width: 16px; height: 16px; margin: 0; vertical-align: middle; }
 .fp-table th.fp-cat { width: 15%; }
 .fp-table th.fp-status { width: 138px; }
-.fp-table th:is(.fp-since, .fp-receipt) { width: 88px; }
+.fp-table th.fp-since { width: 88px; }
 .fp-table th.fp-date { width: 118px; }
 .fp-table th.fp-cost { width: 112px; }
 .fp-table th.fp-next { width: 158px; }
@@ -2082,7 +2085,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 /* The picked purchase, beside the list (or over it when there's no room) */
 .fp-split { grid-template-columns: minmax(0, 1fr); }
 .fp-split.has-panel { grid-template-columns: minmax(0, 1fr) 340px; }
-@media (min-width: 1241px) { .fp-split.has-panel :is(.fp-cat, .fp-status, .fp-since, .fp-date, .fp-receipt) { width: 0; padding: 0; visibility: hidden; } }   /* (not display: none, so the groups still span the table) */
+@media (min-width: 1241px) { .fp-split.has-panel :is(.fp-cat, .fp-status, .fp-since, .fp-date) { width: 0; padding: 0; visibility: hidden; } }   /* (not display: none, so the groups still span the table) */
 .fin-panel { display: grid; gap: 12px; max-height: calc(100vh - 78px); overflow: auto; }
 .fin-panel[hidden] { display: none; }
 .fin-panel > * { margin: 0 !important; }
@@ -2113,10 +2116,10 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fp-split.has-panel { grid-template-columns: minmax(0, 1fr); }
   .fin-panel { position: fixed; z-index: 60; top: auto; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px)); max-height: 78vh; box-shadow: 0 12px 34px rgba(0, 0, 0, .22); }
   .fin-tools { flex-wrap: wrap; }
-  .fp-table th:is(.fp-since, .fp-receipt) { width: 76px; }
+  .fp-table th.fp-since { width: 76px; }
 }
 
-@media (min-width: 761px) and (max-width: 1000px) { .fp-table :is(.fp-since, .fp-receipt) { width: 0 !important; padding: 0; visibility: hidden; } }   /* the panel has them */
+@media (min-width: 761px) and (max-width: 1000px) { .fp-table .fp-since { width: 0 !important; padding: 0; visibility: hidden; } }   /* the panel has them */
 
 /* Budget: the ring beside its numbers, and a category's subcategories */
 .fin-pie-bar { justify-content: flex-start; align-items: center; margin: 14px 0 4px; }
@@ -2179,7 +2182,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fp-table [data-line] .fp-cost { grid-area: cost; align-self: start; width: auto; }
   .fp-table [data-line] .fp-status { grid-area: status; }
   .fp-table [data-line] .fp-next { grid-area: next; }
-  .fp-table [data-line] :is(.fp-cat, .fp-receipt) { display: none; }
+  .fp-table [data-line] .fp-cat { display: none; }
   .fp-table [data-line] :is(.fp-since, .fp-date) { grid-area: status; font-size: 13px; }
   .fp-table [data-line]:has(.fp-status:not(:empty)) .fp-since { display: none; }
   .fp-table [data-line]:has(.fp-status:not(:empty)) .fp-date { grid-area: next; text-align: right; }

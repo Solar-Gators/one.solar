@@ -1,7 +1,7 @@
-select public.migration_begin(147);
+select public.migration_begin(149);
 
 -- =============================================================================
--- 147: your request was approved, your request was ordered
+-- 149: your request was approved, your request was ordered
 -- =============================================================================
 --
 --   1. Inbox -> Updates tells the requester when their request is approved and when it's ordered (113 told them when it was
@@ -15,7 +15,7 @@ select public.migration_begin(147);
 
 -- ---- 1. approved and ordered ------------------------------------------------------------------------------------
 
-/** 113, and 147: 'order' notices: title is the status they tell about ('Back' once it was undone), body the reason, or where it is. */
+/** 113, and 149: 'order' notices: title is the status they tell about ('Back' once it was undone), body the reason, or where it is. */
 create or replace function public.os_notice_request()
 returns trigger language plpgsql security definer set search_path = public, pg_temp
 as $$
@@ -82,7 +82,7 @@ as $$
   from (select array_remove(array_remove(p_keys, 'blocked'), 'blocked_reason') as rest) r;
 $$;
 
-/** 074, and 147: says what changed with pmx_change_says(). */
+/** 074, and 149: says what changed with pmx_change_says(). */
 create or replace function public.pmx_update(p_id uuid, p_version int, p jsonb, p_internal boolean)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $$
@@ -185,7 +185,7 @@ begin
   if v_changes = '{}'::jsonb then return to_jsonb(n); end if;   -- only its place in the list moved
 
   select array_agg(x) into v_keys from jsonb_object_keys(v_changes) x;
-  v_says := pmx_change_says(n, v_keys, null);   -- 147
+  v_says := pmx_change_says(n, v_keys, null);   -- 149
   perform pmx_log(o.project_id, o.id, 'updated', upper(left(v_says, 1)) || substr(v_says, 2), jsonb_build_object('changes', v_changes));
   if n.owner_id is distinct from o.owner_id and n.owner_id is not null then
     perform pmx_notify(array[n.owner_id], 'assigned', o.id, 'Assigned to you: ' || n.title, coalesce(my_display_name(), 'Someone') || ' gave you ' || n.key || ' "' || n.title || '".');
@@ -202,4 +202,4 @@ $$;
 
 revoke execute on function public.pmx_change_says(pm_items, text[], text), public.os_notice_request() from public, anon, authenticated;
 
-select public.migration_done(147, '147_request_news.sql');
+select public.migration_done(149, '149_request_news.sql');

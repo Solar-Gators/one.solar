@@ -11,7 +11,7 @@
 import { esc, askText } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
-import { boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
+import { holdsValue, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
 import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, waitWords, foundLine } from './kit.js';
 import { refDialog } from './item.js';
@@ -325,7 +325,7 @@ function boardSettings(scope, columns, config) {
     const missing = names.filter(([key]) => !model.some((c) => idsOf(key).some((id) => c.status_ids.includes(id)))).map(([, n]) => n);
     form.querySelector('[data-missing]').textContent = missing.length ? `Not on the board: ${missing.join(', ')}. Items in these statuses won't show in a column.` : '';
   };
-  const extras = [...CARD_EXTRAS, ...scope.fields.filter((f) => !f.archived_at && f.type !== 'formula' && f.type !== 'longtext' && f.type !== 'richtext').map((f) => [`cf.${f.key}`, f.name])];
+  const extras = [...CARD_EXTRAS, ...scope.fields.filter((f) => !f.archived_at && holdsValue(f) && f.type !== 'longtext' && f.type !== 'richtext').map((f) => [`cf.${f.key}`, f.name])];
   return formDialog({
     title: 'Columns and cards', submit: 'Apply', wide: true,
     body: `<p class="muted">A column can hold several statuses. A limit warns when a column has too much in it at once. Apply, then "Save changes" or "Save as a new board…" to keep it.</p>

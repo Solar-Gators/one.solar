@@ -1,15 +1,15 @@
 /**
  * Finances → Purchases: a line for each purchase, in groups by what it needs next (To submit, With the department, On the
- * way, Receipt missing, Done), with a button that does it. "Newest first" and the other sorts are plain lists; people who may
+ * way, Done), with a button that does it. "Newest first" and the other sorts are plain lists; people who may
  * only look, and seasons that are over, always get those, without the buttons. What came after a season ended is a group of its own on top. Pick a purchase for everything else about it
  * (financePanel.js), tick several to change them together (financeSeveral.js). The rows are also used on a category's page
  * (financeCategory.js).
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, setFlash, askText } from '../ui.js';
+import { esc, fmtMoney, fmtDate, setFlash, askText, cancelNotes } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
-import { STEPS, COMMITTED, SPENT, NO_CATEGORY, GROUPS, groupOf, moneyOf, linesIn, nextStep, stepForAll, needsReceipt, stepOf } from '../ledger.js';
+import { STEPS, COMMITTED, SPENT, NO_CATEGORY, GROUPS, groupOf, moneyOf, linesIn, nextStep, stepForAll, stepOf } from '../ledger.js';
 import { seasonYears, monthsOf, monthIn } from '../financeMath.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
 import { view, at, clearFilters, track, saving, showBoxError, stepChip } from './financeState.js';
@@ -55,7 +55,7 @@ export async function moveTo(l, key, s) {
   return true;
 }
 
-/** A receipt for one purchase: picked (no file given), or dropped on the panel. */
+/** A file for one purchase: picked (no file given), or dropped on the panel. */
 export async function addReceipt(l, s, file = null) {
   const one = file || (await pickFile());
   if (!one) return;
@@ -84,7 +84,8 @@ export const pickFile = () => new Promise((done) => {
 
 /** Cancelling a request asks why, and tells whoever asked for it. */
 export async function cancelLine(l, s) {
-  const reason = await askText({ title: `Cancel ${l.number}?`, label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', danger: true, multiline: true });
+  const facts = await api.cancelFacts(l.request.id).catch((err) => (console.error(err), null));   // cancelling works without it
+  const reason = await askText({ title: `Cancel ${l.number}?`, warn: cancelNotes(facts).join(' '), label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', danger: true, multiline: true });
   if (!reason?.trim()) return;
   try {
     await api.cancelRequest(l.request.id, reason);
@@ -103,14 +104,13 @@ export function nextButton(l, s) {
   const step = nextStep(l);
   if (step?.onRequest) return `<a class="btn btn-sm" href="#/requests/${esc(l.number)}" title="Done on the request itself: it records the ${step.key === 'ordered' ? 'date and order number' : 'date and where it is'}">${esc(step.label)} ↗</a>`;
   if (step) return `<button type="button" class="btn btn-sm" data-next="${esc(step.key)}" aria-label="${esc(`${step.label}: ${lineName(l)}`)}">${esc(step.label)}</button>`;
-  return s.receiptsKnown && needsReceipt(l, s.fileCount(l)) && mayAttach(l, s) ? `<button type="button" class="btn btn-sm" data-add-receipt aria-label="${esc(`Add receipt: ${lineName(l)}`)}">Add receipt</button>` : '';
+  return '';
 }
 /**
- * cols: which columns, in order: pick, name, category, status, since, date, receipt, cost, next. chip: false where the group
+ * cols: which columns, in order: pick, name, category, status, since, date, cost, next. chip: false where the group
  * already says the status.
  */
 export function purchaseRow(l, s, { cols, chip = true, on = false }) {
-  const files = s.fileCount(l);
   const days = l.date ? daysSince(l.date, s.today) : -1;
   const late = s.over ? 'muted' : 'is-late';
   const about = [l.number, vendorOf(l), forWhom(l) && `for ${forWhom(l)}`].filter(Boolean).join(' · ');
@@ -121,23 +121,21 @@ export function purchaseRow(l, s, { cols, chip = true, on = false }) {
     status: () => `<td class="fp-status">${s.over && l.amount < 0 ? '<span class="step-chip step-lightgreen">Refund</span>' : chip ? stepChip(l.status) : ''}</td>`,
     since: () => `<td class="fp-since">${days >= 0 && l.status !== 'cancelled' ? `<span class="${l.status === 'ordered' && days >= LATE ? late : 'muted'}" title="Since ${esc(fmtDate(l.date))}">${days ? plural(days, 'day') : 'Today'}</span>` : ''}</td>`,
     date: () => `<td class="fp-date muted">${l.date ? fmtDate(l.date) : 'No date'}</td>`,
-    receipt: () => `<td class="fp-receipt">${files ? `<span class="muted" title="${plural(files, 'file')}">📎 ${files}</span>` : s.receiptsKnown && needsReceipt(l, files) ? `<span class="${late}">Missing</span>` : ''}</td>`,
     cost: () => `<td class="num fp-cost"><strong>${l.amount === null ? '' : fmtMoney(l.amount)}</strong></td>`,
     next: () => `<td class="fp-next">${nextButton(l, s)}</td>`,
   };
   return `<tr data-line="${esc(l.key)}"${l.purchaseId ? ` data-purchase="${esc(l.purchaseId)}"` : ''} class="${on ? 'is-selected' : ''}${l.status === 'cancelled' ? ' is-cancelled' : ''}">${cols.map((c) => cell[c]()).join('')}</tr>`;
 }
 const HEADS = { pick: '<th class="fp-pick"><span class="sr-only">Pick</span></th>', name: '<th>Purchase</th>', category: '<th class="fp-cat">Category</th>', status: '<th class="fp-status">Status</th>', since: '<th class="fp-since" title="Counted from the purchase date">Since</th>',
-  date: '<th class="fp-date">Date</th>', receipt: '<th class="fp-receipt">Receipt</th>', cost: '<th class="num fp-cost">Cost</th>', next: '<th class="fp-next">Next</th>' };
+  date: '<th class="fp-date">Date</th>', cost: '<th class="num fp-cost">Cost</th>', next: '<th class="fp-next">Next</th>' };
 export const purchaseHead = (cols) => `<thead><tr>${cols.map((c) => HEADS[c]).join('')}</tr></thead>`;
 
 /** The buttons in a row, wherever the row is. Returns true when the click was one of them. */
 export function rowClick(e, l, s) {
-  const b = e.target.closest('[data-next], [data-add-receipt]');
+  const b = e.target.closest('[data-next]');
   if (!b || !l) return false;
   b.disabled = true;   // a second click waits for the first
-  const done = b.dataset.next ? moveTo(l, b.dataset.next, s) : addReceipt(l, s);
-  done.finally(() => { b.disabled = false; });
+  moveTo(l, b.dataset.next, s).finally(() => { b.disabled = false; });
   return true;
 }
 
@@ -149,29 +147,26 @@ export function drawPurchases(box, s) {
   const several = canEdit && s.schema >= 137;   // changing several is one database call (137)
   const sorts = asks ? SORTS : SORTS.slice(1);
   const sort = sorts.some(([k]) => k === view.sort) ? view.sort : sorts[0][0];
-  const group = (l) => groupOf(l, s.receiptsKnown ? s.fileCount(l) : 1);
   for (const k of picked) if (!lines.some((l) => l.key === k)) picked.delete(k);
   if (!several) picked.clear();
-  const isDept = (l) => group(l) === 'dept';
+  const isDept = (l) => groupOf(l) === 'dept';
   const statusIs = (l, st) => (st === '@spent' ? SPENT.has(l.status) : st === '@waiting' ? COMMITTED.has(l.status) : st === '@dept' ? isDept(l) : st === '@never' ? !SPENT.has(l.status) : l.status === st);
-  const bare = (l) => s.receiptsKnown && needsReceipt(l, s.fileCount(l));
 
   const shown = () => {
     const words = view.q.toLowerCase().split(/\s+/).filter(Boolean);
     const inCategory = view.category ? new Set(linesIn(lines, s.table.rows, view.category)) : null;   // what's under it too, so the list adds up to its budget row
     const list = lines.filter((l) => (!view.status || statusIs(l, view.status)) && (!inCategory || inCategory.has(l))
       && (!view.when || (monthIn(s.season, l.date) || 'none') === view.when)
-      && (!view.receipt || (view.receipt === 'missing' ? bare(l) : s.fileCount(l) > 0))
       && words.every((w) => [l.description, l.number, l.category, l.dept, l.orderNumber, l.notes, vendorOf(l), forWhom(l)].join(' ').toLowerCase().includes(w)));
     const newest = (a, b) => !a.date - !b.date || b.sortDate.localeCompare(a.sortDate);   // no date: at the end
     return list.sort({ next: newest, newest, oldest: (a, b) => !a.date - !b.date || a.sortDate.localeCompare(b.sortDate),
       category: (a, b) => a.category.localeCompare(b.category) || newest(a, b), cost: (a, b) => (b.amount || 0) - (a.amount || 0) }[sort]);
   };
-  const filtered = () => !!(view.q || view.status || view.category || view.when || view.receipt);
+  const filtered = () => !!(view.q || view.status || view.category || view.when);
   const isOpen = (l) => !!view.open && (view.open === l.key || (l.purchaseId && view.open === `p:${l.purchaseId}`));
 
   // ---- What the list looks like: groups, months, or plain
-  const cols = [...(several ? ['pick'] : []), 'name', 'category', 'status', sort === 'next' ? 'since' : 'date', 'receipt', 'cost', ...(asks ? ['next'] : [])];
+  const cols = [...(several ? ['pick'] : []), 'name', 'category', 'status', sort === 'next' ? 'since' : 'date', 'cost', ...(asks ? ['next'] : [])];
   const sum = (list) => { const m = moneyOf(list); return `${m.count} · <span class="num">${fmtMoney(m.total)}</span>`; };
   const heading = (inside, cls = '') => `<tr class="fp-group${cls}"><td colspan="${cols.length}"><div>${inside}</div></td></tr>`;
   const rows = (list, chip = true) => list.map((l) => purchaseRow(l, s, { cols, chip, on: isOpen(l) })).join('');
@@ -187,7 +182,7 @@ export function drawPurchases(box, s) {
     return heading(`<span><strong>After it ended</strong> ${plural(m.count, 'purchase')}</span><span class="num">${fmtMoney(m.total)}</span>`) + rows(after) + byMonth(list.filter((l) => !s.isAfter(l)));
   };
   const grouped = (list) => GROUPS.map(([key, label]) => {
-    const of = list.filter((l) => group(l) === key);
+    const of = list.filter((l) => groupOf(l) === key);
     if (!of.length) return '';
     const folds = key === 'done' || key === 'cancelled';
     const folded = folds && view.folded[key] && !filtered();   // looking for something: nothing stays hidden
@@ -197,14 +192,13 @@ export function drawPurchases(box, s) {
       + (folded ? '' : key === 'done' ? months(of) : rows(of, !['to_submit', 'way', 'cancelled'].includes(key)));
   }).join('');
 
-  // ---- The lists the Treasurer opens most, one click away: { status, receipt } with everything else off
+  // ---- The lists the Treasurer opens most, one click away: a status with everything else off
   const quick = [
-    { label: 'All', status: '', receipt: '', n: lines.length },
-    ...(asks ? [{ label: 'To submit', status: 'to_submit', receipt: '', n: lines.filter((l) => l.status === 'to_submit').length }, { label: 'With the dept', status: '@dept', receipt: '', n: lines.filter(isDept).length }] : []),
-    ...(s.over ? [{ label: 'Never bought', status: '@never', receipt: '', n: lines.filter((l) => !SPENT.has(l.status)).length }] : [{ label: 'On the way', status: 'ordered', receipt: '', n: lines.filter((l) => l.status === 'ordered').length }]),
-    ...(s.mayEdit && s.receiptsKnown ? [{ label: 'No receipt', status: '', receipt: 'missing', n: lines.filter(bare).length }] : []),
+    { label: 'All', status: '', n: lines.length },
+    ...(asks ? [{ label: 'To submit', status: 'to_submit', n: lines.filter((l) => l.status === 'to_submit').length }, { label: 'With the dept', status: '@dept', n: lines.filter(isDept).length }] : []),
+    ...(s.over ? [{ label: 'Never bought', status: '@never', n: lines.filter((l) => !SPENT.has(l.status)).length }] : [{ label: 'On the way', status: 'ordered', n: lines.filter((l) => l.status === 'ordered').length }]),
   ];
-  const isOn = (x) => view.status === x.status && (view.receipt || '') === x.receipt && !view.q && !view.category && !view.when;
+  const isOn = (x) => view.status === x.status && !view.q && !view.category && !view.when;
   const drawQuick = () => {
     const at = document.activeElement?.dataset?.quickList;
     const host = box.querySelector('[data-quick]');
@@ -253,8 +247,7 @@ export function drawPurchases(box, s) {
     { key: 'status', label: 'Step', all: 'Any step', options: [...(s.over ? [['@never', `Never bought (${count((l) => !SPENT.has(l.status))})`]] : []), ['@waiting', `Approved, not ordered (${count((l) => COMMITTED.has(l.status))})`], ['@dept', `With the department (${count(isDept)})`], ['@spent', `Bought (${count((l) => SPENT.has(l.status))})`],
       ...STEPS.filter((x) => !x.hidden || lines.some((l) => l.status === x.key)).map((x) => [x.key, `${x.label} (${count((l) => l.status === x.key)})`])] },
     { key: 'category', label: 'Category', all: 'All categories', options: [...categories.map((c) => [c, c]), ...(lines.some((l) => !l.category) ? [[NO_CATEGORY, 'No category']] : [])] },
-    ...(seasonYears(s.season) ? [{ key: 'when', label: 'Month', all: 'All season', options: [...monthsOf(s.season).map((m) => [m, monthName(m)]), ['none', 'No date']] }] : []),
-    { key: 'receipt', label: 'Receipt', all: 'With or without', options: [['missing', 'Missing (bought, no file attached)'], ['has', 'Has a file']] }];
+    ...(seasonYears(s.season) ? [{ key: 'when', label: 'Month', all: 'All season', options: [...monthsOf(s.season).map((m) => [m, monthName(m)]), ['none', 'No date']] }] : [])];
   if (!view.remembered) Object.assign(view, rememberedFilters('finances-purchases', filters), { remembered: true });
   box.innerHTML = `
     <div class="fin-tools"><div class="list-views" role="group" aria-label="Quick lists" data-quick></div>
@@ -315,12 +308,11 @@ export function drawPurchases(box, s) {
       return drawList();
     }
     if (b.dataset.quickList) {
-      const { status, receipt } = quick[Number(b.dataset.quickList)];
       clearFilters();
-      view.status = status;
+      view.status = quick[Number(b.dataset.quickList)].status;
       box.querySelector('#ledger-q').value = '';
-      const pick = box.querySelector('[data-filter="receipt"]');   // changed in the bar, so its chips follow
-      pick.value = receipt;
+      const pick = box.querySelector('[data-filter="category"]');   // changed in the bar, so its chips follow
+      pick.value = '';
       pick.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });

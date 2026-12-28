@@ -10,12 +10,18 @@ const OFFLINE = /failed to fetch|networkerror|network request failed|load failed
 const CODE = /dynamically imported module|importing a module script failed|does not provide an export named|importing binding name|ambiguous indirect export|doesn't provide an export/i;
 const EXPIRED = /jwt expired|invalid jwt|refresh token|session (has )?expired|not authenticated/i;
 
-export const OFFLINE_TEXT = "You're offline, or one.solar can't reach the database right now. Nothing was saved. Check your connection and try again.";
+// No answer came. It may have arrived all the same, so never say it wasn't saved.
+export const OFFLINE_TEXT = "one.solar didn't answer. If you were saving something, it may or may not be saved: check your connection, then look before you try again.";
+/** The same for a save that can be sent again safely (once.js, a new request): the database never does it twice. */
+export const RETRY_TEXT = "one.solar didn't answer, so we can't tell if this was saved. Check your connection and press the button again: it won't be saved twice.";
+export const FIRST_TRY_TEXT = "Your first try was saved after all. What's in the box now is different and isn't saved yet: send it too, or clear the box.";
 export const PERMISSION_TEXT = "Your role doesn't allow that. If you need to do it, ask an Admin or your Chief Engineer for a role that can.";
 export const EXPIRED_TEXT = 'Your sign-in expired, so this wasn\'t saved. Sign in again in another tab, then come back here and save it again.';
 
 export const CODE_TEXT = "Part of this page didn't load. Check your connection, then reload the page.";
 export const isCodeError = (err) => CODE.test(String(err?.message ?? ''));
+/** The connection went away, before or after the save arrived: there's no way to tell which. */
+export const isNoAnswer = (err) => !isCodeError(err) && !err?.code && OFFLINE.test(String(err?.message ?? ''));
 
 /**
  * The message to show for an error. Messages the database wrote for people (our RPCs' "Only an Admin can…",
@@ -27,7 +33,7 @@ export function friendlyMessage(err) {
   const code = err?.code || '';
   if (code === 'OS409') return message; // already says who changed what, and to reload (045)
   if (isCodeError(err)) return CODE_TEXT;
-  if (OFFLINE.test(message) || (err?.name === 'TypeError' && /fetch/i.test(message))) return OFFLINE_TEXT;
+  if (OFFLINE.test(message) || (err?.name === 'TypeError' && /fetch/i.test(message))) return err?.safeToRetry ? RETRY_TEXT : OFFLINE_TEXT;
   if (code === 'PGRST301' || code === 'PGRST303' || EXPIRED.test(message)) return EXPIRED_TEXT;
   if (RAW_PERMISSION.test(message) || (code === '42501' && !message)) return PERMISSION_TEXT;
   return message || 'Something went wrong. Try again, and use Report a problem if it keeps happening.';

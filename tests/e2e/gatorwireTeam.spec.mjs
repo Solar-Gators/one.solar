@@ -5,7 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { open, signUp, sql, watch } from './helpers.mjs';
-import { demoProject } from '../support/gatorwire-demo.mjs';
+import { colorProject, demoProject } from '../support/gatorwire-demo.mjs';
 
 test.describe.configure({ timeout: 240_000 });   // several people signing in one after another, each a fresh page
 
@@ -200,6 +200,53 @@ test('two people at once: both changes are kept, and the same thing changed twic
   expect((await stored(page)).connectors.find((c) => c.id === 'J-004').notes).toBe('Gia: for the horn');
 });
 
+test('the legend belongs to the car: a viewer only reads it, and two people changing it at once are combined or asked', async ({ page }) => {
+  const problems = await team(page, { car: false });
+  const withRows = (rows) => JSON.stringify(colorProject((ds) => { if (rows) ds.project.legend = { rows }; }));
+  await by(page, LEAD.email, 'gw_start', ['Demo Car 5', null, 'file', null, withRows()]);
+  await become(page, LEAD.email);
+  const how = page.getByRole('button', { name: 'How this works' });
+  const card = page.getByRole('region', { name: 'How this works' });
+  await how.click();
+  await card.getByRole('button', { name: 'Edit legend' }).click();
+  await card.getByLabel('Words for: Pink line').fill('Brake light');
+  const [{ id }] = await sql(page, 'select id from gw_cars');
+  await by(page, LEAD.email, 'gw_save', [id, 1, withRows([{ id: 'connector', words: 'A plug' }])]);
+  await card.getByRole('button', { name: 'Hide: Purple: Lights' }).click();
+  await expect.poll(async () => (await stored(page)).project.legend?.rows.map((r) => r.id).sort(), { timeout: 60_000 }).toEqual(['connector', 'line-7a5aa8', 'line-ff00aa']);
+  await expect(card.getByLabel(/^Words for: Light grey box/)).toHaveValue('A plug');   // on this screen too
+
+  // The same row both ways: it asks, in words.
+  const { version } = (await sql(page, 'select version from gw_cars')).at(0);
+  const theirs = await stored(page);
+  theirs.project.legend.rows.find((r) => r.id === 'connector').words = 'Their plug';
+  await by(page, LEAD.email, 'gw_save', [id, version, JSON.stringify({ ...colorProject(), dataset: theirs })]);
+  await card.getByLabel(/^Words for: Light grey box/).fill('My plug');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.conflict-item')).toContainText('The legend: yours “My plug”  ·  theirs “Their plug”', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'All theirs' }).click();
+  await page.getByRole('button', { name: 'Keep these' }).click();
+  await expect(state(page)).toHaveText('Saved');
+
+  // Someone who can only look: the same card, without a way to change it or the row nobody named.
+  await become(page, 'vic@ufl.edu');
+  await how.click();
+  await expect(card).toContainText('Their plug');
+  await expect(card).toContainText('Brake light');
+  await expect(card).not.toContainText('Purple');
+  await expect(card.getByRole('button')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // …and a double click opens the wires, to look at.
+  const [x, y] = await shape(page, 'L-0001').locator('.diagram-hit').evaluate((el) => { const p = el.getPointAtLength(el.getTotalLength() * 0.6).matrixTransform(el.getScreenCTM()); return [p.x, p.y]; });
+  await page.mouse.dblclick(x, y);
+  await expect(page.locator('.ce-head-hint')).toHaveText('Click a wire to see where it goes.');
+  await expect(page.locator('.gw-reading')).toBeVisible();
+  await expect(page.locator('.gw-side').locator('input, select, textarea')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to the drawing' }).click();
+  await expect(page.locator('.gw-shell')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test('a save that fails is said, kept in this browser, and sent later, even after closing the page', async ({ page }) => {
   await team(page);
   await become(page, LEAD.email);
@@ -276,7 +323,7 @@ test('bringing in a file says it matches; then a new car copies it, with the len
   await expect(page.locator('.gwt-car')).toContainText('On my own');
   await page.locator('.gwt-car').click();
   await page.locator('.pm-pick-opt', { hasText: 'Bring in a file' }).click();
-  await page.setInputFiles('#gwt-file', { name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(text((ds) => { ds.segments[0].length_mm = { state: 'VALUE', value: 350 }; ds.segments[0].notes = 'Under the seat'; })) });
+  await page.setInputFiles('#gwt-file', { name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(text((ds) => { ds.segments[0].length_mm = { state: 'VALUE', value: 350 }; ds.segments[0].notes = 'Under the seat'; ds.project.legend = { rows: [{ id: 'connector', words: 'A plug' }] }; })) });
   await expect(box(page).locator('.gwt-counts')).toContainText('15');
   await page.fill('#gwt-name', 'Demo Car 5');
   await box(page).getByRole('button', { name: 'Bring it in' }).click();
@@ -291,6 +338,7 @@ test('bringing in a file says it matches; then a new car copies it, with the len
   await expect(page.locator('.gwt-car')).toContainText('Demo Car 6');
   await expect(shape(page, 'J-001')).toBeVisible();
   const six = JSON.parse((await sql(page, `select body from gw_versions v join gw_cars c on c.id = v.car_id where c.name = 'Demo Car 6'`)).at(0).body).dataset;
+  expect(six.project.legend).toEqual({ rows: [{ id: 'connector', words: 'A plug' }] });   // the legend goes along
   expect([six.project.name, six.segments[0].length_mm, six.segments[0].notes]).toEqual(['Demo Car 6', { state: 'TBD' }, 'Under the seat\nLength on Demo Car 5: 350 mm. Check it again.']);
   expect((await stored(page)).segments[0].length_mm).toEqual({ state: 'VALUE', value: 350 });
   expect(problems).toEqual([]);

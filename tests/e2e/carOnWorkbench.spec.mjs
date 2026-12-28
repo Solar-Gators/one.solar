@@ -3,7 +3,7 @@
  * click opens its Space; one without a Space the person can see is only named; and without a model, without WebGL or when it
  * fails, the page works. A garage lights up its division and lists its subsystems under its name. The picture zooms, and leaves a strip
  * of My work in the window. A panel opens when it's pointed at.
- * The car here is made of six boxes. No console errors.
+ * The Build Space (key MAKE) has a small garage of its own. The car here is made of six boxes. No console errors.
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
@@ -61,6 +61,9 @@ async function addCar(page, bytes = boxCar([['CW Power', 'Cells', 'Modules'], ['
   await sql(page, `insert into vault_parts (part, subsystem_id) values ('CW Power / Cells', '${PACK}')`);
   await putFile(page, bytes);
 }
+/** Gainesville's weather is made up: the tests don't wait for the weather service, or fail when it does. */
+const CLEAR = { properties: { textDescription: 'Clear', cloudLayers: [], presentWeather: [] } };
+test.beforeEach(({ context }) => context.route('https://api.weather.gov/**', (r) => r.fulfill({ json: CLEAR, headers: { 'access-control-allow-origin': '*' } })));
 const tip = (page) => page.locator('.pm-car-tip');
 const D1 = `d:${D}`;
 /** The garages stand and the picture is drawn. */
@@ -217,6 +220,58 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
   expect(problems).toEqual([]);
 });
 
+/** Spaces that belong to no division, by key: { KEY: name }. */
+const alone = (page, all) => sql(page, `insert into pm_projects (key, name, visibility) select key, value, 'team' from jsonb_each_text($1::jsonb) on conflict (key) do update set name = excluded.name, archived_at = null, visibility = 'team'`, [JSON.stringify(all)]);
+const smallDoors = (page) => page.locator('.pm-car-doors [data-door]:not([data-door^="d:"])');
+
+test('the Build Space has a garage by its key, whatever it is called, and none for someone who can\'t see it', async ({ page }) => {
+  test.setTimeout(200000);
+  const problems = await watch(page);
+  await setUp(page);
+  await sql(page, `update pm_projects set archived_at = now() where division_id is null and subsystem_id is null`);
+  await addCar(page);
+  await alone(page, { CWVDR: 'VDR', CWA: 'CW Alpha', CWB: 'CW Beta' });
+  const again = async () => { await page.goto('about:blank'); await open(page, '/projects/#/projects', '.pm-car-canvas'); await ready(page); };
+  await again();
+  await expect(smallDoors(page)).toHaveText(['CW Alpha', 'CW Beta', 'VDR']);   // no Build Space yet: no garage that leads nowhere
+
+  await alone(page, { MAKE: 'CW Zebra shop' });
+  await again();
+  await expect(smallDoors(page)).toHaveText(['CW Alpha', 'CW Beta', 'CW Zebra shop', 'VDR']);
+  const shop = page.locator('.pm-car-doors').getByRole('link', { name: 'CW Zebra shop' });
+  await expect(shop).toHaveAttribute('href', '#/projects/p/MAKE');
+  // no sign covers another, all are in the picture, and the car is under them
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height] of [[1280, 800], [1920, 900], [2400, 900], [814, 842], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    const { w, h, all } = await page.evaluate(() => { const s = document.querySelector('[data-car]'); return { w: s.clientWidth, h: s.clientHeight, all: [...s.querySelectorAll('[data-door]')].map((d) => ({ name: d.textContent, ...s.car.board(d.dataset.door) })) }; });
+    all.forEach((a, i) => {
+      expect(a.x - a.w / 2 >= 0 && a.x + a.w / 2 <= w && a.top >= 0 && a.bottom < h * 0.65, `${width}: ${a.name} is in the picture`).toBe(true);
+      expect(a.letters, `${width}: ${a.name} can be read`).toBeGreaterThan(10);
+      for (const c of all.slice(i + 1)) expect(Math.abs(a.x - c.x) >= (a.w + c.w) / 2 - 1 || a.bottom <= c.top + 1 || c.bottom <= a.top + 1, `${width}: ${a.name} and ${c.name}`).toBe(true);
+    });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(700);
+  // a click on its sign, and Enter on its name
+  const goes = async (act) => { await act(); await expect.poll(() => new URL(page.url()).hash).toBe('#/projects/p/MAKE'); await page.goBack(); await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 20000 }); await ready(page); };
+  const box = await page.locator('.pm-car-canvas').boundingBox(), at = await page.evaluate(() => { const s = document.querySelector('[data-car]'), d = [...s.querySelectorAll('[data-door]')].find((x) => x.textContent === 'CW Zebra shop'); return s.car.board(d.dataset.door); });
+  await goes(() => page.mouse.click(box.x + at.x, box.y + (at.top + at.bottom) / 2));
+  await goes(async () => { await shop.focus(); await page.keyboard.press('Enter'); });
+
+  // more Spaces than small garages: the shop and VDR keep theirs
+  await alone(page, { CWC: 'CW Gamma' });
+  await again();
+  await expect(smallDoors(page)).toHaveText(['CW Alpha', 'CW Zebra shop', 'VDR', 'Other Spaces']);
+  // one they can't see has no garage, and isn't in the list
+  await sql(page, `update pm_projects set visibility = 'private' where key = 'MAKE'`);
+  await again();
+  await expect(smallDoors(page)).toHaveText(['CW Alpha', 'CW Beta', 'CW Gamma', 'VDR']);
+  await expect(page.locator('main')).not.toContainText('CW Zebra shop');
+  expect(problems).toEqual([]);
+});
+
 test('pointing at a panel opens it, leaving closes it, and a click opens the Space of what is lit', async ({ page }) => {
   test.setTimeout(150000);
   await page.setViewportSize({ width: 814, height: 842 });
@@ -302,6 +357,66 @@ test('the picture fills the window down to a strip of My work, and zooms within 
   expect(problems).toEqual([]);
 });
 
+test('the car\'s file is downloaded once and kept; a new model replaces it, a broken one is fetched again, and signing out empties it', async ({ page }) => {
+  test.setTimeout(240000);
+  const problems = await watch(page);
+  await setUp(page);
+  await addCar(page);
+  const file = (path, bytes) => page.evaluate(([p, b64]) => new Promise((ok, bad) => {   // null: gone from the server
+    const r = indexedDB.open('sg-fake-files', 1);
+    r.onsuccess = () => {
+      const s = r.result.transaction('files', 'readwrite').objectStore('files'), key = `vault-models/${p}`;
+      const q = b64 ? s.put(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]), key) : s.delete(key);
+      q.onsuccess = () => (r.result.close(), ok()); q.onerror = () => bad(q.error);
+    };
+  }), [path, bytes && bytes.toString('base64')]);
+  const kept = () => page.evaluate(async () => ((await caches.has('onesolar-car')) ? (await (await caches.open('onesolar-car')).keys()).map((k) => decodeURIComponent(k.url.split('/').pop())) : []));
+  const again = async () => { await page.goto('about:blank'); await open(page, '/projects/#/projects', '[data-car]'); await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 }); };
+  await again();
+  await expect.poll(kept).toEqual([PATH]);
+  // a new page load, and the server hasn't got it any more: it comes from here
+  await file(PATH, null);
+  await again();
+  // a new model is fetched, and the older one goes
+  const NEW = `${uuid('d0')}.glb`, car = boxCar([['CW Power', 'CW Seat']]);
+  await file(NEW, car);
+  await sql(page, `insert into vault_models (path, name, created_at) values ($1, 'y', now() + interval '1 minute')`, [NEW]);
+  await again();
+  await expect.poll(kept).toEqual([NEW]);
+  // half a file, and one that is whole but can't be read, are thrown away and fetched once more
+  const odd = Buffer.from(car);
+  odd.write('????', 20);
+  for (const bad of [car.subarray(0, 200), odd]) {
+    await page.evaluate(async (b64) => { const box = await caches.open('onesolar-car'), [k] = await box.keys(); await box.put(k, new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))); }, bad.toString('base64'));
+    await again();
+    await expect.poll(() => page.evaluate(async () => { const box = await caches.open('onesolar-car'), [k] = await box.keys(); if (!k) return ''; const f = await (await box.match(k)).blob(); return (await f.slice(20, 24).text()) + f.size; })).toBe(`{"as${car.length}`);
+  }
+  // someone else signs in: it goes; the same person: it stays
+  await page.evaluate(async () => { const d = await import('/shared/drafts.js'); d.draftsFor(d.draftOwner()); });
+  await page.waitForTimeout(300);
+  expect(await kept()).toEqual([NEW]);
+  await page.evaluate(async () => (await import('/shared/drafts.js')).draftsFor('a-third-person'));
+  await expect.poll(kept).toEqual([]);
+  // signing out themselves empties it
+  await again();
+  await expect.poll(kept).toEqual([NEW]);
+  await page.evaluate(async () => (await import('/orders/js/auth.js')).auth.signOut());
+  await expect.poll(() => page.evaluate(() => caches.has('onesolar-car'))).toBe(false);
+  expect(problems).toEqual([]);
+});
+
+test('a browser that can\'t keep files still shows the car', async ({ page }) => {
+  test.setTimeout(120000);
+  const problems = await watch(page);
+  await setUp(page);
+  await addCar(page);
+  await page.addInitScript(() => { if (globalThis.CacheStorage) CacheStorage.prototype.open = () => Promise.reject(new DOMException('No', 'SecurityError')); });
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects', '[data-car]');
+  await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
+  expect(problems).toEqual([]);
+});
+
 test('no model, no WebGL, or one that fails: the Spaces and the rest of the page are there', async ({ page }) => {
   test.setTimeout(150000);
   const problems = await watch(page);
@@ -329,10 +444,12 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
   await page.evaluate(() => localStorage.removeItem('pm-car-list'));
 
   libs.length = 0;
+  await alone(page, { MAKE: 'Build' });
   await page.addInitScript(() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : was.call(this, kind, ...a); }; });
   await page.reload();
   await fine();
   await expect(page.locator('[data-car]')).toContainText('can\'t show the car in 3D');
+  await expect(page.locator('.pm-car-list').getByRole('link', { name: 'Build', exact: true })).toHaveAttribute('href', '#/projects/p/MAKE');
   expect(libs, 'nothing is fetched for a browser that can\'t draw it').toEqual([]);
   expect(problems).toEqual([]);
 });
@@ -378,9 +495,20 @@ test.describe('on a phone', () => {
     await page.reload();   // a made-up swipe eats the next tap
     await expect(canvas).toBeVisible({ timeout: 30000 });
     await ready(page);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);   // a reload keeps the place too
+    await page.evaluate(() => scrollTo(0, 0));   // (the sign was under the top bar)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     await page.touchscreen.tap(...await sign(page));
     await seat.tap();
     await expect.poll(() => new URL(page.url()).hash).toBe(href[SEAT]);
+    // the Build Space's garage opens it with one tap
+    await alone(page, { MAKE: 'Build' });
+    await page.goto('about:blank');
+    await open(page, '/projects/#/projects', '.pm-car-canvas');
+    await ready(page);
+    const c = await canvas.boundingBox(), b = await page.evaluate(() => { const s2 = document.querySelector('[data-car]'); return s2.car.board([...s2.querySelectorAll('[data-door]')].find((x) => x.textContent === 'Build').dataset.door); });
+    await page.touchscreen.tap(c.x + b.x, c.y + (b.top + b.bottom) / 2);
+    await expect.poll(() => new URL(page.url()).hash).toBe('#/projects/p/MAKE');
     expect(problems).toEqual([]);
   });
 });

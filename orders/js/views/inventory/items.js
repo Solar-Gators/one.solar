@@ -83,7 +83,7 @@ export async function renderInvItems(el, ctx) {
   const setQuery = () => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ q: state.q, category: state.category, location: state.location, state: state.show === 'active' ? '' : state.show })) if (v) p.set(k, v);
-    history.replaceState(null, '', `#/inventory/items${p.toString() ? `?${p}` : ''}`);
+    history.replaceState(history.state, '', `#/inventory/items${p.toString() ? `?${p}` : ''}`);
   };
   el.querySelector('[data-list-q]').addEventListener('input', (e) => ((state.q = e.target.value), setQuery(), draw()));
   bindListBar(el, { filters, values, onChange: () => {

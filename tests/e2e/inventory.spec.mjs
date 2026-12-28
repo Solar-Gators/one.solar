@@ -119,6 +119,10 @@ test.describe('inventory', () => {
     // The request page now offers receiving it in Inventory.
     await expect(page.locator('#inventory-panel')).toContainText('Receive in Inventory');
 
+    // 143: a number the order had before it moved to a new season opens it too
+    await page.evaluate((x) => window.fakeSql(`update requests set former_numbers = '{WAS-7}' where request_number = '${x}'`), number);
+    await open(page, '/inventory/#/inventory/receive/WAS-7', '[data-line]');
+    await expect(page.locator('h1')).toContainText(number);
     await open(page, `/inventory/#/inventory/receive/${number}`, '[data-line]');
     await page.click('[data-link]');
     await dialog(page).locator('[data-q]').fill('M3x8');

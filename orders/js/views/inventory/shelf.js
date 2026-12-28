@@ -276,13 +276,22 @@ export async function renderInvShelf(el, ctx) {
     await ctx.rerender();
     toast(`${r.name} added to inventory.`);
   });
-  el.querySelector('[data-q]').addEventListener('input', (e) => ((q = e.target.value.trim()), draw()));
+  /** The search is in the address, so it's still there after an item is changed, or on the way back. */
+  const keepAddress = () => {
+    const p = new URLSearchParams(ctx.params.query);
+    if (q) p.set('q', q);
+    else p.delete('q');
+    history.replaceState(history.state, '', `${location.hash.split('?')[0]}${p.size ? `?${p}` : ''}`);
+  };
+  el.querySelector('[data-q]').addEventListener('input', (e) => ((q = e.target.value.trim()), keepAddress(), draw()));
   el.querySelector('.shelf-tabs').addEventListener('click', (e) => {
     const t = e.target.closest('[data-view]');
     if (!t) return;
     view = t.dataset.view;
     q = '';
     el.querySelector('[data-q]').value = '';
+    ctx.params.query?.delete('show');   // they picked another one
+    keepAddress();
     try { localStorage.setItem(VIEW, view); } catch { /* fine without it */ }
     draw();
   });

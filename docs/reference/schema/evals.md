@@ -98,7 +98,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_group_save(id text, name text, members uuid[])` → text · 036:1162 · needs `evals.types`
 - `eval_inbox()` → TABLE(self_id uuid, member_id uuid, member_name text, semes… · 036:1006
 - `eval_input_note_save(eval uuid, body text)` → void · 036:860
-- `eval_member_comment(id uuid, text text)` → void · 036:842
+- `eval_member_comment(id uuid, text text)` → void · 147:54 · The member's comment on their evaluation (036).
 - `eval_questionnaire_remove(id uuid)` → void · 036:1256 · needs `evals.templates`
 - `eval_questionnaire_save(id uuid, name text, questions jsonb)` → uuid · 036:1233 · needs `evals.templates`
 - `eval_questions_for(ce uuid)` → jsonb · 032:43

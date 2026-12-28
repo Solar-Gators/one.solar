@@ -36,6 +36,36 @@ async function page() {
     otherTab: (value, k = key) => on.storage.forEach((f) => f({ key: k, newValue: value === null ? null : JSON.stringify(value) })) };
 }
 
+await test('the lists this browser keeps about a person go when they sign out, and when someone else signs in', async () => {
+  const kept = new Map();
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  globalThis.localStorage = store;
+  globalThis.sessionStorage = {};
+  try {
+    const p = await page();
+    const LISTS = ['onesolar:recent', 'pm.recentItems', 'onesolar:apps'];
+    const fill = () => { for (const k of LISTS) kept.set(k, '[1]'); kept.set('theme', 'dark'); };
+    const left = () => LISTS.filter((k) => kept.has(k));
+    fill();
+    p.pageFor('ana');
+    assert.deepEqual(left(), [], 'nobody knows whose they were');
+    fill();
+    p.pageFor('ana');
+    p.pageFor(null);   // her sign-in ended by itself
+    p.pageFor('ana');
+    assert.deepEqual(left(), LISTS, 'her own stay');
+    p.pageFor('ben');
+    assert.deepEqual(left(), [], 'somebody else');
+    fill();
+    (await import('../shared/forget.js')).forgetPerson();
+    assert.deepEqual(left(), [], 'signed out');
+    assert.equal(kept.get('theme'), 'dark', 'the computer\'s own settings stay');
+  } finally {
+    delete globalThis.localStorage;
+    delete globalThis.sessionStorage;
+  }
+});
+
 await test('a save with someone else\'s sign-in is refused, also before the browser says the sign-in changed', async () => {
   const p = await page();
   p.pageFor('ana');

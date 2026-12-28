@@ -35,7 +35,10 @@ export const FIELD_TYPES = [
   ['text', 'Short text'], ['longtext', 'Long text'], ['richtext', 'Formatted text'], ['integer', 'Whole number'], ['decimal', 'Number'],
   ['date', 'Date'], ['datetime', 'Date and time'], ['checkbox', 'Checkbox'], ['select', 'Dropdown (one choice)'], ['multiselect', 'Dropdown (several choices)'],
   ['user', 'Person'], ['multiuser', 'People'], ['url', 'Link'], ['tags', 'Tags'], ['duration', 'Duration (hours)'], ['currency', 'Money'], ['formula', 'Calculated'],
+  ['files', 'File'], ['pictures', 'Pictures'],   // 148: only a process asks for these (Processes and builders)
 ];
+/** A field with a value of its own on the item, to list, filter, set or require: not worked out, not files. */
+export const holdsValue = (f) => !['formula', 'files', 'pictures'].includes(f.type);
 
 /** The built-in fields a form layout can hold (the title is always there), with their labels. */
 export const BUILTIN_FIELDS = [
@@ -81,13 +84,30 @@ export function layoutFor(cfg, typeId, kind, transitionId = null) {
   ];
 }
 
-/** The moves someone can pick for an item: the workflow's transitions out of its status (not ones their role is shut out of). */
-export function movesFor(cfg, item, { roleIds = [], manage = false } = {}) {
+/** 148: a making Space has a role with the key "builder"; its moves belong to a process's own list of builders (pm_builders), not to a role. */
+export const builderRole = (cfg) => cfg.roles?.find((r) => r.key === 'builder')?.id || null;
+/** Is this kind of work a process: does its workflow have moves only builders make? */
+export const isProcess = (cfg, type) => {
+  const role = builderRole(cfg);
+  return !!role && !!type && cfg.transitions.some((t) => t.workflow_id === type.workflow_id && t.role_ids?.includes(role));
+};
+/** A move only for "me as the requester / owner" isn't offered to anyone else. Any other condition is left to the database. */
+const mineOnly = (c, item, me) => {
+  if (c?.any) return c.any.some((x) => mineOnly(x, item, me));
+  const col = { reporter: 'reporter_id', owner: 'owner_id' }[c?.f];
+  return !col || c.op !== 'eq' || c.v !== 'me' || !me || item[col] === undefined || item[col] === me;
+};
+
+/** The moves someone can pick for an item: the workflow's transitions out of its status (not ones they're shut out of). */
+export function movesFor(cfg, item, { roleIds = [], manage = false, lead = false, me = null } = {}) {
   const type = cfg.types.find((t) => t.id === item.type_id);
   if (!type) return [];
+  const builder = builderRole(cfg);
+  const builds = lead || !!cfg.builders?.some((x) => x.type_id === type.id && x.user_id === me);
   return cfg.transitions
     .filter((t) => t.workflow_id === type.workflow_id && (t.from_status === item.status_id || !t.from_status) && t.to_status !== item.status_id)
-    .filter((t) => manage || !t.role_ids?.length || t.role_ids.some((r) => roleIds.includes(r)))
+    .filter((t) => manage || !t.role_ids?.length || t.role_ids.some((r) => (r === builder ? builds : roleIds.includes(r))))
+    .filter((t) => mineOnly(t.conditions, item, me))
     .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
 }
 

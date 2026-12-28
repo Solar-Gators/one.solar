@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { esc, fmtDate, fmtDateTime, plainText, errorBox } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
+import { whereTo, lineWords } from '../../../shared/open-requests.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
 
@@ -26,7 +27,7 @@ export async function renderOsInbox(el, { params }) {
   let failed = null;       // the updates didn't load
   let failedWait = null;   // what's waiting didn't load: never "all caught up"
   const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
-  const todo = waiting.filter((r) => safeHref(r.href));
+  const todo = waiting.filter((r) => safeHref(r.href)).map((r) => ({ ...r, href: whereTo(r), title: lineWords(r.title), note: lineWords(r.note) }));
   setInboxCount(todo.length);
   const updates = tab === 'updates';
   // an update: the dot marks one you haven't read; its time is when it happened

@@ -300,7 +300,7 @@ Invite links (076) apply on merge as well; nothing to run by hand.
   their own invitations), or hide the card in Admin → Home screen.
 - **The database:** only on a database with no event data worth keeping: drop the `ev_*` tables and the `ev_*` /
   `evx_*` functions; delete the `events.*` permissions and their role grants; delete 064 from the migration ledger
-  (041); set `REQUIRED_SCHEMA_VERSION` back to 63. Test it on a copy first.
+  (041); set `SCHEMA_VERSION` (`shared/version.js`) back to 63. Test it on a copy first.
 - **Scheduling only:** reverting the PR hides polls and schedules; shifts stay as events with `kind = 'shift'` and keep
   their attendance. Undoing 075 itself is a hand-written script (drop its tables and functions, put back 064's
   versions of the functions it replaced); don't, unless the data isn't worth keeping.

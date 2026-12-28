@@ -7,7 +7,7 @@
 import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { newId } from '../../projects/core.js';
-import { loadConfig, smartDefaults, createItemDialog, toast, friendly, can, itemHref } from './kit.js';
+import { loadConfig, smartDefaults, unclaimed, createItemDialog, toast, friendly, can, itemHref } from './kit.js';
 
 /**
  * The one-line form. ctx: what the new item gets from where it's added ({ project_id, status_id, parent_id,
@@ -92,7 +92,7 @@ export function bindQuickAdd(root, { b, done }) {
     if (!type) return toast('This Space has no kinds of work yet. Add one in Settings → Kinds of work.', 'bad');
     // a board column's status only if this kind of item's workflow has it
     const status = ctx.status_ids?.find((sid) => cfg.statusById.get(sid)?.workflow_id === type.workflow_id) || (cfg.statusById.get(ctx.status_id)?.workflow_id === type.workflow_id ? ctx.status_id : undefined);
-    const p = { ...smartDefaults(b, project, given), project_id: projectId, type_id: type.id, title, ...(status ? { status_id: status } : {}) };
+    const p = { ...smartDefaults(b, project, given), ...unclaimed(cfg, type.id, given), project_id: projectId, type_id: type.id, title, ...(status ? { status_id: status } : {}) };
     input.disabled = true;
     form.classList.add('is-saving');
     try {

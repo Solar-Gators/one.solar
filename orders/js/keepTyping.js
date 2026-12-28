@@ -53,7 +53,11 @@ export function saved(name, sent) {
 /** `sent` was posted: it leaves the box, and what was typed after it stays. Returns the box (null if the page was left). */
 export function clearSent(name, sent) {
   const box = liveBox(name);
-  if (!box) return dropDraft(name), null;
+  if (!box) {
+    const rest = kept(name)?.value.startsWith(sent) ? kept(name).value.slice(sent.length).trimStart() : '';
+    return rest ? keepDraft(name, rest, '') : dropDraft(name), null;
+  }
+  document.querySelector(`[data-typing-back="${CSS.escape(name)}"]`)?.remove();
   if (box.value.startsWith(sent)) box.value = box.value.slice(sent.length).trimStart();
   box.dispatchEvent(new Event('input', { bubbles: true }));
   const area = box.richEditor?.area;
@@ -106,7 +110,7 @@ export function restoreTyping(el) {
     const changed = draft.was !== null && draft.was !== saved;
     const note = document.createElement('p');
     note.className = 'hint';
-    note.dataset.typingBack = '';
+    note.dataset.typingBack = name;
     note.setAttribute('role', 'status');
     note.innerHTML = `What you were writing is back${changed ? '. Someone changed the saved text since, and saving yours replaces it' : ', not saved yet'}. <button type="button" class="link-btn">Throw it away</button>`;
     note.querySelector('button').onclick = () => {

@@ -2,10 +2,15 @@
  * What someone is still writing, kept so an expired sign-in (or a reload) doesn't lose it: they sign in again in the
  * same tab and it's back in its box (orders/js/keepTyping.js fills the boxes).
  *
+ * Solar Evals keeps its unsaved answers here too (evals/index.html), and once.js the id of a save that wasn't answered.
+ *
  * Shared lab computers: it's kept in this browser tab only (sessionStorage: closing the tab clears it), under the
  * person who wrote it, for at most 12 hours. It goes when it's saved or thrown away, when that person signs out
  * themselves (in any tab), and when anyone else signs in. Only the words in the box are kept, never a sign-in.
+ * The 3D car's file goes by the same rule (car-file.js).
  */
+import { dropCarFile, carFileOf } from './car-file.js';
+
 const PREFIX = 'onesolar:draft:';
 const SIGNED_OUT = 'onesolar:signed-out-at';   // when someone last pressed "Sign out" in this browser (for its other tabs)
 const HOURS = 12;
@@ -37,6 +42,7 @@ export function draftsFor(uid) {
   owner = uid;
   since = Date.now();
   sweep();
+  carFileOf(uid);
 }
 
 export const draftOwner = () => owner;
@@ -88,6 +94,7 @@ export function draftsWork() {
 export function forgetDrafts() {
   try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch { /* storage blocked */ }
   sweep();
+  dropCarFile();
 }
 
 /** Did someone press "Sign out" (here or in another tab)? If not, the sign-in just ended by itself. */

@@ -46,7 +46,7 @@ export async function renderInvReceive(el, ctx) {
   const receivable = (l) => ['Ordered', 'Received'].includes(l.status);
 
   el.innerHTML = `${takeFlash()}${header(request ? `Receive ${esc(request.request_number)}` : 'Receive',
-    request ? `${esc(request.title)} · ${esc(request.status)}` : 'Deliveries from Orders that aren\'t all here yet. Receive what arrived, even part of a line.',
+    request ? `${esc(request.title)} · ${esc(request.status)}` : 'Deliveries from Orders that aren\'t all put away yet. Receive what arrived, even part of a line.',
     `<button type="button" class="btn" data-manual>Receive something else</button>${request ? '<a class="btn btn-ghost" href="#/inventory/receive">Everything to receive</a>' : ''}`)}
     <form class="inv-find" data-find role="search"><input type="search" name="n" placeholder="Request number, e.g. RSG-0042" aria-label="Request number" value="${esc(number || '')}"><button class="btn" type="submit">Open</button></form>
     ${request && !['Ordered', 'Received'].includes(request.status) ? `<div class="alert alert-warning">${esc(request.request_number)} is "${esc(request.status)}". Only ordered requests can be received: approved isn't ordered until the Treasurer marks it Ordered.</div>` : ''}
@@ -58,7 +58,7 @@ export async function renderInvReceive(el, ctx) {
         const done = Number(l.outstanding) <= 0;
         return `<tr data-line="${esc(l.line_id)}" class="${done ? 'is-done' : ''}">
           <td data-label="Line"><strong>${esc(l.item_name || 'Item')}</strong>${l.part_number ? ` <span class="mono small">${esc(l.part_number)}</span>` : ''}
-            <div class="muted small">${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div></td>
+            <div class="muted small">${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
           <td class="num" data-label="Ordered">${esc(fmtNum(l.quantity))}</td>
           <td class="num" data-label="Received">${esc(fmtNum(l.received))}${done ? ' <span class="chip chip-tone tone-green">all here</span>' : ''}</td>
           <td data-label="Item in Inventory">${l.link ? `<a href="${itemHref(l.link.item_id)}">${esc(l.link.name)}</a>${Number(l.link.units_per) !== 1 ? ` <span class="muted small">(1 ordered = ${esc(fmtNum(l.link.units_per))} ${esc(l.link.unit)})</span>` : ''}

@@ -9,6 +9,7 @@ import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
 import { budgetRows } from './workflow.js';
 import { shownPermission } from '../../shared/shown-words.js';
+import { saveOnce, postOnce } from './once.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
 // cost_changes arrives with migration 004. Until a database has it, fall back to
@@ -85,8 +86,8 @@ async function selectRequests(build) {
 /** Turn a Supabase/PostgREST error into an Error with a `details` list. */
 function toError(e) {
   const err = new Error(e.message || 'Something went wrong.');
-  err.details = e.details ? String(e.details).split('\n').filter(Boolean) : [];
   err.code = e.code || '';
+  err.details = e.details && err.code ? String(e.details).split('\n').filter(Boolean) : [];   // no code: no answer came, and the details are the browser's own (lines of code)
   err.conflict = e.code === 'OS409'; // 045: someone else saved this after the page read it
   err.repeat = e.code === 'OS410'; // 048: this file was imported before
   return err;
@@ -443,7 +444,12 @@ export const api = {
 
   /** Every ledger row (purchases on their own, and the Treasurer's extras on requests), or null before 018. */
   async listPurchases() {
-    return remember('purchase', unwrapOr(null, await supabase.from('finance_purchases').select('*').order('created_at')));
+    const [list, refunds] = await Promise.all([supabase.from('finance_purchases').select('*').order('created_at'), supabase.rpc('finance_refunds', {})]);
+    // 144: which order a refund is for, and whether that order still counts: p.refund = { request_id, number, status }
+    const of = new Map((unwrapOr(null, refunds) || []).map((x) => [x.id, x]));
+    const purchases = remember('purchase', unwrapOr(null, list));
+    for (const p of purchases || []) if (of.has(p.id)) p.refund = of.get(p.id);
+    return purchases;
   },
   /** Create (id null; pass request_id to add the extras for a request) or update. Returns the id. */
   async savePurchase(id, fields) {
@@ -453,6 +459,19 @@ export const api = {
     if (!res.checked) return out;
     seen.set(`purchase:${out.id}`, out.updated_at);
     return out.id;
+  },
+  /**
+   * Add a purchase, once: `form` is any object that lives as long as the window it's typed in, and holds its id. Sent
+   * again from that window after a lost connection it's the same purchase, with what was changed there since. Another
+   * window, also of the same kind, always adds a purchase of its own.
+   */
+  async addPurchaseOnce(form, fields) {
+    form.id ||= crypto.randomUUID();
+    const r = await saveOnce(form.id, 'purchase', { fields }, async () => ({ id: await this.savePurchase(null, fields) }));
+    const { id, updated_at } = r.result;
+    if (updated_at) seen.set(`purchase:${id}`, updated_at);
+    if (!r.same) await this.savePurchase(id, fields);
+    return id;
   },
   /**
    * 137: several at once, all or none, each with the checks savePurchase has: [{ id | request_id, fields }], or for a request
@@ -534,19 +553,19 @@ export const api = {
   async attachmentCounts(kind) {
     return unwrapOr({}, await supabase.rpc('attachment_counts', { p_kind: kind })) || {};
   },
-  async uploadAttachment(kind, ownerId, file, label = '') {
+  async uploadAttachment(kind, ownerId, file, label = '', add = null) {   // add(path): lists the file some other way (148)
     const safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
     const path = `${kind}/${ownerId}/${crypto.randomUUID()}-${safe}`;
     const up = await supabase.storage.from('attachments').upload(path, file, { contentType: file.type || undefined, upsert: false });
     if (up.error) throw toError({ message: /mime|type/i.test(up.error.message) ? `"${file.name}" isn't a file type that can be attached.` : up.error.message });
-    const res = await supabase.rpc('add_attachment', {
-      p_kind: kind, p_owner: ownerId, p_path: path, p_url: null, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label,
-    });
-    if (res.error) {
+    try {
+      return add ? await add(path) : unwrap(await supabase.rpc('add_attachment', {
+        p_kind: kind, p_owner: ownerId, p_path: path, p_url: null, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label,
+      }));
+    } catch (err) {
       await supabase.storage.from('attachments').remove([path]); // don't leave an unlisted file behind
-      throw toError(res.error);
+      throw err;
     }
-    return res.data;
   },
   async addAttachmentLink(kind, ownerId, url, label = '') {
     return unwrap(await supabase.rpc('add_attachment', {
@@ -620,7 +639,7 @@ export const api = {
     unwrap(await supabase.rpc('move_sponsor_card', { p_id: id, p_stage: stage, p_position: position }));
   },
   async addSponsorComment(id, body) {
-    unwrap(await supabase.rpc('add_sponsor_comment', { p_id: id, p_body: body }));
+    await postOnce(`sponsor:${id}:comment`, 'sponsor_note', { id, body }, async () => unwrap(await supabase.rpc('add_sponsor_comment', { p_id: id, p_body: body })));
   },
   async setSponsorWatch(id, userId, on) {
     unwrap(await supabase.rpc('set_sponsor_watch', { p_id: id, p_user: userId, p_on: on }));
@@ -665,7 +684,7 @@ export const api = {
     unwrap(await supabase.rpc('claim_sponsor_card', { p_id: id, p_on: on }));
   },
   async logSponsorContact(id, date, note) {
-    unwrap(await supabase.rpc('log_sponsor_contact', { p_id: id, p_date: date || null, p_note: note }));
+    await postOnce(`sponsor:${id}:contact`, 'sponsor_contact', { id, date: date || '', note }, async () => unwrap(await supabase.rpc('log_sponsor_contact', { p_id: id, p_date: date || null, p_note: note })));
   },
   /** Rename (or merge, or with '' remove) a tag on every card. Returns how many cards changed. */
   async renameSponsorTag(from, to) {
@@ -726,6 +745,7 @@ export const api = {
     const res = !id && clientToken
       ? await checkedRpc('save_request_once', { p_client_token: clientToken, p_request: request, p_items: items, p_action: action }, 'save_request', plain)
       : await supabase.rpc('save_request', plain);
+    if (res.error && !id && clientToken) throw Object.assign(toError(res.error), { safeToRetry: true });
     const number = unwrap(res);
     if (action === 'submit') deliver();
     return number;
@@ -779,6 +799,10 @@ export const api = {
     return unwrap(await supabase.rpc('fix_request_wording', { p_id: id, p_request: request, p_items: items }));
   },
 
+  /** 144: what to say before cancelling: { total, refunded (null: not for them to see), here: [names of items that came] }. Null before 144. */
+  async cancelFacts(id) {
+    return unwrapOr(null, await supabase.rpc('cancel_facts', { p_id: id }));
+  },
   /** The Treasurer: an approved request isn't going to be ordered after all (migration 024). */
   async cancelRequest(id, reason) {
     unwrap(await supabase.rpc('cancel_request', { p_id: id, p_reason: reason }));

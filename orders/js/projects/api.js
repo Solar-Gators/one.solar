@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
+import { postOnce } from '../once.js';
 import { spaceWords } from './core.js';
 import { shownSpaceRole } from '../../../shared/shown-words.js';
 
@@ -49,7 +50,7 @@ export const pm = {
   /** Who is in a subsystem (People): they can work in its Space without being added to it. */
   subsystemPeople: async (id) => unwrap(await supabase.from('person_org').select('user_id, leads').eq('subsystem_id', id).order('leads', { ascending: false })),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
-  templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
+  templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, suggest:config->suggest, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),
   divisions: () => rows(() => supabase.from('org_divisions').select('*').order('sort').order('name').order('id')),
   /** The 3D car for the first page (140): { path, parts }, or null. */
@@ -58,20 +59,22 @@ export const pm = {
 
   /** Everything that says how a project works. */
   async config(projectId) {
-    const [roles, members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations] = await Promise.all([
+    const [roles, members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations, builders] = await Promise.all([
       of('pm_roles', projectId, 'sort'), rows(() => supabase.from('pm_members').select('*').eq('project_id', projectId).order('user_id')),
       of('pm_workflows', projectId, 'created_at'), of('pm_statuses', projectId, 'sort'), of('pm_transitions', projectId, 'sort'), of('pm_types', projectId, 'sort'),
       of('pm_fields', projectId, 'sort'), of('pm_layouts', projectId), of('pm_sprints', projectId, 'created_at'), of('pm_views', projectId, 'name'),
-      of('pm_automations', projectId, 'created_at'),
+      of('pm_automations', projectId, 'created_at'), rows(() => supabase.from('pm_builders').select('*').eq('project_id', projectId).order('added_at').order('user_id')),
     ]);
-    return { roles: roles.map((r) => ({ ...r, name: shownSpaceRole(r.name), keptName: r.name })), members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations };
+    return { roles: roles.map((r) => ({ ...r, name: shownSpaceRole(r.name), keptName: r.name })), members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations, builders };
   },
   /** Statuses and types of several projects at once (cross-project boards and timelines). */
   async shapes(projectIds) {
-    if (!projectIds.length) return { statuses: [], types: [], transitions: [], fields: [], layouts: [] };
+    if (!projectIds.length) return { statuses: [], types: [], transitions: [], fields: [], layouts: [], roles: [], builders: [] };
     const get = (t) => rows(() => supabase.from(t).select('*').in('project_id', projectIds).order('id'));
-    const [statuses, types, transitions, fields, layouts] = await Promise.all([get('pm_statuses'), get('pm_types'), get('pm_transitions'), get('pm_fields'), get('pm_layouts')]);
-    return { statuses, types, transitions, fields, layouts };
+    const [statuses, types, transitions, fields, layouts, roles, builders] = await Promise.all([get('pm_statuses'), get('pm_types'), get('pm_transitions'), get('pm_fields'), get('pm_layouts'),
+      rows(() => supabase.from('pm_roles').select('*').in('project_id', projectIds).eq('key', 'builder').order('id')),   // 148: only the making Spaces have one
+      rows(() => supabase.from('pm_builders').select('*').in('project_id', projectIds).order('type_id').order('user_id'))]);
+    return { statuses, types, transitions, fields, layouts, roles, builders };
   },
   /** { total, items }; with `q`, an item found by what's written in it says where: found { in, text, q } (139). */
   search: async (p) => sayWhat(await call('pm_search', { p: only(p) }), p.q),
@@ -168,6 +171,13 @@ export const pm = {
   saveRole: (projectId, id, p) => call('pm_save_role', { p_project: projectId, p_id: id, p }),
   deleteRole: (id) => call('pm_delete_role', { p_id: id }),
   setMember: (projectId, userId, roleId) => call('pm_set_member', { p_project: projectId, p_user: userId, p_role: roleId }),
+  /** 148: a making Space: who builds a process, and one more process ({ name, icon, color, copy_from }). */
+  setBuilder: (typeId, userId, on) => call('pm_set_builder', { p_type: typeId, p_user: userId, p_on: on }),
+  addProcess: (projectId, p) => call('pm_add_process', { p_project: projectId, p }),
+  /** 148: what a process asks for, all at once; file and picture answers. */
+  saveQuestions: (typeId, p) => call('pm_save_questions', { p_type: typeId, p }),
+  addFile: (itemId, field, path, file, label, width) => call('pm_add_file', { p_item: itemId, p_field: field, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label, p_width: width }),
+  setPicture: (id, p) => call('pm_set_picture', { p_id: id, p }),
   saveType: (projectId, id, p) => call('pm_save_type', { p_project: projectId, p_id: id, p }),
   saveWorkflow: (projectId, id, p) => call('pm_save_workflow', { p_project: projectId, p_id: id, p }),
   saveField: (projectId, id, p) => call('pm_save_field', { p_project: projectId, p_id: id, p }),
@@ -196,7 +206,10 @@ export const pm = {
   transition: (id, transitionId, p = {}) => call('pm_transition', { p_id: id, p_transition: transitionId, p }),
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
-  comment: (itemId, body, mentions) => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }),
+  /** Sent again after a lost connection it's still posted once (once.js). */
+  comment: (itemId, body, mentions) => postOnce(`item:${itemId}:comment`, 'item_comment', { item: itemId, body, mentions },
+    () => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }))
+    .catch((err) => { err.message = spaceWords(err.message); throw err; }),
   /** 139: pin a comment to the top of its item, or unpin it. */
   pinComment: (id, on) => call('pm_pin_comment', { p_id: id, p_on: on }),
   /** 139: a folder path next to the item's files (text only), and a name for a file, link or path. */

@@ -207,8 +207,16 @@ test.describe('signed in as an Admin', () => {
       await open(page, '/orders/', '#os-version-banner.updating');
       await open(page, '/evals/?fake', '#os-version-banner.updating');
       await setSchema(+1);
-      await open(page, '/orders/', '#os-version-banner.reload');
+      await open(page, '/orders/', '#os-version-banner.updating');   // the new pages aren't there yet: nothing to reload
+      await expect(page.locator('#os-version-banner')).toContainText('on its way');
+      await expect(page.locator('#os-version-banner [data-version-reload]')).toHaveCount(0);
+      // …and once they are (the server hands out a build with a commit, and a newer version.json): Reload.
+      await page.route('**/shared/version.js*', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace("VERSION = 'dev'", "VERSION = 'old'") }); });
+      await page.route('**/version.json*', (route) => route.fulfill({ json: { sha: 'new' } }));
+      await open(page, '/evals/?fake', '#os-version-banner.reload [data-version-reload]');
     } finally {
+      await page.unroute('**/shared/version.js*');
+      await page.unroute('**/version.json*');
       await setSchema(0);
     }
   });
@@ -218,7 +226,14 @@ test.describe('signed in as an Admin', () => {
     const side = page.locator('.os-side');
     await expect(side.locator('.os-app.open #main-nav')).toBeVisible();   // Orders' own pages, under Orders
     await expect(side.locator('.os-apps')).toContainText('Workbench');
-    await side.locator('details.os-more summary').click();
+    // its headings are the home screen's; one that's folded stays folded, also after a reload
+    await expect(side.locator('.os-head')).toHaveText(['Team apps', 'Engineering tools', 'Links']);
+    await side.locator('.os-head', { hasText: 'Engineering tools' }).click();
+    await expect(side.locator('a', { hasText: 'Scope Map' })).toBeHidden();
+    await page.reload();
+    await expect(side.locator('.os-head')).toHaveCount(3);
+    await expect(side.locator('a', { hasText: 'Scope Map' })).toBeHidden();
+    await side.locator('.os-head', { hasText: 'Engineering tools' }).click();
     await side.locator('a', { hasText: 'Scope Map' }).first().click();
     await expect(page).toHaveURL(/\/scope-map\//);
     await expect(page.locator('#pageTitle')).toBeVisible();

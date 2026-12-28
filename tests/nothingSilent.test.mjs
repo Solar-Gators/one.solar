@@ -190,7 +190,7 @@ await test('many changed in one go are one line that lists them; reading it read
   await clear();
 });
 
-await test('147: approved, then ordered: the requester is told each time, on one line; nobody else is', async () => {
+await test('149: approved, then ordered: the requester is told each time, on one line; nobody else is', async () => {
   const r = await request('Solder', 'Submitted', mia, [wes, admin]);
   await item('Solder the pack', sam, r.id);
   await by(admin, 'review_request', r.id, 'approve', 'Get two');
@@ -204,7 +204,7 @@ await test('147: approved, then ordered: the requester is told each time, on one
   await clear();
 });
 
-await test('147: not for what you did yourself, an import, or a request from before; undoing takes it away, or says so', async () => {
+await test('149: not for what you did yourself, an import, or a request from before; undoing takes it away, or says so', async () => {
   const own = await request('My own', 'Submitted', admin);
   await status(own, 'Approved', admin);
   await request('Old one', 'Ordered');
@@ -222,7 +222,7 @@ await test('147: not for what you did yourself, an import, or a request from bef
   await clear();
 });
 
-await test('147: each of the two can be turned off', async () => {
+await test('149: each of the two can be turned off', async () => {
   await by(mia, 'update_my_notification_events', { approved: { inbox: false } });
   const r = await request('Half quiet');
   await by(admin, 'review_request', r.id, 'approve', '');
@@ -233,7 +233,7 @@ await test('147: each of the two can be turned off', async () => {
   await clear();
 });
 
-await test('147: blocking an item says so, with the reason', async () => {
+await test('149: blocking an item says so, with the reason', async () => {
   const mine = await by(admin, 'pm_create_item', randomUUID(), { project_id: space.id, type_id: type, title: 'Weld' });
   const says = async (p) => {
     await by(admin, 'pm_update_item', mine.id, null, p);

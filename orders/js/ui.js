@@ -650,3 +650,32 @@ export function adminSideNav(root) {
 
 /** Ask for a line of text in a one.solar dialog (shared/ask.js, which also has ask() for yes / no). */
 export { askText } from '../../shared/ask.js';
+
+/** What came back so far for a purchase on Finances (a ledger line): "$60.00 of $108.60". '' when nothing did. */
+export function refundedSoFar({ amount, refunded }) {
+  if (!(refunded > 0)) return '';
+  const more = Math.round((refunded - amount) * 100) / 100;
+  return more > 0 ? `${fmtMoney(refunded)}, ${fmtMoney(more)} more than it cost` : more === 0 ? `${fmtMoney(refunded)}, all of it` : `${fmtMoney(refunded)} of ${fmtMoney(amount)}`;
+}
+
+/** Why this much can't come back for a purchase: more than what's left of its cost. '' when it can. */
+export function tooMuchBack({ amount, refunded = 0 }, back) {
+  const left = Math.max(0, Math.round((amount - refunded) * 100) / 100);
+  if (back <= left) return '';
+  if (!(refunded > 0)) return `That's more than the ${fmtMoney(amount)} it cost.`;
+  return left ? `That's more than the ${fmtMoney(left)} that's left. It cost ${fmtMoney(amount)}, and ${fmtMoney(refunded)} was refunded already.` : `All of the ${fmtMoney(amount)} it cost was refunded already.`;
+}
+
+/** What to know before cancelling an order (144), as sentences. facts: api.cancelFacts(); refunded is null for who doesn't see Finances. */
+export function cancelNotes(facts) {
+  if (!facts) return [];
+  const back = Number(facts.refunded);
+  const total = Number(facts.total);
+  const here = (facts.here || []).map((x) => `"${x}"`);   // a name can have a comma in it
+  const names = here.length > 3 ? `${here.slice(0, 3).join(', ')} and ${here.length - 3} more` : here.join(', ');
+  return [
+    ...(back > 0 ? [back < total ? `${fmtMoney(back)} of its ${fmtMoney(total)} was refunded already, so cancelling takes the other ${fmtMoney(total - back)} off the budget.`
+      : back > total ? `${fmtMoney(back)} was refunded already, ${fmtMoney(back - total)} more than the ${fmtMoney(total)} it cost. Cancelling stops counting that ${fmtMoney(back - total)} too.`
+      : `Its ${fmtMoney(total)} was refunded already, so cancelling changes nothing in the budget.`] : []),
+    ...(here.length ? [`Already here: ${names}. Cancelling takes ${here.length === 1 ? 'its' : 'their'} cost off the budget too. To keep counting what came, don't cancel: use Edit items on the order to take off what isn't coming.`] : [])];
+}

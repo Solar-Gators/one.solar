@@ -8,7 +8,7 @@ import { esc, takeFlash } from '../../ui.js';
 import { needsDatabase, loadBase, loadConfig, shapesFor, header, projectTop, pairSwitch, spaceTab, projectHref, itemHref } from './kit.js';
 import { renderList } from './list.js';
 import { renderBoard } from './board.js';
-import { cycleSwitch, bindCycleSwitch, carFilter } from './cycles.js';
+import { cycleSwitch, bindCycleSwitch, carFilter, carsAt, otherCarNote } from './cycles.js';
 import { stayAfterNew } from './command.js';
 import { bindPeekLinks, openPeek } from '../../peek.js';
 
@@ -54,12 +54,13 @@ export async function renderProject(el, ctx) {
       <div class="form-actions"><a class="btn btn-primary" href="#/projects/all">All Spaces</a></div></section>`;
     return;
   }
+  carsAt(b, project.id);
   const cfg = await loadConfig(b, project.id);
   const scope = { b, project, cfg, cfgOf: () => cfg, statuses: cfg.statuses, types: cfg.types, fields: cfg.fields, projectIds: [project.id],
     rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b), pair: pairSwitch(project, tab, cfg) };
   const work = !['settings', 'docs', 'files'].includes(tab);
   // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings or Files)
-  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, '', cfg)}<div class="pm-under">${work ? cycleSwitch(b) : pairSwitch(project, tab, cfg)}</div><div data-body></div>`;
+  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, work ? cycleSwitch(b) : '', cfg)}${work ? otherCarNote(b) : `<div class="pm-under">${pairSwitch(project, tab, cfg)}</div>`}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   stayAfterNew(project.id, ctx.rerender);   // the top bar's + New item adds to this Space and stays on this page
   const body = el.querySelector('[data-body]');
@@ -76,6 +77,7 @@ export async function renderAcross(el, ctx) {
   if (missing) return void (el.innerHTML = missing);
   const which = ctx.params.parts[0];
   const b = await loadBase();
+  carsAt(b, 'team');
   // 063: the car cycles chosen at the top (this car, the next, both, everything)
   const projectIds = b.projects.filter((p) => !p.archived_at).map((p) => p.id);   // 074: every space; the car filters the work
   const shapes = await shapesFor(b, projectIds);
@@ -83,7 +85,7 @@ export async function renderAcross(el, ctx) {
     rerender: ctx.rerender, params: ctx.params, base: `#/projects/${which}`, only: carFilter(b) };
   const titles = { boards: ['Boards', 'Boards across spaces: statuses with the same name share a column.'], timeline: ['Timeline', 'Every Space on one timeline, with the dependencies between them.'],
     calendar: ['Calendar', 'Deadlines, milestones and Space events.'], list: ['All work', 'Search every item you can see.'] };
-  el.innerHTML = `${takeFlash()}${header(titles[which][0], titles[which][1])}${cycleSwitch(b)}<div data-body></div>`;
+  el.innerHTML = `${takeFlash()}${header(titles[which][0], titles[which][1], cycleSwitch(b))}${otherCarNote(b)}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   const body = el.querySelector('[data-body]');
   if (!projectIds.length) return void (body.innerHTML = `<div class="empty"><p><strong>No Spaces yet.</strong></p><p><a class="btn btn-primary" href="#/projects/all">Spaces</a></p></div>`);

@@ -7,6 +7,7 @@
  * Status, Approved date, …). Column objects are the same shape as ui.js COLUMNS.
  */
 import { COLUMNS, priorityTag, statusLabel, optionChip, isSelfApproved } from './ui.js';
+import { FINISHED } from '../../shared/open-requests.js';
 import { requestFields, getValue, displayValue, fieldOptions, answerable } from './formFields.js';
 
 export const LISTS = {
@@ -104,7 +105,6 @@ export function listSort(listName, config) {
  */
 /** The Status filter's "Open" choice: everything not finished. */
 export const OPEN = '@open';
-const FINISHED = ['Received', 'Rejected', 'Cancelled'];
 
 export function availableFilters(config) {
   return [

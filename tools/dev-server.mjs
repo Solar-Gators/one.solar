@@ -10,7 +10,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { supabaseUrl } from './csp.mjs';
@@ -44,7 +44,7 @@ const PRACTICE_MARK = `<style>.practice-mark{position:fixed;z-index:3000;top:0;l
 const PRACTICE_MORE = globalThis.practiceMore || '', PRACTICE_FILES = globalThis.practiceFiles || {};
 // A page an earlier "npm run dev" saved for offline use would still know the real address: forget them all.
 const PRACTICE_SW = `self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.registration.unregister())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'onesolar-car').map((k) => caches.delete(k)))).then(() => self.registration.unregister())));
 `;
 function forPractice(path, body) {
   if (path === '/sw.js') return PRACTICE_SW;
@@ -58,14 +58,15 @@ function forPractice(path, body) {
 
 /**
  * --fake: the in-browser database, ready-made. tools/fake-supabase.js would otherwise run every migration in each new
- * browser (many seconds each time). This runs the same stub and the same MIGRATIONS list (read from that file) once,
- * here, and hands the result to new browsers as a tarball. It's rebuilt when a migration or the list changes.
+ * browser (many seconds each time). This runs the same stub (read from that file) and every migration in the folder once,
+ * here, and hands the result to new browsers as a tarball. It's rebuilt when a migration changes.
  */
+const migrationNames = async () => (await readdir(join(ROOT, 'supabase/migrations'))).filter((f) => f.endsWith('.sql')).sort();
 let snapshot = null; // { key, blob: Promise<Buffer> }
 async function fakeSnapshot() {
   const src = await readFile(join(ROOT, 'tools/fake-supabase.js'), 'utf8');
   const stub = src.match(/const STUB = `([\s\S]*?)`;/)[1];
-  const names = src.match(/const MIGRATIONS = \[([^\]]*)\]/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
+  const names = await migrationNames();
   const files = await Promise.all(names.map((n) => readFile(join(ROOT, 'supabase/migrations', n), 'utf8')));
   const key = createHash('sha256').update([stub, ...names, ...files].join('\n-- next file --\n')).digest('hex');
   if (snapshot?.key !== key) {
@@ -100,6 +101,10 @@ createServer(async (req, res) => {
       console.error('Fake backend: could not build the ready-made database', e);
       res.writeHead(500, { 'Content-Type': 'text/plain' }).end(String(e.message || e));
     }
+    return;
+  }
+  if (FAKE && path === '/__fake/migrations.json') {
+    res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify(await migrationNames()));
     return;
   }
   // Like GitHub Pages: /evals → /evals/ (so the page's relative links work).

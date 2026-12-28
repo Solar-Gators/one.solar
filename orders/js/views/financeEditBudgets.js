@@ -444,7 +444,7 @@ export async function moveCategory(name, mode, { lines, categories, budgets, sea
   /** What was looking at this category looks at the other one now (its own page has a new address). */
   const follow = (to) => {
     if (key(view.category) === key(name)) view.category = to;
-    if (view.page && key(view.page) === key(name)) history.replaceState(null, '', `#/finances/budget${to ? `/${encodeURIComponent(to)}` : ''}`);
+    if (view.page && key(view.page) === key(name)) history.replaceState(history.state, '', `#/finances/budget${to ? `/${encodeURIComponent(to)}` : ''}`);
   };
   if (deleting && !using.length) {
     if (!(await ask({ title: `Delete the "${name}" category and its budget?`, ok: 'Delete category', danger: true }))) return;

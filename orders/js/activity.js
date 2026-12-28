@@ -11,8 +11,12 @@ import { auth } from './auth.js';
 import { esc, fmtDate, fmtDateTime, initials, isDeleted, renderRichText } from './ui.js';
 import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
+import { carryTyping, clearSent, liveBox, restoreTyping } from './keepTyping.js';
 import { ask } from '../../shared/ask.js';
+import { draftOwner, keepDraft } from '../../shared/drafts.js';
 import { toast } from '../../shared/toast.js';
+import { onceOpen, postOnce } from './once.js';
+import { friendlyMessage } from './messages.js';
 
 function unwrap({ data, error }) {
   if (error) throw new Error(error.message || 'Something went wrong.');
@@ -21,12 +25,18 @@ function unwrap({ data, error }) {
 
 export const listComments = async (kind, id) =>
   unwrap(await supabase.from('os_comments').select('id, author_id, author_name, body, created_at, deleted_at').eq('kind', kind).eq('ref_id', id).order('created_at'));
-export const addComment = async (kind, id, body) => unwrap(await supabase.rpc('os_add_comment', { p_kind: kind, p_id: id, p_body: body }));
+const boxOf = (kind, id) => `comment:${kind}:${id}`;
+/** Sent again after a lost connection it's still posted once (once.js). */
+export const addComment = (kind, id, body) => postOnce(boxOf(kind, id), 'comment', { kind, id, body },
+  async () => unwrap(await supabase.rpc('os_add_comment', { p_kind: kind, p_id: id, p_body: body })));
 export const deleteComment = async (id) => unwrap(await supabase.rpc('os_delete_comment', { p_id: id }));
 
 let peopleCache = null;
 const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap).then((all) => all.filter((p) => !isDeleted(p)))
   .catch((e) => ((peopleCache = null), Promise.reject(e))));
+
+const feeds = new Map();   // per record, the feed on the page now: { me, box, comments, refresh }
+const sending = new Set();
 
 const sortKey = (e) => String(e.sortAt || (e.dateOnly ? `${String(e.when || '9999').slice(0, 10)}T23:59:59` : e.when || '9999'));
 
@@ -75,37 +85,69 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
 /**
  * Fill `box` with the feed for record (kind, id). The history shows straight away; comments are read and added
  * (and the person's mentions on this record cleared from their Inbox). Before migration 082 it's history only.
+ * Drawn again with the page after something else was saved, it starts with the comments it had, so a half-written one
+ * stays in its box (keepTyping.js), with the cursor.
  */
 export async function activityFeed(box, { kind, id, history = [], title = 'Activity', canComment = true } = {}) {
   if (!box) return;
   const isAdmin = auth.hasRole('admin');
-  box.innerHTML = activityHtml(history, null, { title });
-  let comments = await listComments(kind, id).catch(() => null);
-  if (!box.isConnected) return;
-  const draw = (keep = '') => {
-    box.innerHTML = activityHtml(history, comments, { title, canComment, isAdmin });
-    const ta = box.querySelector('textarea');
-    if (ta && keep) ta.value = keep;
+  const name = boxOf(kind, id);
+  const before = feeds.get(name);
+  const me = auth.user?.id;
+  const mine = `${me} ${name}`;
+  const feed = { me, box, comments: before?.me === me ? before.comments : null };
+  for (const [key, f] of feeds) if (!f.box.isConnected) feeds.delete(key);   // pages they've left don't stay in memory
+  feeds.set(name, feed);
+  onceOpen(name);
+  const latest = () => feeds.get(name) || feed;
+  const draw = () => {
+    const fresh = document.createElement('div');
+    fresh.innerHTML = activityHtml(history, feed.comments, { title, canComment, isAdmin });
+    fresh.querySelector('textarea')?.setAttribute('data-typing', name);
+    const typeOn = carryTyping(box, fresh, draftOwner());
+    box.replaceChildren(...fresh.childNodes);
+    typeOn();
+    if (box.isConnected) restoreTyping(box);   // (else the page does, once it shows)
+  };
+  feed.refresh = async () => {
+    const now = await listComments(kind, id);
+    if (JSON.stringify(now) === JSON.stringify(feed.comments)) return;
+    feed.comments = now;
+    draw();
   };
   draw();
-  if (comments) supabase.rpc('os_mentions_seen', { p_kind: kind, p_id: id }).then(() => {}, () => {});
 
   const send = async (form) => {
-    const ta = form.querySelector('textarea');
-    const sent = ta.value, body = sent.trim();
+    const sent = form.querySelector('textarea').value, body = sent.trim();
+    if (!body || sending.has(mine)) return;   // Enter twice posts it once
+    sending.add(mine);
     const btn = form.querySelector('[type="submit"]');
-    if (!body || btn.disabled) return;   // Enter twice posts it once
     btn.disabled = true;
     form.querySelector('.os-comment-error').textContent = '';
+    // The words stay in the box, and kept in this tab, until there's an answer: sent again, it's still posted once (once.js).
+    keepDraft(name, sent, '');
+    let posted = false;
     try {
-      await addComment(kind, id, body);
-      ta.value = ta.value.startsWith(sent) ? ta.value.slice(sent.length).trimStart() : ta.value;   // posted; what was typed after it stays
-      comments = await listComments(kind, id);
-      draw(ta.value);
-      box.querySelector('textarea')?.focus();
+      try {
+        await addComment(kind, id, body);
+      } finally {
+        sending.delete(mine);
+      }
+      if (draftOwner() !== me) return;   // someone else has signed in on this page: their box is theirs
+      posted = true;
+      clearSent(name, sent);   // what was typed after it stays
+      await latest().refresh();   // (the page may have been drawn again meanwhile)
+      const on = document.activeElement, now = liveBox(name);
+      if (now && (on === document.body || now.form.contains(on))) now.focus();
     } catch (err) {
+      if (draftOwner() !== me) return;
+      if (err.firstTry) await latest().refresh().catch(() => {});   // an earlier try is posted: show it, and keep what's in the box now
+      const says = posted ? 'Your comment is posted, but the list could not be read again. Reload the page to see it.' : friendlyMessage(err);
+      const now = liveBox(name)?.form;
+      if (now) now.querySelector('.os-comment-error').textContent = says;
+      else toast(says, posted ? 'ok' : 'bad');   // they went to another page
+    } finally {
       btn.disabled = false;
-      form.querySelector('.os-comment-error').textContent = err.message;
     }
   };
   box.addEventListener('submit', (e) => {
@@ -120,14 +162,15 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
     const del = e.target.closest('[data-del-comment]');
     if (!del || !(await ask({ title: 'Delete this comment?', text: 'It shows as "deleted" to everyone.', ok: 'Delete comment', danger: true }))) return;
     del.disabled = true;
-    const draft = box.querySelector('textarea')?.value || '';
     try {
       await deleteComment(del.dataset.delComment);
-      comments = await listComments(kind, id);
-      draw(draft);
+      await latest().refresh();
     } catch (err) {
       del.disabled = false;
       toast(err.message, 'bad');
     }
   });
+
+  await feed.refresh().catch(() => {});
+  if (feed.comments) supabase.rpc('os_mentions_seen', { p_kind: kind, p_id: id }).then(() => {}, () => {});
 }

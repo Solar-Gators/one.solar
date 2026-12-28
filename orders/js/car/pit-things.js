@@ -61,6 +61,53 @@ function fireBottle(k, x, y, z) { k.drum(0.075, 0.42, x, y, z, M.red, { n: 16 })
 function rack(k, w, d, h, x, z, n, put, r = 0) { k.at(x, 0, z, [0, r, 0], () => { for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(0.035, h, 0.035, a * w / 2, 0, b * d / 2, M.navy); for (let i = 0; i < n; i++) { const y = 0.14 + i * (h - 0.2) / (n - 1); k.box(w, 0.035, d, 0, y, 0, M.steel); put(y + 0.036, i); } }); }
 function tubs(k, y, w, z, seed, cols = [M.blue, M.red, M.yellow, M.blue]) { const d = dice(seed), n = Math.floor(w / 0.2); for (let i = 0; i < n; i++) if (d() > 0.12) k.box(0.17, 0.11 + 0.05 * Math.round(d()), 0.27, -w / 2 + (i + 0.5) * w / n, y, z, cols[Math.floor(d() * cols.length)], { c: 0.015 }); }
 function cans(k, y, w, z, seed) { const d = dice(seed), n = Math.floor(w / 0.17), c = [M.white, M.steel, M.yellow, M.white, M.teal]; for (let i = 0; i < n; i++) if (d() > 0.2) { const r = 0.045 + d() * 0.035; k.drum(r, 0.13 + d() * 0.13, -w / 2 + (i + 0.5) * w / n, y, z + (d() - 0.5) * 0.1, c[Math.floor(d() * 5)], { n: 14 }); } }
+/** A bench vice, its handle to the front. */
+function vice(k, x, y, z, r, mat = M.blue) { k.at(x, y, z, r, () => { k.box(0.14, 0.05, 0.16, 0, 0, 0, mat); k.box(0.12, 0.13, 0.1, 0, 0.04, -0.04, mat); k.box(0.14, 0.09, 0.05, 0, 0.09, 0.08, mat); k.drum(0.012, 0.18, 0, 0.09, 0.18, M.chrome, { axis: 'z', n: 8 }); k.drum(0.007, 0.16, 0, 0.09, 0.26, M.chrome, { axis: 'x', n: 6 }); }); }
+/** A 3D printer at work: a dark frame, a light in its top, the plate, and a part (made: () => ..., from the plate up) under the hot end. */
+function printer(k, x, y, z, high, made, r = 0) {
+  k.at(x, y, z, [0, r, 0], () => {
+    const w = 0.5, d = 0.46, h = 0.58;
+    k.box(w, 0.09, d, 0, 0, 0, M.satin, { c: 0.01 }); k.box(w, 0.05, d, 0, h - 0.05, 0, M.satin, { c: 0.01 });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(0.035, h - 0.14, 0.035, a * (w / 2 - 0.0175), 0.09, b * (d / 2 - 0.0175), M.satin, { ghost: true });
+    k.box(w - 0.07, h - 0.14, 0.01, 0, 0.09, -d / 2 + 0.008, M.pale); k.box(w - 0.1, 0.012, 0.03, 0, h - 0.063, d / 2 - 0.05, M.lamp, { ghost: true, c: 0 });
+    k.box(0.36, 0.014, 0.34, 0, 0.125, 0, M.steel); k.box(0.02, 0.03, 0.3, 0, 0.094, 0, M.black, { ghost: true });
+    const top = 0.139 + high;
+    for (const b of [-1, 1]) k.drum(0.008, w - 0.05, 0, top + 0.075 + b * 0.012, b * 0.02 - 0.03, M.chrome, { axis: 'x', n: 8, ghost: true });
+    k.box(0.075, 0.1, 0.07, 0.03, top + 0.035, 0.005, M.orange, { ghost: true }); k.turned([[0.004, 0], [0.014, 0.022], [0.014, 0.036]], 0.03, top, 0.005, M.brass, { n: 8, ghost: true });
+    k.fine(() => { k.pipe([[0.03, top + 0.13, 0], [0.06, h - 0.06, -0.04], [0.02, h + 0.05, -0.14], [-0.02, h + 0.02, -0.24]], 0.005, M.white); for (const a of [-1, 1]) k.box(0.04, 0.02, 0.3, a * 0.17, -0.012, 0, M.rubber, { ghost: true }); });
+    k.box(0.15, 0.062, 0.012, 0.14, 0.014, d / 2 + 0.004, M.black, { ghost: true }); k.print('digits', 0.125, 0.045, 0.14, 0.022, d / 2 + 0.0112, M.screen);
+    k.at(0, 0.139, 0, null, made);
+  });
+}
+/** Spools of filament on a bar along the wall: the colours show between their flanges. */
+function filament(k, x, y, z, n, seed, gap = 0.125) {
+  const q = dice(seed), c = [M.orange, M.white, M.blue, M.yellow, M.green, M.black, M.red, M.teal];
+  k.drum(0.012, n * gap + 0.08, x, y, z, M.steel, { axis: 'x', n: 8, ghost: true }); for (const s of [-1, 1]) k.box(0.02, 0.05, z < 0 ? 0.16 : 0.1, x + s * (n * gap / 2 + 0.03), y - 0.025, z - 0.05, M.navy, { ghost: true });
+  for (let i = 0; i < n; i++) { const m = c[(i * 3 + seed) % 8], r = 0.066 + q() * 0.028; k.turned([[0.03, -0.044], [0.1, -0.044], [0.1, -0.038], [r, -0.037, M.satin], [r, 0.037, m], [0.1, 0.038, M.satin], [0.1, 0.044, M.satin], [0.03, 0.044, M.satin]], x + (i - (n - 1) / 2) * gap, y, z, M.satin, { axis: 'x', n: 14 }); }
+}
+/** A board with holes and the hand tools that hang on it. x: its middle, y: its foot. */
+function toolBoard(k, x, y, z, w, h) {
+  k.box(w, h, 0.03, x, y, z, M.holes); for (const e of [0, h]) k.box(w + 0.04, 0.03, 0.045, x, y + e - 0.015, z + 0.005, M.steel, { ghost: true });
+  const f = z + 0.035, at = (i, n) => x + ((i + 0.5) / n - 0.5) * (w - 0.08), up = y + h - 0.09;
+  for (let i = 0; i < 4; i++) { const a = at(i, 8), l = 0.32 - i * 0.045; k.box(0.017, l, 0.009, a, up - l, f, M.chrome, { ghost: true }); for (const b of [0, l]) k.drum(0.021, 0.012, a, up - b, f, M.chrome, { axis: 'z', n: 10, ghost: true }); }   // spanners
+  { const a = at(5, 8); k.box(0.026, 0.32, 0.02, a, up - 0.3, f, M.pine, { ghost: true }); k.box(0.14, 0.05, 0.042, a, up - 0.01, f + 0.005, M.dull, { ghost: true }); }   // a hammer
+  { const a = at(7, 8); for (const s of [-1, 1]) { k.box(0.016, 0.17, 0.012, a + s * 0.018, up - 0.25, f, M.red, { r: [0, 0, s * 0.12], ghost: true }); k.box(0.017, 0.07, 0.012, a + s * 0.009, up - 0.075, f, M.dull, { ghost: true }); } }   // pliers
+  for (let i = 0; i < 4; i++) { const a = at(i, 8); k.box(0.012, 0.15, 0.012, a, y + 0.1, f, M.chrome, { ghost: true }); k.drum(0.02, 0.11, a, y + 0.25, f + 0.005, [M.orange, M.blue, M.orange, M.yellow][i], { n: 10, ghost: true }); }   // screwdrivers
+  k.box(w * 0.38, 0.045, 0.02, at(5.7, 8), y + 0.12, f, M.yellow, { ghost: true }); k.box(0.045, 0.2, 0.02, at(5.7, 8) - w * 0.19 + 0.022, y + 0.12, f, M.yellow, { ghost: true });   // a square
+}
+/** Sheets of stock standing in a rack, the tall ones behind. */
+function sheets(k, x, z, r, s = 1) {
+  k.at(x, 0, z, [0, r, 0], () => {
+    for (const a of [-1, 1]) { k.box(0.05, 0.05, 0.5, a * 0.36 * s, 0, 0, M.navy); k.box(0.04, 0.62, 0.04, a * 0.36 * s, 0.05, -0.22, M.navy); } k.box(0.76 * s, 0.04, 0.04, 0, 0.6, -0.22, M.navy);
+    [[1.62, 0.8, M.ply, 0.018], [1.45, 0.72, M.alu, 0.008], [1.24, 0.78, M.carbon, 0.01], [1.06, 0.6, M.orange, 0.012], [0.84, 0.7, M.pine, 0.02]].forEach(([h, w, m, t], i) => k.box(w * s, h, t, (i % 2 ? 0.05 : -0.03) * s, 0.05, -0.16 + i * 0.075, m, { r: [-0.07, 0, 0], c: 0.002 }));
+  });
+}
+/** What the printers make: a duct, a bracket with its hole, and a small car. All stand on y = 0. */
+const PARTS = {
+  duct: (k, m) => k.turned([[0.085, 0], [0.09, 0.012], [0.062, 0.06], [0.05, 0.11], [0.058, 0.155], [0.05, 0.155], [0.042, 0.11]], 0, 0, 0, m, { n: 24, ghost: true }),
+  bracket(k, m) { k.box(0.2, 0.016, 0.13, 0, 0, 0, m, { ghost: true }); for (const s of [-1, 1]) k.box(0.05, 0.12, 0.02, s * 0.05, 0.016, -0.02, m, { ghost: true, r: [0, 0, s * 0.18] }); k.turned([[0.03, -0.016], [0.05, -0.016], [0.05, 0.016], [0.03, 0.016], [0.03, -0.016]], 0, 0.14, -0.02, m, { axis: 'z', n: 20, ghost: true }); },
+  car(k, m) { k.sheet(12, 6, (u, v) => { const a = u * 2 - 1, half = 0.085 * Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 2.6)), b = v * 2 - 1; return [a * 0.2, 0.02 + 0.045 * Math.sqrt(Math.max(0, 1 - Math.abs(b) ** 3)) * Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 3)) + 0.05 * Math.exp(-(((a + 0.2) / 0.24) ** 2) - (b / 0.45) ** 2), -b * half]; }, m, { ghost: true, both: true }); for (const a of [-0.11, 0.1]) for (const s of [-1, 1]) k.drum(0.022, 0.012, a, 0.022, s * 0.055, M.black, { axis: 'z', n: 10, ghost: true }); },
+};
 /** Lines through the air: what hangs or lies about. */
 const cable = (k, pts, mat = M.black, r = 0.011) => k.pipe(pts, r, mat, { n: 5 });
 
@@ -122,7 +169,7 @@ const FILL = {
     }
     table(k, bw, 0.72, 0.9, bx, bz + 0.05, { top: M.ply });
     // a vice, and an upright with its arms and spring
-    k.at(bx - bw / 2 + 0.32, 0.9, bz + 0.27, null, () => { k.box(0.14, 0.05, 0.16, 0, 0, 0, M.blue); k.box(0.12, 0.13, 0.1, 0, 0.04, -0.04, M.blue); k.box(0.14, 0.09, 0.05, 0, 0.09, 0.08, M.blue); k.drum(0.012, 0.18, 0, 0.09, 0.18, M.chrome, { axis: 'z', n: 8 }); k.drum(0.007, 0.16, 0, 0.09, 0.26, M.chrome, { axis: 'x', n: 6 }); });
+    vice(k, bx - bw / 2 + 0.32, 0.9, bz + 0.27);
     k.at(bx + (small ? 0.35 : 0.1), 0.9, bz + 0.12, [0, 0.25, 0], () => {
       k.box(0.07, 0.3, 0.09, 0, 0.03, 0, M.alu, { c: 0.02 }); k.drum(0.07, 0.07, 0.06, 0.18, 0, M.steel, { axis: 'x', n: 16 });
       for (const y of [0.07, 0.3]) for (const s of [-1, 1]) k.pipe([[-0.02, y, 0], [-0.55, y + 0.03, s * 0.17]], 0.014, M.satin, { straight: true });
@@ -257,21 +304,26 @@ const FILL = {
     cone(k, small ? -1.22 : -2.4, small ? -0.55 : -0.9, 0.9); if (!small) { cone(k, 1.0, -0.85, 0.9); chest(k, 2.2, -d + 0.5, M.blue, -0.1); }
   },
 
-  // A printer at work, one finished, and the spools
+  // Where parts are made: 3D printers at work under their filament, a bench with a vice, hand tools on the wall, sheets to cut
   printing(k, { w, d, small }) {
-    const bw = small ? 2.3 : 3.6, bx = small ? -0.15 : -0.8;
-    table(k, bw, 0.8, 0.8, bx, -d + 0.62, { top: M.ply, leg: M.navy });
-    for (let i = 0; i < (small ? 2 : 3); i++) k.at(bx - bw / 2 + 0.5 + i * 0.95, 0.8, -d + 0.6, null, () => {
-      for (const a of [-1, 1]) { for (const b of [-1, 1]) k.box(0.035, 0.7, 0.035, a * 0.28, 0, b * 0.26, M.alu); k.box(0.035, 0.035, 0.52, a * 0.28, 0.68, 0, M.alu); }
-      for (const b of [-1, 1]) for (const y of [0.02, 0.68]) k.box(0.56, 0.035, 0.035, 0, y, b * 0.26, M.alu);
-      k.box(0.46, 0.012, 0.44, 0, 0.2, 0, M.satin); k.box(0.54, 0.02, 0.02, 0, 0.42 + i * 0.04, 0.02, M.chrome); k.box(0.07, 0.11, 0.08, -0.08 + i * 0.08, 0.36 + i * 0.04, 0.05, M.orange); k.box(0.2, 0.08, 0.02, 0.1, 0.03, 0.285, M.black); k.print('digits', 0.12, 0.05, 0.1, 0.045, 0.2965, M.screen);
-      k.turned([[0, 0], [0.09, 0], [0.1, 0.05], [0.06, 0.13 + i * 0.03], [0.05, 0.13 + i * 0.03], [0, 0.1]], 0, 0.212, 0.02, [M.blue, M.white, M.orange][i], { n: 20 });
-    });
-    const c = [M.orange, M.white, M.blue, M.black, M.yellow, M.green, M.red]; for (let j = 0; j < 2; j++) for (let i = 0; i < (small ? 6 : 10); i++) k.turned([[0.03, -0.03], [0.1, -0.03], [0.1, -0.026], [0.085, -0.025, c[(i * 3 + j) % 7]], [0.085, 0.025, c[(i * 3 + j) % 7]], [0.1, 0.026, M.satin], [0.1, 0.03, M.satin], [0.03, 0.03, M.satin]], bx - bw / 2 + 0.3 + i * 0.22, 1.66 + j * 0.25, -d + 0.2, M.satin, { axis: 'z', n: 18 });
-    for (let j = 0; j < 2; j++) k.box(bw - 0.2, 0.02, 0.16, bx, 1.535 + j * 0.25, -d + 0.16, M.pine);
-    chair(k, bx + 0.3, -d + 1.5, 0.4);
-    if (!small) { rack(k, 1.1, 0.45, 1.7, w / 2 - 0.75, -d + 0.4, 4, (y, i) => (i % 2 ? tubs(k, y, 1, 0, 4 + i) : cans(k, y, 1, 0, 8 + i))); boxes(k, w / 2 - 0.5, 0, -1.6, 5, 3); }
-    laptop(k, 'lines', small ? 0.75 : 0.85, 0.8, -d + 0.65, -0.2);
+    const n = small ? 2 : 3, bw = small ? 1.36 : 2.3, bx = small ? -0.33 : -0.75, bz = -d + 0.42, H = 0.84;
+    table(k, bw, 0.68, H, bx, bz, { top: M.ply, leg: M.navy });
+    const made = [[0.13, () => PARTS.duct(k, M.orange)], [0.17, () => PARTS.bracket(k, M.white)], [0.1, () => PARTS.car(k, M.blue)]];
+    for (let i = 0; i < n; i++) printer(k, bx + (i - (n - 1) / 2) * (small ? 0.64 : 0.74), H, bz, ...made[i], small ? 0 : 0.05 * (1 - i));
+    const rows = small ? [1.62, 1.86] : [1.68, 1.94];
+    rows.forEach((y, j) => filament(k, bx, y, -d + 0.21, small ? 8 : 15, 3 + j * 4));
+    // the bench along the right wall, its vice to the door
+    const rx = w / 2 - 0.36, long = small ? 1.75 : 2.5, rz = -d + 0.12 + long / 2;
+    table(k, long, 0.6, 0.88, rx, rz, { top: M.pine, leg: M.navy, r: PI / 2 });
+    vice(k, rx - 0.02, 0.88, rz + long / 2 - 0.2, [0, -0.45, 0], M.red);
+    k.at(rx + 0.02, 0.88, rz - 0.1, [0, -0.5, 0], () => PARTS.car(k, M.white));
+    k.fine(() => { k.box(0.3, 0.006, 0.42, rx - 0.08, 0.88, rz + 0.22, M.mat, { ghost: true }); k.box(0.2, 0.008, 0.02, rx - 0.08, 0.887, rz + 0.25, M.chrome, { r: [0, 0.7, 0], ghost: true }); k.drum(0.045, 0.12, rx + 0.18, 0.88, rz - 0.45, M.yellow, { n: 12 }); k.box(0.2, 0.09, 0.3, rx, 0.206, rz, M.blue); });
+    const tw = small ? 0.86 : 1.7;
+    toolBoard(k, small ? 0.93 : 1.55, 1.2, -d + 0.09, tw, small ? 0.76 : 0.85);
+    sheets(k, -w / 2 + (small ? 0.36 : 0.5), small ? -1.75 : -d + 1.9, small ? 0.95 : 0.85, small ? 0.8 : 1.15);
+    if (small) return;
+    k.at(-w / 2 + 0.3, 0, -1.1, [0, PI / 2, 0], () => rack(k, 1.1, 0.42, 1.5, 0, 0, 4, (y, i) => (i % 2 ? tubs(k, y, 1, 0, 4 + i) : cans(k, y, 1, 0, 8 + i))));
+    laptop(k, 'lines', rx - 0.02, 0.88, rz - 0.75, -1.1); chair(k, 0.9, -d + 1.5, 0.5); boxes(k, w / 2 - 0.45, 0, -1.2, 5, 3);
   },
 };
 const cansAt = (k, x, y, w, z, seed) => k.at(x, 0, 0, null, () => cans(k, y, w, z, seed)), tubsAt = (k, x, y, w, z, seed) => k.at(x, 0, 0, null, () => tubs(k, y, w, z, seed));

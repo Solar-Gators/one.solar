@@ -16,6 +16,7 @@
  */
 import { esc, errorBox } from './ui.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
+import { keepSections } from './keepPlace.js';
 import { toast } from '../../shared/toast.js';
 import { draftOwner } from '../../shared/drafts.js';
 
@@ -163,10 +164,16 @@ async function show(list, row, ctx, share = null, takeKeyboard = false) {
       target.innerHTML = errorBox(err);
     }
     if (panel !== p || p.seq !== seq) return;   // closed, or another row was picked meanwhile
+    // drawn again after a save: the same place, the same open sections, and the button or box that had the keyboard
     keep(() => {
       const typeOn = again && carryTyping(p.body, target, who);
+      const stayOn = keepSections(p.body, target, again);
+      const y = again ? p.body.scrollTop : 0;
+      if (again) (target.style.minHeight = `${p.body.scrollHeight}px`, setTimeout(() => (target.style.minHeight = ''), 1500));
       p.body.replaceChildren(target);
-      if (typeOn) typeOn();   // what was being typed in gets the keyboard back
+      p.body.scrollTop = y;
+      if (typeOn) typeOn();
+      stayOn();
     });
     restoreTyping(target);
   };

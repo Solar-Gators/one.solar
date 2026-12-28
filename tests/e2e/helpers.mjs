@@ -12,6 +12,8 @@ export const IGNORED_CONSOLE = [
 /** Watch a page: collect errors, and block (and record) any request to the real Supabase. */
 export async function watch(page) {
   const problems = [];
+  await stayHome(page.context());
+  if (process.env.LIKE_GITHUB) await likeGitHub(page);
   page.on('pageerror', (err) => problems.push(`page error: ${err.message}`));
   page.on('console', (msg) => {
     if (msg.type() === 'error' && !IGNORED_CONSOLE.some((re) => re.test(msg.text()))) problems.push(`console error: ${msg.text()}`);
@@ -21,6 +23,49 @@ export async function watch(page) {
     return route.abort();
   });
   return problems;
+}
+
+/**
+ * Another site being down must not fail our tests, so nothing outside this computer is asked while a page is open:
+ *   - the weather is made up;
+ *   - code libraries (exact versions) and letters are fetched once and handed out from memory. Letters that can't be had are
+ *     left out; a library is tried three times, because the pages can't be tested without it;
+ *   - everything else gets an empty answer.
+ * A test's own page.route() still goes first.
+ */
+export const stayHome = (context) => context.route((url) => /^https?:$/.test(url.protocol) && !['localhost', '127.0.0.1'].includes(url.hostname), async (route) => {
+  const url = new URL(route.request().url());
+  const headers = { 'access-control-allow-origin': '*' };
+  if (url.hostname === 'api.weather.gov') return route.fulfill({ headers, json: { properties: { textDescription: 'Clear', cloudLayers: [], presentWeather: [] } } });
+  const letters = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+  if (!letters && url.hostname !== 'cdn.jsdelivr.net') return route.fulfill({ status: 204, headers });
+  if (!fetched.has(url.href)) fetched.set(url.href, fromOutside(url.href, letters ? 1 : 3, route.request().headers()['user-agent']));
+  const file = await fetched.get(url.href);
+  if (file) return route.fulfill({ headers: { ...headers, 'content-type': file.type }, body: file.body });
+  fetched.delete(url.href);
+  return letters ? route.fulfill({ headers: { ...headers, 'content-type': 'text/css' }, body: '' }) : route.abort();
+});
+const fetched = new Map();
+async function fromOutside(url, tries, agent) {
+  for (let i = 1; i <= tries; i++) {
+    try {
+      const res = await fetch(url, { headers: { 'user-agent': agent }, signal: AbortSignal.timeout(10_000) });
+      if (res.ok) return { type: res.headers.get('content-type') || 'application/octet-stream', body: Buffer.from(await res.arrayBuffer()) };
+    } catch { /* try again */ }
+    if (i < tries) await new Promise((ok) => setTimeout(ok, 1000 * i));
+  }
+  return null;
+}
+
+/** npm run test:like-github (playwright.like-github.config.mjs): letters a little wider, and the processor slower. */
+async function likeGitHub(page) {
+  await page.addInitScript(() => {
+    const wider = new CSSStyleSheet();   // not a <style>: the pages' own security policy may refuse that
+    wider.replaceSync('* { letter-spacing: 0.03em; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, wider];
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) || 2 });
 }
 
 /** Open a page, wait for its landmark, then give late scripts a moment to throw. */
@@ -56,6 +101,8 @@ export async function signUp(page, { name, email, password }, roles = []) {
     loading, which closed the menu in CI and left "Sign out" hidden). */
 export async function signOut(page) {
   await open(page, '/orders/#/home', '#account-btn');
+  // Home has everything it asked for: signing out in the middle is its own case (tests/signedOutReads.test.mjs).
+  await expect(page.locator('#app .first-load, #app .sk-page, body.is-loading')).toHaveCount(0);
   await expect(async () => {
     if (!(await page.locator('#menu-sign-out').isVisible())) await page.click('#account-btn');
     await page.click('#menu-sign-out', { timeout: 2000 });
