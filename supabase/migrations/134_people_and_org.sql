@@ -12,6 +12,8 @@ select public.migration_begin(134);
 --      subsystem's (ignoring case and spaces); there is nothing else to keep in step. Choices that match nothing are left
 --      as they are until someone links them (orders_link_subsystem), which can be undone.
 --
+--   3. person_save(): the People page saves someone's roles and subsystems together.
+--
 --   This file changes no name, choice, rule or budget. What a rename or link replaces is kept in org_name_changes.
 --   To undo the file: drop the triggers org_subsystem_orders and a_org_names_now; Orders' list is then its own again.
 -- =============================================================================
@@ -475,5 +477,23 @@ grant execute on function public.org_reorder(text, uuid[]), public.orders_link_s
 alter table public.requests disable trigger user;
 update public.requests set subsystem_id = public.request_subsystem(subsystem, created_by) where subsystem_id is null and trim(coalesce(subsystem, '')) <> '';
 alter table public.requests enable trigger user;
+
+-- ---- 3. The People page's Edit: roles and subsystems in one save -------------------------------------------------
+
+/**
+ * Save someone's roles and subsystems together, all or nothing (a part left null isn't touched). It runs with the
+ * caller's own rights and only calls set_user_roles() and set_person_org(), which decide who may do what.
+ */
+create or replace function public.person_save(p_user uuid, p_roles text[] default null, p_items jsonb default null)
+returns void
+language plpgsql security invoker set search_path = public, pg_temp
+as $$
+begin
+  if p_roles is not null then perform set_user_roles(p_user, p_roles); end if;
+  if p_items is not null then perform set_person_org(p_user, p_items); end if;
+end;
+$$;
+revoke execute on function public.person_save(uuid, text[], jsonb) from public, anon;
+grant execute on function public.person_save(uuid, text[], jsonb) to authenticated;
 
 select public.migration_done(134, '134_people_and_org.sql');

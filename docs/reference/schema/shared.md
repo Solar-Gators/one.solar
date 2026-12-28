@@ -124,7 +124,7 @@ Read: only through functions
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104
-- `os_name_key(p text)` → text · 134:67
+- `os_name_key(p text)` → text · 134:69
 - `os_put_back(parts jsonb)` → void · 083:84
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188

@@ -12,7 +12,7 @@ import { auth } from './auth.js';
 import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
 import { renderAccount, renderResetPassword } from './views/account.js';
-import { renderUsers, renderDivisionsPeople, renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders, ADMIN_TABS } from './views/admin.js';
+import { renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders, ADMIN_TABS } from './views/admin.js';
 import { renderAppearance, renderBrand, renderHistory } from './views/adminSetup.js';
 import { renderDisplay, renderTextBanner, renderIntros } from './views/adminPages.js';
 import { renderHomeScreen, renderOtherApps } from './views/adminApps.js';
@@ -27,7 +27,8 @@ import { renderOsInbox } from './views/osInbox.js';
 import { renderOsDeleted } from './views/osDeleted.js';
 import { renderOsSeason } from './views/osSeason.js';
 import { renderNewSeason } from './views/newSeason.js';
-import { renderPeople, renderPerson } from './views/people.js';
+import { renderPerson } from './views/people.js';
+import { renderPeople } from './views/peopleList.js';
 import { renderHome } from './views/home.js';
 import { renderRequestForm } from './views/requestForm.js';
 import { renderRequestList } from './views/requestList.js';
@@ -241,8 +242,8 @@ const ROUTES = [
   { pattern: /^\/events\/s\/([^/]+)(?:\/(sheet|people|log))?$/, nav: 'ev-mine', view: renderSchedule },
   { pattern: /^\/events\/setup$/, nav: 'ev-setup', view: renderEventSetup, perm: ['events.create'] },
   { pattern: /^\/export$/, nav: 'requests', view: renderExport },
-  { pattern: /^\/admin\/users$/, nav: 'admin', view: renderUsers, perm: tabPerms('users') },
-  { pattern: /^\/admin\/people$/, nav: 'admin', view: renderDivisionsPeople, perm: tabPerms('people') },
+  // Users and Divisions & people were pages here until 2026-12; People does both now.
+  { pattern: /^\/admin\/(?:users|people)$/, view: async (el, { params }) => location.replace(`${appUrl('people/')}#/people${params.query?.size ? `?${params.query}` : ''}`) },
   { pattern: /^\/settings\/fields$/, nav: 'settings', view: renderFormFields, perm: tabPerms('fields') },
   { pattern: /^\/admin\/roles$/, nav: 'admin', view: renderRoles, perm: tabPerms('roles') },
   { pattern: /^\/settings\/dropdowns$/, nav: 'settings', view: renderDropdowns, perm: tabPerms('dropdowns') },

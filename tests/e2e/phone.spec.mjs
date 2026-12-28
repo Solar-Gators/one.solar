@@ -24,9 +24,9 @@ test('on a phone: nothing covers a label, no tab hides off the edge, filters sit
   expect(who.x).toBeGreaterThanOrEqual(by.x + by.width - 1);
   expect((await row.boundingBox()).height).toBeLessThan(100);
 
-  // Admin → Users: one short row per person, nothing off the side of the screen
-  await open(page, '/admin/#/admin/users', '[data-edit-roles]');
-  const edit = await page.locator('[data-edit-roles]').first().boundingBox();
+  // People: one short row per person, nothing off the side of the screen
+  await open(page, '/people/#/people', '[data-edit]');
+  const edit = await page.locator('[data-edit]').first().boundingBox();
   expect(edit.x + edit.width).toBeLessThanOrEqual(page.viewportSize().width);
 
   // Events → Stats: the semester in view, the rest in Filter ▾

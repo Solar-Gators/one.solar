@@ -86,7 +86,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)))`
 
-## Functions the website calls (40)
+## Functions the website calls (41)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -103,12 +103,13 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
 - `org_archive_division(id uuid, archived bool)` → void · 050:891 · needs `inventory.manage` / `settings.edit`
 - `org_archive_subsystem(id uuid, archived bool)` → void · 050:946 · needs `inventory.manage` / `settings.edit`
-- `org_choose_leads(subsystem uuid, people uuid[])` → void · 134:24 · needs `users.manage`
+- `org_choose_leads(subsystem uuid, people uuid[])` → void · 134:26 · needs `users.manage`
 - `org_copy_from_evals()` → int · 050:990 · needs `inventory.manage` / `settings.edit`
-- `org_reorder(kind text, ids uuid[])` → void · 134:305
+- `org_reorder(kind text, ids uuid[])` → void · 134:307
 - `org_save_division(id uuid, name text, sort int)` → uuid · 050:866 · needs `inventory.manage` / `settings.edit`
 - `org_save_subsystem(id uuid, division uuid, name text, sort int)` → uuid · 050:915 · needs `inventory.manage` / `settings.edit`
 - `person_org_fill_from_evals()` → int · 057:76 · needs `users.manage`
+- `person_save(user uuid, roles text[], items jsonb)` → void · 134:487
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 044:400 · needs `users.manage`
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
@@ -140,14 +141,14 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `is_former_member(user uuid)` → bool · 044:32
 - `leave_led_subsystem(user uuid, sub uuid)` → jsonb · 115:468
 - `log_role_change(target uuid, old text[], new text[], via text, note text)` → void · 042:96
-- `org_choices_sorted(list jsonb)` → jsonb · 134:259
-- `org_cond_renamed(cond jsonb, old text, new text, both bool)` → jsonb · 134:90
-- `org_form_renamed(form jsonb, old text, new text, both bool)` → jsonb · 134:114
-- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 134:203
+- `org_choices_sorted(list jsonb)` → jsonb · 134:261
+- `org_cond_renamed(cond jsonb, old text, new text, both bool)` → jsonb · 134:92
+- `org_form_renamed(form jsonb, old text, new text, both bool)` → jsonb · 134:116
+- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 134:205
 - `org_reorder_050(kind text, ids uuid[])` → void · 050:969 · needs `inventory.manage` / `settings.edit`
-- `org_rules_renamed(workflow jsonb, old text, new text, both bool)` → jsonb · 134:137
-- `org_rules_tell_apart(workflow jsonb, old text, new text)` → bool · 134:147
-- `org_settings_hash()` → text · 134:194
+- `org_rules_renamed(workflow jsonb, old text, new text, both bool)` → jsonb · 134:139
+- `org_rules_tell_apart(workflow jsonb, old text, new text)` → bool · 134:149
+- `org_settings_hash()` → text · 134:196
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
@@ -194,8 +195,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `link_after_profile_change` · 012:123 · Someone signs up or fixes their name: pick up their old requests.
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110
-- `org_names_now` · 134:317
-- `org_subsystem_orders` · 134:269
+- `org_names_now` · 134:319
+- `org_subsystem_orders` · 134:271
 - `org_subsystem_renamed` · 099:573
 - `person_lead_settle` · 128:21
 - `record_settings_version` · 008:228

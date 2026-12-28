@@ -1,5 +1,5 @@
 /**
- * People (people/, approved person-page mockup): everyone on the team, and a page per person with what they're doing
+ * A person's page (people/#/people/<id>, approved person-page mockup; the list of everyone is peopleList.js): what they're doing
  * across one.solar: their open Workbench items, purchase requests, events, the parts they used, and (for people who
  * may see them) their evaluations.
  *
@@ -54,90 +54,6 @@ export const personHref = (id) => `${appUrl('people/')}#/people/${encodeURICompo
 export function personLink(id, name) {
   const chip = `<span class="os-avatar" aria-hidden="true">${esc(initials(name))}</span><span>${esc(name)}</span>`;
   return id ? `<a class="os-person" href="${esc(personHref(id))}">${chip}</a>` : `<span class="os-person">${chip}</span>`;
-}
-
-// ---- The directory ------------------------------------------------------------------------------------------
-
-let dirQuery = '';
-let dirUnplaced = false;
-const SETTLED_DAYS = 14;   // after this, someone with no subsystem has probably been missed
-
-export async function renderPeople(el, ctx) {
-  // ?subsystem=<id> or ?division=<id>: just those people (the numbers on Admin → Divisions & subsystems)
-  const only = { subsystem: ctx?.params?.query?.get('subsystem') || '', division: ctx?.params?.query?.get('division') || '' };
-  const [profiles, { byPerson, divisions }] = await Promise.all([
-    supabase.from('profiles').select('id, full_name, email, created_at, accepted_at, profile_roles(role)').order('full_name').then(ok),
-    loadOrg(),
-  ]);
-  const people = profiles
-    .map(({ profile_roles, ...p }) => ({ ...p, roles: memberRoles((profile_roles || []).map((r) => r.role)), org: byPerson.get(p.id) || [] }))
-    .filter((p) => p.roles.length);
-  const place = only.subsystem || only.division ? people.flatMap((p) => p.org).find((o) => (only.subsystem ? o.subsystemId === only.subsystem : o.divisionId === only.division)) : null;
-  const onlyName = only.subsystem || only.division ? (place ? (only.subsystem ? place.subsystem : place.division) : 'an empty subsystem') : '';
-  const order = new Map(divisions.map((d, i) => [d.name, i]));
-
-  // For whoever can change people's subsystems (Chief Engineers, Admins): on the team two weeks or more, and in none
-  const mayPlace = auth.can('people.subsystems') || auth.can('users.manage');
-  const isUnplaced = (p) => !p.org.length && Date.now() - new Date(p.accepted_at || p.created_at) > SETTLED_DAYS * 864e5;
-  const unplaced = mayPlace ? people.filter(isUnplaced).length : 0;
-  if (!unplaced) dirUnplaced = false;
-
-  const draw = () => {
-    const q = dirQuery.trim().toLowerCase();
-    const words = q.split(/\s+/).filter(Boolean);   // every word, in any order: "chassis lead"
-    const shown = people.filter((p) => {
-      if (dirUnplaced && !isUnplaced(p)) return false;
-      if (only.subsystem && !p.org.some((o) => o.subsystemId === only.subsystem)) return false;
-      if (only.division && !p.org.some((o) => o.divisionId === only.division)) return false;
-      const about = [p.full_name, p.email, ...p.org.flatMap((o) => [o.name, o.division]), ...roleLabels(p.roles)].join(' ').toLowerCase();
-      return words.every((w) => about.includes(w));
-    });
-    const groups = new Map();
-    for (const p of shown) {
-      const key = p.org[0]?.division || 'Not in a division yet';
-      groups.set(key, [...(groups.get(key) || []), p]);
-    }
-    const keys = [...groups.keys()].sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999) || a.localeCompare(b));
-    /** A division's people, then each subsystem's under its name: [['', whole division], ['Battery', people], …]. */
-    const bySubsystem = (list) => {
-      const subs = new Map();
-      for (const p of list) subs.set(p.org[0]?.subsystem || '', [...(subs.get(p.org[0]?.subsystem || '') || []), p]);
-      const sort = (l) => l[0].org[0]?.subSort ?? 999;
-      return [...subs].sort(([a, x], [z, y]) => (a ? 1 : 0) - (z ? 1 : 0) || sort(x) - sort(y) || a.localeCompare(z));
-    };
-    const row = (p) => `<a class="os-people-row" href="#/people/${esc(p.id)}">
-        <span class="os-avatar os-avatar-lg" aria-hidden="true">${esc(initials(p.full_name || p.email))}</span>
-        <span class="os-people-name">${esc(p.full_name || p.email)}</span>
-        <span class="os-people-org">${esc(p.org.map((o) => o.name).join(', '))}</span>
-        <span class="os-people-roles">${roleLabels(p.roles).map((r) => `<span class="os-tag">${esc(r)}</span>`).join('')}</span>
-      </a>`;
-    el.querySelector('[data-people-list]').innerHTML = shown.length
-      ? keys.map((k) => `<section class="os-people-group" aria-label="${esc(k)}"><h2 class="os-label">${esc(k)} <span class="os-count-n">${groups.get(k).length}</span></h2>
-          <div class="os-people-rows">${bySubsystem(groups.get(k)).map(([name, list]) => `${name ? `<h3 class="os-people-sub">${esc(name)} <span class="os-count-n">${list.length}</span></h3>` : ''}${list.map(row).join('')}`).join('')}</div></section>`).join('')
-      : `<div class="empty">${q ? 'Nobody matches.' : 'Nobody on the team yet.'}</div>`;
-    el.querySelector('[data-people-count]').textContent = `${shown.length} ${shown.length === 1 ? 'person' : 'people'}`;
-  };
-
-  el.innerHTML = `
-    <div class="page-header"><div><h1>People</h1><p class="subtitle">Everyone on the team, by division. Open someone to see what they're working on.</p></div></div>
-    <div class="list-bar">
-      <input type="search" class="os-people-q" placeholder="Search by name, subsystem or role" aria-label="Search people" value="${esc(dirQuery)}">
-      ${unplaced ? `<button type="button" class="os-chip" aria-pressed="false" data-unplaced>No subsystem yet (${unplaced})</button>` : ''}
-      ${onlyName ? `<a class="os-chip" href="#/people">Only ${esc(onlyName)} <span aria-hidden="true">×</span><span class="sr-only">Show everyone</span></a>` : ''}
-      <span class="muted small" data-people-count></span>
-    </div>
-    <p class="muted small" data-unplaced-note hidden>On the team for two weeks or more, and in no subsystem. Ask them, then set it in <a href="${esc(appUrl('admin/'))}#/admin/people?show=none">Admin → Divisions &amp; people</a>.</p>
-    <div data-people-list></div>`;
-  const chip = el.querySelector('[data-unplaced]');
-  const drawChip = () => {
-    chip?.setAttribute('aria-pressed', String(dirUnplaced));
-    el.querySelector('[data-unplaced-note]').hidden = !dirUnplaced;
-  };
-  chip?.addEventListener('click', () => ((dirUnplaced = !dirUnplaced), drawChip(), draw()));
-  drawChip();
-  const q = el.querySelector('.os-people-q');
-  q.addEventListener('input', () => ((dirQuery = q.value), draw()));
-  draw();
 }
 
 // ---- One person ---------------------------------------------------------------------------------------------

@@ -21,7 +21,7 @@ import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../
 import { ask } from '../../shared/ask.js';
 import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
-import { rejoinedFlag } from './views/admin.js';
+import { rejoinedFlag } from './views/personEdit.js';
 import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
 
 
@@ -95,7 +95,7 @@ function updateAnnouncement() {
 
 /**
  * People who manage people: a line under the top bar when someone who was removed
- * (035) has signed up again. Checked once per page load; Admin → Users has the details.
+ * (035) has signed up again. Checked once per page load; People has the details.
  */
 let rejoined = null;
 function showRejoinedNotice() {
@@ -107,7 +107,7 @@ function showRejoinedNotice() {
     .catch(() => []);
   rejoined.then((list) => {
     box = document.getElementById('people-flag');
-    if (!list.length || /^#\/admin\/users/.test(location.hash)) return box?.remove();
+    if (!list.length || /^#\/people\?.*show=again/.test(location.hash)) return box?.remove();
     if (!box) {
       box = document.createElement('div');
       box.id = 'people-flag';
@@ -117,7 +117,7 @@ function showRejoinedNotice() {
     }
     const names = list.map((p) => esc(p.full_name || p.email)).join(', ');
     box.innerHTML = `<div class="container">⚠ ${list.length === 1 ? 'Someone who was removed has' : `${list.length} people who were removed have`} signed up again: ${names}.
-      <a href="${esc(appUrl('admin/#/admin/users'))}">Review in Admin → Users</a></div>`;
+      <a href="${esc(appUrl('people/#/people?show=again'))}">Review in People</a></div>`;
   });
 }
 

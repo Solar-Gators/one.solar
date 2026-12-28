@@ -1249,6 +1249,11 @@
   "returns": "integer",
   "anon": false
  },
+ "person_save": {
+  "args": "p_user uuid, p_roles text[], p_items jsonb",
+  "returns": "void",
+  "anon": false
+ },
  "pm_accept": {
   "args": "p_id uuid, p_accepted boolean",
   "returns": "jsonb",

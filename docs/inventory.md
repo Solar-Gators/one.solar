@@ -127,7 +127,7 @@ When a Projects item links a part and says how many it needs, that many are **re
 4. First setup (an inventory manager or Admin): **Admin → Divisions & subsystems** (or "copy the CE tracks from Solar Evals" there),
    **Locations** (shop → cabinets → shelves/bins), **Categories**, then add items or **Import a spreadsheet**, then
    print labels (Items → Print labels, Settings → Locations → Print all labels).
-5. Give people the **Inventory manager** role in Admin → Users if someone other than Admins runs the shop.
+5. Give people the **Inventory manager** role in People if someone other than Admins runs the shop.
 
 Nothing else needs configuring: no new secrets, Edge Functions, buckets or GitHub settings.
 

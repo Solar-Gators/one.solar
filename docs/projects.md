@@ -79,7 +79,7 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
   decides the rest (that column's status, that sprint, that parent). **Shift+Enter** or **More…** opens the full
   form with the title in it. Undo takes it away (it's archived).
 - **Sensible starting values.** A new item is yours (owner: you) and in the project's subsystem, or yours from
-  People (Admin → Divisions & people) when the project has none. Change either right away.
+  People when the project has none. Change either right away.
 - **Several at once.** Tick the box on rows or cards (Shift-click ticks a range; X ticks the one under the mouse)
   in List, Board, Backlog, Timeline or My work. A bar at the bottom changes their status, owner, due date, priority,
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
@@ -108,7 +108,7 @@ Two layers:
    them or make your own.
 
 **Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
-Chief Engineer in its division (Admin → Divisions & people) can do everything in it without being given a role:
+Chief Engineer in its division (People) can do everything in it without being given a role:
 archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
 - deleting items for good, which needs *Archive and delete items*;
 - moving the Space to another subsystem, making it private, or archiving it. That takes a role with both *Space

@@ -55,7 +55,7 @@ export const FIRST_WEEK = {
     'See where money and sponsors stand in <a href="{finances/}">Finances</a> and <a href="{sponsors/}">Sponsors</a>.',
   ]],
   admin: ['Admin', [
-    'People, roles and deactivation are in <a href="{admin/#/admin/users}">Admin → Users</a>.',
+    'People, roles and deactivation are in <a href="{people/#/people}">People</a>.',
     'Check <a href="{admin/#/admin/diagnostics}">Admin → Diagnostics</a> after each release for errors and problem reports.',
   ]],
 };
