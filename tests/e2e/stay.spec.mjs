@@ -169,3 +169,20 @@ test('The alumni hub: approving alumni one after another keeps the place on the 
   await expect(page.locator('body')).toContainText(/Declined Al Alum/);
   expect(problems).toEqual([]);
 });
+
+test('The inventory shelf keeps the search after an item is changed', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ina Inventory', email: 'stay-shelf@ufl.edu', password }, ['admin']);
+  await sql(page, `insert into inventory_items (sku, name) select 'ST-' || n, case n when 9 then 'Wire red' else 'Bolt M' || n end from generate_series(3, 9) n`);
+  await open(page, '/inventory/#/inventory', '[data-q]');
+  await page.fill('[data-q]', 'wire');
+  await expect(page.locator('[data-edit]:visible')).toHaveCount(1);
+  await page.locator('[data-edit]:visible').click();
+  await page.fill('dialog[open] #x-name', 'Wire blue');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Office' }).click();
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect(page.locator('body')).toContainText('Saved: Wire blue', { timeout: 15000 });
+  await expect(page.locator('[data-q]')).toHaveValue('wire');
+  await expect(page.locator('[data-edit]:visible')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
