@@ -10,16 +10,17 @@ test('a deleted person\'s name stays, and they are nobody to pick', async ({ pag
   await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email like 'member%'`);
   await sql(page, `update profiles set full_name = 'Camila Comments' where email = 'member1@ufl.edu'`);
   await sql(page, `insert into profile_roles (user_id, role) select id, 'alumni' from profiles where email = 'member1@ufl.edu'`);
-  await open(page, '/admin/#/admin/users', '#app table');
-  await page.locator('[data-remove]').first().waitFor({ state: 'attached' });   // (in the row's menu)
-  await page.evaluate(() => document.querySelector('[data-remove]').click());
+  await open(page, '/admin/#/admin/users', '[data-user]');   // the old address opens People
+  await page.fill('#people-q', 'Camila');   // a search finds former members too
+  await page.locator('[data-user]', { hasText: 'Camila Comments' }).locator('[data-edit]').click();
+  await page.locator('[data-do=remove][data-permanent]').click();
   const box = page.locator('.ask-dialog');
   await expect(box).toContainText('Kept, with their name');
   await expect(box).toContainText('Their email address is kept for one year');
   await box.locator('input').fill('member1@ufl.edu');
   await box.locator('[data-ask-ok]').click();
   await expect(page.locator('.os-toast')).toContainText('Camila Comments\'s account was deleted.');
-  await expect(page.locator('[data-remove]')).toHaveCount(0);
+  await expect(page.locator('[data-user]', { hasText: 'Camila Comments' })).toHaveCount(0);
   const [left] = await sql(page, `select id, full_name, deleted_at is not null as gone from profiles where full_name = 'Camila Comments'`);
   expect(left.gone).toBe(true);
   await open(page, `/people/#/people/${left.id}`, '.os-person-page');

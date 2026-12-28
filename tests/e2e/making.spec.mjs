@@ -1,11 +1,11 @@
-// A making Space (150): started from its template, a builder picked, a second process added with its own form, and one request from
+// A making Space (148): started from its template, a builder picked, a second process added with its own form, and one request from
 // "New request" with a 3D file to "Got it".
 //
 //   PW_PORT=5305 npx playwright test making        (SHOTS=<folder> also saves pictures)
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, signOut, sql } from './helpers.mjs';
 
-const pw = ['mk', 'fake', 'e2e', '150'].join('-');
+const pw = ['mk', 'fake', 'e2e', '148'].join('-');
 const LEA = { name: 'Lea Example', email: 'mk-lea@ufl.edu', password: pw };
 const PAT = { name: 'Pat Example', email: 'mk-pat@ufl.edu', password: pw };
 const RAE = { name: 'Rae Example', email: 'mk-rae@ufl.edu', password: pw };

@@ -1,6 +1,6 @@
-/** The six approved layouts (Dec 2026): Finances lines + panel, My work, Orders home, one page header, the Workbench menu, Admin → Users. */
+/** The six approved layouts (Dec 2026): Finances lines + panel, My work, Orders home, one page header, the Workbench menu, People. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { answer, watch, open, signUp, sql } from './helpers.mjs';
 
 const password = 'fake-only-layouts-1';
 const SEASON = `(select value ->> 'season' from app_settings where key = 'general')`;
@@ -27,7 +27,9 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await open(page, '/finances/', '.fin-tabs');
   await page.locator('[data-tab="purchases"]').click();
   const rows = page.locator('#ledger-body tr[data-line]');
-  await expect(rows).toHaveCount(8);   // the cancelled one is folded away
+  await expect(rows).toHaveCount(5);   // what arrived or is paid (Done) and the cancelled one are folded away
+  await page.locator('[data-fold="done"]').click();
+  await expect(rows).toHaveCount(8);
   await page.locator('[data-fold="cancelled"]').click();
   await expect(rows).toHaveCount(9);
   for (const h of await rows.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(48);   // a name, and under it who sold it
@@ -35,7 +37,7 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   // whole words for the status and the category, on a laptop and a small window, with the longest standard step
   await sql(page, `update finance_purchases set dept_status = 'dept_approved', category = 'Suspension' where description = 'Zip ties'`);
   await page.reload();
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(6);   // Zip ties are with the department again; two are in Done
   const cut = () => page.evaluate(() => [...document.querySelectorAll('#ledger-body :is(.fp-status, .fp-cat, .fp-next)')].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
   expect(await cut()).toEqual([]);
   for (const width of [1240, 1100, 800]) {
@@ -59,6 +61,8 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   await expect.poll(async () => (await sql(page, `select order_number o, notes n from finance_purchases where description like 'Nickel%'`))[0]).toEqual({ o: '6046', n: 'Arrived bent' });
 
   // "⋯" holds the rest, and closes with Esc
+  await page.evaluate(() => scrollTo(0, 0));   // scrolling closes the menu: done with that before opening it
+  await page.waitForTimeout(300);
   await more(page);
   await expect(page.locator('#fin-download')).toBeVisible();
   await expect(page.locator('#edit-steps')).toBeVisible();
@@ -126,7 +130,8 @@ test('Sponsors: name and one main button, tabs, then the bar; columns 220px wide
   await open(page, '/sponsors/', '.sp-kanban');
   for (const w of await page.locator('.kanban-col').evaluateAll((l) => l.map((c) => c.getBoundingClientRect().width))) expect(Math.round(w)).toBe(220);
   await expect(page.locator('.list-bar')).toContainText('Raised $8,750.00 · Committed $2,750.00');
-  await expect(page.locator('.page-header .btn:visible')).toHaveCount(2);
+  await expect(page.locator('.page-header .btn:visible')).toHaveCount(1);   // the ⋯ menu: the main button is in the top bar
+  await expect(page.locator('.os-create-btn')).toHaveText(/sponsor/i);
   await shot(page, 'm4-sponsors');
   await more(page);
   await page.locator('#board-settings').click();
@@ -204,7 +209,7 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
   expect(problems).toEqual([]);
 });
 
-test('Admin → Users: waiting on top, one line each, roles from the searchable dropdown', async ({ page }) => {
+test('People: who is waiting, one line each, roles from the searchable dropdown', async ({ page }) => {
   const problems = await watch(page);
   await laptop(page);
   await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password }, ['member', 'admin']);
@@ -217,35 +222,50 @@ test('Admin → Users: waiting on top, one line each, roles from the searchable 
       }
     }
   });
-  await open(page, '/admin/#/admin/users', '[data-edit-roles]');
-  await expect(page.locator('.users-waiting tbody tr')).toHaveCount(2);
-  for (const h of await page.locator('tr[data-user]:visible').evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(42);
+  await open(page, '/admin/#/admin/users', '[data-edit]');   // the old address
+  for (const h of await page.locator('[data-user]:visible').evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(42);
   await shot(page, 'm6-users');
-  await page.locator('[data-guest]', { hasText: 'Kai Nakamura' }).locator('[data-accept]').click();
-  await expect(page.locator('tr[data-user]', { hasText: 'Kai Nakamura' })).toBeVisible();
-  await expect(page.locator('.users-waiting tbody tr')).toHaveCount(1);
+  const waiting = page.locator('.ppl-need[data-show="waiting"]');
+  await expect(waiting).toHaveText('Waiting to join 2');
+  await waiting.click();
+  await expect(page.locator('[data-user]')).toHaveCount(2);
+  await page.locator('[data-user]', { hasText: 'Kai Nakamura' }).locator('[data-accept]').click();
+  await expect(waiting).toHaveText('Waiting to join 1');
+  await expect(page.locator('[data-user]', { hasText: 'Kai Nakamura' })).toHaveCount(0);
+  await page.click('.ppl-note [data-show]');
+  await expect(page.locator('[data-user]', { hasText: 'Kai Nakamura' })).toBeVisible();
 
-  const aisha = page.locator('tr[data-user]', { hasText: 'Aisha Khan' });
-  await aisha.locator('[data-edit-roles]').click();
+  const aisha = page.locator('[data-user]', { hasText: 'Aisha Khan' });
+  const panel = page.locator('.ppl-panel');
   const pop = page.locator('.pm-pick');
-  await pop.locator('.pm-pick-q').fill('treas');
-  await pop.locator('.pm-pick-opt', { hasText: 'Treasurer' }).click();
+  const treasurer = async () => {
+    await panel.locator('[data-roles]').click();
+    await pop.locator('.pm-pick-q').fill('treas');
+    await pop.locator('.pm-pick-opt', { hasText: 'Treasurer' }).click();
+    await pop.locator('[data-pick-save]').click();
+  };
+  await aisha.locator('[data-edit]').click();
+  await treasurer();
   await shot(page, 'm6-users-roles');
-  await pop.locator('[data-pick-save]').click();
-  await expect(aisha.locator('.users-roles')).toContainText('Treasurer');
+  await panel.locator('[data-save]').click();
+  await expect(aisha.locator('.os-people-roles')).toContainText('Treasurer');
   await expect(page.locator('.os-toast')).toContainText('Aisha Khan is now: Member + Treasurer');
-  // Cancel changes nothing; taking the role off again does
-  await aisha.locator('[data-edit-roles]').click();
-  await pop.locator('.pm-pick-opt', { hasText: 'Treasurer' }).click();
-  await pop.locator('[data-pick-cancel]').click();
-  await expect(aisha.locator('.users-roles')).toContainText('Treasurer');
+  // Cancel asks first when something changed, and changes nothing
+  await aisha.locator('[data-edit]').click();
+  await treasurer();
+  await panel.locator('.ppl-foot [data-cancel]').click();
+  await answer(page);
+  await expect(panel).toHaveCount(0);
+  await expect(aisha.locator('.os-people-roles')).toContainText('Treasurer');
   await page.fill('#people-q', 'grace@');
-  await expect(page.locator('tr[data-user]:visible')).toHaveCount(1);
-  await page.locator('tr[data-user]:visible .head-more > summary').click();
-  await expect(page.locator('[data-deactivate]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-user]')).toHaveCount(1);
+  await page.locator('[data-user] [data-edit]').click();
+  await expect(panel.locator('[data-deactivate]')).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
   await page.fill('#people-q', '');
   await phone(page);
-  await open(page, '/admin/#/admin/users', '[data-edit-roles]');
+  await open(page, '/people/#/people', '[data-edit]');
   await noSideways(page);
   await shot(page, 'm6-users-phone');
   expect(problems).toEqual([]);

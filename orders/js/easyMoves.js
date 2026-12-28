@@ -1,6 +1,6 @@
 /**
  * One press on an item: Start, Done, Stuck and Undo, the same on Today (hub/home.js) and after checking in to an event
- * (workingOn.js). The database says what each person may do (pm_easy_moves, 153) and makes the move by the workflow's own rules;
+ * (workingOn.js). The database says what each person may do (pm_easy_moves, 149) and makes the move by the workflow's own rules;
  * a move that needs a comment, an approval or a field asks here first. rpc(name, arguments) resolves with the answer or throws.
  */
 import { ask, askText } from '../../shared/ask.js';

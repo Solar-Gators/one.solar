@@ -34,7 +34,7 @@ export const FIELD_TYPES = [
   ['text', 'Short text'], ['longtext', 'Long text'], ['richtext', 'Formatted text'], ['integer', 'Whole number'], ['decimal', 'Number'],
   ['date', 'Date'], ['datetime', 'Date and time'], ['checkbox', 'Checkbox'], ['select', 'Dropdown (one choice)'], ['multiselect', 'Dropdown (several choices)'],
   ['user', 'Person'], ['multiuser', 'People'], ['url', 'Link'], ['tags', 'Tags'], ['duration', 'Duration (hours)'], ['currency', 'Money'], ['formula', 'Calculated'],
-  ['files', 'File'], ['pictures', 'Pictures'],   // 150: only a process asks for these (Processes and builders)
+  ['files', 'File'], ['pictures', 'Pictures'],   // 148: only a process asks for these (Processes and builders)
 ];
 /** A field with a value of its own on the item, to list, filter, set or require: not worked out, not files. */
 export const holdsValue = (f) => !['formula', 'files', 'pictures'].includes(f.type);
@@ -83,7 +83,7 @@ export function layoutFor(cfg, typeId, kind, transitionId = null) {
   ];
 }
 
-/** 150: a making Space has a role with the key "builder"; its moves belong to a process's own list of builders (pm_builders), not to a role. */
+/** 148: a making Space has a role with the key "builder"; its moves belong to a process's own list of builders (pm_builders), not to a role. */
 export const builderRole = (cfg) => cfg.roles?.find((r) => r.key === 'builder')?.id || null;
 /** Is this kind of work a process: does its workflow have moves only builders make? */
 export const isProcess = (cfg, type) => {
@@ -218,7 +218,7 @@ export function workload(items, people, prefs = [], { weeks = 6, today = new Dat
 
 /** "3 days ago", "in 2 days", "today". */
 /**
- * 153: a Space's update, written from its items after the stand-up. One line each for what was finished and started since the last
+ * 149: a Space's update, written from its items after the stand-up. One line each for what was finished and started since the last
  * update, what is stuck, late and without an owner; a line with nothing in it is left out, and an item is in one line only.
  * items: from pm_search. since: when the last update was posted. nameOf(user id), statusOf(item): { name, first } (first: the first
  * "in progress" status, so its items are the ones that were started).

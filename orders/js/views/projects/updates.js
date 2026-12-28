@@ -60,7 +60,7 @@ async function askUpdate(project, last, { title, label, hint, text = '', cancel 
 }
 
 /**
- * The stand-up is over (153): for people who may post, the Space's update opens already written from its items. Nothing is posted
+ * The stand-up is over (149): for people who may post, the Space's update opens already written from its items. Nothing is posted
  * unless they press Post. It covers the whole Space, whatever the Board's filters say.
  */
 export async function updateAfterStandup(b, scope) {

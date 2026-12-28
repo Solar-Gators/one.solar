@@ -462,7 +462,7 @@ const RESTORE_PERM = {
 };
 
 const PART = {
-  requestFields: 'request fields', itemFields: 'item fields', subsystems: 'subsystem list', priorities: 'priority list',
+  requestFields: 'request fields', itemFields: 'item fields', subsystems: 'subsystem list', ownSubsystems: "Orders' own subsystem choices", renamedSubsystems: 'names subsystems used to have', priorities: 'priority list',
   steps: 'purchasing steps', categoryNotes: 'budget category notes',
   rules: 'approval rules', budgets: 'budgets', enabled: 'on/off', events: 'who gets what', templates: 'message wording', siteUrl: 'website address',
   defaultPriority: 'default priority', oneVendorPerRequest: 'one-vendor rule', shippingPerRequest: 'shipping rule', requireOrderNumber: 'ticket number rule', teamName: 'team name',

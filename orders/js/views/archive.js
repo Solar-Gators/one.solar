@@ -6,7 +6,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, introText, pageTabs } from '../ui.js';
+import { esc, fmtMoney, listDate, introText, pageTabs } from '../ui.js';
 import { listBar, bindListBar, rememberedFilters, setListCount } from '../listBar.js';
 
 // Filters persist while moving around the app.
@@ -110,16 +110,16 @@ export async function renderArchive(el, { config }) {
     const shown = hits.slice(0, limit);
     el.querySelector('#results').innerHTML = hits.length
       ? `<div class="table-wrap"><table class="table archive-table stack-mobile">
-          <thead><tr><th>Season</th><th>Date</th><th>Requester</th><th>Subteam</th><th>Item</th>
+          <thead><tr><th>Season</th><th>Date</th><th>Requester</th><th>Subteam</th><th class="th-item">Item</th>
             <th class="num">Cost</th><th>Status</th><th>Ticket</th></tr></thead>
           <tbody>${shown
             .map(
               (r) => `<tr class="clickable" data-id="${esc(r.id)}" tabindex="0" aria-expanded="false">
                 <td class="nowrap" data-label="Season">${esc(r.season)}</td>
-                <td class="nowrap" data-label="Date">${r.order_date ? fmtDate(r.order_date) : esc(r.fields?.Date || '—')}</td>
+                <td class="nowrap" data-label="Date">${r.order_date ? listDate(r.order_date) : esc(r.fields?.Date || '—')}</td>
                 <td data-label="Requester">${esc(r.requester || '—')}</td>
                 <td data-label="Subteam">${esc(r.subteam || '—')}</td>
-                <td class="cell-title cell-primary" data-label="">${esc(r.item || '—')}${r.app ? ` <span class="mono small muted">${esc(r.request_number)}</span>` : ''}${r.app && r.title && r.title !== r.item ? `<div class="muted small">Request: ${esc(r.title)}</div>` : ''}</td>
+                <td class="cell-title cell-primary" data-label=""><span class="title-line"><span class="title-link" title="${esc(r.item || '')}">${esc(r.item || '—')}</span>${r.app ? ` <span class="mono small muted">${esc(r.request_number)}</span>` : ''}${r.app && r.title && r.title !== r.item ? `<span class="title-of" title="Request: ${esc(r.title)}">in ${esc(r.title)}</span>` : ''}</span></td>
                 <td class="num" data-label="Cost">${r.cost === null ? '—' : fmtMoney(r.cost)}</td>
                 <td data-label="Status">${esc(r.status || '—')}</td>
                 <td data-label="Ticket">${esc(r.ticket || '—')}</td>

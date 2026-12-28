@@ -1,5 +1,5 @@
 /**
- * "Only their own" (148): who may change an item, log a contact with a sponsor, comment on an evaluation or put an event back,
+ * "Only their own" (147): who may change an item, log a contact with a sponsor, comment on an evaluation or put an event back,
  * and who may not, whoever the record belongs to.
  *
  *   node tests/onlyTheirOwn.test.mjs

@@ -1,5 +1,5 @@
 /**
- * "What are you working on today?" under the green tick of an event's check-in (153). The check-in is already saved when this
+ * "What are you working on today?" under the green tick of an event's check-in (149). The check-in is already saved when this
  * starts, and nothing here can undo or delay it: if anything goes wrong, or they have no items, the page is just the tick.
  * Tapping an item starts it by the same rules as the Board. The answer isn't kept anywhere, only the item's status changes.
  */

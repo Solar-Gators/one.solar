@@ -19,8 +19,8 @@ const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.m
  * templates are sections of "Lists, layout & Excel", and History opens from the "History" link on each page.
  */
 export const ADMIN_TABS = [
-  ['users', 'Users', ['users.manage'], 'one.solar'],
-  ['people', 'Divisions & people', ['users.manage', 'people.subsystems'], 'one.solar'],
+  ['users', 'People', ['users.manage', 'people.subsystems'], 'one.solar'],   // opens the People app
+  ['org', 'Divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
   ['roles', 'Roles & permissions', ['users.manage', 'roles.edit'], 'one.solar'],
   ['season', 'Team & season', ['settings.edit', 'seasons.manage'], 'one.solar'],
   ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
@@ -31,7 +31,6 @@ export const ADMIN_TABS = [
   ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
   ['ai', 'AI access', ['site.admin'], 'one.solar'],
   ['home', 'Home screen', ['site.customize'], 'one.solar'],
-  ['org', 'CE divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
   ['fields', 'Request form', ['settings.edit'], 'Orders'],
   ['dropdowns', 'Dropdowns & rules', ['settings.edit'], 'Orders'],
   ['workflow', 'Approval rules', ['workflow.edit'], 'Orders'],

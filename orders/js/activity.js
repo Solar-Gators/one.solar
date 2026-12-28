@@ -13,17 +13,22 @@ import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
 import { carryTyping, clearSent, liveBox, restoreTyping } from './keepTyping.js';
 import { ask } from '../../shared/ask.js';
-import { draftOwner, dropDraft, keepDraft, readDraft } from '../../shared/drafts.js';
+import { draftOwner, keepDraft } from '../../shared/drafts.js';
 import { toast } from '../../shared/toast.js';
+import { onceOpen, postOnce } from './once.js';
+import { friendlyMessage } from './messages.js';
 
 function unwrap({ data, error }) {
-  if (error) throw Object.assign(new Error(error.message || 'Something went wrong.'), { refused: !!error.code });   // a code: the database itself said no
+  if (error) throw new Error(error.message || 'Something went wrong.');
   return data;
 }
 
 export const listComments = async (kind, id) =>
   unwrap(await supabase.from('os_comments').select('id, author_id, author_name, body, created_at, deleted_at').eq('kind', kind).eq('ref_id', id).order('created_at'));
-export const addComment = async (kind, id, body) => unwrap(await supabase.rpc('os_add_comment', { p_kind: kind, p_id: id, p_body: body }));
+const boxOf = (kind, id) => `comment:${kind}:${id}`;
+/** Sent again after a lost connection it's still posted once (once.js). */
+export const addComment = (kind, id, body) => postOnce(boxOf(kind, id), 'comment', { kind, id, body },
+  async () => unwrap(await supabase.rpc('os_add_comment', { p_kind: kind, p_id: id, p_body: body })));
 export const deleteComment = async (id) => unwrap(await supabase.rpc('os_delete_comment', { p_id: id }));
 
 let peopleCache = null;
@@ -31,7 +36,6 @@ const team = () => (peopleCache ||= supabase.from('profiles').select('id, full_n
   .catch((e) => ((peopleCache = null), Promise.reject(e))));
 
 const feeds = new Map();   // per record, the feed on the page now: { me, box, comments, refresh }
-const MAYBE = 'one.solar didn\'t answer, so this comment may already be posted. Look for it above before you post it again.';
 const sending = new Set();
 
 const sortKey = (e) => String(e.sortAt || (e.dateOnly ? `${String(e.when || '9999').slice(0, 10)}T23:59:59` : e.when || '9999'));
@@ -87,32 +91,15 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
 export async function activityFeed(box, { kind, id, history = [], title = 'Activity', canComment = true } = {}) {
   if (!box) return;
   const isAdmin = auth.hasRole('admin');
-  const name = `comment:${kind}:${id}`;
+  const name = boxOf(kind, id);
   const before = feeds.get(name);
   const me = auth.user?.id;
   const mine = `${me} ${name}`;
-  const tried = `sent:${name}`;   // kept beside the words from when they're sent until the answer: { words, had: the comments there were }
   const feed = { me, box, comments: before?.me === me ? before.comments : null };
   for (const [key, f] of feeds) if (!f.box.isConnected) feeds.delete(key);   // pages they've left don't stay in memory
   feeds.set(name, feed);
+  onceOpen(name);
   const latest = () => feeds.get(name) || feed;
-  const unanswered = () => {
-    try { return JSON.parse(readDraft(tried)?.value); } catch { return null; }
-  };
-  /** Is the comment that got no answer in this list after all? */
-  const landed = (list, t = unanswered()) => !!t && list.some((c) => !t.had.includes(c.id) && c.author_id === me && c.body.trim() === t.words.trim());
-  const done = (words) => {
-    dropDraft(tried);
-    clearSent(name, words);
-  };
-  /** While the box holds words that got no answer (also after a reload), it says they may be posted already. */
-  const warn = () => {
-    const line = box.querySelector('.os-comment-error');
-    const t = !sending.has(mine) && unanswered();
-    if (t && line && box.querySelector('textarea').value.includes(t.words)) line.textContent = MAYBE;
-    else if (line?.textContent === MAYBE) line.textContent = '';
-  };
-  box.addEventListener('input', warn);
   const draw = () => {
     const fresh = document.createElement('div');
     fresh.innerHTML = activityHtml(history, feed.comments, { title, canComment, isAdmin });
@@ -121,27 +108,15 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
     box.replaceChildren(...fresh.childNodes);
     typeOn();
     if (box.isConnected) restoreTyping(box);   // (else the page does, once it shows)
-    warn();
   };
   feed.refresh = async () => {
     const now = await listComments(kind, id);
-    if (!sending.has(mine) && landed(now)) done(unanswered().words);   // sent just before a reload: it's there
     if (JSON.stringify(now) === JSON.stringify(feed.comments)) return;
     feed.comments = now;
     draw();
   };
   draw();
 
-  /** Posts it. No answer: it may have arrived all the same, so look before saying it didn't. */
-  const post = async (body, sent) => {
-    try {
-      await addComment(kind, id, body);
-    } catch (err) {
-      if (err.refused) throw err;
-      if (await listComments(kind, id).then((now) => landed(now, sent), () => false)) return;
-      throw Object.assign(new Error(MAYBE), { maybe: true });
-    }
-  };
   const send = async (form) => {
     const sent = form.querySelector('textarea').value, body = sent.trim();
     if (!body || sending.has(mine)) return;   // Enter twice posts it once
@@ -149,27 +124,25 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
     const btn = form.querySelector('[type="submit"]');
     btn.disabled = true;
     form.querySelector('.os-comment-error').textContent = '';
-    // The words stay in the box, and kept in this tab, until there's an answer. What's typed after them stays then too.
+    // The words stay in the box, and kept in this tab, until there's an answer: sent again, it's still posted once (once.js).
     keepDraft(name, sent, '');
-    const t = { words: sent, had: (feed.comments || []).map((c) => c.id) };
-    keepDraft(tried, JSON.stringify(t));
     let posted = false;
     try {
       try {
-        await post(body, t);
+        await addComment(kind, id, body);
       } finally {
         sending.delete(mine);
       }
       if (draftOwner() !== me) return;   // someone else has signed in on this page: their box is theirs
       posted = true;
-      done(sent);
+      clearSent(name, sent);   // what was typed after it stays
       await latest().refresh();   // (the page may have been drawn again meanwhile)
       const on = document.activeElement, now = liveBox(name);
       if (now && (on === document.body || now.form.contains(on))) now.focus();
     } catch (err) {
       if (draftOwner() !== me) return;
-      if (!posted && !err.maybe) dropDraft(tried);
-      const says = posted ? 'Your comment is posted, but the list could not be read again. Reload the page to see it.' : err.message;
+      if (err.firstTry) await latest().refresh().catch(() => {});   // an earlier try is posted: show it, and keep what's in the box now
+      const says = posted ? 'Your comment is posted, but the list could not be read again. Reload the page to see it.' : friendlyMessage(err);
       const now = liveBox(name)?.form;
       if (now) now.querySelector('.os-comment-error').textContent = says;
       else toast(says, posted ? 'ok' : 'bad');   // they went to another page

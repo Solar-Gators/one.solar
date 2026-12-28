@@ -7,6 +7,7 @@
  */
 import { esc, setFlash } from '../../ui.js';
 import { noteVisit } from '../../../../shared/recent.js';
+import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { builderRole } from '../../projects/core.js';
 import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine } from './kit.js';
@@ -23,6 +24,7 @@ const RECENT = 'pm.recentItems';
 
 /** Remember an item I opened (for the command bar's "Recent"). */
 export function noteRecentItem(item) {
+  if (isLocked()) return;   // somebody else signed in meanwhile
   noteVisit({ id: item.key, title: item.title, href: `projects/#/projects/item/${item.key}`, app: 'projects' });
   try {
     const list = JSON.parse(localStorage.getItem(RECENT) || '[]').filter((x) => x.key !== item.key);
@@ -115,7 +117,7 @@ export async function mainButton() {
   }
   if (!mine.length) return setMainAction({ note: "You can't add items to any space yet. Ask a lead to add you to one. You can still create:", without: [WORK_ITEM] });
   setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its space next', act: newItem, without: [WORK_ITEM] });
-  // 150: in a making Space people send requests
+  // 148: in a making Space people send requests
   const cfg = here && await loadConfig(b, here.id).catch(() => null);
   if (cfg && builderRole(cfg) && at === location.hash) setMainAction({ label: 'New request', where: `In ${here.name}`, act: newItem, without: [WORK_ITEM] });
 }

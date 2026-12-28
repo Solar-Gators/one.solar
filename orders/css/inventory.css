@@ -82,11 +82,7 @@ tr.is-recount td { background: var(--surface-2); }
 
 /* Setup */
 .inv-tree li { padding: 4px 0 4px calc(var(--depth, 0) * 22px); }
-.inv-tree li.is-archived, .inv-org.is-archived, li.is-archived { color: var(--muted); }
-.inv-org { padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
-.inv-org-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.inv-org-tools { display: inline-flex; gap: 10px; }
-.inv-org-subs { margin: 6px 0 0 18px; }
+.inv-tree li.is-archived, li.is-archived { color: var(--muted); }
 .inv-steps { padding-left: 20px; }
 .inv-mapping .field label { font-size: 13px; }
 tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
@@ -131,10 +127,23 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 
 
 /* What we have: the main page. Big targets (48px), readable from an arm's length, one row per thing. */
-.shelf-orders ul, .shelf { list-style: none; margin: 0; padding: 0; }
-.shelf-orders li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border-soft); }
-.shelf-orders li:first-child { border-top: 0; }
-.shelf-arrived { flex: none; min-height: 44px; padding: 0 20px; font-size: 16px; }
+.shelf-wait ul, .shelf { list-style: none; margin: 0; padding: 0; }
+.shelf-orders { display: grid; gap: 12px; margin-bottom: 16px; }
+.shelf-wait { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.shelf-wait h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.shelf-wait h2 > span { color: var(--muted); font-size: 13px; font-weight: 400; }
+.shelf-wait > h2, .shelf-wait > summary { padding: 12px 14px; background: var(--surface-2); }
+.shelf-wait > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; }
+.shelf-wait > summary::-webkit-details-marker { display: none; }
+.shelf-wait > summary::after { content: "Show ▸"; flex: none; color: var(--muted); font-size: 13px; }
+.shelf-wait[open] > summary::after { content: "Hide ▾"; }
+.shelf-wait li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 14px; border-top: 1px solid var(--border-soft); }
+.shelf-wait li[hidden] { display: none; }
+.shelf-wait li > div { min-width: 0; }
+.shelf-wait li strong, .shelf-wait li .small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-wait .inv-show-all { display: block; width: 100%; padding: 10px 14px; border-top: 1px solid var(--border-soft); text-align: left; }
+.shelf-arrived { flex: none; }
+@media (max-width: 760px) { .shelf-arrived, .shelf-wait .inv-show-all { min-height: 44px; } }
 .shelf-bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
 .shelf-bar input { flex: 1 1 240px; min-width: 0; min-height: 44px; font-size: 16px; }
 .shelf-tabs { display: flex; flex: 0 1 auto; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }

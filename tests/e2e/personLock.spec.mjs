@@ -71,3 +71,39 @@ test('the first person\'s page is cleared and saves nothing; reloading opens it 
   await expect(page.locator('.os-lock')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('signing out, or someone else signing in, clears what this browser lists about a person', async ({ page }) => {
+  test.setTimeout(240000);
+  const problems = await watch(page);
+  const LISTS = ['onesolar:recent', 'pm.recentItems', 'onesolar:apps'];
+  const lists = () => page.evaluate((names) => names.filter((n) => localStorage.getItem(n)), LISTS);
+  const fill = () => page.evaluate((names) => names.forEach((n) => localStorage.setItem(n, n === 'onesolar:apps' ? '{"apps":[]}' : '[]')), LISTS);
+  await signUp(page, { name: 'Ana First', email: 'ana@ufl.edu', password }, ['member', 'admin']);
+  const ana = await kept(page);
+  await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-971', 'Busbar order', 'Approved', (select value ->> 'season' from app_settings where key = 'general'), 'Ana First')`);
+  await open(page, '/orders/#/requests/SG27-971', '.os-props');
+  await open(page, '/', '#account .account-link');
+  await expect(page.locator('.today-chips')).toContainText('Busbar order');
+  // the shared menu (Today, Evals, Alumni)
+  await fill();
+  await page.click('#account .account-link');
+  await page.locator('#account').getByText('Sign out').click();
+  await expect(page.locator('#account')).not.toContainText('Ana First');
+  expect((await lists()).filter((n) => n !== 'onesolar:apps')).toEqual([]);   // (signed out, Today lists the public apps)
+  // Orders' own menu
+  await signUp(page, { name: 'Ben Second', email: 'ben@ufl.edu', password }, ['member']);
+  await fill();
+  await signOut(page);
+  expect(await lists()).toEqual([]);
+  // Nobody pressed Sign out: Ana's sign-in replaces the one before
+  await signUp(page, { name: 'Cy Third', email: 'cy@ufl.edu', password }, ['member']);
+  await open(page, '/orders/#/requests/SG27-971', '.os-props');
+  expect(await lists()).toContain('onesolar:recent');
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, ana]);
+  await page.goto('about:blank');
+  await open(page, '/', '#account .account-link');
+  await expect(page.locator('#account')).toContainText('Ana');
+  await expect(page.locator('#today')).toContainText('Your open requests');   // drawn
+  await expect(page.locator('.today-chips')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

@@ -4,7 +4,7 @@
  * transition) dialog, the create dialog and the filter bar are the same on every page, and every one of them is
  * built from the project's configuration, never from a list in the code.
  */
-import { EXPIRED_TEXT } from '../../messages.js';
+import { EXPIRED_TEXT, OFFLINE_TEXT, RETRY_TEXT } from '../../messages.js';
 import { whenShown } from '../../../../shared/filter-sheet.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
@@ -182,7 +182,7 @@ import { toast } from '../../../../shared/toast.js';
 /** An error in plain words: what happened and what to do, without database codes. */
 export function friendly(err, item = null) {
   const m = String(err?.message || err || '');
-  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return "Couldn't reach one.solar. Check your connection and try again; nothing was changed.";
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return err?.safeToRetry ? RETRY_TEXT : OFFLINE_TEXT;
   if (/jwt expired|invalid jwt|refresh token/i.test(m)) return EXPIRED_TEXT;
   if (/^permission denied|row-level security/i.test(m)) return `You can't change that${item ? ` on ${item.key}` : ''} with your role in this space. Ask its space lead.`;
   return m || 'Something went wrong. Try again.';
@@ -293,7 +293,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
   const id = `pmf-${key.replace(/\W/g, '-')}`;
   const req = required ? 'required' : '';
   const label = `<label for="${id}">${esc(called || fieldLabel(key, cfg.fields))}${required ? ' <span class="pm-req" title="Required">*</span>' : ''}</label>`;
-  // 150: a request form words its questions itself
+  // 148: a request form words its questions itself
   const wrap = (input, usual = '', wide = false, hint = help === undefined ? usual : esc(help)) => `<div class="field${wide ? ' span-4' : ''}" data-field="${esc(key)}">${label}${input}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
   if (key.startsWith('cf.')) {
     const f = cfg.fields.find((x) => x.key === key.slice(3));
@@ -327,7 +327,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     case 'division': return wrap(`<select id="${id}" name="${name}" data-division ${req}>${opt('', '—', !item.division_id)}${b.divisions.filter((d) => !d.archived_at || d.id === item.division_id).map((d) => opt(d.id, d.name, d.id === item.division_id)).join('')}</select>`);
     case 'subsystem': return wrap(`<select id="${id}" name="${name}" data-subsystem ${req}>${opt('', '—', !item.subsystem_id)}${b.subsystems.filter((s) => !s.archived_at || s.id === item.subsystem_id)
       .map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}" ${s.id === item.subsystem_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`,
-      b.subsystems.length ? '' : 'No subsystems yet: an Admin adds them in Admin → CE divisions & subsystems.');
+      b.subsystems.length ? '' : 'No subsystems yet: an Admin adds them in Admin → Divisions & subsystems.');
     case 'vehicle': return wrap(`<input id="${id}" name="${name}" type="text" maxlength="80" value="${esc(item.vehicle || '')}" ${req}>`);
     case 'start_date': case 'due_date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(item[key] || '')}" ${req}>`);
     case 'estimate_hours': return wrap(`<input id="${id}" name="${name}" type="number" min="0" step="any" value="${esc(item.estimate_hours ?? '')}" ${req}>`, 'Optional. Used for workload and effort-weighted progress.');
@@ -457,7 +457,7 @@ export const smartDefaults = (b, project, given = {}) => {
     : b.myOrg ? { division_id: b.myOrg.division_id, subsystem_id: b.myOrg.subsystem_id } : {};
   return { owner_id: b.me, ...org, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) };
 };
-/** 150: nobody has a new request for a process yet: a builder takes it. */
+/** 148: nobody has a new request for a process yet: a builder takes it. */
 export const unclaimed = (cfg, typeId, given = {}) => (isProcess(cfg, cfg.typeById.get(typeId)) ? { owner_id: given.owner_id ?? null } : {});
 export async function createItemDialog(b, cfg, given = {}) {
   const defaults = smartDefaults(b, cfg.project, given);
@@ -480,7 +480,7 @@ export async function createItemDialog(b, cfg, given = {}) {
     const ctx = { b, cfg, item: { ...type.defaults, ...defaults, ...unclaimed(cfg, typeId, given), custom: defaults.custom || {} }, parents: allowed, collaborators: [] };
     const all = layoutFor(cfg, typeId, 'create').flatMap((s) => s.fields);
     const input = (f) => fieldInput(f.key, ctx, { required: !!f.required });
-    // 150: a process's request form shows just what its lead chose, in that order
+    // 148: a process's request form shows just what its lead chose, in that order
     if (isProcess(cfg, type)) return formSections(layoutFor(cfg, typeId, 'create'), ctx);
     const desc = all.find((f) => f.key === 'description');
     const picks = all.filter((f) => CREATE_PICKS.includes(f.key));
@@ -493,7 +493,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       ${more.length ? `<details class="pm-create-more"><summary>More fields (${more.length})</summary><div class="form-grid">${more.map(input).join('')}</div></details>` : ''}`;
   };
   const request = isProcess(cfg, cfg.typeById.get(typeId));
-  let boxes = [];   // 150: its file and picture questions
+  let boxes = [];   // 148: its file and picture questions
   const listening = new AbortController();
   let op = newId();   // sent again after a lost connection, it's still one item
   const res = await formDialog({
@@ -584,7 +584,7 @@ export async function runMove(b, cfg, item, tr) {
     try {
       return finish(await send());
     } catch (err) {
-      if (!err.needs) return toast(err.message, 'bad'), null;
+      if (!err.needs) return toast(friendly(err, item), 'bad'), null;
       needs.keys = err.needs.filter((k) => k !== 'comment');
       needs.required = new Set(needs.keys);
       needs.comment = err.needs.includes('comment');

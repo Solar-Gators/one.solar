@@ -445,7 +445,7 @@ function coverageTab(box, data, ctx) {
       <div class="ev-cov-stats">${tone(needN ? 'red' : 'gray', `${needN} need people`)} ${tone(underN ? 'amber' : 'gray', `${underN} below minimum`)} ${tone('gray', `${pendingN} waiting to confirm`)}
         ${requests.length ? tone('amber', `${requests.length} sign-up${requests.length === 1 ? '' : 's'} to approve`) : ''} ${proposals.length ? tone('orange', `${proposals.length} suggested (only you see them)`) : ''}</div>
       <div class="ev-cov-tools">
-        <button type="button" class="btn btn-sm btn-primary" data-add-series>+ Add shifts</button>
+        <button type="button" class="btn btn-sm" data-add-series>+ Add shifts</button>
         <button type="button" class="btn btn-sm" data-add-shift>+ One shift</button>
         ${usesPoll || poll ? (poll ? `<a class="btn btn-sm" href="${pollHref(poll.id)}">Availability: ${results?.answered ?? 0} of ${results?.invited ?? 0} answered${pollOpen(poll) ? '' : ' (closed)'}</a>` : '<button type="button" class="btn btn-sm" data-ask>Ask which shifts people can do</button>') : ''}
         ${s.mode === 'poll_suggest' || proposals.length ? '<button type="button" class="btn btn-sm" data-suggest>Suggest</button>' : ''}
@@ -459,7 +459,7 @@ function coverageTab(box, data, ctx) {
       const x = shifts.find((y) => y.id === c.event_id);
       const r = roles.find((y) => y.id === c.role_id);
       return `<li data-c="${esc(c.id)}"><strong>${esc(personName(b, c.user_id))}</strong> · ${esc(dayText(x.starts_at))} ${esc(spanText(x))} · ${esc(r?.name || '')}${c.note ? ` · “${esc(c.note)}”` : ''}
-        <button type="button" class="btn btn-sm btn-primary" data-approve>Approve</button><button type="button" class="btn btn-sm" data-turn-down>Turn down</button></li>`;
+        <button type="button" class="btn btn-sm" data-approve>Approve</button><button type="button" class="btn btn-sm" data-turn-down>Turn down</button></li>`;
     }).join('')}</ul></section>` : ''}
     <div class="pm-seg ev-cov-show" role="group" aria-label="Show">${[['gaps', 'Gaps first'], ['week', 'Next 7 days'], ['all', 'All to come'], ['past', 'Past']].map(([k, l]) =>
       `<button type="button" data-show="${k}" class="${show === k ? 'is-on' : ''}" aria-pressed="${show === k}">${l}</button>`).join('')}</div>
@@ -633,7 +633,7 @@ function sheetTab(box, data, ctx) {
     ${openSwaps.length ? `<section class="card ev-swaps"><h2>Shifts up for grabs</h2><ul class="ev-plain">${openSwaps.map((w) => {
       const x = shifts.find((y) => y.id === w.event_id);
       return x ? `<li data-swap="${esc(w.id)}"><strong>${esc(dayText(x.starts_at))} ${esc(spanText(x))}</strong>${x.shift_label ? ` · ${esc(x.shift_label)}` : ''} · from ${esc(personName(b, w.from_user))}${w.note ? `: “${esc(w.note)}”` : ''}
-        <button type="button" class="btn btn-sm btn-primary" data-take>Take it</button>${w.to_user === me ? '<button type="button" class="btn btn-sm" data-no-swap>No thanks</button>' : ''}</li>` : '';
+        <button type="button" class="btn btn-sm" data-take>Take it</button>${w.to_user === me ? '<button type="button" class="btn btn-sm" data-no-swap>No thanks</button>' : ''}</li>` : '';
     }).join('')}</ul></section>` : ''}
     <section class="card">
       <div class="card-head"><h2>${runs ? 'What members see' : 'Shifts'}</h2>
@@ -657,10 +657,10 @@ function sheetTab(box, data, ctx) {
             const who = held.map((c) => personName(b, c.user_id).split(' ')[0]);
             return `<div class="ev-sheet-role" data-role="${esc(r.id)}"><span><strong>${esc(r.name)}</strong> <span class="muted small">${held.length} of ${r.min_people}${r.max_people ? `–${r.max_people}` : '+'}${wl ? ` · ${wl} waiting` : ''}</span>
               ${who.length ? `<span class="muted small">· ${esc(who.join(', '))}</span>` : ''}</span>
-              ${!mineHere && canSign && !x.cancelled_at ? `<button type="button" class="btn btn-sm${full ? '' : ' btn-primary'}" data-sign-up>${full ? (s.waitlist ? 'Join waitlist' : 'Full') : 'Sign up'}</button>` : ''}</div>`;
+              ${!mineHere && canSign && !x.cancelled_at ? `<button type="button" class="btn btn-sm" data-sign-up>${full ? (s.waitlist ? 'Join waitlist' : 'Full') : 'Sign up'}</button>` : ''}</div>`;
           }).join('')}
           ${mineHere ? `<div class="ev-sheet-mine">${tone(STATUS_TONES[mineHere.status], `You: ${STATUS_WORDS[mineHere.status]}${mineHere.status === 'waitlisted' ? ` #${mineHere.waitlist_pos}` : ''}`)} ${myRole ? `<span class="muted small">${esc(myRole.name)}</span>` : ''}
-            ${mineHere.status === 'pending' ? `<button type="button" class="btn btn-sm btn-primary" data-confirm="${esc(mineHere.id)}">Confirm</button><button type="button" class="btn btn-sm" data-cant="${esc(mineHere.id)}">Can't</button>` : ''}
+            ${mineHere.status === 'pending' ? `<button type="button" class="btn btn-sm" data-confirm="${esc(mineHere.id)}">Confirm</button><button type="button" class="btn btn-sm" data-cant="${esc(mineHere.id)}">Can't</button>` : ''}
             ${['confirmed', 'requested', 'waitlisted'].includes(mineHere.status) ? `<button type="button" class="btn btn-sm" data-cancel-mine="${esc(mineHere.id)}">${mineHere.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel'}</button>` : ''}
             ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<span class="muted small">Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}</span> <button type="button" class="btn btn-sm" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>`
               : `<button type="button" class="btn btn-sm" data-give="${esc(mineHere.id)}">Give it to someone</button>`) : ''}</div>` : ''}

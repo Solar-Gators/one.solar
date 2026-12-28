@@ -20,7 +20,7 @@
  * Styles are in shared/onesolar.css ("Frame").
  */
 import { appUrl } from './onesolar.js';
-import { openPalette, PALETTE_KEY } from './command-palette.js';
+import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo } from './account-menu.js';
 
@@ -225,6 +225,7 @@ export function updateCrumbs() {
 }
 
 export async function mountFrame({ app = '', nav = null, account = null, can = () => true, member = true, inboxCount = null, onReport = null } = {}) {
+  setAccess({ can, member });   // Ctrl/⌘ + K also finds the settings this person may change
   if (state) return state.refresh?.();
   const apps = await listApps({ can }).catch(() => []);
   let groups = await appsHTML({ app, apps }).catch(() => '');

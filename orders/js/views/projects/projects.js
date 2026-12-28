@@ -112,7 +112,7 @@ export async function createProjectDialog(b, templateId = null) {
       bindOrgPickers(form);
       const about = () => (form.querySelector('[data-template-about]').textContent = templates.find((t) => t.id === form.elements.template.value)?.description || '');
       let typedKey = false;
-      // 150: a template can have a usual name and key; what was typed stays
+      // 148: a template can have a usual name and key; what was typed stays
       let usual = null;
       const suggest = () => {
         const now = templates.find((t) => t.id === form.elements.template.value)?.suggest || null;

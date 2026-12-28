@@ -10,8 +10,8 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { esc } from '../../ui.js';
 import { formDialog } from './kit.js';
 
-/** items: overview rows. Returns [{ supplier, number, href, lines }]. */
-export async function startRestockRequests(items) {
+/** items: overview rows. `ids`: this window's own drafts, supplier → the id sent with it (045). Returns [{ supplier, number, href, lines }]. */
+export async function startRestockRequests(items, ids = new Map()) {
   const parts = await inv.supplierParts();
   const groups = new Map();
   for (const item of items) {
@@ -25,8 +25,10 @@ export async function startRestockRequests(items) {
   const made = [];
   for (const [supplier, lines] of groups) {
     const names = lines.map((l) => l.item.name);
+    if (!ids.has(supplier)) ids.set(supplier, crypto.randomUUID());
     const number = await api.saveRequest(null, {
       action: 'draft',
+      clientToken: ids.get(supplier),   // tried again in the same window after a lost connection it's the same draft
       request: {
         title: `Restock: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`.slice(0, 200),
         justification: `Low in Inventory: ${lines.map((l) => `${l.item.name} (${l.item.sku}) has ${l.item.available} ${l.item.unit} available${l.item.reorder_point === null ? '' : `, reorder point ${l.item.reorder_point}`}`).join('; ')}.`,
@@ -56,12 +58,13 @@ export async function startRestockRequests(items) {
 /** Ask, make the drafts, and return a notice (HTML) with links to them; null if cancelled. */
 export async function confirmRestock(picked) {
   if (!picked.length) return null;
+  const ids = new Map();
   const made = await formDialog({
     title: 'Start an Orders request',
     body: `<p>This makes a <strong>draft</strong> request in Orders for ${picked.length === 1 ? `<strong>${esc(picked[0].name)}</strong>` : `${picked.length} items`} (one draft per supplier),
       filled in from each item's preferred supplier. Check it, then submit it for approval as usual. Nothing is bought until it's approved and ordered.</p>`,
     submit: 'Make the draft',
-    onSubmit: () => startRestockRequests(picked),
+    onSubmit: () => startRestockRequests(picked, ids),
   });
   if (!made) return null;
   const unlinked = made.reduce((n, m) => n + m.unlinked, 0);

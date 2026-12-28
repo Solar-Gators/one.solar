@@ -32,6 +32,7 @@ import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
 import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
+import { onceOpen } from '../../once.js';
 
 const posting = new Set();   // items whose comment is being posted
 const opened = new Set();    // "<item id>:<card>": empty cards opened here, so they stay open while the page is drawn again
@@ -109,7 +110,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const read = (key) => {
     if (key.startsWith('cf.')) {
       const f = cfg.fields.find((q) => q.key === key.slice(3));
-      if (!f || isAnswer(f)) return null;   // 150: files have a card of their own
+      if (!f || isAnswer(f)) return null;   // 148: files have a card of their own
       const v = f.type === 'formula' ? evalFormula(f.formula, item) : item.custom?.[f.key];
       if (v === undefined || v === null || v === '') return '';
       if (f.type === 'url') return `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v.replace(/^https?:\/\//, '').slice(0, 60))}</a>`;
@@ -171,7 +172,7 @@ export async function renderItem(el, { config, params, rerender }) {
   // C2: empty fields are folded away (unless you choose to see them), except ones you can fill in right here
   const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && !(INLINE[k] && mayEdit);
   const emptyCount = allRows.filter((q) => !facts.includes(q) && foldable(q[0])).length;
-  const process = isProcess(cfg, cfg.typeById.get(item.type_id));   // 150: a request has a requester and a builder
+  const process = isProcess(cfg, cfg.typeById.get(item.type_id));   // 148: a request has a requester and a builder
   const askedAs = process ? layoutFor(cfg, item.type_id, 'create').flatMap((s) => s.fields) : [];
   const labelOf = (k) => (process && k === 'owner' ? 'Builder' : askedAs.find((q) => q.key === k)?.label || fieldLabel(k, cfg.fields));
   const dlRow = ([k, v]) => {
@@ -363,7 +364,7 @@ export async function renderItem(el, { config, params, rerender }) {
     return card;
   };
   const someFiles = (n) => n && filesCard.hidden && showCard('files');
-  // 150: a request's files and pictures, under the question they answer
+  // 148: a request's files and pictures, under the question they answer
   let questions = answersOf(cfg, item, layoutFor(cfg, item.type_id, 'create'), []);
   let boxes = [];
   const attached = api.listAttachments('item', item.id).then((list) => {
@@ -727,8 +728,10 @@ export async function renderItem(el, { config, params, rerender }) {
       if (!body || posting.has(item.id)) return;   // a double tap posts it once, also when the page is drawn again meanwhile
       posting.add(item.id);
       const sent = e.target.querySelector('textarea').value;
-      const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)));
+      let first = false;
+      const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)).catch((err) => { first = !!err.firstTry; throw err; }));
       posting.delete(item.id);   // if it wasn't saved, what they wrote is still there to send again
+      if (first) return void again();   // an earlier try is posted: show it, and keep what's in the box now
       if (!ok) return;
       clearSent(`item:${item.id}:comment`, sent);
       await again();
@@ -738,6 +741,7 @@ export async function renderItem(el, { config, params, rerender }) {
   });
 
   // An editor that was open when the page was drawn again (or when the sign-in expired): open here too.
+  onceOpen(`item:${item.id}:comment`);
   if (may('comment') && !item.archived_at) reopenComments();
   if (mayEdit) {
     if (typingOn(descBox)) editDescription();
@@ -749,7 +753,7 @@ export async function renderItem(el, { config, params, rerender }) {
 }
 
 /**
- * 153: what to do when the owner ticks a step or adds a file to an item that hasn't started (item id → { item, run }, set each time
+ * 149: what to do when the owner ticks a step or adds a file to an item that hasn't started (item id → { item, run }, set each time
  * its page is drawn). The database decides: a move that asks for anything, or that they can't make, doesn't happen.
  */
 const startsItself = new Map();

@@ -300,7 +300,7 @@ test('A half-written comment stays when something else is saved: a request, an e
   expect(problems).toEqual([]);
 });
 
-test('A comment that is being sent is never lost and never posted twice unseen: a reload, a refusal, no answer, a list that fails', async ({ page }) => {
+test('A comment is posted once and its words are never lost: a reload while it is sent, a refusal, no answer, a list that fails', async ({ page }) => {
   test.setTimeout(180000);
   await signUp(page, { name: 'Lee Lead', email: 'stay-sent@ufl.edu', password }, ['admin']);
   await request(page, 'SG27-911', 'Bolts');
@@ -311,7 +311,7 @@ test('A comment that is being sent is never lost and never posted twice unseen: 
     const { supabase } = await import('/orders/js/supabase.js');
     const rpc = supabase.rpc.bind(supabase);
     supabase.rpc = async (fn, args) => {
-      if (fn !== 'os_add_comment') return rpc(fn, args);
+      if (fn !== 'os_save_once') return rpc(fn, args);
       supabase.rpc = rpc;
       if (real) await rpc(fn, args);
       return says || new Promise(() => {});
@@ -333,7 +333,11 @@ test('A comment that is being sent is never lost and never posted twice unseen: 
   await expect.poll(inDatabase).toBe(1);
   await reload();
   await expect(said).toHaveCount(1);
+  await expect(written(page)).toHaveValue('One');
+  await page.locator('[data-comment-form] [type="submit"]').click();   // sent again: it is the same comment
   await expect(written(page)).toHaveValue('');
+  await expect(said).toHaveCount(1);
+  expect(await inDatabase()).toBe(1);
 
   // refused: the words are back, also after a reload
   await next(false, { data: null, error: { message: 'Not allowed here.', code: '42501' } });
@@ -344,30 +348,31 @@ test('A comment that is being sent is never lost and never posted twice unseen: 
   await reload();
   await expect(written(page)).toHaveValue('Two');
 
-  // no answer, but it arrived: it shows, and the box is empty
+  // no answer, but it arrived: it can't be told, and sending it again posts nothing more
   await next(true, lost);
   await page.locator('[data-comment-form] [type="submit"]').click();
-  await expect(said).toHaveCount(2);
+  await expect(error).toContainText("it won't be saved twice");
+  await expect(written(page)).toHaveValue('Two');
+  await page.locator('[data-comment-form] [type="submit"]').click();
   await expect(written(page)).toHaveValue('');
-  await expect(error).toHaveText('');
+  await expect(said).toHaveCount(2);
+  expect(await inDatabase()).toBe(2);
 
-  // no answer and not there: the words stay, also after a reload, and the box says they may be posted already
+  // no answer and not there: the words stay, also after a reload
   await next(false, lost);
   await comment(page, 'Three');
   await page.keyboard.press('Enter');
-  await expect(error).toContainText('may already be posted');
+  await expect(error).toContainText("it won't be saved twice");
   await expect(written(page)).toHaveValue('Three');
   await reload();
   await expect(written(page)).toHaveValue('Three');
-  await expect(error).toContainText('may already be posted');
   expect(await inDatabase()).toBe(2);
 
-  // the page is loaded again while it's being sent, and it never arrived: the words are there, with the same line
+  // the page is loaded again while it's being sent, and it never arrived: the words are there, and the next try posts them
   await next(false, null);
   await page.locator('[data-comment-form] [type="submit"]').click();
   await reload();
   await expect(written(page)).toHaveValue('Three');
-  await expect(error).toContainText('may already be posted');
   await page.locator('[data-comment-form] [type="submit"]').click();
   await expect(said).toHaveCount(3);
   await expect(written(page)).toHaveValue('');
@@ -401,7 +406,7 @@ test('A comment refused after someone else signed in on the same page stays out 
   await page.evaluate(async () => {
     const { supabase } = await import('/orders/js/supabase.js');
     const rpc = supabase.rpc.bind(supabase);
-    supabase.rpc = (fn, args) => (fn === 'os_add_comment' ? new Promise((done) => (window.refuse = () => done({ data: null, error: { message: 'Not allowed here.', code: '42501' } }))) : rpc(fn, args));
+    supabase.rpc = (fn, args) => (fn === 'os_save_once' ? new Promise((done) => (window.refuse = () => done({ data: null, error: { message: 'Not allowed here.', code: '42501' } }))) : rpc(fn, args));
   });
   await comment(page, 'Only for Ana');
   await page.keyboard.press('Enter');

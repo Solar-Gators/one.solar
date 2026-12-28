@@ -1,8 +1,7 @@
-select public.migration_begin(153);
+select public.migration_begin(149);
 
--- 153: keeping an item up to date in one press: Start and Done on Today and after checking in to an event, and an item that
+-- 149: keeping an item up to date in one press: Start and Done on Today and after checking in to an event, and an item that
 -- starts by itself when its owner ticks a step or adds a file. All of it goes through the same moves as the Board (pm_transition).
--- !! 153 IS A STAND-IN NUMBER: give it its real one before pushing.
 
 -- How an item was before its last one-press move, for Undo (the history itself can't be changed). One line per item; only the functions here read it.
 create table if not exists public.pm_last_moves (
@@ -21,7 +20,7 @@ revoke all on public.pm_last_moves from anon, authenticated;
 
 /**
  * The move "Start" ('doing') or "Done" ('done') makes for the person signed in: to the first such status their item can go to from
- * where it is. Nothing when they can't make that move (never a later status instead), and never for a process (150): only its builders move those.
+ * where it is. Nothing when they can't make that move (never a later status instead), and never for a process (148): only its builders move those.
  */
 create or replace function public.pmx_easy_move(p_item pm_items, p_to text)
 returns pm_transitions language plpgsql stable security definer set search_path = public, pg_temp
@@ -184,4 +183,4 @@ revoke execute on function public.pmx_easy_move(pm_items, text), public.pmx_easy
 revoke execute on function public.pm_easy_moves(uuid[], text[]), public.pm_quick_move(uuid, text, jsonb), public.pm_start_by_itself(uuid, text), public.pm_undo_move(uuid) from public, anon;
 grant execute on function public.pm_easy_moves(uuid[], text[]), public.pm_quick_move(uuid, text, jsonb), public.pm_start_by_itself(uuid, text), public.pm_undo_move(uuid) to authenticated;
 
-select public.migration_done(153, '153_easy_updates.sql');
+select public.migration_done(149, '149_easy_updates.sql');

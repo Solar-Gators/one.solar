@@ -8,7 +8,7 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 
 | Page | What it's for |
 | --- | --- |
-| **What we have** (the first page) | Everything on the shelves with big **Used 1** and **Add 1** buttons, **All gone**, **Edit**, and **+ Add item**. **Undo** fixes a slip. Chemicals, Running low, or Everything. Orders on their way are at the top with **Mark as received**. See [Made simple](#made-simple). |
+| **What we have** (the first page) | Everything on the shelves with big **Used 1** and **Add 1** buttons, **All gone**, **Edit**, and **+ Add item**. **Undo** fixes a slip. Chemicals, Running low, or Everything. At the top: what **arrived but isn't on a shelf yet** (three, then **Show all**), and what is **still on the way**, folded to one line when there are more than three; open it for **Mark as received**. See [Made simple](#made-simple). |
 | **Count a shelf** | The first count: last time's items ([`presets.js`](../orders/js/inventory/presets.js)) as a checklist that only needs a number each, then anything else by name. What's usually in that place is listed to tap through. |
 | **More tools** | A list of the detailed pages below. |
 | **Overview** | Low or out of stock, deliveries waiting to be received, lots expiring, items due for a count, recent activity. "Start an Orders request" makes a **draft** Orders request for what's low (one per supplier); it's approved and ordered as usual. |
@@ -19,14 +19,14 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 | **Activity** | Every stock change, filtered by item, location, kind and dates; Undo; Excel download. |
 | **Counts** | Start a count (a location and what's inside it, a category, a count class, or only what's due), type what's on the shelf, add anything found, submit, apply. |
 | **Reports** | What was used, by CE division → subsystem, item, person, project and month, for a date range; Excel download. A pie shows each subsystem's share. Click a subsystem, person, project or month for the uses behind it. |
-| **Settings** | Locations, categories, CE divisions & subsystems, settings, and importing a spreadsheet. |
+| **Settings** | Locations, categories, settings (with a link to Divisions & subsystems), and importing a spreadsheet. |
 | **Scan** | Scan a QR label with the camera (browsers with the built-in barcode reader, e.g. Chrome on Android) or type a SKU / location code. Any phone camera app also opens a label directly. |
 
 **What it's for.** Every use, put-back and direct-to-subsystem receipt says which **CE division** (and, if it's for
 one, which **subsystem**) it was for, or **General shop**. People's last choice is remembered. Each use counts once
 in the reports: in its subsystem, as "whole division", or as General shop. Renaming a division or subsystem keeps
 history right (each entry keeps the name it had); moving a subsystem to another division keeps earlier use with
-the division it was recorded under. The list is edited in Inventory → Settings or **Admin → CE divisions & subsystems**
+the division it was recorded under. The list is edited in **Admin → Divisions & subsystems**
 ("Copy from Solar Evals" fills it from the CE tracks the first time).
 
 **History is permanent.** Nothing is edited or deleted: Undo adds an entry that puts stock back. You can undo your
@@ -124,10 +124,10 @@ When a Projects item links a part and says how many it needs, that many are **re
    Or run it yourself in the SQL editor if the integration is off. It's one transaction: all or nothing.
 3. Check: the yellow "database needs an update" banner is gone for Admins; open `/inventory/`; the home screen shows the Inventory card
    to people with an Inventory permission.
-4. First setup (an inventory manager or Admin): Settings → **CE divisions & subsystems** (or "Copy from Solar Evals"),
+4. First setup (an inventory manager or Admin): **Admin → Divisions & subsystems** (or "copy the CE tracks from Solar Evals" there),
    **Locations** (shop → cabinets → shelves/bins), **Categories**, then add items or **Import a spreadsheet**, then
    print labels (Items → Print labels, Settings → Locations → Print all labels).
-5. Give people the **Inventory manager** role in Admin → Users if someone other than Admins runs the shop.
+5. Give people the **Inventory manager** role in People if someone other than Admins runs the shop.
 
 Nothing else needs configuring: no new secrets, Edge Functions, buckets or GitHub settings.
 
@@ -141,7 +141,7 @@ Nothing else needs configuring: no new secrets, Edge Functions, buckets or GitHu
   `inventory_*` and `org_*` tables and `inv_*` / `inventory_*` / `org_*` functions, the column
   `request_items.arrived_via_inventory`, the `inventory.*` permissions and role grants, the `inventory_manager` role, the
   `inventory` app setting; put `request_events_kind_check` back without `'inventory'` (delete any `request_events`
-  rows of kind `inventory` first); and delete 050 from the migration ledger (041). Then set `REQUIRED_SCHEMA_VERSION` back
+  rows of kind `inventory` first); and delete 050 from the migration ledger (041). Then set `SCHEMA_VERSION` (`shared/version.js`) back
   to 49. Test it on a copy first.
 
 ## Known limits

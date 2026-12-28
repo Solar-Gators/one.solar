@@ -10,7 +10,7 @@ import { esc, fmtDate, errorBox } from './ui.js';
 import { ask } from '../../shared/ask.js';
 
 const MAX_SIZE = 10 * 1024 * 1024;
-// 3D files: browsers don't know their types, so the end of the name says it (150)
+// 3D files: browsers don't know their types, so the end of the name says it (148)
 const CAD = { stl: 'model/stl', step: 'model/step', stp: 'model/step', '3mf': 'model/3mf', dxf: 'application/dxf' };
 const ALLOWED = /^(model\/(stl|step|3mf)|image\/(png|jpeg|gif|webp|svg\+xml)|application\/(pdf|dxf|msword|vnd\.openxmlformats-officedocument\..+|vnd\.ms-(excel|powerpoint)|postscript|illustrator|zip)|text\/(plain|csv))$/;
 

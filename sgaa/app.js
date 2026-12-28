@@ -611,7 +611,7 @@ async function saveProfile(f) {
 // Alumni who were never on one.solar (or whose account is gone) sign up here, with any email address (052's
 // handle_new_user lets a sign-up marked { sgaa: 'alum' } through). They're a Guest until someone with
 // "Approve alumni" approves them (Manage → Alumni). Members who graduate don't come here: a lead marks them
-// Graduated in Admin → Users.
+// Graduated in People.
 const JOIN_KEY = 'sgaa-join';   // what they typed, kept while they confirm their email (same browser)
 const savedJoin = () => {
   try { return JSON.parse(localStorage.getItem(JOIN_KEY)) || null; } catch { return null; }
@@ -792,7 +792,7 @@ async function manageAlumni() {
   const queue = await rows(sb.rpc('sgaa_alumni_queue'));
   return `<p class="muted">People who signed up on this hub to join as an alum. Approve the ones you recognize.</p>
     ${howItWorks(`<p>Once approved they can contact the team, RSVP to events and see the alumni directory (never the team's apps).
-    Graduating members don't show up here: mark them <strong>Graduated</strong> in <a href="${esc(appUrl('admin/#/admin/users'))}">Admin → Users</a>.</p>`, { id: 'sgaa-alumni-queue' })}
+    Graduating members don't show up here: mark them <strong>Graduated</strong> in <a href="${esc(appUrl('people/#/people'))}">People</a>.</p>`, { id: 'sgaa-alumni-queue' })}
   <div class="alert alert-error form-error" hidden></div>
   ${queue.length ? `<div class="stack">${queue.map((q) => `<div class="card alum-req">
     <div class="alum-req-body">

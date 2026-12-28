@@ -1,7 +1,6 @@
-select public.migration_begin(148);
+select public.migration_begin(147);
 
--- 148: whose is it? Checks that compare a record's person with the one signed in always answer yes or no.
--- !! 148 IS A STAND-IN NUMBER: give it its real one before pushing.
+-- 147: whose is it? Checks that compare a record's person with the one signed in always answer yes or no.
 --
 -- Everyone who may change something still may: its owner, who added it, who helps on it, and roles with the permission. Nothing
 -- saved changes. Each function below is the current one with only that check made certain.
@@ -128,4 +127,4 @@ begin
 end;
 $$;
 
-select public.migration_done(148, '148_whose_is_it.sql');
+select public.migration_done(147, '147_whose_is_it.sql');
