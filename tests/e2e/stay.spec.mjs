@@ -123,3 +123,29 @@ test('The panel beside a list: Esc leaves the box, not the panel; approving move
   await stays(page, was);
   expect(problems).toEqual([]);
 });
+
+test('An event on a phone: checking people in one after another keeps "Not here", the search and the place', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(PHONE);
+  await signUp(page, { name: 'Eve Lead', email: 'stay-event@ufl.edu', password }, ['admin']);
+  await people(page, 'Sam Number', 11, 40);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles on conflict do nothing`);
+  const [{ id }] = await sql(page, `insert into ev_events (title, starts_at, host_id, created_by) select 'Shop day', now() - interval '10 minutes', id, id from profiles where email = 'stay-event@ufl.edu' returning id`);
+  await sql(page, `insert into ev_invitees (event_id, user_id) select $1, id from profiles on conflict do nothing`, [id]);
+  await open(page, `/events/#/events/e/${id}`, '[data-row]');
+  await page.click('[data-filter="not"]');
+  await page.fill('[data-find]', 'sam');
+  for (const n of [25, 26]) {
+    const row = page.locator('[data-row]').filter({ hasText: `Sam Number ${n}` });
+    await row.locator('[data-act="in"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    const was = await y(page);
+    await row.locator('[data-act="in"]').click();
+    await expect(row).toHaveCount(0);   // here now, so off the "Not here" list
+    await page.waitForTimeout(900);
+    expect(await y(page)).toBeGreaterThan(was - 400);
+    await expect(page.locator('[data-filter="not"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-find]')).toHaveValue('sam');
+  }
+  expect(problems).toEqual([]);
+});
