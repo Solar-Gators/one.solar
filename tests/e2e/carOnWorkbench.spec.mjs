@@ -378,6 +378,9 @@ test.describe('on a phone', () => {
     await page.reload();   // a made-up swipe eats the next tap
     await expect(canvas).toBeVisible({ timeout: 30000 });
     await ready(page);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);   // a reload keeps the place too
+    await page.evaluate(() => scrollTo(0, 0));   // (the sign was under the top bar)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     await page.touchscreen.tap(...await sign(page));
     await seat.tap();
     await expect.poll(() => new URL(page.url()).hash).toBe(href[SEAT]);
