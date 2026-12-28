@@ -1,6 +1,6 @@
 select public.migration_begin(144);
 
--- 144: a refund knows its order. !! 144 IS A STAND-IN NUMBER, after 143_same_numbers.sql: give both their real ones before pushing.
+-- 144: a refund knows its order.
 --
 -- "Record a refund" on Finances adds a line of its own with a minus amount. When its order was cancelled afterwards, the whole order
 -- left the budget and the minus line stayed: the budget got the money back twice. Now the line says which order it's for, and it
