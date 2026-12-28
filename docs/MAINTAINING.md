@@ -114,6 +114,8 @@ orders/                  Orders; its js/ and css/ also run Finances, Sponsors an
     auth.js              Current user, role, permissions; sign in/up/out
     api.js               All data reads + actions (views never call Supabase directly)
     router.js            Hash routes (#/new, #/requests, …); sign-in gate; page permissions
+    pageCode.js          Fetches a page's file when that page is opened, not on the first visit
+    access.js            Which permissions open Admin's pages, Inventory and Workbench (menus and router; no imports)
     main.js              Startup: settings, account menu, nav visibility
     excel.js             Builds the .xlsx in the browser (column list = export template)
     ui.js                Statuses, formatting, badges, shared table helpers

@@ -42,19 +42,45 @@ export function tzOffset(tz, ms) {
   const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute, +parts.second);
   return Math.round((asUtc - ms) / 60000);
 }
-/** The instant (ms) of a wall-clock time (ISO date + minutes after midnight) in a time zone. Daylight saving included. */
+/** The instant (ms) of a wall-clock time (ISO date + minutes after midnight) in a time zone. Daylight saving included: a
+ *  time that comes twice in November is the first one, and one that's skipped in March is an hour later (evx_clock does the same). */
 export function zonedToUtc(iso, minutes, tz = TEAM_TZ) {
   const [y, m, d] = iso.split('-').map(Number);
   const wall = Date.UTC(y, m - 1, d, 0, minutes);
-  let t = wall - tzOffset(tz, wall) * 60000;
-  t = wall - tzOffset(tz, t) * 60000;   // twice: right on either side of a change
-  return t;
+  const before = tzOffset(tz, wall - 864e5);
+  const after = tzOffset(tz, wall + 864e5);
+  const t = wall - before * 60000;
+  if (tzOffset(tz, t) === before) return t;
+  const u = wall - after * 60000;
+  return tzOffset(tz, u) === after ? u : t;
 }
 /** ISO date and minutes after midnight, in a time zone, for an instant. */
 export function utcToZoned(ms, tz = TEAM_TZ) {
   const shifted = ms + tzOffset(tz, ms) * 60000;
   const d = new Date(shifted);
   return { date: d.toISOString().slice(0, 10), minutes: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+const DAY_FORMAT = new Intl.DateTimeFormat('en-CA', { timeZone: TEAM_TZ });   // kept: making one for every event is slow
+/** The day it is in Florida at a moment, as "2026-12-31" (9 PM on the 31st is already January 1 in the database's own time). */
+export const teamDay = (at) => DAY_FORMAT.format(new Date(at));
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+/** The same clock time so many days later ("6:30 PM next Wednesday"), as an ISO time. Not n × 24 hours: the clocks may change in between. */
+export function daysLater(at, n, tz = TEAM_TZ) {
+  const w = utcToZoned(Date.parse(at), tz);
+  return new Date(zonedToUtc(plusDays(w.date, n), w.minutes, tz)).toISOString();
+}
+/**
+ * When a shift is, from a day and two clock times (minutes after midnight; 1440: midnight at its end): { starts_at, ends_at }.
+ * An end at or before the start is on the next day. was: the shift being changed. A time that reads the same as before
+ * stays the very same moment, even the second 1:30 AM of a November night.
+ */
+export function shiftTimes(date, start, end, tz = TEAM_TZ, was = null) {
+  const moment = (day, minutes, old) => {
+    const w = old ? utcToZoned(Date.parse(old), tz) : null;
+    return w && w.date === day && w.minutes === minutes ? old : new Date(zonedToUtc(day, minutes, tz)).toISOString();
+  };
+  const last = end % 1440;
+  return { starts_at: moment(date, start, was?.starts_at), ends_at: moment(end > start && end < 1440 ? date : plusDays(date, 1), last, was?.ends_at) };
 }
 /** This browser's time zone, if it isn't the team's. */
 export function otherZone(tz = TEAM_TZ) {
