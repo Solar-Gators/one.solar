@@ -926,7 +926,9 @@ async function loadSetup(){
     setupReady = true; setupError = "";
     assignments = await rows(sb.from("eval_assignments").select("*").order("created_at")).catch(e => (fail("Couldn't load who evaluates whom", e), []));
     chart = await rows(sb.from("eval_chart").select("*").order("sort")).catch(e => (fail("Couldn't load the chart", e), []));
-  } catch (e) {   // the database doesn't have 036 yet: everything works as the Member eval
+  } catch (e) {
+    if (!/schema cache|does not exist/i.test(e.message || "")) throw e;   // it didn't load: don't blame the database's version
+    // the database doesn't have 036 yet: everything works as the Member eval
     console.error(e); setupError = e.message || String(e);
     types = [{id:"member", name:"Member eval", description:"", active:true, settings:DEFAULT_SETTINGS}]; groups = []; qnaires = []; setupReady = false;
   }
@@ -1108,6 +1110,27 @@ function showSignIn(msg=""){
   $("#siEmail").focus();
 }
 
+/** Something didn't load while Evals was starting: say so and offer another go. They are still signed in, so never the sign-in form. */
+function loadFailed(e, session = null){
+  const said = String(e?.message || e || "");
+  console.error("Evals couldn't load", e);
+  if (/\bJWT\b/i.test(said)) { showSignIn(said); return; }   // the database turned the sign-in itself down
+  if (session) drawAccount({ email: session.user.email, name: me?.name, roleLabel: me?.roleLabel });   // Sign out stays in reach
+  me = null;   // so Try again (or coming back online) starts from the beginning
+  $("#tabs").hidden = true; $("#side").innerHTML = ""; $("#layout").classList.add("nosb");
+  const dropped = !said || /fetch|network|load failed|timed? ?out/i.test(said);
+  $("#main").innerHTML = `<div class="empty" role="alert" data-load-failed><h3>Evals couldn't load</h3>
+    <p>${dropped ? "You're still signed in. Check your connection, then try again." : `You're still signed in, but something went wrong: ${esc(said)}`}</p>
+    <div class="row"><button class="btn btn-primary" id="loadAgain">Try again</button><a class="btn" href="../">one.solar home</a></div></div>`;
+  $("#loadAgain").onclick = () => { $("#loadAgain").disabled = true; $("#loadAgain").textContent = "Trying…"; start(); };
+}
+/** Who is signed in, then the page. A sign-in that couldn't be checked (no connection) isn't the same as being signed out. */
+async function start(){
+  const { data, error } = await sb.auth.getSession().catch(e => ({ error: e }));
+  if (data?.session) return boot(data.session);
+  if (error) loadFailed(error); else showSignIn();
+}
+
 let booting = null;
 async function boot(session){
   if (me && me.id === session.user.id) return;
@@ -1126,7 +1149,12 @@ async function boot(session){
       // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
       mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true });
       route();
-    } catch (e) { showSignIn(e.message || String(e)); }
+    } catch (e) {
+      // Signed out (or someone else signed in) while this was loading: start over as whoever it is now, that's no failure.
+      const { data, error } = await sb.auth.getSession().catch(error => ({ error }));
+      if (!error && data?.session?.user?.id !== session.user.id) { me = null; setTimeout(start, 0); }
+      else loadFailed(e, session);
+    }
     finally { booting = null; }
   })();
   return booting;
@@ -1161,8 +1189,8 @@ async function showGuest(){
   };
 }
 /** The shared account menu (../shared/account-menu.js): My account, Appearance, Sign out. */
-function drawAccount(){
-  renderAccount($("#acct"), { user: me && { email: me.email }, name: me?.name, role: me?.roleLabel, signIn: false,
+function drawAccount(who = me){
+  renderAccount($("#acct"), { user: who && { email: who.email }, name: who?.name, role: who?.roleLabel, signIn: false,
     onSignOut: async () => {
       if (!(await saveAll()) && !leaveUnsaved("Sign out")) return;
       dropUnsaved(evalState);
@@ -1172,6 +1200,7 @@ function drawAccount(){
 // The division list sticks under the top bar, whose height changes on phones.
 new ResizeObserver(([e]) => document.documentElement.style.setProperty("--topbar-h", e.target.offsetHeight + "px")).observe($(".topbar"));
 sb.auth.onAuthStateChange((event, session) => {
+  if (event === "INITIAL_SESSION") return;   // start() sees to the first one, and can tell "signed out" from "couldn't check"
   // supabase-js asks that we don't call it from inside this callback.
   setTimeout(() => { if (session) boot(session); else showSignIn(); }, 0);
 });
@@ -3878,10 +3907,7 @@ document.addEventListener("visibilitychange", async () => {
    START
    ========================================================= */
 if (draft && !draft.rubric) { draft = null; saveDraft(); }
-{
-  const { data:{ session } } = await sb.auth.getSession();
-  if (session) boot(session); else showSignIn();
-}
+start();
 </script>
 </body>
 </html>

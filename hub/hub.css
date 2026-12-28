@@ -147,7 +147,7 @@ a.today-stat:hover, a.today-stat:focus-visible { background: var(--row-hover, va
 .today-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .today-side { display: grid; gap: 16px; min-width: 0; }
 .today-card { border: 1px solid var(--border); border-radius: var(--r-lg, 10px); background: var(--surface); padding: 12px 14px 8px; min-width: 0; }
-.today[hidden], .today-card[hidden], .today-recent[hidden] { display: none; }
+.today[hidden], .today-stats[hidden], .today-card[hidden], .today-recent[hidden] { display: none; }
 .today-card-head { margin: 0 0 6px; font-size: var(--fs-md, 15px); display: flex; align-items: center; gap: 8px; }
 .today-n { min-width: 20px; padding: 1px 7px; border-radius: var(--r-pill, 999px); background: var(--orange-strong, var(--orange)); color: #fff; font-size: var(--fs-xs, 12px); font-weight: 700; text-align: center; }
 .today-head-link { margin-left: auto; font-size: var(--fs-sm, 12px); font-weight: 500; }
@@ -181,6 +181,12 @@ a.today-stat:hover, a.today-stat:focus-visible { background: var(--row-hover, va
 @media (max-width: 860px) { .today-cols { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .today-stats { grid-template-columns: 1fr 1fr; }
-  .today-app { width: 74px; padding: 2px 4px; }
+  /* Waiting on you: the title gets the whole width; the app's name and the reason (with its date) share the line under it */
+  .today-wait { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; }
+  .today-wait .today-text { display: contents; }
+  .today-wait .today-title { grid-area: 1 / 1 / auto / 3; white-space: normal; overflow-wrap: anywhere; }
+  .today-wait .today-app { grid-area: 2 / 1; width: auto; padding: 0 7px; }
+  .today-wait .today-meta { grid-area: 2 / 2 / auto / -1; white-space: normal; line-height: 1.5; }
+  .today-wait .today-count { grid-area: 1 / 3; }
   .today-act { display: none; }
 }

@@ -232,6 +232,18 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   side.setAttribute('aria-label', 'one.solar');
   side.innerHTML = sidebarHTML({ app, apps, member, can });
   document.body.prepend(side);
+  // The first Tab on a page: straight to the page, past the sidebar's links (a button: an address with # changes the page)
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.className = 'btn os-skip';
+  skip.textContent = 'Skip to the page';
+  skip.onclick = () => {
+    const page = document.querySelector('main');
+    if (!page) return;
+    if (!page.hasAttribute('tabindex')) page.tabIndex = -1;
+    page.focus();
+  };
+  document.body.prepend(skip);
   syncLogo();   // the dark-mode logo when it's dark (and the team's own, if set)
   const scrim = document.createElement('div');
   scrim.className = 'os-scrim';
@@ -285,7 +297,10 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   document.body.append(tabs);
 
   // ---- behaviour ----
+  let drawerFrom = null;   // the button that opened it: the keyboard goes back there
   function setDrawer(open) {
+    if (open) drawerFrom = document.activeElement;
+    else if (side.contains(document.activeElement) && document.body.classList.contains('os-side-open')) drawerFrom?.focus();
     document.body.classList.toggle('os-side-open', open);
     scrim.hidden = !open;
     document.querySelectorAll('[aria-controls="os-side"]').forEach((b) => b.setAttribute('aria-expanded', String(open)));

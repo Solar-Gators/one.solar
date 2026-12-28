@@ -68,11 +68,13 @@ let draft = null; // a copy of the settings while editing; saved with Save chang
 let draftStart = ''; // the draft as it started, to tell whether anything changed
 let query = '';
 
+let settingsFailed = false;   // then nobody edits the home screen: saving would replace what couldn't be read
 async function loadSettings() {
-  const [{ data }, { data: look }] = await Promise.all([
+  const [{ data, error }, { data: look }] = await Promise.all([
     sb.from('app_settings').select('value').eq('key', 'onesolar').maybeSingle(),
     sb.from('app_settings').select('value').eq('key', 'appearance').maybeSingle(),
   ]);
+  settingsFailed = !!error;
   settings = { cards: {}, ...(data?.value || {}) };
   appearance = look?.value || {};
   // The logo and accent, for every app. Only when the settings could be read (signed out they may
@@ -98,18 +100,22 @@ function drawAnnouncement() {
 
 /** Same as Orders: roles from profile_roles, permissions from role_permissions. */
 async function loadMe() {
-  const { data } = await sb.auth.getSession();
-  me.user = data.session?.user || null;
+  const { data, error: unchecked } = await sb.auth.getSession();
+  me.user = data?.session?.user || null;
+  me.failed = didNotLoad(unchecked);   // couldn't find out who this is or what they may see: say so, never "you're a guest"
   me.perms = new Set();
   me.roles = [];
   me.guest = false;
   waiting = [];
+  inbox = today = firstWeek = null;
+  inboxFailed = todayFailed = false;
   if (!me.user) return;
-  const [{ data: profile }, { data: roles }] = await Promise.all([
+  const [{ data: profile }, { data: roles, error: noRoles }] = await Promise.all([
     sb.from('profiles').select('full_name, email, created_at, accepted_at').eq('id', me.user.id).maybeSingle(),
     sb.from('profile_roles').select('role').eq('user_id', me.user.id),
   ]);
   me.name = profile?.full_name || me.user.email || '';
+  if (noRoles) return void (me.failed = true);
   me.joinedAt = profile?.accepted_at || profile?.created_at || null;
   me.roles = (roles || []).map((r) => r.role);
   if (!me.roles.length) me.roles = ['guest'];
@@ -121,10 +127,11 @@ async function loadMe() {
     const { data: a } = await sb.from('sgaa_alumni').select('status').eq('user_id', me.user.id).maybeSingle();
     me.alum = a?.status || null;   // 'alum', 'pending' (signed up on "Join as an alum") or 'declined'
   }
-  const [{ data: perms }, { data: labels }] = await Promise.all([
+  const [{ data: perms, error: noPerms }, { data: labels }] = await Promise.all([
     sb.from('role_permissions').select('permission').in('role', me.roles.some((r) => r !== 'guest' && r !== 'alumni') ? [...me.roles, 'member'] : me.roles),   // 096: everyone on the team has Member's
     sb.from('roles').select('key, label, sort').in('key', me.roles),
   ]);
+  if (noPerms) return void (me.failed = true);
   me.perms = new Set((perms || []).map((p) => p.permission));
   me.roleLabel = roleLabelOf(me.roles, labels);   // same order as the other apps
   await Promise.all([loadWaiting(), loadInbox(), loadToday(), loadFirstWeek()]);
@@ -132,15 +139,20 @@ async function loadMe() {
 
 // ---- "Waiting on you" (067): what needs me, from every app --------------------------------------
 
-let inbox = null;   // null: not loaded (signed out, not on the team, or the database is older than 067)
+let inbox = null;   // null: not loaded (signed out, not on the team, the database is older than 067, or inboxFailed)
+let inboxFailed = false;
+/** A real failure (a dropped connection), not a database that doesn't have this function yet. */
+const didNotLoad = (error) => !!error && !/schema cache|does not exist/i.test(error.message || '');
 const INBOX_ALL = 'onesolar:inbox-all';
 const INBOX_SHOWN = 6;
 // Someone else can't go on until you do these: first in the list, and never folded behind "Show all"
 const HOLDS_UP = ['join', 'queue', 'approval', 'wiring_access'];
 async function loadInbox() {
   inbox = null;
+  inboxFailed = false;
   if (!me.user || me.guest) return;
   const { data, error } = await sb.rpc('my_inbox', {});
+  inboxFailed = didNotLoad(error);
   if (!error && Array.isArray(data)) {
     const rows = data.filter((r) => safeHref(r.href));
     inbox = [...rows.filter((r) => HOLDS_UP.includes(r.kind)), ...rows.filter((r) => !HOLDS_UP.includes(r.kind))];
@@ -149,11 +161,14 @@ async function loadInbox() {
 
 // ---- Today (078): the team at a glance, coming up, my requests, recently visited --------------------------
 
-let today = null;   // my_today(): null until loaded (signed out, not on the team, or the database is older than 078)
+let today = null;   // my_today(): null until loaded (signed out, not on the team, the database is older than 078, or todayFailed)
+let todayFailed = false;
 async function loadToday() {
   today = null;
+  todayFailed = false;
   if (!me.user || me.guest) return;
   const { data, error } = await sb.rpc('my_today', {});
+  todayFailed = didNotLoad(error);
   if (!error && data && typeof data === 'object') today = data;
   // 107: a new season's welcome; asked for only until this season's was seen
   seasonHello = null;
@@ -215,11 +230,18 @@ function recentHTML() {
 
 function drawToday() {
   const box = $('#today');
-  box.hidden = editing || !today;
+  box.hidden = editing || !(today || todayFailed || inbox || inboxFailed || me.failed);
   if (box.hidden) return;
+  const mine = $('#my-requests');
+  $('#today-stats').hidden = !today;
+  $('#coming').hidden = !today && !todayFailed;
+  if (!today) {
+    mine.hidden = $('#recent').hidden = true;
+    $('#coming').innerHTML = todayFailed ? `<h2 class="today-card-head">Coming up</h2>${againHTML("Couldn't load your events and requests.")}` : '';
+    return bindAgain($('#coming'));
+  }
   $('#today-stats').innerHTML = statsHTML();
   $('#coming').innerHTML = comingHTML();
-  const mine = $('#my-requests');
   mine.hidden = !(today.requests || []).length && today.counts?.open_requests == null;
   mine.innerHTML = requestsHTML();
   const recent = recentHTML();
@@ -227,10 +249,28 @@ function drawToday() {
   $('#recent').innerHTML = recent;
 }
 
+/** What a card says when its part didn't load. */
+const againHTML = (what) => `<p class="today-empty" role="alert" data-missed>${what} Check your connection. <button type="button" class="btn btn-sm" data-again>Try again</button></p>`;
+/** Loads again what's missing, then draws the page. */
+function bindAgain(box) {
+  const btn = box.querySelector('[data-again]');
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true;
+    btn.textContent = 'Trying…';
+    if (me.failed) return location.reload();   // the side menu was drawn without knowing what they may see: start over
+    await Promise.all([inboxFailed && loadInbox(), todayFailed && loadToday()]).catch(() => {});
+    draw();
+  };
+}
+
 function drawInbox() {
   const box = $('#inbox');
-  box.hidden = editing || !inbox;
+  box.hidden = editing || !(inbox || inboxFailed || me.failed);
   if (box.hidden) return;
+  if (!inbox) {
+    box.innerHTML = `<h2 class="today-card-head">Waiting on you</h2>${againHTML(me.failed ? "Couldn't load your account, so some apps and what's waiting on you are missing." : "Couldn't load what's waiting on you.")}`;
+    return bindAgain(box);
+  }
   let all = false;
   try { all = localStorage.getItem(INBOX_ALL) === '1'; } catch {}
   const shown = Math.max(INBOX_SHOWN, inbox.filter((r) => HOLDS_UP.includes(r.kind)).length);
@@ -478,7 +518,7 @@ function draw() {
   drawAnnouncement();
   renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, onSignOut: signOut });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
-  if (!me.user) window.osBootDone?.(false);
+  if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
   if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
   if (inbox) setInboxCount(inbox.length);
   $('#hello').innerHTML = greeting();
@@ -493,10 +533,12 @@ function draw() {
     ? "You're signed up! Someone on the team needs to accept you before you can use the team's apps. Ask your Chief Engineer or anyone on the e-board. Until then, here are the public tools."
     : me.user && inbox
     ? `${dayLine()}${!inbox.length && askingSubsystem() ? '' : ` · ${inbox.length ? `${inbox.length} ${inbox.length === 1 ? 'thing is' : 'things are'} waiting on you` : 'nothing is waiting on you'}`}`
+    : me.failed || inboxFailed
+    ? `${dayLine()} · part of this page couldn't load`
     : me.user
     ? 'Everything Solar Gators, in one place. Pick an app.'
     : 'Solar Gators\' team apps, in one place. Sign in with your one.solar account to see everything you have access to.');
-  $('#edit-open').hidden = !canCustomize() || editing;
+  $('#edit-open').hidden = !canCustomize() || settingsFailed || editing;
   document.body.classList.toggle('editing-home', editing);
   drawWaiting();
   drawInbox();
@@ -507,7 +549,7 @@ function draw() {
 
   const cards = cardsOf(settings);
   const shown = cards.filter((c) => sees(c));
-  rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs); // for the app switcher in every app's top bar
+  if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs); // for the app switcher in every app's top bar
   const match = (c) => !query || `${c.name} ${c.blurb}`.toLowerCase().includes(query);
   $('#search-wrap').hidden = shown.length < 7 && !query;
 
@@ -529,7 +571,7 @@ function draw() {
     const show = choiceOf(settings, c.id).show || 'default';
     return show === 'signedIn' || (show === 'default' && c.access === 'signedIn');
   });
-  $('#more').innerHTML = !me.user && locked.length
+  $('#more').innerHTML = !me.user && !me.failed && locked.length
     ? `<p class="muted"><a class="link-btn" href="${esc(signInUrl())}">Sign in</a> for ${forAll.length ? `${forAll.map((c) => esc(c.name)).join(', ')}, and ` : ''}the apps your position can use.</p>`
     : '';
 }
@@ -1040,7 +1082,7 @@ places.shown();
 window.addEventListener('hashchange', () => { places.heard(); places.shown(); });
 if (location.hash === '#waiting') $('#waiting').scrollIntoView({ block: 'center' });   // from the Inbox (102)
 // Admin → Home screen → "Open the home screen editor" comes here with ?edit.
-if (new URLSearchParams(location.search).has('edit') && canCustomize()) {
+if (new URLSearchParams(location.search).has('edit') && canCustomize() && !settingsFailed) {
   await loadPositions();
   startEditing();
 }

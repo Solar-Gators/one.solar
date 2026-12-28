@@ -17,49 +17,13 @@ import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { ADMIN_TABS, rejoinedFlag } from '../access.js';
 import { renderImport } from './importPage.js';
 import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
 
-const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit', 'site.admin'];
-
-/**
- * Admin pages, each shown only with its permission, grouped by where they apply:
- *   one.solar    — every app: accounts and positions, the team and season, logo, banner, notifications, home screen
- *   Orders      — only the Orders app: the request form, approvals, how requests are shown
- *   Other apps  — Sponsors, Finances and Solar Evals keep their settings inside each app; one page links there
- * Also used by the router. [key, label, permissions, group, hidden]
- * Hidden pages are reached from another page: Request page / Request lists / Excel
- * templates are sections of "Lists, layout & Excel", and History opens from the "History" link on each page.
- */
-export const ADMIN_TABS = [
-  ['users', 'Users', ['users.manage'], 'one.solar'],
-  ['people', 'Divisions & people', ['users.manage', 'people.subsystems'], 'one.solar'],
-  ['roles', 'Roles & permissions', ['users.manage', 'roles.edit'], 'one.solar'],
-  ['season', 'Team & season', ['settings.edit', 'seasons.manage'], 'one.solar'],
-  ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
-  ['text', 'Banner & messages', ['site.customize'], 'one.solar'],
-  ['intros', 'Page intros', ['site.customize'], 'one.solar'],
-  ['notifications', 'Notifications', ['site.admin'], 'one.solar'],
-  ['diagnostics', 'Diagnostics', ['site.admin'], 'one.solar'],
-  ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
-  ['ai', 'AI access', ['site.admin'], 'one.solar'],
-  ['home', 'Home screen', ['site.customize'], 'one.solar'],
-  ['org', 'CE divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
-  ['fields', 'Request form', ['settings.edit'], 'Orders'],
-  ['dropdowns', 'Dropdowns & rules', ['settings.edit'], 'Orders'],
-  ['workflow', 'Approval rules', ['workflow.edit'], 'Orders'],
-  ['display', 'Lists, layout & Excel', ['site.customize'], 'Orders'],
-  ['appearance', 'Statuses & colors', ['site.customize'], 'Orders'],
-  ['import', 'Import old orders', ['seasons.manage'], 'Orders'],
-  ['apps', 'Sponsors, Finances & Evals', ANY_ADMIN, 'Other apps'],
-  ['lists', 'Request lists', ['site.customize'], 'Orders', true],
-  ['page', 'Request page', ['site.customize'], 'Orders', true],
-  ['exports', 'Excel templates', ['site.customize'], 'Orders', true],
-  ['history', 'History', ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'], 'one.solar', true],
-];
 /** One line under the tabs: where this group's settings apply. */
 const GROUP_SCOPE = {
   'one.solar': 'Applies to every one.solar app.',
@@ -132,10 +96,6 @@ export const renderUsers = (el, ctx) => renderPeople(el, ctx, 'users');
 export const renderDivisionsPeople = (el, ctx) => renderPeopleOrg(el, ctx, { adminHeader, listProfiles: () => api.listProfiles() });
 export const renderRoles = (el, ctx) => renderPeople(el, ctx, 'roles');
 
-/** Not cleared yet, and the account was made after the removal: they signed up again. */
-export const rejoinedFlag = (person, removed) =>
-  removed.find((r) => !r.cleared_at && r.email.toLowerCase() === (person.email || '').toLowerCase()
-    && new Date(r.removed_at) <= new Date(person.created_at)) || null;
 
 /** "Added Treasurer; removed CE", "Accepted", "Removed from the site: note", from a role_changes row (042). */
 export function describeRoleChange(c, roles) {
