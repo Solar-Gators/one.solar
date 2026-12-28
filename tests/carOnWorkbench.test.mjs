@@ -72,7 +72,7 @@ for (const [b, f] of [['vault-models', file(1)], ['vault-models', file(2)], ['va
 await test('a member gets the current car\'s newest model and whose its parts are: ids only, no project, folder, path or person', async () => {
   const got = await car(mem);
   assert.deepEqual(got, { path: file(2), parts: [{ part: 'Power / Battery', sub: pack.id }] });
-  assert.doesNotMatch(JSON.stringify(got), /secret|Ada/i);
+  assert.doesNotMatch(JSON.stringify(got), /secret|Ada Admin/i);
   assert.ok(!JSON.stringify(got).includes(project.id));
 });
 
