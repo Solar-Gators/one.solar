@@ -176,7 +176,9 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await expect(page.locator('.pm-status-btn')).toContainText('To Do');
   // a file does the same, on another item
   await open(page, `/projects/#/projects/item/${keys['Print the cell holders'].key}`, '.pm-status-btn');
+  await page.reload();   // the page kept the workflow from when its moves asked for a comment (changed behind its back above)
   const options = page.locator('.pm-pick-opt');
+  await expect(page.locator('.pm-status-btn')).toContainText('To Do');
   await page.locator('.pm-status-btn [data-ie="status"]').click();
   await expect(options.filter({ hasText: 'In Progress' })).toHaveCount(1);   // open while the file starts the item: see below
   await page.locator('[data-file-pick]').setInputFiles({ name: 'holder.txt', mimeType: 'text/plain', buffer: Buffer.from('made up') });
@@ -208,7 +210,8 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await expect(options.filter({ hasText: 'To Do' })).toHaveCount(0);
   await expect(page.locator('.pm-status-btn')).toContainText('To Do');
   await options.filter({ hasText: 'In Progress' }).click();   // back to where the rest of this test wants it
-  await expect.poll(() => status('Print the cell holders')).toBe('In Progress');
+  await expect(page.locator('.os-toast')).toContainText('is now "In Progress"');
+  expect(await status('Print the cell holders')).toBe('In Progress');
 
   // ---- upd-05: who is waiting
   await open(page, '/projects/#/projects', 'tr[data-item]');
