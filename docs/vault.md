@@ -8,8 +8,9 @@ state (Working, In review, Released), all typed by a person. It starts empty.
 
 ## Who can do what
 
-**For now only Admins can open it, or see it on the home screen.** Everyone else is refused by the database. To open it to the
-team: a new migration that makes `vaultx_in()` just `is_member()`, and `access: 'signedIn'` for the Vault in `hub/apps.js`.
+**On hold since 2026-12-27, so it's hidden for everyone, Admins too:** no card, menu entry, search command or line in
+Admin → AI. Nothing in it was deleted. An Admin who types the address can still open it; everyone else is refused by the
+database. To show it to Admins again: `access: ['site.admin']` in `hub/apps.js`. To open it to the team: a new migration that makes `vaultx_in()` just `is_member()`, and `access: 'signedIn'` for the Vault in `hub/apps.js`.
 The table below is how it works after that.
 
 | Who | Can |

@@ -36,7 +36,7 @@ import { recentVisits } from '../shared/recent.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 
-const APPS = appList.APPS || [];
+const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
 
 // npm run dev:fake: its server (tools/dev-server.mjs) puts this made-up address in place of the real database's.

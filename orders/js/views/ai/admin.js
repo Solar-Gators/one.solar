@@ -9,7 +9,7 @@ import { adminHeader } from '../admin.js';
 import { ai, level, levelChoices } from './core.js';
 
 /** The apps an AI's tools belong to (ai_tools in migration 130). */
-export const AI_APPS = [['projects', 'Workbench'], ['vault', 'PLM Vault'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
+export const AI_APPS = [['projects', 'Workbench'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
   ['sponsors', 'Sponsors'], ['inventory', 'Inventory'], ['people', 'People'], ['files', 'Team files'], ['evals', 'Solar Evals']];
 
 export async function renderAdminAi(el) {
