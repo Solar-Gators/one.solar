@@ -129,6 +129,8 @@
 .import-setup { margin-top: 14px; }
 .import-notes { padding-left: 18px; color: var(--muted); }
 .import-notes li { margin-bottom: 4px; }
+.import-ask { margin-inline: 0; min-width: 0; }
+[data-import-open] { align-self: center; }
 .map-grid { display: grid; grid-template-columns: max-content minmax(0, 260px); gap: 8px 14px; align-items: center; margin-bottom: 12px; }
 .map-grid label { font-weight: 600; }
 .preview-table { max-height: 420px; overflow: auto; margin-bottom: 12px; }
