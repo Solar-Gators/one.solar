@@ -28,11 +28,15 @@ function groups(b) {
   return out.filter(([, list]) => list.length);
 }
 const spaceOf = (b, sub) => b.projects.filter((p) => !p.archived_at && p.subsystem_id === sub).sort((x, y) => (x.created_at < y.created_at ? -1 : 1))[0];
-const SMALL = 3;   // the most small bays; one more holds the names of the rest
+const SMALL = 4;   // the most small bays; with more Spaces than that, the last one holds the names of the rest
+/** The Space where parts are made (Build, 150), by its key: a key is given once and can't change, so it may be called anything. */
+const MAKE = 'MAKE';
+const smallKind = (b, p) => (p.key === MAKE ? 'printing' : kindOf(b.subsystemById.get(p.subsystem_id)?.name || p.name));
 
 /**
  * The garages. The car's divisions are those with a subsystem on it (onCar: their ids); each lists all its subsystems, and Spaces of its
- * own. Beside them a small bay for a Space with no division, and for one that has a building of its own kind (inspection, printing).
+ * own. Beside them a small bay for a Space with no division, and for one that has a building of its own kind (inspection, printing);
+ * those two kinds go first when there isn't room for all. A Space someone can't see has none.
  * Every other Space is behind one last door, so all of them are somewhere on the picture.
  */
 function garages(b, onCar) {
@@ -44,8 +48,9 @@ function garages(b, onCar) {
     names.push(...live.filter((p) => !p.subsystem_id && p.division_id === d.id).map((p) => ({ key: `space:${p.id}`, name: p.name, href: link(p) })));
     return { key: `d:${d.id}`, name: d.name, kind: kindOf(d.name, names.map((n) => n.name)), names };
   });
-  const beside = groups(b).flatMap(([, list]) => list).filter((p) => !big.some((d) => d.id === divOf(b, p))).map((p) => ({ p, kind: kindOf(b.subsystemById.get(p.subsystem_id)?.name || p.name) }))
-    .filter(({ p, kind }) => !divOf(b, p) || ['inspection', 'printing'].includes(kind)).slice(0, SMALL);
+  const own = ({ kind }) => ['inspection', 'printing'].includes(kind), alone = groups(b).flatMap(([, list]) => list).filter((p) => !big.some((d) => d.id === divOf(b, p))).map((p) => ({ p, kind: smallKind(b, p) }));
+  const could = alone.filter((x) => !divOf(b, x.p) || own(x)), room = could.length === alone.length && alone.length <= SMALL ? SMALL : SMALL - 1;
+  const first = new Set([...could.filter(own), ...could.filter((x) => !own(x))].slice(0, room)), beside = could.filter((x) => first.has(x));
   const shown2 = new Set([...out.flatMap((x) => x.names.map((n) => n.href)), ...beside.map(({ p }) => link(p))]), rest = groups(b).flatMap(([, list]) => list).filter((p) => !shown2.has(link(p)));
   return [...out, ...beside.map(({ p, kind }) => ({ key: `space:${p.id}`, name: p.name, kind, small: true, href: link(p), names: [] })),
     ...(rest.length ? [{ key: 'rest', name: 'Other Spaces', kind: 'screens', small: true, names: rest.map((p) => ({ key: p.subsystem_id || `space:${p.id}`, name: p.name, href: link(p) })) }] : [])];

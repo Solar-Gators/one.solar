@@ -56,8 +56,10 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 
 - The garages come from Admin → Divisions & people: a division gets one as soon as one of its subsystems has parts on the car. All its
   subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
-- A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
-  other Space is in the list under the last door, **Other Spaces**.
+- A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. There is
+  room for four; with more, the fourth is **Other Spaces**, a list of the rest. VDR and the Build Space keep theirs.
+- The Build Space is known by its key, `MAKE` (`MAKE` in `views/projects/car.js`), which can't change, so it may be renamed. Its garage is a
+  workshop with 3D printers. Until there is a Space with that key, or for someone who can't see it, there is no garage.
 - What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`). The garages are worked out in a worker (`pit-worker.js`) and appear a moment after the car. The names are
   painted by `pit-signs.js`; `views/projects/car.js` lays real buttons over them for the keyboard, and makes the lists.
 - The sky is Gainesville's now, by the clock and the airport's public weather station. The small button in the corner changes the hour

@@ -10,6 +10,7 @@ import { freshDb } from './support/supabase-stub.mjs';
 import { findAreas, bySubsystem, subsystemOf } from '../orders/js/car/areas.js';
 import { kindOf } from '../orders/js/car/pit.js';
 import { boardOf, fitName } from '../orders/js/car/pit-signs.js';
+import { make } from '../orders/js/car/pit-make.js';
 
 const db = await freshDb();
 let passed = 0;
@@ -156,6 +157,19 @@ await test('a division\'s name fits the board over its door, on one line or two'
     }
   }
   assert.ok(boardOf(false).h < boardOf(false, true).h, 'larger on a phone');
+});
+
+await test('what stands in a small garage stays between its walls, also where four stand wall to wall, and stays light to draw', () => {
+  const prints = new Proxy({}, { get: () => [0, 0, 1, 1] });
+  for (const kind of ['printing', 'inspection', 'screens', 'workshop']) for (const close of [false, true]) for (const coarse of [false, true]) {
+    const board = boardOf(true, coarse, close), s = { w: close ? 3.2 : 3.3, h: 2.4, d: 3.4, small: true, close, board, top: board.top };
+    assert.ok(board.w + 0.1 < s.w, 'the board is on its own wall');
+    const { pos, surf, rest } = make({ stand: [{ kind, small: true, x: 0, y: 0, s, last: true }], a: -s.w / 2, b: s.w / 2, coarse, prints });
+    let out = 0;
+    for (let i = 0; i < pos.length / 3; i++) if (surf[i * 4 + 3] >= 32) out = Math.max(out, Math.abs(pos[i * 3]) - s.w / 2, -s.d - pos[i * 3 + 2], pos[i * 3 + 1] - s.h);
+    assert.ok(out < 0.001, `${kind}${close ? ', wall to wall' : ''}: ${out.toFixed(3)} m through a wall`);
+    assert.ok(rest.length / 3 < (coarse ? 5000 : 13000), `${kind}: ${rest.length / 3} triangles`);
+  }
 });
 
 console.log(`${passed} passed`);

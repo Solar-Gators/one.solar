@@ -13,7 +13,7 @@ import { PRINTS, pictures, spots, material, ROOMS } from './pit-look.js';
 const HINTS = [['inspection', /vdr|scrut|inspect|regulation|safety/i], ['printing', /print|build/i], ['bodywork', /aero|body|composite|structure|chassis/i], ['battery', /power|batter|motor|solar/i], ['screens', /electr|telemetry|firmware|software|strategy|data/i], ['workshop', /tool|dynamic|suspension|brake|steer|mechanic/i]];
 export const kindOf = (name, inside = []) => HINTS.map(([kind, re]) => [kind, (re.test(name) ? 2.5 : 0) + inside.filter((n) => re.test(n)).length]).reduce((a, b) => (b[1] > a[1] ? b : a), ['workshop', 0])[0];
 
-const BIG = { w: 6.2, h: 2.7, d: 5 }, SMALL = { w: 3.3, h: 2.4, d: 3.4 }, GAP = 1.3, FRONT = -4.4 - PAVE, SIGN = 0.1;
+const BIG = { w: 6.2, h: 2.7, d: 5 }, SMALL = { w: 3.3, h: 2.4, d: 3.4 }, SLIM = { ...SMALL, w: 3.2 }, GAP = 1.3, FRONT = -4.4 - PAVE, SIGN = 0.1;
 
 /** Work the buildings out in a worker; where there can't be one, here. */
 const work = (asked) => new Promise((ok, no) => {
@@ -59,14 +59,15 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     made = now; marked = ''; u.marked.value = -1; bays = [];
     const big = list.filter((p) => !p.small), small = list.filter((p) => p.small), tower = shape === 'slim' || shape === 'tower', roof = shape !== 'row' && big.length ? small : [], down = roof.length ? big : list;
     const floors = tower && big.length > 2 ? Array.from({ length: Math.ceil(down.length / 2) }, (_, i) => down.slice(i * 2, i * 2 + 2)).reverse() : [down];
-    const fresh = new T.Group(), stand = [], slim = shape === 'slim';
+    // four on a roof two garages wide stand wall to wall, or they'd hang over its ends
+    const fresh = new T.Group(), stand = [], slim = shape === 'slim', tight = tower && roof.length > 3, sizeOf = (p) => (p.small ? (tight ? SLIM : SMALL) : BIG);
     let y = 0;
     const put = (these, gap) => {
       if (!these.length) return;
       let at = 0;
-      const xs = these.map((p, i) => { const s = p.small ? SMALL : BIG; if (i) at += gap(p); const x = at + s.w / 2; at += s.w; return x; });
+      const xs = these.map((p, i) => { const s = sizeOf(p); if (i) at += gap(p); const x = at + s.w / 2; at += s.w; return x; });
       these.slice(0, ROOMS - stand.length).forEach((p, i) => {
-        const board = boardOf(p.small, slim), s = { ...(p.small ? SMALL : BIG), top: board.top, board, small: !!p.small }, g = new T.Group(), all = new T.Mesh(new T.BoxGeometry(s.w, s.h + s.top, s.d), nothing), x = xs[i] - at / 2;
+        const board = boardOf(p.small, slim, tight), s = { ...sizeOf(p), close: tight && p.small, top: board.top, board, small: !!p.small }, g = new T.Group(), all = new T.Mesh(new T.BoxGeometry(s.w, s.h + s.top, s.d), nothing), x = xs[i] - at / 2;
         all.position.set(0, (s.h + s.top) / 2, -s.d / 2); g.add(all); g.position.set(x, y, FRONT); fresh.add(g);
         bays.push({ key: p.key, p, small: p.small, x, y, s, g, n: stand.length, all, area: { key: p.key, name: p.name, path: [p.name], parts: [], of: '', place: true } });
         stand.push({ kind: p.kind, small: !!p.small, x, y, s, last: !y && i === these.length - 1 });
@@ -74,7 +75,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
       y += Math.max(...these.map((p) => (p.small ? SMALL.h : BIG.h) + boardOf(p.small, slim).top)) + 0.16;
     };
     for (const f of floors) put(f, (p) => (p.small ? GAP * 0.6 : 0.3));
-    put(roof, () => 0.4);
+    put(roof, () => (tight ? 0 : 0.4));
     const mine = { now, bays, new: [], fresh, stand };
     if (!list.length) { swap(mine); return true; }
     for (const b of bays) sign(b, mine.new);
