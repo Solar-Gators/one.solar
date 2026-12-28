@@ -1,7 +1,8 @@
 /**
  * The 3D car on the first page of Workbench (140): the Spaces are there at once as links; pointing at a subsystem names it and one
  * click opens its Space; one without a Space the person can see is only named; and without a model, without WebGL or when it
- * fails, the page works. A garage lights up its division, and the names painted on it open Spaces. A panel opens when it's pointed at.
+ * fails, the page works. A garage lights up its division and lists its subsystems under its name. The picture zooms, and leaves a strip
+ * of My work in the window. A panel opens when it's pointed at.
  * The car here is made of six boxes. No console errors.
  */
 import { readFileSync } from 'node:fs';
@@ -63,9 +64,18 @@ async function addCar(page, bytes = boxCar([['CW Power', 'Cells', 'Modules'], ['
 const tip = (page) => page.locator('.pm-car-tip');
 const D1 = `d:${D}`;
 /** The garages stand and the picture is drawn. */
-const ready = async (page) => { await expect(page.locator('.pm-car-wait')).toHaveCount(0, { timeout: 30000 }); await expect.poll(() => page.evaluate((k) => !!document.querySelector('[data-car]').car?.spot(k, ''), D1), { timeout: 30000 }).toBe(true); await page.waitForTimeout(500); };
-/** Where a name is on the division's board ('': the division itself): x, y, how high its letters are. */
-const sign = async (page, name) => { const b = await page.locator('.pm-car-canvas').boundingBox(), s = await page.evaluate(([k, n]) => document.querySelector('[data-car]').car.spot(k, n), [D1, name]); return [b.x + s.x, b.y + s.y, s.high]; };
+const ready = async (page) => { await expect(page.locator('.pm-car-wait')).toHaveCount(0, { timeout: 30000 }); await expect.poll(() => page.evaluate((k) => !!document.querySelector('[data-car]').car?.board(k), D1), { timeout: 30000 }).toBe(true); await page.waitForTimeout(500); };
+/** The middle of a division's name over its door. */
+const sign = async (page) => { const b = await page.locator('.pm-car-canvas').boundingBox(), s = await page.evaluate((k) => document.querySelector('[data-car]').car.board(k), D1); return [b.x + s.x, b.y + (s.top + s.bottom) / 2]; };
+const door = (page) => page.locator('.pm-car-doors').getByRole('button', { name: 'CW Power' });
+const menu = (page) => page.locator('.pm-car-menu');
+/** How far the camera is from what it looks at, once it stands still. */
+const far = async (page) => {
+  const eye = () => page.evaluate(() => document.querySelector('[data-car]').car.eye.flat());
+  let was = await eye();
+  for (let i = 0; i < 40; i++) { await page.waitForTimeout(150); const now = await eye(); if (now.every((x, k) => Math.abs(x - was[k]) < 0.002)) break; was = now; }
+  return Math.hypot(...[0, 1, 2].map((i) => was[i] - was[i + 3]));
+};
 /** Move the mouse over the car until it names this; returns where. */
 async function pointAt(page, name) {
   const box = await page.locator('.pm-car-canvas').boundingBox();
@@ -92,24 +102,52 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
   await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
 
-  // the garage of its division: every subsystem's name on the board, to point at and to click. Nothing lies over the picture.
+  // the garage of its division lights it up; a click lists its subsystems under the name
   await ready(page);
   await expect(page.locator('main')).not.toContainText('Top secret');
-  const lit = (name) => expect(list.getByRole('link', { name })).toHaveClass('is-on');
-  await page.mouse.move(...await sign(page, 'CW Pack'));
-  await lit('CW Pack');
-  await page.mouse.move(...await sign(page, 'CW Hidden'));
-  await expect(tip(page)).toContainText('No Space you can open');
-  for (const name of ['CW Pack', 'CW Seat', 'CW None', 'CW Not on the car']) expect((await sign(page, name))[2], `${name} can be read`).toBeGreaterThan(12.5);
-  // a click on the division keeps it lit; the same from the list, for the keyboard
-  const division = list.getByRole('button', { name: 'CW Power' });
-  await page.mouse.click(...(await sign(page, '')).slice(0, 2));
-  await expect(division).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(...await sign(page));
+  await expect.poll(() => page.locator('.pm-car-canvas').evaluate((c) => c.style.cursor)).toBe('pointer');
+  await expect(menu(page)).toHaveCount(0);
+  await page.mouse.click(...await sign(page));
+  await expect(door(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(menu(page).locator('li')).toHaveText(['CW Pack', 'CW Seat', /^CW Hidden\s*No Space you can open$/, /^CW None\s*No Space you can open$/, 'CW Not on the car']);
   await expect(page).toHaveURL(/#\/projects$/);
-  await division.focus();
+  const inside = async () => { const a = await page.locator('[data-car]').boundingBox(), m = await menu(page).boundingBox(); return m.x >= a.x && m.y >= a.y && m.x + m.width <= a.x + a.width && m.y + m.height <= a.y + a.height; };
+  const name = await door(page).boundingBox(), under = await menu(page).boundingBox();
+  expect(await inside()).toBe(true);
+  expect(Math.abs(under.x + under.width / 2 - name.x - name.width / 2), 'right under its name').toBeLessThan(3);
+  expect(under.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+  // pointing at one lights up its own parts, and one that isn't on the car nothing
+  await menu(page).getByRole('link', { name: 'CW Seat' }).hover();
+  await expect(menu(page).locator('.is-on')).toHaveText(['CW Seat']);
+  expect(await page.evaluate(() => document.querySelector('[data-car]').car.lit)).toEqual([SEAT]);
+  await menu(page).getByRole('link', { name: 'CW Not on the car' }).hover();
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-car]').car.lit)).toEqual([]);
+  // zoomed, it stays in the picture; the name, Escape and a click elsewhere close it
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await far(page);
+  expect(await inside()).toBe(true);
+  await page.getByRole('button', { name: 'Whole picture' }).click();
+  await far(page);
+  await page.mouse.click(...await sign(page));
+  await expect(menu(page)).toHaveCount(0);
+  await page.mouse.click(...await sign(page));
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await page.mouse.click(...await sign(page));
+  await page.getByRole('heading', { name: 'My work' }).click();
+  await expect(menu(page)).toHaveCount(0);
+  // by keyboard: Enter on the name, Tab to a subsystem; Escape goes back to the name
+  await door(page).focus();
   await page.keyboard.press('Enter');
-  await expect(division).toHaveAttribute('aria-pressed', 'false');
-  await page.mouse.click(...(await sign(page, 'CW Seat')).slice(0, 2));
+  await page.keyboard.press('Tab');
+  await expect(menu(page).getByRole('link', { name: 'CW Pack' })).toBeFocused();
+  expect(await page.evaluate(() => document.querySelector('[data-car]').car.lit)).toEqual([PACK]);
+  await page.keyboard.press('Escape');
+  await expect(door(page)).toBeFocused();
+  await expect(door(page)).toHaveAttribute('aria-expanded', 'false');
+  await page.mouse.click(...await sign(page));
+  await menu(page).getByRole('link', { name: 'CW Seat' }).click();
   await expect.poll(() => new URL(page.url()).hash).toBe(href[SEAT]);
   await page.goBack();
   await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 20000 });
@@ -138,13 +176,21 @@ test('pointing names a subsystem, and one click opens its Space', async ({ page 
   await page.selectOption('#mw-group', 'project');
   await expect(page.locator('.pm-car-canvas[data-same]')).toBeVisible();
 
-  // the mouse wheel is still the page's
+  // the mouse wheel is still the page's; with Ctrl it zooms
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.locator('.pm-car-canvas').hover();
   await page.mouse.wheel(0, 120);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   await page.evaluate(() => scrollTo(0, 0));
   await page.setViewportSize({ width: 1280, height: 720 });
+  const start = await far(page);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up('Control');
+  expect(await far(page)).toBeLessThan(start * 0.95);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.getByRole('button', { name: 'Whole picture' }).click();
+  expect(Math.abs(await far(page) - start)).toBeLessThan(0.05);
 
   // a drag turns it and goes nowhere; a click goes
   await pointAt(page, 'CW Seat');
@@ -177,8 +223,6 @@ test('pointing at a panel opens it, leaving closes it, and a click opens the Spa
   await open(page, '/projects/#/projects', '.pm-car-canvas');
   await ready(page);
   const stage = page.locator('[data-car]'), up = () => stage.evaluate((s) => s.car.lifted), box = await stage.boundingBox();
-  expect(box.height, 'most of the first screen').toBeGreaterThan(500);
-  expect((await page.getByRole('heading', { name: 'My work' }).boundingBox()).y, 'and My work shows under it').toBeLessThan(842 - 40);
   expect(await up()).toEqual([]);
   let at = null;
   for (let fy = 0.92; fy > 0.6 && !at; fy -= 0.04) for (let fx = 0.2; fx < 0.8 && !at; fx += 0.05) {
@@ -206,6 +250,57 @@ test('pointing at a panel opens it, leaving closes it, and a click opens the Spa
   expect(problems).toEqual([]);
 });
 
+test('the picture fills the window down to a strip of My work, and zooms within limits', async ({ page }) => {
+  test.setTimeout(150000);
+  const problems = await watch(page);
+  await setUp(page);
+  await addCar(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '/projects/#/projects', '.pm-car-canvas');
+  await ready(page);
+  const stage = page.locator('[data-car]'), whole = page.getByRole('button', { name: 'Whole picture' });
+  for (const [width, height] of [[1920, 1080], [1366, 768], [814, 842], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const bottom = height - (width < 760 ? 60 : 0), left = () => stage.boundingBox().then((b) => Math.round(bottom - b.y - b.height));
+    await expect.poll(left, { message: `${width} x ${height}: the strip` }).toBeGreaterThanOrEqual(80);
+    expect(await left()).toBeLessThanOrEqual(100);
+    const h = await page.getByRole('heading', { name: 'My work' }).boundingBox();
+    expect(h.y + h.height, 'its heading is in it').toBeLessThan(bottom);
+    const main = await page.evaluate(() => document.querySelector('main').clientWidth);
+    expect((await stage.boundingBox()).width).toBe(main);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(400);
+  await expect(whole).toBeHidden();
+  const start = await far(page), ratio = () => page.locator('.pm-car-canvas').evaluate((c) => c.width / c.clientWidth), sharp = await ratio();
+  const nearer = page.getByRole('button', { name: 'Zoom in' }), further = page.getByRole('button', { name: 'Zoom out' });
+  await nearer.focus();
+  await page.keyboard.press('Enter');
+  await expect(whole).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('[data-car]').car.eye[0][2]), 'at once with less movement').toBeLessThan(start);
+  for (let i = 0; i < 14; i++) await nearer.click();
+  const [eye] = await page.evaluate(() => document.querySelector('[data-car]').car.eye);
+  expect(Math.abs(eye[0]) > 4 || eye[1] > 0.5 || eye[2] > 0.5, 'in front of the car, not in it').toBe(true);
+  expect(eye[1], 'over the ground').toBeGreaterThan(-0.5);
+  expect(await ratio()).toBe(sharp);
+  for (let i = 0; i < 20; i++) await further.click();
+  expect(Math.abs(await far(page) - start), 'no further than the whole picture').toBeLessThan(0.05);
+  await expect(whole).toBeHidden();
+  // onto the garages: never into them
+  const at = await sign(page);
+  await page.mouse.move(...at);
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 25; i++) await page.mouse.wheel(0, -300);
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(400);
+  expect((await page.evaluate(() => document.querySelector('[data-car]').car.eye))[0][2]).toBeGreaterThan(-6);
+  await whole.focus();
+  await page.keyboard.press('Enter');
+  await expect(whole).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
 test('no model, no WebGL, or one that fails: the Spaces and the rest of the page are there', async ({ page }) => {
   test.setTimeout(150000);
   const problems = await watch(page);
@@ -228,7 +323,7 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
   await page.reload();
   await expect(page.locator('.pm-car-canvas')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.pm-car-list')).toBeHidden();   // folded up while the picture works
-  await page.getByText('All Spaces as a list').click();
+  await page.getByText('All Spaces', { exact: true }).click();
   await fine();
   await page.evaluate(() => localStorage.removeItem('pm-car-list'));
 
@@ -243,29 +338,46 @@ test('no model, no WebGL, or one that fails: the Spaces and the rest of the page
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 560 }, hasTouch: true, isMobile: true });
-  test('the subsystems are buttons under the picture, a tap on one opens its Space, a finger still scrolls, and nothing runs off the side', async ({ page }) => {
-    test.setTimeout(90000);
+  test('a tap on a division lists its subsystems, two fingers zoom, one still scrolls, and nothing runs off the side', async ({ page }) => {
+    test.setTimeout(120000);
     const problems = await watch(page);
     const href = await setUp(page);
     await addCar(page, boxCar([['CW Power', 'CW Seat']]));
     await open(page, '/projects/#/projects', '.pm-car-canvas');
     const canvas = page.locator('.pm-car-canvas');
     await expect(canvas).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('.pm-car-how')).toContainText('Tap a part of the car');
+    await ready(page);
+    await expect(page.locator('.pm-car-how')).toContainText('Tap a division');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    expect(await canvas.evaluate((c) => c.style.touchAction)).toBe('pan-y pinch-zoom');
+    expect(await canvas.evaluate((c) => c.style.touchAction)).toBe('pan-y');
+    await page.touchscreen.tap(...await sign(page));
+    const seat = menu(page).getByRole('link', { name: 'CW Seat' });
+    await expect(seat).toBeVisible();
+    expect((await seat.boundingBox()).height).toBeGreaterThanOrEqual(40);
+    await page.touchscreen.tap(...await sign(page));
+    await expect(menu(page)).toHaveCount(0);
+
     const box = await canvas.boundingBox(), touch = await page.context().newCDPSession(page), x = box.x + box.width / 2, y = box.y + box.height / 2;
-    const finger = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map((dy) => ({ x, y: y - dy })) });
-    await finger('touchStart', 0);
-    for (let dy = 10; dy <= 90; dy += 10) { await finger('touchMove', dy); await page.waitForTimeout(16); }
-    await finger('touchEnd');
+    const fingers = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: touchPoints.map(([dx, dy], id) => ({ x: x + dx, y: y + dy, id })) });
+    const start = await far(page);
+    await fingers('touchStart', [-30, 0], [30, 0]);
+    for (let d = 35; d <= 70; d += 5) { await fingers('touchMove', [-d, 0], [d, 0]); await page.waitForTimeout(16); }
+    await fingers('touchEnd');
+    expect(await far(page)).toBeLessThan(start * 0.9);   // this small car is near already
+    expect(await page.evaluate(() => [scrollY, visualViewport.scale])).toEqual([0, 1]);
+    await expect(page).toHaveURL(/#\/projects$/);
+    await page.getByRole('button', { name: 'Whole picture' }).tap();
+    expect(Math.abs(await far(page) - start)).toBeLessThan(0.05);
+
+    await fingers('touchStart', [0, 0]);
+    for (let dy = 10; dy <= 90; dy += 10) { await fingers('touchMove', [0, -dy]); await page.waitForTimeout(16); }
+    await fingers('touchEnd');
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
     await expect(page).toHaveURL(/#\/projects$/);
-    await page.evaluate(() => scrollTo(0, 0));
-    // too small a picture to read the subsystems on the boards: they're buttons right under it
-    const seat = page.locator('.pm-car-list').getByRole('link', { name: 'CW Seat' });
-    await expect(seat).toBeVisible();
-    expect((await seat.boundingBox()).height).toBeGreaterThanOrEqual(30);
+    await page.reload();   // a made-up swipe eats the next tap
+    await expect(canvas).toBeVisible({ timeout: 30000 });
+    await ready(page);
+    await page.touchscreen.tap(...await sign(page));
     await seat.tap();
     await expect.poll(() => new URL(page.url()).hash).toBe(href[SEAT]);
     expect(problems).toEqual([]);

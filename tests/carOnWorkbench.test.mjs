@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import { findAreas, bySubsystem, subsystemOf } from '../orders/js/car/areas.js';
 import { kindOf } from '../orders/js/car/pit.js';
-import { planSigns, LEAST } from '../orders/js/car/pit-signs.js';
+import { boardOf, fitName } from '../orders/js/car/pit-signs.js';
 
 const db = await freshDb();
 let passed = 0;
@@ -145,13 +145,17 @@ await test('what is inside a garage is guessed from the names, with a workshop f
   assert.equal(kindOf('Anything'), 'workshop');
 });
 
-await test('subsystems are painted on the boards only where they can be read, on boards as high as they need', () => {
-  const list = (n) => [{ name: 'Power', names: Array.from({ length: n }, (_, i) => ({ key: `${i}`, name: 'Vehicle Controls' })) }, { name: 'VDR', small: true, names: [] }];
-  const plan = (n, perMetre) => planSigns(list(n), { perMetre, board: 6, least: 1.7 });
-  for (const dots of [22, 26, 40]) assert.ok(plan(4, dots).size * dots >= LEAST - 0.02, `${dots} dots a metre`);
-  assert.equal(plan(4, 12).size, 0);
-  assert.ok(plan(6, 40).top > plan(2, 40).top);
-  assert.equal(plan(30, 24).size, 0, 'more than a wall holds: buttons instead');
+await test('a division\'s name fits the board over its door, on one line or two', () => {
+  for (const [small, phone] of [[false, false], [false, true], [true, false], [true, true]]) {
+    const b = boardOf(small, phone);
+    assert.ok(b.h < b.top, 'the board is on its wall');
+    for (const name of ['VDR', 'Electrical', 'Vehicle Dynamics', 'Research and Development Group']) {
+      const { lines, size } = fitName(name, b);
+      assert.equal(lines.join(' '), name);
+      assert.ok(size > 0.1 && size <= b.letters && lines.length * size <= b.h, `${name}: ${size}`);
+    }
+  }
+  assert.ok(boardOf(false).h < boardOf(false, true).h, 'larger on a phone');
 });
 
 console.log(`${passed} passed`);

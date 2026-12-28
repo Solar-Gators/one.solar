@@ -6,14 +6,14 @@
  * same look from sky.js.
  */
 import { REACH } from './pit-make.js';
-import { paintSign, planSigns } from './pit-signs.js';
+import { boardOf, fitName, paintSign } from './pit-signs.js';
 import { PRINTS, pictures, spots, material, ROOMS } from './pit-look.js';
 
 /** What's inside. Only decoration, guessed from what a division and its subsystems are called; anything else gets a workshop. */
 const HINTS = [['inspection', /vdr|scrut|inspect|regulation|safety/i], ['printing', /print|build/i], ['bodywork', /aero|body|composite|structure|chassis/i], ['battery', /power|batter|motor|solar/i], ['screens', /electr|telemetry|firmware|software|strategy|data/i], ['workshop', /tool|dynamic|suspension|brake|steer|mechanic/i]];
 export const kindOf = (name, inside = []) => HINTS.map(([kind, re]) => [kind, (re.test(name) ? 2.5 : 0) + inside.filter((n) => re.test(n)).length]).reduce((a, b) => (b[1] > a[1] ? b : a), ['workshop', 0])[0];
 
-const BIG = { w: 6.2, h: 2.7, d: 5, top: 1.7 }, SMALL = { w: 3.3, h: 2.4, d: 3.4, top: 1.75 }, GAP = 1.3, FRONT = -7.4, SIGN = 0.1;
+const BIG = { w: 6.2, h: 2.7, d: 5 }, SMALL = { w: 3.3, h: 2.4, d: 3.4 }, GAP = 1.3, FRONT = -7.4, SIGN = 0.1;
 
 /** Work the buildings out in a worker; where there can't be one, here. */
 const work = (asked) => new Promise((ok, no) => {
@@ -39,53 +39,46 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
   const all = keep(material(T, u)), polished = keep(material(T, u, true)), nothing = keep(new T.MeshBasicMaterial({ visible: false }));
   // the light from the doors where it falls on the road, past the concrete
   const spill = keep(new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 at; uniform sampler2D lit; uniform vec3 lampCol; uniform float darkNow; void main() { float k = texture2D(lit, at).r; gl_FragColor = vec4(lampCol * k * k * 3. * .13 * darkNow, 1.);\n#include <colorspace_fragment>\n}' }));
-  let bays = [], made = '', listed = [], marked = '', pointed = '', shape = 'row', wide = 1000, plan = null, gone = false, bits = [], under = null, over = null;   // under, over: what the polished floors mirror, and the floors
+  let bays = [], made = '', listed = [], marked = '', shape = 'row', gone = false, bits = [], under = null, over = null;   // under, over: what the polished floors mirror, and the floors
 
   const ground = () => bays.filter((b) => !b.y), spread = () => (bays.length ? [ground()[0].x - ground()[0].s.w / 2 - 0.3, ground().at(-1).x + ground().at(-1).s.w / 2 + 0.3] : [-4, 4]);
-  const planned = () => {
-    const big = listed.filter((p) => !p.small).length, across = big * 6.5 + (shape === 'row' || !big ? (listed.length - big) * 4.1 : 0) + 0.6;
-    return planSigns(listed, { perMetre: shape === 'tower' ? 1 : (wide * 0.84) / across, board: BIG.w - 0.2, least: BIG.top });   // .84: the far end, seen from the side. On a phone the subsystems are buttons
-  };
   /** How the garages stand: side by side; in a squarer picture the small ones on the roof; on a phone two and two. Says whether that's new. */
   function layout(w, h) {
     const was = shape;
-    wide = w; shape = w < 600 ? 'tower' : w / h < 1.9 ? 'roof' : 'row';
-    if (!listed.length) return false;
-    const next = planned();
-    return (was !== shape || next.top !== plan.top || Math.abs(next.size - plan.size) > 0.005) && places(listed);
+    shape = w < 600 ? 'slim' : w / h < 1.35 ? 'tower' : w / h < 2.4 ? 'roof' : 'row';
+    return was !== shape && !!listed.length && places(listed);
   }
   /**
-   * The buildings, left to right: [{ key, name, kind, small, names: [{ key, name, quiet }] }]. They stand a moment later; until then what
+   * The buildings, left to right: [{ key, name, kind, small }]. They stand a moment later; until then what
    * stood there stays. Says whether they're new.
    */
   function places(list) {
-    listed = list; plan = planned();
-    const now = JSON.stringify([list.map(({ key, name, kind, small }) => [key, name, kind, small]), shape, plan.top]);
-    if (now === made) { bays.forEach((b) => { b.known = null; b.p = list.find((p) => p.key === b.key); }); paint(true); return false; }
-    made = now; marked = pointed = ''; u.marked.value = -1; bays = [];
-    const big = list.filter((p) => !p.small), small = list.filter((p) => p.small), roof = shape !== 'row' && big.length ? small : [], down = roof.length ? big : list;
-    const floors = shape === 'tower' && big.length > 2 ? Array.from({ length: Math.ceil(down.length / 2) }, (_, i) => down.slice(i * 2, i * 2 + 2)).reverse() : [down];
-    const fresh = new T.Group(), stand = [];
+    listed = list;
+    const now = JSON.stringify([list.map(({ key, name, kind, small }) => [key, name, kind, small]), shape]);
+    if (now === made) return false;
+    made = now; marked = ''; u.marked.value = -1; bays = [];
+    const big = list.filter((p) => !p.small), small = list.filter((p) => p.small), tower = shape === 'slim' || shape === 'tower', roof = shape !== 'row' && big.length ? small : [], down = roof.length ? big : list;
+    const floors = tower && big.length > 2 ? Array.from({ length: Math.ceil(down.length / 2) }, (_, i) => down.slice(i * 2, i * 2 + 2)).reverse() : [down];
+    const fresh = new T.Group(), stand = [], slim = shape === 'slim';
     let y = 0;
     const put = (these, gap) => {
       if (!these.length) return;
       let at = 0;
       const xs = these.map((p, i) => { const s = p.small ? SMALL : BIG; if (i) at += gap(p); const x = at + s.w / 2; at += s.w; return x; });
       these.slice(0, ROOMS - stand.length).forEach((p, i) => {
-        const s = { ...(p.small ? SMALL : { ...BIG, top: plan.top }), small: !!p.small }, g = new T.Group(), all = new T.Mesh(new T.BoxGeometry(s.w, s.h + s.top, s.d), nothing), x = xs[i] - at / 2;
+        const board = boardOf(p.small, slim), s = { ...(p.small ? SMALL : BIG), top: board.top, board, small: !!p.small }, g = new T.Group(), all = new T.Mesh(new T.BoxGeometry(s.w, s.h + s.top, s.d), nothing), x = xs[i] - at / 2;
         all.position.set(0, (s.h + s.top) / 2, -s.d / 2); g.add(all); g.position.set(x, y, FRONT); fresh.add(g);
-        bays.push({ key: p.key, p, small: p.small, x, y, s, g, n: stand.length, all, spots: [], area: { key: p.key, name: p.name, path: [p.name], parts: [], of: '', place: true } });
+        bays.push({ key: p.key, p, small: p.small, x, y, s, g, n: stand.length, all, area: { key: p.key, name: p.name, path: [p.name], parts: [], of: '', place: true } });
         stand.push({ kind: p.kind, small: !!p.small, x, y, s, last: !y && i === these.length - 1 });
       });
-      y += Math.max(...these.map((p) => (p.small ? SMALL.h + SMALL.top : BIG.h + plan.top))) + 0.16;
+      y += Math.max(...these.map((p) => (p.small ? SMALL.h : BIG.h) + boardOf(p.small, slim).top)) + 0.16;
     };
     for (const f of floors) put(f, (p) => (p.small ? GAP * 0.6 : 0.3));
     put(roof, () => 0.4);
     const mine = { now, bays, new: [], fresh, stand };
     if (!list.length) { swap(mine); return true; }
     for (const b of bays) sign(b, mine.new);
-    paint(true);
-    const [a, b] = spread(), coarse = phone || wide < 600;
+    const [a, b] = spread(), coarse = phone || slim;
     work({ stand, a, b, coarse, prints: PRINTS }).then((d) => { if (!gone && made === now) raise(d, coarse, mine); else mine.new.forEach((x) => x.dispose()); })
       .catch(() => { if (made === now) { made = ''; bays = []; } });   // without buildings there's still the car, and the list
     return true;
@@ -121,27 +114,20 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     renderer.compileAsync(all2, camera, root.parent).then(stand, stand);
   }
 
-  /** A board's names, on a sheet just in front of it. */
+  /** A board's name, on a sheet just in front of it. */
   function sign(b, mine) {
-    const w = b.s.w - 0.2, h = b.s.top - 0.5, map = new T.CanvasTexture(document.createElement('canvas')), m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    const { w, h } = b.s.board, map = new T.CanvasTexture(paintSign(b.area.name, b.s.board)), m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    m.material.onBeforeCompile = keen;
     Object.assign(map, { colorSpace: T.SRGBColorSpace, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
-    m.position.set(0, b.s.h + 0.25 + h / 2, SIGN); m.renderOrder = 6;
-    b.g.add(m); b.map = map; b.w = w; b.h = h;
+    m.position.set(0, middle(b), SIGN); m.renderOrder = 6;
+    b.g.add(m); b.map = map;
     mine.push(map, m.geometry, m.material);
   }
-  /** Paint the boards whose names changed, or all. */
-  function paint(all) {
-    for (const b of bays) {
-      const on = b.p.names?.some((n) => n.key === pointed) ? pointed : '';
-      if (!all && b.on === on) continue;
-      b.on = on;
-      b.spots = paintSign(b.p, { w: b.w, h: b.h, size: plan.size, on, canvas: b.map.image }).spots;
-      b.map.needsUpdate = true;
-    }
-  }
+  /** The letters keep a sharp edge however close someone zooms. */
+  const keen = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.a = clamp((diffuseColor.a - .5) / max(fwidth(diffuseColor.a), .004) + .5, 0., 1.);'); };
+  const middle = (b) => b.s.h + 0.14 + (b.s.top - 0.14) / 2;
   // painted again once the site's own letters are there
-  document.fonts?.load?.('800 40px Inter').then(() => document.fonts.load('600 40px Inter')).then(() => { if (!gone && bays.length && !layoutAgain()) { paint(true); draw(); } }).catch(() => {});
-  const layoutAgain = () => { const next = planned(); return next.top !== plan.top && places(listed); };
+  document.fonts?.load?.('800 40px Inter').then(() => { if (gone || !bays.length) return; for (const b of bays) { paintSign(b.area.name, b.s.board, b.map.image); b.map.needsUpdate = true; } draw(); }).catch(() => {});
 
   /** In rain the road is a mirror already, and that's enough work: the floors only shine then. */
   const shine = () => { const on = !!under && u.wetNow.value < 0.3; u.mirrorOn.value = on ? 1 : 0; if (under) under.visible = on; if (over) over.material = on ? polished : all; };
@@ -190,31 +176,25 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
   const v = new T.Vector3();
   return {
     places, light, layout, placed,
-    /** Light a garage up, and one name on its board. Says whether anything changed. */
-    mark(key = '', name = '') {
-      if (key === marked && name === pointed) return false;
-      marked = key; pointed = name;
+    /** Light a garage up. Says whether anything changed. */
+    mark(key = '') {
+      if (key === marked) return false;
+      marked = key;
       u.marked.value = bays.find((b) => b.key === key)?.n ?? -1;
-      paint();
       return true;
     },
-    /** What the pointer is on: { area, distance }, or null. On a name of a board, area is that subsystem's; bay: the garage's key. */
-    pick(ray) {
-      const f = ray.intersectObjects(bays.map((b) => b.all), false)[0], b = f && bays.find((x) => x.all === f.object);
+    /** What the pointer is on: { area, distance, point }, or null. */
+    pick(ray) { const f = ray.intersectObjects(bays.map((b) => b.all), false)[0]; return f ? { area: bays.find((b) => b.all === f.object).area, distance: f.distance, point: f.point } : null; },
+    /** Where a garage's board is on a page this big: { x (its middle), top, bottom, w, letters (how high) }, or null behind the camera. */
+    board(key, w, h) {
+      const b = bays.find((q) => q.key === key);
       if (!b) return null;
-      const { origin: o, direction: d } = ray.ray, t = (FRONT + SIGN - o.z) / d.z, x = o.x + d.x * t - b.x, y = b.s.h + 0.25 + b.h - (o.y + d.y * t - floor - b.y);
-      const n = b.spots.find((q) => Math.abs(x - q.x) <= q.w / 2 + 0.06 && Math.abs(y - q.y) <= q.h / 2);
-      return { area: n ? ((b.known ||= {})[n.key] ||= { ...b.area, key: n.key, name: n.name, quiet: !!n.quiet, bay: b.key }) : b.area, distance: f.distance };
+      const { board } = b.s, at = (x, y) => { v.set(b.x + x, floor + b.y + middle(b) + y, FRONT + SIGN).project(camera); return v.z > 1 ? null : [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; };
+      const p = [at(-board.w / 2, 0), at(board.w / 2, 0), at(0, board.h / 2), at(0, -board.h / 2)];
+      return p.some((q) => !q) ? null : { x: p[2][0], top: p[2][1], bottom: p[3][1], w: p[1][0] - p[0][0], letters: ((p[3][1] - p[2][1]) / board.h) * fitName(b.area.name, board).size };
     },
-    /** Whether the subsystems' names are on the boards, not only the divisions'. */
-    get named() { return !!plan?.size; },
-    /** For the tests: where a garage's board, or one name on it, is on a page this big. */
-    spot(key, name, w, h) {
-      const b = bays.find((q) => q.key === key), q = name ? b?.spots.find((n) => n.name === name) : { x: 0, y: 0.3, h: plan.size };
-      if (!q) return null;
-      const at = (dy) => v.set(b.x + q.x, floor + b.y + b.s.h + 0.25 + b.h - q.y + dy, FRONT + SIGN).project(camera), y = ((1 - at(0).y) / 2) * h, x = ((v.x + 1) / 2) * w;
-      return { x, y, high: Math.abs(((at(plan.size / 2).y - at(-plan.size / 2).y) / 2) * h) };
-    },
+    /** Where the camera may not be: in or right in front of the garages. */
+    front: FRONT,
     dispose() { gone = true; [...bits, ...waste].forEach((x) => x.dispose()); renderer.renderLists.dispose(); },
   };
 }

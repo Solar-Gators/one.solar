@@ -43,19 +43,20 @@ it, says so and offers Undo; a copy is offered with *Open it*.
 
 ### The car (migration 140)
 
-The first page opens on the team's 3D model on the track, if an Admin has added one in the PLM Vault (`docs/vault.md`). Across the
-track is a garage for each division of the car, with its name and its subsystems painted on the board. Point at a garage and its whole
-division lights up on the car (a click keeps it lit); point at a name, or at the car, and that subsystem does. Panels open while the mouse
-is on them, except where the computer is set to show less movement. One click on a subsystem opens its Space. **All Spaces as a list**
-under it has the same as ordinary links. On a phone, or wherever the names on the boards would be under 13 dots high, that list is always
-open as buttons and the boards only name the divisions.
+The first page opens on the team's 3D model on the track, if an Admin has added one in the PLM Vault (`docs/vault.md`). The picture fills
+the window down to a strip where My work begins. Across the track is a garage for each division of the car, with its name over the door.
+Point at a garage and its whole division lights up on the car. Click it (or Tab to its name and press Enter) and its subsystems are listed
+under the name: pointing at one lights up its parts, clicking it opens its Space. Clicking a part of the car does too. Panels open while
+the mouse is on them, except where the computer is set to show less movement. **All Spaces** in the corner has every Space as an ordinary link.
+
+To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel alone scrolls the page. **Whole picture** goes back.
 
 - The garages come from Admin → Divisions & people: a division gets one as soon as one of its subsystems has parts on the car. All its
   subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
 - A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
-  other Space is behind the last door, **Other Spaces**, which opens the list.
+  other Space is in the list under the last door, **Other Spaces**.
 - What's inside a garage is only decoration, guessed from the names (`kindOf` in `orders/js/car/pit.js`). The garages are worked out in a worker (`pit-worker.js`) and appear a moment after the car. The names are
-  painted by `pit-signs.js`, which makes the boards as high as they need.
+  painted by `pit-signs.js`; `views/projects/car.js` lays real buttons over them for the keyboard, and makes the lists.
 - The sky is Gainesville's now, by the clock and the airport's public weather station. The small button in the corner changes the hour
   or the weather for that person only, until they leave. The world itself is `orders/js/car/outside/`; its pictures of plants, road and
   grass are our own drawings (`tools/car-pictures.js`). A computer without a graphics chip gets a plain sky and ground (`flat.js`).
