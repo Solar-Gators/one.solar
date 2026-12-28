@@ -68,7 +68,7 @@
   .detail-layout, .export-layout { grid-template-columns: minmax(0, 1fr); }
   /* One column: the action box (Approve, Mark as Ordered…) comes first, before the items. */
   .detail-side { display: contents; }
-  .detail-side > .action-card { order: -1; }
+  .detail-side > .action-card { order: -1; width: 100%; }
   .detail-side > :not(.action-card) { order: 1; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
