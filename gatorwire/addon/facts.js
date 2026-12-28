@@ -9,7 +9,7 @@
  *
  * No page and no React in here, so tests/gatorwire.test.mjs can run it. `npm run gatorwire` copies it to gatorwire/.
  */
-import { contactOf, nodeOf, openView, readDrawing } from './runs.js';
+import { contactOf, nodeOf, openView, pathOf, readDrawing, runsOfWires, wiringIndex } from './runs.js';
 import { combineLegends } from './legend.js';
 
 export const KINDS = { component: 'components', connector: 'connectors', junction: 'junctions', wire: 'segments' };
@@ -264,7 +264,8 @@ export function exportWith(data, { dataset: ds, partById, diagram, entityOf }) {
 
 /**
  * The wires on a line of the drawing: the ones recorded on it, what GatorWire works out, and any straight between its ends
- * (unless another of the `lines` between the same two things has it).
+ * (unless another of the `lines` between the same two things has it). A recorded wire that never comes past both ends isn't
+ * on this line any more: its number went to another wire since. They only count when there's nothing better.
  */
 export function linkWires(ds, link, run, lines = []) {
   const known = [...new Set([...(link?.conductor_ids ?? []), ...(run?.conductors ?? [])])].filter((id) => ds.segments.some((s) => s.id === id));
@@ -273,7 +274,9 @@ export function linkWires(ds, link, run, lines = []) {
   const beside = new Set(lines.filter((l) => l.id !== link?.id && ((l.a === a && l.b === b) || (l.a === b && l.b === a))).map((l) => l.id));
   const theirs = new Set(ds.links.filter((l) => beside.has(l.id)).flatMap((l) => l.conductor_ids ?? []));
   const straight = ds.segments.filter((s) => { const ends = [nodeOf(s.end_a), nodeOf(s.end_b)]; return ends.includes(a) && ends.includes(b) && !theirs.has(s.id); }).map((s) => s.id);
-  return [...new Set([...known, ...straight])];
+  const ix = wiringIndex(ds);
+  const right = known.filter((id) => runsOfWires(ix, [id]).some((r) => { const path = pathOf(r); return path.includes(a) && path.includes(b); }));
+  return right.length || straight.length ? [...new Set([...right, ...straight])] : known;
 }
 
 /** What isn't connected yet, in plain words. */

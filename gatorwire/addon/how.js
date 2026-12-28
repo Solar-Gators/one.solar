@@ -59,7 +59,7 @@ function Editor({ store, rows, done }) {
     root.current?.querySelector(wanted.current)?.focus();
     wanted.current = null;
   });
-  React.useEffect(() => { root.current?.focus(); }, []);
+  React.useEffect(() => { root.current?.focus(); root.current?.closest('section')?.scrollTo(0, 0); }, []);
 
   const saved = store.ds.project?.legend;
   const save = (change, words) => {

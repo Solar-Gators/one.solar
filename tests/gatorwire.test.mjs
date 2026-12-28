@@ -370,6 +370,8 @@ test('a line carries every wire straight between its two ends, also the ones not
   const { dataset: ds } = demoProject((d) => { d.links[0].conductor_ids = ['W-001']; });
   const lines = [{ id: 'L-0001', a: 'C-001', b: 'J-001' }];
   assert.deepEqual(linkWires(ds, ds.links[0], { nodes: ['C-001', 'J-001'] }, lines), ['W-001', 'W-003', 'W-005', 'W-008']);
+  ds.links[0].conductor_ids = ['W-001', 'W-014'];   // W-014 is a wire somewhere else by now
+  assert.deepEqual(linkWires(ds, ds.links[0], { nodes: ['C-001', 'J-001'] }, lines), ['W-001', 'W-003', 'W-005', 'W-008']);
   ds.links.push({ id: 'L-0099', conductor_ids: ['W-005'] });   // drawn as a line of its own beside it
   assert.deepEqual(linkWires(ds, ds.links[0], { nodes: ['C-001', 'J-001'] }, [...lines, { id: 'L-0099', a: 'J-001', b: 'C-001' }]), ['W-001', 'W-003', 'W-008']);
 });

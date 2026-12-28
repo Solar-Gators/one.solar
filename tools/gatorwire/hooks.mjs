@@ -136,7 +136,7 @@ const HOOKS = [
 .how > div { position:absolute; z-index:30; right:0; top:calc(100% + 8px); width:300px; max-width:calc(100vw - 24px); max-height:calc(100vh - 130px); overflow:auto; padding:12px 16px; border:1px solid var(--line); border-radius:8px; background:#071d39; box-shadow:0 14px 34px rgba(0,0,0,.45); }
 .how p { display:flex; align-items:center; gap:10px; margin:0; padding:5px 0; line-height:1.45; }
 .how svg { flex:none; width:44px; height:28px; }
-.how span { margin:0; min-width:0; overflow-wrap:anywhere; }
+.bar .how span { margin:0; min-width:0; overflow-wrap:anywhere; }
 .bar span { margin-left:auto;`],
   ['how facts look in the read-only page', '.facts { color', '.card.empty { align-content:center; }', '.card.empty { align-content:center; }\n.facts { color:var(--muted); font-size:.74rem; line-height:1.45; }\n.facts a { color:var(--cyan); }'],
 ];
