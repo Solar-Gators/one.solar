@@ -7,6 +7,8 @@
  * has a `meta` column for a later Graph sync without changing what's stored here.
  */
 
+import { linkFromUrl } from '../linkParse.js';
+
 const EXT = {
   docx: 'Word', doc: 'Word', xlsx: 'Excel', xlsm: 'Excel', xls: 'Excel', csv: 'Spreadsheet', pptx: 'PowerPoint', ppt: 'PowerPoint', pdf: 'PDF',
   sldprt: 'SolidWorks part', sldasm: 'SolidWorks assembly', slddrw: 'SolidWorks drawing', step: 'STEP', stp: 'STEP', iges: 'IGES', igs: 'IGES', stl: 'STL',
@@ -153,12 +155,47 @@ export function recognise(input, { siteUrl = '' } = {}) {
     } else {
       out.kind = extOf(last) ? 'file' : 'page';
       out.file_type = extOf(last);
-      out.title = tidy(last) || host.replace(/^www\./, '');
+      const name = host.replace(/^www\./, '');
+      out.title = tidy(last) || name;
+      // a shop's page is often only a number ("281829"): the shop and the last word say more
+      if (/^[\d\s]*$/.test(out.title)) out.title = [name, tidy([...segs].reverse().find((s) => /[a-z]{3}/i.test(s)))].filter(Boolean).join(' · ');
     }
   }
   if (out.file_type && !/^[a-z0-9_]{1,12}$/.test(out.file_type)) out.file_type = '';
   out.title = out.title.slice(0, 200) || 'Linked document';
   return out;
+}
+
+/** A place on a computer or shared drive: "C:\\Team\\Pack", "\\\\server\\share", "/Users/…", "~/…" (the same rule as the database, 134). */
+const PATH = /^([A-Za-z]:[\\/]|\\\\[^\\/]|~\/|\/(Users|Volumes|home|mnt)\/)/;
+
+/**
+ * What someone pasted in "Paste a link or a folder path" (134):
+ *   { type: 'path', path }   text to copy, never a link: a browser can't open it, and mustn't try
+ *   { type: 'record' }       a one.solar record (linkParse.js reads which)
+ *   { type: 'link', …what recognise() read }
+ *   { type: 'plain', url }   an http:// address
+ *   { type: 'no', error }
+ */
+export function readPasted(input, { siteUrl = '' } = {}) {
+  let text = String(input || '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();   // Windows' "Copy as path" puts quotes around it
+  if (!text) return { type: 'no', error: 'Paste a link or a folder path first.' };
+  if (/^file:/i.test(text)) {   // a path dressed up as an address: back to the path
+    const bare = decode(text.replace(/^file:(\/\/)?/i, ''));
+    text = /^\/[A-Za-z]:/.test(bare) ? bare.slice(1).replace(/\//g, '\\') : bare.startsWith('/') ? bare : `\\\\${bare.replace(/\//g, '\\')}`;
+  }
+  if (PATH.test(text)) {
+    if (text.length > 500) return { type: 'no', error: 'That path is too long to save.' };
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f<>"|?*]/.test(text)) return { type: 'no', error: 'That path has a character a folder name can\'t have ( < > " | ? * ).' };
+    return { type: 'path', path: text };
+  }
+  if (linkFromUrl(text)) return { type: 'record' };
+  if (/^http:\/\/\S+$/i.test(text)) return { type: 'plain', url: text };
+  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text)) text = `https://${text}`;   // typed without https://
+  if (!/^https:/i.test(text)) return { type: 'no', error: 'That isn\'t a link or a folder path. A link starts with https://, a path with something like C:\\. To write something down, use a comment.' };
+  const r = recognise(text, { siteUrl });
+  return r.ok ? { type: 'link', ...r } : { type: 'no', error: r.error };
 }
 
 /** A document category guessed from the kind of file (the person can change it). */

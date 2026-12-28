@@ -95,7 +95,7 @@ Read: only through functions
 - `retry_failed_notifications(only_count bool)` → jsonb · 124:200 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 124:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 124:186 · needs `site.admin` · The Admin was told what the doubt is, and wants it sent.
-- `search_everything(q text, limit int)` → jsonb · 096:75 · Search (066): events (not each shift), plus schedules and polls.
+- `search_everything(q text, limit int)` → jsonb · 134:152 · Search (066): events (not each shift), plus schedules and polls.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.

@@ -79,6 +79,17 @@ export function appsHTML(url = appUrl) {
   return `<dl class="help-apps">${apps.map((a) => `<div><dt><a href="${esc(/^https?:/.test(a.href) ? a.href : url(a.href))}">${esc(a.name)}</a></dt><dd>${esc(a.blurb || '')}</dd></div>`).join('')}</dl>`;
 }
 
+/** 134: what people have, and where it goes in Workbench. */
+const WHERE = [
+  ['A test result or a decision', 'Write it as a comment, then press "Pin" under it. It stays under Pinned at the top of the item.'],
+  ['A photo', 'Paste it or drop it anywhere on the item. On a phone: "Add a photo" next to Comment.'],
+  ['A CAD folder on your computer or a shared drive', 'Paste its path (like C:\\Team\\Battery Pack) under Files & links. Others press "Copy path".'],
+  ['A Teams or SharePoint file', 'Paste its link under Files & links, or put the item\'s key (like BAT-12) in the file\'s name and it shows up on its own.'],
+  ['A part, an order or a web shop', 'Paste its link under Files & links. Orders and Inventory parts show how they are right now.'],
+  ['"I\'m waiting for someone"', 'Press "Waiting on…" at the top of the item and say who and until when. It shows on the card too.'],
+  ['Meeting notes', 'Write them as a comment, and make an item for each thing someone has to do. Type @ to tell them.'],
+];
+
 export async function renderHelp(el, { config }) {
   const own = String(config.appearance?.helpText || '').trim();
   el.innerHTML = `
@@ -95,6 +106,12 @@ export async function renderHelp(el, { config }) {
       ${firstWeekHTML(auth.user?.roles || [])}
       <p class="muted small">Something not working? Use <strong>Report a problem</strong> in your account menu.</p>
     </section>
+    ${auth.isGuest ? '' : `<section class="card help-page" id="help-where">
+      <h2>Where do I put…?</h2>
+      <p>Open the work item it's about (or make one), then:</p>
+      <dl class="help-apps">${WHERE.map(([what, where]) => `<div><dt>${esc(what)}</dt><dd>${esc(where)}</dd></div>`).join('')}</dl>
+      <p style="margin-top:14px">Can't find it again? Search (Ctrl+K). It looks in everything written in an item and says where it found it.</p>
+    </section>`}
     <section class="card help-page" id="help-apps">
       <h2>The apps</h2>
       <p class="muted small">Every app uses the same one.solar account. Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (Mac: <kbd>⌘</kbd> + <kbd>K</kbd>) anywhere to find a request, part, person or page.</p>

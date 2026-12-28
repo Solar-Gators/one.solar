@@ -369,8 +369,8 @@ what the forecast finish becomes, which other items move, and how the warnings c
 
 ## Documents (Smart Links)
 
-A document is linked by pasting its address: in Teams or SharePoint, *Copy link*, then *Link a document* on an item
-or in a Space's Files → Links. one.solar reads the address to guess what it is (SharePoint / Teams / OneDrive, a file or
+A document is linked by pasting its address: in Teams or SharePoint, *Copy link*, then paste it under
+*Files & links* on an item, or use *Link a document* in a Space's Files → Links. one.solar reads the address to guess what it is (SharePoint / Teams / OneDrive, a file or
 a folder, the kind of file, a title, a category) and stores the address, title and category. Clicking opens the
 original in Microsoft 365.
 
@@ -382,15 +382,31 @@ original in Microsoft 365.
 - The same model holds GitHub, Onshape / GrabCAD, Google Drive and other one.solar apps (GatorWire, Orders…).
 - `pm_resources.meta` is there for a later Graph sync (file ids, modified dates) without changing what's stored.
 
+## Keeping information in an item (134)
+
+- **Search finds what's written.** The search on lists and boards, Ctrl+K and the one.solar search look in titles and keys, and in
+  descriptions, "done means", what an item is waiting on, text fields, comments, checklist steps, and the names of files, links and
+  folder paths. A result says where: *In a comment: …hottest next to the main fuse*. `pm_find_text` does the looking and keeps to
+  `pm_visible()`; removed comments aren't searched. Records linked from other apps aren't either (who may see them is decided per
+  record). The AI connection's `search` uses the same function, so it finds the same things. It starts at two letters.
+- **Pinned.** *Pin* under a comment (whoever may change the item) shows it under *Pinned* at the top of the item:
+  `pm_comments.pinned_at`, `pm_pin_comment`. Your own comments can be changed where they are.
+- **Files & links.** One box takes a link, a one.solar link (it becomes a linked record) or a folder path; files and photos are
+  chosen, pasted, or dropped anywhere on the item. A folder path (`attachments.folder`, `pm_add_path`) is plain text with *Copy path*:
+  the page never turns it into a link. Files, links and paths can be renamed (`pm_name_file`).
+- **Waiting on…** next to the status is "blocked" with its reason; the reason shows on the card and in lists.
+- **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
+- On a phone, owner, due date and priority are right under the title instead of at the bottom.
+
 ## SharePoint files (index 087–090)
 
 The private sync (Solar-Gators/sharepoint-sync) keeps an index of the team's SharePoint Documents library: names,
 folders and links, never the files. With it:
 
-- **An item's Files card.** A file with the item's key in its name (like `BP-42 holder BOM.xlsx`) is linked on its
-  own (*Auto*). Others are linked with *+ Link file*: search the index (this Space's channel first, or all
+- **In an item's Files & links.** A file with the item's key in its name (like `BP-42 holder BOM.xlsx`) is linked on its
+  own (*Auto*). Others are linked with *Find a SharePoint file*: search the index (this Space's channel first, or all
   channels), or *Paste a SharePoint link*. Linked files are the item's SharePoint documents, so they also show in
-  the Space's Files → Links; other links (GitHub, Onshape…) stay under *Links & files*.
+  the Space's Files → Links; other links (GitHub, Onshape…) are listed above them in *Files & links*.
 - **Preview, laptops only.** Picking a file shows SharePoint's own embedded view next to the list (Word, Excel and
   PowerPoint via `Doc.aspx?action=embedview`, PDFs via `embed.aspx`), signed in as the viewer, so SharePoint still
   decides who sees it. The page's CSP allows frames from `https://uflorida.sharepoint.com` only. On a phone the list
@@ -405,7 +421,7 @@ folders and links, never the files. With it:
 ### A tidier layout (C1–C10)
 
 - **Item page:** six cards. *Related work* holds the items under it and its dependencies (empty parts hide);
-  *Links & files* holds linked records, documents and uploaded files behind one *+ Add* menu. History is folded.
+  *Files & links* holds everything the item needs (see below). History is folded.
   Empty fields hide unless you can fill them in place (*Show N empty fields*).
 - **List, Board, Backlog, Calendar:** one toolbar line: the saved view (with *Save* only when something changed),
   search, owner and a *Filter* menu (status, kind, priority, more conditions); the rarer actions sit under ⋯.

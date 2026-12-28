@@ -56,6 +56,16 @@ export function addDocDialog(b, project, target, { siteUrl = '' } = {}) {
   });
 }
 
+/** Change a linked document's title or category, or take it off the Space. `r`: the document; `cats`: the categories to pick from. */
+export function editDocDialog(r, cats) {
+  return formDialog({ title: 'Edit document', submit: 'Save',
+    body: `<div class="field"><label for="ed-title">Title</label><input id="ed-title" name="title" type="text" maxlength="200" required value="${esc(r.title)}"></div>
+      <div class="field"><label for="ed-cat">Category</label><select id="ed-cat" name="category"><option value="">None</option>${cats.map((c) => `<option ${r.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      <p class="muted small" style="overflow-wrap:anywhere">${esc(r.url)}</p>
+      <label class="pm-check"><input type="checkbox" name="remove"> Remove it from this space (and from every item it's linked to). The file itself isn't touched.</label>`,
+    onSubmit: (f) => (f.elements.remove.checked ? pm.saveResource(r.id, null) : pm.saveResource(r.id, { title: f.elements.title.value.trim(), category: f.elements.category.value })) });
+}
+
 const view = { q: '', category: '', where: '' };
 
 export async function renderDocs(el, scope) {
@@ -99,12 +109,7 @@ export async function renderDocs(el, scope) {
     const t = e.target.closest('[data-edit-doc]');
     if (!t) return;
     const r = resources.find((x) => x.id === t.dataset.editDoc);
-    const res = await formDialog({ title: 'Edit document', submit: 'Save',
-      body: `<div class="field"><label for="ed-title">Title</label><input id="ed-title" name="title" type="text" maxlength="200" required value="${esc(r.title)}"></div>
-        <div class="field"><label for="ed-cat">Category</label><select id="ed-cat" name="category"><option value="">None</option>${cats.map((c) => `<option ${r.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-        <p class="muted small" style="overflow-wrap:anywhere">${esc(r.url)}</p>
-        <label class="pm-check"><input type="checkbox" name="remove"> Remove it from this space (and from every item it's linked to). The file itself isn't touched.</label>`,
-      onSubmit: (f) => (f.elements.remove.checked ? pm.saveResource(r.id, null) : pm.saveResource(r.id, { title: f.elements.title.value.trim(), category: f.elements.category.value })) });
+    const res = await editDocDialog(r, cats);
     if (res) scope.rerender();
   });
 }

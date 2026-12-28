@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { schedule, makeCalendar, toDay, toISO, durationOf, proposeDates, occurrences } from '../orders/js/projects/schedule.js';
-import { recognise, resourceIcon, guessCategory } from '../orders/js/projects/links.js';
+import { recognise, resourceIcon, guessCategory, readPasted } from '../orders/js/projects/links.js';
 import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/formula.js';
 import { onSchedule } from '../orders/js/projects/onSchedule.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
@@ -184,6 +184,17 @@ test('calendar events repeat weekly, every two weeks or monthly, until their end
 });
 
 console.log('Smart Links');
+
+test('one box reads what was pasted: a path stays text, a link a link, anything else says why (134)', () => {
+  const paths = { '"C:\\Team\\Pack A"': 'C:\\Team\\Pack A', 'file:///C:/Team/Pack%20A': 'C:\\Team\\Pack A', '\\\\files\\team': '\\\\files\\team', 'file://files/team/a': '\\\\files\\team\\a', '/Users/ana/CAD': '/Users/ana/CAD', 'file:///Users/ana/My%20CAD': '/Users/ana/My CAD' };
+  for (const [text, path] of Object.entries(paths)) assert.deepEqual(readPasted(text), { type: 'path', path });
+  assert.equal(readPasted('https://one.solar/projects/#/projects/item/BAT-12').type, 'record');
+  assert.equal(readPasted('http://nas.local/pack').type, 'plain');
+  assert.deepEqual([readPasted('www.mcmaster.com/91290A115').type, readPasted('www.mcmaster.com/91290A115').url], ['link', 'https://www.mcmaster.com/91290A115']);
+  assert.equal(readPasted('https://www.digikey.com/en/products/detail/molex/0428160212/281829').title, 'digikey.com · molex');
+  for (const bad of ['', 'the blue folder', 'javascript:alert(1)', 'data:text/html,x', 'C:\\a|b', 'C:\\' + 'x'.repeat(600)]) assert.equal(readPasted(bad).type, 'no', bad);
+  assert.match(readPasted('https://uflorida.sharepoint.com/:x:/s/SolarGators/abc').note, /sharing link/);
+});
 
 test('SharePoint, Teams and OneDrive links are recognised from the address alone', () => {
   const sp = recognise('https://uflorida.sharepoint.com/:x:/r/sites/SolarGators/Shared%20Documents/Battery/Pack_sizing-v3.xlsx?d=wabc&csf=1&web=1&e=xyz');

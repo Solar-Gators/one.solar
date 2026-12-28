@@ -795,16 +795,11 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 @media (hover: none) { .pm-pin { opacity: .4; } }
 .pm-pinned { border-left: 3px solid var(--orange); padding-left: 8px; }
 .pm-side-tools { margin: 8px 0 0; }
-/* 069: files on an item: the card has its own heading */
-.pm-item [data-files] .attach-head { display: none; }
 
 /* C1: the item page's "Related work" and "Links & files" cards */
 .pm-related h3, .pm-links h3 { margin-top: 10px; }
 .pm-related > h3:first-of-type { margin-top: 0; }
 .pm-related-foot { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; }
-.pm-links [data-files] .attach-open { display: none; }   /* "+ Add ▾" does that */
-.pm-links [data-files] .attachments.is-empty:not(:has(.attach-form)) { display: none; }
-.pm-links [data-files] .attachments { border: 0; padding: 0; margin: 6px 0 0; }
 .pm-add-menu { position: relative; display: inline-block; margin-top: 8px; }
 .pm-add-menu > summary { list-style: none; cursor: pointer; }
 .pm-add-menu > summary::-webkit-details-marker { display: none; }
@@ -1010,10 +1005,8 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .sp-scope button[aria-selected=true] { background: var(--navy); color: var(--surface); }
 .sp-paste { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .sp-when { flex: none; white-space: nowrap; }
-/* the file-naming tip (A: big, no files yet; B: one line under the files; C: in the picker) */
-.sp-tip { display: flex; gap: 10px; align-items: flex-start; background: var(--st-info-bg); border: 1px solid var(--st-info-bd); color: var(--st-info-fg); border-radius: var(--radius); padding: 10px 12px; font-size: 14px; line-height: 1.5; }
-.sp-tip-icon { font-size: 18px; line-height: 1.2; }
-.sp-tip-actions { margin-top: 8px; }
+/* the file-naming tip: one line until the item has a file, and in the picker */
+.has-files .sp-tip-line { display: none; }
 .sp-key { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; background: var(--surface); border: 1px solid var(--st-info-bd); border-radius: 5px; padding: 0 5px; color: var(--text); white-space: nowrap; }
 .sp-tip-line { margin: 8px 0 0; font-size: 13px; color: var(--st-info-fg); }
 .sp-tip-copy { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
@@ -1114,3 +1107,66 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
   .pm-card-foot .pm-pickbox { position: absolute; z-index: 1; left: 2px; top: 50%; margin: 0; transform: translateY(-50%); }
   .kcard:hover .pm-card-foot .pm-type, .has-picked .pm-card-foot .pm-type, .pm-card-foot .pm-pickbox:focus-visible ~ .pm-type, .pm-card-foot .pm-pickbox:checked ~ .pm-type { opacity: 0; }
 }
+/* 134: what people write in an item. "Found in" under a search result */
+.pm-found { color: var(--muted); font-size: 12.5px; font-weight: 400; line-height: 1.4; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pm-found mark { background: #ffe08a; color: #1c2733; border-radius: 2px; padding: 0 1px; }
+.kcard .pm-found { margin: 4px 0 6px; }
+.pm-cmd-row .pm-found { display: block; white-space: nowrap; text-overflow: ellipsis; margin-top: 1px; }
+/* cards: what it waits on (one line), and quiet counts */
+.pm-card-wait { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.pm-card-n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pm-card-ns { display: inline-flex; gap: 10px; white-space: nowrap; }
+.pm-comment-form .form-actions { margin-top: 8px; }
+/* the item's header: the status stays on one line; on a phone, who / when / how urgent right under the title */
+.pm-status-btn { flex: none; }
+.pm-status-btn .chip-tone, .pm-status-btn .pm-ie { white-space: nowrap; }
+.pm-status-btn .pm-ie { max-width: none; overflow: visible; margin: 0; }
+@media (max-width: 640px) { .page-header .card-actions > :is(.pm-watch, .pm-wait-btn) { width: auto; flex: 0 0 auto; } .page-header .card-actions > .pm-watch { margin-left: auto; } }
+.pm-wait-btn { white-space: nowrap; }
+.pm-wait-acts { display: inline-flex; flex-wrap: wrap; margin-left: 6px; }
+.pm-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.pm-facts dt { color: var(--muted); font-size: 12px; }
+.pm-facts dd { margin: 0; min-width: 0; }
+.pm-facts .pm-ie { min-height: 36px; margin-left: -6px; text-align: left; white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
+/* pinned comments */
+.pm-pins { border-left: 3px solid var(--orange); }
+.pm-pins ul { list-style: none; margin: 0; padding: 0; }
+.pm-pins > ul > li { padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+.pm-pins > ul > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.pm-pins .pm-rich ul { list-style: disc; padding-left: 20px; }
+.pm-comment-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.pm-comment-tools button { border: 0; background: none; padding: 2px 0; font: inherit; color: var(--muted); cursor: pointer; }
+.pm-comment-tools button:hover { color: var(--text); text-decoration: underline; }
+.pm-comment-tools button[aria-pressed="true"] { color: var(--orange-text, var(--text)); font-weight: 600; }
+.pm-feed > li.is-found { background: color-mix(in srgb, var(--orange) 9%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--orange) 9%, transparent); border-radius: 4px; }
+/* files & links */
+.pm-files, .pm-photos { list-style: none; margin: 0; padding: 0; }
+.pm-file { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border-soft); }
+.pm-file:last-child { border-bottom: 0; }
+.pm-file-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.pm-file-name { font-weight: 600; overflow-wrap: anywhere; }
+.pm-path { flex: 1 0 100%; font-size: 12.5px; overflow-wrap: anywhere; color: var(--text); background: none; border: 0; padding: 0; user-select: all; }
+@media (max-width: 640px) {
+  .pm-file:has(.pm-path) { flex-wrap: wrap; }
+  .pm-file:has(.pm-path) .pm-file-text { flex: 1 0 calc(100% - 40px); }
+  .pm-file [data-copy-path] { margin-left: 30px; }
+}
+.pm-file-tools { flex: none; display: inline-flex; gap: 2px; margin-left: auto; }
+.pm-file-tools .icon-btn { width: 30px; height: 30px; color: var(--muted); }
+.pm-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 8px 0; }
+.pm-photo { min-width: 0; }
+.pm-photo img { display: block; width: 100%; height: 110px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); }
+.pm-photo-foot { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.pm-photo-foot .pm-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.pm-file-add { margin-top: 12px; }
+.pm-file-paste { display: flex; gap: 8px; }
+.pm-file-paste input { flex: 1; min-width: 0; }
+.pm-file-add .field-error { color: var(--red); font-size: 13px; margin: 6px 0 0; }
+.pm-file-more { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0 -8px; }
+.pm-file-pick { cursor: pointer; position: relative; }
+.pm-file-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.pm-file-pick:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pm-item.is-dropping { outline: 2px dashed var(--orange); outline-offset: 6px; border-radius: var(--radius); }
+.pm-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 2px 14px; }
+button.pm-fv-add { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }

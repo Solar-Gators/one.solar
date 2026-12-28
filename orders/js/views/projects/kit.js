@@ -266,8 +266,10 @@ export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wid
       }
     };
     dialog.showModal();
+    const first = document.activeElement;
     onOpen?.(form, dialog);
-    form.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea')?.focus();
+    // the dialog may have put the cursor somewhere itself (New item: the title, not the kind before it)
+    if (document.activeElement === first || !dialog.contains(document.activeElement)) form.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea')?.focus();
   });
 }
 
@@ -585,7 +587,7 @@ export function filterBar(b, state, { types = [] } = {}) {
   const open = keepFilterOpen;
   keepFilterOpen = false;
   return `<div class="pm-filters" data-filters>
-    <input type="search" data-f="q" placeholder="Search" aria-label="Search title, key, description" value="${esc(state.q || '')}">
+    <input type="search" data-f="q" placeholder="Search" aria-label="Search titles and everything written in items" value="${esc(state.q || '')}">
     <select data-f="owner" aria-label="Owner">${opt('', 'Anyone', !state.owner)}${opt('me', 'Me', state.owner === 'me')}${opt('none', 'No owner', state.owner === 'none')}${b.people.map((p) => opt(p.id, p.full_name || p.email, p.id === state.owner)).join('')}</select>
     <details class="pm-pop pm-filter-pop" ${open ? 'open' : ''}><summary class="btn btn-sm${set ? ' is-on' : ''}">Filter${set ? ` · ${set}` : ''}</summary>
       <div class="pm-more-pop pm-filter-body">
@@ -797,6 +799,16 @@ export function conditionDialog(b, current, ctx = {}, title = 'Filter') {
 }
 
 /** What an item is held up by, short enough for a table ('' when nothing is). */
+/** What a blocked item waits on, in a few words: "Waiting on: Alex, until Friday" (134). */
+export const waitWords = (i) => (!i.blocked_reason ? 'Blocked' : /^(waiting|blocked)/i.test(i.blocked_reason) ? i.blocked_reason : `Waiting on: ${i.blocked_reason}`);
+/** Why a search found this item, when its title doesn't say so: "In a comment: …hottest next to the main fuse" (134). */
+export function foundLine(i) {
+  if (!i.found) return '';
+  const { in: place, text, q } = i.found;
+  const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  const words = at < 0 ? esc(text) : `${esc(text.slice(0, at))}<mark>${esc(text.slice(at, at + q.length))}</mark>${esc(text.slice(at + q.length))}`;
+  return `<div class="pm-found"><span>In ${esc(place)}:</span> ${words}</div>`;
+}
 export const waitingOn = (i) => [i.blocked ? `<span class="pm-wait is-bad" title="${esc(i.blocked_reason || 'Blocked')}">Blocked${i.blocked_reason ? `: ${esc(i.blocked_reason)}` : ''}</span>` : '',
   Number(i.open_deps) ? `<span class="pm-wait" title="Can't finish until ${i.open_deps === 1 ? 'it does' : 'they do'}">${Number(i.open_deps)} item${Number(i.open_deps) === 1 ? '' : 's'}</span>` : ''].filter(Boolean).join(' ');
 
@@ -810,9 +822,9 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     key: ['Key', (i) => `<a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>`],
     // the icons on the left, the title beside them, and under it what's in its way and what's linked (`under`: 101)
     title: ['Title', (i, c) => {
-      const extra = `${i.blocked ? '<span class="chip-tone tone-red" title="Blocked">⛔ Blocked</span>' : ''}${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${under?.(i) || ''}`;
+      const extra = `${i.blocked ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${under?.(i) || ''}`;
       return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${typeBadge(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
-        Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}</div></div>`;
+        Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}${foundLine(i)}</div></div>`;
     }],
     waiting: ['Waiting on', (i) => waitingOn(i)],
     status: ['Status', E('status')],
