@@ -218,7 +218,7 @@ export function workload(items, people, prefs = [], { weeks = 6, today = new Dat
 
 /** "3 days ago", "in 2 days", "today". */
 /**
- * 149: a Space's update, written from its items after the stand-up. One line each for what was finished and started since the last
+ * 151: a Space's update, written from its items after the stand-up. One line each for what was finished and started since the last
  * update, what is stuck, late and without an owner; a line with nothing in it is left out, and an item is in one line only.
  * items: from pm_search. since: when the last update was posted. nameOf(user id), statusOf(item): { name, first } (first: the first
  * "in progress" status, so its items are the ones that were started).

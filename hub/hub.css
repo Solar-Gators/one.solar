@@ -167,7 +167,7 @@ a.today-stat:hover, a.today-stat:focus-visible { background: var(--row-hover, va
 .today-count { flex: none; min-width: 24px; padding: 1px 7px; border-radius: var(--r-pill, 999px); background: var(--surface-2); border: 1px solid var(--border);
   font-weight: 700; font-size: var(--fs-xs, 12px); text-align: center; font-variant-numeric: tabular-nums; }
 .today-act { flex: none; pointer-events: none; }
-/* Start, Done, Stuck on my own items (149) */
+/* Start, Done, Stuck on my own items (151) */
 .inbox-list li + li.today-do { border-top: 1px solid var(--border-soft); }
 .today-do { display: flex; align-items: center; gap: 10px; }
 .inbox-list li.today-do .today-row { flex: 1; border-top: 0; }

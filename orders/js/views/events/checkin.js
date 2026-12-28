@@ -181,7 +181,7 @@ export async function renderCheckin(el, ctx) {
     try {
       const r = await ev.checkIn(id, code, answers);
       el.innerHTML = done(r.checked_in_at, r.late);
-      // Checked in. Anything after this is extra (149): loaded now, never waited for, and it can only ever leave the tick as it is.
+      // Checked in. Anything after this is extra (151): loaded now, never waited for, and it can only ever leave the tick as it is.
       import('../../workingOn.js').then((m) => m.askWorkingOn(el.querySelector('[data-checked-in]'))).catch((err) => console.info('No "What are you working on?":', err?.message));
     } catch (e2) {
       btn.disabled = false;

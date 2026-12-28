@@ -1,11 +1,11 @@
-// Keeping items up to date in one press (149): the question after checking in, Start / Done / Stuck on Today, an item that starts by
+// Keeping items up to date in one press (151): the question after checking in, Start / Done / Stuck on Today, an item that starts by
 // itself, the stand-up that writes the Space's update, who is waiting for you, and a job for someone with none.
 //
 //   PW_PORT=5315 npx playwright test easyUpdates        (SHOTS=<folder> also saves pictures)
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, signOut, sql } from './helpers.mjs';
 
-const pw = ['eu', 'fake', 'e2e', '149'].join('-');
+const pw = ['eu', 'fake', 'e2e', '151'].join('-');
 const LEE = { name: 'Lee Example', email: 'eu-lee@ufl.edu', password: pw };
 const MEL = { name: 'Mel Example', email: 'eu-mel@ufl.edu', password: pw };
 const SAM = { name: 'Sam Example', email: 'eu-sam@ufl.edu', password: pw };

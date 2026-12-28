@@ -2,7 +2,7 @@
  * Projects → My work: the 3D car and the Spaces (car.js), then what's on my plate, without needing to know how any project is set up. Overdue and due
  * soon first, what's blocked and why, what's waiting for my approval, and a quick way to move each item along.
  * Every list has the same columns, so titles, dates and statuses line up down the whole page. Select shows tick boxes.
- * Under an item, who is waiting for it; and someone with nothing of their own is offered three jobs nobody has (149).
+ * Under an item, who is waiting for it; and someone with nothing of their own is offered three jobs nobody has (151).
  * At the bottom: what I've worked on lately (changed in the last 30 days) and what I've opened lately on this device.
  */
 import { esc, fmtDate } from '../../ui.js';
@@ -147,7 +147,7 @@ export async function renderMyWork(el, { config, rerender }) {
 }
 
 /**
- * 149: who is waiting for my open items: Map(item id → the line under it). The owners of up to two unfinished items that wait on it, then
+ * 151: who is waiting for my open items: Map(item id → the line under it). The owners of up to two unfinished items that wait on it, then
  * how many more. Items in Spaces I can't open don't come back from the database, so they are neither named nor counted.
  */
 async function waitingForMe(b, open) {
@@ -171,7 +171,7 @@ async function waitingForMe(b, open) {
 }
 
 /**
- * 149: up to three jobs nobody has, for someone with nothing: from their subsystem first, then their division; not late, blocked or waiting on
+ * 151: up to three jobs nobody has, for someone with nothing: from their subsystem first, then their division; not late, blocked or waiting on
  * other work, not a heading (epic) or a milestone, not a request for the builders of a making Space, and only where they may take work on.
  */
 async function freeJobs(b) {

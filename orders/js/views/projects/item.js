@@ -753,7 +753,7 @@ export async function renderItem(el, { config, params, rerender }) {
 }
 
 /**
- * 149: what to do when the owner ticks a step or adds a file to an item that hasn't started (item id → { item, run }, set each time
+ * 151: what to do when the owner ticks a step or adds a file to an item that hasn't started (item id → { item, run }, set each time
  * its page is drawn). The database decides: a move that asks for anything, or that they can't make, doesn't happen.
  */
 const startsItself = new Map();

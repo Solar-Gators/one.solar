@@ -81,7 +81,7 @@
 .pm-mine th.pm-mine-status { width: 150px; }
 .pm-mine-title > a:first-of-type { color: var(--text); font-weight: 600; }
 .pm-mine-title .pm-keylink { color: var(--muted); font-size: 13px; }
-/* 149: who waits for this item, and jobs nobody has */
+/* 151: who waits for this item, and jobs nobody has */
 .pm-waiters { display: block; margin-top: 2px; padding-left: 24px; color: var(--muted); font-size: 13px; font-weight: 400; white-space: normal; }
 @media (min-width: 761px) { .pm-mine td:has(> .pm-waiters) { height: 60px; } }
 .pm-waiters b { color: var(--text); font-weight: 600; }

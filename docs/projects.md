@@ -74,7 +74,7 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 - Everyone accepted on the team can read that one file and which subsystem its parts belong to (`pm_car_model`). The rest of the Vault stays
   as it was. **The file holds the names of its own parts and assemblies**, so don't add one with a name the team shouldn't see.
 
-### Keeping an item up to date in one press (migration 149)
+### Keeping an item up to date in one press (migration 151)
 
 - **An item starts by itself** when its owner ticks a step or adds a file while it is still To Do. A notice says so, with **Undo**, and the
   item's history says why. It never goes to Done, never goes back, and a comment doesn't count. A move that needs a field, a comment or an

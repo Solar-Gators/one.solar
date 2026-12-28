@@ -1,6 +1,6 @@
-select public.migration_begin(149);
+select public.migration_begin(151);
 
--- 149: keeping an item up to date in one press: Start and Done on Today and after checking in to an event, and an item that
+-- 151: keeping an item up to date in one press: Start and Done on Today and after checking in to an event, and an item that
 -- starts by itself when its owner ticks a step or adds a file. All of it goes through the same moves as the Board (pm_transition).
 
 -- How an item was before its last one-press move, for Undo (the history itself can't be changed). One line per item; only the functions here read it.
@@ -183,4 +183,4 @@ revoke execute on function public.pmx_easy_move(pm_items, text), public.pmx_easy
 revoke execute on function public.pm_easy_moves(uuid[], text[]), public.pm_quick_move(uuid, text, jsonb), public.pm_start_by_itself(uuid, text), public.pm_undo_move(uuid) from public, anon;
 grant execute on function public.pm_easy_moves(uuid[], text[]), public.pm_quick_move(uuid, text, jsonb), public.pm_start_by_itself(uuid, text), public.pm_undo_move(uuid) to authenticated;
 
-select public.migration_done(149, '149_easy_updates.sql');
+select public.migration_done(151, '151_easy_updates.sql');
