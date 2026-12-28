@@ -8,7 +8,7 @@
 import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
 import { budgetRows } from './workflow.js';
-import { saveOnce, postOnce, onceId, onceDone } from './once.js';
+import { saveOnce, postOnce } from './once.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
 // cost_changes arrives with migration 004. Until a database has it, fall back to
@@ -455,26 +455,16 @@ export const api = {
     return out.id;
   },
   /**
-   * Add a purchase, once: `form` is any object that lives as long as the form it's typed in. Sent again after a lost
-   * connection it's the same purchase, with what was changed in that form since. A form opened later with something else
-   * in it is another purchase.
+   * Add a purchase, once: `form` is any object that lives as long as the window it's typed in, and holds its id. Sent
+   * again from that window after a lost connection it's the same purchase, with what was changed there since. Another
+   * window, also of the same kind, always adds a purchase of its own.
    */
   async addPurchaseOnce(form, fields) {
-    const send = () => {
-      const before = form.tried;
-      form.tried = onceId('purchase');
-      return saveOnce('purchase', 'purchase', { fields }, async () => ({ id: await this.savePurchase(null, fields) }))
-        .then((r) => ({ ...r, ours: before === form.tried }));
-    };
-    let r = await send();
-    if (!r.same && !r.ours) {
-      onceDone('purchase');
-      r = await send();
-    }
+    form.id ||= crypto.randomUUID();
+    const r = await saveOnce(form.id, 'purchase', { fields }, async () => ({ id: await this.savePurchase(null, fields) }));
     const { id, updated_at } = r.result;
     if (updated_at) seen.set(`purchase:${id}`, updated_at);
     if (!r.same) await this.savePurchase(id, fields);
-    onceDone('purchase');
     return id;
   },
   /**

@@ -22,7 +22,7 @@ export const tooBig = (file) => (file?.size > MAX_FILE ? 'That file is over 10 M
 /** Only for this season: what comes late for one that ended is added there (financeSeason.js). Resolves to { id, says } once it's saved, or null when it was closed. */
 export function addPurchase({ season, lines, categories, org, toAmount, category = '' }) {
   const opts = (list) => list.map((x) => `<option value="${esc(x)}">`).join('');
-  const once = {};   // this window's purchase (api.addPurchaseOnce)
+  const once = {};   // this window's own purchase (api.addPurchaseOnce)
   const maybe = '<span class="muted">(optional)</span>';
   return pickDialog({ title: 'Add a purchase', ok: 'Add it',
     body: `<div class="form-grid fin-add-form">

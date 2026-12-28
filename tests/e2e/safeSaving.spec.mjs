@@ -115,6 +115,10 @@ test('a purchase, a comment and a sponsor note tried again are saved once', asyn
   await dialog.locator('[data-pick-cancel]').click();
   await net(page, {});
   await buy('Tape', '7');
+  await lost(page, 'save_purchase_checked');   // its own first try is lost too: still not the first window's purchase
+  await dialog.locator('[type="submit"]').click();
+  await expect(dialog.locator('.alert-error')).toBeVisible();
+  await net(page, {});
   await dialog.locator('[type="submit"]').click();
   await expect(dialog).toHaveCount(0);
   expect((await bought()).map((p) => p.description)).toEqual(['Battery wire', 'Glue', 'Tape']);
