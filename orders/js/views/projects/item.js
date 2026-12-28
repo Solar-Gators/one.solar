@@ -30,6 +30,7 @@ import { alumniShareCard, bindAlumniShare } from './alumni.js';
 import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
 import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
+import { onceOpen } from '../../once.js';
 
 const posting = new Set();   // items whose comment is being posted
 const opened = new Set();    // "<item id>:<card>": empty cards opened here, so they stay open while the page is drawn again
@@ -690,8 +691,10 @@ export async function renderItem(el, { config, params, rerender }) {
       if (!body || posting.has(item.id)) return;   // a double tap posts it once, also when the page is drawn again meanwhile
       posting.add(item.id);
       const sent = e.target.querySelector('textarea').value;
-      const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)));
+      let first = false;
+      const ok = await attempt(() => pm.comment(item.id, body, findMentions(body, b.people)).catch((err) => { first = !!err.firstTry; throw err; }));
       posting.delete(item.id);   // if it wasn't saved, what they wrote is still there to send again
+      if (first) return void again();   // an earlier try is posted: show it, and keep what's in the box now
       if (!ok) return;
       clearSent(`item:${item.id}:comment`, sent);
       await again();
@@ -701,6 +704,7 @@ export async function renderItem(el, { config, params, rerender }) {
   });
 
   // An editor that was open when the page was drawn again (or when the sign-in expired): open here too.
+  onceOpen(`item:${item.id}:comment`);
   if (may('comment') && !item.archived_at) reopenComments();
   if (mayEdit) {
     if (typingOn(descBox)) editDescription();

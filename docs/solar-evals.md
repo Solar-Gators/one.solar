@@ -107,6 +107,7 @@ You can copy questions from the defaults, other questionnaires and other evaluat
 - **If something can't be saved** (your answers, your comments or your notes), it says so and keeps trying. Going to another page keeps you on the eval once, with your text still there; leave again to go without saving it. Mark finished, Share, Submit and the meeting wait until everything is saved.
 - **Mark finished** checks for unrated rows and for missing evidence. Then the buttons follow the kind: **Schedule meeting**, **Share**.
 - **The banner** on every eval says who can read it now and who will next.
+- **What isn't saved yet is kept:** if the connection or your sign-in goes, or you reload, what you typed is back when you open that eval again in the same tab, and is saved then. If the eval was changed or shared meanwhile, nothing is replaced: your words are shown above it to copy. It's kept in that browser tab only, for at most 12 hours, and goes when it's saved, when you sign out or when someone else signs in (`shared/drafts.js`).
 - **If Evals can't load** (a dropped connection), it says so with **Try again**. You're still signed in: the sign-in page only shows when nobody is.
 - **Print / PDF** prints the filled-in form on the same landscape pages as the paper one.
 

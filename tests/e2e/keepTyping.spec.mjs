@@ -313,7 +313,7 @@ test('Sponsors: what is typed in a write-up while it saves stays, and can be sav
 
 test('Sponsors: a note sent while the page is drawn again leaves the box, and is posted once', async ({ page }) => {
   await sponsor(page);
-  await slow(page, { save_sponsor_card_checked: 1800, add_sponsor_comment: 3500 });
+  await slow(page, { save_sponsor_card_checked: 1800, os_save_once: 3500 });
   await page.locator('[data-field="contact_name"]').getByRole('button').click();
   await page.locator('[data-field="contact_name"] input').fill('Dana');
   await mark(page);

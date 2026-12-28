@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
+import { postOnce } from '../once.js';
 import { spaceWords } from './core.js';
 
 function toError(e) {
@@ -195,7 +196,10 @@ export const pm = {
   transition: (id, transitionId, p = {}) => call('pm_transition', { p_id: id, p_transition: transitionId, p }),
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
-  comment: (itemId, body, mentions) => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }),
+  /** Sent again after a lost connection it's still posted once (once.js). */
+  comment: (itemId, body, mentions) => postOnce(`item:${itemId}:comment`, 'item_comment', { item: itemId, body, mentions },
+    () => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }))
+    .catch((err) => { err.message = spaceWords(err.message); throw err; }),
   /** 139: pin a comment to the top of its item, or unpin it. */
   pinComment: (id, on) => call('pm_pin_comment', { p_id: id, p_on: on }),
   /** 139: a folder path next to the item's files (text only), and a name for a file, link or path. */

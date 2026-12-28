@@ -198,7 +198,7 @@ test('Enter posts a comment and the item stays open: beside the board, on its ow
     });
   }
   await test.step('one that fails keeps its words', async () => {
-    await page.evaluate(async () => { const { supabase } = await import('/orders/js/supabase.js'); const rpc = supabase.rpc.bind(supabase); supabase.rpc = (f, a) => (f === 'pm_comment' ? Promise.resolve({ data: null, error: { message: 'No connection' } }) : rpc(f, a)); });
+    await page.evaluate(async () => { const { supabase } = await import('/orders/js/supabase.js'); const rpc = supabase.rpc.bind(supabase); supabase.rpc = (f, a) => (f === 'os_save_once' ? Promise.resolve({ data: null, error: { message: 'No connection' } }) : rpc(f, a)); });
     const box = page.locator('#app [data-comment] .rt-area');
     await box.click();
     await page.keyboard.type('Keep me');
