@@ -3,7 +3,7 @@ import { isConfigured, supabase } from './supabase.js';
 import { api, setNotificationsOn } from './api.js';
 import { auth } from './auth.js';
 import { clearLinkErrorFromHash } from './emailLink.js';
-import { startRouter } from './router.js';
+import { startRouter, fetchAhead } from './router.js';
 import { APP, APPS, homePath } from './appMode.js';
 import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
@@ -21,7 +21,7 @@ import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../
 import { ask } from '../../shared/ask.js';
 import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
-import { rejoinedFlag } from './views/admin.js';
+import { rejoinedFlag } from './access.js';
 import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
 
 
@@ -65,7 +65,6 @@ function useSettings(settings) {
     ledger: settings.ledger || {}, // Finances: purchasing steps, category notes (migration 025)
   });
   setLedgerSettings(config.ledger);
-  document.title = `${APPS[APP].name} · one.solar`;
   setCurrentSeason(config.season);
   setNotificationsOn(config.notifications.enabled);
   setAppearance(config.appearance, { defaultPriority: config.defaultPriority });
@@ -80,6 +79,18 @@ function applyBranding() {
   const a = config.appearance || {};
   document.querySelector('.brand-logo').src = a.logo || (isDark() ? '../shared/assets/solar-gators-logo-dark.png' : '../shared/assets/solar-gators-logo.png');
   rememberBrand(a);
+}
+
+/** The browser tab says which page is open: "SG26-139 Table banner · Orders · one.solar". Called after every page. */
+function nameTab() {
+  const id = app.querySelector('[data-crumb]')?.dataset.crumb || '';
+  // Every settings page is headed "Admin" or "Orders settings"; the one that's open is the one picked in its menu.
+  const setting = app.querySelector('[data-admin-jump]')?.selectedOptions[0]?.textContent;
+  const h1 = app.querySelector('h1')?.cloneNode(true);
+  h1?.querySelectorAll('[aria-hidden="true"], .pm-type').forEach((mark) => mark.remove());   // "▾", the kind of work's icon
+  const heading = (setting || h1?.textContent || '').replace(/\s+/g, ' ').trim();
+  const page = (heading.includes(id) ? heading : `${id} ${heading}`).trim().slice(0, 80);
+  document.title = [page !== APPS[APP].name && page, APPS[APP].name, 'one.solar'].filter(Boolean).join(' · ');
 }
 
 /** Announcement banner (Admin → one.solar → Banner & messages) — hidden after its end date. */
@@ -368,6 +379,8 @@ async function main() {
     return !!to;
   };
 
+  // Signed in already: the page's own code can come while that is being checked.
+  supabase.auth.getSession().then(({ data }) => data.session && fetchAhead(location.hash)).catch(() => {});
   try {
     let lastUser = null;
     const settings = await auth.init(async (event) => {
@@ -405,7 +418,7 @@ async function main() {
   adminSideNav(app);
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

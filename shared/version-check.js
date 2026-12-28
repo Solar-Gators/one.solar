@@ -32,7 +32,7 @@ async function liveSha() {
   if (VERSION === 'dev') return '';
   try {
     const res = await fetch(new URL('../version.json', import.meta.url), { cache: 'no-store' });
-    return res.ok ? (await res.json()).sha || '' : '';
+    return (live = res.ok ? (await res.json()).sha || '' : '');
   } catch {
     return ''; // offline: say nothing
   }
@@ -62,7 +62,7 @@ function show(kind) {
     : `<span><strong>one.solar is being updated.</strong> Some things may not save for a few minutes.</span>`;
   bar.insertAdjacentHTML('beforeend', '<button type="button" class="os-version-close" aria-label="Hide this message" data-version-close>×</button>');
   bar.addEventListener('click', (e) => {
-    if (e.target.closest('[data-version-reload]')) location.reload();
+    if (e.target.closest('[data-version-reload]')) reloadFresh();
     if (e.target.closest('[data-version-close]')) bar.remove(); // until the next check finds something new
   });
   document.body.prepend(bar);
@@ -73,6 +73,29 @@ async function check() {
   lastCheck = Date.now();
   const [sha, schema] = await Promise.all([liveSha(), schemaVersion()]);
   show(verdict({ liveSha: sha, schemaVersion: schema }));
+}
+
+const REFRESHED = 'onesolar:refreshed';   // the build this tab already reloaded for, so it never reloads in a loop
+let live = '';
+
+/** The commit that is live now if it's newer than this tab's, or '' (also offline, and in the repo's 'dev' build). */
+export async function newerVersion() {
+  const sha = await liveSha();
+  let done = '';
+  try { done = sessionStorage.getItem(REFRESHED); } catch { /* storage blocked */ return ''; }
+  return sha && sha !== VERSION && sha !== done ? sha : '';
+}
+
+/**
+ * Reload into the new version. Browsers keep the site's files for 10 minutes and a plain reload uses those, so an old
+ * file could end up beside a new one: fetch this page's files again first (at most 8 seconds).
+ */
+export async function reloadFresh() {
+  try { sessionStorage.setItem(REFRESHED, live); } catch { /* storage blocked */ }
+  const files = new Set(performance.getEntriesByType('resource').map((r) => r.name)
+    .filter((u) => u.startsWith(`${location.origin}/`) && /\.(m?js|css)$/.test(new URL(u).pathname)));
+  await Promise.race([Promise.allSettled([...files].map((u) => fetch(u, { cache: 'reload' }))), new Promise((r) => setTimeout(r, 8000))]);
+  location.reload();
 }
 
 export function startVersionCheck(supabaseClient) {

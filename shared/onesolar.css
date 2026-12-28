@@ -784,8 +784,8 @@ html.os-boot .topbar .brand-logo, html.os-boot .topbar .brand-divider, html.os-b
 html.os-boot .topbar .menu-btn, html.os-boot .topbar .os-switch, html.os-boot .topbar .nav, html.os-boot .topbar .account-menu,
 html.os-boot .topbar .new-cta, html.os-boot .topbar .new-menu, html.os-boot .topbar .topbar-end { display: none !important; }
 html.os-boot .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
-html.os-boot #app:empty::before { content: ""; display: block; height: 22px; width: 220px; max-width: 60%; margin: 8px 0 24px; border-radius: 6px; background: var(--surface-2, #eef1f5); }
-html.os-boot #app:empty::after { content: ""; display: block; height: 320px; border-radius: var(--r-lg, 8px);
+html.os-boot .first-load::before { content: ""; display: block; height: 22px; width: 220px; max-width: 60%; margin: 8px 0 24px; border-radius: 6px; background: var(--surface-2, #eef1f5); }
+html.os-boot .first-load::after { content: ""; display: block; height: 320px; border-radius: var(--r-lg, 8px);
   background: repeating-linear-gradient(to bottom, var(--surface-2, #eef1f5) 0 12px, transparent 12px 40px); opacity: .8; }
 @media (max-width: 1023px) {
   html.os-boot body { padding-left: 0; }
