@@ -31,8 +31,8 @@ test.describe.serial('divisions and subsystems', () => {
   };
 
   test('add a division and its subsystems, and choose a lead: they get the role and the place', async () => {
-    await open(page, '/admin/#/admin/org', '[data-act="add-div"]');
-    await page.click('[data-act="add-div"]');
+    await open(page, '/admin/#/admin/org', '.os-create.is-split');
+    await page.click('.os-create-btn');   // the page's main button is in the top bar
     await page.fill('#ask-text', 'Powertrain');
     await answer(page);
     await page.click('[data-act="add-sub"]');

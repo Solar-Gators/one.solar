@@ -44,9 +44,9 @@ test.describe('inventory', () => {
   });
 
   test('setup: a CE division with a subsystem, and two cabinets', async () => {
-    await open(page, '/inventory/#/inventory/setup/org', '[data-act="add-div"]');   // its old address: one list for the whole site now
+    await open(page, '/inventory/#/inventory/setup/org', '.os-create.is-split');   // its old address: one list for the whole site now
     await expect(page).toHaveURL(/\/admin\/#\/admin\/org$/);
-    await page.click('[data-act="add-div"]');
+    await page.click('.os-create-btn');   // the page's main button is in the top bar
     await page.locator('.ask-dialog #ask-text').fill('Powertrain');
     await answer(page);
     await expect(page.locator('.orgl-head')).toContainText('Powertrain');

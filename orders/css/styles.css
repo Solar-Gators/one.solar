@@ -358,7 +358,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .role-chip.on { color: var(--navy); border-color: #b9c9e4; background: #e8eef8; }
 .role-chip:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--focus); }
 
-#roles > h3 { margin: 0 0 6px; font-size: 14px; }
+#roles > h3 { margin: 0 0 8px; font-size: 15px; color: var(--navy); }
 #roles > h3 .muted { font-weight: 400; font-size: 13px; }
 .role-list { margin: 0 0 18px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-lg); }
 .role-list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 34px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 14px; border-bottom: 1px solid var(--border-soft); }

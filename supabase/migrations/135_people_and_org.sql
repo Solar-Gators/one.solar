@@ -496,4 +496,8 @@ $$;
 revoke execute on function public.person_save(uuid, text[], jsonb) from public, anon;
 grant execute on function public.person_save(uuid, text[], jsonb) to authenticated;
 
+-- Users and Divisions & people are one page now, People: what a permission is about says so.
+update permissions set description = replace(replace(description, 'Admin → Divisions & people', 'People'), 'Admin → Users', 'People')
+where description like '%Admin → Divisions & people%' or description like '%Admin → Users%';
+
 select public.migration_done(135, '135_people_and_org.sql');

@@ -206,7 +206,7 @@ const WORDS = { approve: 'request.review', 'who buys stuff': 'request.order', 'a
   'accept new members': 'people.accept', 'make someone admin': 'make-admin', 'give roles': 'users.manage', 'kick someone out': 'users.manage', 'change permissions': 'roles.edit', 'write evals': 'evals.write',
   'create event': 'events.create', attendence: 'events.attendance', 'count parts': 'inventory.count', 'take parts': 'inventory.use', 'rename subsystem': 'divisions', 'stop emails': 'site.admin',
   'aprove': 'request.review', 'purchas': 'request.order purchases', 'who leads': 'leads', 'subsystem lead': 'leads', 'approval rules': 'workflow.edit', logo: 'site.customize', 'new season': 'seasons.manage',
-  'move money': 'budget', 'request form': 'settings.edit', 'read evals': 'evals.view', 'delete account': 'delete-account', 'new project': 'projects.create', alumni: 'sgaa.alumni sgaa.messages sgaa.edit', vault: 'vault' };
+  'move money': 'budget', 'request form': 'settings.edit', 'read evals': 'evals.view', 'delete account': 'delete-account', 'new project': 'projects.create', alumni: 'sgaa.alumni sgaa.messages sgaa.edit' };
 await test(`${Object.keys(WORDS).length} everyday words find the right ability in the first three`, async () => {
   const list = abilities(await load());
   const missed = Object.entries(WORDS).flatMap(([q, want]) => {

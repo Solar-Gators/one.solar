@@ -109,13 +109,14 @@ export async function renderOrgPage(el, ctx) {
     const gone = org.divs.filter((d) => d.archived_at);
     box.innerHTML = `${load.note()}<div class="orgl-top"><h2>Divisions &amp; subsystems</h2>
         <span class="muted small">${count(now.length, 'division')} · ${count(now.reduce((n, d) => n + live(subsOf(d.id)).length, 0), 'subsystem')}</span>
-        ${edit ? '<button type="button" class="btn btn-primary btn-sm" data-act="add-div">+ Add division</button>' : ''}</div>
+        ${edit ? '<button type="button" class="btn btn-sm" data-act="add-div" data-main="Add a division">+ Add division</button>' : ''}</div>
       <div data-err></div>
       ${now.map((d, i) => divCard(d, i, now)).join('') || `<p class="empty">No divisions yet.${edit ? ' Add them, or <button type="button" class="link-btn" data-act="copy">copy the CE tracks from Solar Evals</button>.' : ''}</p>`}
       ${gone.length ? `<button type="button" class="orgl-old" data-old="divisions" aria-expanded="${opened.has('divisions')}">${count(gone.length, 'archived division')} <span aria-hidden="true">${opened.has('divisions') ? '▾' : '▸'}</span></button>
         ${opened.has('divisions') ? gone.map((d, i) => divCard(d, i, gone)).join('') : ''}` : ''}
       ${about('<p>A new name shows everywhere at once, and history keeps the name it had then. Orders offers the same subsystems: its form, requests, approval rules and budget line follow a new name. Archiving hides one from new choices; nothing about it is deleted. Moving a subsystem to another division takes its people along; parts it used before stay with the old division.</p><p>Choosing a lead gives them the Subsystem Lead role, so it needs someone who may give that role.</p>', 'How this works', 'org-list')}`;
-    if (focus) (box.querySelector(focus) || box.querySelector('[data-act="add-div"]'))?.focus({ preventScroll: true });
+    // (on a laptop the page's own button is the one in the top bar)
+    if (focus) [box.querySelector(focus), box.querySelector('[data-act="add-div"]'), document.querySelector('.os-create-btn')].find((b) => b?.offsetParent)?.focus({ preventScroll: true });
   };
   draw();
   if (!edit && !mayLead) return void box.addEventListener('click', unfold);

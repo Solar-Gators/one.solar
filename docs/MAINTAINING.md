@@ -71,6 +71,7 @@ Push this folder to a GitHub repository, then follow [RELEASING.md → One-time 
 Install and start it as in [README → Run a practice copy](../README.md#1-run-a-practice-copy). It needs Node.js 22 (the version in `.nvmrc`, which GitHub uses too), only for the local server and tests; the site itself has no dependencies.
 
 - **`npm run dev:fake`** (fake mode, the practice copy): every page uses an in-browser Postgres ([PGlite](https://pglite.dev)) running the same migrations, so permissions behave the same. Data stays in your browser, no emails are sent, and signing up logs you in at once. `/?fake=admin` shows the home screen with made-up cards for one position (the others are listed in `hub/fake.js`).
+- To click through the site as somebody else, with a made-up team of 60 and a year of their work: `npm run clearer:practice`, then <http://localhost:5234/>. The switch at the top is Member, Lead, Treasurer, Admin or Guest. The first start makes the team (about two minutes). It can't reach the real database, and every start is the same team again.
 - **`npm run dev`** uses the **real** database, the one in `shared/config.js`.
 
 ### Tests
