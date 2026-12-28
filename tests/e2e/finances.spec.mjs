@@ -68,6 +68,7 @@ test('Budget tab: two amounts in a row, someone else\'s change, and Move money',
 });
 
 test('097: a new season starts without amounts, copies last year\'s, and last year still shows its own; cash, donated parts, refunds, receipts', async ({ page }) => {
+  test.setTimeout(240_000);   // many pages, one after another
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia2@ufl.edu', password }, ['member', 'treasurer', 'coordinator']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
@@ -166,6 +167,7 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
 });
 
 test('A category page, the months, and Funding: numbers open what is behind them, payments keep their day, a received sponsor is asked about', async ({ page }) => {
+  test.setTimeout(240_000);   // many pages, one after another
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia3@ufl.edu', password }, ['member', 'treasurer', 'coordinator']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
@@ -301,6 +303,7 @@ test('Funding, the picture of the money: every part opens its page, by keyboard 
 });
 
 test('Three tabs with their own addresses: who starts where, old links, Back, quick lists, notes and the old sheets', async ({ page }) => {
+  test.setTimeout(240_000);   // many pages, one after another
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia4@ufl.edu', password }, ['member', 'treasurer']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
