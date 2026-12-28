@@ -16,7 +16,7 @@ import { withReceive, bindReceive } from './receiveButtons.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
-const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null, linked: false };
+const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null, linked: false, limit: 0, of: '' };
 const SPENT = '@spent';
 const SPENT_STATUSES = ['Ordered', 'Received'];
 const PAGE = 100;
@@ -154,7 +154,9 @@ export async function renderRequestList(el, { config, rerender, params }) {
     history.replaceState(history.state, '', `#/requests?${q}`);
     state.linked = true;
   };
-  let limit = PAGE;
+  // "Show more" stays pressed when the list is drawn again or come back to; another season or filter starts over.
+  const listNow = () => JSON.stringify([season, state.values, state.q]);
+  if (state.of !== listNow()) Object.assign(state, { of: listNow(), limit: PAGE });
   let sheet = null;   // phones: the filters open from one button
   const apply = () => {
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -174,28 +176,28 @@ export async function renderRequestList(el, { config, rerender, params }) {
     const sorted = sortRows(rows, columns, state.sort);
     results.innerHTML =
       requestTable(
-        sorted.slice(0, limit),
-        withReceive(columns, sorted.slice(0, limit), config),
+        sorted.slice(0, state.limit),
+        withReceive(columns, sorted.slice(0, state.limit), config),
         all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New Request”.' : 'No requests in this season.',
         state.sort,
         grouping()
-      ) + (rows.length > limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - limit)} more</button></p>` : '');
+      ) + (rows.length > state.limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - state.limit)} more</button></p>` : '');
   };
 
   el.querySelector('#q').addEventListener('input', (e) => {
     state.q = e.target.value;
-    limit = PAGE;
+    Object.assign(state, { limit: PAGE, of: listNow() });
     keepAddress();
     apply();
   });
   bindListBar(el, {
     id: 'requests', filters, values: state.values, views, count,
-    onChange: () => ((limit = PAGE), keepAddress(), apply()),
+    onChange: () => (Object.assign(state, { limit: PAGE, of: listNow() }), keepAddress(), apply()),
     onGroup: (g) => ((state.group = g), apply()),
   });
   el.querySelector('#results').addEventListener('click', (e) => {
     if (e.target.id !== 'more') return;
-    limit += PAGE;
+    state.limit += PAGE;
     apply();
   });
   // Changing season loads that season's requests.

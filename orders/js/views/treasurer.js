@@ -259,13 +259,14 @@ function bindBatch(el, toOrder, rerender) {
       try {
         await api.markOrdered(box.value, data);
         done.push(box.dataset.number);
+        (box.checked = false), (box.disabled = true);   // ordered: "Mark as ordered" again only does the rest
       } catch (err) {
         failed.push(`${box.dataset.number}: ${err.message}`);
       }
     }
     if (failed.length) {
       errs.innerHTML = errorBox(Object.assign(new Error(`${done.length} marked as ordered; ${failed.length} couldn't be:`), { details: failed }));
-      go.disabled = false;
+      form.dispatchEvent(new Event('change'));   // the button counts what's left
       return;
     }
     setFlash(`${done.join(', ')} marked as ordered.`);

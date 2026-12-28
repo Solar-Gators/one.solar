@@ -207,7 +207,7 @@ export async function renderFinances(el, ctx) {
   }
   view.sourceName = source?.name || '';
   if (view.tab === 'budget' && view.edit && !thisBudget) view.edit = false;   // only for people who set budgets, and this season's
-  if (location.hash === at && at !== hashOf(view)) history.replaceState(null, '', hashOf(view));
+  if (location.hash === at && at !== hashOf(view)) history.replaceState(history.state, '', hashOf(view));
 
   // a number on a tab is always something to look at there
   const count = (list, says) => (list.length ? [list.length, says] : null);
