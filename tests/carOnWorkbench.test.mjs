@@ -1,5 +1,5 @@
 /**
- * The 3D car on the first page of Workbench (migration 135): everyone on the team reads the one model shown now and whose its
+ * The 3D car on the first page of Workbench (migration 136): everyone on the team reads the one model shown now and whose its
  * parts are; guests, alumni and signed-out visitors nothing; and the PLM Vault stays shut. Also what counts as one subsystem on it.
  *
  *   node tests/carOnWorkbench.test.mjs
@@ -50,7 +50,7 @@ const [pack] = await rows(`insert into org_subsystems (division_id, name) values
 await db.exec(`create schema if not exists storage; create table if not exists storage.objects (bucket_id text, name text);
   alter table storage.objects enable row level security; grant usage on schema storage to authenticated, anon; grant select, insert on storage.objects to authenticated, anon;`);
 const read = (f) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
-const policies = [...read('129_plm_vault.sql').matchAll(/create policy "vault models: \w+" on storage\.objects[\s\S]*?(?=\s*\$p\$)/g), ...read('135_car_on_workbench.sql').matchAll(/create policy "workbench: the car shown now"[\s\S]*?(?=\s*\$p\$)/g)].map((m) => m[0]);
+const policies = [...read('129_plm_vault.sql').matchAll(/create policy "vault models: \w+" on storage\.objects[\s\S]*?(?=\s*\$p\$)/g), ...read('136_car_on_workbench.sql').matchAll(/create policy "workbench: the car shown now"[\s\S]*?(?=\s*\$p\$)/g)].map((m) => m[0]);
 for (const p of policies) await db.exec(p.replace(/^create policy ("[^"]+")/, 'drop policy if exists $1 on storage.objects; create policy $1'));
 const files = (uid) => as(uid, async () => (await rows(`select bucket_id, name from storage.objects order by name`)).map((r) => `${r.bucket_id}/${r.name}`));
 

@@ -166,11 +166,11 @@ export function recognise(input, { siteUrl = '' } = {}) {
   return out;
 }
 
-/** A place on a computer or shared drive: "C:\\Team\\Pack", "\\\\server\\share", "/Users/…", "~/…" (the same rule as the database, 134). */
+/** A place on a computer or shared drive: "C:\\Team\\Pack", "\\\\server\\share", "/Users/…", "~/…" (the same rule as the database, 135). */
 const PATH = /^([A-Za-z]:[\\/]|\\\\[^\\/]|~\/|\/(Users|Volumes|home|mnt)\/)/;
 
 /**
- * What someone pasted in "Paste a link or a folder path" (134):
+ * What someone pasted in "Paste a link or a folder path" (135):
  *   { type: 'path', path }   text to copy, never a link: a browser can't open it, and mustn't try
  *   { type: 'record' }       a one.solar record (linkParse.js reads which)
  *   { type: 'link', …what recognise() read }

@@ -1,6 +1,6 @@
-select public.migration_begin(134);
+select public.migration_begin(135);
 -- =============================================================================
--- 134: What people write in a work item can be found again
+-- 135: What people write in a work item can be found again
 --
 --   * Search (Workbench's lists and boards, and the one.solar search) also looks in descriptions, "done means", what an item is
 --     waiting on, text fields, comments, checklist steps, and the names of its files, links and folders. It says where it found it.
@@ -89,7 +89,7 @@ end;
 $$;
 
 /**
- * Items the signed-in person can see, filtered, sorted and paged (051's; 134: `q` also finds what's written in the item, each
+ * Items the signed-in person can see, filtered, sorted and paged (051's; 135: `q` also finds what's written in the item, each
  * item says where in `found` { in, text }, and has its steps, steps_done and comments).
  * p: { filter, q, project, archived, sort, dir, limit (≤ 1000), offset } → { total, items }
  */
@@ -112,7 +112,7 @@ begin
   perform pmx_open();
   v_where := pmx_where(p -> 'filter');
   if v_q <> '' then
-    -- 134: also what's written in the item. The words are looked for once, not again for the count and for the rows
+    -- 135: also what's written in the item. The words are looked for once, not again for the count and for the rows
     select coalesce(jsonb_object_agg(f.item_id, jsonb_build_object('in', f.place, 'text', f.words)), '{}'), coalesce(array_agg(f.item_id), '{}')
       into v_found, v_ids from pm_find_text(v_q, pmx_uuid(nullif(p ->> 'project', ''))) f;
     v_top := format('(i.title ilike %1$L or i.key ilike %1$L)', pmx_like(v_q));
@@ -148,7 +148,7 @@ begin
 end;
 $$;
 
-/** The one.solar search (096's; 134: items are also found by what's written in them, and say where). */
+/** The one.solar search (096's; 135: items are also found by what's written in them, and say where). */
 create or replace function public.search_everything(p_q text, p_limit int default 5)
 returns jsonb
 language plpgsql stable security invoker set search_path = public, pg_temp
@@ -224,7 +224,7 @@ begin
       select 'item' as kind, i.key as id, i.key || ' · ' || i.title as title, case when h.top then i.category else 'In ' || h.place || ': ' || h.words end as sub
       from (
         select x.id, true as top, null::text as place, null::text as words from pm_items x where strpos(lower(x.key), q) > 0 or strpos(lower(x.title), q) > 0
-        union all   -- 134: what's written in it (pm_find_text looks only where this person may), when its name doesn't say it already
+        union all   -- 135: what's written in it (pm_find_text looks only where this person may), when its name doesn't say it already
         select f.item_id, false, f.place, f.words from pm_find_text(q, null) f
         where not exists (select 1 from pm_items y where y.id = f.item_id and (strpos(lower(y.key), q) > 0 or strpos(lower(y.title), q) > 0))) h
       join pm_items i on i.id = h.id
@@ -320,4 +320,4 @@ revoke execute on function public.pmx_like(text), public.pmx_around(text, text) 
 revoke execute on function public.pm_find_text(text, uuid), public.pm_pin_comment(uuid, boolean), public.pm_add_path(uuid, text, text), public.pm_name_file(uuid, text) from public, anon;
 grant execute on function public.pm_find_text(text, uuid), public.pm_pin_comment(uuid, boolean), public.pm_add_path(uuid, text, text), public.pm_name_file(uuid, text) to authenticated;
 
-select public.migration_done(134, '134_item_information.sql');
+select public.migration_done(135, '135_item_information.sql');

@@ -1,6 +1,6 @@
 -- The 3D car on the first page of Workbench: everyone accepted on the team may read the one model file shown now, and which
 -- subsystem its parts belong to. Nothing else of the PLM Vault opens: vaultx_in (129) and the rules of its tables stay as they are.
-select public.migration_begin(135);
+select public.migration_begin(136);
 
 /**
  * The car to show: { path, parts: [{ part, sub }] }. The current car's newest model, or else the newest there is. Null without one,
@@ -38,4 +38,4 @@ begin
 end;
 $$;
 
-select public.migration_done(135, '135_car_on_workbench.sql');
+select public.migration_done(136, '136_car_on_workbench.sql');

@@ -9,6 +9,7 @@
  *   access    'public'  anyone, signed in or not
  *             'signedIn' anyone with an Order Form account
  *             ['perm', …] only people whose role has one of these Order Form permissions
+ *             'nobody'  hidden for everyone, Admins too (an app that's on hold)
  *   links     optional shortcuts under the card: [{ label, href, access }]
  *   note      optional small print (e.g. "Not live yet")
  *   section   which heading it's under on the home screen (an id from SECTIONS below)
@@ -92,7 +93,7 @@ export const APPS = [
     blurb: "Each subsystem's projects: CAD, boards, parts lists and drawings, in folders its leads set up.",
     href: 'vault/',
     icon: '🗄️',
-    access: ['site.admin'],   // for now: Admins try it out first (vaultx_in in 129)
+    access: 'nobody',   // on hold since 2026-12-27: no card, no menu entry. Its address still works for Admins (vaultx_in in 129)
   },
   {
     id: 'events',
@@ -120,7 +121,7 @@ export const APPS = [
     id: 'gatorwire',
     section: 'tools',
     name: 'GatorWire',
-    blurb: 'Turn a draw.io wiring diagram into a full wiring spec: connectors, conductors and splices.',
+    blurb: 'The wiring of the car: every wire, connector and splice, on the drawing. The team works on it together.',
     href: 'gatorwire/',
     icon: '🔌',
     access: 'public',

@@ -1,5 +1,5 @@
 /**
- * What people write in a work item can be found again, only by people who may see it (migration 134): search in descriptions, comments,
+ * What people write in a work item can be found again, only by people who may see it (migration 135): search in descriptions, comments,
  * steps, files and paths; pinned comments; folder paths; names for files; the counts on a card.
  *
  *   node tests/itemInformation.test.mjs

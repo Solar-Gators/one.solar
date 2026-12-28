@@ -17,6 +17,7 @@ export const FIRST_WEEK = {
     'Ask for parts with a <a href="{orders/#/new}">New request</a>: one vendor per request, a link and price for every item.',
     'Keep an eye on <a href="{orders/#/requests}">Requests</a>: you get a message when yours is approved, ordered or sent back.',
     'See what is assigned to you in <a href="{projects/}">Workbench → My work</a>, and keep the status of your items up to date.',
+    'Look up a wire, connector or pin in <a href="{gatorwire/}">GatorWire</a>. Everyone can look; to change the wiring, ask for access there.',
     'Answer invitations and check in at meetings in <a href="{events/}">Events</a>.',
     'Fill out your self-eval in <a href="{evals/}">Solar Evals</a> when your Chief Engineer asks for it.',
     'Pick which emails and Teams messages you get on <a href="{account/}">My account</a>.',
@@ -79,7 +80,7 @@ export function appsHTML(url = appUrl) {
   return `<dl class="help-apps">${apps.map((a) => `<div><dt><a href="${esc(/^https?:/.test(a.href) ? a.href : url(a.href))}">${esc(a.name)}</a></dt><dd>${esc(a.blurb || '')}</dd></div>`).join('')}</dl>`;
 }
 
-/** 134: what people have, and where it goes in Workbench. */
+/** 135: what people have, and where it goes in Workbench. */
 const WHERE = [
   ['A test result or a decision', 'Write it as a comment, then press "Pin" under it. It stays under Pinned at the top of the item.'],
   ['A photo', 'Paste it or drop it anywhere on the item. On a phone: "Add a photo" next to Comment.'],

@@ -198,7 +198,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 
 - `pm_accept(id uuid, accepted bool)` → jsonb · 051:2781 · needs `Space role: approve`
 - `pm_add_check(item uuid, step uuid, text text)` → jsonb · 127:43
-- `pm_add_path(item uuid, path text, label text)` → uuid · 134:281
+- `pm_add_path(item uuid, path text, label text)` → uuid · 135:281
 - `pm_add_ref(item uuid, kind text, ref uuid, note text)` → jsonb · 099:301 · needs `Space role: view` / `Space role: edit`
 - `pm_add_resource(p jsonb)` → jsonb · 051:2936 · needs `Space role: view` / `Space role: create`
 - `pm_apply_config(project uuid, p jsonb)` → jsonb · 098:322 · needs `Space role: configure` / `Space role: workflows` / `Space role: members` / `Space role: automations` / `Space role: from_project`
@@ -206,7 +206,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_archived(p jsonb)` → jsonb · 092:13
 - `pm_bulk_update(ids uuid[], p jsonb)` → jsonb · 051:2499
 - `pm_can_open()` → bool · 051:550 · needs `projects.view` / `projects.create` / `projects.manage`
-- `pm_car_model()` → jsonb · 135:10
+- `pm_car_model()` → jsonb · 136:10
 - `pm_comment(item uuid, body text, mentions uuid[])` → jsonb · 051:2800 · needs `Space role: comment`
 - `pm_counts(project uuid, filters jsonb)` → jsonb · 101:17
 - `pm_create_item(op uuid, p jsonb)` → jsonb · 051:2287 · needs `Space role: view` / `Space role: create` / `Space role: assign` / `Space role: plan`
@@ -220,7 +220,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_delete_view(id uuid)` → void · 051:3572 · needs `projects.manage` / `Space role: boards`
 - `pm_edit_comment(id uuid, body text)` → void · 051:2826 · needs `Space role: comment` / `Space role: delete`
 - `pm_export_config(project uuid, items bool)` → jsonb · 051:1117 · needs `Space role: view`
-- `pm_find_text(q text, project uuid)` → TABLE(item_id uuid, place text, words text) · 134:58
+- `pm_find_text(q text, project uuid)` → TABLE(item_id uuid, place text, words text) · 135:58
 - `pm_hidden_refs(item uuid)` → jsonb · 099:280
 - `pm_kind_usage()` → jsonb · 063:241
 - `pm_latest_updates()` → jsonb · 101:507
@@ -228,10 +228,10 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_may_delete_in(project uuid)` → bool · 083:24
 - `pm_move_item(id uuid, p jsonb)` → jsonb · 051:2556 · needs `Space role: edit` / `Space role: create`
 - `pm_my_caps()` → jsonb · 051:3613
-- `pm_name_file(id uuid, label text)` → void · 134:304
+- `pm_name_file(id uuid, label text)` → void · 135:304
 - `pm_order_warnings(project uuid)` → jsonb · 099:204
 - `pm_parts_used(item uuid)` → jsonb · 122:43
-- `pm_pin_comment(id uuid, on bool)` → void · 134:260
+- `pm_pin_comment(id uuid, on bool)` → void · 135:260
 - `pm_post_space_update(project uuid, health text, body text)` → void · 101:490 · needs `Space role: configure`
 - `pm_project_spend(project uuid)` → jsonb · 060:27
 - `pm_remove_check(item uuid, step uuid)` → jsonb · 127:72
@@ -259,7 +259,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_save_type(project uuid, id uuid, p jsonb)` → jsonb · 051:1635 · needs `Space role: configure`
 - `pm_save_view(id uuid, p jsonb)` → jsonb · 051:3515 · needs `projects.manage` / `projects.create` / `Space role: boards` / `Space role: view`
 - `pm_save_workflow(project uuid, id uuid, p jsonb)` → jsonb · 051:1751 · needs `Space role: workflows`
-- `pm_search(p jsonb)` → jsonb · 134:96
+- `pm_search(p jsonb)` → jsonb · 135:96
 - `pm_set_member(project uuid, user uuid, role uuid)` → void · 098:267 · needs `Space role: members`
 - `pm_set_ref_qty(ref uuid, qty numeric)` → void · 099:351 · needs `Space role: view` / `Space role: edit`
 - `pm_subsystem_spend(project uuid)` → jsonb · 099:626
@@ -278,7 +278,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_may_edit_kinds()` → bool · 063:153 · needs `projects.kinds` / `projects.manage`
 - `pmx_all_caps()` → text[] · 098:18
 - `pmx_apply_config(project uuid, config jsonb, parts text[], dry bool, start date)` → jsonb · 051:1133
-- `pmx_around(text text, q text)` → text · 134:42
+- `pmx_around(text text, q text)` → text · 135:42
 - `pmx_audience(item uuid)` → uuid[] · 051:990
 - `pmx_bool(p jsonb, key text, default bool)` → bool · 051:720
 - `pmx_can(project uuid, cap text)` → bool · 051:577
@@ -301,7 +301,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_kind_into(project uuid, k pm_kinds)` → void · 063:87
 - `pmx_lead_caps()` → text[] · 098:24
 - `pmx_leads_space(project uuid, user uuid)` → bool · 115:75
-- `pmx_like(q text)` → text · 134:37
+- `pmx_like(q text)` → text · 135:37
 - `pmx_log(project uuid, item uuid, kind text, summary text, data jsonb)` → bigint · 051:724
 - `pmx_main_workflow(project uuid)` → uuid · 063:77
 - `pmx_make_config(statuses jsonb, types jsonb, fields jsonb, gate text, free bool)` → jsonb · 070:10 · new projects: the Project Manager role includes "workflows"
