@@ -8,7 +8,7 @@ import { esc, fmtDate, setFlash, takeFlash, moreMenu } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { progressOf, attention } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
-import { needsDatabase, loadBase, invalidate, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
+import { needsDatabase, loadBase, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
 import { updateLine } from './updates.js';
 import { cyclesOf, currentCycle, carsAt, cycleDialog, newCycleDialog } from './cycles.js';
 

@@ -6,7 +6,7 @@
  * Each entry in the browser's history gets a key in history.state; how far down it was is kept per key, in this tab.
  */
 const STORE = 'onesolar:places';
-const MENUS = '.head-more, .ev-more, .new-menu, .list-filter, .list-display, .pm-pop, .pm-more, .pm-add-menu, .pm-multi, .pm-create-more';
+const MENUS = '.head-more, .ev-more, .new-menu, .list-filter, .list-display, .pm-pop, .pm-more, .pm-multi, .pm-create-more';
 const newKey = () => Math.random().toString(36).slice(2, 10);
 
 let spots = {};

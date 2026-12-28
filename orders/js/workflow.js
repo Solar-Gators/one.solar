@@ -128,11 +128,6 @@ export const NEAR = 0.8;
  * tell anyone else.
  */
 export const seesBudgets = () => auth.can('finances.view') || auth.can('finances.edit');
-/** The budget line this request counts toward ('' when it isn't this season's). */
-export const budgetLine = (config, request) => {
-  const { field } = workflowSettings(config).budgets;
-  return !field || (request.season && config.season && request.season !== config.season) ? '' : answer(request, field).trim();
-};
 
 /** The database's totals per budget (api.budgetUse), with what's left and whether it's over or nearly used up. */
 export const budgetRows = (rows) => (rows || []).map((r) => {

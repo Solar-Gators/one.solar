@@ -91,10 +91,3 @@ export function bindPersonSelects(root, b, { people = null, hint = null, label =
     });
   });
 }
-/** Clear a personSelect back to its placeholder. */
-export function resetPersonSelect(box) {
-  box.querySelector('input').value = '';
-  const text = box.querySelector('.ev-select-text');
-  text.textContent = `${box.dataset.placeholder}…`;
-  text.classList.add('is-empty');
-}

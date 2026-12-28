@@ -10,7 +10,7 @@ import { friendlyMessage, isNoAnswer } from '../../messages.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { matchLine, unitsPer, soundsLikeChemical, guessUnit, plainQty, datedLot, putInto } from '../../inventory/simple.js';
-import { can, loadBase, invalidate, formDialog, newOpId } from './kit.js';
+import { loadBase, invalidate, formDialog, newOpId } from './kit.js';
 import { placeField, bindPlace } from './place.js';
 import { confetti } from '../../confetti.js';
 
@@ -149,5 +149,3 @@ export async function arriveDialog(request) {
 /** One sentence about what the window did. */
 export const arrivedMessage = (number, r) =>
   r.already ? `${number} is marked received. Its items were already in inventory.` : `${number}: ${r.added} item${r.added === 1 ? '' : 's'} added to inventory.${r.left ? ` ${r.left} still to come.` : ' Everything is here.'}`;
-
-export const canArrive = () => can.receive();

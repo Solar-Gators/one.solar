@@ -11,7 +11,7 @@ import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
-import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, movesFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
+import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
@@ -278,8 +278,6 @@ export function formDialog({ title, body, submit = 'Save', cancel = '', onSubmit
 
 // ---- form fields, built from the project's configuration ---------------------------------------------
 const opt = (value, label, selected) => `<option value="${esc(value)}" ${selected ? 'selected' : ''}>${esc(label)}</option>`;
-export const peopleOptions = (b, selected, blank = 'Nobody') =>
-  `${blank ? opt('', blank, !selected) : ''}${b.people.map((p) => opt(p.id, p.full_name || p.email, p.id === selected)).join('')}`;
 const checks = (name, list, picked = []) => `<div class="pm-checks">${list
   .map(([v, label]) => `<label class="pm-check"><input type="checkbox" name="${esc(name)}" value="${esc(v)}" ${picked.includes(v) ? 'checked' : ''}> ${esc(label)}</label>`).join('')}</div>`;
 
@@ -602,14 +600,6 @@ export async function runMove(b, cfg, item, tr) {
   });
   return res ? finish(res) : null;
 }
-
-/** A small menu of the moves available for an item (the accessible alternative to dragging). */
-export const moveSelect = (cfg, item, label = 'Move to…') => {
-  const moves = movesFor(cfg, item, cfg.who);
-  if (!moves.length) return '';
-  return `<select class="pm-move" data-move="${esc(item.id)}" aria-label="Move ${esc(item.key)}"><option value="">${esc(label)}</option>${moves
-    .map((t) => `<option value="${esc(t.id)}">${esc(t.name)} → ${esc(cfg.statusById.get(t.to_status)?.name || '')}</option>`).join('')}</select>`;
-};
 
 // ---- filters ---------------------------------------------------------------------------------------
 /**

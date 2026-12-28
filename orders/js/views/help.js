@@ -7,9 +7,6 @@ import { esc, renderRichText } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { APPS as HUB_APPS } from '../../../hub/apps.js';
 
-/** Has the team written a Help page? (Decides whether the Help tab shows.) */
-export const hasHelp = (config) => String(config.appearance?.helpText || '').trim() !== '';
-
 /** What each built-in role does first. {path} becomes a one.solar link. */
 export const FIRST_WEEK = {
   member: ['Member', [

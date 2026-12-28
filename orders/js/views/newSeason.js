@@ -10,7 +10,7 @@ import { esc, fmtDate, fmtMoney, errorBox, setFlash, takeFlash } from '../ui.js'
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openPicker } from './projects/pick.js';
 import { ask } from '../../../shared/ask.js';
-import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
+import { groupSponsors } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
 import { leftOver, loadSeason } from './financeSeason.js';
 import { unfinished } from '../seasonMath.js';

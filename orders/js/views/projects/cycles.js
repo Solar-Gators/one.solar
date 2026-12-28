@@ -68,23 +68,6 @@ export function carFilter(b) {
   const inCars = { f: 'program', op: 'in', v: ids.length ? ids : ['00000000-0000-0000-0000-000000000000'] };
   return ids.includes(currentCycle(b)?.id) ? { any: [inCars, { f: 'program', op: 'empty' }] } : inCars;
 }
-/** Is this item in the car cycles shown? (No car: it's the current car's.) */
-export function itemInView(b, item) {
-  const ids = cyclesInView(b);
-  return !ids || ids.includes(item.program_id || currentCycle(b)?.id);
-}
-/** The car an item counts as. */
-export const cycleOfItem = (b, item) => b.programs.find((g) => g.id === item.program_id && !g.archived_at) || currentCycle(b);
-
-/** Is this project in the car cycles shown? (Not in any cycle: it's the current car's.) Spaces (074) have none. */
-export function inView(b, project) {
-  const ids = cyclesInView(b);
-  if (!ids) return true;
-  const own = project.program_id && b.programs.some((g) => g.id === project.program_id && !g.archived_at) ? project.program_id : currentCycle(b)?.id;
-  return ids.includes(own);
-}
-/** The car cycle a project counts as (its own, or the current car). */
-export const cycleOfProject = (b, project) => b.programs.find((g) => g.id === project.program_id && !g.archived_at) || currentCycle(b);
 /** Where new work goes: the one car in view, else the current car. */
 export function cycleForNew(b) {
   const ids = cyclesInView(b);

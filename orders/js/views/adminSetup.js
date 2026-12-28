@@ -8,7 +8,7 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import {
-  esc, fmtDateTime, errorBox, setFlash, takeFlash, statusBadge, COLOR_TONES, DEFAULT_STATUS_COLORS, priorityColor,
+  esc, fmtDateTime, errorBox, setFlash, takeFlash, COLOR_TONES, DEFAULT_STATUS_COLORS, priorityColor,
 } from '../ui.js';
 import { LISTS, availableColumns, availableFilters, listSettings } from '../listColumns.js';
 import { requestFields, itemFields, fieldOptions } from '../formFields.js';
