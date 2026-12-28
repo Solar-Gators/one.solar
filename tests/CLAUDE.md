@@ -3,7 +3,7 @@
 - `*.test.mjs`: Node, no network. Database tests build the whole database in memory (PGlite). `npm test` runs all of them
   (2 to 4 minutes); `node tests/run-all.mjs events rpc` runs the files with those words in their names.
 - `e2e/*.spec.mjs`: a real browser on the fake backend. `npx playwright test tests/e2e/events.spec.mjs`. All of them take
-  over 20 minutes on one computer: run what you touched and let GitHub run the rest. One Playwright command at a time per folder.
+  over an hour on one computer: run what you touched and let GitHub run the rest (on 6 machines). One Playwright command at a time per folder.
 
 A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 

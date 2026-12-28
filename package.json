@@ -18,6 +18,7 @@
     "test:projects": "node tests/run-all.mjs projects sgaa",
     "test:import": "node tests/sheetImport.test.mjs",
     "test:smoke": "playwright test",
+    "test:times": "node tools/test-times.mjs",
     "build:site": "node tools/build-site.mjs",
     "gatorwire": "node tools/gatorwire-onesolar.mjs",
     "gatorwire:practice": "node tools/gatorwire-practice.mjs",

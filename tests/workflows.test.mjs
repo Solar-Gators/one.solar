@@ -17,7 +17,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pick, ranSomething } from './run-all.mjs';
-import { shares, SECONDS } from './run-browser.mjs';
+import { shares, TIMES } from './run-browser.mjs';
+import { secondsIn, middle } from '../tools/test-times.mjs';
 
 const require = createRequire(import.meta.url);
 // The YAML parser that ships inside @playwright/test (pinned in package.json), so no extra dependency.
@@ -70,7 +71,14 @@ test('the browser tests are split into shards that together run all of them', ()
   const onDisk = readdirSync(new URL('./e2e/', import.meta.url), { recursive: true }).filter((f) => /\.(spec|test)\.m?js$/.test(f)).sort();
   assert.deepEqual(all.flatMap((s) => s.files).sort(), onDisk, 'every browser test file runs, on exactly one machine');
   assert.ok(all.every((s) => s.files.length), 'no machine is idle');
-  assert.deepEqual(Object.keys(SECONDS).filter((k) => !onDisk.includes(`${k}.spec.mjs`)), [], 'run-browser.mjs lists a file that is gone');
+  assert.deepEqual(Object.keys(TIMES).filter((k) => !onDisk.includes(`${k}.spec.mjs`)), [], 'browser-times.json lists a file that is gone: npm run test:times');
+  assert.equal(ci.jobs.smoke.strategy['fail-fast'], false, 'every machine finishes, so one run shows every failure');
+});
+
+test('the times come from the logs: tests of one file added up, the middle of the runs, only files that exist', () => {
+  const log = '2026-12-28T11:08:09Z   ✓    1 tests/e2e/ai.spec.mjs:75:1 › a (b) c (19.6s)\n…Z   ✓   2 tests/e2e/ai.spec.mjs:9:1 › d (1.5m)\n…Z   ✘   3 tests/e2e/ai.spec.mjs:10:1 › e (9.0s)\n';
+  assert.deepEqual(secondsIn(log), { ai: 109.6 });
+  assert.deepEqual(middle([{ ai: 10, gone: 5 }, { ai: 30 }, { ai: 20.4 }], ['ai.spec.mjs', 'new.spec.mjs']), { ai: 20 });
 });
 
 test('"npm test" runs every test file: none has to be added to a list', () => {
