@@ -4,6 +4,7 @@
  * assembly is areas.js. It draws only when something moves.
  */
 import { findAreas, labelOf } from './areas.js';
+import { draws } from './draws.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.180.0';
 let lib = null;
@@ -12,15 +13,7 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
   .catch((err) => { lib = null; throw err; }));
 
 /** Fetch what openModel needs for a page before it's asked for: it's all in the browser then. */
-export function ahead() { Promise.all([library(), import('./outside/world.js'), import('./look.js'), import('./pit.js')]).catch(() => {}); }
-
-/** Whether the browser draws 3D with the processor, for want of a graphics chip it may use. */
-function noChip() {
-  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
-  const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return /swiftshader|llvmpipe|basic render|software/i.test(name);
-}
+export function ahead() { const how = draws(); if (how) Promise.all([library(), import(how === 'well' ? './outside/world.js' : './flat.js'), how === 'well' && import('./look.js'), import('./pit.js')]).catch(() => {}); }
 
 /**
  * onPick(area or null, its part's name, event), onHover({ area, part, cover } or null, event).
@@ -34,7 +27,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   // In a page it's put together in short pieces: what someone types or clicks meanwhile goes first.
   const breath = () => page && new Promise((ok) => { setTimeout(ok, 0); });
   await breath();
-  const slow = page && noChip();
+  const slow = page && draws() !== 'well';
   await breath();
   const [{ T, GLTFLoader, OrbitControls, RoomEnvironment }, bytes, { makeWorld }, look, pits] = await Promise.all([library(), blob.arrayBuffer(), import(page ? (slow ? './flat.js' : './outside/world.js') : './world.js'), page && !slow && import('./look.js'), page && import('./pit.js')]);
   const gltf = await new GLTFLoader().parseAsync(bytes, '').catch((e) => { throw Object.assign(new Error('The model can\'t be read.', { cause: e }), { unreadable: true }); });

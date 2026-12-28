@@ -8,6 +8,7 @@
  */
 import { esc } from '../../ui.js';
 import { supabase } from '../../supabase.js';
+import { draws } from '../../car/draws.js';
 import { carFile, dropCarFile, carKept, carPicture, keepCarPicture } from '../../../../shared/car-file.js';
 import { draftOwner, signedOutOnPurpose } from '../../../../shared/drafts.js';
 import { bySubsystem, subsystemOf } from '../../car/areas.js';
@@ -314,9 +315,7 @@ export function bindCar(el, b, model) {
   };
   async function load() {
     // Asked before fetching anything: a browser that can't draw it shouldn't download it.
-    const probe = document.createElement('canvas').getContext('webgl2');
-    if (!probe) return trouble('This browser can\'t show the car in 3D.', false);
-    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!draws()) return trouble('This browser can\'t show the car in 3D.', false);
     try {
       let [{ openModel }, blob] = await Promise.all([import('../../car/model.js'), file?.path === model.path ? file.blob : fetchFile(model.path)]);
       file = { path: model.path, blob };
@@ -363,7 +362,7 @@ export function bindCar(el, b, model) {
 
 /** While the page's lists are still coming: get the car's code (when a car was here before) and its file. asked: what pm.carModel() promises. */
 export function carAhead(asked) {
-  if (shown || !canDraw() || navigator.connection?.saveData) return asked;
+  if (shown || !canDraw() || navigator.connection?.saveData || !draws()) return asked;
   const code = () => import('../../car/model.js').then((m) => m.ahead()).catch(() => {});
   carKept().then((kept) => { if (kept) code(); });
   asked.then((model) => { if (model?.path) { code(); fetchFile(model.path).catch(() => {}); } }, () => {});
