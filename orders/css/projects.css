@@ -1236,7 +1236,7 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
 @media (max-width: 759px) {   /* the tabs along the bottom are on the window too */
   .pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - var(--tabs-h) - env(safe-area-inset-bottom) - 88px)); }
   .pm-car.is-off.is-off { --car-h: 130px; }
-  .pm-car-how { top: calc(var(--car-h) - 80px); }
+  .pm-car-how { left: 104px; right: 48px; max-width: calc(100% - 156px); padding: 4px 8px; font-size: 12px; }
   .pm-car-menu.is-long { width: 366px; }
   /* one line of heading, so the first of the work shows under it */
   .page-header:has(#mw-group) .inline-field { font-size: 0; gap: 0; }
