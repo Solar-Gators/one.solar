@@ -307,7 +307,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_main_workflow(project uuid)` → uuid · 063:77
 - `pmx_make_config(statuses jsonb, types jsonb, fields jsonb, gate text, free bool)` → jsonb · 070:10 · new projects: the Project Manager role includes "workflows"
 - `pmx_matches(item uuid, c jsonb)` → bool · 051:874
-- `pmx_may_edit(item pm_items)` → bool · 051:2274
+- `pmx_may_edit(item pm_items)` → bool · 148:10 · "Edit items", or it's theirs and their role can create items (051).
 - `pmx_mentioned(text text)` → uuid[] · 093:18
 - `pmx_missing(item pm_items, keys text[])` → text[] · 051:2095
 - `pmx_need(project uuid, cap text)` → void · 098:105 · 091's, naming "space"
