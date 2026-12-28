@@ -1025,6 +1025,7 @@ test.describe('projects', () => {
   });
 
   test('063: a lead adds a kind of work to every project; car cycles; the team timeline opens on my subsystem with levels above it', async () => {
+    test.setTimeout(180_000);   // many pages, one after another
     // kinds of work: one list for the team, changed by leads only
     await signIn(page, MANAGER);
     await open(page, '/projects/#/projects/kinds', 'h1');
@@ -1065,9 +1066,28 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-project[data-project="BAT"]')).toBeVisible();   // nothing copied: the same spaces
     await expect(page.locator('.pm-project[data-project="AERO"]')).toBeVisible();
     expect((await one(page, `select count(*)::int c from pm_projects where program_id is not null`)).c).toBe(0);
-    // in a space, the switcher shows Car 8 (just started): BAT's work so far has no car, so it's the current car's (Car 7)
+    // a space opens on the current car (Car 7), which has BAT's work so far (it has no car); Car 8 is a click away, and said
     await open(page, '/projects/#/projects/p/BAT/list', '.pm-cycles');
-    await expect(page.locator('[data-cycle]', { hasText: 'Car 8' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.pm-cycles [data-cycle]', { hasText: 'Car 7' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('main')).toContainText('Before cars');
+    await expect(page.locator('.pm-other-car')).toHaveCount(0);
+    await page.locator('.pm-cycles [data-cycle]', { hasText: 'Car 8' }).click();
+    await expect(page.locator('.pm-other-car')).toContainText("You're looking at Car 8");
+    // it stays Car 8 on the space's other tabs and after a reload, and another space opens on Car 7
+    await page.locator('.pm-tabs a', { hasText: 'Board' }).click();
+    await expect(page).toHaveURL(/BAT\/board$|BAT$/);
+    await expect(page.locator('.pm-other-car')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.pm-other-car')).toBeVisible({ timeout: 30000 });
+    await page.evaluate(() => { location.hash = '#/projects/p/AERO'; });
+    await expect(page.locator('h1')).toContainText('AERO');
+    await expect(page.locator('.pm-cycles [data-cycle]', { hasText: 'Car 7' })).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => { location.hash = '#/projects/p/BAT/list'; });
+    await expect(page.locator('h1')).toContainText('BAT');
+    await expect(page.locator('main')).toContainText('Before cars');
+    await expect(page.locator('.pm-other-car')).toHaveCount(0);
+    await page.locator('.pm-cycles [data-cycle]', { hasText: 'Car 8' }).click();
+    await expect(page.locator('.pm-cycles [data-cycle]', { hasText: 'Car 8' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('main')).not.toContainText('Before cars');
     // new work here is for Car 8
     await tap(page, '.os-create-btn:has-text("New item")');
@@ -1076,7 +1096,7 @@ test.describe('projects', () => {
     await save(page, 'Create');
     expect((await one(page, `select g.name from pm_items i join pm_programs g on g.id = i.program_id where i.title = 'Pack for Car 8'`)).name).toBe('Car 8');
     await expect(page.locator('main')).toContainText('Pack for Car 8');
-    await page.locator('[data-cycle]', { hasText: 'Car 7' }).click();
+    await page.locator('.pm-cycles [data-cycle]', { hasText: 'Car 7' }).click();
     await expect(page.locator('main')).toContainText('Before cars');
     await expect(page.locator('main')).not.toContainText('Pack for Car 8');
     await page.locator('[data-cycle="both"]').click();
