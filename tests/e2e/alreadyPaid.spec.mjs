@@ -1,5 +1,5 @@
 /**
- * "I already paid for it" (151): the form asks for the day instead of how soon, an approver sees who paid, the Treasurer marks it
+ * "I already paid for it" (149): the form asks for the day instead of how soon, an approver sees who paid, the Treasurer marks it
  * paid back (with Undo), and nothing on the way there offers to order or receive it.
  */
 import { test, expect } from '@playwright/test';

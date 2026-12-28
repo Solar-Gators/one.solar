@@ -114,7 +114,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
     // (A line marked Cancelled on Finances before 024 counts as cancelled; 025 makes those cancelled requests.)
     const before = p && (COMMITTED.has(p.dept_status) || p.dept_status === 'cancelled') ? p.dept_status : 'to_submit';
     const status = { Ordered: 'ordered', Received: 'received', Cancelled: 'cancelled' }[r.status] || before;
-    // 151: bought with somebody's own money. It counts like any other; what's left to do is paying them back.
+    // 149: bought with somebody's own money. It counts like any other; what's left to do is paying them back.
     const refunded = round(back.get(r.id) || 0);
     const owed = Math.max(0, round(num(r.total) - refunded));
     const pay = r.already_paid && status === 'received' ? (r.paid_back_on ? 'back' : owed > 0 ? 'owed' : 'none') : '';
@@ -343,7 +343,7 @@ const stepVerb = (key) => (STANDARD_STEPS.find((x) => x.key === key)?.label === 
 /**
  * The step after the one a line is at: { key, label, onRequest }, or null when there's none. Hidden steps are skipped.
  * onRequest: a site request is ordered and received on the request itself (it records the date and ticket number).
- * 'paid_back' isn't a step of the department's: it's its own change to the request (151).
+ * 'paid_back' isn't a step of the department's: it's its own change to the request (149).
  */
 export function nextStep(l) {
   let key = '';

@@ -360,5 +360,5 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_permanent` · 051:668
 - `pmx_project_kinds` · 063:135
 - `pmx_space_for_subsystem` · 072:64
-- `pmx_tell_builders` · 148:365
+- `pmx_tell_builders` · 150:582 · 148's; somebody who left the team doesn't count, so a list with only them on it tells the Space's lead
 - `pmx_type_kind` · 063:110

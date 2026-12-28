@@ -140,7 +140,7 @@ export async function renderFinances(el, ctx) {
     mayEdit ? load(api.hasOldSheets(), false, 'whether there are old custom sheets to download') : false,
     over && schema >= 138 ? api.finishedSeason(season) : null,
     schema >= 138 ? load(api.categoryRenames(), [], 'which categories were renamed') : [],
-    schema >= 151 && !over ? load(api.owedBefore(season), [], 'who is still owed from earlier seasons') : [],
+    schema >= 149 && !over ? load(api.owedBefore(season), [], 'who is still owed from earlier seasons') : [],
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -340,7 +340,7 @@ export async function renderFinances(el, ctx) {
   // what came after the day it ended is shown apart from the season itself
   const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
   const closing = past?.kept ? seasonNumbers({ season, ...keptThen(past.kept, purchases || []) }) : null;
-  const shared = { ...ctx, org, mayEdit, mayPay: mayEdit && schema >= 151, owedBefore, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
+  const shared = { ...ctx, org, mayEdit, mayPay: mayEdit && schema >= 149, owedBefore, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
     source, due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   const endedBox = el.querySelector('#fin-ended');
   if (endedBox) endedBox.innerHTML = closingCard(shared);

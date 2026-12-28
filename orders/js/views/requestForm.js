@@ -92,8 +92,8 @@ export async function renderRequestForm(el, ctx) {
   const clientToken = kept?.token || crypto.randomUUID();
   let sent = !!kept?.token;   // it was sent, and may have arrived
   let unsure = sent;          // it was sent and no answer came
-  // 151: bought already, with somebody's own money. Asked first, because it changes what else is asked.
-  const mayBePaid = Number(config.schemaVersion) >= 151;
+  // 149: bought already, with somebody's own money. Asked first, because it changes what else is asked.
+  const mayBePaid = Number(config.schemaVersion) >= 149;
   let paid = mayBePaid && !!(existing || kept?.request)?.already_paid;
   /** Not asked when it's bought already: how soon it's needed, and a link or part number (a shop has neither). */
   const NOT_WHEN_PAID = ['priority', 'needed_by'];
@@ -325,7 +325,7 @@ export async function renderRequestForm(el, ctx) {
       }
     });
   };
-  // ---- 151: "Who is paying?" ----
+  // ---- 149: "Who is paying?" ----
   const drawPaid = () => {
     if (!mayBePaid) return;
     form.querySelectorAll('[data-paid]').forEach((b) => {
@@ -862,7 +862,7 @@ export async function renderRequestForm(el, ctx) {
         );
       }
       // Say what it is now, not which button was pressed: an approval rule may have approved it on the spot ("Approve
-      // automatically"), and an earlier try whose answer was lost may have submitted it. Bought already: approved is Received (151).
+      // automatically"), and an earlier try whose answer was lost may have submitted it. Bought already: approved is Received (149).
       const status = (await api.getRequest(number).catch(() => null))?.status || (action === 'submit' ? STATUS.SUBMITTED : STATUS.DRAFT);
       setFlash((status === STATUS.DRAFT ? `${number} saved as a draft.` : status === STATUS.APPROVED ? `${number} was approved automatically and is ready to order.`
         : paid && status === STATUS.RECEIVED ? `${number} was approved automatically. The Treasurer gets the department to pay you back.`

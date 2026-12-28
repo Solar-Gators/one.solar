@@ -172,7 +172,7 @@ export const statusBadge = (status) =>
   `<span class="badge tone-${statusColor(status)}" data-status="${esc(status)}">${esc(statusLabel(status))}</span>`;
 
 /**
- * A request's status, wherever the whole request is at hand. One that somebody paid for themself (151) is never on its way: once
+ * A request's status, wherever the whole request is at hand. One that somebody paid for themself (149) is never on its way: once
  * it's approved it's "To be paid back", then "Paid back".
  */
 export const isPaidAlready = (r) => !!r?.already_paid && r.status === STATUS.RECEIVED;

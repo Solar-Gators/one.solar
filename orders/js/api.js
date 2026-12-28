@@ -312,6 +312,18 @@ export const api = {
   async handOverRoleNow(role, sub, to) {
     unwrap(await supabase.rpc('hand_over_role_now', { p_role: role, p_sub: sub || null, p_to: to }));
   },
+  /** 150: everything someone still holds, as far as I may see it: { name, me, gone, whole, n, groups, others, people }. */
+  async handOverList(userId) {
+    return unwrap(await supabase.rpc('hand_over_list', { p_user: userId }));
+  },
+  /** 150: hand it over, all or nothing. lines: [{ kind, id, to }]. The same id sent twice is saved once. Returns { id, moved }. */
+  async handOverSave(id, userId, lines) {
+    return unwrap(await supabase.rpc('hand_over_save', { p_id: id, p_user: userId, p_lines: lines }));
+  },
+  /** 150: put it back; what somebody changed since stays: { back, left: [{ kind, title }] }. */
+  async handOverUndo(id) {
+    return unwrap(await supabase.rpc('hand_over_undo', { p_id: id }));
+  },
   /** 116: { mine: the roles whose notes I can open, all: every role with notes (Admins) }. */
   async myRoleNotes() {
     return unwrapOr({ mine: [], all: [] }, await supabase.rpc('my_role_notes', {}));
@@ -495,19 +507,19 @@ export const api = {
   async finishedSeason(season) {
     return unwrapOr(null, await supabase.rpc('finished_season', { p_season: season }));
   },
-  /** 151: the department has paid somebody back for what they bought. amount: what the page showed, so a cost that changed since isn't confirmed. */
+  /** 149: the department has paid somebody back for what they bought. amount: what the page showed, so a cost that changed since isn't confirmed. */
   async markPaidBack(id, on, amount) {
     return unwrap(await supabase.rpc('mark_paid_back', { p_id: id, p_on: on, p_amount: amount }));
   },
   async undoPaidBack(id) {
     unwrap(await supabase.rpc('undo_paid_back', { p_id: id }));
   },
-  /** 151: what somebody gets back, less refunds: for whoever paid and people who see Finances, else null. */
+  /** 149: what somebody gets back, less refunds: for whoever paid and people who see Finances, else null. */
   async owedBack(id) {
     const owed = unwrapOr(null, await supabase.rpc('owed_back', { p_id: id }));
     return owed === null ? null : Number(owed);
   },
-  /** 151: how many are still owed in earlier seasons: [{ season, n }]. */
+  /** 149: how many are still owed in earlier seasons: [{ season, n }]. */
   async owedBefore(season) {
     const rows = unwrapOr([], await supabase.from('requests').select('season').eq('already_paid', true).eq('status', 'Received').is('paid_back_on', null).lt('season', season).order('season', { ascending: false }).limit(PAGE_SIZE));
     return [...new Set(rows.map((r) => r.season))].map((s) => ({ season: s, n: rows.filter((r) => r.season === s).length }));

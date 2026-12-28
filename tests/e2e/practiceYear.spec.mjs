@@ -140,13 +140,12 @@ test('on schedule, and handing over someone\'s work from their page', async ({ p
 
   await open(page, `/people/#/people/${lee.id}`, '#app [data-hand-over]');
   await page.locator('[data-hand-over]').click();
-  await expect(page.locator('dialog, .modal').last()).toContainText('3 open items');
-  await expect(page.locator('.pm-person-value')).toHaveCSS('opacity', '0');   // the picker is styled here too
-  await page.locator('.pm-person-add').click();
+  await expect(page.locator('dialog, .modal').last()).toContainText('3 things');
+  await page.locator('dialog [data-group="0"]').click();
   await page.keyboard.type('Ada');
   await page.locator('.pm-pick-opt', { hasText: 'Ada Admin' }).click();
-  await page.getByRole('button', { name: 'Hand over', exact: true }).click();
-  await expect(page.locator('.pm-toast')).toContainText('Handed over 3 items');
+  await page.getByRole('button', { name: 'Hand over 3 things', exact: true }).click();
+  await expect(page.locator('.pm-toast')).toContainText('3 things handed over.');
   expect((await sql(page, `select count(*)::int as n from pm_items where owner_id = $1`, [lee.id]))[0].n).toBe(0);
   expect(problems).toEqual([]);
 });

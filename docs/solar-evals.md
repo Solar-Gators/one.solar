@@ -60,6 +60,12 @@ Set per eval type in **Setup**; the database enforces each one, so nobody gets a
 - **Only who's assigned** (shown when the type uses assignments or the chart): when on, someone nobody is assigned to can't be evaluated until an Admin or the President assigns an evaluator. Off, anyone on Who evaluates may, as before.
 - **Check these rules**: lists evals already started that don't fit the type's rules now (someone left out of it, an evaluator who isn't the one assigned, someone who only gives feedback), with **Open**, **Change evaluator** and **Delete…** on each. Nothing changes by itself; deleted evals can be put back. It checks the saved rules, so save first.
 
+## When an evaluator leaves (150)
+
+**Hand over their work…** (see [Maintaining](MAINTAINING.md)) includes the evaluations they still had to write. One without a word in it can go to somebody who may evaluate that person. One that already has words in it stays; use **Change the evaluator** below for it. Nobody sees any text in the window.
+
+An evaluation that was **finished but never shared** can be taken over by an Admin once its writer has left (never one about that Admin). The Admin can read it, share it and stop sharing it. The writer's name stays on it, and the words can't be changed.
+
 ## Changing the evaluator (059)
 
 Picked the wrong CE? Whoever can **Assign evaluators** (Admin and the President) sees **Change evaluator…** in the **⋯** at the end of each row on Evaluations. On a self-eval it changes who it goes to, and an evaluation already started from it moves along while it's still a draft (the new evaluator carries on with what's written); on an evaluation it changes who writes it. It works even when the assignments or the chart say someone else. A finished or shared evaluation has to go back to a draft first. Each change is kept with who, when and why, and the new evaluator is told about a submitted self-eval.

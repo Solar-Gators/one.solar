@@ -1,5 +1,5 @@
 /**
- * "I already paid for it" (151): a request like any other in every total, that has nothing to order and ends when the Treasurer
+ * "I already paid for it" (149): a request like any other in every total, that has nothing to order and ends when the Treasurer
  * marks the person paid back.
  *
  *   node tests/alreadyPaid.test.mjs
@@ -95,7 +95,7 @@ async function spent(category = 'Shell') {
 const cents = (x) => Math.round(x * 100) / 100;
 const told = async (uid) => (await by(uid, 'my_notice_updates')).filter((x) => x.kind === 'paid_back');
 
-console.log('I already paid for it (151)');
+console.log('I already paid for it (149)');
 
 await test('the form asks for the day it was paid, and not for a priority, a day it is needed by, a link or a part number', async () => {
   const r = await asked(12);

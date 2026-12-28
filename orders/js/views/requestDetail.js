@@ -339,7 +339,7 @@ function propsList(r, config) {
       return row(`${esc(f.label)}${leadOnly}`, `<span class="copy-wrap">${shown}${f.type === 'budget' ? '' : copyFor(f, value)}</span>${change}`, f.key === 'needed_by' && isOverdue(r) ? 'overdue' : '');
     }),
     row('Vendor', esc(r.vendors.join(', ') || '—')),
-    r.already_paid && row('Paid by', r.paid_by_name ? personChip(r.paid_by_name) : '—'),   // 151
+    r.already_paid && row('Paid by', r.paid_by_name ? personChip(r.paid_by_name) : '—'),   // 149
     r.already_paid && row('Paid on', r.paid_on ? fmtDate(r.paid_on) : '—'),
     isPaidAlready(r) && row('Paid back', r.paid_back_on ? fmtDate(r.paid_back_on) : 'Not yet'),
     o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
@@ -383,7 +383,7 @@ function historyEntries(r) {
       continue;
     }
     if (e.kind === 'paid_back' || e.kind === 'paid_back_undone') {
-      // 151: the department paid the person back, or that was a mistake
+      // 149: the department paid the person back, or that was a mistake
       events.push({ when: e.created_at, text: `<strong>${e.kind === 'paid_back' ? 'Paid back' : 'Paid back undone'}</strong> · ${e.kind === 'paid_back' ? 'marked by' : 'by'} ${esc(e.actor_name || 'unknown')}`,
         comment: e.note || '', kind: e.kind === 'paid_back' ? 'received' : 'restored' });
       continue;
@@ -988,7 +988,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
   });
 
-  // ---- 151: the department paid the person back ----
+  // ---- 149: the department paid the person back ----
   el.querySelector('#pay-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     run(e.target, async () => {
@@ -1402,7 +1402,7 @@ async function inventoryPanel(box, r, config) {
   if (!box || Number(config.schemaVersion) < 50 || ![STATUS.ORDERED, STATUS.RECEIVED].includes(r.status) || !INV_PERMS.some((p) => auth.can(p))) return;
   const lines = await inv.orderLines(r.id, false).catch(() => null);
   if (!lines?.length || !box.isConnected) return;
-  if (r.already_paid && !lines.some((l) => Number(l.received) > 0)) return;   // 151: nothing is coming
+  if (r.already_paid && !lines.some((l) => Number(l.received) > 0)) return;   // 149: nothing is coming
   const got = lines.filter((l) => Number(l.received) > 0).length;
   const open = lines.filter((l) => Number(l.outstanding) > 0).length;
   const canReceive = auth.can('inventory.receive') || auth.can('inventory.manage');

@@ -1,6 +1,7 @@
 /** "My account": name, role, notifications, change password, sign out. Also the password-reset landing page. */
 import { homePath } from '../appMode.js';
 import { api } from '../api.js';
+import { handOver } from './handOver.js';
 import { auth } from '../auth.js';
 import { esc, errorBox, fmtDate, setFlash, takeFlash } from '../ui.js';
 import { accountOrgSection } from './peopleOrg.js';
@@ -82,14 +83,24 @@ export function myEvents(config) {
   ].filter(Boolean);
 }
 
-/** The roles I have, each with its notes (116) and "Hand over…" (109: it moves right away); then roles I had, to finish or read my notes. Hidden for people with neither. */
+const many = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+/** "Workbench items, sponsors and events" */
+function whatKinds({ groups, others }) {
+  const kinds = new Set([...groups, ...others].map((g) => (g.kind === 'finished' ? 'eval' : g.kind)));
+  const words = [['space', 'Spaces you lead'], ['builder', 'lists of builders'], ['making', 'requests to make'], ['item', 'Workbench items'], ['sponsor', 'sponsors'], ['request', 'orders'], ['eval', 'evaluations'], ['event', 'events']].filter(([k]) => kinds.has(k)).map(([, w]) => w);
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+}
+
+/** The roles I have, each with its notes (116) and "Hand over…" (109: it moves right away); then roles I had, to finish or read my notes. 
+ * Below them what I still hold, whether I have a role or not (150). Hidden for people with none of these. */
 async function rolesCard(el, config, rerender) {
   const card = el.querySelector('#roles-card');
   const hasNotes = Number(config.schemaVersion) >= 116;
   let mine;
   let notes;
+  let held;
   try {
-    [mine, { mine: notes }] = await Promise.all([api.myPositions(), hasNotes ? api.myRoleNotes() : { mine: [] }]);
+    [mine, { mine: notes }, held] = await Promise.all([api.myPositions(), hasNotes ? api.myRoleNotes() : { mine: [] }, Number(config.schemaVersion) >= 150 ? api.handOverList(auth.user.id) : null]);
   } catch (err) {
     card.hidden = false;
     card.innerHTML = `<h2>Your roles</h2>${errorBox(err)}`;
@@ -97,11 +108,11 @@ async function rolesCard(el, config, rerender) {
   }
   const positions = mine?.positions || [];
   const had = notes.filter((n) => !n.holds);
-  if (!positions.length && !had.length) return;
+  if (!positions.length && !had.length && !held?.n) return;
   card.hidden = false;
   const leads = positions.filter((p) => p.sub).length;
   const count = (p) => notes.find((n) => n.role === p.role && n.sub === p.sub)?.others || 0;
-  card.innerHTML = `<h2>Your roles</h2>
+  card.innerHTML = `<h2>${positions.length || had.length ? 'Your roles' : 'What you still hold'}</h2>
     ${positions.length ? `<p class="muted small">${hasNotes ? 'Keep notes for whoever has your role after you, any time of the year. ' : ''}Handing a role over moves it to your successor right away. You don't keep it. Everything else about your account stays the same.</p>` : ''}
     ${positions.map((p, i) => { const next = mine.people.find((x) => x.id === p.to)?.name; const n = count(p); return `<div class="ns-row"><strong>${esc(p.label)}</strong><span class="muted small">${[
       n && `${n} note${n === 1 ? '' : 's'} from before you`, next && `Goes to ${esc(next)} when the season changes`].filter(Boolean).join(' · ')}</span>
@@ -109,7 +120,12 @@ async function rolesCard(el, config, rerender) {
         <button type="button" class="btn btn-sm" data-give="${i}" aria-haspopup="listbox" aria-label="Hand over ${esc(p.label)}">Hand over…</button></div></div>`; }).join('')}
     ${had.map((n) => `<div class="ns-row" data-had><strong>${esc(n.label)}</strong><span class="muted small">Not your role any more${n.until ? `. You can finish your notes until ${fmtDate(n.until)}` : ''}</span>
       <div><a class="btn btn-sm" href="${notesHref(n.role, n.sub)}">${n.until ? (n.written ? 'Finish your notes' : 'Leave notes') : 'Read your notes'}</a></div></div>`).join('')}
+    ${held?.n ? `<div class="ns-row"><strong>${positions.length || had.length ? 'What you still hold' : many(held.n)}</strong><span class="muted small">${positions.length || had.length ? `${many(held.n)}: ` : ''}${esc(whatKinds(held))}</span>
+      <div><button type="button" class="btn btn-sm" data-hand-over aria-label="Hand over what you still hold">Hand over…</button></div></div>` : ''}
     <div id="roles-errors"></div>`;
+  card.querySelector('[data-hand-over]')?.addEventListener('click', async () => {
+    if (await handOver(auth.user.id, '', { again: rerender })) await rerender();
+  });
   card.querySelectorAll('[data-give]').forEach((b) => b.addEventListener('click', async () => {
     const p = positions[b.dataset.give];
     const to = await openPicker(b, { label: `Who becomes ${p.label}?`, value: '', search: true, placeholder: 'Type a name', width: 260, options: mine.people.map((x) => ({ value: x.id, label: x.name })) });

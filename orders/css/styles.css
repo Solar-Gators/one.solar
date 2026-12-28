@@ -2309,3 +2309,59 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fc-table.is-whole .num:nth-child(5) { grid-column: auto; }
 }
 @media print { .season-band { position: static; } .season-band .btn, .season-menu, .fin-tabs, .fin-tools { display: none !important; } .season-btn { border: 0; padding: 0; } }
+
+/* Hand over everything someone holds (views/handOver.js) */
+@media (min-width: 900px) { .pm-dialog:has(.lv) { width: 760px; } .pm-dialog:has(.lv-none) { width: 560px; } }
+.lv { display: grid; gap: 14px; }
+.lv p { margin: 0; }
+.lv .lv-note { margin-top: 6px; color: var(--muted); font-size: 13.5px; }
+.lv-none { margin-bottom: 14px; }
+.lv-gs { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.lv-g + .lv-g { border-top: 1px solid var(--border-soft); }
+.lv-h { display: grid; grid-template-columns: 20px minmax(0, 1fr) 250px; gap: 4px 10px; align-items: center; padding: 10px 14px; }
+.lv-ask .lv-h { grid-template-columns: minmax(0, 1fr); }
+.lv-f { border: 0; background: none; padding: 0; min-height: 28px; color: var(--muted); cursor: pointer; font-size: 12px; }
+.lv-t { min-width: 0; overflow-wrap: anywhere; }
+.lv-t b { font-weight: var(--fw-semibold); }
+.lv-t small { display: block; margin-top: 1px; color: var(--muted); font-size: 13px; }
+.lv-to { min-width: 0; }
+.lv-to small { display: block; margin: 3px 0 0 2px; color: var(--muted); font-size: 12.5px; }
+.lv-p { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 10px 4px 6px; border: 1px solid var(--control-border); border-radius: var(--r);
+  background: var(--control-bg); color: var(--text); font: 500 14px var(--font); text-align: left; cursor: pointer; }
+.lv-p .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-p .cr { flex: none; width: 7px; height: 7px; margin: -4px 3px 0 0; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.lv-p[aria-expanded="true"] { border-color: var(--orange); }
+.lv-p.is-stay { padding-left: 10px; color: var(--muted); }
+.lv-p:disabled { background: var(--surface-2); cursor: not-allowed; }
+.lv-l { list-style: none; margin: 0; padding: 0 14px 8px 44px; }
+.lv-l li { display: grid; grid-template-columns: minmax(0, 1fr) auto 206px; gap: 2px 12px; align-items: center; min-height: 38px; padding: 4px 0; border-top: 1px solid var(--border-soft); font-size: 14px; }
+.lv-l .t { overflow-wrap: anywhere; }
+.lv-l .k { margin-right: 8px; color: var(--muted); font-size: 12.5px; }
+.lv-l .d { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.lv-l .d.overdue { color: var(--red); }
+.lv-l .w { display: flex; justify-content: flex-end; }
+.lv-l .w .lv-p { min-height: 32px; font-size: 13.5px; }
+.lv-l .link-btn { min-height: 28px; font-size: 13.5px; }
+.lv-l .lk { grid-column: 2 / -1; max-width: 300px; color: var(--muted); font-size: 13px; text-align: right; }
+.lv-l li.more { display: block; padding: 8px 0 2px; }
+.lv-sum { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 14px; }
+.lv-sum .s { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); }
+.lv-foot { position: sticky; bottom: -20px; z-index: 1; display: grid; gap: 10px; margin: 14px -20px -20px; padding: 12px 20px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+.lv-foot .form-actions { margin: 0; }
+.lv-foot .pm-dialog-error:empty { display: none; }
+.lv details > summary { color: var(--blue); font-size: 13.5px; cursor: pointer; }
+.lv-sub { margin: 2px 0 -6px; font-size: 14px; }
+@media (max-width: 760px) {
+  .lv-h { grid-template-columns: 20px minmax(0, 1fr); }
+  .lv-to { grid-column: 1 / -1; }
+  .lv-f { min-height: 36px; }
+  .lv-p { min-height: 44px; font-size: 15px; }
+  .lv-l { padding: 0 14px 8px; }
+  .lv-l li { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
+  .lv-l li > .t { grid-column: 1 / -1; }
+  .lv-l .w .lv-p { min-width: 180px; min-height: 40px; }
+  .lv-l .w .link-btn { min-height: 40px; }
+  .lv-l .lk { grid-column: 1 / -1; max-width: none; text-align: left; }
+  .lv-foot .form-actions .btn { min-height: 44px; }
+  .pm-dialog:has(.lv) .pm-pick-opt { min-height: 44px; }
+}

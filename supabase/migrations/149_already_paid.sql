@@ -1,7 +1,6 @@
-select public.migration_begin(151);
+select public.migration_begin(149);
 
--- 151: "I already paid for it".
--- !! 151 IS A STAND-IN NUMBER: give it its real one before pushing.
+-- 149: "I already paid for it".
 --
 -- Someone bought something with their own money. It's a request like any other: the same form, the same approval and budget check,
 -- the same place in every total. What's different is what comes after: there's nothing to order and nothing on its way, so once it's
@@ -16,7 +15,7 @@ alter table public.requests
   add column if not exists paid_back_on     date,
   add column if not exists paid_back_amount numeric,
   add column if not exists paid_back_by     uuid references public.profiles(id) on delete set null;
-comment on column public.requests.already_paid is 'Somebody bought it with their own money and is paid back (151)';
+comment on column public.requests.already_paid is 'Somebody bought it with their own money and is paid back (149)';
 comment on column public.requests.paid_by is 'Who paid: stays the same when the request is given to someone else';
 comment on column public.requests.paid_back_amount is 'What they got, less anything the shop had refunded by then';
 create index if not exists requests_owed_idx on public.requests (season) where already_paid and paid_back_on is null;
@@ -164,7 +163,7 @@ declare
   v_ship_bad  boolean;
   v_vendors   text[];
   v_season    text := current_season();
-  v_paid      boolean := coalesce((p_request ->> 'already_paid')::boolean, false);   -- 151
+  v_paid      boolean := coalesce((p_request ->> 'already_paid')::boolean, false);   -- 149
   v_paid_on   date;
 begin
   if v_uid is null then raise exception 'You must be signed in.'; end if;
@@ -185,7 +184,7 @@ begin
   if v_priority <> '' and not (v_form -> 'priorities') ? v_priority then
     v_errors := array_append(v_errors, format('Unknown priority "%s".', v_priority));
   end if;
-  if v_paid then   -- 151: bought already, so there's no day it's needed by, but there is one it was paid on
+  if v_paid then   -- 149: bought already, so there's no day it's needed by, but there is one it was paid on
     v_needed := '';
     v_val := trim(coalesce(p_request ->> 'paid_on', ''));
     if v_val = '' then
@@ -262,7 +261,7 @@ begin
         continue when v_key not in ('item_name', 'quantity', 'unit_price')
                    and (v_field is null or (v_field -> 'required') is distinct from 'true'::jsonb or (v_field -> 'hidden') = 'true'::jsonb
                         or not field_visible(v_field, p_request, v_item));
-        continue when v_paid and v_key in ('product_link', 'part_number');   -- 151: from a shop, there may be none
+        continue when v_paid and v_key in ('product_link', 'part_number');   -- 149: from a shop, there may be none
         -- Already reported as invalid; don't also say it's missing.
         continue when (v_key = 'quantity' and v_qty_bad) or (v_key = 'unit_price' and v_price_bad)
                    or (v_key = 'shipping_cost' and v_ship_bad);
@@ -635,7 +634,7 @@ begin
   if new.status is not distinct from old.status then return new; end if;
   if old.status = 'Cancelled' then return new; end if; -- put back: the requester was told it's cancelled
   if coalesce(current_setting('sg.quiet_status', true), '') = 'on' then return new; end if;
-  if new.already_paid and new.status = 'Received' then   -- 151: approved; nothing to order, and it's here already
+  if new.already_paid and new.status = 'Received' then   -- 149: approved; nothing to order, and it's here already
     perform enqueue_notification('approved', new.id, array[new.created_by]);
     return new;
   end if;
@@ -665,7 +664,7 @@ declare
   v_event text := case new.status when 'Rejected' then 'rejected' when 'Cancelled' then 'cancelled' when 'Received' then 'received' end;
   v_body  text;
 begin
-  if new.already_paid and new.status = 'Received' then v_event := null; end if;   -- 151: it didn't arrive, it was approved (or put back)
+  if new.already_paid and new.status = 'Received' then v_event := null; end if;   -- 149: it didn't arrive, it was approved (or put back)
   if v_event is null then   -- put back
     delete from os_notices where kind = 'order' and ref_id = new.id and (read_at is null or user_id = auth.uid());
     update os_notices set title = 'Back', body = '', actor_name = coalesce(my_display_name(), ''), created_at = now(), read_at = null
@@ -1062,11 +1061,11 @@ alter table public.os_notices add constraint os_notices_kind_check
   check (kind in ('eval_shared', 'event_cancelled', 'role', 'order', 'sponsor_lead', 'joined', 'wiring', 'paid_back'));
 
 do $$ begin
-  if to_regprocedure('public.my_notice_updates_150()') is null then alter function public.my_notice_updates() rename to my_notice_updates_150; end if;
+  if to_regprocedure('public.my_notice_updates_148()') is null then alter function public.my_notice_updates() rename to my_notice_updates_148; end if;
 end $$;
 create or replace function public.my_notice_updates()
 returns jsonb language sql stable set search_path = public, pg_temp as $$
-  select my_notice_updates_150() || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'orders', 'kind', 'paid_back',
+  select my_notice_updates_148() || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'orders', 'kind', 'paid_back',
       'title', 'You were paid back $' || to_char(r.paid_back_amount, 'FM999,999,990.00'), 'note', r.request_number || ' · ' || r.title || ', on ' || to_char(r.paid_back_on, 'FMMon FMDD, YYYY'),
       'href', 'orders/#/requests/' || r.request_number, 'at', s.created_at, 'unread', s.read_at is null))
     from (select * from os_notices where user_id = auth.uid() and kind = 'paid_back' order by read_at is null desc, created_at desc limit 50) s
@@ -1075,4 +1074,4 @@ $$;
 revoke execute on function public.my_notice_updates() from public, anon;
 grant execute on function public.my_notice_updates() to authenticated;
 
-select public.migration_done(151, '151_already_paid.sql');
+select public.migration_done(149, '149_already_paid.sql');

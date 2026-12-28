@@ -55,7 +55,7 @@ export async function moveTo(l, key, s) {
   return true;
 }
 
-/** 151: the department has paid somebody back for what they bought. on: which day, today when not said. */
+/** 149: the department has paid somebody back for what they bought. on: which day, today when not said. */
 export async function payBack(l, s, on = todayISO()) {
   try {
     const done = await track(api.markPaidBack(l.request.id, on, l.owed));
@@ -119,7 +119,7 @@ export function nextButton(l, s) {
   if (step) return `<button type="button" class="btn btn-sm" data-next="${esc(step.key)}" aria-label="${esc(`${step.label}: ${lineName(l)}`)}">${esc(step.label)}</button>`;
   return '';
 }
-/** 151: where paying somebody back is at, instead of the step. */
+/** 149: where paying somebody back is at, instead of the step. */
 export const payChip = (l) => `<span class="step-chip step-${l.pay === 'owed' ? 'lightgreen' : 'teal'}">${{ owed: 'To be paid back', back: 'Paid back', none: 'Refunded' }[l.pay]}</span>`;
 /**
  * cols: which columns, in order: pick, name, category, status, since, date, cost, next. chip: false where the group
@@ -208,7 +208,7 @@ export function drawPurchases(box, s) {
       + (folded ? '' : key === 'done' ? months(of) : rows(of, !['owed', 'to_submit', 'way', 'cancelled'].includes(key)))
       + (key === 'owed' ? earlier() : '');
   }).join('');
-  // 151: a season can end before everybody is paid back. That stays on this list until it's done.
+  // 149: a season can end before everybody is paid back. That stays on this list until it's done.
   const earlier = () => (s.owedBefore || []).map((x) => `<tr class="fp-earlier"><td colspan="${cols.length}">${x.n} from ${esc(x.season)} ${x.n === 1 ? 'is' : 'are'} still owed · <a href="#/finances/${encodeURIComponent(x.season)}/purchases">Open ${esc(x.season)}</a></td></tr>`).join('');
 
   // ---- The lists the Treasurer opens most, one click away: a status with everything else off

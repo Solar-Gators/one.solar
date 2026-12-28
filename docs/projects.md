@@ -258,6 +258,8 @@ if any part is wrong. Four come built in: *Simple board*, *Engineering design*, 
 and key start as Build and MAKE.
 - **Requesters** are everyone on the team. **Builders** are a list per process, under *Settings → Processes and builders*: someone
   can build one process and not another. Only that list and the people who manage the Space make builder moves.
+- A builder is leaving? **Hand over their work…** (150) lists the processes they build and the requests they are making. A request only
+  goes to a builder of its process or somebody who manages the Space; handing over the list too makes the next person one.
 - The steps: Requested → Reviewing → In progress → Ready to pickup → Done, or Not made. Whoever reviews or starts a request owns it.
   Going back and *Can't make it* need a reason; *Ready to pickup* needs the good pieces and where they are. Both are in the requester's notice.
 - *What we ask for* holds a process's questions: their order, required / optional / not asked, and the hint under each, with the real form

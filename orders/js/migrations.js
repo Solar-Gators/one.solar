@@ -148,4 +148,6 @@ export const MIGRATIONS = [
   '146_people_and_org.sql',
   '147_whose_is_it.sql',
   '148_making_space.sql',
+  '149_already_paid.sql',
+  '150_hand_over.sql',
 ];
