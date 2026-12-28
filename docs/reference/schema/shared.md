@@ -15,10 +15,10 @@ id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot j
 Read: `(( SELECT is_member() AS is_member) AND (((kind = 'sponsor_card'::text) AND ( SELECT has_permission('sponsors.edit'::text) AS has_permission)) OR ((kind = ANY…`
 
 ### notification_outbox
-id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!
+id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!, caused_by uuid, held bool!
 
 Read: `( SELECT has_permission('site.admin'::text) AS has_permission)`
-Triggers: delay_approval_messages, skip_former_member_notifications
+Triggers: delay_approval_messages, notification_sender_limit, skip_former_member_notifications
 
 ### os_comments
 id uuid pk, kind text!, ref_id uuid!, author_id uuid → profiles, author_name text!, body text!, created_at timestamptz!, deleted_at timestamptz
@@ -67,7 +67,7 @@ Read: only through functions
 
 ## Functions the website calls (36)
 
-- `log_client_error(p jsonb)` → void · 046:53 · signed-out too
+- `log_client_error(p jsonb)` → void · 134:281 · signed-out too · 046, and 134: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 117:214 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
@@ -119,7 +119,7 @@ Read: only through functions
 - `my_display_name()` → text · 001:253
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
-- `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
+- `notification_doubt(m notification_outbox)` → text · 134:60 · Same as 124, plus: held back.
 - `notification_outdated(event text, request uuid, payload jsonb)` → text · 124:40 · '' while what the message says still holds, or why it doesn't. Only for messages about an order or an event.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
@@ -139,8 +139,9 @@ Read: only through functions
 - `sharepoint_sync_key_ok(key text)` → bool · 089:176
 - `sharepoint_uid_of(link text)` → uuid · 089:65
 
-## Trigger functions (5)
+## Trigger functions (6)
 
+- `notification_sender_limit` · 134:31
 - `notify_status_change` · 033:156 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
 - `os_notice_eval` · 105:32

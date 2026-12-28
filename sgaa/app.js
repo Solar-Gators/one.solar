@@ -18,6 +18,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { toast } from '../shared/toast.js';
 import { ask, askText } from '../shared/ask.js';
+import { pageFor } from '../shared/person-lock.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, fileSlug, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
 
@@ -1234,6 +1235,7 @@ window.addEventListener('hashchange', route);
 {
   const { data } = await sb.auth.getSession();
   user = data?.session?.user || null;
+  pageFor(user?.id);
   try {
     await loadHub();
   } catch (err) {

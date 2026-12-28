@@ -64,7 +64,7 @@ Triggers: require_member_write
 id uuid pk, request_id uuid! → requests, position int!, item_name text!, vendor text!, product_link text!, part_number text!, quantity numeric, unit_price numeric, notes text!, data jsonb!, shipping_cost numeric, arrived_on date, arrived_note text!, arrived_by uuid → profiles, arrived_with_request bool!, arrived_via_inventory bool!
 
 Read: `(( SELECT is_member() AS is_member) AND (EXISTS ( SELECT 1 FROM requests r WHERE (r.id = request_items.request_id))))`
-Triggers: inv_guard_order_line, require_member_write
+Triggers: inv_guard_order_line, request_item_limits, require_member_write
 
 ### request_watchers
 request_id uuid pk → requests, user_id uuid pk → profiles, added_by uuid → profiles, created_at timestamptz!
@@ -76,7 +76,7 @@ Triggers: require_member_write
 id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!
 
 Read: `(( SELECT is_member() AS is_member) AND ((status <> 'Draft'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR ( SELECT has_permission('request.review'::t…`
-Triggers: link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
+Triggers: link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, request_limits, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
 
 ### season_answers
 season text pk, user_id uuid pk → profiles, answer text!, answered_at timestamptz!, by_name text!, by_user uuid → profiles
@@ -207,11 +207,13 @@ Read: `(is_member() AND has_permission('seasons.manage'::text))`
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
 
-## Trigger functions (6)
+## Trigger functions (8)
 
 - `approver_stays` · 117:112
 - `delay_approval_messages` · 124:90 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
 - `os_notice_request` · 113:31
+- `request_item_limits` · 134:362
+- `request_limits` · 134:332 · Checked on what's new or changed only, so an older order over a limit can still be approved, ordered and rece…
 - `requests_fill_subsystem` · 099:604

@@ -117,16 +117,17 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
-- `update_my_profile(full_name text)` → void · 001:484 · Update your own name.
+- `update_my_profile(full_name text)` → void · 134:98 · 001, and 134: the limits, and the history.
 - `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 
-## Helpers, only used inside the database (44)
+## Helpers, only used inside the database (45)
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
+- `clean_person_name(name text)` → text · 134:89
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
 - `former_members_blocked()` → bool · 044:111
 - `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 115:487
@@ -176,7 +177,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `guest_no_permissions` · 044:68
 - `guest_role_alone` · 044:41 · Guest and Former member are each only ever on their own: a team role replaces either; Former member replaces…
 - `guest_role_kept` · 044:57 · The Guest role can't be deleted or given permissions. New roles can accept people (anyone on the team can).
-- `handle_new_user` · 052:929 · New accounts start as Guest.
+- `handle_new_user` · 134:133 · 052, and 134: a name is cut to 80 letters.
 - `link_after_profile_change` · 012:123 · Someone signs up or fixes their name: pick up their old requests.
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
 - `log_unlogged_role_change` · 042:110

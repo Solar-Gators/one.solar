@@ -336,7 +336,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_item_car` · 074:22
 - `pmx_item_mentions` · 093:48
 - `pmx_part_use_undone` · 122:181
-- `pmx_permanent` · 051:668
+- `pmx_permanent` · 134:73 · 051, and 134: the link to a deleted account may go (that's the database's own "on delete set null"), nothing…
 - `pmx_project_kinds` · 063:135
 - `pmx_space_for_subsystem` · 072:64
 - `pmx_type_kind` · 063:110

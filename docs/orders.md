@@ -97,7 +97,7 @@ On a request's page, more than 20 items are folded to the first 15 with **Show a
 
 Left before saving? A new request you didn't save or submit is kept on that device for 30 days: open **New request** again to carry on, or **Start over**.
 
-Changed your mind? Open a submitted request and click **Withdraw request** to turn it back into a draft. Drafts and requests sent back for changes can be deleted. A draft is seen only by its requester and by the people who approve or place orders.
+Changed your mind? Open a submitted request and click **Withdraw request** to turn it back into a draft. Drafts and requests sent back for changes can be deleted. You can have 50 drafts at once; a request holds 200 items, a 200-letter title, and 5,000 letters of reason or notes. A draft is seen only by its requester and by the people who approve or place orders.
 
 **Watchers:** anyone can click **Watch** on a request to get an email / Teams message whenever its status changes (submitted, approved, sent back, rejected, ordered, received). The requester and leads can also add other people, e.g. a subsystem lead or a teammate waiting on the part. On **Requests**, the "Requests I watch" filter lists them.
 

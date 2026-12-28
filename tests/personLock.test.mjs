@@ -1,0 +1,89 @@
+/**
+ * A page never saves as somebody else (shared/person-lock.js): the clients' fetch refuses a request that would go out with
+ * another person's sign-in, and the page locks. The page itself: tests/e2e/personLock.spec.mjs.
+ *
+ *   node tests/personLock.test.mjs
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+let passed = 0;
+async function test(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}\n    ${String(err.stack).split('\n').join('\n    ')}`);
+    process.exitCode = 1;
+  }
+}
+
+const token = (sub) => `x.${Buffer.from(JSON.stringify({ sub, name: 'Zoë ÿ??>' })).toString('base64url')}.y`;
+let sent;
+globalThis.fetch = async (url) => { sent.push(url); return new Response('{}'); };
+const element = () => ({ innerHTML: '', classList: { add() {} }, querySelector: () => ({ focus() {} }), replaceChildren() { this.cleared = true; } });
+let n = 0;
+/** A page just opened, with its own copy of the module. */
+async function page() {
+  sent = [];
+  const on = {};
+  globalThis.document = { addEventListener() {}, createElement: element, documentElement: element(), body: element(), title: 'Orders' };
+  globalThis.addEventListener = (type, fn) => (on[type] ||= []).push(fn);
+  const m = await import(`../shared/person-lock.js?page=${++n}`);
+  const key = `sb-${new URL((await import('../shared/config.js')).SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+  return { ...m, save: (sub, headers = { Authorization: `Bearer ${token(sub)}` }) => m.personFetch('/rest/v1/rpc/save_request', { method: 'POST', headers }),
+    otherTab: (value, k = key) => on.storage.forEach((f) => f({ key: k, newValue: value === null ? null : JSON.stringify(value) })) };
+}
+
+await test('a save with someone else\'s sign-in is refused, also before the browser says the sign-in changed', async () => {
+  const p = await page();
+  p.pageFor('ana');
+  await p.save('ana');
+  await p.save('ana', new Headers({ authorization: `Bearer ${token('ana')}` }));
+  assert.equal(sent.length, 2);
+  await assert.rejects(p.save('ben'), /Someone else signed in/);
+  assert.equal(sent.length, 2, 'nothing went out');
+  assert.ok(p.isLocked() && document.body.cleared);
+  await assert.rejects(p.save('ana'), /Someone else signed in/, 'and it stays locked until it is reloaded');
+});
+
+await test('another tab: someone else locks the page; signing out, or the same person\'s fresh sign-in, does not', async () => {
+  const p = await page();
+  p.pageFor('ana');
+  p.otherTab({ access_token: token('ana'), user: { id: 'ana' } });
+  p.otherTab(null);
+  p.otherTab({ user: { id: 'ben' } }, 'theme');
+  assert.ok(!p.isLocked());
+  p.otherTab({ access_token: token('ben') });
+  assert.ok(p.isLocked());
+});
+
+await test('a page drawn signed out, or a sign-in on the page itself, takes whoever it is', async () => {
+  const p = await page();
+  p.otherTab({ user: { id: 'ben' } });
+  assert.ok(p.stillFor('ben'));
+  p.pageFor('ana');
+  assert.equal(await p.signingInHere(async () => (p.stillFor('ben'), 'in')), 'in', 'an email link for another account');
+  assert.ok(!p.isLocked());
+  p.pageFor('ana');
+  await assert.rejects(p.signingInHere(async () => { throw new Error('wrong password'); }), /wrong password/);
+  assert.ok(!p.stillFor('ben'), 'a failed sign-in changes nothing');
+});
+
+await test('requests without a person (the public key, files, other sites) go out as before', async () => {
+  const p = await page();
+  p.pageFor('ana');
+  await p.save('', {});
+  await p.save('', { Authorization: 'Bearer sb_publishable_x' });
+  await p.personFetch('/file');
+  assert.equal(sent.length, 3);
+});
+
+await test('every page that makes its own Supabase client uses this fetch', () => {
+  for (const f of ['orders/js/supabase.js', 'hub/home.js', 'evals/index.html', 'tools/new-app.mjs']) {
+    assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /createClient\([\s\S]{0,400}?global: ?\{ ?fetch: personFetch ?\}/, f);
+  }
+});
+
+console.log(`\n${passed} passed`);

@@ -757,6 +757,7 @@ import { startRichText, formatText } from "../shared/rich-text.js";
 import { filterSheet } from "../shared/filter-sheet.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
 import { startErrorReporter } from "../shared/error-reporter.js";
+import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame } from "../shared/frame.js";
 import { howItWorks as helpBox } from "../shared/help.js";
@@ -776,7 +777,7 @@ const MASTER_SEED = "00000000-0000-4000-8000-0000000000a1";
 const PRACTICE = SUPABASE_URL.endsWith(".invalid");
 const FAKE = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("fake");
 const sb = PRACTICE ? (await import("../orders/js/supabase.js")).supabase
-  : FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  : FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global:{ fetch: personFetch } });
 startVersionCheck(sb);
 startErrorReporter(sb, "evals");
 mountPalette({ supabase: sb }); // the Ctrl/⌘ + K palette also finds requests, parts, sponsors… (066)
@@ -1081,6 +1082,7 @@ const iCanComment = e => S(e).comments !== false && ((e.status === "shared" && e
 function sendQueued(){ try { sb.functions?.invoke("send-notifications", {body:{}}).catch(() => {}); } catch {} }
 
 function showSignIn(msg=""){
+  pageFor(null);
   dropUnsaved(evalState); $("#main").inert = false;
   me = null; people = []; roleRows = []; permRows = []; evals = []; inbox = []; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
   types = []; groups = []; qnaires = []; setupView = {id:null, draft:null, dirty:false}; groupDrafts = {};
@@ -1115,6 +1117,7 @@ async function boot(session){
     try {
       dropUnsaved(evalState); evalState = null;
       await loadMe(session);
+      pageFor(me.id);
       if (me.guest) { showGuest(); return; }
       await Promise.all([loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
@@ -1171,6 +1174,7 @@ function drawAccount(){
 // The division list sticks under the top bar, whose height changes on phones.
 new ResizeObserver(([e]) => document.documentElement.style.setProperty("--topbar-h", e.target.offsetHeight + "px")).observe($(".topbar"));
 sb.auth.onAuthStateChange((event, session) => {
+  if (session && !stillFor(session.user.id)) return;   // someone else signed in in another tab: the page is locked now
   // supabase-js asks that we don't call it from inside this callback.
   setTimeout(() => { if (session) boot(session); else showSignIn(); }, 0);
 });

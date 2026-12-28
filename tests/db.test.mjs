@@ -2894,7 +2894,9 @@ console.log('Diagnostics: errors and problem reports (046)');
     for (let i = 0; i < 15; i++) await log(ce, { kind: 'error', message: `CE error ${i}` });
     assert.equal((await rows(`user_id = '${ce}'`)).length, 10);
     for (let i = 0; i < 40; i++) await log(null, { kind: 'error', message: `Anon error ${i}` });
-    assert.equal((await rows(`user_id is null`)).length, 30);
+    // 134: 30, and one line that counts the ones left out (11: an earlier test logged one too)
+    assert.equal((await rows(`user_id is null`)).length, 31);
+    assert.deepEqual((await rows(`user_id is null and message like 'More signed-out%'`)).map((r) => r.count), [11]);
   });
 
   await test('only people who can change the workflow (Admins) read diagnostics or resolve reports', async () => {
@@ -2911,7 +2913,7 @@ console.log('Diagnostics: errors and problem reports (046)');
   await test('diagnostics older than 90 days are purged', async () => {
     await db.exec(`update client_errors set last_at = now() - interval '91 days' where user_id is null`);
     const gone = (await as(admin, () => rpc('purge_old_diagnostics', []))).rows[0].result;
-    assert.equal(gone, 30); // every signed-out row (the cap kept 30)
+    assert.equal(gone, 31); // every signed-out row (the cap kept 30, and the line that counts the rest)
     await as(member, () => rejects(rpc('purge_old_diagnostics', []), /does not allow/));
   });
 }

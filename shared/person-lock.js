@@ -1,0 +1,92 @@
+/**
+ * One browser, two people: when someone else signs in in another tab, a page that's still open for the first person is
+ * cleared and locked. (The sign-in is shared by every tab, so its next save would count as the second person's.)
+ *
+ *   pageFor(uid)          the page now shows this person's things (null: nobody's, it was drawn signed out)
+ *   stillFor(uid)         may the page go on with this person signed in? If not, it locks itself.
+ *   personFetch           the Supabase clients' fetch: never sends the first person's page with the second one's sign-in
+ *   signingInHere(fn)     a sign-in made on this very page, which then draws itself again for whoever it is
+ */
+import { SUPABASE_URL } from './config.js';
+
+// Where the sign-in is kept: Supabase's own name for it, and the practice copy's (tools/fake-supabase.js).
+const KEYS = [`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`, 'sg-orders-fake-session'];
+
+let person = null;
+let locked = false;
+
+/** The person in a sign-in token, or null for anything else (the site's public key). */
+export function personIn(token) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part)).sub || null;
+  } catch {
+    return null;
+  }
+}
+
+function personKept(text) {
+  try {
+    const s = JSON.parse(text);
+    return s?.user?.id || personIn(s?.access_token);
+  } catch {
+    return null;
+  }
+}
+
+export const isLocked = () => locked;
+export function pageFor(uid) {
+  person = uid || null;
+}
+export function stillFor(uid) {
+  if (!locked && person && uid && uid !== person) lock();
+  return !locked;
+}
+
+export async function signingInHere(signIn) {
+  const was = person;
+  person = null;
+  try {
+    return await signIn();
+  } catch (err) {
+    person ??= was;
+    throw err;
+  }
+}
+
+export async function personFetch(input, init) {
+  const headers = new Headers(init?.headers ?? (typeof input === 'object' ? input.headers : undefined));
+  const theirs = personIn((headers.get('Authorization') || '').replace(/^Bearer /i, ''));
+  if (theirs && !stillFor(theirs)) throw new Error('Someone else signed in on this browser, so this wasn\'t sent. Reload the page.');
+  return fetch(input, init);
+}
+
+function lock() {
+  locked = true;
+  // No "Leave without saving?" from the page underneath: it isn't this person's to save.
+  addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), { capture: true });
+  // Scripts of the old page that look for something that's gone now aren't faults to report.
+  for (const type of ['error', 'unhandledrejection']) addEventListener(type, (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, { capture: true });
+  const box = document.createElement('main');
+  box.className = 'os-lock';
+  box.innerHTML = `<div class="os-lock-card" role="alertdialog" aria-labelledby="os-lock-h" aria-describedby="os-lock-p">
+    <h1 id="os-lock-h">Someone else signed in</h1>
+    <p id="os-lock-p">This page was open for another person, so it was cleared. Anything they hadn't saved was not saved under the new account.</p>
+    <button type="button" class="btn btn-primary">Reload the page</button></div>`;
+  box.querySelector('button').onclick = () => location.reload();
+  document.documentElement.classList.add('os-locked');   // hides what a script of the old page still adds
+  document.title = 'one.solar';
+  document.body.replaceChildren(box);
+  box.querySelector('button').focus();
+}
+
+/** The tab was asleep, or came back with the Back button: did somebody else sign in meanwhile? */
+function look() {
+  try {
+    for (const key of KEYS) stillFor(personKept(localStorage.getItem(key)));
+  } catch { /* storage blocked: then there's no shared sign-in either */ }
+}
+
+globalThis.addEventListener?.('storage', (e) => KEYS.includes(e.key) && stillFor(personKept(e.newValue)));
+globalThis.addEventListener?.('pageshow', (e) => e.persisted && look());
+globalThis.document?.addEventListener?.('visibilitychange', () => document.visibilityState === 'visible' && look());

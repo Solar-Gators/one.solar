@@ -35,6 +35,7 @@ import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
+import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
 
 const APPS = appList.APPS || [];
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
@@ -51,6 +52,7 @@ const sb = FAKE
   : PRACTICE ? (await import('../orders/js/supabase.js')).supabase   // npm run dev:fake: the pretend database every app shares
   : (await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm')).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: false },
+      global: { fetch: personFetch },
     });
 
 startVersionCheck(sb);
@@ -104,6 +106,7 @@ async function loadMe() {
   me.guest = false;
   waiting = [];
   if (!me.user) return;
+  pageFor(me.user.id);
   const [{ data: profile }, { data: roles }] = await Promise.all([
     sb.from('profiles').select('full_name, email, created_at, accepted_at').eq('id', me.user.id).maybeSingle(),
     sb.from('profile_roles').select('role').eq('user_id', me.user.id),
@@ -1040,11 +1043,13 @@ if (new URLSearchParams(location.search).has('edit') && canCustomize()) {
   await loadPositions();
   startEditing();
 }
-// Signing in or out in another tab (e.g. Orders) updates this one.
+// Signing in or out in another tab (e.g. Orders) updates this one. (Somebody else instead: person-lock.js locked it.)
 window.addEventListener('storage', async (e) => {
-  if (e.key && e.key.startsWith('sb-')) {
+  if (e.key && e.key.startsWith('sb-') && !isLocked()) {
     await loadMe();
-    if (!editing) draw();
+    if (editing || isLocked()) return;
+    draw();
+    pageFor(me.user?.id);   // signed out: nobody's any more
   }
 });
 document.body.classList.add('ready');

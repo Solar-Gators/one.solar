@@ -8,6 +8,7 @@
 import { supabase, siteUrl } from './supabase.js';
 import { emailLink } from './emailLink.js';
 import { draftsFor, forgetDrafts } from '../../shared/drafts.js';
+import { pageFor, stillFor, signingInHere } from '../../shared/person-lock.js';
 
 /** The apps the home screen last showed this person: the next one on this computer starts without them. */
 const forgetApps = () => { try { localStorage.removeItem('onesolar:apps'); } catch {} };
@@ -136,8 +137,13 @@ export const auth = {
     const early = readSettings();
     early.catch(() => {}); // reported below, after anything wrong with the person's own access
     await loadProfile();
+    pageFor(state.profile?.id);
 
     supabase.auth.onAuthStateChange((event, session) => {
+      if (!stillFor(session?.user?.id)) { // someone else signed in in another tab: the page is locked now
+        if (session) draftsFor(session.user.id); // …and what the first person was typing goes
+        return;
+      }
       const userChanged = session?.user?.id !== state.session?.user?.id;
       state.session = session;
       if (event === 'PASSWORD_RECOVERY') state.recovering = true;
@@ -167,17 +173,17 @@ export const auth = {
   },
 
   async signIn(email, password) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await signingInHere(() => supabase.auth.signInWithPassword({ email, password }));
     if (error) throw error;
   },
 
   /** Returns true if the user must confirm their email before signing in. */
   async signUp({ email, password, fullName }) {
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await signingInHere(() => supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName }, emailRedirectTo: siteUrl() },
-    });
+    }));
     if (error) throw error;
     return !data.session;
   },
@@ -195,7 +201,7 @@ export const auth = {
 
   /** Use a token_hash email link (emailLink.js). A reset link then opens "Choose a new password" (PASSWORD_RECOVERY). */
   async verifyEmailLink(tokenHash, type) {
-    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    const { error } = await signingInHere(() => supabase.auth.verifyOtp({ token_hash: tokenHash, type }));
     if (error) throw error;
   },
 

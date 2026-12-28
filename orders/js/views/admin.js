@@ -145,6 +145,7 @@ export function describeRoleChange(c, roles) {
   if (c.via === 'sign-up') return 'Signed up (Guest)';
   if (c.via === 'accept_member') return 'Accepted as Member';
   if (c.via === 'remove_person') return `Removed from the site${c.note ? `: ${c.note}` : ''}`;
+  if (c.via === 'rename') return `Changed their name: ${c.note}`;
   if (c.via === 'sgaa_review_alum') return 'Approved as an alum (alumni hub)';
   if (c.via === 'sgaa_set_alum') return 'Marked as an alum';
   const one = c.via === 'database' && /^(added|removed) (.+)$/.exec(c.note || ''); // one role row, changed outside the site

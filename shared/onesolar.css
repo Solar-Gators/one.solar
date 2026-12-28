@@ -229,6 +229,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
 .icon-btn:hover:not(:disabled) { background: #fde4e2; color: var(--red); }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
 
+/* ---- Someone else signed in in another tab: the page is cleared (shared/person-lock.js) ---- */
+
+.os-locked body { display: block; padding: 0; }
+.os-locked body > :not(.os-lock) { display: none !important; }
+.os-lock { position: fixed; inset: 0; overflow: auto; display: grid; place-items: center; margin: 0; padding: 16px; box-sizing: border-box; max-width: none; width: auto; }
+.os-lock-card { max-width: 440px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); color: var(--text); }
+.os-lock-card h1 { margin: 0 0 8px; font-size: 20px; }
+.os-lock-card p { margin: 0 0 16px; }
+
 /* ---- Toast: "Saved", "Deleted · Undo" at the bottom of the screen (shared/toast.js) ---- */
 
 .os-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; display: flex; gap: 12px; align-items: center;

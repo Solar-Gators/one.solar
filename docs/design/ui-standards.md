@@ -62,6 +62,9 @@ app's stylesheet: dark mode only follows the variables.
   duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
 
+- **Someone else signed in in another tab:** the page is cleared and locked (`shared/person-lock.js`). A page that makes its
+  own Supabase client passes `global: { fetch: personFetch }` and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
+
 ## Record pages (a request, a part, an event, an item)
 The same three parts are ready for any app: watching ([`watch.js`](../../orders/js/watch.js)), Activity with comments
 ([`activity.js`](../../orders/js/activity.js)) and Related records ([`related.js`](../../orders/js/related.js),
