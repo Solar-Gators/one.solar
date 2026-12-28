@@ -77,7 +77,7 @@ const reveal = async (page, sel) => {
 const noOverflow = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
 test.describe('projects', () => {
-  test.describe.configure({ mode: 'serial' });
+  test.describe.configure({ mode: 'serial', timeout: 180_000 });   // many steps each: 90 s isn't enough on a busy computer
   /** @type {import('@playwright/test').Page} */
   let page;
   let problems;
