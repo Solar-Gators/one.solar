@@ -129,8 +129,25 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
   return lines;
 }
 
-/** Money of the lines that count (cancelled ones don't). */
-const counts = (l) => l.status !== 'cancelled' && l.amount !== null;
+/**
+ * Which sum a line is part of: 'spent' (ordered, received, paid), 'pipeline' (approved, not ordered yet), or '' (cancelled,
+ * or no cost yet). The one rule behind every total in Finances: the budget table and moneyOf() both use it.
+ */
+export const countsIn = (l) => (l.status === 'cancelled' || l.amount === null ? '' : SPENT.has(l.status) ? 'spent' : 'pipeline');
+
+/** What these lines add up to: total = spent + pipeline, onWay = the part of spent that's ordered and not here yet. */
+export function moneyOf(lines) {
+  const m = { count: 0, spent: 0, pipeline: 0, onWay: 0 };
+  for (const l of lines) {
+    if (l.status !== 'cancelled') m.count += 1;
+    const part = countsIn(l);
+    if (!part) continue;
+    m[part] += l.amount;
+    if (l.status === 'ordered') m.onWay += l.amount;
+  }
+  for (const k of ['spent', 'pipeline', 'onWay']) m[k] = round(m[k]);
+  return { ...m, total: round(m.spent + m.pipeline) };
+}
 
 /**
  * The budget table: one row per category (every budgeted one, plus any category a
@@ -165,10 +182,9 @@ export function budgetTable(lines, amounts = {}, order = [], parents = {}) {
     row(child);
     up.set(norm(child), norm(parent));
   }
-  for (const l of lines.filter(counts)) {
-    const r = row(l.category);
-    if (SPENT.has(l.status)) r.spent += l.amount;
-    else r.pipeline += l.amount;
+  for (const l of lines) {
+    const part = countsIn(l);
+    if (part) row(l.category)[part] += l.amount;
   }
   // a loop (shouldn't happen: the database refuses them) is cut where it closes
   const parentOf = (k) => {
@@ -239,6 +255,77 @@ export function budgetTable(lines, amounts = {}, order = [], parents = {}) {
 }
 
 const round = (n) => Math.round(n * 100) / 100;
+
+// ---- One category, with everything under it ----------------------------------------------------
+
+export const NO_CATEGORY = '(no category)';
+const nameKey = (name) => (name === NO_CATEGORY ? '' : norm(name));
+/** The budget table's row for a name, or null. Case and spaces don't matter. */
+export const findCategory = (rows, name) => rows.find((r) => nameKey(r.category) === nameKey(name)) || null;
+
+/** The lines a category's row adds up: its own and those of everything under it. */
+export function linesIn(lines, rows, name) {
+  const under = new Set([nameKey(name)]);
+  for (const r of rows) if (r.parent && under.has(nameKey(r.parent))) under.add(nameKey(r.category));   // rows come parents first
+  return lines.filter((l) => under.has(norm(l.category)));
+}
+
+/**
+ * Where a category's budget is: { kids: the rows right under it, rest: what's on the category itself }. The rest is worked
+ * out from the category's own row, so the parts always add up to it: { budget, spent, pipeline, left, unbudgeted }.
+ * unbudgeted: spent and approved in subcategories without a budget of their own, which comes out of the rest.
+ */
+export function splitCategory(rows, name) {
+  const r = findCategory(rows, name);
+  const kids = r ? rows.filter((k) => k.parent && nameKey(k.parent) === nameKey(name)) : [];
+  if (!kids.length) return { kids, rest: null };
+  const add = (list, f) => round(list.reduce((t, k) => t + f(k), 0));
+  return { kids, rest: {
+    budget: r.budget === null ? null : round(r.budget - (r.allocated || 0)),
+    spent: r.ownSpent,
+    pipeline: r.ownPipeline,
+    left: r.left === null ? null : round(r.left - add(kids.filter((k) => k.left !== null), (k) => k.left)),
+    unbudgeted: add(kids.filter((k) => k.budget === null), (k) => k.spent + k.pipeline),
+  } };
+}
+
+// ---- What each purchase needs next ----------------------------------------------------------
+
+/** Bought, and nothing attached that shows it. */
+export const needsReceipt = (l, files) => SPENT.has(l.status) && l.amount > 0 && !files;
+
+const VERBS = { sent: 'Mark sent', dept_approved: 'Mark approved', ordered: 'Mark ordered', received: 'Mark received' };
+const stepVerb = (key) => (STANDARD_STEPS.find((x) => x.key === key)?.label === stepOf(key).label && VERBS[key]) || `Mark "${stepOf(key).label}"`;
+/**
+ * The step after the one a line is at: { key, label, onRequest }, or null when there's none. Hidden steps are skipped.
+ * onRequest: a site request is ordered and received on the request itself (it records the date and ticket number).
+ */
+export function nextStep(l) {
+  let key = '';
+  if (COMMITTED.has(l.status)) {
+    const at = STEPS.findIndex((x) => x.key === l.status);
+    key = (STEPS.slice(at + 1).find((x) => x.counts === 'pipeline' && !x.hidden) || { key: 'ordered' }).key;
+  } else if (l.status === 'ordered') key = 'received';
+  return key ? { key, label: stepVerb(key), onRequest: l.kind === 'request' && SPENT.has(key) } : null;
+}
+
+/** One step for several lines: { key, label, can, out }, or null when they don't all need the same one, or none can be done here. */
+export function stepForAll(lines) {
+  const all = lines.map(nextStep);
+  if (!all.length || all.some((x) => !x || x.key !== all[0].key)) return null;
+  const can = lines.filter((l, i) => !all[i].onRequest);
+  return can.length ? { ...all[0], can, out: lines.filter((l, i) => all[i].onRequest) } : null;
+}
+
+/** Purchases by what they wait for. Every line is in exactly one group. */
+export const GROUPS = [['to_submit', 'To submit'], ['dept', 'With the department'], ['way', 'On the way'], ['receipt', 'Receipt missing'], ['done', 'Done'], ['cancelled', 'Cancelled']];
+export function groupOf(l, files) {
+  if (l.status === 'cancelled') return 'cancelled';
+  if (l.status === 'to_submit') return 'to_submit';
+  if (COMMITTED.has(l.status)) return 'dept';
+  if (l.status === 'ordered') return 'way';
+  return needsReceipt(l, files) ? 'receipt' : 'done';
+}
 
 /**
  * Parts, services and discounts a sponsor or donor gives instead of money. They're worth something, but can't pay for
