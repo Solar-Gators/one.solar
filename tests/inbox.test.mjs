@@ -7,6 +7,8 @@
  */
 import assert from 'node:assert/strict';
 import { freshDb } from './support/supabase-stub.mjs';
+import { availableFilters, OPEN } from '../orders/js/listColumns.js';
+const rules = await import('../shared/open-requests.js').catch(() => ({}));
 
 const db = await freshDb();
 
@@ -117,6 +119,32 @@ await test('Today: orders still open from last season are counted, like in the Q
   const after = (await by(member, 'my_today')).counts;
   assert.equal(after.open_requests, before.open_requests + 1);
   await db.query(`delete from requests where request_number = 'SG26-990'`);
+});
+
+await test('Today: "Open requests" is what the list it opens shows: this season, everything not finished; older ones are said apart', async () => {
+  const more = [['SG27-980', 'Submitted', season], ['SG27-981', 'Changes Requested', season], ['SG27-982', 'Ordered', season], ['SG27-983', 'Received', season], ['SG27-984', 'Rejected', season], ['SG26-985', 'Ordered', '2025-2026'], ['SG26-986', 'Approved', '2025-2026'], ['SG26-987', 'Changes Requested', '2025-2026']];
+  for (const [number, status, year] of more) await db.query(`insert into requests (request_number, title, status, season, requester) values ($1, 'x', $2, $3, 'Someone')`, [number, status, year]);
+  const { counts } = await by(member, 'my_today');
+  // the same read hub/home.js makes, as this person
+  const open = await as(member, async () => (await db.query(`select status from requests where season = $1 and status not in ('${rules.FINISHED.join("','")}')`, [season])).rows);
+  const list = await as(member, async () => (await db.query('select status from requests where season = $1', [season])).rows);
+  const status = availableFilters({ statuses: [], fields: [] }).find((f) => f.key === 'status');
+  const c = rules.openCounts(open, counts);
+  assert.equal(c.open, list.filter((r) => status.match(r, OPEN)).length);
+  assert.equal(c.toApprove, list.filter((r) => r.status === 'Submitted').length);
+  assert.equal(c.toOrder, list.filter((r) => r.status === 'Approved').length);
+  assert.equal(c.ordered, list.filter((r) => r.status === 'Ordered').length);
+  assert.equal(c.earlier, 2, 'one ordered and one approved last season');
+  assert.equal(rules.openCounts([], { open_requests: 0 }).earlier, 0);
+  await db.query(`delete from requests where request_number = any($1)`, [more.map((r) => r[0])]);
+});
+
+await test('what waits for delivery opens its own list on the Queue; every other line keeps its address', () => {
+  const row = (note, href = 'orders/#/treasurer') => rules.whereTo({ kind: 'queue', note, href });
+  assert.equal(row('Orders › Queue › Awaiting delivery'), 'orders/#/treasurer?show=delivery');
+  assert.equal(row('Orders › Queue › To order'), 'orders/#/treasurer');
+  assert.equal(row('Orders › Queue › To approve', 'orders/#/approvals'), 'orders/#/approvals');
+  assert.equal(rules.whereTo({ kind: 'item', note: 'Awaiting delivery', href: 'projects/#/x' }), 'projects/#/x');
 });
 
 await test('Today: events I am invited to in the next two weeks, with my answer; not cancelled ones, not later ones', async () => {

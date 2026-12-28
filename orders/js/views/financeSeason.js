@@ -4,20 +4,16 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, todayISO, setFlash } from '../ui.js';
+import { esc, fmtMoney, fmtDate, todayISO, setFlash, tooMuchBack } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { workflowSettings } from '../workflow.js';
+import { dayOf, orderIn } from '../ledger.js';
 import { countedCards, endedSeason, seasonNumbers, unfinished } from '../seasonMath.js';
 import { pickDialog } from '../pickDialog.js';
 import { whole } from './financeParts.js';
 import { toAmount } from './financeState.js';
 
 const mayCards = () => auth.can('sponsors.view') || auth.can('sponsors.edit');
-/** The day a moment was. */
-export const dayOf = (at) => {
-  const d = at ? new Date(at) : null;
-  return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
-};
 
 /** Money from the Sponsors board in a season: { cards }, only for people who can open that board. */
 export async function sponsorIncome(config, season) {
@@ -101,7 +97,7 @@ export async function lateMoney(s) {
       <div class="form-grid fin-add-form">
         <div class="field span-2" data-for="in"><label for="lm-from">From</label><select id="lm-from" name="fund">${sources.map((f) => `<option value="${esc(f.id)}" data-due="${f.toCome || ''}">${esc(f.name)}${f.toCome ? ` (${whole(f.toCome)} still to come)` : ''}</option>`).join('')}<option value="">Someone else…</option></select></div>
         <div class="field span-2" data-for="new"><label for="lm-source">Who it came from</label><input id="lm-source" name="source" maxlength="120" autocomplete="off"></div>
-        <div class="field span-2" data-for="out"><label for="lm-what">What it was for</label><input id="lm-what" name="what" maxlength="200" autocomplete="off"></div>
+        <div class="field span-2" data-for="out"><label for="lm-what">What it was for</label><input id="lm-what" name="what" maxlength="200" autocomplete="off"><p class="hint">For an order, write its number too, so the two stay together.</p></div>
         <div class="field"><label for="lm-amount">Amount ($)</label><input id="lm-amount" name="amount" inputmode="decimal" required autocomplete="off"></div>
         <div class="field"><label for="lm-on">Day</label><input id="lm-on" name="on" type="date" required value="${todayISO()}"></div>
         <div class="field span-2" data-for="out"><label for="lm-cat">Category <span class="muted">(optional)</span></label><select id="lm-cat" name="category"><option value="">Not said</option>${categories.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
@@ -115,6 +111,9 @@ export async function lateMoney(s) {
       if (!f.on.value) throw new Error('Pick the day.');
       if (kind !== 'in' && !f.what.value.trim()) throw new Error('Say what it was for.');
       if (kind === 'in' && !f.fund.value && !f.source.value.trim()) throw new Error('Say who it came from.');
+      const order = kind === 'refund' && orderIn(s.lines, f.what.value);   // the same limit as "Record a refund"
+      const no = order ? tooMuchBack(order, Number(amount)) : '';
+      if (no) throw new Error(`${order.number}: ${no}`);
       await api.recordLateMoney(season, kind, kind === 'in' ? { fund: f.fund.value, source: f.source.value.trim(), amount, on: f.on.value } : { description: f.what.value.trim(), amount, on: f.on.value, category: f.category.value }, f.carry.checked);
       return { says: `${fmtMoney(Number(amount))} added to ${season}${f.carry.checked ? `, and to ${now}` : ''}.` };
     } });
