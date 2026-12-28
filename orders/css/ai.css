@@ -73,8 +73,6 @@
 .ai-consent h1 { font-size: var(--fs-xl); margin: 0 0 10px; overflow-wrap: anywhere; }
 
 /* Admin: which apps an AI may use */
-.ai-switch { display: flex; gap: 10px; align-items: flex-start; }
-.ai-switch input { margin-top: 3px; }
 .ai-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; }
 .ai-apps label { display: flex; gap: 8px; align-items: center; min-height: 38px; font-weight: 400; }
 

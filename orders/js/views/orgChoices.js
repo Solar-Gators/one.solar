@@ -6,6 +6,7 @@
  */
 import { supabase } from '../supabase.js';
 import { esc, errorBox } from '../ui.js';
+import { setRow } from '../setRows.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { toast } from '../../../shared/toast.js';
 import { openPicker } from './projects/pick.js';
@@ -35,9 +36,8 @@ export function sortChoices(form, org) {
 export function subsystemChoicesHTML(f, form, org, links) {
   const { team, extra, unlinked } = sortChoices(form, org);
   const undoable = links.filter((l) => l.undo);
-  return `<div class="field orgc ${f.hidden ? 'is-hidden-field' : ''}" data-orgc>
-    <span class="orgc-label">${esc(f.label)} <span class="muted">(Request)</span></span>
-    <p class="hint">The team's subsystems. Rename, add or archive them in <a href="${esc(appUrl('admin/'))}#/admin/org">Divisions &amp; subsystems</a>, and this list follows.</p>
+  return setRow({ name: f.label, wide: true, line: `Request. The team's subsystems: rename, add or archive them in <a href="${esc(appUrl('admin/'))}#/admin/org">Divisions &amp; subsystems</a>, and this list follows.`,
+    control: `<div class="orgc" data-orgc>
     ${unlinked.length ? `<div class="alert alert-warning orgc-new"><strong>Not linked yet</strong>
       <span>These choices match no subsystem by name. Pick which one each is, or keep it as Orders' own.</span>
       <ul>${unlinked.map((c) => `<li><b>${esc(c)}</b> <span class="orgc-acts"><button type="button" class="btn btn-sm" data-link="${esc(c)}" aria-haspopup="dialog">It's a subsystem…</button>
@@ -45,7 +45,7 @@ export function subsystemChoicesHTML(f, form, org, links) {
     ${undoable.length ? `<ul class="orgc-done muted small">${undoable.map((l) => `<li>${l.kind === 'own' ? `“${esc(l.old)}” is Orders' own.` : `“${esc(l.old)}” is ${esc(l.new)} now (${l.requests} request${l.requests === 1 ? '' : 's'}).`} <button type="button" class="link-btn" data-unlink="${esc(l.id)}">Undo</button></li>`).join('')}</ul>` : ''}
     <div class="orgc-team" role="group" aria-label="Subsystems the form offers">${team.map((t) => `<label class="inline-check"><input type="checkbox" data-offer="${esc(t.choice || t.name)}" ${t.choice ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</div>
     <label for="dd-request-subsystem" class="sub-label">Orders' own extra choices <span class="muted">(one per line)</span></label>
-    <textarea id="dd-request-subsystem" data-kind="request" data-key="subsystem" rows="${Math.min(6, Math.max(2, extra.length + 1))}" placeholder="Other">${esc(extra.join('\n'))}</textarea></div>`;
+    <textarea id="dd-request-subsystem" data-kind="request" data-key="subsystem" rows="${Math.min(6, Math.max(2, extra.length + 1))}" placeholder="Other">${esc(extra.join('\n'))}</textarea></div>` });
 }
 
 /** What Save stores: { subsystems, ownSubsystems }. Choices keep their place; new ones go last. */

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb, MIGRATIONS_DIR } from './support/supabase-stub.mjs';
 
-const db = await freshDb({ upTo: 133 });
+const db = await freshDb({ upTo: 134 });
 let passed = 0;
 async function test(name, fn) {
   try {

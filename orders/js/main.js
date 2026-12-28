@@ -9,7 +9,9 @@ import { setLedgerSettings } from './ledger.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
 import { followMainAction } from '../../shared/main-action.js';
+import { setAccess } from '../../shared/command-palette.js';
 import { showWayBack } from './wayBack.js';
+import { arriveAtSpot } from '../../shared/spot.js';
 import { registerAppCommands } from './commands.js';
 import { installShortcuts } from './shortcuts.js';
 
@@ -124,6 +126,7 @@ function showRejoinedNotice() {
 
 /** Show/hide nav links by permission and fill in the account menu. */
 function updateChrome() {
+  if (!auth.signedIn) setAccess(null); // nobody's settings are offered any more
   registerAppCommands(); // what the Ctrl/⌘ + K palette offers this person
   document.querySelectorAll('.topbar [data-perm]').forEach((node) => {
     node.hidden = !auth.signedIn || !node.dataset.perm.split(' ').some((p) => auth.can(p));
@@ -407,7 +410,7 @@ async function main() {
   followMainAction(app);   // the page's main button goes in the top bar
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (showWayBack(), closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (showWayBack(), auth.signedIn && arriveAtSpot(app), closeMenus(), updateChrome(), frame(), updateCrumbs(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

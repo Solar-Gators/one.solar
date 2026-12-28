@@ -77,6 +77,8 @@ export async function renderPeople(el, ctx) {
   if (!manage) Object.assign(S, { who: '', show: S.show === 'unplaced' ? 'unplaced' : '' });
   const remember = () => {
     const q = new URLSearchParams(KEYS.filter((k) => S[k]).map((k) => [k, S[k]]));
+    const spot = new URLSearchParams(location.hash.split('?')[1]).get('spot');   // a setting being opened: spot.js takes it from here
+    if (spot) q.set('spot', spot);
     history.replaceState(history.state, '', `#/people${q.size ? `?${q}` : ''}`);
   };
   let shownMax = PAGE;

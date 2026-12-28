@@ -13,6 +13,7 @@ import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
 import { renderAccount, renderResetPassword } from './views/account.js';
 import { renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders, ADMIN_TABS } from './views/admin.js';
+import { renderAdminFront } from './views/adminFront.js';
 import { renderAppearance, renderBrand, renderHistory } from './views/adminSetup.js';
 import { renderDisplay, renderTextBanner, renderIntros } from './views/adminPages.js';
 import { renderHomeScreen, renderOtherApps } from './views/adminApps.js';
@@ -278,8 +279,8 @@ const ROUTES = [
   { pattern: /^\/people$/, nav: 'people', view: renderPeople },
   { pattern: /^\/people\/([0-9a-fA-F-]{36})$/, nav: 'people', view: renderPerson },
   { pattern: /^\/admin\/history(?:\/([\w,]+))?$/, nav: 'admin', view: renderHistory, perm: tabPerms('history') },
-  // "Admin" opens the first tab this person can use.
-  { pattern: /^\/admin$/, redirect: () => `#/admin/${(ADMIN_TABS.find(([, , perms, group, hidden]) => !hidden && group !== 'Orders' && perms.some((p) => auth.can(p))) || ['users'])[0]}` },
+  // "Admin" opens on every setting this person can change (find-01).
+  { pattern: /^\/admin\/?$/, nav: 'admin', view: renderAdminFront },
   { pattern: /^\/account$/, nav: 'account', view: renderAccount },
   // Your AI (130): connect your own AI, and approve what it asks for.
   { pattern: /^\/account\/ai$/, nav: 'account', view: renderYourAi },

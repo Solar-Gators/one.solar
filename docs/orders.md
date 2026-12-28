@@ -217,6 +217,10 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 
 ### Admin
 
+Admin opens on **All settings**: everything you may change, in every app, in seven plain groups (`orders/js/views/adminFront.js`; the list itself is `shared/settings-list.js`). On top are the settings you used lately on this device and anything that needs a look, like people waiting to join. A group with more than five settings shows five and **Show all**. Someone who may only change a few things sees just those.
+
+**Find a setting** at the top of Admin, and **Ctrl + K** in every app, find a setting in your own words ("stop emails", "who approves"), also half typed or with a typing mistake. Your own settings come before the team's, and you only find what you may change. Opening one marks the exact spot on its page, and **← Back to results** takes you back to what you searched for.
+
 **Admin** is its own app (`/one.solar/admin/`, the Admin card on the one.solar home screen). Its tabs are grouped by **where a setting applies**, and a line under the tabs says so:
 
 - **one.solar**: applies to every app (accounts, positions, the season, the logo, the banner, notifications, the home screen).
@@ -226,9 +230,10 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 On a phone, one menu lists every page, grouped the same way. Each page appears only for people whose roles allow it, and each has a **History** link (top right) listing earlier versions of its settings, with who changed what and when. **Restore** puts back any earlier version, and a restore can itself be undone; if something looks wrong after a change, that's the first place to go.
 
 **one.solar** (every app)
-- **Users:** people waiting to join are at the top (**Accept**); everyone on the team is one line each. **Edit roles** opens a searchable list: tick the roles, then Save. **⋯** on a row has Graduated and Deactivate; former members show under **Show → Former members** or when you search for them. One account works in every app. Only an Admin can give or take the Admin role or change an Admin's roles.
-  - **Deactivate…** is for someone who left the team. They become a **Former member**: they can't sign in or see anything of the team's, and their requests, approvals and evals keep their name. You can add why (e.g. "Graduated"). **Reactivate** brings them back; the **Former members** filter lists them. Only an Admin can delete an account for good (**Delete permanently…**), and only a former member's or a guest's; the **Removed people** list at the bottom keeps who was deleted, when and by whom.
-  - If someone who was removed signs up again with the same email, their new account is flagged on Users (and in a line under the top bar for everyone who manages people) with **Let them back in** or **Remove again**.
+- **People** opens the one list of everyone (see [People, divisions and subsystems](#divisions--subsystems-for-people-056)): **Edit** on a line sets someone's roles and subsystems. One account works in every app. Only an Admin can give or take the Admin role or change an Admin's roles.
+  - **Deactivate…** (in Edit) is for someone who left the team. They become a **Former member**: they can't sign in or see anything of the team's, and their requests, approvals and evals keep their name. You can add why (e.g. "Graduated"). **Reactivate** brings them back; **Show → Former members** lists them. Only an Admin can delete an account for good, and only a former member's or a guest's; **⋯ → Removed people** keeps who was deleted, when and by whom.
+  - If someone who was removed signs up again with the same email, their new account is flagged in People (and in a line under the top bar for everyone who manages people) with **Let them back in** or **Remove again**.
+- **Who can do this?** (top of Roles & permissions): type what, in your own words ("approve", "who buys stuff", "edit budget"), or a person's or role's name. It lists who may do it and the role or approval rule that lets them; a name shows what that person may do. Where the answer depends on one eval, event or private Space, it says so.
 - **Roles & permissions:** add your own roles, rename any role, or delete custom ones, and a checkbox grid of what each role can do in every app (Orders, Finances, Sponsors, Solar Evals, Admin). Only Admins change these ("Edit roles & permissions"); others who manage people see them read-only. Safety rules: at least one person must always keep **Manage people**, the Admin role always keeps **Edit roles & permissions**, and the last Admin can't stop being one, so the team can't lock itself out.
 - **Team & season:** the team name, who can make a one.solar account (allowed email domains), the request ID prefix (Orders' request numbers), and **Open New season** (see *Starting a new season*). The season is shared: Orders numbers and archives by it, and Finances and the Sponsors board open on it. Solar Evals goes by semester instead.
 - **Logo & accent:** upload the logo and pick the accent color. Every app shows them (the top bar, buttons, the line under the top bar) and so does the sign-in page.
@@ -237,7 +242,7 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
 - **Home screen:** what's customized on the one.solar home screen (sections, added links, who sees which card), and a button that opens the home screen in **✎ Edit home screen**, where all of it is changed.
 
 **Orders** (only the Orders app)
-- **Request form:** change the request form without touching code.
+- **Request form:** change the request form without touching code. Each question is one line; open one to change it. Move it by dragging its handle, or with **Move up** and **Move down**.
   - Rename, reorder, hide, or require/unrequire fields.
   - Add your own fields: text, number, date, dropdown, yes/no, link, or a **section heading** to group fields.
   - **Rules** (per field):
@@ -342,7 +347,7 @@ Starting a season also:
 
 **Drafts from last season:** a draft, or a request sent back for changes, joins the new season when it's submitted: it gets a new number, counts against the new budget, and its History says what it was. Links with the old number still open it.
 
-Also hand over the roles: give the new Chief Engineer and Treasurer their roles in **Admin → one.solar → Users**, and set graduating leads back to Member (or deactivate those who left). Taking a role from the only person who has it gives a warning first.
+Also hand over the roles: give the new Chief Engineer and Treasurer their roles in **People**, and set graduating leads back to Member (or deactivate those who left). Taking a role from the only person who has it gives a warning first.
 
 ---
 

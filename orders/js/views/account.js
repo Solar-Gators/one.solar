@@ -177,7 +177,7 @@ export async function renderAccount(el, { config, params, rerender }) {
           <button type="submit" class="btn${schoolEmail && leaving ? ' btn-primary' : ''}">Change email</button>
         </form>
       </section>
-      <section class="card">
+      <section class="card" data-spot="notify-table">
         <h2>Notifications</h2>
         <p class="muted small">${notify.enabled
           ? `Email and Teams messages go to <strong>${esc(user.email)}</strong>. Untick anything you don't want; changes save right away.`

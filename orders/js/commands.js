@@ -1,12 +1,12 @@
 /**
  * What Orders, Inventory, Projects, Events, Sponsors, Finances and Admin add to the Ctrl/⌘ + K palette
  * (shared/command-palette.js): things to start and pages to open, each only for people allowed to use it.
+ * Settings aren't here: the palette finds those itself (shared/settings-list.js).
  * main.js calls registerAppCommands() whenever the page redraws, so signing in or a role change shows up.
  */
 import { auth } from './auth.js';
 import { appUrl } from '../../shared/onesolar.js';
 import { registerCommands } from '../../shared/command-palette.js';
-import { ADMIN_TABS } from './views/admin.js';
 import { INV_PERMS } from './views/inventory/kit.js';
 import { PM_PERMS } from './views/projects/kit.js';
 
@@ -34,8 +34,6 @@ export function registerAppCommands() {
     any(['events.create']) && cmd('ev-schedule-new', 'New shift schedule', 'events/#/events/schedule/new', 'shifts sign up schedule shop days volunteers'),
     any(['sponsors.view', 'sponsors.edit']) && cmd('sponsors', 'Sponsor board', 'sponsors/#/sponsors', 'sponsors donors', '→'),
     any(['finances.view', 'finances.edit']) && cmd('finances', 'Finances', 'finances/#/finances', 'money budget ledger treasurer', '→'),
-    ...ADMIN_TABS.filter(([, , perms, , hidden]) => !hidden && any(perms))
-      .map(([key, label, , group]) => ({ ...cmd(`admin-${key}`, `Admin: ${label}`, `admin/#/admin/${key}`, `settings ${group}`, '⚙') })),
   ].filter(Boolean);
   unregister = registerCommands(list);
 }

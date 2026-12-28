@@ -59,7 +59,7 @@ select id, 'admin' from public.profiles where email = 'you@ufl.edu'
 on conflict do nothing;
 ```
 
-Refresh the page. From now on, roles are assigned from **Admin → one.solar → Users**.
+Refresh the page. From now on, roles are assigned in **People** (**Edit** on a line).
 
 ### 5. Publish on GitHub Pages
 Push this folder to a GitHub repository, then follow [RELEASING.md → One-time setup](RELEASING.md#one-time-setup-a-repo-admin-in-github-done-2026-11-14): Pages source **GitHub Actions** and the `PAGES_FROM_ACTIONS` variable. Only the website's own files are published, after the tests pass.

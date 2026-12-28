@@ -76,6 +76,21 @@ The same three parts are ready for any app: watching ([`watch.js`](../../orders/
 - Look at 375 px wide. Nothing may scroll sideways except a table or a tab row; buttons people tap are at least 38 px high.
 - Everything clickable works with the keyboard and shows focus; an icon-only button has an `aria-label`.
 
+## Settings
+
+- `shared/settings-list.js` is the one list of everything people can change, in every app: name, one line, address and the
+  spot on the page, who may change it, and the words people would type for it. New settings page, or a setting that moved?
+  Change it there. `tests/settingsList.test.mjs` fails when a page is missing or an address or spot doesn't exist.
+- `shared/find-words.js` is the search over a short list: everyday words, beginnings of words, small typing mistakes, any order.
+- `orders/js/findBox.js` is the search box with suggestions under it. `shared/spot.js` marks the place an address ending in
+  `?spot=<id>` points at.
+- A settings page is rows (`orders/js/setRows.js`): the name and one short line on the left, the control on the right, in
+  named groups. The longer explanation goes behind the small "?" (`help`). On / off is `setSwitch`; a text box is `wide`.
+- "Where this shows" on a settings page comes from the entry's `shows` in the list (`showsLine`). The other way, a page has at
+  most one button to its settings (`settingsButton`), seen only by whoever may change them.
+- A new permission also gets everyday words in `PERMISSION_WORDS` (`orders/js/whoCan.js`), for "Who can do this?" on
+  Roles & permissions. `tests/whoCan.test.mjs` fails without them, and checks the answers against the database.
+
 ## Words
 Written for a student who joined last week. Short sentences, no database words, sentence case, buttons that say what they
 do ("Add sponsor", not "Submit"). The brand is one.solar, lowercase. Workbench has **Spaces** and **items**.

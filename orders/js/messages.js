@@ -16,7 +16,8 @@ export const EXPIRED_TEXT = 'Your sign-in expired, so this wasn\'t saved. Sign i
  * a conflict's "X changed Y at 3:42 PM…") are kept as they are; raw Postgres and network errors are reworded.
  */
 export function friendlyMessage(err) {
-  const message = String(typeof err === 'string' ? err : err?.message ?? '').trim();
+  const message = String(typeof err === 'string' ? err : err?.message ?? '').trim()
+    .replace(/Admin (?:→|->) Users/g, 'People');   // older database messages name a page that is People now
   const code = err?.code || '';
   if (code === 'OS409') return message; // already says who changed what, and to reload (045)
   if (OFFLINE.test(message) || (err?.name === 'TypeError' && /fetch/i.test(message))) return OFFLINE_TEXT;

@@ -876,6 +876,11 @@ export const api = {
     return unwrap(res).map(({ profile_roles, ...p }) => ({ ...p, roles: (profile_roles || []).map((r) => r.role) }));
   },
 
+  /** How many people signed up and wait to be accepted (for whoever can accept them). */
+  async countWaitingToJoin() {
+    return unwrap(await supabase.rpc('waiting_people', {})).length;
+  },
+
   /** The list of abilities, e.g. { key: "request.review", label: "Approve requests", description }. */
   async listPermissions() {
     return unwrap(await supabase.from('permissions').select('*').order('sort'));

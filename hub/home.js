@@ -31,6 +31,8 @@ registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) op
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { ask, askText } from '../shared/ask.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
+import { setAccess } from '../shared/command-palette.js';
+import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
 import { startVersionCheck } from '../shared/version-check.js';
@@ -478,6 +480,7 @@ function draw() {
   renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, onSignOut: signOut });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) window.osBootDone?.(false);
+  if (!me.user) setAccess(null);
   if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
   if (inbox) setInboxCount(inbox.length);
   $('#hello').innerHTML = greeting();
@@ -1048,3 +1051,4 @@ window.addEventListener('storage', async (e) => {
   }
 });
 document.body.classList.add('ready');
+showWayBack($('main'));   // back from a setting that was found with Ctrl/⌘ + K here
