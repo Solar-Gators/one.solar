@@ -54,7 +54,7 @@ the mouse is on them, except where the computer is set to show less movement. **
 
 To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel alone scrolls the page. **Whole picture** goes back.
 
-- The garages come from Admin → Divisions & people: a division gets one as soon as one of its subsystems has parts on the car. All its
+- The garages come from Admin → Divisions & subsystems: a division gets one as soon as one of its subsystems has parts on the car. All its
   subsystems are named, so a new one (say, Strategy under Electrical) shows up by itself, and is a link once it has a Space.
 - A Space with no division, and one for inspection (VDR) or 3D printing outside those divisions, has a small bay beside them. Any
   other Space is in the list under the last door, **Other Spaces**.
@@ -67,7 +67,8 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 - Whose a part is: what a lead chose in the Vault, by the subsystem's id; otherwise the subsystem with the same name.
 - "No Space you can open" means it has none, or one this person may not see. The page can't tell which.
 - The model (about 4 MB) and the 3D library load after the page, only while the car is in sight. Without a model, or in a browser that
-  can't draw it, the list is there by itself.
+  can't draw it, the list is there by itself. The browser keeps the file (`shared/car-file.js`), so it's downloaded once per person and
+  computer: a new model replaces it, and signing out or someone else signing in removes it.
 - Everyone accepted on the team can read that one file and which subsystem its parts belong to (`pm_car_model`). The rest of the Vault stays
   as it was. **The file holds the names of its own parts and assemblies**, so don't add one with a name the team shouldn't see.
 
@@ -126,7 +127,7 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
   decides the rest (that column's status, that sprint, that parent). **Shift+Enter** or **More…** opens the full
   form with the title in it. Undo takes it away (it's archived).
 - **Sensible starting values.** A new item is yours (owner: you) and in the project's subsystem, or yours from
-  People (Admin → Divisions & people) when the project has none. Change either right away.
+  People when the project has none. Change either right away.
 - **Several at once.** Tick the box on rows or cards (Shift-click ticks a range; X ticks the one under the mouse)
   in List, Board, Backlog, Timeline or My work. A bar at the bottom changes their status, owner, due date, priority,
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
@@ -155,7 +156,7 @@ Two layers:
    them or make your own.
 
 **Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
-Chief Engineer in its division (Admin → Divisions & people) can do everything in it without being given a role:
+Chief Engineer in its division (People) can do everything in it without being given a role:
 archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
 - deleting items for good, which needs *Archive and delete items*;
 - moving the Space to another subsystem, making it private, or archiving it. That takes a role with both *Space
@@ -510,7 +511,7 @@ app says what matches a search and what each record is now. Adding an app needs 
   item shows what's left after other open items' reservations ("short by 4" in red when there isn't enough), and the
   part's page in Inventory lists **Reserved for projects**.
 - **CE divisions and subsystems**: the same list Inventory uses (`org_divisions` / `org_subsystems`, edited in Admin →
-  CE divisions & subsystems). A project has an owning division / subsystem and others taking part; new items take the
+  Divisions & subsystems). A project has an owning division / subsystem and others taking part; new items take the
   project's unless they say otherwise. Renaming keeps the link; history keeps the names of the time.
 - **Solar Evals**: nothing is sent to it and nothing is scored. "Copy what I finished" on My work gives a member a
   plain list to paste into a self-evaluation if they want to.
@@ -572,7 +573,7 @@ app says what matches a search and what each record is now. Adding an app needs 
 3. Check: the yellow "database needs an update" banner is gone for Admins; `/projects/` opens; the home screen shows
    the Projects card.
 4. First use (anyone with *Create projects*): Projects → **New project**, pick a template, add people in Settings →
-   People & roles. CE divisions and subsystems come from Admin → CE divisions & subsystems.
+   People & roles. CE divisions and subsystems come from Admin → Divisions & subsystems.
 5. Optional: **email / Teams** for Projects: Admin → Notifications → turn *Project updates* on.
 6. Optional: run [`supabase/ops/cron_projects.sql`](../supabase/ops/cron_projects.sql) once, so reminders and timed
    rules also run on days nobody opens Projects. Without it they run when someone does (at most every 30 minutes).
@@ -587,7 +588,7 @@ Nothing else needs configuring: no new secrets, buckets or GitHub settings.
 - **The database:** don't drop it unless you're sure. On a database with no project data worth keeping: unschedule
   `projects-timed` if you set it up; drop the `pm_*` tables and the `pm_*` / `pmx_*` functions; delete the
   `projects.*` permissions and their role grants; remove `project_update` from the `notifications` setting; delete 051
-  from the migration ledger (041); set `REQUIRED_SCHEMA_VERSION` back to 50. Test it on a copy first.
+  from the migration ledger (041); set `SCHEMA_VERSION` (`shared/version.js`) back to 50. Test it on a copy first.
 
 ## What it doesn't do (compared with Jira)
 

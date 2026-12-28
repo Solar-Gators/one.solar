@@ -8,7 +8,7 @@ import { watch, open, signUp } from './helpers.mjs';
 test('a page can make the top button its own; the arrow keeps everything else', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Ona Button', email: 'ona@ufl.edu', password: 'correct horse battery' }, ['admin']);
-  await open(page, '/events/', '.os-create-btn');
+  await open(page, '/events/#/events/stats', '.os-create-btn');   // a page with no button of its own
   const btn = page.locator('.os-create-btn');
   const more = page.locator('.os-create-more');
   const pop = page.locator('.os-create-pop');

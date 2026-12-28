@@ -56,9 +56,9 @@ export function withSteps(ledger, fn) {
 }
 
 /** Everything Finances shows about a season, from its rows: { lines, table, funds, sponsors, funding }. funding.onHand: in minus out. counted: the cards, if they're counted already. */
-export function seasonNumbers({ season, requests = [], purchases = [], funds = [], cards = [], stages = [], budgets = {}, ledger = null, counted = null }) {
+export function seasonNumbers({ season, requests = [], purchases = [], funds = [], cards = [], stages = [], budgets = {}, ledger = null, counted = null, asEnded = false }) {
   return withSteps(ledger, () => {
-    const lines = ledgerLines({ requests, purchases, field: budgets.field, season });
+    const lines = ledgerLines({ requests, purchases, field: budgets.field, season, asEnded });
     const table = budgetTable(lines, budgets.amounts, budgets.order, budgets.parents);
     const sources = funds.map((f) => ({ ...f }));
     const sponsors = { cards: (counted || countedCards(cards, stages)).map((c) => ({ ...c })) };
@@ -90,19 +90,26 @@ const key = (x) => String(x || '').trim().toLowerCase();
 export function endedSeason(past, { season, requests, purchases, funds, stages, budgets }) {
   const k = past?.kept;
   const now = countedCards(past?.cards || [], stages);
-  if (!k) return { season, requests, purchases, funds, counted: now, budgets, ledger: null, orgNames: new Map(), later: [] };
+  if (!k) return { season, asEnded: true, requests, purchases, funds, counted: now, budgets, ledger: null, orgNames: new Map(), later: [] };
   const was = new Map(k.requests.map((r) => [r.id, r]));
   const here = new Set(requests.map((r) => r.id));
   const then = countedCards(k.cards, k.stages);
   const paidThen = new Set(then.filter((c) => c.paid).map((c) => c.id));
   const later = now.filter((c) => c.paid && !paidThen.has(c.id));
   const isLater = new Set(later.map((c) => c.id));
-  return { season, funds, budgets: k.budgets || {}, ledger: k.ledger, later,
+  return { season, asEnded: true, funds, budgets: k.budgets || {}, ledger: k.ledger, later,
     // a request deleted from Orders since still counts: the money was spent
     requests: [...requests.map((r) => (was.has(r.id) ? { ...r, subsystem: was.get(r.id).subsystem, title: was.get(r.id).title } : r)), ...k.requests.filter((r) => !here.has(r.id))],
     purchases: [...purchases, ...k.purchases.filter((p) => p.request_id && !here.has(p.request_id) && !purchases.some((x) => x.id === p.id))],
     counted: [...then.filter((c) => !isLater.has(c.id)), ...later],
     orgNames: new Map(k.purchases.filter((p) => p.org_name).map((p) => [p.id, p.org_name])) };
+}
+
+/** What was kept of a season, with which order each refund was for (144). purchases: today's rows, which say it; an order counts here as it did then. */
+export function keptThen(kept, purchases) {
+  const status = new Map(kept.requests.map((r) => [r.id, r.status]));
+  const now = new Map(purchases.filter((p) => p.refund).map((p) => [p.id, p.refund]));
+  return { ...kept, purchases: kept.purchases.map((p) => (now.has(p.id) ? { ...p, refund: { ...now.get(p.id), status: status.get(now.get(p.id).request_id) || now.get(p.id).status } } : p)) };
 }
 
 /** A budget row of a season that ended: what's left is what wasn't spent, whatever was still approved then. */

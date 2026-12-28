@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
+import { postOnce } from '../once.js';
 import { spaceWords } from './core.js';
 
 function toError(e) {
@@ -45,7 +46,7 @@ export const pm = {
   /** Who leads a subsystem (118): user ids. */
   subsystemLeads: (id) => call('subsystem_leads', { p_sub: id }),
   myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', userId).order('main', { ascending: false })) : []),
-  /** Who is in a subsystem (Admin → Divisions & people): they can work in its Space without being added to it. */
+  /** Who is in a subsystem (People): they can work in its Space without being added to it. */
   subsystemPeople: async (id) => unwrap(await supabase.from('person_org').select('user_id, leads').eq('subsystem_id', id).order('leads', { ascending: false })),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
@@ -195,7 +196,10 @@ export const pm = {
   transition: (id, transitionId, p = {}) => call('pm_transition', { p_id: id, p_transition: transitionId, p }),
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
-  comment: (itemId, body, mentions) => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }),
+  /** Sent again after a lost connection it's still posted once (once.js). */
+  comment: (itemId, body, mentions) => postOnce(`item:${itemId}:comment`, 'item_comment', { item: itemId, body, mentions },
+    () => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }))
+    .catch((err) => { err.message = spaceWords(err.message); throw err; }),
   /** 139: pin a comment to the top of its item, or unpin it. */
   pinComment: (id, on) => call('pm_pin_comment', { p_id: id, p_on: on }),
   /** 139: a folder path next to the item's files (text only), and a name for a file, link or path. */

@@ -68,6 +68,12 @@ export function fmtDate(value) {
   return new Date(value).toLocaleDateString('en-US', opts);
 }
 
+/** A date in a list: "Dec 11"; the year only when it isn't this year (phones leave it out). */
+export const listDate = (value) => {
+  const full = fmtDate(value);
+  return `<span class="nowrap" title="${esc(full)}">${full.replace(/, (\d{4})$/, (all, y) => (Number(y) === new Date().getFullYear() ? '' : `<span class="yr">${all}</span>`))}</span>`;
+};
+
 export function fmtDateTime(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -184,6 +190,15 @@ export function neededWords(r) {
   const n = daysToNeeded(r);
   const days = (x) => `${x} day${x === 1 ? '' : 's'}`;
   return n < 0 ? `<span class="late-tag">${days(-n)} late</span>` : `<span class="needed-near">${n ? `in ${days(n)}` : 'today'}</span>`;
+}
+
+/** Lists: a needed-by date is red only once the request was sent and the day has passed, and it says by how much. */
+function neededCell(r) {
+  if (!r.needed_by) return '—';
+  const n = daysToNeeded(r);
+  if (n === null || n >= 0) return listDate(r.needed_by);
+  if (![STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)) return `<span class="needed-past">${listDate(r.needed_by)}</span>`;
+  return `<span class="overdue">${listDate(r.needed_by)}</span> <span class="needed-late">${-n} day${n === -1 ? '' : 's'} late</span>`;
 }
 
 /** Is `needed_by` today or earlier (and still in an open status)? */
@@ -306,7 +321,7 @@ export const COLUMNS = {
   requested: {
     label: 'Requested',
     className: 'nowrap',
-    cell: (r) => `<time datetime="${esc((r.created_at || '').slice(0, 10))}">${fmtDate(r.created_at)}</time>`,
+    cell: (r) => `<time datetime="${esc((r.created_at || '').slice(0, 10))}">${listDate(r.created_at)}</time>`,
     sort: (r) => r.created_at,
     defaultDir: 'desc',
     dirLabels: DATE_LABELS,
@@ -314,8 +329,9 @@ export const COLUMNS = {
   title: {
     label: 'Title',
     primary: true,
+    // One line: a long name is cut with "…"; how big the order is sits beside it (approvers notice a 30-item order).
     cell: (r) =>
-      `<a class="cell-title title-link" href="#/requests/${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a> ${showPriorityInLists(r.priority) ? priorityTag(r.priority) : ''}${seasonTag(r)}`,
+      `<span class="title-line"><a class="cell-title title-link" href="#/requests/${esc(r.request_number)}" title="${esc(r.title || 'Untitled request')}">${esc(r.title || 'Untitled request')}</a> ${showPriorityInLists(r.priority) ? priorityTag(r.priority) : ''}${seasonTag(r)}${r.items?.length > 1 ? `<span class="title-items">${r.items.length} items</span>` : ''}</span>`,
     sort: (r) => r.title,
   },
   requester: { label: 'Requester', cell: (r) => (r.requester ? personChip(r.requester) : '—'), sort: (r) => r.requester },
@@ -323,8 +339,7 @@ export const COLUMNS = {
   total: {
     label: 'Total',
     className: 'num',
-    // How big the order is, under its total (approvers notice a 30-item order).
-    cell: (r) => `${fmtMoney(r.total)}${r.items?.length > 1 ? `<div class="muted small nowrap">${r.items.length} items</div>` : ''}`,
+    cell: (r) => fmtMoney(r.total),
     sort: (r) => Number(r.total) || 0,
     defaultDir: 'desc',
     dirLabels: NUM_LABELS,
@@ -338,14 +353,15 @@ export const COLUMNS = {
   },
   neededBy: {
     label: 'Needed By',
-    cell: (r) => `<span class="${isOverdue(r) ? 'overdue' : ''}">${fmtDate(r.needed_by).replace(/, \d{4}$/, '<span class="yr">$&</span>')}</span>`,   // (phones leave out the year)
+    className: 'nowrap',
+    cell: neededCell,
     sort: (r) => r.needed_by,
     dirLabels: { asc: 'soonest first', desc: 'latest first' },
   },
   vendors: { label: 'Vendor', cell: (r) => esc(r.vendors.join(', ') || '—'), sort: (r) => r.vendors[0] },
   approvedOn: {
     label: 'Approved',
-    cell: (r) => fmtDate(r.latest_approval?.created_at),
+    cell: (r) => listDate(r.latest_approval?.created_at),
     sort: (r) => r.latest_approval?.created_at,
     dirLabels: { asc: 'oldest first', desc: 'newest first' },
   },
@@ -359,7 +375,7 @@ export const COLUMNS = {
       const age = r.status === STATUS.ORDERED && days >= 1
         ? ` <span class="${days > LATE_DELIVERY_DAYS ? 'late-tag' : 'muted small'}" title="Ordered ${days} days ago">${days} day${days === 1 ? '' : 's'}</span>`
         : '';
-      return fmtDate(d) + age;
+      return listDate(d) + age;
     },
     sort: (r) => r.order?.order_date,
     dirLabels: { asc: 'oldest first', desc: 'newest first' },
@@ -367,7 +383,7 @@ export const COLUMNS = {
   orderNumber: { label: 'Ticket #', cell: (r) => esc(r.order?.department_order_number || '—'), sort: (r) => r.order?.department_order_number },
   receivedOn: {
     label: 'Received',
-    cell: (r) => fmtDate(r.order?.received_date),
+    cell: (r) => listDate(r.order?.received_date),
     sort: (r) => r.order?.received_date,
     dirLabels: { asc: 'oldest first', desc: 'newest first' },
   },
@@ -441,35 +457,8 @@ export function pageTabs(group, active) {
     .join('')}</nav>`;
 }
 
-/**
- * One page header everywhere: the name on the left; on the right one main button, then this "⋯" with the rest.
- * items: buttons or links as HTML (blank ones are skipped). They keep their ids, so a page wires them as usual.
- */
-export function moreMenu(items, label = 'More actions') {
-  const list = items.filter(Boolean);
-  return list.length ? `<details class="head-more"><summary class="btn" aria-label="${esc(label)}" title="${esc(label)}">⋯</summary><div class="head-more-pop">${list.join('')}</div></details>` : '';
-}
-if (typeof document !== 'undefined') {
-  // picking something, a click elsewhere, or Esc closes it
-  document.addEventListener('click', (e) => document.querySelectorAll('details.head-more[open]').forEach((d) => {
-    if (!d.contains(e.target) || e.target.closest('.head-more-pop')) d.open = false;
-  }));
-  // placed against the window, so a scrolling table or tab row can't cut it off
-  document.addEventListener('toggle', (e) => {
-    const d = e.target;
-    if (!d.matches?.('details.head-more') || !d.open) return;
-    document.querySelectorAll('details.head-more[open]').forEach((x) => { if (x !== d) x.open = false; });
-    const pop = d.querySelector('.head-more-pop');
-    const r = d.querySelector('summary').getBoundingClientRect();
-    pop.style.left = `${Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8))}px`;
-    pop.style.top = `${r.bottom + 4 + pop.offsetHeight > innerHeight ? Math.max(8, r.top - pop.offsetHeight - 4) : r.bottom + 4}px`;
-  }, true);
-  addEventListener('scroll', () => document.querySelectorAll('details.head-more[open]').forEach((d) => { d.open = false; }), { passive: true });
-  document.addEventListener('keydown', (e) => {
-    const d = e.key === 'Escape' && document.querySelector('details.head-more[open]');
-    if (d) (d.open = false, d.querySelector('summary').focus());
-  });
-}
+// The "⋯" menu at the end of a page's header or a row (shared: Solar Evals has it too).
+export { moreMenu } from '../../shared/more-menu.js';
 
 /** Make clickable table rows navigate (event delegation, once per view). */
 export function bindRowLinks(el) {
@@ -657,3 +646,32 @@ export function adminSideNav(root) {
 
 /** Ask for a line of text in a one.solar dialog (shared/ask.js, which also has ask() for yes / no). */
 export { askText } from '../../shared/ask.js';
+
+/** What came back so far for a purchase on Finances (a ledger line): "$60.00 of $108.60". '' when nothing did. */
+export function refundedSoFar({ amount, refunded }) {
+  if (!(refunded > 0)) return '';
+  const more = Math.round((refunded - amount) * 100) / 100;
+  return more > 0 ? `${fmtMoney(refunded)}, ${fmtMoney(more)} more than it cost` : more === 0 ? `${fmtMoney(refunded)}, all of it` : `${fmtMoney(refunded)} of ${fmtMoney(amount)}`;
+}
+
+/** Why this much can't come back for a purchase: more than what's left of its cost. '' when it can. */
+export function tooMuchBack({ amount, refunded = 0 }, back) {
+  const left = Math.max(0, Math.round((amount - refunded) * 100) / 100);
+  if (back <= left) return '';
+  if (!(refunded > 0)) return `That's more than the ${fmtMoney(amount)} it cost.`;
+  return left ? `That's more than the ${fmtMoney(left)} that's left. It cost ${fmtMoney(amount)}, and ${fmtMoney(refunded)} was refunded already.` : `All of the ${fmtMoney(amount)} it cost was refunded already.`;
+}
+
+/** What to know before cancelling an order (144), as sentences. facts: api.cancelFacts(); refunded is null for who doesn't see Finances. */
+export function cancelNotes(facts) {
+  if (!facts) return [];
+  const back = Number(facts.refunded);
+  const total = Number(facts.total);
+  const here = (facts.here || []).map((x) => `"${x}"`);   // a name can have a comma in it
+  const names = here.length > 3 ? `${here.slice(0, 3).join(', ')} and ${here.length - 3} more` : here.join(', ');
+  return [
+    ...(back > 0 ? [back < total ? `${fmtMoney(back)} of its ${fmtMoney(total)} was refunded already, so cancelling takes the other ${fmtMoney(total - back)} off the budget.`
+      : back > total ? `${fmtMoney(back)} was refunded already, ${fmtMoney(back - total)} more than the ${fmtMoney(total)} it cost. Cancelling stops counting that ${fmtMoney(back - total)} too.`
+      : `Its ${fmtMoney(total)} was refunded already, so cancelling changes nothing in the budget.`] : []),
+    ...(here.length ? [`Already here: ${names}. Cancelling takes ${here.length === 1 ? 'its' : 'their'} cost off the budget too. To keep counting what came, don't cancel: use Edit items on the order to take off what isn't coming.`] : [])];
+}

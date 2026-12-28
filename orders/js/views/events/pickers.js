@@ -24,7 +24,7 @@ export function inviteFields(b, invite = { all: true }, { prefix = 'inv', allLab
       ${divs.length ? `<div class="field"><span class="label">Divisions and subsystems <span class="muted">(everyone in them)</span></span>
         <div class="ev-org">${divs.map((d) => `<div class="ev-org-div">${check(`${prefix}-division`, d.id, d.name, (inv.divisions || []).includes(d.id))}
           <div class="ev-org-subs">${b.subsystems.filter((s) => s.division_id === d.id && !s.archived_at).map((s) => check(`${prefix}-subsystem`, s.id, s.name, (inv.subsystems || []).includes(s.id))).join('')}</div></div>`).join('')}</div></div>`
-        : '<p class="hint">No divisions yet (Admin → CE divisions &amp; subsystems).</p>'}
+        : '<p class="hint">No divisions yet (Admin → Divisions &amp; subsystems).</p>'}
       <div class="field"><span class="label">Positions</span><div class="pm-checks">${b.positions.map((r) => check(`${prefix}-role`, r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
       <div class="field"><span class="label">People</span>${peoplePicker(b, `${prefix}-person`, inv.people || [])}</div>
     </div></div>`;

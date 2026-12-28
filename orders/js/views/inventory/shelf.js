@@ -1,13 +1,13 @@
 /**
  * Inventory's first page: what we have, with big − and + buttons. Made for someone in the shop with a phone and no
  * time: one tap takes one out, one tap puts one in, Undo fixes a slip. What's low or out comes first, and orders on
- * their way have a big "It arrived" button. The detailed tools (lots, moves, counts, reports) are on the other tabs.
+ * their way are above it: what arrived first, the rest folded to one line. The detailed tools (lots, moves, counts, reports) are on the other tabs.
  */
-import { esc, fmtDate, takeFlash, moreMenu, softReads } from '../../ui.js';
+import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
 import { inv } from '../../inventory/api.js';
 import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot } from '../../inventory/simple.js';
-import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId } from './kit.js';
+import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
 import { matches } from './items.js';
 import { askPlace } from './place.js';
 import { addItemDialog, editItemDialog } from './itemDialog.js';
@@ -52,21 +52,34 @@ export async function renderInvShelf(el, ctx) {
     orders.get(l.request_id).lines.push(l.item_name);
   }
 
+  const orderRow = (o) => `<li><div><strong>${esc(o.title || o.request_number)}</strong>
+      <div class="muted small">${esc(o.request_number)}${o.ordered_on ? ` · ordered ${listDate(o.ordered_on)}` : ''} · ${esc(o.lines.slice(0, 3).join(', '))}${o.lines.length > 3 ? ` and ${o.lines.length - 3} more` : ''}</div></div>
+    <button type="button" class="btn btn-sm shelf-arrived" data-arrived="${esc(o.request_id)}" aria-label="${o.here ? 'Add to inventory' : 'Mark as received'}: ${esc(o.title || o.request_number)}">${o.here ? 'Add to inventory' : 'Mark as received'}</button></li>`;
+  const arrivedBox = () => {
+    const rows = [...orders.values()].filter((o) => o.here);
+    return rows.length ? `<section class="shelf-wait"><h2>Arrived, not on a shelf yet <span>${rows.length}</span></h2>${shortList(rows.map(orderRow))}</section>` : '';
+  };
+  /** Still on the way: up to three in view; more than that is one line until it's opened. */
+  const comingBox = () => {
+    const rows = [...orders.values()].filter((o) => !o.here).sort((x, y) => String(x.ordered_on || '9').localeCompare(String(y.ordered_on || '9')));
+    if (!rows.length) return '';
+    const list = `<ul>${rows.map(orderRow).join('')}</ul>`;
+    if (rows.length <= 3) return `<section class="shelf-wait"><h2>Still on the way <span>${rows.length}</span></h2>${list}</section>`;
+    return `<details class="shelf-wait"><summary><h2>Still on the way <span>${rows.length} orders${rows[0].ordered_on ? `, the oldest from ${listDate(rows[0].ordered_on)}` : ''}</span></h2></summary>${list}</details>`;
+  };
+
   let view = ctx.params.query?.get('show') || '';
   if (!['chem', 'low', 'all'].includes(view)) { try { view = localStorage.getItem(VIEW) || ''; } catch { view = ''; } }
   if (!['chem', 'low', 'all'].includes(view) || (view === 'chem' && !chem.size)) view = chem.size ? 'chem' : 'all';
   let q = ctx.params.query?.get('q') || '';
 
   el.innerHTML = `${takeFlash()}<div data-made></div>${header('Inventory', 'Used one up? Tap "Used 1". That\'s all it takes.',
-    `${can.receive() ? '<button type="button" class="btn btn-primary" data-new data-shortcut="create">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
+    `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
     ${load.note()}
-    ${orders.size ? `<section class="card shelf-orders"><div class="card-head"><h2>Waiting to arrive</h2></div>
-      <ul>${[...orders.values()].map((o) => `<li><div><strong>${esc(o.title || o.request_number)}</strong>
-          <div class="muted small">${o.here ? '<span class="shelf-warn">Arrived, but not in inventory yet</span> · ' : ''}${esc(o.request_number)}${o.ordered_on ? ` · ordered ${esc(fmtDate(o.ordered_on))}` : ''} · ${esc(o.lines.slice(0, 3).join(', '))}${o.lines.length > 3 ? ` and ${o.lines.length - 3} more` : ''}</div></div>
-        <button type="button" class="btn btn-primary shelf-arrived" data-arrived="${esc(o.request_id)}">${o.here ? 'Add to inventory' : 'Mark as received'}</button></li>`).join('')}</ul></section>` : ''}
+    ${orders.size ? `<div class="shelf-orders">${arrivedBox()}${comingBox()}</div>` : ''}
     ${!items.length && can.receive() ? `<section class="card shelf-start"><h2>Set up the inventory</h2>
       <p>The ${presetsLeft([]).length} things from last time are ready to go. Walk around with your phone and type how many there are of each.</p>
-      <a class="btn btn-primary btn-lg" href="#/inventory/first-count">Start with last time's list</a></section>` : ''}
+      <a class="btn btn-lg" href="#/inventory/first-count">Start with last time's list</a></section>` : ''}
     <div class="shelf-bar">
       <input type="search" data-q placeholder="Find something…" aria-label="Find something in inventory" value="${esc(q)}" autocomplete="off">
       <div class="shelf-tabs" role="group" aria-label="Show">
@@ -117,7 +130,7 @@ export async function renderInvShelf(el, ctx) {
     el.querySelectorAll('[data-view]').forEach((t) => t.setAttribute('aria-pressed', String(!q && t.dataset.view === view)));
     const toOrder = items.filter((i) => isLow(i) && !levelOf(i).coming);
     el.querySelector('[data-low-bar]').innerHTML = view === 'low' && !q && toOrder.length
-      ? `<div class="shelf-low-bar"><span>${toOrder.length} thing${toOrder.length === 1 ? '' : 's'} to order</span><button type="button" class="btn btn-primary" data-order-all>Start the order</button></div>` : '';
+      ? `<div class="shelf-low-bar"><span>${toOrder.length} thing${toOrder.length === 1 ? '' : 's'} to order</span><button type="button" class="btn" data-order-all>Start the order</button></div>` : '';
   };
   const draw = () => {
     const rows = shown();
@@ -263,13 +276,22 @@ export async function renderInvShelf(el, ctx) {
     await ctx.rerender();
     toast(`${r.name} added to inventory.`);
   });
-  el.querySelector('[data-q]').addEventListener('input', (e) => ((q = e.target.value.trim()), draw()));
+  /** The search is in the address, so it's still there after an item is changed, or on the way back. */
+  const keepAddress = () => {
+    const p = new URLSearchParams(ctx.params.query);
+    if (q) p.set('q', q);
+    else p.delete('q');
+    history.replaceState(history.state, '', `${location.hash.split('?')[0]}${p.size ? `?${p}` : ''}`);
+  };
+  el.querySelector('[data-q]').addEventListener('input', (e) => ((q = e.target.value.trim()), keepAddress(), draw()));
   el.querySelector('.shelf-tabs').addEventListener('click', (e) => {
     const t = e.target.closest('[data-view]');
     if (!t) return;
     view = t.dataset.view;
     q = '';
     el.querySelector('[data-q]').value = '';
+    ctx.params.query?.delete('show');   // they picked another one
+    keepAddress();
     try { localStorage.setItem(VIEW, view); } catch { /* fine without it */ }
     draw();
   });
@@ -286,6 +308,7 @@ export async function renderInvShelf(el, ctx) {
     else order([byId(buy)]);
   });
   el.querySelector('[data-low-bar]').addEventListener('click', (e) => e.target.closest('[data-order-all]') && order(items.filter((i) => isLow(i) && !levelOf(i).coming)));
+  shortListClicks(el);
   el.querySelector('.shelf-orders')?.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-arrived]');
     if (!t) return;

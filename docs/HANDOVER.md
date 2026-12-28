@@ -33,7 +33,7 @@ Four things run as one person, and stop when that person leaves:
 small change while you watch.
 
 **April: the accounts, together, in one sitting.** Tick a line once the new person has signed in themselves.
-- [ ] **one.solar:** Admin → Users → give them the **Admin** role.
+- [ ] **one.solar:** People → Edit → give them the **Admin** role.
 - [ ] **Password manager:** they can open it, and it holds the Supabase database password, `CRON_SECRET`, the backup passphrase, the
       team Gmail's password and app password, and the Power Automate `FLOW_URL`.
 - [ ] **Supabase:** Organization settings → **Team** → invite them as **Owner** (a Developer can't do everything needed).

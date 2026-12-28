@@ -8,6 +8,8 @@
  */
 import { esc } from '../../ui.js';
 import { supabase } from '../../supabase.js';
+import { carFile, dropCarFile } from '../../../../shared/car-file.js';
+import { draftOwner, signedOutOnPurpose } from '../../../../shared/drafts.js';
 import { bySubsystem, subsystemOf } from '../../car/areas.js';
 import { kindOf } from '../../car/pit.js';
 import { lookOf, weatherNow, sunAt } from '../../car/outside/sky.js';
@@ -277,12 +279,19 @@ export function bindCar(el, b, model) {
     if (!probe) return trouble('This browser can\'t show the car in 3D.', false);
     probe.getExtension('WEBGL_lose_context')?.loseContext();
     try {
-      const [{ openModel }, blob] = await Promise.all([import('../../car/model.js'), file?.path === model.path ? file.blob : fetchFile(model.path)]);
+      let [{ openModel }, blob] = await Promise.all([import('../../car/model.js'), file?.path === model.path ? file.blob : fetchFile(model.path)]);
       file = { path: model.path, blob };
       const mine = { path: model.path, ...now };
-      mine.view = await openModel(blob, {
+      const show = () => openModel(blob, {
         onPick: (area, part, e) => mine.tap(area, e), onHover: (at, e) => mine.hover(at, e),
         plain: { cls: 'pm-car-canvas', label: 'The team\'s car in 3D, with a garage for each division. Every Space is also in the list below it.', fold: (found) => mine.fold(found), moved: () => mine.moved() },
+      });
+      mine.view = await show().catch(async (e) => {
+        if (!e?.unreadable) throw e;
+        await dropCarFile();   // a kept file that can't be read: once more, from the start
+        blob = await fetchFile(model.path);
+        file = { path: model.path, blob };
+        return show();
       });
       if (!stage.isConnected) return mine.view.dispose();   // they've gone to another page meanwhile
       shown?.view.dispose();
@@ -312,10 +321,14 @@ export function bindCar(el, b, model) {
   leave();
 }
 
-async function fetchFile(path) {
-  const { data, error } = await supabase.storage.from('vault-models').download(path);
-  if (error) throw error;
-  return data;
+/** The model's file: the one this browser kept, or downloaded. */
+function fetchFile(path) {
+  const who = draftOwner();
+  return carFile(path, who, async () => {
+    const { data, error } = await supabase.storage.from('vault-models').download(path);
+    if (error) throw error;
+    return data;
+  }, () => draftOwner() === who && !signedOutOnPurpose());
 }
 
 /** Let go of the car when its page is taken away. A redraw of the same page has already moved it by then. */

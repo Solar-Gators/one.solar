@@ -9,7 +9,8 @@
  *
  * No page and no React in here, so tests/gatorwire.test.mjs can run it. `npm run gatorwire` copies it to gatorwire/.
  */
-import { contactOf, nodeOf, openView, readDrawing } from './runs.js';
+import { contactOf, nodeOf, openView, pathOf, readDrawing, runsOfWires, wiringIndex } from './runs.js';
+import { combineLegends } from './legend.js';
 
 export const KINDS = { component: 'components', connector: 'connectors', junction: 'junctions', wire: 'segments' };
 export const kindOfList = (list) => Object.keys(KINDS).find((k) => KINDS[k] === list);
@@ -141,6 +142,7 @@ const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.
  */
 export function combineFacts(base, mine, theirs) {
   if (![base, mine, theirs].every((r) => r && typeof r === 'object' && !Array.isArray(r) && r.id !== undefined)) return null;
+  if (base.schema_version !== undefined) return combineProject(base, mine, theirs);
   const changed = (r) => {
     const keys = new Set([...Object.keys(base), ...Object.keys(r)]);
     keys.delete('overrides');
@@ -157,6 +159,22 @@ export function combineFacts(base, mine, theirs) {
   const out = structuredClone(theirs);
   for (const k of m.top) if (mine[k] === undefined) delete out[k]; else out[k] = structuredClone(mine[k]);
   for (const k of m.over) out.overrides = { ...out.overrides, [k]: structuredClone(mine.overrides?.[k]) ?? { state: 'UNSET' } };
+  return out;
+}
+
+/** The project's own record: its name, colors, legend… Each is kept on its own, and the legend row by row. */
+function combineProject(base, mine, theirs) {
+  const out = structuredClone(theirs);
+  for (const key of new Set([...Object.keys(base), ...Object.keys(mine), ...Object.keys(theirs)])) {
+    if (same(mine[key], base[key]) || same(mine[key], theirs[key])) continue;
+    let value = mine[key];
+    if (!same(theirs[key], base[key])) {
+      if (key !== 'legend') return null;
+      value = combineLegends(base.legend, mine.legend, theirs.legend);
+      if (value === false) return null;
+    }
+    if (value === undefined || value === null) delete out[key]; else out[key] = structuredClone(value);
+  }
   return out;
 }
 
@@ -235,7 +253,7 @@ export function exportWith(data, { dataset: ds, partById, diagram, entityOf }) {
   data.opens = {};
   for (const id of new Set(entityOf.values())) {
     const link = ds.links.find((l) => l.id === id);
-    const target = link ? { link: id, wires: linkWires(ds, link, data.runs[id]), nodes: data.runs[id]?.nodes } : { node: id };
+    const target = link ? { link: id, wires: linkWires(ds, link, data.runs[id], drawing.lines), nodes: data.runs[id]?.nodes } : { node: id };
     if (!link && !data.nodes[id]) continue;
     if (link && !data.runs[id]) continue;
     const view = openView(ds, drawing, target);
@@ -244,12 +262,21 @@ export function exportWith(data, { dataset: ds, partById, diagram, entityOf }) {
   return data;
 }
 
-/** The wires on a line of the drawing: the ones recorded on it, what GatorWire works out, or any straight between its ends. */
-export function linkWires(ds, link, run) {
+/**
+ * The wires on a line of the drawing: the ones recorded on it, what GatorWire works out, and any straight between its ends
+ * (unless another of the `lines` between the same two things has it). A recorded wire that never comes past both ends isn't
+ * on this line any more: its number went to another wire since. They only count when there's nothing better.
+ */
+export function linkWires(ds, link, run, lines = []) {
   const known = [...new Set([...(link?.conductor_ids ?? []), ...(run?.conductors ?? [])])].filter((id) => ds.segments.some((s) => s.id === id));
   const [a, b] = [run?.nodes?.[0], run?.nodes?.at(-1)];
-  if (known.length || !a || !b) return known;
-  return ds.segments.filter((s) => { const ends = [nodeOf(s.end_a), nodeOf(s.end_b)]; return ends.includes(a) && ends.includes(b); }).map((s) => s.id);
+  if (!a || !b || a === b) return known;
+  const beside = new Set(lines.filter((l) => l.id !== link?.id && ((l.a === a && l.b === b) || (l.a === b && l.b === a))).map((l) => l.id));
+  const theirs = new Set(ds.links.filter((l) => beside.has(l.id)).flatMap((l) => l.conductor_ids ?? []));
+  const straight = ds.segments.filter((s) => { const ends = [nodeOf(s.end_a), nodeOf(s.end_b)]; return ends.includes(a) && ends.includes(b) && !theirs.has(s.id); }).map((s) => s.id);
+  const ix = wiringIndex(ds);
+  const right = known.filter((id) => runsOfWires(ix, [id]).some((r) => { const path = pathOf(r); return path.includes(a) && path.includes(b); }));
+  return right.length || straight.length ? [...new Set([...right, ...straight])] : known;
 }
 
 /** What isn't connected yet, in plain words. */

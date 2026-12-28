@@ -10,9 +10,11 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
  *   pick(wire), node(id)  what was clicked on the board      table(list, ids)  open "Parts & wires"
  *   files, more       the toolbar's file buttons, for the "•••" menu on phones and the page of a car without a drawing
  *   loaded            the drawing that's open
+ *   store             the project that's open, and the way to change it
  *   want, take()          what the search box asked the panel to show
+ *   wantBoard, toBoard()  the line that was double clicked: its panel opens as the board (wire-click.js)
  */
-export const live = { pick: null, node: null, table: null, want: null, take: null, files: null, more: null, loaded: null };
+export const live = { pick: null, node: null, table: null, want: null, take: null, files: null, more: null, loaded: null, store: null, wantBoard: null, toBoard: null };
 
 export function useEscape(close) {
   React.useEffect(() => {
@@ -49,14 +51,47 @@ export function useKeepsCursor(ref) {
   React.useLayoutEffect(() => { if (had && document.activeElement === document.body) ref.current?.focus({ preventScroll: true }); });
 }
 
-/** Closes a menu on Escape (and nothing behind it) or a press anywhere else. */
+/** Closes a menu on Escape (and nothing behind it) or a press anywhere else. Text that isn't saved yet is put back first. */
 export function useAway(open, ref, close) {
   React.useEffect(() => {
     if (!open) return undefined;
     const press = (e) => { if (!ref.current?.contains(e.target)) close(); };
-    const key = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } };
+    const typing = (el) => el.dataset?.saved !== undefined && el.value !== el.dataset.saved;
+    const key = (e) => { if (e.key === 'Escape' && !typing(e.target)) { e.stopImmediatePropagation(); close(true); } };
     addEventListener('pointerdown', press, true);
     addEventListener('keydown', key, true);
     return () => { removeEventListener('pointerdown', press, true); removeEventListener('keydown', key, true); };
   }, [open]);
+}
+
+/** Text that is saved when you leave it, press Enter, or close the window while still typing. Escape puts it back. */
+export function Text({ label, text, hint, save, suggest, long, onEnter, autoFocus, max }) {
+  const [draft, setDraft] = React.useState(text);
+  // It changed (saved, undone, a teammate): show that, unless something else is being typed here.
+  const shown = React.useRef(text);
+  React.useEffect(() => {
+    if (shown.current === text) return;
+    if (draft === shown.current || done.current) { setDraft(text); done.current = false; }
+    shown.current = text;
+  }, [text]);
+  const now = React.useRef();
+  now.current = { draft, text, save };
+  const done = React.useRef(false);
+  const commit = () => {
+    const { draft: d, text: t, save: s } = now.current;
+    if (done.current || d.trim() === t) return true;
+    done.current = true;
+    if (s(d.trim()) !== false) return true;
+    return done.current = false;   // it couldn't be read: still to do
+  };
+  React.useEffect(() => { done.current = false; return () => { commit(); }; }, []);
+  const id = React.useId();
+  return h(React.Fragment, null,
+    h(long ? 'textarea' : 'input', { 'aria-label': label, value: draft, placeholder: hint, rows: long ? 3 : undefined, maxLength: max, 'data-saved': text, list: suggest?.length ? id : undefined, spellCheck: !!long, autoFocus, onFocus: autoFocus ? (e) => e.target.select() : undefined,
+      onChange: (e) => { done.current = false; setDraft(e.target.value); }, onBlur: () => { commit(); },
+      onKeyDown: (e) => {
+        if (e.key === 'Enter' && !long && commit()) onEnter?.();
+        if (e.key === 'Escape') { e.stopPropagation(); setDraft(text); }
+      } }),
+    suggest?.length ? h('datalist', { id }, suggest.map((s) => h('option', { key: s, value: s }))) : null);
 }

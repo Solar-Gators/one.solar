@@ -110,12 +110,16 @@ const ROUTES = {
   manage: renderManage,
 };
 
+let shownHash = null;   // the page on screen
 async function route() {
   const [section = '', ...rest] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const page = ROUTES[section] || renderNotFound;
   setActiveNav(section === 'need' ? 'needs' : section === 'profile' ? 'directory' : section);
   directoryRows = [];
+  // the same page after an RSVP, an approval or a save: it stays where it is
+  const same = location.hash === shownHash;
+  const y = window.scrollY;
   try {
     const html = await page(rest, params);
     if (html !== undefined) main.innerHTML = flashHTML() + emailBanner() + html;
@@ -123,7 +127,11 @@ async function route() {
   } catch (err) {
     main.innerHTML = `<div class="alert alert-error">${esc(err.message)}</div>`;
   }
-  window.scrollTo(0, 0);
+  shownHash = location.hash;
+  window.scrollTo(0, same ? y : 0);
+  // its message is at the top of the page: said where they are too, when that's out of view
+  const said = main.querySelector(':scope > .flash');
+  if (said && said.getBoundingClientRect().bottom < 0) toast(said.textContent, said.matches('.alert-error') ? 'bad' : 'ok');
 }
 
 function flashHTML() {
@@ -603,7 +611,7 @@ async function saveProfile(f) {
 // Alumni who were never on one.solar (or whose account is gone) sign up here, with any email address (052's
 // handle_new_user lets a sign-up marked { sgaa: 'alum' } through). They're a Guest until someone with
 // "Approve alumni" approves them (Manage → Alumni). Members who graduate don't come here: a lead marks them
-// Graduated in Admin → Users.
+// Graduated in People.
 const JOIN_KEY = 'sgaa-join';   // what they typed, kept while they confirm their email (same browser)
 const savedJoin = () => {
   try { return JSON.parse(localStorage.getItem(JOIN_KEY)) || null; } catch { return null; }
@@ -784,7 +792,7 @@ async function manageAlumni() {
   const queue = await rows(sb.rpc('sgaa_alumni_queue'));
   return `<p class="muted">People who signed up on this hub to join as an alum. Approve the ones you recognize.</p>
     ${howItWorks(`<p>Once approved they can contact the team, RSVP to events and see the alumni directory (never the team's apps).
-    Graduating members don't show up here: mark them <strong>Graduated</strong> in <a href="${esc(appUrl('admin/#/admin/users'))}">Admin → Users</a>.</p>`, { id: 'sgaa-alumni-queue' })}
+    Graduating members don't show up here: mark them <strong>Graduated</strong> in <a href="${esc(appUrl('people/#/people'))}">People</a>.</p>`, { id: 'sgaa-alumni-queue' })}
   <div class="alert alert-error form-error" hidden></div>
   ${queue.length ? `<div class="stack">${queue.map((q) => `<div class="card alum-req">
     <div class="alum-req-body">

@@ -18,7 +18,11 @@ app's stylesheet: dark mode only follows the variables.
 
 ## A page
 - **Header:** `.page-header`: the name on the left; on the right **one** main button, then `moreMenu([...])` ("⋯") with
-  the rest. One main (orange) button per page.
+  the rest.
+- **One orange button on the screen.** Mark the page's main button `data-main="New request"` and leave it a plain `.btn`: the
+  top bar shows it ([`main-action.js`](../../shared/main-action.js)), and on a phone it stays on the page in white. Draw it only
+  for people who may use it; everyone else gets "+ Create". A form's Save or Submit is `.btn-primary`, and then the top bar's
+  button turns white by itself. Buttons in rows and cards are plain.
 - **Explanations** go behind one "How this works" line: `howItWorks()` in [`shared/help.js`](../../shared/help.js).
 - **Tabs:** `.page-tabs`. Keep the ones people use in view; a page's settings are a gear at the end, as in a Workbench Space. Only a
   long row puts the rest in a "More ▾" tab.
@@ -68,9 +72,17 @@ app's stylesheet: dark mode only follows the variables.
   `softReads()` (`orders/js/ui.js`) and put `note()` near the top, which says what's missing. If it's money, a check for
   duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
-
 - **Someone else signed in in another tab:** the page is cleared and locked (`shared/person-lock.js`). A page that makes its
   own Supabase client passes `global: { fetch: personFetch }` and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
+
+## Staying where you are
+An action doesn't mean the person is finished. After a save, a comment, an approval or a tick, the page stays: same scroll,
+open sections, filters and half-typed text. It closes or moves on only when they say so, or when the thing itself is gone.
+- `rerender()` does this by itself ([`keepPlace.js`](../../orders/js/keepPlace.js)), and Back returns to the same spot in a
+  list. Don't scroll to the top after a save: the message is a toast, seen from anywhere.
+- A box that can be half filled in gets a `data-typing` name with the record's id in it
+  ([`keepTyping.js`](../../orders/js/keepTyping.js)); after saving it, `typed(name)`.
+- Filters, a search and "Show more" live in the address or in the module, not in a variable inside the view.
 
 ## Record pages (a request, a part, an event, an item)
 The same three parts are ready for any app: watching ([`watch.js`](../../orders/js/watch.js)), Activity with comments
@@ -80,6 +92,21 @@ The same three parts are ready for any app: watching ([`watch.js`](../../orders/
 ## Phones and keyboards
 - Look at 375 px wide. Nothing may scroll sideways except a table or a tab row; buttons people tap are at least 38 px high.
 - Everything clickable works with the keyboard and shows focus; an icon-only button has an `aria-label`.
+
+## Settings
+
+- `shared/settings-list.js` is the one list of everything people can change, in every app: name, one line, address and the
+  spot on the page, who may change it, and the words people would type for it. New settings page, or a setting that moved?
+  Change it there. `tests/settingsList.test.mjs` fails when a page is missing or an address or spot doesn't exist.
+- `shared/find-words.js` is the search over a short list: everyday words, beginnings of words, small typing mistakes, any order.
+- `orders/js/findBox.js` is the search box with suggestions under it. `shared/spot.js` marks the place an address ending in
+  `?spot=<id>` points at.
+- A settings page is rows (`orders/js/setRows.js`): the name and one short line on the left, the control on the right, in
+  named groups. The longer explanation goes behind the small "?" (`help`). On / off is `setSwitch`; a text box is `wide`.
+- "Where this shows" on a settings page comes from the entry's `shows` in the list (`showsLine`). The other way, a page has at
+  most one button to its settings (`settingsButton`), seen only by whoever may change them.
+- A new permission also gets everyday words in `PERMISSION_WORDS` (`orders/js/whoCan.js`), for "Who can do this?" on
+  Roles & permissions. `tests/whoCan.test.mjs` fails without them, and checks the answers against the database.
 
 ## Words
 Written for a student who joined last week. Short sentences, no database words, sentence case, buttons that say what they

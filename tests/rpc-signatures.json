@@ -69,6 +69,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_funding": {
+  "args": "p_season text, p_sponsors boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_gated_move": {
   "args": "p_item uuid, p_from uuid, p_to uuid",
   "returns": "boolean",
@@ -256,6 +261,11 @@
  },
  "budget_use": {
   "args": "p_except uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "cancel_facts": {
+  "args": "p_id uuid",
   "returns": "jsonb",
   "anon": false
  },
@@ -814,6 +824,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "finance_refunds": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "finish_season_people": {
   "args": "",
   "returns": "text[]",
@@ -1239,6 +1254,26 @@
   "returns": "boolean",
   "anon": false
  },
+ "order_line_total": {
+  "args": "p_quantity numeric, p_price numeric",
+  "returns": "numeric",
+  "anon": false
+ },
+ "orders_link_subsystem": {
+  "args": "p_choice text, p_subsystem uuid",
+  "returns": "bigint",
+  "anon": false
+ },
+ "orders_subsystem_links": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "orders_unlink_subsystem": {
+  "args": "p_change bigint",
+  "returns": "void",
+  "anon": false
+ },
  "org_add_subsystems": {
   "args": "p_division uuid, p_names text[]",
   "returns": "integer",
@@ -1251,6 +1286,11 @@
  },
  "org_archive_subsystem": {
   "args": "p_id uuid, p_archived boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "org_choose_leads": {
+  "args": "p_subsystem uuid, p_people uuid[]",
   "returns": "void",
   "anon": false
  },
@@ -1319,6 +1359,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "os_save_once": {
+  "args": "p_once uuid, p_what text, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "os_watch": {
   "args": "p_kind text, p_id uuid, p_user uuid, p_on boolean",
   "returns": "void",
@@ -1332,6 +1377,11 @@
  "person_org_fill_from_evals": {
   "args": "",
   "returns": "integer",
+  "anon": false
+ },
+ "person_save": {
+  "args": "p_user uuid, p_roles text[], p_items jsonb",
+  "returns": "void",
   "anon": false
  },
  "pm_accept": {

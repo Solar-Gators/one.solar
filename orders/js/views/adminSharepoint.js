@@ -51,7 +51,7 @@ export async function renderAdminSharepoint(el) {
           <td class="num" data-label="Files">${counts[i] === null ? '—' : counts[i].toLocaleString()}</td>
           <td data-label="Hidden"><input type="checkbox" data-sp-hidden aria-label="Hide ${esc(c.folder)}" ${c.hidden ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">No channels yet. They appear after the SharePoint sync has run.</p>'}
-      <p class="hint">Private channels (like Chiefs and Leads) aren't synced. ${divName.size ? '' : 'Add divisions and subsystems under CE divisions &amp; subsystems first.'}</p>
+      <p class="hint">Private channels (like Chiefs and Leads) aren't synced. ${divName.size ? '' : 'Add divisions and subsystems under Divisions &amp; subsystems first.'}</p>
     </section>`;
 
   el.querySelectorAll('tr[data-folder]').forEach((tr) => {

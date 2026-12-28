@@ -101,9 +101,11 @@ test.describe('signed in as an Admin', () => {
     await expect(page.locator('#auth-form')).toHaveCount(0);
   });
 
-  test('Admin loads the Users page', async () => {
-    await open(page, '/admin/#/admin/users', '#app table');
-    await expect(page.locator(`tr[data-user] a[title^="${ADMIN.email}"]`)).toBeVisible();   // one line each: the email is on the name
+  test('Admin loads; its old Users address opens People, where everyone can be edited', async () => {
+    await open(page, '/admin/#/admin/roles', '#roles');
+    await open(page, '/admin/#/admin/users', '[data-user] [data-edit]');
+    await expect(page).toHaveURL(/\/people\/#\/people$/);
+    await expect(page.locator(`[data-user] a[title^="${ADMIN.email}"]`)).toBeVisible();   // one line each: the email is on the name
   });
 
   test('Solar Evals loads', async () => {
@@ -205,8 +207,16 @@ test.describe('signed in as an Admin', () => {
       await open(page, '/orders/', '#os-version-banner.updating');
       await open(page, '/evals/?fake', '#os-version-banner.updating');
       await setSchema(+1);
-      await open(page, '/orders/', '#os-version-banner.reload');
+      await open(page, '/orders/', '#os-version-banner.updating');   // the new pages aren't there yet: nothing to reload
+      await expect(page.locator('#os-version-banner')).toContainText('on its way');
+      await expect(page.locator('#os-version-banner [data-version-reload]')).toHaveCount(0);
+      // …and once they are (the server hands out a build with a commit, and a newer version.json): Reload.
+      await page.route('**/shared/version.js*', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace("VERSION = 'dev'", "VERSION = 'old'") }); });
+      await page.route('**/version.json*', (route) => route.fulfill({ json: { sha: 'new' } }));
+      await open(page, '/evals/?fake', '#os-version-banner.reload [data-version-reload]');
     } finally {
+      await page.unroute('**/shared/version.js*');
+      await page.unroute('**/version.json*');
       await setSchema(0);
     }
   });
@@ -236,9 +246,12 @@ test.describe('signed in as an Admin', () => {
     await page.locator('.os-ptabs [data-tab="requests"]').click();
     await expect(page).toHaveURL(/\?tab=requests$/);
     await expect(page.locator('.os-ptabs [data-tab="requests"]')).toHaveAttribute('aria-selected', 'true');
-    // Admin → Users links each name to their page
-    await open(page, '/admin/#/admin/users', '#app table');
-    await expect(page.locator('#app table a.os-plink').first()).toHaveAttribute('href', /people\/#\/people\//);
+    // Edit links to their page too
+    await open(page, '/people/#/people', '[data-edit]');
+    await page.locator('[data-edit]').first().click();
+    await expect(page.locator('.ppl-panel > form > a')).toHaveAttribute('href', /people\/#\/people\//);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ppl-panel')).toHaveCount(0);
   });
 
   test('GatorWire and the CE Scope Map load while signed in', async () => {

@@ -7,7 +7,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, setFlash, askText } from '../ui.js';
+import { esc, fmtMoney, fmtDate, setFlash, askText, cancelNotes } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { STEPS, COMMITTED, SPENT, NO_CATEGORY, GROUPS, groupOf, moneyOf, linesIn, nextStep, stepForAll, needsReceipt, stepOf } from '../ledger.js';
 import { seasonYears, monthsOf, monthIn } from '../financeMath.js';
@@ -84,7 +84,8 @@ export const pickFile = () => new Promise((done) => {
 
 /** Cancelling a request asks why, and tells whoever asked for it. */
 export async function cancelLine(l, s) {
-  const reason = await askText({ title: `Cancel ${l.number}?`, label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', danger: true, multiline: true });
+  const facts = await api.cancelFacts(l.request.id).catch((err) => (console.error(err), null));   // cancelling works without it
+  const reason = await askText({ title: `Cancel ${l.number}?`, warn: cancelNotes(facts).join(' '), label: `Why is "${l.description}" cancelled?`, hint: `${l.request.requester || 'The requester'} is told.`, placeholder: 'e.g. Found spares in the shop', ok: 'Cancel request', danger: true, multiline: true });
   if (!reason?.trim()) return;
   try {
     await api.cancelRequest(l.request.id, reason);

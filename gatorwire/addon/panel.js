@@ -7,9 +7,10 @@
  *   Extras       the "Parts & wires" window and the card that shows when you point at something
  *   TableButton  its button in the toolbar        CardFacts  the line under each name on the board
  *   Picked       tells the panel which wire was clicked on the board
+ * A click or double click on a line: wire-click.js. "How this works" and its legend: how.js, legend.js.
  * Which wires go where: runs.js. The facts: facts.js. The drawing itself: drawing.js. The toolbar: toolbar.js.
  */
-import { React, cx, h, live, plural, use, useEscape, useKeepsCursor, useWindow } from './ui.js';
+import { React, Text, cx, h, live, plural, use, useEscape, useKeepsCursor, useWindow } from './ui.js';
 import { contactOf, nodeOf, onDrawing, openView, readDrawing } from './runs.js';
 import {
   COLOURS, CONNECTOR_TYPES, FACTS, GAUGES, KINDS, STATES, UNITS, cleanGauge, combineFacts, exportWith, factText, fromMm, gaugeText, keepFacts, linkWires,
@@ -17,7 +18,10 @@ import {
 } from './facts.js';
 import { Lanes, wayOf } from './board.js';
 import { follow, lightUp, reachable, shapeOf } from './drawing.js';
-import { Empty, How, InMore, Toolbar } from './toolbar.js';
+import { Empty, InMore, Toolbar } from './toolbar.js';
+import { How } from './how.js';
+import { legendClash, legendHtml } from './legend.js';
+import { lineClick, putBack } from './wire-click.js';
 
 const remember = (key, value) => { try { localStorage.setItem(`gatorwire:${key}`, value); } catch { /* private window: just don't remember */ } };
 const recall = (key) => { try { return localStorage.getItem(`gatorwire:${key}`); } catch { return null; } };
@@ -193,38 +197,6 @@ function suggestions(store, list, fact) {
   return [...new Set([...used, ...(fact.suggest === 'connector' ? CONNECTOR_TYPES : [])])].slice(0, 40);
 }
 
-/** Text that is saved when you leave it, press Enter, or close the window while still typing. Escape puts it back. */
-function Text({ label, text, hint, save, suggest, long, onEnter, autoFocus }) {
-  const [draft, setDraft] = React.useState(text);
-  // It changed (saved, undone, a teammate): show that, unless something else is being typed here.
-  const shown = React.useRef(text);
-  React.useEffect(() => {
-    if (shown.current === text) return;
-    if (draft === shown.current || done.current) { setDraft(text); done.current = false; }
-    shown.current = text;
-  }, [text]);
-  const now = React.useRef();
-  now.current = { draft, text, save };
-  const done = React.useRef(false);
-  const commit = () => {
-    const { draft: d, text: t, save: s } = now.current;
-    if (done.current || d.trim() === t) return true;
-    done.current = true;
-    if (s(d.trim()) !== false) return true;
-    return done.current = false;   // it couldn't be read: still to do
-  };
-  React.useEffect(() => { done.current = false; return () => { commit(); }; }, []);
-  const id = React.useId();
-  return h(React.Fragment, null,
-    h(long ? 'textarea' : 'input', { 'aria-label': label, value: draft, placeholder: hint, rows: long ? 3 : undefined, list: suggest?.length ? id : undefined, spellCheck: !!long, autoFocus, onFocus: autoFocus ? (e) => e.target.select() : undefined,
-      onChange: (e) => { done.current = false; setDraft(e.target.value); }, onBlur: () => { commit(); },
-      onKeyDown: (e) => {
-        if (e.key === 'Enter' && !long && commit()) onEnter?.();
-        if (e.key === 'Escape') { e.stopPropagation(); setDraft(text); }
-      } }),
-    suggest?.length ? h('datalist', { id }, suggest.map((s) => h('option', { key: s, value: s }))) : null);
-}
-
 /** "To be decided", "Not known", "Doesn't apply": an answer when there's nothing to type. */
 function OrSay({ label, value, say }) {
   return h('span', { className: 'gw-orsay' }, h('span', { 'aria-hidden': true }, '…'), h('select', { 'aria-label': `${label}: nothing to type`, title: 'To be decided, not known, doesn\'t apply', value: STATES[value.state] ? value.state : '', onChange: (e) => say(e.target.value || 'UNSET') },
@@ -300,18 +272,28 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
   const may = useMay();
   const drawing = React.useMemo(() => readDrawing(loaded.diagram, loaded.entityOf), [loaded.diagram]);
   const target = React.useMemo(() => (link
-    ? { link: link.id, nodes: initialNodes, wires: linkWires(store.ds, link, { nodes: initialNodes, conductors: arrivedOn }) }
+    ? { link: link.id, nodes: initialNodes, wires: linkWires(store.ds, link, { nodes: initialNodes, conductors: arrivedOn }, drawing.lines) }
     : { node: expandAtOpen }), []);
   const isItem = store.ds.components.some((c) => c.id === target.node);
   const list = target.node ? (isItem ? 'components' : store.ds.connectors.some((c) => c.id === target.node) ? 'connectors' : 'junctions') : 'segments';
   const [shown, setShown] = React.useState({ only: undefined, turn: 0 });
-  const [full, setFull] = React.useState(false);   // the board in its own window, instead of the panel beside the drawing
+  // The board in its own window, instead of the panel beside the drawing. A double click on a line opens it at once.
+  const [full, setFull] = React.useState(() => !!link && live.wantBoard?.id === link.id);
+  const back = React.useRef(full ? live.wantBoard : null);   // where the drawing was at that double click
   const [asList, setAsList] = React.useState(isItem);
   const [chosen, setChosen] = React.useState({ list, ids: target.node ? [target.node] : target.wires });
 
   // The words and choices follow every edit; the board keeps its columns while it's being worked on.
   const now = React.useMemo(() => openView(store.ds, drawing, target, shown.only), [store.ds, shown.only]);
   const columns = React.useMemo(() => (shown.pair ?? now.columns), [shown.turn, asList]);
+  const [marked, setMarked] = React.useState(link ? target.wires : undefined);   // the wires picked out on the board
+  const openBoard = (list) => { setAsList(list); setShown((s) => ({ ...s, turn: s.turn + 1 })); setFull(true); };
+  const leaveBoard = () => {
+    const from = back.current;
+    back.current = null;
+    if (from && !from.panel) rest.onClose(); else setFull(false);
+    if (from) putBack(from);
+  };
   const pick = (only, pair) => {
     setShown((s) => ({ only, pair, turn: s.turn + 1 }));
     setAsList(false);
@@ -332,7 +314,7 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
     if (document.activeElement === shapeOf(loaded, me)) panel.current?.focus({ preventScroll: true });
     return () => setTimeout(() => { if (document.activeElement === document.body && !document.querySelector('.gw-shell')) shapeOf(loaded, me)?.focus({ preventScroll: true }); });
   }, []);
-  useEscape(() => { if (!document.querySelector('.gw-table')) (full ? setFull(false) : rest.onClose()); });
+  useEscape(() => { if (!document.querySelector('.gw-table')) (full ? leaveBoard() : rest.onClose()); });
 
   // One wire picked from a longer list: its own run lights up, end to end.
   const wiresPicked = chosen.list === 'segments' && !link ? chosen.ids : null;
@@ -353,11 +335,24 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
       panel.current?.focus({ preventScroll: true });   // from the search box, which would keep its list open
       return true;
     };
-    if (matchMedia(PHONE).matches) document.querySelector('.workbench')?.scrollIntoView();
-    if (!live.take()) stop = follow(shapeOf(loaded, me));
-    return () => { stop(); live.take = null; };
+    live.toBoard = (want) => {   // a double click so slow that this panel was already open
+      if (want.id !== me) return false;
+      stop();
+      back.current = want;
+      setChosen({ list, ids: target.wires });
+      setShown((s) => ({ only: undefined, turn: s.turn + 1 }));
+      setFull(true);
+      return true;
+    };
+    if (live.wantBoard?.id === me) live.wantBoard = null;   // the drawing is behind it, and stays as it is
+    else {
+      if (matchMedia(PHONE).matches) document.querySelector('.workbench')?.scrollIntoView();
+      if (!live.take()) stop = follow(shapeOf(loaded, me));
+    }
+    return () => { stop(); live.take = live.toBoard = null; };
   }, []);
   useEmptyClick(loaded, store.ds, () => { if (!full) rest.onClose(); });
+  usePickedEnter(panel, !full && chosen.list === 'segments' && chosen.ids.length > 0, () => { setMarked(chosen.ids); openBoard(false); });
 
   const what = link ? 'Wire' : NAMES[list][0];
   const title = link ? (now.groups.length === 1 ? now.groups[0].names.join(' → ') : (initialNodes ?? []).filter(Boolean).map(now.name).join(' → ') || 'Line on the drawing') : now.name(target.node);
@@ -371,7 +366,7 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
     now.groups.map((g) => h('button', { key: g.key, type: 'button', 'aria-pressed': shown.only === g.key && !oneWire, onClick: () => pick(g.key) },
       words(g), h('small', null, `${plural(g.wires.length, 'wire')}${g.unfinished ? ', not finished' : ''}`)))) : null;
   const wires = [...new Set([...now.wires, ...(chosen.list === 'segments' ? sideIds : [])])].filter((id) => now.ix.wires.has(id));
-  const back = target.node && chosen.ids[0] !== target.node ? h('button', { key: 'back', type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null;
+  const toThing = target.node && chosen.ids[0] !== target.node ? h('button', { key: 'back', type: 'button', className: 'gw-back', onClick: () => setChosen({ list, ids: [target.node] }) }, `← ${title}`) : null;
   const details = (extra) => (sideIds.length
     ? h(Facts, { store, list: chosen.list, ids: sideIds, choices: chosen.list === 'segments' ? wires : null, onChoose: (ids) => setChosen({ list: 'segments', ids }), ...extra })
     : h('p', { className: 'gw-empty' }, may ? 'Click a pin on each side to join them with a wire. Its gauge, color and length go here.' : 'Click a wire to see where it goes.'));
@@ -380,7 +375,6 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
     const onThing = target.node && chosen.ids[0] === target.node;   // not one of its wires
     const runMenu = now.groups.length > 1 ? h('select', { 'aria-label': 'Which run to show', value: shown.only ?? '', onChange: (e) => pick(e.target.value || undefined) },
       h('option', { value: '' }, 'Everything'), now.groups.map((g) => h('option', { key: g.key, value: g.key }, `${words(g)} (${plural(g.wires.length, 'wire')})`))) : null;
-    const open = (list) => { setAsList(list); setShown((s) => ({ ...s, turn: s.turn + 1 })); setFull(true); };
     return h('aside', { className: 'gw-shell gw-dock', ref: panel, tabIndex: -1, 'aria-label': `${what}: ${title}` },
       h('header', { className: 'gw-head' },
         h('div', { className: 'gw-title' }, h('span', null, what), h('strong', { title }, title)),
@@ -388,10 +382,10 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
       h('div', { className: 'gw-side' },
         onThing ? h(React.Fragment, null,
           h('div', { className: 'gw-pins-head' }, h('h3', null, list === 'junctions' ? 'What it joins' : 'Where each pin goes'), runMenu),
-          h(PinList, { store, view: now, id: target.node, isItem, only: shown.only, onWire: (id) => setChosen({ list: 'segments', ids: [id] }) })) : [back, target.node ? null : runs],
+          h(PinList, { store, view: now, id: target.node, isItem, only: shown.only, onWire: (id) => setChosen({ list: 'segments', ids: [id] }) })) : [toThing, target.node ? null : runs],
         (onThing || !target.node) && say.length ? h('div', { className: 'gw-say' }, say.map((s) => h('p', { key: s }, s))) : null,
         onThing || !sideIds.length ? null : details(),
-        h('div', { className: 'gw-open' }, h('button', { type: 'button', onClick: () => open(false) }, 'Open pins and wires'), isItem ? h('button', { type: 'button', onClick: () => open(true) }, 'Open the list') : null),
+        h('div', { className: 'gw-open' }, h('button', { type: 'button', onClick: () => openBoard(false) }, 'Open pins and wires'), isItem ? h('button', { type: 'button', onClick: () => openBoard(true) }, 'Open the list') : null),
         onThing ? h(React.Fragment, null, h(Folded, { key: target.node, store, list, id: target.node }, details({ named: true, folded: true })), may ? null : h(globalThis.GatorWireTeam.LookOnly)) : null));
   }
   return h('div', { className: 'gw-shell', ref: panel, tabIndex: -1, role: 'dialog', 'aria-modal': true, 'aria-label': `${what}: ${title}` },
@@ -402,19 +396,35 @@ function Shell({ Board, loaded, store, link, initialNodes, expandAtOpen, arrived
       target.node ? h('div', { className: 'gw-switch', role: 'group', 'aria-label': 'Show as' },
         h('button', { type: 'button', 'aria-pressed': asList, onClick: () => setAsList(true) }, 'List'),
         h('button', { type: 'button', 'aria-pressed': !asList, onClick: () => { setAsList(false); setShown((s) => ({ ...s, turn: s.turn + 1 })); } }, 'Pins and wires')) : null,
-      h('button', { type: 'button', className: 'gw-return', onClick: () => setFull(false) }, 'Back to the drawing')),
+      h('button', { type: 'button', className: 'gw-return', onClick: leaveBoard }, 'Back to the drawing')),
     h('div', { className: 'gw-main' },
       asList ? null : runs,
       say.length && !asList ? h('div', { className: 'gw-say' }, say.map((s) => h('p', { key: s }, s))) : null,
       asList
         ? h(Connections, { store, view: now, id: target.node, isItem, say, onShow: pick, onWire: (id) => setChosen({ list: 'segments', ids: [id] }), chosen: chosen.list === 'segments' ? chosen.ids : [] })
-        : h(Lanes, { store, first: target.node ?? initialNodes?.find(Boolean), wordsOf: (id) => globalThis.GatorWireAddon.wireWords(store, id), key: shown.turn },
-          h(Board, { ...rest, store, link, initialNodes: columns, arrivedOn: shown.only ? now.wires : link ? target.wires : undefined }))),
-    h('aside', { className: 'gw-side', 'aria-label': 'Details' }, details(), back));
+        : h(Lanes, { store, first: target.node ?? initialNodes?.find(Boolean), wire: marked?.[0], wordsOf: (id) => globalThis.GatorWireAddon.wireWords(store, id), key: shown.turn },
+          h(Board, { ...rest, store, link, initialNodes: columns, arrivedOn: shown.only ? now.wires : marked }))),
+    h('aside', { className: 'gw-side', 'aria-label': 'Details' }, details(), toThing));
 }
 
 /** Where the page itself scrolls (as in GatorWire's own styles). */
 const PHONE = '(max-width: 640px), (max-height: 500px)';
+
+/** Enter on a picked wire opens it on the board: right after clicking its line, or on its button once it's the one shown. */
+function usePickedEnter(panel, picked, open) {
+  React.useEffect(() => {
+    if (!picked) return undefined;
+    const key = (e) => {
+      const at = document.activeElement;
+      if (e.key !== 'Enter' || e.repeat || e.defaultPrevented || document.querySelector('.gw-table, .share-overlay, dialog[open]')) return;
+      if (at !== document.body && at !== panel.current && !(panel.current?.contains(at) && at.matches('.gw-wire[aria-pressed="true"]'))) return;
+      e.preventDefault();
+      open();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
+}
 
 /** A click on the drawing where there's nothing (or only a zone). Dragging it around isn't a click. */
 function useEmptyClick(loaded, ds, close) {
@@ -650,7 +660,7 @@ function PointAt({ store, loaded }) {
   const link = ds.links.find((l) => l.id === tip.id);
   const list = Object.values(KINDS).find((k) => k !== 'segments' && ds[k].some((r) => r.id === tip.id));
   if (!list && !link) return null;
-  const view = openView(ds, drawing, link ? { link: link.id, nodes: line ? [line.a, line.b] : [], wires: linkWires(ds, link, line ? { nodes: [line.a, line.b] } : null) } : { node: tip.id });
+  const view = openView(ds, drawing, link ? { link: link.id, nodes: line ? [line.a, line.b] : [], wires: linkWires(ds, link, line ? { nodes: [line.a, line.b] } : null, drawing.lines) } : { node: tip.id });
   const record = list ? ds[list].find((r) => r.id === tip.id) : null;
   const lines = view.groups.slice(0, 4).map((g) => `${g.names.join(' → ')} (${plural(g.wires.length, 'wire')})`);
   if (view.groups.length > 4) lines.push(`and ${view.groups.length - 4} more`);
@@ -668,8 +678,10 @@ function PointAt({ store, loaded }) {
 
 globalThis.GatorWireAddon = {
   use, Shell, Extras, Toolbar, InMore, Empty, How, TableButton, CardFacts, Picked,
-  strokeOf, combineFacts, keepFacts, wireListCsv, pinoutsCsv, partsCsv, exportWith,
+  lineClick, legendHtml, strokeOf, combineFacts, keepFacts, wireListCsv, pinoutsCsv, partsCsv, exportWith,
   way: wayOf,
+  /** Two people changed the legend in different ways: said in words, not as it's stored. */
+  clashWords: ({ key, mine, theirs }) => (key === 'project' ? legendClash(mine?.legend, theirs?.legend) : ''),
   many: (noun) => noun.replace(/y$/, 'ie') + 's',
   /** What follows a wire's number on the board while you point at it: its gauge, once it has one. */
   wireWords: (store, id) => {

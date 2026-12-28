@@ -12,11 +12,11 @@ import { listColumns, listSort, listFilters, availableFilters, OPEN } from '../l
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
 import { bindPeek } from '../peek.js';
-import { withReceive, bindReceive } from './receiveButtons.js';
+import { withReceive, statusSaidAbove, bindReceive } from './receiveButtons.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
-const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null, linked: false };
+const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null, linked: false, limit: 0, of: '' };
 const SPENT = '@spent';
 const SPENT_STATUSES = ['Ordered', 'Received'];
 const PAGE = 100;
@@ -24,7 +24,9 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Filters only a link can set: ordered or received together, a subsystem by its id (renamed or not), a list of requests. */
 function linkFilters(query, filters, config, all) {
-  const out = filters.map((f) => (f.key === 'status' && query.get('status') === SPENT
+  // a subsystem that was archived isn't a choice any more, but its requests can still be found
+  const names = (f) => [...new Set(all.map((r) => r.subsystem).filter((s) => s && !f.options.some(([v]) => v === s)))].sort().map((s) => [s, s]);
+  const out = filters.map((f) => (f.key === 'subsystem' ? { ...f, options: [...f.options, ...names(f)] } : f)).map((f) => (f.key === 'status' && query.get('status') === SPENT
     ? { ...f, options: [[SPENT, 'Ordered or received'], ...f.options], match: (r, v, ctx) => (v === SPENT ? SPENT_STATUSES.includes(r.status) : f.match(r, v, ctx)) } : f));
   // a filter this list doesn't normally show still counts when a link asks for it
   for (const f of availableFilters(config)) if (query.get(f.key) && !out.some((x) => x.key === f.key)) out.push(f.key === 'status' ? linkFilters(query, [f], config, all)[0] : f);
@@ -69,7 +71,8 @@ export async function renderRequestList(el, { config, rerender, params }) {
 
   const columns = listColumns('requests', config);
   const filters = linkFilters(query, listFilters(config), config, all);
-  if (linked) state.values = Object.fromEntries(filters.filter((f) => f.options.some(([v]) => v === query.get(f.key)) || (f.key === 'numbers' && numbers)).map((f) => [f.key, f.key === 'numbers' ? f.options[0][0] : query.get(f.key)]));
+  const asked = (f) => f.was?.(query.get(f.key)) ?? query.get(f.key);
+  if (linked) state.values = Object.fromEntries(filters.filter((f) => f.options.some(([v]) => v === asked(f)) || (f.key === 'numbers' && numbers)).map((f) => [f.key, f.key === 'numbers' ? f.options[0][0] : asked(f)]));
   state.values ||= rememberedFilters('requests', filters);
   // Start from the configured default sort; re-apply it if an admin changes the default.
   const defaultSort = listSort('requests', config);
@@ -131,7 +134,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
         <h1>Requests</h1>
         <p class="subtitle">${isCurrent ? introText('requests', `Purchase requests for the ${esc(season)} season.`) : `Past season: ${esc(season)}.`}</p>
       </div>
-      <div class="card-actions"><a class="btn btn-primary" href="#/new">+ New request</a>${moreMenu(['<a href="#/export">Download Excel</a>'])}</div>
+      <div class="card-actions"><a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a>${moreMenu(['<a href="#/export">Download Excel</a>'])}</div>
     </div>
     ${pageTabs('requests', 'requests')}
     ${needsYouStrip}
@@ -154,7 +157,9 @@ export async function renderRequestList(el, { config, rerender, params }) {
     history.replaceState(history.state, '', `#/requests?${q}`);
     state.linked = true;
   };
-  let limit = PAGE;
+  // "Show more" stays pressed when the list is drawn again or come back to; another season or filter starts over.
+  const listNow = () => JSON.stringify([season, state.values, state.q]);
+  if (state.of !== listNow()) Object.assign(state, { of: listNow(), limit: PAGE });
   let sheet = null;   // phones: the filters open from one button
   const apply = () => {
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -168,34 +173,34 @@ export async function renderRequestList(el, { config, rerender, params }) {
     const results = el.querySelector('#results');
     if (!rows.length && state.values.owner === 'mine' && !all.some((r) => r.created_by === auth.user.id) && !words.length) {
       results.innerHTML = `<div class="empty">You haven't made a request ${isCurrent ? 'this season' : 'in this season'} yet.
-        <div><a class="btn btn-primary btn-sm" href="#/new">+ New Request</a></div></div>`;
+        <div><a class="btn btn-sm" href="#/new">+ New Request</a></div></div>`;
       return;
     }
     const sorted = sortRows(rows, columns, state.sort);
     results.innerHTML =
       requestTable(
-        sorted.slice(0, limit),
-        withReceive(columns, sorted.slice(0, limit), config),
+        sorted.slice(0, state.limit),
+        (state.group === 'status' ? statusSaidAbove : withReceive)(columns, sorted.slice(0, state.limit), config),
         all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New Request”.' : 'No requests in this season.',
         state.sort,
         grouping()
-      ) + (rows.length > limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - limit)} more</button></p>` : '');
+      ) + (rows.length > state.limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - state.limit)} more</button></p>` : '');
   };
 
   el.querySelector('#q').addEventListener('input', (e) => {
     state.q = e.target.value;
-    limit = PAGE;
+    Object.assign(state, { limit: PAGE, of: listNow() });
     keepAddress();
     apply();
   });
   bindListBar(el, {
     id: 'requests', filters, values: state.values, views, count,
-    onChange: () => ((limit = PAGE), keepAddress(), apply()),
+    onChange: () => (Object.assign(state, { limit: PAGE, of: listNow() }), keepAddress(), apply()),
     onGroup: (g) => ((state.group = g), apply()),
   });
   el.querySelector('#results').addEventListener('click', (e) => {
     if (e.target.id !== 'more') return;
-    limit += PAGE;
+    state.limit += PAGE;
     apply();
   });
   // Changing season loads that season's requests.

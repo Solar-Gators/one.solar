@@ -83,7 +83,7 @@ at the top of the page puts the old form back.
 ```
 your branch → pull request → "Tests" run → auto-merge into main
    → Supabase runs any new database migration at once
-   → the tests run again, then the site is published (about 15 minutes after the merge)
+   → the tests run again (unless the pull request tested exactly these files), then the site is published: 2 to 15 minutes after the merge
 ```
 
 `main` only accepts pull requests whose **Tests** pass; if they fail, nothing changes anywhere. What's live now:
@@ -161,7 +161,7 @@ changes go through a PR. Keep that file up to date when you learn something the 
   between apps without going home. It lists the cards the home screen last showed you (admins' links and order
   included). [`shared/app-switcher.js`](shared/app-switcher.js); one line per app: `mountAppSwitcher()`.
 - **The command palette.** **Ctrl + K** / **⌘ K** in every app (and on the home screen): type to go to any page or
-  app, start something ("New request", "Add an inventory item", "Admin: Users"…, only what you're allowed to do), or
+  app, start something ("New request", "Add an inventory item", "Budget", "Request form"…, only what you're allowed to do), or
   find a person, a request (by number or title), inventory item, sponsor, project, work item or event. The search is one
   database function, `search_everything` (migration 066; people since 096), that runs as you, so it only finds what you could open.
   [`shared/command-palette.js`](shared/command-palette.js), mounted by `mountAppSwitcher({ supabase })`; the Orders

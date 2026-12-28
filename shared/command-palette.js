@@ -2,6 +2,7 @@
  * one.solar: the command palette (Ctrl/⌘ + K in every app). One box to go anywhere and do anything:
  *   - pages of the app you're in (its top bar links) and the other apps (the ⊞ switcher's list);
  *   - actions apps register ("New request", "Add a part"…) plus a few of its own (dark mode, home);
+ *   - your own settings and the team settings you may change, in everyday words (settings-list.js);
  *   - requests, parts, sponsors, projects, work items and events, found by name or number in the database
  *     (search_everything, migration 066; row-level security decides what each person finds).
  *
@@ -13,18 +14,44 @@
  * doesn't load shared/onesolar.css); they use the shared colour tokens when present and follow data-theme.
  */
 import { appUrl, getTheme, setTheme } from './onesolar.js';
+import { rememberResults } from './way-back.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 export const PALETTE_KEY = isMac ? '⌘ K' : 'Ctrl + K';
 
 // Shared by every copy of this module on the page (apps import it by different relative paths).
-const state = (globalThis.__osPalette ||= { commands: new Map(), supabase: null, appsSource: null, mounted: false, open: null });
+const state = (globalThis.__osPalette ||= { commands: new Map(), supabase: null, appsSource: null, mounted: false, open: null, access: null });
 
 /** Add (or replace, by id) commands the palette offers. Returns a function that removes them again. */
 export function registerCommands(list) {
   for (const c of list) state.commands.set(c.id, c);
   return () => list.forEach((c) => state.commands.delete(c.id));
+}
+
+/**
+ * Who's here, so the palette offers the settings they may change: shared/frame.js says so in every app with a sign-in. The
+ * answer is kept in this browser for the pages without one (GatorWire, the CE Scope Map); signing out clears it. It only
+ * decides what's listed: each page, and the database, check again.
+ */
+const ACCESS = 'onesolar:settings-access';
+export function setAccess(who) {
+  state.access = who;
+  if (!who) try { localStorage.removeItem(ACCESS); } catch {}
+  state.accessChanged?.();   // the palette can be open already, while the page was still loading
+}
+/** settings-list.js and who may see what; only loaded once the palette is opened. */
+async function loadSettings() {
+  const list = await import('./settings-list.js');
+  const keys = [...new Set(list.SETTINGS.flatMap((s) => [s, ...(s.spots || [])]).flatMap((s) => [...(s.need || []), ...(s.and || [])]))];
+  try {
+    if (state.access) localStorage.setItem(ACCESS, JSON.stringify({ member: Boolean(state.access.member), can: keys.filter((p) => state.access.can(p)) }));
+    else {
+      const kept = JSON.parse(localStorage.getItem(ACCESS) || 'null');
+      if (kept) return { ...list, who: { member: kept.member, can: (p) => kept.can.includes(p) } };
+    }
+  } catch { /* nothing kept: this page offers no settings */ }
+  return { ...list, who: state.access || { member: false, can: () => false } };
 }
 
 /** Open the palette from code (a button, the shortcuts list). */
@@ -133,6 +160,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
   let timer = 0;
   let lastFocus = null;
   let appList = [];
+  let settings = null;
 
   const builtIns = () => [
     { id: 'os-home', title: 'one.solar home', icon: '⌂', href: appUrl(''), keywords: 'apps start', group: 'Actions' },
@@ -156,6 +184,15 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     const here = location.href.split('#')[0];
     add('Go to', pageLinks().map((p) => ({ ...p, icon: '→', hint: 'Page' })), q ? 6 : 8);
     add('Actions', [...state.commands.values(), ...builtIns()].map((c) => ({ icon: '＋', ...c })), q ? 6 : 5);
+    if (q.length >= 2 && settings) {
+      const found = settings.findSettings(q, settings.who, 8, { every: true }).map((s) => ({
+        title: `${s.name}: ${s.line[0].toLowerCase() === s.line[0] || /^[A-Z]{2}/.test(s.line) ? s.line : s.line[0].toLowerCase() + s.line.slice(1)}`,
+        icon: s.group === 'yours' ? '👤' : '⚙', href: appUrl(s.href), hint: s.app, setting: true,
+      }));
+      const yours = (r) => r.icon === '👤';
+      if (found.some(yours)) groups.push(['Yours', found.filter(yours).slice(0, 3)]);
+      if (!found.every(yours)) groups.push(['Settings you can change', found.filter((r) => !yours(r)).slice(0, 5)]);
+    }
     add('Apps', appList.map((a) => ({ title: a.name, icon: a.icon, href: a.url, hint: a.url.split('#')[0] === here ? 'This app' : 'App', external: a.external })), q ? 5 : 0);
     if (q.length >= 2 && recordsFor === q && records.length) {
       groups.push(['Found', records.map((r) => {
@@ -187,6 +224,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
 
   function choose(r, newTab = false) {
     if (!r) return;
+    if (r.setting && !newTab) rememberResults({ to: r.href, words: box.value.trim(), in: 'palette' });
     close();
     if (r.run) return r.run();
     if (r.el && !newTab) return r.el.click();   // the app's own link (its click handlers, hash routing)
@@ -241,6 +279,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     build();
     box.focus();
     search(box.value.trim().toLowerCase());   // opened with words already in it: look for them now
+    if (!settings || state.access) settings = await loadSettings().catch(() => null);
     try { appList = state.appsSource ? await state.appsSource() : []; } catch { appList = []; }
     if (!root.hidden) build();
   }
@@ -251,6 +290,11 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     if (lastFocus?.isConnected) lastFocus.focus?.();
   }
   state.open = open;
+  state.accessChanged = async () => {
+    if (root.hidden) return;
+    settings = await loadSettings().catch(() => null);
+    build();
+  };
 
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
@@ -260,4 +304,5 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     }
   });
   addEventListener('hashchange', close);
+  addEventListener('onesolar:palette', (e) => open(e.detail));   // "← Back to results for …" (way-back.js)
 }

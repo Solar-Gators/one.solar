@@ -112,8 +112,8 @@ test('one orange button: New item in the Space you are in, an arrow for the rest
   await expect(page.locator('dialog[open] [name=title]')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 720 });
-  // another app keeps the plain menu
-  await open(page, '/events/', '.os-create-btn');
+  // a page with nothing of its own to make keeps the plain menu
+  await open(page, '/events/#/events/stats', '.os-create-btn');
   await expect(page.locator('.os-create-btn')).toHaveText('Create');
   await expect(page.locator('.os-create-more')).toBeHidden();
   expect(problems).toEqual([]);
@@ -153,4 +153,20 @@ test.describe('phone and laptop layout', () => {
     expect((await row.locator('input[type="checkbox"]').first().boundingBox()).width).toBeLessThan(30);
     expect(problems).toEqual([]);
   });
+});
+
+test('a red message can be read, light and dark: white on red', async ({ page }) => {
+  await signUp(page, { name: 'Ria Reader', email: 'ria-reader@ufl.edu', password: 'correct-horse-9' }, ['member', 'admin']);
+  await open(page, '/orders/', '#app h1');
+  for (const theme of ['light', 'dark']) {
+    const seen = await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+      const el = Object.assign(document.createElement('div'), { className: 'os-toast is-bad', textContent: 'Not saved.' });
+      document.body.append(el);
+      const c = getComputedStyle(el), out = [c.color, c.backgroundColor];
+      el.remove();
+      return out;
+    }, theme);
+    expect(seen, theme).toEqual(['rgb(255, 255, 255)', 'rgb(180, 35, 24)']);
+  }
 });

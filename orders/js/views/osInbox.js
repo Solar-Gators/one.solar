@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { esc, fmtDate, fmtDateTime, plainText, errorBox } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
+import { whereTo } from '../../../shared/open-requests.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
 
@@ -26,7 +27,7 @@ export async function renderOsInbox(el, { params }) {
   let failed = null;       // the updates didn't load
   let failedWait = null;   // what's waiting didn't load: never "all caught up"
   const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
-  const todo = waiting.filter((r) => safeHref(r.href));
+  const todo = waiting.filter((r) => safeHref(r.href)).map((r) => ({ ...r, href: whereTo(r) }));
   setInboxCount(todo.length);
   const updates = tab === 'updates';
   // an update: the dot marks one you haven't read; its time is when it happened
@@ -68,7 +69,7 @@ export async function renderOsInbox(el, { params }) {
           <h2>${esc(sel.title)}</h2>
           ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : `<p>${esc(sel.note || '')}</p>`}
           ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
-          <div class="form-actions">${sel.ask ? '<button type="button" class="btn" data-answer="no">Not now</button> <button type="button" class="btn btn-primary" data-answer="yes">Allow</button> ' : ''}<a class="btn${sel.ask ? '' : ' btn-primary'}" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
+          <div class="form-actions">${sel.ask ? '<button type="button" class="btn" data-answer="no">Not now</button> <button type="button" class="btn" data-answer="yes">Allow</button> ' : ''}<a class="btn" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
           <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;

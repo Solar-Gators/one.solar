@@ -115,7 +115,7 @@ export async function renderNewSeason(el, ctx) {
       btn.disabled = false;
     }
   });
-  const next = (n) => { releaseGuard(); history.replaceState(null, '', `#/admin/new-season/${n}`); };
+  const next = (n) => { releaseGuard(); history.replaceState(history.state, '', `#/admin/new-season/${n}`); };
   /** 115: whoever filled in an answer for someone else is named, and nobody leaves without being named first. */
   const said = (p) => (p.answer_by === undefined ? '' : p.answer_by ? `${p.answer_by} filled this in` : 'Said so themselves');
   const peopleKey = (x) => JSON.stringify([x.people.filter(leaving).map((p) => [p.id, p.answer, p.answer_by]), (x.choices.leads || []).map((l) => [l.role, l.sub, l.from, l.to, l.by])]);
@@ -395,7 +395,7 @@ export async function renderNewSeason(el, ctx) {
       changes.some((l) => l.role === 'admin' && l.from === auth.user?.id) ? "You're handing over Admin. The start does everything else first, so it all happens in one go. After that you may not be able to undo it yourself: an Admin can." : '',
     ].filter(Boolean);
     const noLead = plan.no_lead || [];   // 128: since an Undo
-    box.innerHTML = `${noLead.length ? `<div class="alert alert-warning" id="ns-no-lead">The last season change was undone, and nobody leads ${esc(noLead.join(', '))}. <a href="${esc(appUrl('admin/'))}#/admin/people">Choose someone</a></div>` : ''}
+    box.innerHTML = `${noLead.length ? `<div class="alert alert-warning" id="ns-no-lead">The last season change was undone, and nobody leads ${esc(noLead.join(', '))}. <a href="${esc(appUrl('people/'))}#/people">Choose someone</a></div>` : ''}
       <p class="muted">Nothing changes until you press the button.</p>
       ${money ? keptBox(prefix) : row('Numbers', 'New requests', `Start at ${esc(prefix)}-001`)}
       ${money ? '' : row('Budgets', `${budgets ? `${many(budgets, 'amount')} kept` : 'Kept'} with ${esc(from)}`, 'Start empty; step 6 can copy them')}

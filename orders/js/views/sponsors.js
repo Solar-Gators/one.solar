@@ -16,6 +16,7 @@
  * renaming or merging tags.
  * 111: what we promised each sponsor. The Promises tab lists every open one; a card on the board says when one is late.
  */
+import { showsLine } from '../setRows.js';
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
@@ -214,11 +215,11 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
         <p class="subtitle">${introText('sponsors', 'Sponsorships and donations, from first contact to thank-you. Every season stays here for the next team.')}</p>
       </div>
       <div class="card-actions">
-        ${canEdit() ? '<button type="button" class="btn btn-primary" id="new-card" data-shortcut="create">+ New sponsor</button>' : ''}
+        ${canEdit() ? '<button type="button" class="btn" id="new-card" data-shortcut="create" data-main="New sponsor">+ New sponsor</button>' : ''}
         ${moreMenu([canEdit() && hasCars(config) ? '<button type="button" id="sp-import">Import from spreadsheet…</button>' : '',
-          canEdit() && outreach ? '<button type="button" id="sp-tags">Tags…</button>' : '',
+          canEdit() && outreach ? '<button type="button" id="sp-tags" data-spot-press>Tags…</button>' : '',
           '<button type="button" id="sp-download" title="The sponsors shown (season, car and search filters apply)">Download .xlsx</button>',
-          canEdit() ? '<button type="button" id="board-settings" title="Stages, sponsor types, where received money goes">Settings</button>' : ''])}
+          canEdit() ? '<button type="button" id="board-settings" data-spot-press title="Stages, sponsor types, where received money goes">Settings</button>' : ''])}
       </div>
     </div>
     <div id="settings-box"></div>
@@ -883,7 +884,7 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
 
   const draw = () => {
     box.innerHTML = `<section class="card">
-      <h2>Board settings</h2>
+      <h2>Board settings</h2>${showsLine('sponsor-stages')}
       <h3 class="sub-heading">Stages</h3>
       <ol class="stage-list">${state.stages
         .map(

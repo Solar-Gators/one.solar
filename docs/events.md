@@ -28,8 +28,8 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 **+ New event** (top bar): title, category, start (and optional end), where, notes. Then:
 
 - **Who's invited:** everyone on the team, or any mix of **divisions** (everyone in them), **subsystems**, **positions**
-  (e.g. every Chief Engineer) and **people**. Divisions and subsystems are the ones in Admin → CE divisions &
-  subsystems, and who's in which is Admin → Divisions & people. The invite list is worked out
+  (e.g. every Chief Engineer) and **people**. Divisions and subsystems are the ones in Admin → Divisions &
+  subsystems, and who's in which is People. The invite list is worked out
   when you save, and it keeps following the team until the event starts (a new member of Battery is invited to
   Battery's upcoming events). After the event it's frozen, so past stats don't change when people move.
   People who RSVP'd, checked in or were excused stay on it even if the invite changes.
@@ -88,7 +88,9 @@ remembered in this browser.
 
 Filters (remembered in this browser): semester (Spring = January–April, Summer = May–July, Fall = August–December),
 from / to dates, categories, division, subsystem, position, and whether **"Can't make it" counts as excused** (on by
-default). Every table sorts by any column and downloads as CSV or Excel.
+default). Every table sorts by any column and downloads as CSV or Excel. The page shows what answers "who comes?": how much they
+came (a bar, "9 of 15", 60%), late, excused, missed, last time. The rest is behind **Columns**, remembered in this
+browser. The files always have every column.
 
 - **People:** invited, came (walk-ins included), late, walk-ins, excused, missed, **rate**, last time they came, and
   how many of each category they came to. Click a name for every event they were invited to.
@@ -298,7 +300,7 @@ Invite links (076) apply on merge as well; nothing to run by hand.
   their own invitations), or hide the card in Admin → Home screen.
 - **The database:** only on a database with no event data worth keeping: drop the `ev_*` tables and the `ev_*` /
   `evx_*` functions; delete the `events.*` permissions and their role grants; delete 064 from the migration ledger
-  (041); set `REQUIRED_SCHEMA_VERSION` back to 63. Test it on a copy first.
+  (041); set `SCHEMA_VERSION` (`shared/version.js`) back to 63. Test it on a copy first.
 - **Scheduling only:** reverting the PR hides polls and schedules; shifts stay as events with `kind = 'shift'` and keep
   their attendance. Undoing 075 itself is a hand-written script (drop its tables and functions, put back 064's
   versions of the functions it replaced); don't, unless the data isn't worth keeping.

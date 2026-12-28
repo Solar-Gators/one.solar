@@ -28,8 +28,8 @@ export function wayOf(cable, id, before) {
   return { d: routePath(route, layout.gaps, dx, dy), over: crossingPath(route, under, layout.gaps, dx, dy), x: x - dx, y: heightAt(gap, { y0: route.a.y, y1: route.ys[0] ?? route.b.y }, x) - dy };
 }
 
-/** `main` is a ref to the element around GatorWire's board; `first` is the box to start at. */
-function useLanes(main, store, wordsOf, first) {
+/** `main` is a ref to the element around GatorWire's board; `first` is the box to start at, `wire` the wire. */
+function useLanes(main, store, wordsOf, first, wire) {
   const now = React.useRef();
   now.current = { ds: store.ds, wordsOf };
   React.useLayoutEffect(() => {
@@ -108,10 +108,10 @@ function useLanes(main, store, wordsOf, first) {
     addEventListener('pointerup', up);
     lay();
     // A tall board opens at the thing that was clicked.
-    const start = first && board?.querySelector(`[data-node="${CSS.escape(first)}"]`);
+    const start = (wire && board?.querySelector(`.gw-number[data-wire="${CSS.escape(wire)}"]`)) || (first && board?.querySelector(`[data-node="${CSS.escape(first)}"]`));
     if (start) {
       const [r, b] = [start.getBoundingClientRect(), board.getBoundingClientRect()];
-      if (r.bottom > b.bottom || r.right > b.right) { board.scrollTop += (r.top + r.bottom - b.top - b.bottom) / 2; board.scrollLeft += (r.left + r.right - b.left - b.right) / 2; }
+      if (r.bottom > b.bottom || r.right > b.right || r.top < b.top || r.left < b.left) { board.scrollTop += (r.top + r.bottom - b.top - b.bottom) / 2; board.scrollLeft += (r.left + r.right - b.left - b.right) / 2; }
     }
     return () => { watch.disconnect(); watchSize.disconnect(); box.removeEventListener('pointerover', over); box.removeEventListener('pointerleave', over); removeEventListener('pointerup', up); };
   }, []);
@@ -120,8 +120,8 @@ function useLanes(main, store, wordsOf, first) {
 }
 
 /** Around GatorWire's board. */
-export function Lanes({ store, wordsOf, first, children }) {
+export function Lanes({ store, wordsOf, first, wire, children }) {
   const main = React.useRef(null);
-  useLanes(main, store, wordsOf, first);
+  useLanes(main, store, wordsOf, first, wire);
   return React.createElement('div', { className: 'gw-lanes', ref: main }, children);
 }
