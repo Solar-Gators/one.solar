@@ -3,7 +3,7 @@
  * thing leaves the rest as it was.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, answer } from './helpers.mjs';
+import { watch, open, signUp, sql, answer } from './helpers.mjs';
 
 const password = 'fake-only-typed-pass-1';
 
@@ -83,4 +83,45 @@ test('A half-filled pop-up asks before Esc, Cancel or Back closes it; an untouch
   await expect(report).toHaveCount(0);
   await expect(question).toHaveCount(0);
   expect(problems).toEqual([]);
+});
+
+test('Sponsors: Enter posts the note, Shift+Enter starts a new line; a touch keyboard keeps Enter as a new line', async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const go = async (p) => {
+    const problems = await watch(p);
+    await signUp(p, { name: 'Tess Treasurer', email: 'typed-tess@ufl.edu', password }, ['admin']);
+    await sql(p, `insert into sponsor_cards (name, stage, season) values ('Acme Volts', 'todo', (select value ->> 'season' from app_settings where key = 'general'))`);
+    const [{ id }] = await sql(p, `select id from sponsor_cards`);
+    await open(p, `/sponsors/#/sponsors/${id}`, '#comment-form .rt-area');
+    return problems;
+  };
+  const area = (p) => p.locator('#comment-form .rt-area'), notes = (p) => p.locator('.sponsor-timeline .tl-comment');
+  const problems = await go(page);
+  await expect(page.locator('#comment-form .os-enter-hint')).toHaveText('Enter to post, Shift+Enter for a new line');
+  await area(page).click();
+  await page.keyboard.press('Enter');   // empty: nothing to post
+  await page.keyboard.type('Called Jane');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('She wants the packet');
+  await expect(notes(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(notes(page)).toHaveCount(1);
+  await expect(notes(page)).toContainText('She wants the packet');
+  await expect(area(page)).toHaveText('');
+  expect((await sql(page, `select body from sponsor_activity where kind = 'comment'`)).map((r) => r.body.split(/\n+/))).toEqual([['Called Jane', 'She wants the packet']]);
+  expect(problems).toEqual([]);
+
+  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+  const p = await phone.newPage();
+  const more = await go(p);
+  await expect(p.locator('#comment-form .os-enter-hint')).toHaveCount(0);
+  await area(p).click();
+  await p.keyboard.type('Called Jane');
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('She is away');
+  await expect(notes(p)).toHaveCount(0);
+  await p.locator('#comment-form [type="submit"]').click();
+  await expect(notes(p)).toContainText('She is away');
+  expect(more).toEqual([]);
+  await phone.close();
 });
