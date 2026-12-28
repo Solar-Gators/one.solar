@@ -8,7 +8,7 @@
  */
 import { esc } from '../../ui.js';
 import { supabase } from '../../supabase.js';
-import { carFile, dropCarFile } from '../../../../shared/car-file.js';
+import { carFile, dropCarFile, carKept, carPicture, keepCarPicture } from '../../../../shared/car-file.js';
 import { draftOwner, signedOutOnPurpose } from '../../../../shared/drafts.js';
 import { bySubsystem, subsystemOf } from '../../car/areas.js';
 import { kindOf } from '../../car/pit.js';
@@ -120,7 +120,40 @@ export function bindCar(el, b, model) {
       if (href) location.hash = href;
       else if (!bay) say(area, e);
     },
-    moved: () => { follow(); const wait = stage.querySelector('.pm-car-wait'); if (!wait) return; wait.remove(); if (last && stage.matches(':hover')) shown.view.see(last); },
+    moved: () => { follow(); unveil(); const wait = stage.querySelector('.pm-car-wait'); if (!wait) return; wait.remove(); if (last && stage.matches(':hover')) shown.view.see(last); },
+  };
+  // ---- the picture they saw last, until the car itself is there with its garages ----
+  let still = null, since = 0;
+  const cover = async () => {
+    const blob = await carPicture(model.path, draftOwner());
+    if (!blob || !stage.isConnected || !stage.querySelector('.pm-car-wait') || still) return;
+    const img = new Image();
+    img.src = URL.createObjectURL(blob);
+    await img.decode().catch(() => {});
+    URL.revokeObjectURL(img.src);
+    if (!img.naturalWidth || !stage.isConnected || !stage.querySelector('.pm-car-wait')) return;
+    still = img;
+    img.className = 'pm-car-still';
+    img.alt = '';
+    const c = stage.querySelector('.pm-car-canvas');
+    if (c) c.after(img); else stage.prepend(img);
+  };
+  const unveil = () => {
+    since ||= performance.now();
+    if (still && (shown?.view.standing || performance.now() - since > 5000)) {
+      const img = still;
+      still = null;
+      img.classList.add('is-gone');
+      setTimeout(() => img.remove(), 450);
+    }
+    if (shown && !shown.kept && shown.view.standing) { shown.kept = 1; setTimeout(keep, 3000, shown, 5); }
+  };
+  /** Keep a picture for the next time: the whole of it, as it is now, with nothing pointed at. */
+  const keep = async (mine, tries) => {
+    if (mine !== shown || mine.view.gone) return;
+    const who = draftOwner(), blob = !mine.held && !mine.hour && !mine.air && stage.isConnected ? await mine.view.picture() : null;
+    if (blob) keepCarPicture(mine.path, who, blob, () => draftOwner() === who && !signedOutOnPurpose());
+    else if (tries) setTimeout(keep, 5000, mine, tries - 1);
   };
   const nav = el.querySelector('.pm-car-list'), all = el.querySelector('.pm-car-all');
   all.querySelector('summary').addEventListener('click', () => { if (!all.open) requestAnimationFrame(() => nav.scrollIntoView({ block: 'nearest' })); try { localStorage.setItem('pm-car-list', all.open ? '' : '1'); } catch { /* not remembered */ } });
@@ -260,7 +293,7 @@ export function bindCar(el, b, model) {
     shown.view.group(new Set());   // the Spaces may have changed since
     bays = garages(b, new Set(shown.view.areas.map((a) => a.key)));
     doors.innerHTML = bays.map((x) => (x.href ? `<a href="${x.href}" data-door="${esc(x.key)}">${esc(x.name.trim())}</a>` : `<button type="button" data-door="${esc(x.key)}" aria-expanded="false">${esc(x.name.trim())}</button>`)).join('');
-    stage.replaceChildren(shown.view.el, doors, tools, mood, tip);
+    stage.replaceChildren(shown.view.el, ...(still ? [still] : []), doors, tools, mood, tip);
     shown.view.places(bays.map(({ key, name, kind, small }) => ({ key, name: name.trim(), kind, small: !!small })));
     how.hidden = !!shown.learned;
     part.classList.remove('is-off');
@@ -272,6 +305,7 @@ export function bindCar(el, b, model) {
     outside();
   };
   const trouble = (text, again) => {
+    still = null;
     all.open = true;
     list('');
     part.classList.add('is-off');
@@ -309,6 +343,7 @@ export function bindCar(el, b, model) {
   if (shown && (shown.path !== model.path || shown.view.gone)) { shown.view.dispose(); shown = null; }
   if (shown) put();
   let begun = !!shown;
+  if (!shown) cover();
   // It hears once the page is on screen, and again whenever the car scrolls in or out of sight.
   new IntersectionObserver(([x], self) => {
     if (!stage.isConnected && begun) return self.disconnect();
@@ -321,14 +356,30 @@ export function bindCar(el, b, model) {
       stage.querySelector('button').onclick = () => { stage.innerHTML = '<p class="pm-car-wait">Loading the 3D car…</p>'; load(); };
       return;
     }
-    (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => { if (stage.isConnected) load(); }, { timeout: 1500 });
+    (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => { if (stage.isConnected) load(); }, { timeout: 400 });
   }).observe(stage);
   leave();
 }
 
+/** While the page's lists are still coming: get the car's code (when a car was here before) and its file. asked: what pm.carModel() promises. */
+export function carAhead(asked) {
+  if (shown || !canDraw() || navigator.connection?.saveData) return asked;
+  const code = () => import('../../car/model.js').then((m) => m.ahead()).catch(() => {});
+  carKept().then((kept) => { if (kept) code(); });
+  asked.then((model) => { if (model?.path) { code(); fetchFile(model.path).catch(() => {}); } }, () => {});
+  return asked;
+}
+
+let coming = null;   // { path, who, file }: one download, however many ask
 /** The model's file: the one this browser kept, or downloaded. */
 function fetchFile(path) {
   const who = draftOwner();
+  if (coming?.path === path && coming.who === who) return coming.file;
+  const mine = coming = { path, who, file: getFile(path, who) };
+  mine.file.then((blob) => { file = { path, blob }; }, () => {}).then(() => { if (coming === mine) coming = null; });
+  return mine.file;
+}
+function getFile(path, who) {
   return carFile(path, who, async () => {
     const { data, error } = await supabase.storage.from('vault-models').download(path);
     if (error) throw error;

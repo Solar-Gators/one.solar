@@ -11,6 +11,9 @@ const library = () => (lib ||= Promise.all([import(`${CDN}/+esm`), import(`${CDN
   .then(([T, a, b, c]) => ({ T, GLTFLoader: a.GLTFLoader, OrbitControls: b.OrbitControls, RoomEnvironment: c.RoomEnvironment }))
   .catch((err) => { lib = null; throw err; }));
 
+/** Fetch what openModel needs for a page before it's asked for: it's all in the browser then. */
+export function ahead() { Promise.all([library(), import('./outside/world.js'), import('./look.js'), import('./pit.js')]).catch(() => {}); }
+
 /** Whether the browser draws 3D with the processor, for want of a graphics chip it may use. */
 function noChip() {
   const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -526,6 +529,17 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     get lifts() { return peeks && !still(); }, get lifted() { return [...stack]; },
     /** Look at what's under the mouse, for one that was there before the car. */
     see, wake,
+    /** Whether the garages are there too. */
+    get standing() { return !pit || pit.standing; },
+    /** The whole picture as it is now, for showing first the next time; null while it's anything else. */
+    async picture() {
+      if (gone || paused || ready !== true || !whole() || listed || over || stack.length || open.size) return null;
+      renderer.render(scene, camera);
+      const k = Math.min(1, 1600 / el.width), c = document.createElement('canvas');
+      c.width = Math.round(el.width * k); c.height = Math.round(el.height * k);
+      c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+      return new Promise((ok) => { c.toBlob(ok, 'image/webp', 0.8); });
+    },
     hide(key) { shapesOf(list.find((a) => a.key === key)).forEach((s) => hiddenOnes.add(s)); only(alone); draw(); },
     showAll() { hiddenOnes.clear(); only(alone); draw(); },
     watch() { const w = el.parentElement; if (w) { sizer.disconnect(); sizer.observe(w); } draw(); },
