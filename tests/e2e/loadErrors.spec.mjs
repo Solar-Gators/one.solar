@@ -62,3 +62,64 @@ test('A read that fails is never shown as "nothing here"', async ({ page }) => {
   await expect.poll(blanks).toBe(0);
   expect(problems.filter((p) => !/Couldn't load|Failed to fetch/.test(p))).toEqual([]);
 });
+
+test('Evals never shows someone who is signed in the sign-in form because something failed to load', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Lena Lead', email: 'lena@ufl.edu', password }, ['member', 'ce', 'admin']);
+  const fail = (names) => page.evaluate((n) => localStorage.setItem('sg-fake-fail', n), names);
+  const visit = async (path, landmark) => {
+    await page.goto('about:blank');
+    await open(page, path, landmark);
+  };
+  // Evals: a list that doesn't load, or a sign-in that can't be checked, is never the sign-in form.
+  for (const part of ['evals', 'profiles', 'eval_types', 'auth_session']) {
+    await fail(part);
+    await visit('/evals/', '[data-load-failed]');
+    await expect(page.locator('#main')).toContainText("Evals couldn't load");
+    await expect(page.locator('#main')).toContainText('still signed in');
+    await expect(page.locator('#fSignIn')).toHaveCount(0);
+  }
+  await fail('');
+  await page.click('#loadAgain');
+  await expect(page.locator('#main h2, #main h1').first()).toContainText('Evaluations');
+  await expect(page.locator('#tabs')).toBeVisible();
+  expect(problems.filter((p) => !/couldn't load|Couldn't load|Failed to fetch/.test(p))).toEqual([]);
+});
+
+test('Today says what did not load, with Try again', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Lena Lead', email: 'lena@ufl.edu', password }, ['member', 'ce', 'admin']);
+  const fail = (names) => page.evaluate((n) => localStorage.setItem('sg-fake-fail', n), names);
+  const visit = async (path, landmark) => {
+    await page.goto('about:blank');
+    await open(page, path, landmark);
+  };
+  // Today: what's waiting on you and what's coming say so when they don't load, each with its own Try again.
+  await fail('my_inbox');
+  await visit('/', '#inbox [data-missed]');
+  await expect(page.locator('#inbox')).toContainText("Couldn't load what's waiting on you");
+  await expect(page.locator('#lede')).not.toContainText('nothing is waiting');
+  await expect(page.locator('#today-stats')).toBeVisible();
+  await fail('my_inbox, my_today');
+  await visit('/', '#coming [data-missed]');
+  await expect(page.locator('#inbox [data-again]')).toBeVisible();
+  await expect(page.locator('#today-stats')).toBeHidden();
+  await fail('');
+  await page.click('#inbox [data-again]');
+  await expect(page.locator('#inbox .inbox-list, #inbox .inbox-clear').first()).toBeVisible();
+  await expect(page.locator('#today-stats')).toBeVisible();
+  // …and someone on the team is never told they're waiting to be accepted, nor offered to edit a home screen that didn't load.
+  await fail('profile_roles, app_settings');
+  await visit('/', '#inbox [data-missed]');
+  await expect(page.locator('#lede')).not.toContainText('needs to accept you');
+  await fail('app_settings');
+  await visit('/', '#today-stats');
+  await expect(page.locator('#edit-open')).toBeHidden();
+  await fail('auth_session');
+  await visit('/', '#inbox [data-missed]');
+  await fail('');
+  await page.click('#inbox [data-again]');
+  await expect(page.locator('#hello')).toContainText('Lena');
+  await expect(page.locator('#edit-open')).toBeVisible();
+  expect(problems.filter((p) => !/couldn't load|Couldn't load|Failed to fetch/.test(p))).toEqual([]);
+});

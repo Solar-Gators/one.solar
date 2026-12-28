@@ -254,7 +254,8 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
 - **Page intros** (one.solar section): your own intro line under the title of each Orders page (including Home), and of Finances and Sponsors.
 - **Import old orders:**
   - A **past season** goes into the Archive with every column kept.
-  - **This season's** sheet becomes real requests, including their approvals, order status, ticket numbers, and shipping.
+  - **This season's** sheet becomes real requests. When an **Admin** imports it, they keep their approvals, order status, ticket numbers and shipping. When anyone else does, orders marked Approved, Ordered or Received come in as **Submitted** and wait for a Chief Engineer; what the sheet said (status, approver, ticket, where it is) stays on the request, under Details and in its History. If the orders were really placed already, ask an Admin to import the sheet.
+  - Every imported request says who imported it, and from which file.
   - Imported requests are linked to people's accounts by the Requester name ("Bella N" → Bella Nguyen, or "Josh" when there's only one Josh), so they show under **My requests** and their requester gets notifications. This also happens when someone signs up later or fixes their name on My account. If a match is wrong or missing, a lead can pick the right person under **Account → Change** on the request's page.
   - You see a preview before anything is saved, with a checkbox per request. Orders already on the site (same person, day and total) start unticked, so you can re-import an updated copy of the sheet to add just the new rows.
 

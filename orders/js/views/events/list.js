@@ -2,7 +2,7 @@
  * Events → All events: every event I can see (leads with "See attendance": all of them; hosts: theirs), with
  * how many were invited and came. Upcoming / past / everything, by category, by name.
  */
-import { esc, takeFlash } from '../../ui.js';
+import { esc, fmtDate, takeFlash } from '../../ui.js';
 import { listBar, bindListBar, rememberedFilters, setListCount } from '../../listBar.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText } from '../../events/core.js';
@@ -87,7 +87,7 @@ async function renderOthers(el, tab) {
       ${list.map((x) => {
         const href = tab === 'polls' ? `#/events/poll/${encodeURIComponent(x.id)}` : `#/events/s/${encodeURIComponent(x.id)}`;
         return `<tr data-href="${href}"><td data-label="${tab === 'polls' ? 'Poll' : 'Schedule'}" class="cell-primary"><a href="${href}">${esc(x.title)}</a></td><td data-label="Organizer">${esc(x.host_id ? personName(b, x.host_id) : '')}</td>
-          <td data-label="Made">${esc(new Date(x.created_at).toLocaleDateString())}</td><td data-label="Status">${chip(tab === 'polls' ? pollState(x) : schState(x))}</td></tr>`;
+          <td data-label="Made">${esc(fmtDate(x.created_at))}</td><td data-label="Status">${chip(tab === 'polls' ? pollState(x) : schState(x))}</td></tr>`;
       }).join('')}</tbody></table></div>` : `<p class="empty">${tab === 'polls' ? 'No polls yet. Make one with + New → Find a time.' : 'No shift schedules yet. Make one with + New → Shift schedule.'}</p>`}</section>`;
   el.addEventListener('click', (x) => {
     const row = x.target.closest('tr[data-href]');

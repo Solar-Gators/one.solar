@@ -9,7 +9,6 @@ import { inv } from '../../inventory/api.js';
 import { searchLinks, linkOption } from '../../related.js';
 import { newOpId, fmtQty, stockState, unitsFor, locationTree, useForLabel, lotLabel, lotProblem, firstExpiringFirst, HAZARDS } from '../../inventory/core.js';
 
-export const INV_PERMS = ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'];
 const WORK_PERMS = ['projects.view', 'projects.create', 'projects.manage'];
 export const can = {
   use: () => auth.can('inventory.use') || auth.can('inventory.manage'),

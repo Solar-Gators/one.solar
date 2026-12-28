@@ -31,7 +31,8 @@ app's stylesheet: dark mode only follows the variables.
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
 - Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
-- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page.
+- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Opened with Enter, the panel takes the
+  keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few
   things people scan for; the rest is on the item itself. Their toolbar opens from one Filter button: `filterSheet()` in
   [`filter-sheet.js`](../../shared/filter-sheet.js), which uses the page's own toolbar, so there's nothing to keep in step.
@@ -67,6 +68,9 @@ app's stylesheet: dark mode only follows the variables.
   `softReads()` (`orders/js/ui.js`) and put `note()` near the top, which says what's missing. If it's money, a check for
   duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
+
+- **Someone else signed in in another tab:** the page is cleared and locked (`shared/person-lock.js`). A page that makes its
+  own Supabase client passes `global: { fetch: personFetch }` and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
 
 ## Record pages (a request, a part, an event, an item)
 The same three parts are ready for any app: watching ([`watch.js`](../../orders/js/watch.js)), Activity with comments

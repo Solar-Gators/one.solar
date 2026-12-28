@@ -12,77 +12,80 @@ import { returnToPlace } from './wayBack.js';
 import { auth } from './auth.js';
 import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
-import { renderAccount, renderResetPassword } from './views/account.js';
-import { renderUsers, renderDivisionsPeople, renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders, ADMIN_TABS } from './views/admin.js';
-import { renderAppearance, renderBrand, renderHistory } from './views/adminSetup.js';
-import { renderDisplay, renderTextBanner, renderIntros } from './views/adminPages.js';
-import { renderHomeScreen, renderOtherApps } from './views/adminApps.js';
-import { renderWorkflow, renderNotifications } from './views/adminWorkflow.js';
-import { renderDiagnostics } from './views/diagnostics.js';
-import { renderAdminSharepoint } from './views/adminSharepoint.js';
-import { renderYourAi } from './views/ai/yourAi.js';
-import { renderAiConnect } from './views/ai/connect.js';
-import { renderAdminAi } from './views/ai/admin.js';
-import { renderHelp } from './views/help.js';
-import { renderOsInbox } from './views/osInbox.js';
-import { renderOsDeleted } from './views/osDeleted.js';
-import { renderOsSeason } from './views/osSeason.js';
-import { renderNewSeason } from './views/newSeason.js';
-import { renderPeople, renderPerson } from './views/people.js';
-import { renderHome } from './views/home.js';
-import { renderRequestForm } from './views/requestForm.js';
-import { renderRequestList } from './views/requestList.js';
-import { renderRequestDetail } from './views/requestDetail.js';
-import { renderApprovals } from './views/approvals.js';
-import { renderTreasurer } from './views/treasurer.js';
-import { renderFinances } from './views/finances.js';
-import { renderSponsors } from './views/sponsors.js';
-import { renderSponsorCard } from './views/sponsorCard.js';
-import { renderExport } from './views/exportPage.js';
-import { renderArchive } from './views/archive.js';
-import { renderInvShelf } from './views/inventory/shelf.js';
-import { renderInvFirstCount } from './views/inventory/firstCount.js';
-import { renderInvTools } from './views/inventory/tools.js';
-import { renderInvDashboard } from './views/inventory/dashboard.js';
-import { renderInvItems } from './views/inventory/items.js';
-import { renderInvItem } from './views/inventory/item.js';
-import { renderInvItemForm } from './views/inventory/itemForm.js';
-import { renderInvLocation } from './views/inventory/location.js';
-import { renderInvReceive } from './views/inventory/receive.js';
-import { renderInvActivity } from './views/inventory/activity.js';
-import { renderInvCounts, renderInvCount } from './views/inventory/counts.js';
-import { renderInvReports } from './views/inventory/reports.js';
-import { renderInvSetup, renderAdminOrg } from './views/inventory/setup.js';
-import { renderInvLabels } from './views/inventory/labels.js';
-import { renderInvScan } from './views/inventory/scan.js';
-import { INV_PERMS } from './views/inventory/kit.js';
-import { PM_PERMS } from './views/projects/kit.js';
-import { renderMyWork } from './views/projects/myWork.js';
-import { renderProjects } from './views/projects/projects.js';
-import { renderProject, renderAcross } from './views/projects/project.js';
-import { renderItem } from './views/projects/item.js';
-import { renderDashboards } from './views/projects/dashboards.js';
-import { renderTemplates } from './views/projects/templates.js';
-import { renderKinds } from './views/projects/kinds.js';
-import { renderVault } from './views/vault/vault.js';
-import { renderEventsHome } from './views/events/home.js';
-import { renderEventList } from './views/events/list.js';
-import { renderEventForm } from './views/events/form.js';
-import { renderEvent } from './views/events/event.js';
-import { renderCheckin, renderCheckinScreen } from './views/events/checkin.js';
-import { renderEventStats, renderPersonStats } from './views/events/stats.js';
-import { renderEventSetup } from './views/events/setup.js';
-import { renderPollForm, renderPoll } from './views/events/poll.js';
-import { renderScheduleForm, renderSchedule } from './views/events/schedule.js';
-import { renderJoin } from './views/events/linkbox.js';
 import { errorBox, esc } from './ui.js';
 import { api } from './api.js';
-import { needsText, rolesWith } from './messages.js';
+import { needsText, rolesWith, isCodeError } from './messages.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
 import { dropDraftsOf, draftOwner, pageShownTo } from '../../shared/drafts.js';
+import { pageFor } from '../../shared/person-lock.js';
 import { unsaved, askLeave, releaseGuard } from './leaveGuard.js';
 import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
 import { appUrl, signInUrl } from '../../shared/onesolar.js';
+import { ADMIN_TABS, INV_PERMS, PM_PERMS } from './access.js';
+import { pageCode, reloadFresh } from './pageCode.js';
+
+// The pages. Each file is fetched when its page is opened (pageCode.js); only sign-in comes with every app.
+const { renderAccount, renderResetPassword } = pageCode(() => import('./views/account.js'));
+const { renderUsers, renderDivisionsPeople, renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders } = pageCode(() => import('./views/admin.js'));
+const { renderAppearance, renderBrand, renderHistory } = pageCode(() => import('./views/adminSetup.js'));
+const { renderDisplay, renderTextBanner, renderIntros } = pageCode(() => import('./views/adminPages.js'));
+const { renderHomeScreen, renderOtherApps } = pageCode(() => import('./views/adminApps.js'));
+const { renderWorkflow, renderNotifications } = pageCode(() => import('./views/adminWorkflow.js'));
+const { renderDiagnostics } = pageCode(() => import('./views/diagnostics.js'));
+const { renderAdminSharepoint } = pageCode(() => import('./views/adminSharepoint.js'));
+const { renderYourAi } = pageCode(() => import('./views/ai/yourAi.js'));
+const { renderAiConnect } = pageCode(() => import('./views/ai/connect.js'));
+const { renderAdminAi } = pageCode(() => import('./views/ai/admin.js'));
+const { renderHelp } = pageCode(() => import('./views/help.js'));
+const { renderOsInbox } = pageCode(() => import('./views/osInbox.js'));
+const { renderOsDeleted } = pageCode(() => import('./views/osDeleted.js'));
+const { renderOsSeason } = pageCode(() => import('./views/osSeason.js'));
+const { renderNewSeason } = pageCode(() => import('./views/newSeason.js'));
+const { renderPeople, renderPerson } = pageCode(() => import('./views/people.js'));
+const { renderHome } = pageCode(() => import('./views/home.js'));
+const { renderRequestForm } = pageCode(() => import('./views/requestForm.js'));
+const { renderRequestList } = pageCode(() => import('./views/requestList.js'));
+const { renderRequestDetail } = pageCode(() => import('./views/requestDetail.js'));
+const { renderApprovals } = pageCode(() => import('./views/approvals.js'));
+const { renderTreasurer } = pageCode(() => import('./views/treasurer.js'));
+const { renderFinances } = pageCode(() => import('./views/finances.js'));
+const { renderSponsors } = pageCode(() => import('./views/sponsors.js'));
+const { renderSponsorCard } = pageCode(() => import('./views/sponsorCard.js'));
+const { renderExport } = pageCode(() => import('./views/exportPage.js'));
+const { renderArchive } = pageCode(() => import('./views/archive.js'));
+const { renderInvShelf } = pageCode(() => import('./views/inventory/shelf.js'));
+const { renderInvFirstCount } = pageCode(() => import('./views/inventory/firstCount.js'));
+const { renderInvTools } = pageCode(() => import('./views/inventory/tools.js'));
+const { renderInvDashboard } = pageCode(() => import('./views/inventory/dashboard.js'));
+const { renderInvItems } = pageCode(() => import('./views/inventory/items.js'));
+const { renderInvItem } = pageCode(() => import('./views/inventory/item.js'));
+const { renderInvItemForm } = pageCode(() => import('./views/inventory/itemForm.js'));
+const { renderInvLocation } = pageCode(() => import('./views/inventory/location.js'));
+const { renderInvReceive } = pageCode(() => import('./views/inventory/receive.js'));
+const { renderInvActivity } = pageCode(() => import('./views/inventory/activity.js'));
+const { renderInvCounts, renderInvCount } = pageCode(() => import('./views/inventory/counts.js'));
+const { renderInvReports } = pageCode(() => import('./views/inventory/reports.js'));
+const { renderInvSetup, renderAdminOrg } = pageCode(() => import('./views/inventory/setup.js'));
+const { renderInvLabels } = pageCode(() => import('./views/inventory/labels.js'));
+const { renderInvScan } = pageCode(() => import('./views/inventory/scan.js'));
+const { renderMyWork } = pageCode(() => import('./views/projects/myWork.js'));
+const { renderProjects } = pageCode(() => import('./views/projects/projects.js'));
+const { renderProject, renderAcross } = pageCode(() => import('./views/projects/project.js'));
+const { renderItem } = pageCode(() => import('./views/projects/item.js'));
+const { renderDashboards } = pageCode(() => import('./views/projects/dashboards.js'));
+const { renderTemplates } = pageCode(() => import('./views/projects/templates.js'));
+const { renderKinds } = pageCode(() => import('./views/projects/kinds.js'));
+const { renderVault } = pageCode(() => import('./views/vault/vault.js'));
+const { renderEventsHome } = pageCode(() => import('./views/events/home.js'));
+const { renderEventList } = pageCode(() => import('./views/events/list.js'));
+const { renderEventForm } = pageCode(() => import('./views/events/form.js'));
+const { renderEvent } = pageCode(() => import('./views/events/event.js'));
+const { renderCheckin, renderCheckinScreen } = pageCode(() => import('./views/events/checkin.js'));
+const { renderEventStats, renderPersonStats } = pageCode(() => import('./views/events/stats.js'));
+const { renderEventSetup } = pageCode(() => import('./views/events/setup.js'));
+const { renderPollForm, renderPoll } = pageCode(() => import('./views/events/poll.js'));
+const { renderScheduleForm, renderSchedule } = pageCode(() => import('./views/events/schedule.js'));
+const { renderJoin } = pageCode(() => import('./views/events/linkbox.js'));
 
 // Either workflow permission lets you view both queues (actions are still limited by role).
 const LEADS = ['request.review', 'request.order'];
@@ -170,6 +173,16 @@ async function waitingPage() {
       <a class="btn btn-ghost" href="${esc(appUrl('account/'))}">My account</a>
     </div>
   </section>`;
+}
+/** The page's own code didn't arrive, or belongs to a newer one.solar than the rest of this tab (pageCode.js). */
+function codeCard(updated) {
+  const div = document.createElement('div');
+  div.innerHTML = `<section class="card no-access" role="alert" data-page-code="${updated ? 'updated' : 'failed'}">
+    <h1>${updated ? 'one.solar was updated' : "This page didn't load"}</h1>
+    <p>${updated ? 'Reload to open this page in the new version.' : 'Check your connection, then try again.'}</p>
+    <div class="form-actions"><button type="button" class="btn btn-primary">${updated ? 'Reload' : 'Try again'}</button></div>
+  </section>`;
+  return div;
 }
 const GUEST_OK = /^\/(account|reset-password|help)$/;
 
@@ -297,6 +310,33 @@ const decoded = (x) => {
   }
 };
 
+const routeOf = (path) => ROUTES.find((r) => r.pattern.test(path));
+
+/** Fetch a page's code ahead of time: "#/requests" → the Requests page's file. Nothing shows if it fails; opening the page tries again. */
+export function fetchAhead(hash) {
+  const path = (hash.replace(/^#/, '') || homePath()).split('?')[0];
+  if ((appOf(path) || APP) !== APP) return;
+  const route = routeOf(path);
+  if (route?.redirect) return void (auth.signedIn && fetchAhead(route.redirect()));
+  if (auth.signedIn && route?.perm && !route.perm.some((p) => auth.can(p))) return;
+  route?.view.code?.().catch(() => {});
+}
+
+/**
+ * After the first page: the pages in this app's menu, so the next click doesn't wait for code (not on a slow or metered
+ * connection), and any page whose link is pointed at or touched.
+ */
+function fetchNextPages() {
+  const ahead = (e) => {
+    const link = e.target.closest?.('a[href^="#/"], [data-href^="#/"]');
+    if (link) fetchAhead(link.getAttribute('href') || link.dataset.href);
+  };
+  for (const type of ['pointerover', 'focusin']) document.addEventListener(type, ahead, { passive: true });
+  const { saveData, effectiveType = '4g' } = navigator.connection || {};
+  if (saveData || effectiveType !== '4g') return;
+  setTimeout(() => document.querySelectorAll('a[data-nav][href^="#/"]').forEach((a) => !a.hidden && fetchAhead(a.getAttribute('href'))), 1500);
+}
+
 let renderToken = 0;
 let shownPath = null;   // W7: the page on screen, so a redraw of the same page never flashes placeholders
 const pageOf = (path) => path.replace(/^\/finances\/.*/, '/finances');   // (its tabs and category pages are one page)
@@ -361,7 +401,7 @@ export function startRouter(ctx, { onRender } = {}) {
       location.replace(`${appUrl(`${folderOf(owner)}/`)}${location.search}#${path}${search ? `?${search}` : ''}`);
       return;
     }
-    let route = ROUTES.find((r) => r.pattern.test(path));
+    let route = routeOf(path);
 
     // An unused email link (password reset / confirm email) gets its button page, even if someone is signed in here.
     if (emailLink.tokenHash && !emailLink.used) route = { view: renderLogin, bare: true };
@@ -401,19 +441,35 @@ export function startRouter(ctx, { onRender } = {}) {
       } else if (route.perm && !route.perm.some((p) => auth.can(p))) {
         el.innerHTML = await noAccess(route.perm);
       } else {
-        await route.view(el, { ...ctx, params, rerender: render, quiet });
+        const updated = await route.view.code?.();
+        // Someone already went on to another page while this one's code was coming: don't start it at all.
+        if (token !== renderToken) return;
+        // Nothing has been typed in a tab that just opened: get the new version straight away. Otherwise ask, so
+        // whatever is still being saved finishes first.
+        if (updated && !auth.recovering && shownPath === null) return void (await reloadFresh());
+        if (updated && !auth.recovering) {
+          el.replaceChildren(codeCard(true));
+          el.querySelector('button').onclick = () => reloadFresh();
+        } else await route.view(el, { ...ctx, params, rerender: render, quiet });
       }
     } catch (err) {
-      el.innerHTML = errorBox(err);
+      if (isCodeError(err)) {
+        console.warn(err);
+        el.replaceChildren(codeCard(false));
+        // A reload, because some browsers remember a file that failed. Files that don't fit together: fetch them all anew.
+        el.querySelector('button').onclick = () => (err instanceof SyntaxError ? reloadFresh() : location.reload());
+      } else el.innerHTML = errorBox(err);
     }
     if (token !== renderToken) return;
     const app = document.getElementById('app');
     const typeOn = carryTyping(app, el, who);   // someone was typing while this was drawn: it moves over
     app.replaceChildren(el);
     pageShownTo(who);
+    pageFor(auth.user?.id);
     typeOn();
     restoreTyping(el);
     onRender?.();
+    if (shownPath === null && auth.signedIn) fetchNextPages();
   };
 
   // Leaving a page with unsaved changes asks first; "Stay" puts the address back. While the question is up the address
