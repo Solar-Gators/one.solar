@@ -131,6 +131,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 .dlg .lead{color:var(--muted);font-size:13.5px;margin:0 0 14px}
 .fl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 5px}
 .fh{font-size:12.3px;color:var(--muted);margin-top:4px}
+.banner.dlg-err{margin:14px 0 0;border-left-color:var(--flag);background:var(--flag-bg)}
 .dlg-a{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
 .hist{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto}
 .hist li{border-top:1px solid var(--line);padding:11px 2px;display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
@@ -685,6 +686,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <div class="fh">Needed only if they should read the finished eval. They'll read it by signing in to one.solar with this email.</div></div>
   <label class="fl" for="nSem">Semester</label>
   <input class="fi" id="nSem" required maxlength="40" autocomplete="off">
+  <p class="banner dlg-err" role="alert" hidden><span class="bt"></span></p>
   <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
 </form></dialog>
 
@@ -706,6 +708,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
   <div class="fh" id="sfCeH">You answer their questions. They're emailed when you submit, and fill out their own eval of you.</div>
   <div id="sfLeadRow"><label class="fl" for="sfLead" id="sfLeadL">Your subsystem lead (optional)</label>
   <select class="fi" id="sfLead"></select></div>
+  <p class="banner dlg-err" role="alert" hidden><span class="bt"></span></p>
   <div class="dlg-a"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" value="ok">Start</button></div>
 </form></dialog>
 
@@ -818,6 +821,30 @@ function openDlg(sel){ const d = $(sel); d.returnValue = ""; d.showModal(); }
 $$("dialog [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));   // (asks first if it's half filled in: shared/half-filled.js)
 $("#mClear").addEventListener("click", () => $("#dMeet").close("clear"));
 $("#rmNote").addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });   // deleting takes the button, not Enter
+
+/**
+ * The window stays, with every choice in it, until its work is done; if that fails it says why. `work` can answer with what
+ * comes next, once the window is closed.
+ */
+function onStart(sel, what, work){
+  const d = $(sel), err = d.querySelector(".dlg-err"), btn = d.querySelector('[value="ok"]');
+  d.addEventListener("close", () => { err.hidden = true; });
+  d.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (btn.disabled) return;
+    btn.disabled = true; err.hidden = true;
+    try {
+      const next = await work();
+      d.close("ok");
+      await next?.();
+    } catch (e) {
+      if (!d.open) { fail(what, e); return; }
+      console.error(e);
+      err.firstElementChild.textContent = `${what}: ${e.message || e}`;
+      err.hidden = false; err.scrollIntoView({block:"nearest"});
+    } finally { btn.disabled = false; }
+  });
+}
 
 async function call(fn, args){
   const { data, error } = await sb.rpc(fn, args);
@@ -2723,10 +2750,9 @@ $("#nSubject").addEventListener("change", () => {
   const pickV = v || (dv && latest(dv.id));
   if (pickV && [...$("#nRubric").options].some(o => o.value === pickV.id)) $("#nRubric").value = pickV.id;
 });
-$("#dNew").addEventListener("close", async () => {
-  if ($("#dNew").returnValue !== "ok") return;
+onStart("#dNew", "Couldn't start the evaluation", async () => {
   const ty = typeById($("#nType").value), v = version($("#nRubric").value);
-  if (!v) { toast(`${ty.name} evals need a form with a saved version first (Forms tab).`, 6000); return; }
+  if (!v) throw new Error(`${ty.name} evals need a form with a saved version first (Forms tab).`);
   const t = track(v.trackId), subject = $("#nSubject").value, s = ty.settings;
   lsSet("sg-evals-last-track", t.id); lsSet("sg-evals-last-type", ty.id);
   const p = {type_id:ty.id, template_id:v.id, semester:$("#nSem").value.trim(), division:variantName(t)};
@@ -2734,12 +2760,14 @@ $("#dNew").addEventListener("close", async () => {
   if (subject && subsystemFor(subject)) p.subsystem = subsystemFor(subject);   // 056: their main subsystem
   if (subject && !p.division && usesOrg(s)) p.division = mainDivision(subject);   // and their CE division
   if (ty.id === "member" && !setupReady) delete p.type_id;
-  try {
-    const id = await call("eval_save", {p_id:null, p});
-    await loadEvals();
-    location.hash = "#/evals/" + id;
-  } catch (e) { fail("Couldn't start the evaluation", e); }
+  const id = await call("eval_save", {p_id:null, p});
+  return () => openStarted(id);
 });
+/** It's made: open it. The list not loading doesn't mean it wasn't. */
+async function openStarted(id){
+  await loadEvals().catch(e => fail("Couldn't load the list", e));
+  location.hash = "#/evals/" + id;
+}
 
 /* ---------- starting your own self-eval (or, from Setup, a preview of it as a member sees it: nothing is saved) ---------- */
 let selfPreview = null;   // the eval type being previewed, or null
@@ -2792,8 +2820,7 @@ function fillNewSelf(){
 }
 $("#sfType").addEventListener("change", fillNewSelf);
 $("#sfOrg").addEventListener("change", e => orgPickChange(e.target));
-$("#dSelf").addEventListener("close", async () => {
-  if ($("#dSelf").returnValue !== "ok") return;
+onStart("#dSelf", "Couldn't start your self-eval", async () => {
   const ty = typeById($("#sfType").value), s = ty.settings, o = $("#sfTrack").selectedOptions[0], top = s.form.track, kids = variantsOf(top);
   const org = $("#sfOrg [data-orgpick]") ? readOrg($("#sfOrg [data-orgpick]")) : null;
   let tid = (!$("#sfTrackRow").hidden && o?.dataset.v) || latest(top)?.id;
@@ -2802,20 +2829,17 @@ $("#dSelf").addEventListener("close", async () => {
     const chartT = chartForm(ty.id, me.id), pick = kids.find(k => k.id === chartT) || kids.find(k => sameName(variantName(k), org.division)) || null;
     tid = ((pick && latest(pick.id)) || latest(top))?.id;
   }
-  if (!tid) { toast(`${ty.name} evals need a form with a saved version first.`, 6000); return; }
+  if (!tid) throw new Error(`${ty.name} evals need a form with a saved version first.`);
   const t = (!$("#sfTrackRow").hidden && track($("#sfTrack").value)) || track(version(tid).trackId);
   if (!selfPreview) { lsSet("sg-evals-self-track", $("#sfTrack").value); lsSet("sg-evals-self-type", ty.id); }
   const p = {type_id:ty.id, template_id:tid, semester:$("#sfSem").value.trim(), subsystem:org ? org.subsystem : $("#sfSub") ? $("#sfSub").value.trim() : "",
     division:org ? org.division : variantName(t), ce_id:$("#sfCe").hidden ? "" : $("#sfCe").value};
   if (!$("#sfLeadRow").hidden) p.input_ids = $("#sfLead").value ? [$("#sfLead").value] : [];
-  if (selfPreview) { startPreview(ty, tid, p); return; }
+  if (selfPreview) return () => startPreview(ty, tid, p);
   if (ty.id === "member" && !setupReady) { delete p.type_id; p.lead_id = $("#sfLead").value; delete p.input_ids; }
   if (!p.ce_id) delete p.ce_id;
-  try {
-    const id = await call("eval_self_save", {p_id:null, p});
-    await loadEvals();
-    location.hash = "#/evals/" + id;
-  } catch (e) { fail("Couldn't start your self-eval", e); }
+  const id = await call("eval_self_save", {p_id:null, p});
+  return () => openStarted(id);
 });
 /** The questions a self-eval of this type gets (what the database gives a new one), for the preview. */
 async function previewQuestions(s, ce){

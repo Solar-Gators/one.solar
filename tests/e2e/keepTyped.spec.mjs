@@ -125,3 +125,61 @@ test('Sponsors: Enter posts the note, Shift+Enter starts a new line; a touch key
   expect(more).toEqual([]);
   await phone.close();
 });
+
+test('Solar Evals: "New evaluation" and a self-eval stay open with every choice when starting fails', async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Cam Chief', email: 'typed-cam@ufl.edu', password }, ['member', 'ce', 'admin']);
+  await open(page, '/evals/?fake#/evals', '#main .tb');
+  const failing = (on) => page.evaluate(async (off) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    window.realRpc ||= supabase.rpc.bind(supabase);
+    supabase.rpc = (fn, args) => (off && ['eval_save', 'eval_self_save'].includes(fn) ? Promise.resolve({ data: null, error: { message: 'No connection.' } }) : window.realRpc(fn, args));
+  }, on);
+  const count = async () => (await sql(page, 'select count(*)::int n from evals'))[0].n;
+
+  const dialog = page.locator('#dNew'), wrong = dialog.locator('.dlg-err');
+  await page.locator('[data-act="newEval"]:visible, .os-create-btn:visible').first().click();
+  await expect(dialog).toBeVisible();
+  await dialog.locator('#nName').fill('Flo Member');
+  await dialog.locator('#nEmail').fill('flo@ufl.edu');
+  await dialog.locator('#nSem').fill('Fall 2031');
+  await failing(true);
+  await dialog.locator('#nSem').press('Enter');   // Enter starts it, as the button does
+  await expect(wrong).toHaveText("Couldn't start the evaluation: No connection.");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#nName')).toHaveValue('Flo Member');
+  await expect(dialog.locator('#nEmail')).toHaveValue('flo@ufl.edu');
+  await expect(dialog.locator('#nSem')).toHaveValue('Fall 2031');
+  await page.keyboard.press('Escape');
+  await answer(page, false);
+  await failing(false);
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await expect(page).toHaveURL(/#\/evals\/[0-9a-f-]{36}/);
+  await expect(dialog).toBeHidden();
+  expect(await sql(page, `select member_name, semester from evals`)).toEqual([{ member_name: 'Flo Member', semester: 'Fall 2031' }]);
+
+  // a member's self-eval window does the same
+  await signOut(page);
+  await signUp(page, { name: 'Mo Member', email: 'typed-mo@ufl.edu', password }, ['member']);
+  await sql(page, `update profiles set accepted_at = now()`);
+  await sql(page, `with d as (insert into org_divisions (name, sort) values ('Electrical', 1) returning id) insert into org_subsystems (division_id, name, sort) select id, 'BMS', 1 from d`);
+  await open(page, '/evals/?fake', '#tabs');
+  await page.locator('.os-create-btn', { hasText: 'Fill out my self-eval' }).click();
+  const self = page.locator('#dSelf');
+  await self.locator('#sfSem').fill('Spring 2032');
+  await self.locator('[data-org="div"]').selectOption({ label: 'Electrical' });
+  await self.locator('[data-org="sub"]').selectOption({ label: 'BMS' });
+  const lead = self.locator('#sfCe');
+  if (await lead.isVisible()) await lead.selectOption({ index: 1 });
+  await failing(true);
+  await self.getByRole('button', { name: 'Start' }).click();
+  await expect(self.locator('.dlg-err')).toContainText('No connection.');
+  await expect(self.locator('#sfSem')).toHaveValue('Spring 2032');
+  await expect(self.locator('[data-org="sub"] option:checked')).toHaveText('BMS');
+  expect(await count()).toBe(1);
+  await self.locator('[data-close]').click();
+  await answer(page);
+  await expect(self).toBeHidden();
+  expect(problems.filter((p) => !p.includes('No connection.'))).toEqual([]);
+});
