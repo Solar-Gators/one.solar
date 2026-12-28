@@ -37,7 +37,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   await breath();
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, page ? 1.5 : 2));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const el = renderer.domElement;
   el.className = page?.cls || 'vault-canvas';
@@ -259,7 +259,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
   let sky = null, paused = false, ready = !page;
   /** In a page the clouds and the rain stop a while after someone last did something: nothing is drawn while nobody looks. */
   let awake = performance.now(), crawls = false;   // crawls: too slow a computer for anything that moves by itself
-  const rested = () => still() || crawls || (page && performance.now() - awake > 20000), wake = () => { const was = rested(); awake = performance.now(); if (was) draw(); };
+  const rested = () => still() || crawls || (page && performance.now() - awake > 8000), wake = () => { const was = rested(); awake = performance.now(); if (was) draw(); };
   if (slow) { crawls = true; renderer.setPixelRatio(0.75); }
   await breath();
   const world = makeWorld({ T, renderer, scene, camera, sun, draw, still: rested, small: matchMedia('(pointer: coarse), (max-width: 760px)').matches, car: { root, shapes, box, size } });
@@ -276,9 +276,12 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const go = () => { ready = true; draw(); };
     renderer.compileAsync(scene, camera).then(go, go);
   }
-  function frame() {
+  let lazy = false, last = 0;   // lazy: only the rain moves, which needs no more than 30 pictures a second
+  function frame(at) {
     asked = false;
     if (gone || paused) return;
+    if (lazy && at - last < 31) return draw();
+    last = at;
     if (ready !== true) return sky ? prepare() : undefined;
     if (!el.isConnected && wide) { if (++wide > 120) return dispose(); return draw(); }   // the page is being swapped; gone for good after two seconds
     wide = 1;
@@ -295,6 +298,7 @@ export async function openModel(blob, { onPick, onHover, plain: page = null }) {
     const pour = world.step(dt, busy);
     renderer.render(scene, camera);
     if (page) { page.moved?.(); ease(dt); }
+    lazy = !!page && !busy && !moving && pour === 'rain';
     if (busy || moving || pour) draw();
   }
   /** A slow computer gets fewer dots, a step at a time. Only pictures drawn one after another count. */

@@ -59,13 +59,13 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
   const u = {
     skyA: num(null), skyB: num(null), skyMix: num(0), chance: num(chance), fogFar: num(0.0001), fogLow: num(0), floorY: num(floor), floorAt: num(floor), flash: num(0), sunDir: v3(), sunCol: v3(), skyCol: v3(), flood: v3(), masts,
     wet: num(0), pools: num(0), rainNow: num(0), dry: num(0), time: num(0), wind: num(1), byLamp: num(0), low: num(0), duskNow: num(0), house: { value: new T.Vector4() }, carLit: num(1), stars: num(0), moonLit: num(0), moonDir: v3(), disc: num(0), bolt: num(0), boltAt: num(0), eye: { value: camera.position },
-    roadTex: num(blank), grassTex: num(blank), plants: num(blank), woods: num(blank), mirror: num(null), mirrored: num(0), rich: num(small ? 0 : 1), under: num(null), underSize: { value: new T.Vector2(1, 1) },
+    roadTex: num(blank), grassTex: num(blank), plants: num(blank), woods: num(blank), mirror: num(null), mirrored: num(0), rich: num(0), under: num(null), underSize: { value: new T.Vector2(1, 1) },
   };
   const paint = (vertexShader, fragmentShader, more = {}, own = {}) => keep(new T.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...u, ...own }, ...more }));
   const usual = { mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure, near: camera.near, far: camera.far }, indoors = scene.environment;
 
   // ---- the sky: drawn once into a picture whenever the hour or the weather changes, a slice at a time; two pictures, so one fades into the next
-  const W = small ? 2048 : 4096, H = small ? 384 : 768, SLICES = small ? 8 : 16;
+  const W = 2048, H = 384, SLICES = 8;
   const domes = [0, 1].map(() => keep(new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, depthBuffer: false, wrapS: T.RepeatWrapping })));
   const airs = [0, 1].map(() => { const t = keep(new T.DataTexture(new Uint16Array(COLS * ROWS * 4), COLS, ROWS, T.RGBAFormat, T.HalfFloatType)); t.magFilter = t.minFilter = T.LinearFilter; return t; });
   const bakeU = { airA: num(airs[0]), airB: num(airs[1]), chance: num(chance), sunDir: v3(), sunHigh: v3(), sunRaw: v3(), skyFlat: v3(), night: v3(), town: v3(), wb: v3(), rich: num(0), dusk: num(0), heaps: num(0), deck: num(0), veil: num(0), gloom: num(0), seed: num(0.13), km: num(20), rain: num(0) };
@@ -113,7 +113,7 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
+  sun.shadow.mapSize.setScalar(1024);
   Object.assign(sun.shadow, { bias: -0.0008, normalBias: 0.03 });
   Object.assign(sun.shadow.camera, { left: -size * 0.75, right: size * 0.75, top: size * 0.75, bottom: -size * 0.75, near: 0.1, far: size * 6 });
   shapes.forEach((s) => { s.castShadow = s.receiveShadow = !s.material.transparent; });
@@ -221,6 +221,7 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
     spray = new T.Mesh(card(list(small ? 14 : 34), [['drop', 4]]), paint(G.SPRAY_VERT, G.SPRAY, { ...see, side: T.DoubleSide }));
     spray.frustumCulled = false; spray.renderOrder = 72;
     world.add(rain, splash, spray);
+    if (!small) lighten();
   }
 
   // ---- going over from one light to the next
@@ -235,7 +236,7 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
       rim: by(x.flood, 0.5), lampsOn: l.lamps ? 1 : 0, dark: l.dark, glow: l.glow, gloom: l.gloom, warm: l.warm, bulbs: l.flood > 0.3 ? 6 : 0,
     };
   }
-  let now = null, from = null, to = null, cur = null, t = 1, look = null, gone = false, planted = false, flashAt = 3, flashT = 9, slowed = 0, level = small ? 0 : 2, waitSky = false;
+  let now = null, from = null, to = null, cur = null, t = 1, look = null, gone = false, planted = false, flashAt = 3, flashT = 9, slowed = 0, level = small ? 0 : 1, waitSky = false;
   const info = { dark: 0, lampsOn: false, wet: 0, rain: 0, warm: 0, sun: [0, 0, 0], sky: [1, 1, 1], flood: [0, 0, 0], fog: 0 };
   const V = (q, a) => q.value.set(...a);
   /** Buildings that others put in this scene, as one box: left, right, front, height over the road. */
@@ -380,7 +381,7 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
     const pour = cur.rainNow > 0.01 && !calm;
     if (pour) {
       u.time.value = (u.time.value + dt) % 3600;
-      slowed = dt > 0.036 ? slowed + 1 : Math.max(0, slowed - 0.5);   // too slow for a steady picture: one level lighter, for good
+      slowed = dt > 0.045 ? slowed + 1 : Math.max(0, slowed - 0.5);   // too slow for a steady picture: one level lighter, for good
       if (slowed > 14 && level) { level--; slowed = 0; lighten(); }
     }
     // lightning: two or three flickers in a third of a second, then a wait
@@ -397,7 +398,7 @@ export function makeWorld({ T, renderer, scene, camera, sun, draw, still, small,
     const seen = shine && ready === true;
     u.mirrored.value = seen ? (calm ? 1 : Math.min(1, u.mirrored.value + dt * 1.5)) : 0;
     if (seen) reflectRoad();
-    return pour || t < 1 || slice >= 0 || (seen && u.mirrored.value < 1);
+    return t < 1 || slice >= 0 || (seen && u.mirrored.value < 1) || (pour && 'rain');
   }
   let hold = null;
   function lighten() { u.rich.value = level > 1 ? 1 : 0; if (rain) { rain.geometry.instanceCount = level > 1 ? 9000 : level ? 4000 : 1800; splash.geometry.instanceCount = level > 1 ? 620 : 240; } }
