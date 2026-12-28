@@ -1949,7 +1949,8 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fp-group.is-month strong { font-size: 13px; }
 .fp-earlier > td { height: 34px; color: var(--muted); font-size: 13px; }
 .fin-pay { justify-content: flex-start; align-items: end !important; }
-.fin-pay .field { margin: 0; }
+.fin-pay .field { display: grid; gap: 4px; margin: 0; flex: 0 1 auto; }
+.fin-pay input { width: 150px; }
 .segmented.who-pays { align-self: start; margin: 0; }
 .fp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 11px 10px; background: var(--surface-2); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .fp-head h2 { margin: 0; font-size: 15px; }
