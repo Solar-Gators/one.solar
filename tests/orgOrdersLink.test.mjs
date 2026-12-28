@@ -118,6 +118,23 @@ await test('renamed twice, then back: names, rules and budgets end where they st
   assert.deepEqual((await setting('form')).renamedSubsystems, { 'HV Battery': 'Battery', 'HV Pack': 'Battery' });
 });
 
+await test('a finished season keeps the budget line it had, and its requests still find their subsystem', async () => {
+  const old = await ask('Battery');
+  const bill = `insert into finance_purchases (season, description, amount, category) values ('2024-2025', 'Old cells', 50, $1) returning id`;
+  await db.exec(`select set_config('onesolar.season_fix', 'on', false)`);
+  await db.query(`update requests set season = '2024-2025', status = 'Received' where id = $1`, [old]);
+  const p = (await one(bill, [(await req(old)).line])).id;
+  await db.exec(`select set_config('onesolar.season_fix', '', false)`);
+  const was = (await req(old)).line;
+  await rpc(admin, 'org_save_subsystem', { p_id: battery, p_division: div, p_name: 'Traction Pack', p_sort: 10 });
+  assert.deepEqual([(await req(old)).subsystem, (await req(old)).line, (await one('select category c from finance_purchases where id = $1', [p])).c], ['Traction Pack', was, was]);
+  assert.equal((await req(q1)).line, 'Traction Pack', 'this season follows');
+  const r = await one('select from_name, to_name from category_renames order by id desc limit 1');
+  assert.deepEqual([r.from_name, r.to_name], [was, 'Traction Pack'], 'Finances can put the two names side by side');
+  await rpc(admin, 'org_save_subsystem', { p_id: battery, p_division: div, p_name: was, p_sort: 10 });
+  await db.query('delete from requests where id = $1', [old]);
+});
+
 await test('added: a new choice in the team\'s order; archived: gone from new requests, old ones keep it; restored: back', async () => {
   const motor = await rpc(admin, 'org_save_subsystem', { p_id: null, p_division: div, p_name: 'Motor', p_sort: 15 });
   assert.deepEqual(await choices(), ['Battery', 'Motor', 'Solar  array', 'Elec', 'Aero', 'Other']);

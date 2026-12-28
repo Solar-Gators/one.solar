@@ -372,7 +372,7 @@ Tell the Chief Engineer or Treasurer, or open an issue on this GitHub repository
 
 The Subsystem choices on a request and **Admin → Divisions & subsystems** are one list. A choice is linked when its name is a subsystem's, ignoring case and spaces.
 
-- **A rename** there shows in Orders at once: the choice, requests of every season, "show if" conditions, approval rules, the choice's color, and the budget line with that name when requests start from the subsystem (earlier seasons' budgets too). If a division or another subsystem has the same name, the budget line stays and the new name goes under it. Saved filters, old links, drafts and an earlier version put back from History use the new name.
+- **A rename** there shows in Orders at once: the choice, requests of every season, "show if" conditions, approval rules, the choice's color, and the budget line with that name when requests start from the subsystem (this season's only: a finished season's money keeps the name it had). If a division or another subsystem has the same name, the budget line stays and the new name goes under it. Saved filters, old links, drafts and an earlier version put back from History use the new name.
 - **Added, restored, moved:** the choice appears, in the team's order. **Archived:** it's no longer offered; requests that have it keep it, and the Requests list can still filter by it.
 - **Orders → Settings → Dropdowns & rules** has a tick per subsystem (offer it or not) and a box for Orders' own extra choices ("Other").
 - **Not linked yet** lists choices that match nothing. Nothing is guessed: someone who may edit settings picks the subsystem, or keeps it as Orders' own. **Undo** puts the requests, rules and budget line back, until the settings are changed again.

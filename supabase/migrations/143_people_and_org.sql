@@ -158,8 +158,8 @@ as $$
 $$;
 
 /**
- * A budget line that has a subsystem's name follows it, in every season, so what was bought still counts toward its
- * budget. Only when requests start from the subsystem, and the name can't mean anything else. If it could (a division
+ * A budget line that has a subsystem's name follows it, so what was bought still counts toward its budget. A finished
+ * season keeps the name it had, and category_renames says so, as when a category is renamed in Finances (138). Only when requests start from the subsystem, and the name can't mean anything else. If it could (a division
  * or another subsystem has it too), or the new name is a line already, no line is renamed; a new name nobody budgeted
  * yet then goes under the old line. Returns 'renamed', 'under' or ''.
  */
@@ -183,8 +183,9 @@ begin
                                                    case when os_name_key(value) = os_name_key(p_old) then p_new else value end) from jsonb_each_text(v_b -> 'parents')), '{}'),
       'order', coalesce((select jsonb_agg(case when os_name_key(x) = os_name_key(p_old) then p_new else x end order by i)
                          from jsonb_array_elements_text(v_b -> 'order') with ordinality t(x, i)), '[]'));
-    update requests set data = data || jsonb_build_object('budget_line', p_new) where os_name_key(data ->> 'budget_line') = os_name_key(p_old);
-    update finance_purchases set category = p_new where os_name_key(category) = os_name_key(p_old);
+    update requests set data = data || jsonb_build_object('budget_line', p_new) where os_name_key(data ->> 'budget_line') = os_name_key(p_old) and not season_closed(season);
+    update finance_purchases set category = p_new where os_name_key(category) = os_name_key(p_old) and not season_closed(season);
+    if lower(v_old) <> lower(p_new) then insert into category_renames (season, from_name, to_name) values (current_season(), v_old, p_new); end if;
     perform season_budgets_rename(v_old, p_new);
     v_word := 'renamed';
   end if;
