@@ -1,7 +1,7 @@
 /**
  * A practice copy of one.solar to try by hand, with a made-up team of 60 and a year of their work.
  *
- *   npm run clearer:practice        → http://localhost:5234/
+ *   npm run clearer:practice        → http://localhost:5236/
  *
  * The switch at the top says who you are: Member, Lead, Treasurer, Admin or Guest. What you change stays until this is
  * stopped; every start is the same team again. The real database can't be reached: its address is taken out of everything
@@ -22,7 +22,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { supabaseUrl } from './csp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const PORT = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7)) || 5234;
+const PORT = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7)) || 5236;
 const LIVE_HOST = new URL(supabaseUrl()).host;
 const CSP = "connect-src 'self' https://api.weather.gov";
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.wasm': 'application/wasm' };

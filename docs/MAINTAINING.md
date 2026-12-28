@@ -72,7 +72,7 @@ Install and start it as in [README → Run a practice copy](../README.md#1-run-a
 
 - **`npm run workbench:practice "C:\path\to\car.glb"`**: Workbench with a made-up team and its work at http://localhost:5233/projects/, and a switch at the top to be a member, a lead, an Admin or a guest. The path is the 3D car for the first page; it's read from there, never copied (leave it out for a page without the car).
 - **`npm run dev:fake`** (fake mode, the practice copy): every page uses an in-browser Postgres ([PGlite](https://pglite.dev)) running the same migrations, so permissions behave the same. Data stays in your browser, no emails are sent, and signing up logs you in at once. `/?fake=admin` shows the home screen with made-up cards for one position (the others are listed in `hub/fake.js`).
-- To click through the site as somebody else, with a made-up team of 60 and a year of their work: `npm run clearer:practice`, then <http://localhost:5234/>. The switch at the top is Member, Lead, Treasurer, Admin or Guest. The first start makes the team (about two minutes). It can't reach the real database, and every start is the same team again.
+- To click through the site as somebody else, with a made-up team of 60 and a year of their work: `npm run clearer:practice`, then <http://localhost:5236/>. The switch at the top is Member, Lead, Treasurer, Admin or Guest. The first start makes the team (about two minutes). It can't reach the real database, and every start is the same team again.
 - **`npm run dev`** uses the **real** database, the one in `shared/config.js`.
 
 ### Tests
