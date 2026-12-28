@@ -3,6 +3,7 @@ import { STEPS, COMMITTED, stepOf, stepChoices } from './ledger.js';
 import { toast } from '../../shared/toast.js';
 import { friendlyMessage } from './messages.js';
 import { howItWorks } from '../../shared/help.js';
+import { whoAsks, leftSince } from './whoAsked.js';
 
 export { howItWorks, helpOpen } from '../../shared/help.js';
 /**
@@ -487,11 +488,15 @@ export function bindRowLinks(el) {
  *   const swaps = await load(ev.swaps(), [], 'shift swaps');
  *   el.innerHTML = `${load.note()}…`;
  *
+ * A read that fails because the person signed out meanwhile isn't reported (whoAsked.js).
+ *
  * Don't use it for money, for finding duplicates, or for text that gets saved back: let those fail.
  */
 export function softReads() {
   const missed = [];
-  const load = (promise, fallback, what) => Promise.resolve(promise).catch((err) => {
+  const asked = whoAsks();
+  const load = (promise, fallback, what) => Promise.resolve(promise).catch(async (err) => {
+    if (await leftSince(asked)) return fallback;
     console.error(`Couldn't load ${what}`, err);
     if (!missed.includes(what)) missed.push(what);
     return fallback;
@@ -525,6 +530,9 @@ export function takeFlash() {
   if (f) setTimeout(() => toast(f.message, f.type === 'success' ? 'ok' : 'bad'), 0);
   return '';
 }
+
+/** 142: a deleted account: only the name is left, for what they did. Never somebody to pick. */
+export const isDeleted = (p) => /^deleted:/.test(p?.email || '');
 
 // ---- Copy to clipboard (Treasurer: paste into purchasing forms) ------------
 

@@ -427,7 +427,9 @@ await test('import this season\'s sheet as requests with history', async () => {
     { title: 'Waiting', requester: 'Zach', subsystem: 'Battery', date: '2026-09-10', status: 'Submitted', items: [{ item_name: 'Cells', quantity: '2', unit_price: '5' }] },
   ];
   await as(member, () => rejects(rpc('import_requests', [sheet]), /does not allow/));
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'admin')`, [ce]);   // 142: only an Admin brings them in as already approved (tests/saferAccounts.test.mjs: the others)
   const { rows } = await as(ce, () => rpc('import_requests', [sheet]));
+  await db.query(`delete from profile_roles where user_id = $1 and role = 'admin'`, [ce]);
   assert.equal(rows[0].result, 3);
   const got = await db.query(`
     select r.title, r.status, r.created_at::date::text as day, r.created_by,
@@ -715,7 +717,7 @@ await test('no roles means Member; unknown roles are refused', async () => {
 
 await test('Admin has every permission, including the new ones', async () => {
   const perms = (await db.query(`select string_agg(permission, ',' order by permission) as p from role_permissions where role = 'admin'`)).rows[0].p;
-  assert.equal(perms, 'evals.all,evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.admin,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
+  assert.equal(perms, 'evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.admin,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
 });
 
 await test('custom roles: create, rename, grant, and delete', async () => {
@@ -999,7 +1001,7 @@ await test('budgets can block the approval that would go over', async () => {
   const first = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
   await review(ce, first, 'approve');
   const second = numberOf(await submit(aero, [{ ...oneItem[0], unit_price: 60 }]));
-  await rejects(review(ce, second, 'approve'), /would put Aero \$20\.00 over budget\./);
+  await rejects(review(ce, second, 'approve'), /This goes over its budget\. To approve it anyway/); // this CE can't see Finances here (136)
   assert.equal(await statusOf(second), 'Submitted');
   await review(ce, second, 'reject', 'Over budget'); // rejecting is always allowed
   // Without "block" it's only shown on the website.
@@ -1138,16 +1140,16 @@ await test('imported requests are linked to accounts by name (012)', async () =>
     { title: 'Tape', requester: 'bella  nguyen', subsystem: 'Battery', date: '2026-09-12', status: 'Received', items: [{ item_name: 'Tape', quantity: '1', unit_price: '3' }] },
     { title: 'Wire', requester: 'Zach A.', subsystem: 'Battery', date: '2026-09-12', status: 'Received', items: [{ item_name: 'Wire', quantity: '1', unit_price: '3' }] },
   ];
-  await as(ce, () => rpc('import_requests', [sheet]));
+  await as(admin, () => rpc('import_requests', [sheet]));
   assert.equal(await ownerOf('bella  nguyen'), 'Bella Nguyen');
   assert.equal(await ownerOf('Zach A.'), 'Zach Adams');
 
   // Several people share a first name: "Zach" alone isn't guessed.
-  await as(ce, () => rpc('import_requests', [[{ title: 'Nuts', requester: 'Zach', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Nuts', quantity: '1', unit_price: '1' }] }]]));
+  await as(admin, () => rpc('import_requests', [[{ title: 'Nuts', requester: 'Zach', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Nuts', quantity: '1', unit_price: '1' }] }]]));
   assert.equal((await db.query(`select created_by from requests where title = 'Nuts'`)).rows[0].created_by, null);
 
   // 048: renaming yourself no longer picks up requests (someone could rename to take them); joining does.
-  await as(ce, () => rpc('import_requests', [[{ title: 'Bolts', requester: 'Pat Quinn', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Bolts', quantity: '1', unit_price: '1' }] }]]));
+  await as(admin, () => rpc('import_requests', [[{ title: 'Bolts', requester: 'Pat Quinn', subsystem: 'Battery', date: '2026-09-13', status: 'Received', items: [{ item_name: 'Bolts', quantity: '1', unit_price: '1' }] }]]));
   const pat = await signUp('pat@ufl.edu', 'PQ');
   assert.equal(await ownerOf('Pat Quinn'), null);
   await as(pat, () => rpc('update_my_profile', ['Pat Quinn']));
@@ -1222,7 +1224,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
   assert.deepEqual(wf.budgets, { ...budgets, parents: {}, order: [], rev: 1 });   // 095: rev goes up with each change
   assert.ok(Array.isArray(wf.rules)); // the rules are left alone
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Aero' }, [{ ...oneItem[0], unit_price: 400 }]));
-  await rejects(review(ce, number, 'approve'), /would put Aero \$470\.00 over budget\..*add a note saying why/);
+  await rejects(review(ce, number, 'approve'), /This goes over its budget\..*add a note saying why/);
   await review(ce, number, 'approve', 'Competition is next week');
   assert.equal(await statusOf(number), 'Approved');
   const { rows } = await db.query(`select comment from approvals a join requests r on r.id = a.request_id where r.request_number = $1`, [number]);
@@ -1583,9 +1585,13 @@ await test('Budget categories: rename, combine (budgets add up), delete, and kee
   const cat = async (description) => (await db.query(`select category from finance_purchases where description = $1`, [description])).rows[0].category;
   await as(treasurer, () => rpc('set_budgets', [{ field: 'subsystem', amounts: { 'Old A': '100', 'Old B': '50', Suspension: '10' }, block: false, order: ['Suspension', 'Old A', 'Old B', ' '] }]));
   assert.deepEqual((await budgetsNow()).order, ['Suspension', 'Old A', 'Old B']);
-  for (const [description, category, season] of [['Seat foam', 'old a', thisSeason], ['Old harness', 'Old A', '2020-2021'], ['Visor', 'Old B', thisSeason]]) {
+  for (const [description, category, season] of [['Seat foam', 'old a', thisSeason], ['Visor', 'Old B', thisSeason]]) {
     await as(treasurer, () => rpc('save_purchase', [null, { description, amount: '5', category, season }]));
   }
+  await as(treasurer, () => rejects(rpc('save_purchase', [null, { description: 'Old harness', amount: '5', category: 'Old A', season: '2020-2021' }]), /2020-2021 has ended/));   // 138
+  await db.query(`select set_config('onesolar.season_fix', 'on', false)`);   // one from back then
+  await db.query(`insert into finance_purchases (season, description, amount, category) values ('2020-2021', 'Old harness', 5, 'Old A')`);
+  await db.query(`select set_config('onesolar.season_fix', '', false)`);
   // A request answering Suspension, moved to Old A by the Treasurer.
   const number = numberOf(await submit({ ...vendorRequest, subsystem: 'Suspension' }));
   await review(ce, number, 'approve');
@@ -1595,9 +1601,9 @@ await test('Budget categories: rename, combine (budgets add up), delete, and kee
 
   await as(member, () => rejects(rpc('rename_category', ['Old A', 'X', false]), /Only the Treasurer/));
   await as(treasurer, () => rejects(rpc('rename_category', ['Old A', '  ', false]), /Give the category a name/));
-  // Rename: every season, the request's line too; the budget and its place go along.
-  assert.equal((await as(treasurer, () => rpc('rename_category', ['Old A', 'Cost center 1', false]))).rows[0].result, 3);
-  assert.deepEqual([await cat('Seat foam'), await cat('Old harness'), await linked()], ['Cost center 1', 'Cost center 1', 'Cost center 1']);
+  // Rename: this season's, the request's line too; the budget and its place go along. A season that ended keeps its names (138).
+  assert.equal((await as(treasurer, () => rpc('rename_category', ['Old A', 'Cost center 1', false]))).rows[0].result, 2);
+  assert.deepEqual([await cat('Seat foam'), await cat('Old harness'), await linked()], ['Cost center 1', 'Old A', 'Cost center 1']);
   let b = await budgetsNow();
   assert.deepEqual([b.amounts, b.order], [{ Suspension: '10', 'Old B': '50', 'Cost center 1': '100.00' }, ['Suspension', 'Cost center 1', 'Old B']]);
   // Combine: budgets add up.
@@ -2418,9 +2424,9 @@ console.log('People: roles except Admin, removing someone (035)');
     await as(boss, () => rpc('deactivate_person', [leaver, 'Graduated']));
     await as(boss, () => rpc('remove_person', [leaver, 'Graduated in May']));
     assert.equal((await db.query(`select count(*)::int n from auth.users where id = $1`, [leaver])).rows[0].n, 0);
-    assert.equal((await db.query(`select count(*)::int n from profiles where id = $1`, [leaver])).rows[0].n, 0);
+    assert.deepEqual((await db.query(`select full_name, email, deleted_at is not null as gone from profiles where id = $1`, [leaver])).rows, [{ full_name: 'Lee Leaver', email: `deleted:${leaver}`, gone: true }]);   // 142
     const req = (await db.query(`select requester, created_by from requests where request_number = $1`, [num])).rows[0];
-    assert.deepEqual(req, { requester: 'Lee Leaver', created_by: null });
+    assert.deepEqual(req, { requester: 'Lee Leaver', created_by: leaver });
     const rec = (await db.query(`select email, full_name, roles, note, removed_by_name, cleared_at from removed_people where email = 'leaver@ufl.edu'`)).rows[0];
     assert.deepEqual(rec, { email: 'leaver@ufl.edu', full_name: 'Lee Leaver', roles: ['treasurer'], note: 'Graduated in May', removed_by_name: 'Bo Boss', cleared_at: null }); // the roles they had before
   });
@@ -2760,14 +2766,14 @@ console.log('Former members: deactivate instead of delete (044)');
     await as(admin, () => rpc('update_settings', ['general', general]));
   });
 
-  await test('deleting a former member (Admins only) keeps their eval notes and archives their questions', async () => {
+  await test('deleting a former member (Admins only) keeps their eval notes and questions', async () => {
     await as(mgr, () => rejects(rpc('remove_person', [leaving, '']), /Only an Admin can delete/));
     await as(admin, () => rejects(rpc('remove_person', [member, '']), /Deactivate them first/));
     await as(admin, () => rpc('remove_person', [leaving, 'Left in 2026']));
     const note = (await db.query(`select author_id, author_name, body from eval_input_notes where eval_id = $1`, [otherEval])).rows;
-    assert.deepEqual(note, [{ author_id: null, author_name: 'Lou Leaving', body: 'Solid work.' }]);
-    const arch = (await db.query(`select former_owner_name, questions from eval_questions_archive where former_owner_id = $1`, [leaving])).rows;
-    assert.deepEqual(arch, [{ former_owner_name: 'Lou Leaving', questions: [{ id: 'q1', text: 'What went well?' }] }]);
+    assert.deepEqual(note, [{ author_id: leaving, author_name: 'Lou Leaving', body: 'Solid work.' }]);
+    const own = (await db.query(`select questions from eval_questions where owner_id = $1`, [leaving])).rows;   // 142: the name stays, so they stay where they are
+    assert.deepEqual(own, [{ questions: [{ id: 'q1', text: 'What went well?' }] }]);
     const rec = (await db.query(`select roles from removed_people where email = 'd.leaving@ufl.edu' order by removed_at desc limit 1`)).rows[0];
     assert.deepEqual(rec.roles, ['member']); // what they had before they were deactivated
     // The evaluator keeps reading the note (it's on their eval).
@@ -2894,7 +2900,9 @@ console.log('Diagnostics: errors and problem reports (046)');
     for (let i = 0; i < 15; i++) await log(ce, { kind: 'error', message: `CE error ${i}` });
     assert.equal((await rows(`user_id = '${ce}'`)).length, 10);
     for (let i = 0; i < 40; i++) await log(null, { kind: 'error', message: `Anon error ${i}` });
-    assert.equal((await rows(`user_id is null`)).length, 30);
+    // 142: 30, and one line that counts the ones left out (11: an earlier test logged one too)
+    assert.equal((await rows(`user_id is null`)).length, 31);
+    assert.deepEqual((await rows(`user_id is null and message like 'More signed-out%'`)).map((r) => r.count), [11]);
   });
 
   await test('only people who can change the workflow (Admins) read diagnostics or resolve reports', async () => {
@@ -2911,7 +2919,7 @@ console.log('Diagnostics: errors and problem reports (046)');
   await test('diagnostics older than 90 days are purged', async () => {
     await db.exec(`update client_errors set last_at = now() - interval '91 days' where user_id is null`);
     const gone = (await as(admin, () => rpc('purge_old_diagnostics', []))).rows[0].result;
-    assert.equal(gone, 30); // every signed-out row (the cap kept 30)
+    assert.equal(gone, 31); // every signed-out row (the cap kept 30, and the line that counts the rest)
     await as(member, () => rejects(rpc('purge_old_diagnostics', []), /does not allow/));
   });
 }

@@ -12,54 +12,18 @@ import { personHref } from './people.js';
 import { api } from '../api.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
-import { esc, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
+import { esc, isDeleted, fmtDate, errorBox, softReads, setFlash, takeFlash, askText, about, moreMenu } from '../ui.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { ADMIN_TABS, rejoinedFlag } from '../access.js';
 import { renderImport } from './importPage.js';
 import { leadRole, loadOrg, orgText, renderPeopleOrg } from './peopleOrg.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
 
-const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit', 'site.admin'];
-
-/**
- * Admin pages, each shown only with its permission, grouped by where they apply:
- *   one.solar    — every app: accounts and positions, the team and season, logo, banner, notifications, home screen
- *   Orders      — only the Orders app: the request form, approvals, how requests are shown
- *   Other apps  — Sponsors, Finances and Solar Evals keep their settings inside each app; one page links there
- * Also used by the router. [key, label, permissions, group, hidden]
- * Hidden pages are reached from another page: Request page / Request lists / Excel
- * templates are sections of "Lists, layout & Excel", and History opens from the "History" link on each page.
- */
-export const ADMIN_TABS = [
-  ['users', 'Users', ['users.manage'], 'one.solar'],
-  ['people', 'Divisions & people', ['users.manage', 'people.subsystems'], 'one.solar'],
-  ['roles', 'Roles & permissions', ['users.manage', 'roles.edit'], 'one.solar'],
-  ['season', 'Team & season', ['settings.edit', 'seasons.manage'], 'one.solar'],
-  ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
-  ['text', 'Banner & messages', ['site.customize'], 'one.solar'],
-  ['intros', 'Page intros', ['site.customize'], 'one.solar'],
-  ['notifications', 'Notifications', ['site.admin'], 'one.solar'],
-  ['diagnostics', 'Diagnostics', ['site.admin'], 'one.solar'],
-  ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
-  ['ai', 'AI access', ['site.admin'], 'one.solar'],
-  ['home', 'Home screen', ['site.customize'], 'one.solar'],
-  ['org', 'CE divisions & subsystems', ['settings.edit', 'inventory.manage'], 'one.solar'],
-  ['fields', 'Request form', ['settings.edit'], 'Orders'],
-  ['dropdowns', 'Dropdowns & rules', ['settings.edit'], 'Orders'],
-  ['workflow', 'Approval rules', ['workflow.edit'], 'Orders'],
-  ['display', 'Lists, layout & Excel', ['site.customize'], 'Orders'],
-  ['appearance', 'Statuses & colors', ['site.customize'], 'Orders'],
-  ['import', 'Import old orders', ['seasons.manage'], 'Orders'],
-  ['apps', 'Sponsors, Finances & Evals', ANY_ADMIN, 'Other apps'],
-  ['lists', 'Request lists', ['site.customize'], 'Orders', true],
-  ['page', 'Request page', ['site.customize'], 'Orders', true],
-  ['exports', 'Excel templates', ['site.customize'], 'Orders', true],
-  ['history', 'History', ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'], 'one.solar', true],
-];
 /** One line under the tabs: where this group's settings apply. */
 const GROUP_SCOPE = {
   'one.solar': 'Applies to every one.solar app.',
@@ -132,10 +96,6 @@ export const renderUsers = (el, ctx) => renderPeople(el, ctx, 'users');
 export const renderDivisionsPeople = (el, ctx) => renderPeopleOrg(el, ctx, { adminHeader, listProfiles: () => api.listProfiles() });
 export const renderRoles = (el, ctx) => renderPeople(el, ctx, 'roles');
 
-/** Not cleared yet, and the account was made after the removal: they signed up again. */
-export const rejoinedFlag = (person, removed) =>
-  removed.find((r) => !r.cleared_at && r.email.toLowerCase() === (person.email || '').toLowerCase()
-    && new Date(r.removed_at) <= new Date(person.created_at)) || null;
 
 /** "Added Treasurer; removed CE", "Accepted", "Removed from the site: note", from a role_changes row (042). */
 export function describeRoleChange(c, roles) {
@@ -145,6 +105,7 @@ export function describeRoleChange(c, roles) {
   if (c.via === 'sign-up') return 'Signed up (Guest)';
   if (c.via === 'accept_member') return 'Accepted as Member';
   if (c.via === 'remove_person') return `Removed from the site${c.note ? `: ${c.note}` : ''}`;
+  if (c.via === 'rename') return `Changed their name: ${c.note}`;
   if (c.via === 'sgaa_review_alum') return 'Approved as an alum (alumni hub)';
   if (c.via === 'sgaa_set_alum') return 'Marked as an alum';
   const one = c.via === 'database' && /^(added|removed) (.+)$/.exec(c.note || ''); // one role row, changed outside the site
@@ -163,7 +124,7 @@ async function renderPeople(el, { rerender, config }, part) {
   const v52 = Number(config?.schemaVersion) >= 52;
   const load = softReads();
   const [people, removed, problems, changes, alums, org, needed] = await Promise.all([
-    api.listProfiles(),
+    api.listProfiles().then((all) => all.filter((p) => !isDeleted(p))),   // 142: only the name is left of a deleted account
     part === 'users' ? load(api.listRemovedPeople(), [], 'who was removed') : [],
     showChanges && !auth.hasRole('admin') ? api.roleChangeProblems(roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key)).map((r) => r.key)).catch(() => ({})) : {},
     showChanges ? load(api.listRoleChanges(), [], 'the role changes') : [],
@@ -296,7 +257,7 @@ async function renderPeople(el, { rerender, config }, part) {
         <thead><tr><th>Name</th><th>Email</th><th>Had</th><th>Removed</th></tr></thead>
         <tbody>${removed.map((r) => `<tr>
           <td class="cell-primary" data-label="">${esc(r.full_name || '—')}</td>
-          <td data-label="Email">${esc(r.email)}</td>
+          <td data-label="Email">${r.email ? esc(r.email) : '<span class="muted">Cleared after a year</span>'}</td>
           <td data-label="Had">${esc((r.roles || []).map((k) => roles.find((x) => x.key === k)?.label || k).join(', ') || 'Member')}</td>
           <td data-label="Removed">${removedWhen(r)}${r.cleared_at ? `<div class="muted small">Signed up again; let back in by ${esc(r.cleared_by_name || 'someone')} ${fmtDate(r.cleared_at)}</div>` : ''}</td>
         </tr>`).join('')}</tbody>
@@ -448,7 +409,9 @@ async function renderPeople(el, { rerender, config }, part) {
           title: `Delete ${name}'s account for good?`,
           label: `Type their email (${person.email}) to confirm`,
           placeholder: person.email,
-          hint: 'Their login is deleted and can\'t be brought back. Their requests, approvals, evals and eval notes keep their name. If they sign up again, they\'re flagged here.',
+          hint: `This can't be undone. ${isFormer(person)
+            ? 'Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections, alumni hub details and place in past seasons\' team lists. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'
+            : 'They never joined the team, so their account goes with everything in it. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'} If they sign up again with that address within the year, they're flagged here.`,
           ok: 'Delete permanently',
           danger: true,
         });

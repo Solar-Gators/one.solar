@@ -85,24 +85,20 @@ await test('copying last season\'s fills only what has no amount; the Treasurer 
   assert.equal(await by(treasurer, 'copy_season_budgets', first), 0);
 });
 
-await test('renaming, combining and deleting a category carry into the filed season', async () => {
+await test('renaming, combining and deleting a category leave the season that ended as it was (138); copying uses today\'s names', async () => {
+  const before = await kept(first);
   await by(treasurer, 'rename_category', 'Aero', 'Aerodynamics', false);
-  assert.equal((await kept(first)).amounts.Aerodynamics, '100.00');
-  assert.ok((await kept(first)).order.includes('Aerodynamics'));
-  // BMS deleted into Electrical, which already includes it: Electrical stays 1000
+  assert.equal((await live()).amounts.Aerodynamics, '120.00');
   await by(treasurer, 'rename_category', 'BMS', 'Electrical', true);
-  const k = await kept(first);
-  assert.deepEqual(k.amounts, { Electrical: '1000.00', Aerodynamics: '100.00' });
-  assert.deepEqual(k.parents, {});
-  // two separate ones combined add up
   await by(treasurer, 'rename_category', 'Aerodynamics', 'Electrical', false);
-  assert.deepEqual((await kept(first)).amounts, { Electrical: '1100.00' });
+  assert.deepEqual((await live()).amounts, { Electrical: '1120.00' });
+  assert.deepEqual(await kept(first), before);
 });
 
 await test('going back to the earlier season brings its budgets back, and keeps the other\'s', async () => {
   const now = (await live()).amounts;
   await season(first);
-  assert.deepEqual((await live()).amounts, { Electrical: '1100.00' });
+  assert.deepEqual((await live()).amounts, { Aero: '100', Electrical: '1000', BMS: '400' });
   assert.deepEqual((await kept(NEXT)).amounts, now);
   assert.equal(await kept(first), undefined);
   await season(NEXT);

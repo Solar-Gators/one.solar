@@ -70,7 +70,7 @@ Someone made an eval by mistake (the wrong type, the wrong person, a duplicate)?
 
 ## Troubleshooting: see every eval (055)
 
-**See every eval (troubleshooting)** (`evals.all`, Admin only by default) reads every evaluation, drafts included, and every submitted self-eval, whatever each type's "Who sees what" says. It's read only: it doesn't let anyone change, finish, share or delete an eval, and nobody is told. The eval shows a note saying why you can read it. Self-eval drafts stay private, and so do input notes. Untick it in Admin → Roles & permissions once you're done troubleshooting.
+**See every eval (troubleshooting)** (`evals.all`, given to nobody by default; an Admin can tick it in Admin → Roles & permissions while it's needed) reads every evaluation, drafts included, and every submitted self-eval, whatever each type's "Who sees what" says. It's read only: it doesn't let anyone change, finish, share or delete an eval, and nobody is told. The eval shows a note saying why you can read it. Self-eval drafts stay private, and so do input notes. Untick it in Admin → Roles & permissions once you're done troubleshooting.
 
 **Divisions & subsystems (056).** Once people are in their divisions and subsystems (My account, or Admin → Divisions & people), a self-eval fills in their subsystem and division form, a new eval about someone does the same, and the input picker lists people from the same subsystem first. See docs/orders.md → Divisions & subsystems for people.
 
@@ -107,6 +107,7 @@ You can copy questions from the defaults, other questionnaires and other evaluat
 - **If something can't be saved** (your answers, your comments or your notes), it says so and keeps trying. Going to another page keeps you on the eval once, with your text still there; leave again to go without saving it. Mark finished, Share, Submit and the meeting wait until everything is saved.
 - **Mark finished** checks for unrated rows and for missing evidence. Then the buttons follow the kind: **Schedule meeting**, **Share**.
 - **The banner** on every eval says who can read it now and who will next.
+- **If Evals can't load** (a dropped connection), it says so with **Try again**. You're still signed in: the sign-in page only shows when nobody is.
 - **Print / PDF** prints the filled-in form on the same landscape pages as the paper one.
 
 For testing on your own computer, run `npm run dev:fake` and open `/evals/`: it shares the practice copy's in-browser database with every other app.

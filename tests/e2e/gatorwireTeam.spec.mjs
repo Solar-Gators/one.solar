@@ -300,6 +300,8 @@ test('locking, unlocking, naming and bringing back an older version', async ({ p
   await expect(page.locator('.gwt-car')).not.toContainText('Locked');
   await side(page, 'Maker').fill('Deutsch');
   await side(page, 'Maker').press('Enter');
+  // in the database, not only "Saved" on screen: on a slow computer that can still be about the version before
+  await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value, { timeout: 20_000 }).toBe('Deutsch');
   await expect(page.locator('.gwt-state')).toContainText('Saved by you', { timeout: 20_000 });
   await expect(state(page)).toHaveText('Saved', { timeout: 20_000 });
   await page.locator('.gw-close').click();

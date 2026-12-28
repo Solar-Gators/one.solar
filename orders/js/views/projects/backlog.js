@@ -1,5 +1,5 @@
 /**
- * Projects → Backlog: unfinished work in priority order. Drag rows (or use the arrows / "Move to" menu) to
+ * Projects → List → Backlog (a tab of its own where sprints are on): unfinished work in priority order. Drag rows (or use the arrows / "Move to" menu) to
  * reorder; estimate and assign in place. Sprints are optional: a project that works as a continuous board never
  * needs them; one that plans in cycles turns them on here and moves items from the backlog into a sprint.
  */
@@ -8,9 +8,10 @@ import { pm } from '../../projects/api.js';
 import { rankBetween } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, ie, loadConfig, invalidate } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, ie, loadConfig, invalidate, sprintsOn as hasSprints } from './kit.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
+import { filterSheet } from '../../../../shared/filter-sheet.js';
 import { quickAdd, addUnderButton, bindAddUnder } from './quick.js';
 
 const states = new Map();
@@ -23,7 +24,7 @@ export async function renderBacklog(el, scope) {
   const edit = can(b, project.id, 'edit') && !project.archived_at;
   const user = filterOf(st.f);
   const { items, total } = await pm.searchAll({ project: project.id, filter: { all: [{ f: 'category', op: 'ne', v: 'done' }, ...(user ? [user] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
-  const sprintsOn = !!project.settings.sprints || cfg.sprints.some((s) => s.status !== 'closed');
+  const sprintsOn = hasSprints(project, cfg);
   const open = cfg.sprints.filter((s) => s.status !== 'closed').sort((a, c) => (a.status === 'active' ? -1 : c.status === 'active' ? 1 : (a.start_date || '9') < (c.start_date || '9') ? -1 : 1));
   const closed = cfg.sprints.filter((s) => s.status === 'closed').sort((a, c) => (a.closed_at < c.closed_at ? 1 : -1));
   const inList = (sprintId) => items.filter((i) => (i.sprint_id || '') === sprintId && (sprintId || !open.some((s) => s.id === i.sprint_id)));
@@ -33,7 +34,7 @@ export async function renderBacklog(el, scope) {
   const row = (i, n, list) => `<li class="pm-bl-row" data-card="${esc(i.id)}" ${plan || edit ? 'draggable="true"' : ''} tabindex="-1">
     <span class="pm-bl-grip" aria-hidden="true">⋮⋮</span>${pickBox(i)}
     <div class="pm-bl-main">${addUnderButton(b, cfg, i)}${typeBadge(cfg.typeById.get(i.type_id))} <a class="pm-keylink" href="${itemHref(i.key)}">${esc(i.key)}</a> <a href="${itemHref(i.key)}">${esc(i.title)}</a>
-      ${ie(b, cfg, i, 'status')} ${ie(b, cfg, i, 'priority', 'quiet')} ${ie(b, cfg, i, 'due', 'short')}${i.blocked ? ' <span class="chip-tone tone-red">⛔</span>' : ''}</div>
+      ${ie(b, cfg, i, 'status')} ${ie(b, cfg, i, 'priority', 'quiet')} ${ie(b, cfg, i, 'due', 'short')}${i.blocked && i.category !== 'done' ? ' <span class="chip-tone tone-red">⛔</span>' : ''}</div>
     <span class="pm-bl-est" title="Estimate (hours)">${ie(b, cfg, i, 'estimate')}</span><span class="pm-bl-owner">${ie(b, cfg, i, 'owner', 'name')}</span>
     ${plan || edit ? `<span class="pm-bl-move"><button type="button" class="btn btn-sm btn-ghost" data-up="${esc(i.id)}" ${n ? '' : 'disabled'} aria-label="Move ${esc(i.key)} up">↑</button>
       <button type="button" class="btn btn-sm btn-ghost" data-down="${esc(i.id)}" ${n < list.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(i.key)} down">↓</button>
@@ -58,13 +59,13 @@ export async function renderBacklog(el, scope) {
   };
   const backlog = inList('');
 
-  el.innerHTML = `<div class="pm-toolbar pm-tbar">${filterBar(b, st.f, { types: cfg.types })}
+  el.innerHTML = `${scope.pair ? `<div class="pm-quick-row"><p class="muted small">What to do first is at the top. Drag a row, or use its arrows, to change the order.</p>${scope.pair}</div>` : ''}<div class="pm-toolbar pm-tbar">${filterBar(b, st.f, { types: cfg.types })}
       <div class="card-actions"><label class="inline-field">Group <select data-group><option value="">None</option><option value="parent" ${st.group === 'parent' ? 'selected' : ''}>By parent (epic)</option></select></label>
         ${plan ? (sprintsOn ? '<button type="button" class="btn btn-sm" data-new-sprint>New sprint</button>' : '<button type="button" class="btn btn-sm" data-sprints-on title="Plan work in cycles of a week or two. Optional.">Use sprints</button>') : ''}</div></div>
     ${total > items.length ? `<p class="alert alert-info">Showing the first ${items.length} of ${total} open items. Narrow the filter to see the rest.</p>` : ''}
     ${sprintsOn ? open.map(sprintBox).join('') : ''}
-    <section class="card"><div class="pm-sprint-head"><h2>Backlog</h2><span class="muted small">${backlog.length} item${backlog.length === 1 ? '' : 's'} · ${hours(backlog)} h estimated${backlog.some((i) => i.estimate_hours === null) ? ` · ${backlog.filter((i) => i.estimate_hours === null).length} without an estimate` : ''}</span></div>
-      ${adder({}, '+ Add to the backlog (Enter to add, Shift+Enter for the full form)')}
+    <section class="card"><div class="pm-sprint-head"><h2>${sprintsOn ? 'Backlog' : 'What to do next'}</h2><span class="muted small">${backlog.length} item${backlog.length === 1 ? '' : 's'} · ${hours(backlog)} h estimated${backlog.some((i) => i.estimate_hours === null) ? ` · ${backlog.filter((i) => i.estimate_hours === null).length} without an estimate` : ''}</span></div>
+      ${adder({}, `+ Add ${sprintsOn ? 'to the backlog' : 'an item'} (Enter to add, Shift+Enter for the full form)`)}
       <ul class="pm-bl" data-drop="">${listHtml('', backlog)}</ul></section>
     ${closed.length ? `<details class="card"><summary>Finished sprints (${closed.length})</summary>${closed.map((s) => `<div class="pm-sprint-done"><strong>${esc(s.name)}</strong> <span class="muted small">closed ${esc(fmtDate(s.closed_at))}</span>
       <div>${(s.summary?.done || []).length} finished, ${(s.summary?.carried || []).length} carried over${s.goal ? ` · Goal: ${esc(s.goal)}` : ''}</div>
@@ -73,6 +74,8 @@ export async function renderBacklog(el, scope) {
   const again = () => scope.rerender();
   const reload = async () => (invalidate(project.id), await loadConfig(b, project.id), again());
   bindFilterBar(el, b, st.f, again, { fields: cfg.fields, statuses: cfg.statuses, sprints: cfg.sprints });
+  filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-plan', done: `Show ${items.length} item${items.length === 1 ? '' : 's'}`, n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more, st.group].filter(Boolean).length,
+    clear: () => ((st.group = ''), Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }), again()) });
   el.querySelector('[data-group]').onchange = (e) => ((st.group = e.target.value), again());
 
   /** Put an item in a list (a sprint, or '' for the backlog) before another item (or at the end). */
@@ -132,7 +135,7 @@ function sprintDialog(project, sprint, count) {
   return formDialog({ title: sprint ? `Edit ${esc(sprint.name)}` : 'New sprint', submit: 'Save',
     body: `<div class="field"><label for="sp-name">Name</label><input id="sp-name" name="name" type="text" maxlength="80" required value="${esc(sprint?.name || `Sprint ${count + 1}`)}"></div>
       <div class="form-grid"><div class="field span-2"><label for="sp-start">Starts</label><input id="sp-start" name="start" type="date" value="${esc(start)}"></div>
-        <div class="field span-2"><label for="sp-end">Ends</label><input id="sp-end" name="end" type="date" value="${esc(end)}"><div class="hint">${days} days by default (change it in Settings → Details).</div></div></div>
+        <div class="field span-2"><label for="sp-end">Ends</label><input id="sp-end" name="end" type="date" value="${esc(end)}"><div class="hint">${days} days by default (change it in Settings → Tabs and planning).</div></div></div>
       <div class="field"><label for="sp-goal">Goal (optional)</label><textarea id="sp-goal" name="goal" rows="2">${esc(sprint?.goal || '')}</textarea></div>
       ${sprint?.status === 'planned' ? '<label class="pm-check"><input type="checkbox" name="delete"> Delete this sprint (its items go back to the backlog)</label>' : ''}`,
     onSubmit: (f) => pm.saveSprint(project.id, sprint?.id || null, f.elements.delete?.checked ? { delete: true }

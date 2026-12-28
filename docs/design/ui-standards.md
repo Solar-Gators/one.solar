@@ -20,14 +20,19 @@ app's stylesheet: dark mode only follows the variables.
 - **Header:** `.page-header`: the name on the left; on the right **one** main button, then `moreMenu([...])` ("⋯") with
   the rest. One main (orange) button per page.
 - **Explanations** go behind one "How this works" line: `howItWorks()` in [`shared/help.js`](../../shared/help.js).
-- **Tabs:** `.page-tabs`. Too many? The rest go in a "More ▾" tab, as in Workbench.
+- **Tabs:** `.page-tabs`. Keep the ones people use in view; a page's settings are a gear at the end, as in a Workbench Space. Only a
+  long row puts the rest in a "More ▾" tab.
 - **Nothing here yet:** `.empty`, saying what to do next.
 - **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js).
+- **One orange button on a page, in the top bar.** It is the "+ Create" menu, or what this page makes most
+  (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. Buttons that
+  add something inside the page are plain. A form's Save stays orange.
 
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
 - Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
-- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page.
+- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Opened with Enter, the panel takes the
+  keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few
   things people scan for; the rest is on the item itself. Their toolbar opens from one Filter button: `filterSheet()` in
   [`filter-sheet.js`](../../shared/filter-sheet.js), which uses the page's own toolbar, so there's nothing to keep in step.
@@ -50,6 +55,8 @@ app's stylesheet: dark mode only follows the variables.
   - Deleting, throwing away or ending something: `danger: true` (red button, and the cursor starts on Cancel). With a box for
     an optional reason, Enter in the box does nothing; the button or Ctrl+Enter goes ahead.
   - Keep it for what can't be undone or surprises someone else. For the rest, do it and offer Undo.
+- **Comments:** Enter posts, Shift+Enter starts a new line, with a short line by the box saying so (`orders/js/enterPosts.js`). On a
+  touch keyboard Enter is a new line. Every other long text box keeps Enter as a new line.
   - A wrong value isn't a pop-up: say it next to the box. After the `await`, `event.currentTarget` is gone.
   - Only "close or reload this tab with unsaved changes?" stays the browser's: browsers allow nothing else there.
 
@@ -61,6 +68,9 @@ app's stylesheet: dark mode only follows the variables.
   `softReads()` (`orders/js/ui.js`) and put `note()` near the top, which says what's missing. If it's money, a check for
   duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
+
+- **Someone else signed in in another tab:** the page is cleared and locked (`shared/person-lock.js`). A page that makes its
+  own Supabase client passes `global: { fetch: personFetch }` and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
 
 ## Record pages (a request, a part, an event, an item)
 The same three parts are ready for any app: watching ([`watch.js`](../../orders/js/watch.js)), Activity with comments

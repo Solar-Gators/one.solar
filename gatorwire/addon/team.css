@@ -3,12 +3,12 @@
  * GatorWire doesn't load shared/onesolar.css (its own names clash), so the few kit pieces these windows use are repeated
  * here, only inside them, with the same values.
  */
-.gwt, .ask-dialog, .pm-pick {
+.gwt, .ask-dialog, .pm-pick, .os-lock {
   --navy: #0b2545; --orange: #f26b1d; --orange-strong: #c94f0c; --orange-strong-hover: #a8420a; --surface: #fff; --surface-2: #f8fafc; --border: #dde3ea; --border-soft: #edf1f5; --text: #1c2733; --muted: #5d6d7e;
   --focus: #f26b1d55; --focus-ring: #c94f0c; --control-bg: #fff; --control-border: #c8d1dc; --good-bg: #e6f6ec; --good-fg: #145c2e; --info-bg: #eef4ff; --info-fg: #1e3a78; --warn-bg: #fff7e0; --warn-fg: #6b4304; --bad-bg: #fdecea; --bad-fg: #7a1a12; --st-danger-fg: #7a1a12;
   font: 400 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); letter-spacing: normal; text-align: left;
 }
-:root[data-theme="dark"] :is(.gwt, .ask-dialog, .pm-pick) {
+:root[data-theme="dark"] :is(.gwt, .ask-dialog, .pm-pick, .os-lock) {
   --navy: #e3ebff; --orange: #fa4616; --surface: #0a2444; --surface-2: #0f325c; --border: #23486f; --border-soft: #1a3a5e; --text: #f7f9ff; --muted: #a8b8ce;
   --focus-ring: #ff8a5c; --control-bg: #061a35; --control-border: #31577f; --good-bg: #123124; --good-fg: #a6e3bd; --info-bg: #0c2547; --info-fg: #b9d2ff; --warn-bg: #342718; --warn-fg: #ffd79a; --bad-bg: #351d22; --bad-fg: #ffb7b7; --st-danger-fg: #ffb7b7;
 }
@@ -35,13 +35,13 @@
 .studio-shell button:is(.gwt-car, .gwt-state):focus-visible { outline: 2px solid var(--uf-orange); outline-offset: 2px; }
 
 /* Buttons and boxes, as in shared/onesolar.css */
-:is(.gwt, .ask-dialog, .pm-pick) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 14px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--control-bg); color: var(--text); font: 600 14px/1.3 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
-:is(.gwt, .ask-dialog, .pm-pick) .btn:hover { background: var(--surface-2); }
+:is(.gwt, .ask-dialog, .pm-pick, .os-lock) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 14px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--control-bg); color: var(--text); font: 600 14px/1.3 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+:is(.gwt, .ask-dialog, .pm-pick, .os-lock) .btn:hover { background: var(--surface-2); }
 :is(.gwt, .ask-dialog, .pm-pick) .btn:disabled { opacity: .55; cursor: not-allowed; }
 :is(.gwt, .ask-dialog, .pm-pick) .btn-sm { min-height: 28px; padding: 3px 10px; font-size: 13px; }
 :is(.gwt, .ask-dialog, .pm-pick) .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
-:is(.gwt, .ask-dialog, .pm-pick) .btn-primary { background: #c94f0c; border-color: #c94f0c; color: #fff; }
-:is(.gwt, .ask-dialog, .pm-pick) .btn-primary:hover { background: #a8420a; border-color: #a8420a; }
+:is(.gwt, .ask-dialog, .pm-pick, .os-lock) .btn-primary { background: #c94f0c; border-color: #c94f0c; color: #fff; }
+:is(.gwt, .ask-dialog, .pm-pick, .os-lock) .btn-primary:hover { background: #a8420a; border-color: #a8420a; }
 .ask-dialog .btn-danger, .ask-dialog .btn-danger:hover { background: #b42318; border-color: #b42318; color: #fff; }
 :is(.gwt, .ask-dialog, .pm-pick) :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 :is(.gwt, .ask-dialog) .form-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
@@ -132,3 +132,10 @@
   :is(.gwt, .pm-pick) .btn-sm { min-height: 36px; }
   :is(.gwt, .ask-dialog, .pm-pick) :is(input:not([type=checkbox]), textarea, select) { font-size: 16px; }   /* smaller, and iPhones zoom in */
 }
+
+/* Someone else signed in in another tab: the page is cleared (shared/person-lock.js) */
+.os-locked body > :not(.os-lock) { display: none !important; }
+.os-lock { position: fixed; inset: 0; z-index: 2000; overflow: auto; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: var(--surface-2); }
+.os-lock-card { max-width: 440px; padding: 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.os-lock-card h1 { margin: 0 0 8px; font-size: 20px; color: var(--text); }
+.os-lock-card p { margin: 0 0 16px; }

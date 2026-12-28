@@ -4,7 +4,7 @@
  * apply it, which corrects stock by (counted − what the system had when that line was counted), so parts taken
  * out during the count aren't lost. Big differences, or class A items, need an inventory manager to apply.
  */
-import { esc, fmtDateTime, takeFlash, setFlash } from '../../ui.js';
+import { esc, fmtDate, fmtDateTime, takeFlash, setFlash } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locHref, locCode, locationOptions, formDialog, lotLabel } from './kit.js';
@@ -39,7 +39,7 @@ export async function renderInvCounts(el, ctx) {
   const start = async (preset = {}) => {
     const id = await formDialog({
       title: 'Start a count',
-      body: `<div class="field"><label for="c-name">Name</label><input id="c-name" name="name" maxlength="120" placeholder="e.g. Cabinet A, ${new Date().toLocaleDateString()}"></div>
+      body: `<div class="field"><label for="c-name">Name</label><input id="c-name" name="name" maxlength="120" placeholder="e.g. Cabinet A, ${fmtDate(new Date().toISOString())}"></div>
         <div class="field"><label for="c-loc">Location <span class="muted">(and what's inside it)</span></label><select id="c-loc" name="location">${locationOptions(b, '', { blank: 'Everywhere' })}</select></div>
         <div class="field"><label for="c-cat">Category</label><select id="c-cat" name="category"><option value="">All</option>${b.categories.filter((c) => !c.archived_at).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
         <div class="field"><label for="c-class">Count class</label><select id="c-class" name="cls"><option value="">All</option><option>A</option><option>B</option><option>C</option></select></div>

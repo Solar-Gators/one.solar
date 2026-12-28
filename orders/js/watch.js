@@ -6,7 +6,7 @@
  */
 import { supabase } from './supabase.js';
 import { auth } from './auth.js';
-import { esc, initials } from './ui.js';
+import { esc, initials, isDeleted } from './ui.js';
 import { openPicker } from './views/projects/pick.js';
 import { personHref } from './views/people.js';
 
@@ -19,7 +19,7 @@ export const watchInfo = async (kind, id) => unwrap(await supabase.rpc('os_watch
 export const setWatch = async (kind, id, userId, on) => unwrap(await supabase.rpc('os_watch', { p_kind: kind, p_id: id, p_user: userId, p_on: on }));
 
 let peopleCache = null;
-const everyone = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap)
+const everyone = () => (peopleCache ||= supabase.from('profiles').select('id, full_name, email').order('full_name').then(unwrap).then((all) => all.filter((p) => !isDeleted(p)))
   .catch((e) => ((peopleCache = null), Promise.reject(e))));
 
 /**

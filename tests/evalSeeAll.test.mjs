@@ -67,6 +67,14 @@ const selfDraft = await by(kid2, 'eval_self_save', null, { type_id: 'member', te
 const selfSent = await by(kid, 'eval_self_save', null, { type_id: 'member', template_id: tid, semester: 'Fall 2026', ce_id: ce, answers: { a: 'done' } });
 await by(kid, 'eval_self_submit', selfSent, true);
 
+await test('nobody has it by default: Admin follows "Who sees what" like everyone else (135)', async () => {
+  assert.equal((await db.query(`select count(*)::int c from role_permissions where permission = 'evals.all'`)).rows[0].c, 0);
+  const ids = await seen(admin);
+  assert.ok(!ids.includes(draftEval));
+  assert.ok(!ids.includes(selfSent));
+});
+await db.query(`insert into role_permissions (role, permission) values ('admin', 'evals.all')`);   // ticked while it's needed
+
 await test('Admin reads every eval (drafts too) and every submitted self-eval; self-eval drafts stay private', async () => {
   const ids = await seen(admin);
   assert.ok(ids.includes(draftEval));

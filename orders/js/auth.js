@@ -8,6 +8,8 @@
 import { supabase, siteUrl } from './supabase.js';
 import { emailLink } from './emailLink.js';
 import { draftsFor, forgetDrafts } from '../../shared/drafts.js';
+import { pageFor, stillFor, signingInHere } from '../../shared/person-lock.js';
+import { personIs, askWith } from './whoAsked.js';
 
 /** The apps the home screen last showed this person: the next one on this computer starts without them. */
 const forgetApps = () => { try { localStorage.removeItem('onesolar:apps'); } catch {} };
@@ -20,6 +22,12 @@ const state = {
   recovering: false, // true after opening a password-reset link
   removed: false, // signed in, but the account was removed (035): signed out with a note
 };
+
+// The sign-in itself, for a read that failed: it goes a moment before this page hears of signing out.
+askWith(async () => {
+  const { data, error } = await supabase.auth.getSession();
+  return error ? undefined : data.session?.user?.id || null;
+});
 
 async function loadProfile() {
   const uid = state.session?.user?.id;
@@ -42,6 +50,7 @@ async function loadProfile() {
     // Their account was removed while they were signed in: sign out, and say why on the sign-in page.
     state.removed = true;
     state.session = null;
+    personIs(null);
     state.permissions = new Set();
     forgetDrafts();
     forgetApps();
@@ -131,15 +140,22 @@ export const auth = {
   async init(onChange, readSettings) {
     const { data } = await supabase.auth.getSession();
     state.session = data.session;
+    personIs(state.session?.user?.id);
     const uid = () => state.session?.user?.id;
     const asked = uid();
     const early = readSettings();
     early.catch(() => {}); // reported below, after anything wrong with the person's own access
     await loadProfile();
+    pageFor(state.profile?.id);
 
     supabase.auth.onAuthStateChange((event, session) => {
+      if (!stillFor(session?.user?.id)) { // someone else signed in in another tab: the page is locked now
+        if (session) draftsFor(session.user.id); // …and what the first person was typing goes
+        return;
+      }
       const userChanged = session?.user?.id !== state.session?.user?.id;
       state.session = session;
+      personIs(session?.user?.id);
       if (event === 'PASSWORD_RECOVERY') state.recovering = true;
       // Token refreshes also fire events; only re-render when the user changes.
       // (Supabase advises not awaiting its own calls inside this callback.)
@@ -167,17 +183,17 @@ export const auth = {
   },
 
   async signIn(email, password) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await signingInHere(() => supabase.auth.signInWithPassword({ email, password }));
     if (error) throw error;
   },
 
   /** Returns true if the user must confirm their email before signing in. */
   async signUp({ email, password, fullName }) {
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await signingInHere(() => supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName }, emailRedirectTo: siteUrl() },
-    });
+    }));
     if (error) throw error;
     return !data.session;
   },
@@ -195,7 +211,7 @@ export const auth = {
 
   /** Use a token_hash email link (emailLink.js). A reset link then opens "Choose a new password" (PASSWORD_RECOVERY). */
   async verifyEmailLink(tokenHash, type) {
-    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    const { error } = await signingInHere(() => supabase.auth.verifyOtp({ token_hash: tokenHash, type }));
     if (error) throw error;
   },
 

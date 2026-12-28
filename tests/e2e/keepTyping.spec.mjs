@@ -41,7 +41,8 @@ async function item(page) {
     return it.key;
   });
   await page.goto('about:blank');
-  await open(page, `/projects/#/projects/item/${key}`, '[data-check-add]');
+  await open(page, `/projects/#/projects/item/${key}`, '[data-open-card="checklist"]');
+  await page.locator('[data-open-card="checklist"]').click();   // an empty checklist is a button until it's opened
   return key;
 }
 
@@ -265,9 +266,8 @@ test('Someone else signed in while the page is open sees nothing of what was bei
   await signOut(page);
   const key = await item(page);
   const [{ id }] = await rows(page, `insert into sponsor_cards (name, stage, season) values ('Ford', 'contacted', current_season()) returning id`);
-  const become = async (email, name) => {
+  const become = async (email) => {
     await page.evaluate(async ([e, p]) => (await import('/orders/js/supabase.js')).supabase.auth.signInWithPassword({ email: e, password: p }), [email, password]);
-    await expect(page.locator('.account-name').first()).toHaveText(name);
   };
   for (const [path, box, value] of [[`/sponsors/#/sponsors/${id}`, '#comment-form .rt-area', '#comment'], [`/projects/#/projects/item/${key}`, '[data-comment] .rt-area', '[data-comment] textarea'],
     ['/events/#/events/new', '#ev-title', '#ev-title']]) {
@@ -275,12 +275,16 @@ test('Someone else signed in while the page is open sees nothing of what was bei
     await open(page, path, box);
     await page.locator(box).click();
     await page.keyboard.type('Private words');
-    await mark(page);
-    await become('cam@ufl.edu', 'Cam Other');
-    await redrawn(page);
+    await become('cam@ufl.edu');   // the page is cleared and locked (shared/person-lock.js)
+    await expect(page.locator('.os-lock')).toBeVisible();
+    await expect.poll(() => kept(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.outerHTML)).not.toContain('Private words');
+    await page.click('.os-lock button');   // Reload the page
+    await expect(page.locator('.account-name').first()).toHaveText('Cam Other');
     await expect(page.locator(value)).toHaveValue('');
     expect(await kept(page)).toEqual([]);
-    await become('ada@ufl.edu', 'Ada Admin');
+    await become('ada@ufl.edu');
+    await expect(page.locator('.os-lock')).toBeVisible();
   }
 });
 

@@ -8,12 +8,12 @@
  * Filter by semester, dates, category, division, subsystem and position; download any table. A person's name
  * opens every event they were invited to. Nothing is weighted: the team decides what the numbers mean.
  */
-import { esc } from '../../ui.js';
+import { esc, fmtDate } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
 import { peopleStats, eventsTable, groupStats, byMonth, personHistory, countedEvents, pct } from '../../events/stats.js';
 import { from } from '../../wayBack.js';
-import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, placeOf, remember, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
+import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
 
 let closeBound = false;
 const TABS = [['people', 'People'], ['events', 'Events'], ['groups', 'Divisions & subsystems']];
@@ -203,7 +203,7 @@ export async function renderEventStats(el, ctx) {
         { key: 'place', label: 'Division / subsystem', value: (r) => placeOf(b, r.person.id) },
         num('invited', 'Invited'), num('came', 'Came'), num('late', 'Late'), num('walkIns', 'Walk-ins'), num('excused', 'Excused'), num('missed', 'Missed'),
         { key: 'rate', label: 'Rate', num: true, value: (r) => r.rate, html: (r) => pct(r.rate), export: (r) => (r.rate === null ? '' : Math.round(r.rate * 100)) },
-        { key: 'last', label: 'Last came', value: (r) => r.lastCame, html: (r) => (r.lastCame ? esc(new Date(r.lastCame).toLocaleDateString()) : '<span class="muted">—</span>'), export: (r) => (r.lastCame ? r.lastCame.slice(0, 10) : '') },
+        { key: 'last', label: 'Last came', value: (r) => r.lastCame, html: (r) => (r.lastCame ? esc(fmtDate(r.lastCame)) : '<span class="muted">—</span>'), export: (r) => (r.lastCame ? dayKey(r.lastCame) : '') },
         ...cats.map((c) => num(`cat:${c.id}`, c.name, (r) => r.byCategory[c.id] || 0)),
       ], rows, { name: 'attendance-people', empty: 'Nobody matches these filters.', onRow: (r) => `#/events/stats/person/${r.person.id}` });
       out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${n} event${n === 1 ? '' : 's'} counted. Rate: events they came to out of those they were invited to and weren't excused from.</p>`);
@@ -211,7 +211,7 @@ export async function renderEventStats(el, ctx) {
       const rows = eventsTable(data, opts);
       const avg = rows.filter((r) => r.turnout !== null);
       table(out, f, [
-        { key: 'date', label: 'Date', value: (r) => r.event.starts_at, html: (r) => esc(new Date(r.event.starts_at).toLocaleDateString()), export: (r) => r.event.starts_at.slice(0, 10) },
+        { key: 'date', label: 'Date', value: (r) => r.event.starts_at, html: (r) => esc(fmtDate(r.event.starts_at)), export: (r) => dayKey(r.event.starts_at) },
         { key: 'title', label: 'Event', value: (r) => r.event.title, html: (r) => `<a href="${eventHref(r.event.id)}">${esc(r.event.title)}</a>` },
         { key: 'category', label: 'Category', value: (r) => b.categoryById.get(r.event.category_id)?.name || '', html: (r) => categoryChip(b, r.event.category_id) },
         { key: 'invited', label: 'Invited', num: true, value: (r) => r.invited }, { key: 'yes', label: 'Said going', num: true, value: (r) => r.yes },

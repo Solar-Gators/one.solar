@@ -8,7 +8,7 @@
 import { appUrl } from '../../../shared/onesolar.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } from '../ui.js';
+import { esc, isDeleted, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } from '../ui.js';
 import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '../formFields.js';
 import { RULE_TYPES, EVENTS, PLACEHOLDERS, workflowSettings } from '../workflow.js';
 import { adminHeader, about } from './admin.js';
@@ -31,7 +31,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
   const reviewerRoles = new Set(rolePerms.filter((rp) => rp.permission === 'request.review').map((rp) => rp.role));
   const isReviewer = (p) => (p.roles || []).some((r) => reviewerRoles.has(r));
   // Chief Engineers first, then everyone else.
-  const everyone = [...people].sort((a, b) => isReviewer(b) - isReviewer(a) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
+  const everyone = people.filter((p) => !isDeleted(p)).sort((a, b) => isReviewer(b) - isReviewer(a) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
   // 117: someone who left the team never holds a request up: the database leaves them out.
   const onTeam = (id) => (people.find((p) => p.id === id)?.roles || []).some((r) => !['guest', 'alumni'].includes(r));
   const nameOf = (id) => {
@@ -152,7 +152,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
 
   el.innerHTML = `
     ${takeFlash()}
-    ${adminHeader('workflow', 'Who approves which requests. Budgets are set by the Treasurer on the <a href="#/finances">Finances page</a>.')}
+    ${adminHeader('workflow', 'Who approves which requests. Budgets are set by the Treasurer on the <a href="#/finances/budget">Finances page</a>.')}
     <div id="wf-errors"></div>
     <section class="card">
       <div class="card-head"><h2>Approval rules</h2><button type="button" class="btn btn-sm" id="add-rule">+ Add rule</button></div>
@@ -375,7 +375,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     if (logError) return errorBox(logError);
     if (!log.length) return '<p class="empty small">Nothing sent yet.</p>';
     return `<p class="muted small">A message that doesn't go out is tried again after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed.
-        "Handed to Teams" means Teams took it. one.solar can't see whether it arrived.</p>
+        "Handed to Teams" means Teams took it. one.solar can't see whether it arrived. After a year, a message's address and text are cleared.</p>
       <div class="table-wrap flat"><table class="table notif-log stack-mobile">
       <thead><tr><th>When</th><th>Event</th><th>To</th><th>Via</th><th>Status</th><th></th></tr></thead>
       <tbody>${log
@@ -383,12 +383,12 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           (m) => `<tr>
           <td class="nowrap" data-label="When">${fmtDateTime(m.created_at)}</td>
           <td data-label="Event">${esc(EVENTS.find((e) => e.key === m.event)?.label || (m.event === 'test' ? 'Test' : m.event))}${m.payload?.request_number ? ` <a class="mono small" href="#/requests/${esc(m.payload.request_number)}">${esc(m.payload.request_number)}</a>` : ''}</td>
-          <td data-label="To">${esc(m.email)}</td>
+          <td data-label="To">${m.email ? esc(m.email) : '<span class="muted">Cleared after a year</span>'}</td>
           <td data-label="Via">${m.channel === 'teams' ? 'Teams' : 'Email'}</td>
           <td data-label="Status"><span class="badge ${m.maybe_arrived ? 'tone-amber' : STATUS_TONE[m.status] || ''}">${esc(statusText(m))}</span>${m.attempts > 1 ? ` <span class="muted small">${m.attempts} tries</span>` : ''}
             ${m.status === 'pending' && m.attempts ? `<div class="muted small">Next try ${fmtDateTime(m.send_after)}</div>` : ''}
             ${m.error ? `<div class="small error-text">${esc(m.error)}</div>` : ''}</td>
-          <td>${m.status === 'failed' ? `<button type="button" class="btn btn-sm" data-retry="${m.id}">Retry</button>` : ''}</td>
+          <td>${m.status === 'failed' && m.email ? `<button type="button" class="btn btn-sm" data-retry="${m.id}">Retry</button>` : ''}</td>
         </tr>`
         )
         .join('')}</tbody></table></div>`;

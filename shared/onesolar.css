@@ -229,6 +229,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
 .icon-btn:hover:not(:disabled) { background: #fde4e2; color: var(--red); }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
 
+/* ---- Someone else signed in in another tab: the page is cleared (shared/person-lock.js) ---- */
+
+.os-locked body { display: block; padding: 0; }
+.os-locked body > :not(.os-lock) { display: none !important; }
+.os-lock { position: fixed; inset: 0; overflow: auto; display: grid; place-items: center; margin: 0; padding: 16px; box-sizing: border-box; max-width: none; width: auto; }
+.os-lock-card { max-width: 440px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); color: var(--text); }
+.os-lock-card h1 { margin: 0 0 8px; font-size: 20px; }
+.os-lock-card p { margin: 0 0 16px; }
+
 /* ---- Toast: "Saved", "Deleted · Undo" at the bottom of the screen (shared/toast.js) ---- */
 
 .os-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; display: flex; gap: 12px; align-items: center;
@@ -634,6 +643,7 @@ dialog::backdrop { background: #0b254566; }
 .peek-body { flex: 1; overflow: auto; padding: 16px 18px 40px; }
 .peek-body .back-link, .peek-body .page-tabs { display: none; }
 .peek-loading { padding: 20px 0; }
+.pm-comment-form .os-enter-hint, .pm-desc-form .os-enter-hint { margin-right: auto; align-self: center; }
 .table tr.is-peeked td { background: var(--row-selected, var(--surface-2)); }
 .table tr.is-peeked td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
 @keyframes peek-in { from { transform: translateX(24px); opacity: 0; } }
@@ -720,10 +730,20 @@ body.os-framed .topbar .brand-logo, body.os-framed .topbar .brand-divider, body.
 body.os-framed .topbar .menu-btn, body.os-framed .topbar .os-switch, body.os-framed .topbar .new-cta { display: none !important; }
 body.os-framed .topbar .brand { pointer-events: none; }
 body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
+a.brand-app { text-decoration: none; }
+body.os-framed .topbar a.brand-app { padding: 5px 8px; margin: 0 -8px; border-radius: var(--r); font-weight: 600; }
+body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-decoration: underline; }
 .os-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .os-menu { display: none; width: 36px; height: 36px; place-items: center; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); cursor: pointer; padding: 0; }
 .os-create { position: relative; }
 .os-create-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* A page's own button (setMainAction): the button, a gap you can see, then the arrow for everything else */
+.os-create.is-split { display: flex; gap: 2px; }
+.os-create.is-split .os-create-btn { border-radius: var(--r) 0 0 var(--r); }
+.os-create-more { width: 34px; padding: 0; display: inline-grid; place-items: center; border-radius: 0 var(--r) var(--r) 0; }
+.os-create-more[hidden], .os-create-pop [hidden] { display: none !important; }
+.os-create-note { margin: 4px 10px 8px; font-size: 13px; color: var(--muted); }
+.os-create-main { display: none !important; }
 .os-create-pop {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 80; width: 280px; padding: 6px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
@@ -739,14 +759,16 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
 .os-bell { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--side-row); }
 .os-bell:hover { border-color: var(--control-border); color: var(--navy); }
 .os-bell .os-count { position: absolute; top: -6px; right: -7px; }
+.os-skip { position: fixed; top: 8px; left: 8px; z-index: 90; }
+.os-skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
 .os-scrim { position: fixed; inset: 0; z-index: 65; background: #0b254566; }
 .os-tabs { display: none; }
 
 /* Tablets: the sidebar becomes a drawer, opened from the menu button */
 @media (max-width: 1023px) {
   body.os-framed { padding-left: 0; }
-  .os-side { transform: translateX(-100%); transition: transform .18s ease-out; box-shadow: none; }
-  body.os-side-open .os-side { transform: none; box-shadow: var(--shadow-pop); }
+  .os-side { transform: translateX(-100%); visibility: hidden; transition: transform .18s ease-out, visibility 0s .18s; box-shadow: none; }   /* closed: hidden, so Tab and screen readers pass it by */
+  body.os-side-open .os-side { visibility: visible; transition-delay: 0s; transform: none; box-shadow: var(--shadow-pop); }
   .os-menu, .os-find { display: inline-grid; }
   body.os-framed .topbar .brand-logo { display: block !important; height: 26px; }
   body.os-framed .topbar .brand-app { display: none; }
@@ -771,7 +793,9 @@ body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(
   .os-menu, body.os-framed .topbar .os-bell { display: none; }
   body.os-framed .os-tools { order: 9; margin-left: auto; }   /* search, at the right edge */
   .os-create-pop { position: fixed; top: auto; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 8px); left: 12px; right: 12px; width: auto; }
-  body.os-framed .topbar .os-create-btn { display: none; }
+  body.os-framed .topbar .os-create-btn, body.os-framed .topbar .os-create-more { display: none; }
+  .os-create-main:not([hidden]) { display: flex !important; }
+  .os-create-main .os-create-label { font-weight: 700; }
 }
 @media print { .os-side, .os-tabs, .os-tools { display: none !important; } body.os-framed { padding: 0; } }
 /* Before the frame mounts (html.os-boot, set by shared/theme.js): its empty outline, not the old top bar */
@@ -784,8 +808,8 @@ html.os-boot .topbar .brand-logo, html.os-boot .topbar .brand-divider, html.os-b
 html.os-boot .topbar .menu-btn, html.os-boot .topbar .os-switch, html.os-boot .topbar .nav, html.os-boot .topbar .account-menu,
 html.os-boot .topbar .new-cta, html.os-boot .topbar .new-menu, html.os-boot .topbar .topbar-end { display: none !important; }
 html.os-boot .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
-html.os-boot #app:empty::before { content: ""; display: block; height: 22px; width: 220px; max-width: 60%; margin: 8px 0 24px; border-radius: 6px; background: var(--surface-2, #eef1f5); }
-html.os-boot #app:empty::after { content: ""; display: block; height: 320px; border-radius: var(--r-lg, 8px);
+html.os-boot .first-load::before { content: ""; display: block; height: 22px; width: 220px; max-width: 60%; margin: 8px 0 24px; border-radius: 6px; background: var(--surface-2, #eef1f5); }
+html.os-boot .first-load::after { content: ""; display: block; height: 320px; border-radius: var(--r-lg, 8px);
   background: repeating-linear-gradient(to bottom, var(--surface-2, #eef1f5) 0 12px, transparent 12px 40px); opacity: .8; }
 @media (max-width: 1023px) {
   html.os-boot body { padding-left: 0; }
@@ -897,6 +921,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-chip { height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--side-row); font: 500 12px var(--font); cursor: pointer; min-height: 0; }
 .os-chip[aria-pressed="true"] { border-color: var(--control-border); background: var(--side-active); color: var(--navy); }
 .os-chip-n { font-family: var(--font-mono); color: var(--muted); margin-left: 2px; }
+.os-chip[aria-pressed="true"] .os-chip-n, .list-view > [aria-pressed="true"] .list-view-n { color: inherit; }
 .os-inbox-head { display: flex; justify-content: flex-end; padding: 10px 12px 0; }
 .os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .os-inbox-row { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border-soft); cursor: pointer; }
@@ -995,6 +1020,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-crumbs .os-crumb-id { font: 600 13px var(--font-mono, monospace); }
 .os-crumb-sep { color: var(--border-strong, #9aa8b8); }
 @media (max-width: 760px) { .os-crumbs { display: none; } }
+/* a narrow window: the logo, where you are, then the buttons */
+@media (min-width: 761px) and (max-width: 1023px) {
+  body.os-framed .topbar .brand { order: 0; flex: none; }
+  body.os-framed .topbar .os-crumbs { order: 0; flex: 1; }
+}
+@media (min-width: 1024px) { body.os-framed .topbar .brand:has(+ a.brand-app) { display: none; } }   /* only its name shows here, and that's a link of its own */
 
 /* ---- Record pages (approved record layout): the record down the middle, Properties and the rest on the side ---- */
 .os-record { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr; gap: 0; align-items: start;
@@ -1036,7 +1067,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   .os-record-side { display: contents; }
   .os-record-side > .action-card { order: 1; margin: 16px 16px 0; }
   .os-record-main { order: 2; padding: 18px 16px 20px; }
-  .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
+  .os-record-side > .card:not(.action-card), .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
 }
 .peek .os-record { display: flex; flex-direction: column; border: 0; }
 .peek .os-record-head { order: 0; padding: 4px 4px 0; }
@@ -1292,7 +1323,15 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .rt-text p { margin: 0 0 8px; }
 .rt-text > :last-child { margin-bottom: 0; }
 .rt-text { overflow-wrap: anywhere; }
-@media (pointer: coarse) { .rt-bar button { min-width: 38px; height: 38px; } }
+/* Fingers: small buttons are easier to hit. Chips grow; small icons look the same but answer to a tap just around them. */
+@media (pointer: coarse) {
+  .rt-bar button { min-width: 38px; height: 38px; }
+  .os-chip, .list-view > button[data-view], .list-view-save { height: 36px; }
+  :where(.icon-btn, .copy-btn, .fav, .os-prop-edit, .os-rel-add) { position: relative; }
+  :where(.icon-btn, .copy-btn:not(.copied), .fav, .os-prop-edit, .os-rel-add)::after {
+    content: ""; position: absolute; inset: min(0px, (100% - var(--tap, 38px)) / 2); }
+  .os-prop-edit, .os-rel-add { --tap: 32px; }   /* their rows are 32px apart */
+}
 .rt:has(> .is-invalid) { border-color: #d92d20; box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.18); }
 
 /* choosing people: the names chosen, and a button that opens "Find a person" (kit.js peopleField) */

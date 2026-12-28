@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { calendarFile, calendarSpan, escapeText, foldLine, googleLink } from '../orders/js/events/ics.js';
-import { zonedToUtc } from '../orders/js/events/slots.js';
+import { zonedToUtc, utcToZoned, shiftTimes } from '../orders/js/events/slots.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -80,6 +80,15 @@ test('6 PM stays 6 PM on both sides of each clock change', () => {
 test('across the clock change at night, the real length is kept', () => {
   const e = one({ starts_at: at('2026-10-31', 23 * 60), ends_at: at('2026-11-01', 3 * 60) });
   assert.deepEqual([e.DTSTART, e.DTEND], ['20261101T030000Z', '20261101T080000Z']);   // five hours, not four
+});
+
+test('an overnight shift made in one.solar reads 10 PM to 6 AM in the calendar on both clock-change nights', () => {
+  for (const day of ['2027-03-13', '2027-11-06']) {
+    const span = calendarSpan(shiftTimes(day, 22 * 60, 6 * 60));
+    const back = (s) => utcToZoned(Date.parse(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z'))).minutes / 60;
+    assert.deepEqual([back(span.start), back(span.end)], [22, 6]);
+  }
+  assert.deepEqual(calendarSpan(shiftTimes('2027-03-14', 0, 1440)), { allDay: true, start: '20270314', end: '20270315' });
 });
 
 test('whole days are dates, ending the day after; the days of a clock change too', () => {
