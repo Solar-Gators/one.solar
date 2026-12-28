@@ -186,3 +186,22 @@ test('The inventory shelf keeps the search after an item is changed', async ({ p
   await expect(page.locator('[data-edit]:visible')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
+
+test('Ordering several at once: the ones that worked are unticked when one could not be ordered', async ({ page }) => {
+  await signUp(page, { name: 'Tia Treasurer', email: 'stay-batch@ufl.edu', password }, ['treasurer']);
+  await request(page, 'SG27-711', 'Bolts', 'Approved');
+  await request(page, 'SG27-712', 'Nuts', 'Approved');
+  await open(page, '/orders/#/treasurer', '#batch > summary');
+  await page.click('#batch > summary');
+  const pick = (no) => page.locator(`[name="pick"][data-number="${no}"]`);
+  await pick('SG27-711').check();
+  await pick('SG27-712').check();
+  await page.fill('#b-number', '6046');
+  await sql(page, `update requests set status = 'Cancelled' where request_number = 'SG27-712'`);   // someone else, meanwhile
+  await page.click('#batch-go');
+  await expect(page.locator('#batch-errors')).toContainText('SG27-712');
+  await expect(pick('SG27-711')).not.toBeChecked();
+  await expect(pick('SG27-712')).toBeChecked();
+  await expect(page.locator('#batch-go')).toHaveText('Mark 1 as ordered');
+  await expect(page.locator('#b-number')).toHaveValue('6046');
+});
