@@ -258,3 +258,42 @@ test('Leaving a half-filled inventory item or alumni form asks first; an untouch
   await expect(page.locator('.event')).toContainText("You're going");
   expect(problems).toEqual([]);
 });
+
+test('My account: saving one card keeps what is typed in the others, and passwords are kept nowhere else', async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Mia Member', email: 'typed-mia@ufl.edu', password }, ['member', 'admin']);
+  await open(page, '/account/#/account', '#profile-form');
+  const drawn = async (save) => {   // the page is drawn again after a save: wait for the new one
+    await page.locator('.account-page').evaluate((n) => n.setAttribute('data-old', ''));
+    await save();
+    await expect(page.locator('.account-page:not([data-old])')).toBeVisible();
+  };
+  const secret = 'fake-only-new-pass-7';
+  await page.fill('#a-email', 'mia@example.com');
+  await page.fill('#pf-hours', '6');
+  await page.fill('#a-pass', secret);
+  await page.fill('#a-pass2', 'fake-only-new');
+  await page.fill('#a-name', 'Mia M. Member');
+  await drawn(() => page.locator('#profile-form [type="submit"]').click());
+  const rest = async (hours) => {
+    await expect(page.locator('#a-name')).toHaveValue('Mia M. Member');
+    await expect(page.locator('#a-email')).toHaveValue('mia@example.com');
+    await expect(page.locator('#pf-hours')).toHaveValue(hours);
+    await expect(page.locator('#a-pass')).toHaveValue(secret);
+  };
+  await rest('6');
+  await expect(page.locator('#a-pass2')).toHaveValue('fake-only-new');
+  await drawn(() => page.locator('#hours-form [type="submit"]').click());
+  await rest('6');
+  expect(await page.evaluate((s) => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]).includes(s), secret)).toBe(false);
+
+  // saved: that card is empty again, the rest still isn't
+  await page.fill('#a-pass2', secret);
+  await drawn(() => page.locator('#password-form [type="submit"]').click());
+  await expect(page.locator('#a-pass')).toHaveValue('');
+  await expect(page.locator('#a-pass2')).toHaveValue('');
+  await expect(page.locator('#a-email')).toHaveValue('mia@example.com');
+  expect(await sql(page, `select full_name from profiles`)).toEqual([{ full_name: 'Mia M. Member' }]);
+  expect(problems).toEqual([]);
+});
