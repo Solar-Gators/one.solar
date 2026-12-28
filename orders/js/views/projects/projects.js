@@ -91,6 +91,7 @@ export async function renderProjects(el, { config, rerender }) {
 export async function createProjectDialog(b, templateId = null) {
   const templates = await attempt(() => pm.templates());
   if (!templates) return null;
+  templateId ||= templates.find((t) => !t.suggest)?.id;   // Build is picked on purpose, never by coming first in the list
   const keyFrom = (name) => (name.toUpperCase().match(/[A-Z0-9]+/g) || []).map((w, i, all) => (all.length === 1 ? w.slice(0, 4) : w[0])).join('').replace(/^[0-9]+/, '').slice(0, 6);
   return formDialog({
     title: 'New space', submit: 'Create space', wide: true,

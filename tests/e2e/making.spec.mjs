@@ -47,6 +47,8 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   // ---- the lead sets it up
   await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
   await page.locator('.os-create-btn').click();
+  await expect(page.locator('#np-template option:checked')).not.toHaveText(/Build/);
+  await expect(page.locator('#np-key')).toHaveValue('');
   await page.locator('#np-template').selectOption({ label: 'Build (3D prints)' });
   await expect(page.locator('#np-name')).toHaveValue('Build');
   await expect(page.locator('#np-key')).toHaveValue('MAKE');
