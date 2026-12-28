@@ -69,6 +69,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_funding": {
+  "args": "p_season text, p_sponsors boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_gated_move": {
   "args": "p_item uuid, p_from uuid, p_to uuid",
   "returns": "boolean",
@@ -1237,6 +1242,11 @@
  "old_pages_still_open": {
   "args": "",
   "returns": "boolean",
+  "anon": false
+ },
+ "order_line_total": {
+  "args": "p_quantity numeric, p_price numeric",
+  "returns": "numeric",
   "anon": false
  },
  "org_add_subsystems": {

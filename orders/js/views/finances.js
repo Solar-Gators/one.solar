@@ -23,7 +23,7 @@ import { setMainAction } from '../../../shared/frame.js';
 import { ask } from '../../../shared/ask.js';
 import { fieldOptions } from '../formFields.js';
 import { loadExcelJS } from '../excel.js';
-import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory } from '../ledger.js';
+import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory, fundAmounts, dayOf } from '../ledger.js';
 import { seasonYears, moneyDue, findSource } from '../financeMath.js';
 import { seasonFunding, endedSeason, seasonNumbers, settled, namesNow } from '../seasonMath.js';
 import { seasonButton, bindSeasonMenu, endedBand } from '../seasonMenu.js';
@@ -37,7 +37,7 @@ import { drawSources } from './financeSources.js';
 import { drawSource } from './financeSource.js';
 import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
-import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack, dayOf } from './financeSeason.js';
+import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack } from './financeSeason.js';
 import { drawCompare } from './financeCompare.js';
 
 const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding']];
@@ -171,10 +171,10 @@ export async function renderFinances(el, ctx) {
       api.deletePurchase(p.id).catch(() => {});
     }
   }
-  const lines = ledgerLines({ requests, purchases: then?.purchases || purchases, field: budgets.field, season });
+  const lines = ledgerLines({ requests, purchases: then?.purchases || purchases, field: budgets.field, season, asEnded: over });
   const table = budgetTable(lines, budgets.amounts, budgets.order, schema >= 58 ? budgets.parents : {});
   if (over) Object.assign(table, { rows: table.rows.map(settled), total: settled(table.total) });
-  const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason }) : [];
+  const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason, asEnded: true }) : [];
   const nowCalled = namesNow(renames, lastSeason, season);   // renamed since: the same category
   if (renames.length) for (const l of lastLines) l.category = l.category && nowCalled(l.category);
 
@@ -415,7 +415,9 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   wsF.columns = [{ header: 'Source', key: 'n', width: 28 }, { header: 'Type', key: 'k', width: 20 }, { header: 'Expected', key: 'e', width: 14 },
     { header: 'Received', key: 'r', width: 14 }, { header: 'Expected by', key: 'eo', width: 13 }, { header: 'Received on', key: 'ro', width: 13 }, { header: 'Notes', key: 'x', width: 40 }];
   for (const f of funds) {
-    wsF.addRow({ n: f.name, k: f.kind, e: f.expected === null ? null : Number(f.expected), r: f.received === null ? null : Number(f.received),
+    // with the sponsor cards that count toward it, as on the page, so the sources add up to the total
+    const sum = fundAmounts(f, null);
+    wsF.addRow({ n: f.name, k: f.kind, e: sum.expected, r: sum.received,
       eo: f.expected_on || null, ro: f.received_on || null, x: f.notes });
   }
   if (sponsors.received || sponsors.pledged) {

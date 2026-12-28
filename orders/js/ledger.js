@@ -74,13 +74,21 @@ const num = (v) => {
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const answer = (r, key) => String(r?.[key] ?? r?.data?.[key] ?? '').trim();
 
+/** The day a moment was, here ("2026-10-31" at 10 pm, when it's November in world time). A date alone stays as it is. */
+export function dayOf(at) {
+  if (!at || String(at).length <= 10) return String(at || '');
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /**
  * Ledger lines for a season: requests that are Approved / Ordered / Received (or
  * Cancelled after approval, migration 024), plus purchases logged on their own. `field` is the request field budgets go by (e.g.
  * the Cost center), so a request's category is its answer, unless the Treasurer
  * picked another one for its line (migration 020; `answer` keeps the request's own).
+ * asEnded: a season that ended keeps the days it showed then (cut from world time, so an evening approval can be a day late).
  */
-export function ledgerLines({ requests = [], purchases = [], field = '', season = '' }) {
+export function ledgerLines({ requests = [], purchases = [], field = '', season = '', asEnded = false }) {
   const byRequest = new Map(purchases.filter((p) => p.request_id).map((p) => [p.request_id, p]));
   const lines = [];
   for (const r of requests) {
@@ -91,6 +99,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
     // (A line marked Cancelled on Finances before 024 counts as cancelled; 025 makes those cancelled requests.)
     const before = p && (COMMITTED.has(p.dept_status) || p.dept_status === 'cancelled') ? p.dept_status : 'to_submit';
     const status = { Ordered: 'ordered', Received: 'received', Cancelled: 'cancelled' }[r.status] || before;
+    const sortDate = String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || '');
     lines.push({
       key: `r:${r.id}`,
       kind: 'request',
@@ -104,8 +113,8 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       dept: p?.dept || '',
       status,
       orderNumber: r.order?.department_order_number || '',
-      date: String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || '').slice(0, 10),
-      sortDate: String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || ''),
+      date: asEnded ? sortDate.slice(0, 10) : dayOf(sortDate),
+      sortDate,
       notes: p?.notes || '',
     });
   }
@@ -340,10 +349,13 @@ export const isInKind = (kind) => /in[\s-]?kind|discount|donated (parts|goods|se
 /**
  * A source's amounts with the sponsor cards that count toward it (086): their paid money adds to Received,
  * and Expected is at least what's in plus what's committed (it usually already includes them, e.g. a drive's goal).
+ * blank: what to say for an amount nobody filled in (the spreadsheet leaves its cell empty).
  */
-export function fundAmounts(f) {
+export function fundAmounts(f, blank = 0) {
   const received = round(num(f.received) + num(f.sponsorIn));
-  return { expected: round(Math.max(num(f.expected), received + num(f.sponsorDue))), received };
+  const expected = round(Math.max(num(f.expected), received + num(f.sponsorDue)));
+  const said = (v, sum) => (sum || (v !== null && v !== undefined && v !== '') ? sum : blank);
+  return { expected: said(f.expected, expected), received: said(f.received, received) };
 }
 
 export function fundingTotals(funds = [], sponsorsReceived = 0, sponsorsPledged = 0) {

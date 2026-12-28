@@ -19,7 +19,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (37)
+## Functions the website calls (38)
 
 - `ai_act(tool text, a jsonb)` → jsonb · 130:540
 - `ai_ask(tool text, a jsonb)` → jsonb · 130:663 · needs `users.manage`
@@ -29,6 +29,7 @@ Read: only through functions
 - `ai_connect(client text, name text, level text)` → void · 130:828
 - `ai_disconnect(client text)` → void · 130:855
 - `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 132:139 · 130, except which comments are left out
+- `ai_funding(season text, sponsors bool)` → jsonb · 143:131 · The sources as Finances shows them (fundAmounts and seasonFunding in orders/js): the sponsor cards that count…
 - `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:517
 - `ai_has(p text, words text[])` → bool · 132:14
 - `ai_home()` → jsonb · 130:810 · needs `site.admin`
@@ -38,7 +39,7 @@ Read: only through functions
 - `ai_log_recent()` → jsonb · 130:908 · needs `site.admin`
 - `ai_need(tool text)` → jsonb · 130:246
 - `ai_no_approval_passed()` → void · 130:528
-- `ai_order(id text)` → uuid · 130:341
+- `ai_order(id text)` → uuid · 143:359 · The number it has now comes first.
 - `ai_order_in(o requests, org jsonb)` → bool · 132:52
 - `ai_order_line(o requests)` → text · 132:42
 - `ai_order_sub(o requests)` → uuid · 132:49
@@ -46,7 +47,7 @@ Read: only through functions
 - `ai_page(key text, rows jsonb)` → jsonb · 132:64
 - `ai_person(who text)` → uuid · 130:317
 - `ai_plain_key(p text)` → text · 132:19
-- `ai_read(tool text, a jsonb)` → jsonb · 137:164 · 132, except how list_orders matches a vendor
+- `ai_read(tool text, a jsonb)` → jsonb · 143:161 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
 - `ai_rows(key text, rows jsonb)` → jsonb · 130:366
 - `ai_run(tool text, args jsonb)` → jsonb · 130:767
@@ -54,7 +55,7 @@ Read: only through functions
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_space(space text)` → uuid · 130:352
-- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 137:127 · 132, plus both of the above
+- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 143:89 · What an AI is told about spending: each line rounded (the "amount" line).
 - `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
 - `ai_vendor_key(p text)` → text · 137:114
 - `ai_words(p text)` → text[] · 132:7

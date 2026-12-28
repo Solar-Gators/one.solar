@@ -7,17 +7,13 @@ import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, todayISO, setFlash } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { workflowSettings } from '../workflow.js';
+import { dayOf } from '../ledger.js';
 import { countedCards, endedSeason, seasonNumbers, unfinished } from '../seasonMath.js';
 import { pickDialog } from '../pickDialog.js';
 import { whole } from './financeParts.js';
 import { toAmount } from './financeState.js';
 
 const mayCards = () => auth.can('sponsors.view') || auth.can('sponsors.edit');
-/** The day a moment was. */
-export const dayOf = (at) => {
-  const d = at ? new Date(at) : null;
-  return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
-};
 
 /** Money from the Sponsors board in a season: { cards }, only for people who can open that board. */
 export async function sponsorIncome(config, season) {
