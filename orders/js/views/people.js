@@ -264,8 +264,9 @@ function tabRows(tab, p) {
   const cant = none("This couldn't be loaded. Reload the page to try again.");
   if (tab === 'work') {
     if (!p.work) return cant;
-    if (!p.work.length) return none('No open Workbench items.');
-    return `${p.mayHandOver ? '<p><button type="button" class="btn btn-sm" data-hand-over>Hand over this work…</button></p>' : ''}<div class="os-plist">${p.work.map((w) => `<a class="os-prow" href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(w.key)}`))}">
+    const handOff = p.mayHandOver ? `<p><button type="button" class="btn btn-sm" data-hand-over>${p.me ? 'Hand over what you hold…' : 'Hand over their work…'}</button></p>` : '';
+    if (!p.work.length) return `${handOff}${none('No open Workbench items.')}`;
+    return `${handOff}<div class="os-plist">${p.work.map((w) => `<a class="os-prow" href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(w.key)}`))}">
         <span class="os-rel-dot${WORK_TONE[w.category] ? ` tone-${WORK_TONE[w.category]}` : ''}" aria-hidden="true"></span>
         <span class="os-prow-code">${esc(w.key)}</span>
         <span class="os-prow-title">${esc(w.title)}</span>
@@ -329,7 +330,7 @@ export async function renderPerson(el, { params, config, rerender }) {
     return;
   }
   const name = p.profile.full_name || p.profile.email;
-  p.mayHandOver = !!p.work?.length && await mayHandOver(p.work.map((w) => w.project_id));
+  p.mayHandOver = !!p.work && !isDeleted(p.profile) && await mayHandOver(id, p.me);
   const counts = { work: p.work?.length, requests: p.requests?.length, events: p.attended?.length, inventory: p.used?.length };
   const tabs = TABS.filter(([k]) => (k === 'evals' ? p.evals : true));
   let tab = tabs.some(([k]) => k === params.query.get('tab')) ? params.query.get('tab') : 'work';
@@ -371,7 +372,7 @@ export async function renderPerson(el, { params, config, rerender }) {
       return;
     }
     if (e.target.closest('[data-only-off]')) return show(tab);
-    if (e.target.closest('[data-hand-over]') && await handOver(id, name)) rerender();
+    if (e.target.closest('[data-hand-over]') && await handOver(id, name, { again: rerender })) rerender();
   });
   const bar = el.querySelector('.os-ptabs');
   const show = (k, focus, narrowed = '') => {

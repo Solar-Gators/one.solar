@@ -311,6 +311,18 @@ export const api = {
   async handOverRoleNow(role, sub, to) {
     unwrap(await supabase.rpc('hand_over_role_now', { p_role: role, p_sub: sub || null, p_to: to }));
   },
+  /** 152: everything someone still holds, as far as I may see it: { name, me, gone, whole, n, groups, others, people }. */
+  async handOverList(userId) {
+    return unwrap(await supabase.rpc('hand_over_list', { p_user: userId }));
+  },
+  /** 152: hand it over, all or nothing. lines: [{ kind, id, to }]. The same id sent twice is saved once. Returns { id, moved }. */
+  async handOverSave(id, userId, lines) {
+    return unwrap(await supabase.rpc('hand_over_save', { p_id: id, p_user: userId, p_lines: lines }));
+  },
+  /** 152: put it back; what somebody changed since stays: { back, left: [{ kind, title }] }. */
+  async handOverUndo(id) {
+    return unwrap(await supabase.rpc('hand_over_undo', { p_id: id }));
+  },
   /** 116: { mine: the roles whose notes I can open, all: every role with notes (Admins) }. */
   async myRoleNotes() {
     return unwrapOr({ mine: [], all: [] }, await supabase.rpc('my_role_notes', {}));

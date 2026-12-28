@@ -2923,6 +2923,7 @@ function renderEval(){
   if (e.kind === "self") { renderSelf(); return; }
   const s = S(e), v = s.visibility.eval, live = evalLive(), mine = e.evaluator_id === me.id, self = evalState.other, linked = !!e.self_eval_id;
   const who = esc(e.member_name || `the ${lc(L(s, "subject"))}`), shareable = v.subject === "shared";
+  const keeps = !mine && e.keeper_id === me.id;   // 152: its writer left before sharing it, and I took it over
   m.classList.toggle("filling", live);
   const meta = `<div class="meta">${statusBadge(e.status, e.kind, e)} · ${esc(typeName(e))} · ${esc(formLabel(e))} · written by <b>${esc(personName(e.evaluator_id) || "a former member")}</b>
      · updated ${fmtDate(e.updated_at)}${e.shared_at ? ` · shared ${fmtDate(e.shared_at)}` : ""} <span class="savest" id="saveState"></span></div>`;
@@ -2934,6 +2935,9 @@ function renderEval(){
       if (s.meeting) acts += `<button class="btn${shareable ? "" : " btn-primary"}" data-act="evMeet">${e.meeting_at ? "Change meeting" : "Schedule meeting"}</button>`;
       if (shareable) acts += `<button class="btn btn-primary" data-act="evShare">${s.meeting ? "Meeting done: share" : "Share"} with ${who}</button>`;
     }
+    if (e.status === "shared") acts += `<button class="btn" data-act="evStatus" data-s="final">Stop sharing</button>`;
+  } else if (keeps) {
+    if (e.status === "final" && shareable) acts += `<button class="btn btn-primary" data-act="evShare">Share with ${who}</button>`;
     if (e.status === "shared") acts += `<button class="btn" data-act="evStatus" data-s="final">Stop sharing</button>`;
   }
   acts += `<button class="btn" data-act="evPrint">Print / PDF</button>`;
@@ -2950,6 +2954,9 @@ function renderEval(){
         + (shareable ? ` ${s.meeting ? "After the meeting, share" : "Share"} it so ${who} can read it.` : ""),
       shared:`Shared with ${who}.${s.comments ? " They can add their own comments." : ""} You can't change it while it's shared; stop sharing to edit.`
     }[e.status];
+  } else if (keeps) {
+    const writer = esc(personName(e.evaluator_id) || "Its writer");
+    tip = e.status === "shared" ? `Shared with ${who}. ${writer} wrote it.` : `${writer} finished this and left before sharing it. You took it over, so you can share it with ${who}. ${writer}'s name stays on it, and the words can't be changed.`;
   } else if (e.subject_id === me.id || e.member_id === me.id) {
     tip = `This is your ${esc(typeName(e))} from <b>${esc(personName(e.evaluator_id))}</b>.${iCanComment(e) && rubricHasComments(e) ? " Add your own comments in the comments box; they save as you type." : iCanComment(e) ? " Add your own comments at the end; they save as you type." : ""}`
       + (e.meeting_at && e.status !== "shared" ? ` Meeting: ${meetingText(e)}.` : "");
@@ -3783,6 +3790,7 @@ async function shareEval(){
     return;
   }
   const email = (r.member_email || "").toLowerCase();
+  if (!email && r.evaluator_id !== me.id) { toast("It doesn't say who it's about, so it can't be shared.", 5000); return; }
   if (!email) { toast("Add their email first (in the bar above the form).", 5000); $("#evEmail")?.focus(); return; }
   const acct = people.find(p => (p.email || "").toLowerCase() === email);
   if (!acct) { await ask({title:`Nobody has a one.solar account with ${email} yet`, text:`Ask ${r.member_name || "them"} to create one at ${ORDERS_URL} with that email, then share again.`, ok:"Got it", cancel:""}); return; }

@@ -241,7 +241,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
 /* ---- Toast: "Saved", "Deleted · Undo" at the bottom of the screen (shared/toast.js) ---- */
 
 .os-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; display: flex; gap: 12px; align-items: center;
-  max-width: min(640px, calc(100vw - 32px)); padding: 9px 10px 9px 16px; border-radius: var(--r-lg); background: #0b2545; color: #fff;
+  width: max-content; max-width: min(640px, calc(100vw - 24px)); padding: 9px 10px 9px 16px; border-radius: var(--r-lg); background: #0b2545; color: #fff;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .25); font-size: var(--fs-base); animation: os-toast-in .18s ease-out; }
 .os-toast.is-bad { background: #b42318; }
 .os-toast-undo { border: 1px solid rgba(255, 255, 255, .45); background: transparent; color: #fff; border-radius: var(--r); padding: 4px 12px; min-height: 0;

@@ -72,7 +72,7 @@ Read: only through functions
 - `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 134:577
+- `my_notice_updates()` → jsonb · 152:508
 - `my_notice_updates_113()` → jsonb · 113:105
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_positions()` → jsonb · 115:573
@@ -145,6 +145,6 @@ Read: only through functions
 
 - `notify_status_change` · 033:156 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
-- `os_notice_eval` · 105:32
+- `os_notice_eval` · 152:92 · 101's: "from …" is whoever wrote it, also when an Admin shares it for them.
 - `os_notice_event` · 105:54
 - `touch_updated_at` · 045:22
