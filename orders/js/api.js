@@ -595,11 +595,6 @@ export const api = {
 
   // ---- Request watchers (migration 016) ---------------------------------------------
 
-  /** Who watches a request (user ids), or null before migration 016. */
-  async listRequestWatchers(requestId) {
-    const { data, error } = await supabase.from('request_watchers').select('user_id').eq('request_id', requestId);
-    return error ? null : data.map((w) => w.user_id);
-  },
   /** Ids of the requests you watch (for the "Requests I watch" filter). */
   async listMyWatchedRequestIds(userId) {
     return unwrapOr([], await supabase.from('request_watchers').select('request_id').eq('user_id', userId)).map((w) => w.request_id);
