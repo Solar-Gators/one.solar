@@ -148,7 +148,7 @@ await test('one reminder each, to those invited who haven\'t said no, the ways t
   await by(kai, 'ev_rsvp', e.id, 'no', '');
   await by(lead, 'ev_set_excused', e.id, admin, true, '');
   await db.query(`update profiles set notify_teams = false where id = $1`, [mia]);
-  await db.query(`update profiles set notify_events = '{"event_reminder": {"email": false}}' where id = $1`, [max]);
+  await by(max, 'update_my_notification_events', { event_reminder: { email: false } });   // as My account does
   await by(mia, 'ev_sync');   // whoever opens Events sets them off, and gets their own
   await remind();
   assert.deepEqual((await told(e.id)).sort(), ['Lee Lead email', 'Lee Lead teams', 'Max Member teams', 'Mia Member email']);

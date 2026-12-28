@@ -109,7 +109,7 @@ Read: only through functions
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
 - `sharepoint_sync_record_many(key text, events jsonb)` → int · 089:205 · signed-out too · Up to 500 changes at once. A change out of shape is skipped (the rest are kept); returns how many were record…
 - `sharepoint_sync_sweep(key text, library text, channels jsonb, before timestamptz)` → int · 090:103 · signed-out too · After a weekly re-scan: files in these channels that the scan did not find since p_before are "gone". p_befor…
-- `update_my_notification_events(events jsonb)` → void · 113:273
+- `update_my_notification_events(events jsonb)` → void · 149:465 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
 ## Helpers, only used inside the database (33)

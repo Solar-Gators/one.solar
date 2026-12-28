@@ -461,4 +461,28 @@ revoke execute on function public.evx_is_teams_link(text), public.evx_teams_link
   public.evx_where(public.ev_events), public.evx_remind(uuid, uuid[], text, text[], text, text, text), public.evx_remind_hour(timestamptz)
   from public, anon, authenticated;
 
+-- Same as 113, plus event_reminder: each person's own choice in My account.
+create or replace function public.update_my_notification_events(p_events jsonb)
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_clean jsonb;
+begin
+  if auth.uid() is null then raise exception 'You must be signed in.'; end if;
+  if jsonb_typeof(coalesce(p_events, '{}')) <> 'object' then raise exception 'Choices must be a JSON object.'; end if;
+  -- Keep only known events and true/false per channel.
+  select coalesce(jsonb_object_agg(e.key, jsonb_strip_nulls(jsonb_build_object(
+           'email', case when jsonb_typeof(e.value -> 'email') = 'boolean' then e.value -> 'email' end,
+           'teams', case when jsonb_typeof(e.value -> 'teams') = 'boolean' then e.value -> 'teams' end,
+           'inbox', case when jsonb_typeof(e.value -> 'inbox') = 'boolean' then e.value -> 'inbox' end))), '{}')
+    into v_clean
+  from jsonb_each(coalesce(p_events, '{}')) e
+  where e.key in ('submitted', 'approved', 'ready_to_order', 'changes_requested', 'rejected', 'cancelled', 'ordered', 'received', 'purchase_step',
+                  'items_changed', 'request_update', 'sponsor_update', 'project_update', 'eval_update', 'event_invite', 'event_schedule', 'event_reminder', 'sgaa_message')
+    and jsonb_typeof(e.value) = 'object';
+  update profiles set notify_events = v_clean where id = auth.uid();
+end;
+$$;
+
 select public.migration_done(149, '149_teams_meetings.sql');
