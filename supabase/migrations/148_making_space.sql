@@ -1,7 +1,6 @@
 select public.migration_begin(148);
 
--- 150: a making Space. People ask for a 3D print (or whatever else the Space's lead adds) and its builders make it.
--- !! 150 IS A STAND-IN NUMBER: give it its real one before pushing.
+-- 148: a making Space. People ask for a 3D print (or whatever else the Space's lead adds) and its builders make it.
 --
 -- Each process is a kind of work in one Space. They share one workflow, and each has its own request form. A move marked for
 -- the role with the key "builder" can only be made by that process's builders (pm_builders) and by whoever manages the
@@ -289,7 +288,7 @@ begin
   for k, v in select * from jsonb_each(p_new) loop
     select * into f from pm_fields where project_id = p_project and key = k and archived_at is null;
     if f.id is null then raise exception 'This project has no field "%".', left(k, 40); end if;
-    if f.type in ('formula', 'files', 'pictures') then continue; end if;   -- 150: files are attachments, not values
+    if f.type in ('formula', 'files', 'pictures') then continue; end if;   -- 148: files are attachments, not values
     if p_type is not null and cardinality(f.type_ids) > 0 and not (p_type = any(f.type_ids)) then
       raise exception 'The field "%" isn''t used on this kind of item.', f.name;
     end if;
@@ -357,7 +356,7 @@ as $$
                             else to_jsonb(p_item) -> (case k when 'owner' then 'owner_id' when 'division' then 'division_id' when 'subsystem' then 'subsystem_id'
                                                                when 'parent' then 'parent_id' when 'sprint' then 'sprint_id' else k end) end as val) x
   where k not in ('collaborators', 'blocked', 'progress', 'priority')
-    -- 150: a file can only be added once the item exists, so the page asks for it
+    -- 148: a file can only be added once the item exists, so the page asks for it
     and not exists (select 1 from pm_fields f where f.project_id = p_item.project_id and 'cf.' || f.key = k and f.type in ('files', 'pictures'))
     and (x.val is null or x.val in ('null'::jsonb, '""'::jsonb, '[]'::jsonb));
 $$;
@@ -396,7 +395,7 @@ declare
   v_ok     boolean;
   v_appr   uuid;
   v_who    uuid[];
-  v_build  uuid;      -- 150: the "Builder" role, when this move is a builder's
+  v_build  uuid;      -- 148: the "Builder" role, when this move is a builder's
 begin
   select * into o from pm_items where id = p_id for update;
   if o.id is null then raise exception 'That item doesn''t exist.'; end if;
@@ -488,9 +487,9 @@ begin
     jsonb_build_object('from', v_from.id, 'to', v_to.id, 'from_name', v_from.name, 'to_name', v_to.name, 'transition', p_tr.name, 'how', p_how, 'comment', coalesce(p_comment, '')));
   perform pmx_notify(pmx_audience(p_item), 'status', p_item, '"' || v_to.name || '": ' || n.title,
     coalesce(my_display_name(), 'A rule') || ' moved ' || n.key || ' from "' || v_from.name || '" to "' || v_to.name || '".'
-      || case when trim(coalesce(p_comment, '')) <> '' then ' "' || left(trim(p_comment), 500) || '"' else '' end);   -- 150: the reason, or where it is
+      || case when trim(coalesce(p_comment, '')) <> '' then ' "' || left(trim(p_comment), 500) || '"' else '' end);   -- 148: the reason, or where it is
   if jsonb_array_length(p_tr.actions) > 0 then
-    -- 150: "whoever makes this move owns it" isn't worth a second notice on top of the one above
+    -- 148: "whoever makes this move owns it" isn't worth a second notice on top of the one above
     if p_tr.actions = '[{"type": "assign", "user": "actor"}]'::jsonb then perform set_config('pm.quiet', '1', true); end if;
     perform pmx_run_actions(p_item, p_tr.actions, 'transition');
     perform set_config('pm.quiet', v_quiet, true);
@@ -518,7 +517,7 @@ as $$
 declare v_wf uuid;
 begin
   if exists (select 1 from pm_types where project_id = p_project and kind_id = k.id) then return; end if;
-  if exists (select 1 from pm_roles where project_id = p_project and key = 'builder') then return; end if;   -- 150: a making Space's kinds are its processes
+  if exists (select 1 from pm_roles where project_id = p_project and key = 'builder') then return; end if;   -- 148: a making Space's kinds are its processes
   perform set_config('pm.kind_sync', 'on', true);
   update pm_types set kind_id = k.id, icon = k.icon, color = k.color
   where id = (select id from pm_types where project_id = p_project and archived_at is null and lower(trim(name)) = lower(trim(k.name)) limit 1);
@@ -544,7 +543,7 @@ begin
   if o.id is null then return; end if;
   perform pmx_need(o.project_id, 'members');
   if not (pmx_role_gives(o.caps) <@ pmx_caps_for(o.project_id, auth.uid())) then raise exception 'You can''t delete a role that can do more than yours.' using errcode = '42501'; end if;
-  if o.key = 'builder' then raise exception 'The builder moves need this role. The list of builders is under Processes and builders.'; end if;   -- 150
+  if o.key = 'builder' then raise exception 'The builder moves need this role. The list of builders is under Processes and builders.'; end if;   -- 148
   if exists (select 1 from pm_members where role_id = p_id) then raise exception 'People still have the role "%". Give them another role first.', o.name; end if;
   update pm_transitions set role_ids = array_remove(role_ids, p_id) where project_id = o.project_id and p_id = any(role_ids);
   delete from pm_roles where id = p_id;
