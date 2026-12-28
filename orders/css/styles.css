@@ -2177,8 +2177,8 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fc-table :is(.fb-name, .fc-bars) { grid-column: 1 / -1; width: auto; }
   .fc-table .fb-name { font-size: 15px; font-weight: 600; }
   .fc-table .fc-total .fc-bars { display: none; }
-  .fc-table .num { display: flex; justify-content: space-between; gap: 8px; }
-  .fc-table .num::before { content: attr(data-label); overflow: hidden; color: var(--muted); font-weight: 400; font-size: 12.5px; text-overflow: ellipsis; }
+  .fc-table .num { display: grid; justify-items: start; gap: 0; margin-top: 5px; }
+  .fc-table .num::before { content: attr(data-label); color: var(--muted); font-weight: 400; font-size: 12.5px; }
   .fc-table .num:nth-child(5) { grid-column: 1 / -1; }
   .fc-table.is-whole .num:nth-child(5) { grid-column: auto; }
 }
