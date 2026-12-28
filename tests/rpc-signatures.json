@@ -19,6 +19,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "add_receipt_to_several": {
+  "args": "p_owners jsonb, p_path text, p_file_name text, p_size bigint, p_mime text",
+  "returns": "uuid[]",
+  "anon": false
+ },
  "add_sponsor_comment": {
   "args": "p_id uuid, p_body text",
   "returns": "void",
@@ -1739,6 +1744,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "save_purchases": {
+  "args": "p_changes jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "save_request": {
   "args": "p_id uuid, p_request jsonb, p_items jsonb, p_action text",
   "returns": "text",
@@ -2057,6 +2067,11 @@
  "subsystem_leads": {
   "args": "p_sub uuid",
   "returns": "uuid[]",
+  "anon": false
+ },
+ "take_off_receipts": {
+  "args": "p_ids uuid[]",
+  "returns": "text",
   "anon": false
  },
  "undo_new_season": {

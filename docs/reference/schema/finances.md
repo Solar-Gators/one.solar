@@ -50,10 +50,11 @@ season text pk, budgets jsonb!, saved_at timestamptz!
 
 Read: `( SELECT sees_finances() AS sees_finances)`
 
-## Functions the website calls (26)
+## Functions the website calls (29)
 
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
+- `add_receipt_to_several(owners jsonb, path text, file_name text, size bigint, mime text)` → uuid[] · 134:62 · The file is uploaded once, to the first one's folder (add_attachment checks that); the others list the same f…
 - `budget_over(requests uuid[])` → jsonb · 125:201 · needs `request.review` / `request.order`
 - `budget_over_if(line text, total numeric, except uuid)` → jsonb · 125:220
 - `budget_rename_parents(from text, to text, deleting bool)` → void · 079:348 · needs `request.order` / `workflow.edit`
@@ -73,11 +74,13 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `save_fund_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:184
 - `save_purchase(id uuid, fields jsonb)` → uuid · 133:12 · needs `finances.edit` / `request.order` · 025, plus the vendor and the subsystem
 - `save_purchase_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:169
+- `save_purchases(changes jsonb)` → jsonb · 134:9 · needs `finances.edit` / `request.order` · p_changes: [{ id | request_id, fields, expected }] as save_purchase_checked takes them, or for a request whos…
 - `sees_finances()` → bool · 125:25 · needs `finances.view` / `finances.edit`
 - `set_budgets(budgets jsonb)` → void · 095:41 · needs `request.order` / `workflow.edit` · Same as 058, plus: it passes the page's `rev` on to the check above.
 - `set_finance_cell(row uuid, key text, value text)` → void · 014:146 · needs `finances.edit`
 - `set_finance_cell_checked(row uuid, key text, value text, expected text)` → void · 045:72 · needs `finances.edit`
 - `set_request_budget_line(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
+- `take_off_receipts(ids uuid[])` → text · 134:91 · Takes them off again together. Returns the file's path when nothing lists it any more, so the page can delete…
 
 ## Helpers, only used inside the database (12)
 

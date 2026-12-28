@@ -461,6 +461,15 @@ export const api = {
     seen.set(`purchase:${out.id}`, out.updated_at);
     return out.id;
   },
+  /**
+   * 134: several at once, all or none, each with the checks savePurchase has: [{ id | request_id, fields }], or for a request
+   * that follows its Budget line { request_id, line, was }. Returns [{ id }] in the same order (null for a Budget line).
+   */
+  async savePurchases(changes) {
+    const out = unwrap(await supabase.rpc('save_purchases', { p_changes: changes.map((c) => ({ ...c, expected: (c.id && seen.get(`purchase:${c.id}`)) || null })) }));
+    for (const x of out) if (x.id) seen.set(`purchase:${x.id}`, x.updated_at);
+    return out;
+  },
   async deletePurchase(id) {
     unwrap(await supabase.rpc('delete_purchase', { p_id: id }));
   },
@@ -535,6 +544,23 @@ export const api = {
     return unwrap(await supabase.rpc('add_attachment', {
       p_kind: kind, p_owner: ownerId, p_path: null, p_url: url, p_file_name: '', p_size: null, p_mime: '', p_label: label,
     }));
+  },
+  /** 134: one file for several purchases (it's kept once): [{ kind: 'purchase' | 'request', id }]. Returns the attachments' ids. */
+  async addReceiptToSeveral(owners, file) {
+    const safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
+    const path = `${owners[0].kind}/${owners[0].id}/${crypto.randomUUID()}-${safe}`;
+    const up = await supabase.storage.from('attachments').upload(path, file, { contentType: file.type || undefined, upsert: false });
+    if (up.error) throw toError({ message: /mime|type/i.test(up.error.message) ? `"${file.name}" isn't a file type that can be attached.` : up.error.message });
+    const res = await supabase.rpc('add_receipt_to_several', { p_owners: owners, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type || '' });
+    if (res.error) {
+      await supabase.storage.from('attachments').remove([path]); // don't leave an unlisted file behind
+      throw toError(res.error);
+    }
+    return res.data;
+  },
+  async takeOffReceipts(ids) {
+    const path = unwrap(await supabase.rpc('take_off_receipts', { p_ids: ids }));
+    if (path) await supabase.storage.from('attachments').remove([path]);
   },
   async deleteAttachment(id) {
     const path = unwrap(await supabase.rpc('delete_attachment', { p_id: id }));
