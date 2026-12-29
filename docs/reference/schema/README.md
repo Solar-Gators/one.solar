@@ -14,7 +14,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [Inventory](inventory.md) | 17 | 61 |
 | [Alumni hub](alumni.md) | 8 | 35 |
 | [Sponsors](sponsors.md) | 4 | 32 |
-| [Finances](finances.md) | 8 | 57 |
+| [Finances](finances.md) | 8 | 58 |
 | [People, roles and settings](people.md) | 17 | 128 |
 | [Orders](orders.md) | 21 | 126 |
 | [Shared by every app](shared.md) | 13 | 80 |

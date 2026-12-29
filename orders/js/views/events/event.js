@@ -160,7 +160,7 @@ function logHtml(b, log) {
 
 /** The numbers, the "check someone in" box and the list. */
 let looking = {};   // on this event, while people are checked in: the filter, the name being looked for, and who is picked to check in
-/** Checked in by hand after an event that counts people as late: the clock can't tell, so it's asked (157). */
+/** Checked in by hand after an event that counts people as late: the clock can't tell, so it's asked (158). */
 const asksLate = (e) => phase(e) === 'over' && e.late_after_min !== null && e.late_after_min !== undefined;
 const wereHtml = (late = false) => `<fieldset class="ev-were"><legend>This event is over. They were:</legend>
   <label class="pm-check"><input type="radio" name="were" value="ontime" ${late ? '' : 'checked'}> On time</label>
@@ -268,7 +268,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     const all = box.querySelector('[data-excuse-all]');
     if (all) {
       const n = toExcuse().length;
-      all.hidden = !n || Number(ctx.config.schemaVersion) < 156;
+      all.hidden = !n || Number(ctx.config.schemaVersion) < 157;
       all.textContent = state.filter === 'all' && !state.q ? 'Excuse everyone' : `Excuse these ${n}`;
     }
     box.querySelector('[data-silent]').hidden = state.filter !== 'silent' || !rows.some((r) => r.silent);
@@ -391,7 +391,7 @@ function rowActions(e, r, host) {
   return `${!e.cancelled_at ? btn('in', 'Check in') : ''}${r.inv ? btn(r.inv.excused ? 'unexcuse' : 'excuse', r.inv.excused ? 'Not excused' : 'Excuse') : ''}`;
 }
 
-/** Everyone in the list at once, with one reason and one Undo (156). */
+/** Everyone in the list at once, with one reason and one Undo (157). */
 async function excuseAll(list, rows, { e, ctx }) {
   const people = list.length === 1 ? '1 person' : `${list.length} people`;
   const here = rows.filter((r) => r.att).length;
@@ -418,7 +418,7 @@ async function copyList(list, kind) {
   }
 }
 
-/** "Remind 9 people…", for whoever runs the event, before it starts; once a day (157). Whoever presses it isn't reminded. */
+/** "Remind 9 people…", for whoever runs the event, before it starts; once a day (158). Whoever presses it isn't reminded. */
 const toRemind = (list) => list.filter((r) => r.uid !== auth.user?.id).length;
 function remindButton(e, silent, host, ctx) {
   const n = toRemind(silent);

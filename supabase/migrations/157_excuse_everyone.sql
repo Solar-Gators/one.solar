@@ -1,6 +1,6 @@
-select public.migration_begin(156);
+select public.migration_begin(157);
 
--- 156: excuse everyone on an event's list at once.
+-- 157: excuse everyone on an event's list at once.
 --
 -- The same as ev_set_excused (064), for several people: who may, and what it writes in the log for each person. People who checked in are left
 -- out, and so is anyone who's that way already (their note stays). Returns who changed, so Undo puts back exactly those.
@@ -30,4 +30,4 @@ $$;
 revoke execute on function public.ev_set_excused_many(uuid, uuid[], boolean, text) from public, anon;
 grant execute on function public.ev_set_excused_many(uuid, uuid[], boolean, text) to authenticated;
 
-select public.migration_done(156, '156_excuse_everyone.sql');
+select public.migration_done(157, '157_excuse_everyone.sql');
