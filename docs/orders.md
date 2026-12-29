@@ -378,6 +378,29 @@ Tell the Chief Engineer or Treasurer, or open an issue on this GitHub repository
 
 *Maintaining the site (setup, database updates, running it locally, how the code works): see [MAINTAINING.md](MAINTAINING.md).*
 
+## Pictures in texts
+
+(164; Workbench has had them since 161.) A formatted box takes pictures: paste one, drop it, or press the picture button over the box. It lands where the cursor was. Click it to size it by its corner, describe it or take it out. It uploads behind the text: saving waits for it, and one that didn't make it says so, with **Try again**.
+
+**Who can open a picture:** exactly the people who can read the text it's in, asked again every time.
+
+| Where | Who can open it |
+| --- | --- |
+| An order's text questions | whoever can open the order; in a **Leads only** question, leads and the requester |
+| Comments on an order, a part or an event | whoever can read that comment |
+| A sponsor's write-ups and notes | whoever can see Sponsors |
+| Season notes in Finances | whoever can see Finances |
+| Notes of an event, a poll or a shift schedule; "do differently next time" | whoever can see it, also people who joined with its link |
+| Notes for the next person in a role | whoever has the role, now or later, and Admins |
+| The team's Help page | everyone signed in |
+
+- **Not saved yet:** a picture in a new order or event is only its author's until the text is saved. If it's never saved, or the picture is taken out and nothing uses it, its file goes after 30 days, the next time its author adds a picture.
+- **Outside the full text** (lists, Excel, emails, Inbox, Teams, search, a person's AI) it reads *[picture: what it shows]*. An AI can't open the files.
+- It's never a receipt (a refund still asks for one) and isn't listed under an order's files.
+- **No pictures in** the banner, the sign-in message, the Alumni page and Solar Evals. A question about each *item* of an order takes none either: it shows in a table.
+
+How it works: the text holds only a mark with the picture's id, `![what it shows](picture:<id> 320x213)`. `os_text_pictures` says which record a picture belongs to and is filled in when the text is saved; `os_picture_open` decides who may open it. In the page: `orders/js/textPictures.js` and `pictureStore.js`. A new formatted box takes them with `data-pictures="text"`, and its table needs the trigger and a rule in those two functions.
+
 ## Orders' subsystems are the team's subsystems (146)
 
 The Subsystem choices on a request and **Admin → Divisions & subsystems** are one list. A choice is linked when its name is a subsystem's, ignoring case and spaces.

@@ -30,6 +30,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `kit.js` | `loadBase`, `loadConfig`, `can(b, projectId, ability)`, `header`, `formDialog`, `itemTable`, `filterBar`, `peopleField`, `openMenu`, `attempt`. Search its `// ----` headings |
 | `pick.js` | `openPicker` and the pickers for people, status and dates |
 | `inline.js` (through `kit.js` → `ie()`) | Change a field where it shows, save, Undo |
+| `pictureAsk.js` | The "Paste a picture of the part here" line under a Build request's description (164) |
 | `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; Ctrl+K and shortcuts |
 
 No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (abilities, field types, wording),

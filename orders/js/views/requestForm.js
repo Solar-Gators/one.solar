@@ -16,6 +16,7 @@ import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
 import { workflowSettings, budgetFor, hasBudgets, seesBudgets } from '../workflow.js';
+import '../textPictures.js';   // pictures in its texts
 
 // Example placeholders for built-in item columns (custom fields use their help text).
 const ITEM_PLACEHOLDERS = {
@@ -238,7 +239,7 @@ export async function renderRequestForm(el, ctx) {
                   </div>`
                 : `<div class="field ${span(f)}" data-wrap="${esc(f.key)}">
                     <label for="f-${esc(f.key)}">${esc(f.label)}${star(f)}</label>
-                    ${renderInput({ ...f, placeholder: f.type === 'textarea' ? f.help : '' }, getValue(req, f), config, `id="f-${esc(f.key)}" data-rfield="${esc(f.key)}"`)}
+                    ${renderInput({ ...f, placeholder: f.type === 'textarea' ? f.help : '' }, getValue(req, f), config, `id="f-${esc(f.key)}" data-rfield="${esc(f.key)}"${f.type === 'textarea' ? ' data-pictures="text"' : ''}`)}
                     ${f.help && f.type !== 'textarea' ? `<div class="hint">${esc(f.help)}</div>` : ''}
                   </div>${mayBePaid && f === dayField ? paidOn : ''}`
             )

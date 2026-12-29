@@ -18,8 +18,9 @@ import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
 import { filesIn } from '../../attachments.js';
-import { forText } from '../../textPictures.js';   // 161: also switches pictures in texts on
+import { forText, givePictures, isPicture } from '../../textPictures.js';   // 161: also switches pictures in texts on
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
+import { pictureAsk, bindPictureAsk } from './pictureAsk.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -289,7 +290,7 @@ const checks = (name, list, picked = []) => `<div class="pm-checks">${list
  * One form field by its key ("due_date", "owner", "cf.test_date"…). ctx: { b, cfg, item, parents, collaborators }.
  * Field names are "f:<key>" so readFields() can collect exactly what the form showed.
  */
-export function fieldInput(key, ctx, { required = false, label: called = '', hint: help } = {}) {
+export function fieldInput(key, ctx, { required = false, label: called = '', hint: help, picture = '' } = {}) {
   const { b, cfg, item = {} } = ctx;
   const name = `f:${key}`;
   const id = `pmf-${key.replace(/\W/g, '-')}`;
@@ -322,7 +323,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     }
   }
   switch (key) {
-    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${pics} ${req}>${esc(item.description || '')}</textarea>`, 'Type @ to mention someone.', true);
+    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${pics} ${req}>${esc(item.description || '')}</textarea>${pictureAsk(picture)}`, 'Type @ to mention someone.', true);
     case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${pics} ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
     case 'priority': return wrap(`<select id="${id}" name="${name}">${PRIORITIES.map(([k, l]) => opt(k, l, (item.priority || 'medium') === k)).join('')}</select>`);
     case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required }), 'The one person accountable.');
@@ -519,10 +520,20 @@ export async function createItemDialog(b, cfg, given = {}) {
       drawFields();
       form.querySelector('#pm-new-type').onchange = (e) => ((typeId = e.target.value), drawFields());
       form.querySelector('#pm-new-title').focus();
-      // a picture or file pasted or dropped anywhere on the form goes under the question that takes it; words stay words
+      if (request) bindPictureAsk(form);
+      // pasted or dropped anywhere on the form, a picture goes in the description (dropped on a question that takes it: there), a file under
+      // the question that takes it; words stay words
       const take = (e, data) => {
-        const list = boxes.length && !forText(e.target, data, boxes.some((x) => takes(x.f, 'a.png'))) ? filesIn(data) : [];
+        const text = request && form.querySelector('textarea[name="f:description"]');
+        const list = (boxes.length || text) && !forText(e.target, data) ? filesIn(data) : [];
         if (!list.length) return;
+        const on = boxes.find((x) => x.el.contains(e.target));
+        if (text && list.every((f) => isPicture(f) && !(on && takes(on.f, f.name)))) {
+          e.preventDefault();
+          e.stopPropagation();
+          return void givePictures(text, list);
+        }
+        if (!boxes.length) return;
         e.preventDefault();
         e.stopPropagation();
         giveFiles(boxes, giveFiles(boxes, list, e.target), boxes[0].el);
@@ -530,7 +541,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       const { signal } = listening;
       const dialog = form.closest('dialog');
       document.addEventListener('paste', (e) => (e.target === document.body || dialog.contains(e.target)) && take(e, e.clipboardData), { capture: true, signal });
-      dialog.addEventListener('dragover', (e) => boxes.length && e.dataTransfer?.types?.includes('Files') && (e.preventDefault(), dialog.classList.add('is-dropping')));
+      dialog.addEventListener('dragover', (e) => (boxes.length || request) && e.dataTransfer?.types?.includes('Files') && (e.preventDefault(), dialog.classList.add('is-dropping')));
       dialog.addEventListener('dragleave', (e) => !dialog.contains(e.relatedTarget) && dialog.classList.remove('is-dropping'));
       dialog.addEventListener('drop', (e) => (dialog.classList.remove('is-dropping'), take(e, e.dataTransfer)), true);
     },

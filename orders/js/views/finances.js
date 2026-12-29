@@ -17,7 +17,7 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, statusLabel, introText, about, moreMenu, todayISO } from '../ui.js';
+import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, statusLabel, introText, about, moreMenu, todayISO, plainText } from '../ui.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { setMainAction } from '../../../shared/frame.js';
 import { ask } from '../../../shared/ask.js';
@@ -443,7 +443,7 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   if (seasonInfo.notes) {
     const wsN = sheet('Notes');
     wsN.getColumn(1).width = 100;
-    for (const line of seasonInfo.notes.split('\n')) wsN.addRow([line]);
+    for (const line of plainText(seasonInfo.notes).split('\n')) wsN.addRow([line]);
   }
 
   const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

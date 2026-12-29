@@ -24,6 +24,7 @@ import { placeHtml, bindJoin } from './join.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 import { peoplePicker, bindPeoplePicker } from './people.js';
 import { relatedPanel } from '../../related.js';
+import '../../textPictures.js';   // pictures in its texts
 
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
 /** The attendance list's columns; sign-in questions are added as q:<id>. */
@@ -94,7 +95,7 @@ export async function renderEvent(el, ctx) {
         <div><dt>${shift ? 'On it' : 'Invited'}</dt><dd>${shift ? `${invitees.length} ${invitees.length === 1 ? 'person' : 'people'}` : esc(inviteWords(b, e))}</dd></div>
         ${e.late_after_min !== null && e.late_after_min !== undefined ? `<div><dt>Late after</dt><dd>${e.late_after_min} min</dd></div>` : ''}
       </dl>
-      ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes)}</div>` : ''}
+      ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes, { pictures: 'text' })}</div>` : ''}
       ${myBlock}
     </section>
     <div data-event-lesson></div>

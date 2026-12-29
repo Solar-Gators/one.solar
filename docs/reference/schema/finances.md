@@ -37,7 +37,7 @@ Triggers: require_member_write
 season text pk, rainy_day numeric(12,2), notes text!, updated_at timestamptz!, updated_by uuid → profiles
 
 Read: `(has_permission('finances.view'::text) OR has_permission('finances.edit'::text))`
-Triggers: require_member_write, season_closed_guard
+Triggers: os_texts_saved, require_member_write, season_closed_guard
 
 ### finance_sheets
 id uuid pk, name text!, position int!, columns jsonb!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles

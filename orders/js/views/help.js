@@ -6,6 +6,7 @@ import { auth } from '../auth.js';
 import { esc, renderRichText } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { APPS as HUB_APPS } from '../../../hub/apps.js';
+import '../textPictures.js';   // pictures in its texts
 
 /** What each built-in role does first. {path} becomes a one.solar link. */
 export const FIRST_WEEK = {
@@ -123,7 +124,7 @@ export async function renderHelp(el, { config }) {
     </section>`}
     ${
       own
-        ? `<section class="card help-page">${renderRichText(own)}</section>`
+        ? `<section class="card help-page">${renderRichText(own, { pictures: 'text' })}</section>`
         : auth.can('site.customize')
           ? '<div class="empty">Add the team\'s own instructions in <a href="../admin/#/admin/text">Admin → one.solar → Banner &amp; messages</a>; they show here for everyone.</div>'
           : ''

@@ -219,7 +219,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_add_file(item uuid, field text, path text, file_name text, size bigint, mime text, label text, width int)` → uuid · 148:229
 - `pm_add_path(item uuid, path text, label text)` → uuid · 139:281
 - `pm_add_picture(kind text, owner uuid, picture uuid, path text, file_name text, size bigint, mime text)` → uuid · 161:462
-- `pm_add_process(project uuid, p jsonb)` → jsonb · 148:90 · needs `Space role: configure`
+- `pm_add_process(project uuid, p jsonb)` → jsonb · 164:586 · needs `Space role: configure` · 148's: an old Pictures question isn't copied to a new process
 - `pm_add_ref(item uuid, kind text, ref uuid, note text)` → jsonb · 099:301 · needs `Space role: view` / `Space role: edit`
 - `pm_add_resource(p jsonb)` → jsonb · 051:2936 · needs `Space role: view` / `Space role: create`
 - `pm_answer_access(id uuid, yes bool)` → void · 159:500
@@ -232,7 +232,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_car_model()` → jsonb · 140:10
 - `pm_comment(item uuid, body text, mentions uuid[])` → jsonb · 051:2800 · needs `Space role: comment`
 - `pm_counts(project uuid, filters jsonb)` → jsonb · 101:17
-- `pm_create_item(op uuid, p jsonb)` → jsonb · 051:2287 · needs `Space role: view` / `Space role: create` / `Space role: assign` / `Space role: plan`
+- `pm_create_item(op uuid, p jsonb)` → jsonb · 164:638 · needs `Space role: view` / `Space role: create` / `Space role: assign` / `Space role: plan` · 148's, the same otherwise
 - `pm_decide_approval(id uuid, approve bool, note text)` → jsonb · 051:2746 · needs `Space role: approve`
 - `pm_delete_automation(id uuid)` → void · 051:3269 · needs `Space role: automations`
 - `pm_delete_baseline(id uuid)` → void · 051:3422 · needs `Space role: plan`
@@ -276,7 +276,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_save_prefs(p jsonb)` → void · 051:3598
 - `pm_save_program(id uuid, p jsonb)` → jsonb · 063:264 · needs `projects.create` / `projects.manage`
 - `pm_save_project(id uuid, p jsonb)` → jsonb · 159:189 · needs `projects.create` / `projects.manage` / `Space role: configure` / `Space role: members` / `Space role: space`
-- `pm_save_questions(type uuid, p jsonb)` → jsonb · 148:143 · needs `Space role: configure`
+- `pm_save_questions(type uuid, p jsonb)` → jsonb · 164:506 · needs `Space role: configure` · 148's, and the choice about the picture; "Pictures" is no question of its own any more
 - `pm_save_resource(id uuid, p jsonb)` → void · 051:2970 · needs `Space role: create` / `Space role: edit`
 - `pm_save_scenario(project uuid, id uuid, p jsonb)` → jsonb · 051:3435 · needs `Space role: plan`
 - `pm_save_sprint(project uuid, id uuid, p jsonb)` → jsonb · 051:3363 · needs `Space role: plan`
@@ -302,7 +302,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_watch(item uuid, on bool)` → void · 051:2870 · needs `Space role: view`
 - `pmx_linked_request_total(request uuid, project uuid)` → numeric · 060:15
 
-## Helpers, only used inside the database (85)
+## Helpers, only used inside the database (87)
 
 - `pm_mark_read(ids bigint[])` → void · 051:3591
 - `pm_may_edit_kinds()` → bool · 063:153 · needs `projects.kinds` / `projects.manage`
@@ -338,7 +338,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_has_level(project uuid, user uuid, level text)` → bool · 159:409
 - `pmx_is_process(type uuid)` → bool · 148:34
 - `pmx_keep_move(was pm_items, after bigint, by_itself bool)` → void · 151:81
-- `pmx_keep_pictures(new text, old text, item uuid, project uuid)` → void · 161:511
+- `pmx_keep_pictures(new text, old text, item uuid, project uuid)` → void · 164:421 · 161's: a Workbench text can take a picture from another app's text too
 - `pmx_kind_into(project uuid, k pm_kinds)` → void · 148:514 · 063's; a making Space doesn't get the team's kinds of work
 - `pmx_lead_caps()` → text[] · 098:24
 - `pmx_leads_space(project uuid, user uuid)` → bool · 115:75
@@ -367,6 +367,8 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_part_used(item uuid, part uuid)` → numeric · 122:33
 - `pmx_patch(p jsonb)` → jsonb · 074:43 · the car is one of the parts of an item a person can set
 - `pmx_person(user uuid)` → text · 159:396
+- `pmx_picture_in_description(sections jsonb, keys text[])` → jsonb · 164:457
+- `pmx_picture_need(project uuid, type uuid)` → text · 164:498
 - `pmx_pictures_in(text text)` → uuid[] · 161:451
 - `pmx_ref_name(kind text, label text)` → text · 099:290
 - `pmx_required(project uuid, type uuid, kind text, transition uuid)` → text[] · 051:2083

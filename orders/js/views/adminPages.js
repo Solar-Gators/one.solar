@@ -15,6 +15,7 @@ import { adminHeader, adminTop } from './admin.js';
 import { renderLists } from './adminSetup.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
+import '../textPictures.js';   // pictures in its texts
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -413,7 +414,7 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
         ${setGroup('Help page', [
           setRow({ id: 'help-text', name: 'Help text', line: 'Leave empty for no Help page of your own', wide: true,
             help: 'When filled in, <strong>Help</strong> appears for everyone in the account menu of Orders, Finances, Sponsors and Admin.',
-            control: `<textarea id="help-text" data-rich name="help" rows="12" maxlength="20000">${esc(a.helpText || '')}</textarea>
+            control: `<textarea id="help-text" data-rich data-pictures="text" name="help" rows="12" maxlength="20000">${esc(a.helpText || '')}</textarea>
               <details class="about set-preview" open><summary>Preview</summary><div class="help-preview rt-text" id="help-preview"></div></details>` }),
         ])}
       </div>`}
@@ -425,7 +426,7 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
 
   const form = el.querySelector('#text-form');
   if (!intros) {
-    const preview = () => (el.querySelector('#help-preview').innerHTML = renderRichText(form.help.value) || '<p class="muted">Nothing yet.</p>');
+    const preview = () => (el.querySelector('#help-preview').innerHTML = renderRichText(form.help.value, { pictures: 'text' }) || '<p class="muted">Nothing yet.</p>');
     form.help.addEventListener('input', preview);
     preview();
   }

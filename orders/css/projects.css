@@ -202,7 +202,7 @@ a.pm-project:hover { border-color: var(--orange); }
   .pm-q-name { flex-basis: 55%; }
   .pm-q-row select { flex: 1; margin-left: 0; }
   .pm-q-first .pm-q-row { padding-left: 0; }
-  .pm-q-cols input.pm-q-hint { width: 100%; margin-left: 0; }
+  .pm-q-cols input.pm-q-hint, .pm-q-picture { width: 100%; margin-left: 0; }
 }
 /* files and pictures as answers */
 .pm-answer { min-width: 0; }
@@ -226,6 +226,15 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-answer-state { margin: 0; font-size: 13px; color: var(--muted); }
 .pm-answer-state progress { width: 80px; margin-left: 8px; vertical-align: middle; }
 .pm-answer-state.is-bad { color: var(--red); }
+.pm-pic-ask button { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12px; border: 1.5px dashed var(--border); border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.pm-pic-ask button:hover { border-color: var(--blue); }
+.pm-pic-ask .pm-pic-ask-done { display: none; color: var(--green); font-weight: 600; }
+.pm-pic-ask.is-done button { border-style: solid; border-color: var(--green); min-height: 0; }
+.pm-pic-ask.is-done .pm-pic-ask-todo { display: none; }
+.pm-pic-ask.is-done .pm-pic-ask-done { display: inline; }
+.pm-pic-ask .field-error { color: var(--red); font-size: 13px; margin: 6px 0 0; }
+.pm-q-picture { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 66px; font-size: 14px; font-weight: 400; }
+.pm-q-picture select { width: auto; }
 .pm-answers h2:not(:first-child) { margin-top: 18px; }
 .pm-create.is-dropping { outline: 3px dashed var(--orange); outline-offset: -8px; }
 .pm-create [inert] { opacity: .5; }
