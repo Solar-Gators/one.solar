@@ -46,6 +46,15 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 - **Sign-in questions:** asked when someone checks in. Text, yes / no (a tick box), pick one, or a number; each can
   be required. **Add a saved set**, or **Save these questions as a set** for next time.
 
+**Moving an event:** when you change the day, time or place of an event that isn't over, the form offers **Tell the 24 people
+invited**, already ticked. Everyone still expected (not the excused, nor who said they can't come) gets one line in Inbox →
+Updates and, if they take invitation emails, one email, with the old and the new time. Untick it and nobody is told. Answers
+stay as they are.
+
+**Repeat → Every week** (a new event or a duplicate): pick the last day and untick the dates to skip; at most 26. Each date
+becomes an ordinary event, all of them or none. **Email the people invited** sends each person one email with all the dates.
+Changing one later doesn't change the others.
+
 **Duplicate** (on an event) opens the form with the same set-up a week later. **Cancel the event** (⋯ menu) keeps
 it and its attendance but marks it cancelled for everyone; **Bring it back** undoes that. **Delete** removes it and
 everything about it.
@@ -91,6 +100,11 @@ the code that's on the screen now. Hosts can always check someone in by hand, ev
 
 Late is worked out from the start time and the event's "late after" minutes (a host can change it per person).
 
+**Checking in by hand** takes several people at once: pick them, then **Check in 6**. One Undo takes them all back. If it
+doesn't work for someone, it says who and why, and they stay picked. Once an event that counts people as late is over, it asks
+whether they were **On time** or **Late**. Checked in after the event, their time is the start of the event, since nobody
+knows the real one.
+
 ### The list
 
 On an event's Attendance tab: **Everyone / Came / Late / Not here / Excused / Walk-ins**, find a name, click a
@@ -99,6 +113,15 @@ check-in time, how, walk-in, why excused, email, and each sign-in question's ans
 set-up under a name, and **CSV** / **Excel** to download exactly what's shown. **Excuse everyone** excuses all the people
 invited who haven't checked in, with one reason and one Undo; with a filter or a name typed it's **Excuse these 5**. Columns, sort and saved views are
 remembered in this browser.
+
+While people can still answer, **No answer yet** lists the people invited who haven't. **Copy names** and **Copy emails** copy
+whoever the list shows. Whoever runs the event also has **Remind 9 people…** until it starts: each gets a line in their
+Inbox and, if they take invitation emails, an email. Once a day for each event.
+
+### Answering in the Inbox
+
+"Are you coming?" in the Inbox has **Going**, **Maybe** and **Can't make it** (with a reason, if they like). The line goes once
+it's answered; Undo brings it back.
 
 ### Stats
 
@@ -261,6 +284,9 @@ optionally runs them every 15 minutes from the database.
 - **Invitation emails:** `event_invite` rows in the notification outbox, sent by `send-notifications` like the other
   apps' messages (the template is editable in Admin → Notifications). Cancelling an event, or putting it back on, emails
   everyone invited the same way (103), unless it's already over; the reason given is included.
+- **Easier events** (`157_easier_events.sql`): `ev_save_event` takes `tell_moved` and says how many were `told`; `ev_ask_again`
+  reminds (`ev_events.rsvp_asked_at` keeps it to once a day); `ev_save_repeat` saves the same event at several times. All send
+  `event_invite` emails and `os_notices` lines (`event_moved`, `event_ask`), which `my_notice_updates` shows only while they're true.
 - **Scheduling** (`075_scheduling.sql`): `ev_polls`, `ev_poll_invitees`, `ev_availability` (one row per person and
   poll; `marks` is `{ "YYYY-MM-DD": "0120…" }`, one character per slot: 0 not free, 1 free, 2 maybe; a shift poll is
   `{ shiftId: "1" }`); `ev_schedules`, `ev_schedule_invitees`, `ev_series` (the repeat rule as JSON, plus skipped
@@ -289,6 +315,8 @@ optionally runs them every 15 minutes from the database.
   subsystems / positions / people, who sees what, RSVPs, the check-in code, questions and answers, walk-ins, late,
   hand check-in, undo, excused, the log, syncing invite lists, cancelling, categories, question sets, emails).
 - [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs): standing, wording, CSV and every stat.
+- [`tests/easierEvents.test.mjs`](../tests/easierEvents.test.mjs) and [`tests/e2e/easierEvents.spec.mjs`](../tests/e2e/easierEvents.spec.mjs):
+  telling people an event moved, reminding, checking in several people and afterwards, every week, and answering in the Inbox.
 - [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
   what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,
