@@ -10,7 +10,7 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { builderRole } from '../../projects/core.js';
-import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine } from './kit.js';
+import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine, personName } from './kit.js';
 import { setMainAction } from '../../../../shared/frame.js';
 import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
 
@@ -125,10 +125,12 @@ export async function mainButton() {
 /** "+ New space": from a template, then opens it. */
 async function newSpace() {
   const { createProjectDialog } = await import('./projects.js');
-  const p = await createProjectDialog(await loadBase());
+  const b = await loadBase();
+  const p = await createProjectDialog(b);
   if (!p) return;
   invalidate();
-  setFlash(`${p.name} is ready. You run it: set it up in Settings, or just start adding items.`);
+  const runs = p.lead_id === b.me ? 'You run it: set' : p.lead_id ? `${personName(b, p.lead_id)} runs it. Set` : 'Set';
+  setFlash(`${p.name} is ready. ${runs} it up in Settings, or just start adding items.`);
   location.hash = projectHref(p.key);
 }
 

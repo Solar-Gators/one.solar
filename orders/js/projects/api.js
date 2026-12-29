@@ -43,11 +43,7 @@ export const pm = {
   programs: () => rows(() => supabase.from('pm_programs').select('*').order('sort').order('name').order('id')),
   myCaps: () => call('pm_my_caps'),
   /** Where I am on the team (056): my divisions and subsystems, my main one first. Empty before 056 or for guests. */
-  /** Who leads a subsystem (118): user ids. */
-  subsystemLeads: (id) => call('subsystem_leads', { p_sub: id }),
   myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', userId).order('main', { ascending: false })) : []),
-  /** Who is in a subsystem (People): they can work in its Space without being added to it. */
-  subsystemPeople: async (id) => unwrap(await supabase.from('person_org').select('user_id, leads').eq('subsystem_id', id).order('leads', { ascending: false })),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, suggest:config->suggest, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),
