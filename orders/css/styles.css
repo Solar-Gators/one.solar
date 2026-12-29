@@ -1819,6 +1819,10 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 :root { --pie-0: var(--tone-0); --pie-1: var(--tone-1); --pie-2: var(--tone-2); --pie-3: var(--tone-3); --pie-4: var(--tone-4); --pie-5: var(--tone-5); --pie-6: var(--tone-6); }
 .pie-0 { --c: var(--pie-0); } .pie-1 { --c: var(--pie-1); } .pie-2 { --c: var(--pie-2); } .pie-3 { --c: var(--pie-3); }
 .pie-4 { --c: var(--pie-4); } .pie-5 { --c: var(--pie-5); } .pie-6 { --c: var(--pie-6); }
+/* Two more of each, for several subsystems of one division (js/financeColors.js), and two grays for what has no color of its own */
+:root { --pie-1b: #3da5f8; --pie-1c: #013052; --pie-2b: #fdb6ed; --pie-2c: #624155; --pie-3b: #9ed0ff; --pie-3c: #5b6f94; --pie-4b: #6a44a7; --pie-4c: #491f81; --pie-5b: #795ee5; --pie-5c: #270fbb; --pie-6b: #f569c5; --pie-6c: #56003f; --pie-0b: #c3cad4; --pie-0c: #6f7b8b; }
+[data-theme="dark"] { --pie-1b: #86b0d4; --pie-1c: #003194; --pie-2b: #6a166a; --pie-2c: #7b4b96; --pie-3b: #2f5678; --pie-3c: #1c395d; --pie-4b: #eadefe; --pie-4c: #6b4a9a; --pie-5b: #8473fb; --pie-5c: #5b00bc; --pie-6b: #f0b0ee; --pie-6c: #fb5aff; --pie-0b: #93a1b5; --pie-0c: #4a5a72; }
+.pie-0b { --c: var(--pie-0b); } .pie-0c { --c: var(--pie-0c); } .pie-1b { --c: var(--pie-1b); } .pie-1c { --c: var(--pie-1c); } .pie-2b { --c: var(--pie-2b); } .pie-2c { --c: var(--pie-2c); } .pie-3b { --c: var(--pie-3b); } .pie-3c { --c: var(--pie-3c); } .pie-4b { --c: var(--pie-4b); } .pie-4c { --c: var(--pie-4c); } .pie-5b { --c: var(--pie-5b); } .pie-5c { --c: var(--pie-5c); } .pie-6b { --c: var(--pie-6b); } .pie-6c { --c: var(--pie-6c); }
 /* phones: one row; the words after a number are left to screen readers */
 @media (max-width: 480px) { .fin-tab-n > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } nav.fin-tabs { flex-wrap: nowrap; } nav.fin-tabs a { flex: 1 1 auto; padding: 9px 4px; text-align: center; white-space: nowrap; } }
 .fin-pie .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--navy); box-shadow: 0 0 0 1px var(--border); }
@@ -1947,7 +1951,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .flow-art { display: block; max-width: 100%; font: 13px var(--font); }
 .flow-art a { cursor: pointer; text-decoration: none; outline: none; }
 .flow-art path { opacity: .38; transition: opacity .12s; }
-.flow-art :is(path, rect):is(.pie-0, .pie-1, .pie-2, .pie-3, .pie-4, .pie-5, .pie-6) { fill: var(--c); }
+.flow-art :is(path, rect)[class^="pie-"] { fill: var(--c); }
 .flow-art .is-money { fill: var(--fin-money); }
 .flow-art .is-owed { fill: var(--muted); }
 .flow-art .is-next { fill: var(--fin-money); fill-opacity: .3; stroke: var(--fin-money); stroke-width: 1; stroke-dasharray: 4 3; stroke-opacity: .75; }

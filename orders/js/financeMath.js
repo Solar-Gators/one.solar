@@ -136,8 +136,8 @@ export function findSource(funds, key) {
   return funds.find((f) => f.id === key) || (k === BOARD.toLowerCase() ? { board: true, name: BOARD } : funds.find((f) => sourceKey(f, funds).trim().toLowerCase() === k)) || null;
 }
 
-/** Budget's categories with something in them, as a tree, each with its color: the first six have their own, the rest are 0. */
-export const budgetRows = (rows) => budgetTree(rows).filter((r) => r.share || r.spent || r.pipeline).map((r, i) => ({ ...r, tone: i < 6 ? i + 1 : 0 }));
+/** Budget's categories with something in them, as a tree, each with its color, `tone`: from categoryColors (financeColors.js), or 0. */
+export const budgetRows = (rows) => budgetTree(rows).filter((r) => r.share || r.spent || r.pipeline).map((r) => ({ ...r, tone: r.tone || 0 }));
 
 /**
  * The season's money as a picture: ins → the season → outs and what's left.
@@ -170,7 +170,7 @@ export function moneyFlow({ funds, table, board = {}, due = [], over = false, pl
   const next = (r) => (plan ? Math.max(0, round(needs(r) - r.spent)) : 0);
   const past = (r) => (plan && r.share ? Math.max(0, round(needs(r) - r.share)) : 0);
   const outs = [...rows.filter((r) => r.spent > 0 || next(r)).map((r) => {
-    const kids = r.kids.filter((k) => k.spent > 0 || next(k)).map((k) => ({ key: k.category, name: k.category, amount: Math.max(0, k.spent), next: next(k), past: past(k), budget: plan ? k.share : k.budget }));
+    const kids = r.kids.filter((k) => k.spent > 0 || next(k)).map((k) => ({ key: k.category, name: k.category, amount: Math.max(0, k.spent), next: next(k), past: past(k), budget: plan ? k.share : k.budget, tone: k.tone || r.tone }));
     const amount = Math.max(0, r.spent);
     return { key: r.category, name: label(r), amount, next: next(r), past: past(r), budget: plan ? r.share : r.budget, tone: r.category === NO_CATEGORY ? 0 : r.tone, kids,
       rest: round(r.spent - add(r.kids, (k) => k.spent)), squeeze: kids.length ? Math.min(1, (amount + next(r)) / add(kids, (k) => k.amount + k.next)) : 1 };

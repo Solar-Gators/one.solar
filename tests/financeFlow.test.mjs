@@ -82,8 +82,8 @@ await test('no category looks like money in (green), over budget (red) or a warn
   const hue = ([, a, b]) => (Math.atan2(b, a) * 180) / Math.PI;
   for (const [i, mode] of ['light', 'dark'].entries()) {
     const status = ['green', 'red', 'amber'].map((n) => [n, both(kit, n)[i]]);
-    for (let n = 1; n <= 6; n += 1) {
-      const pie = both(kit, `tone-${n}`);
+    for (const n of [1, 2, 3, 4, 5, 6].flatMap((t) => [t, `${t}b`, `${t}c`])) {
+      const pie = Number(n) ? both(kit, `tone-${n}`) : both(own, `pie-${n}`);
       assert.equal(pie.length, 2, `--pie-${n} has a light and a dark value`);
       for (const [name, hex] of status) {
         const [a, b] = [lab(pie[i]), lab(hex)];

@@ -1,6 +1,6 @@
 /**
- * Finances → Budget: what's left, as a pie beside its numbers. The biggest six categories get a colour of their own, the rest
- * share grey; "Everything else" opens those. Pick a slice or a line for that category's own page (financeCategory.js).
+ * Finances → Budget: what's left, as a pie beside its numbers. Six categories have a color of their own (financeColors.js), the rest
+ * share gray; "Everything else" opens those. Pick a slice or a line for that category's own page (financeCategory.js).
  * "Show subcategories" adds an outer ring, and lines under each category. "Edit budgets" is the table for changing them.
  */
 import { esc, fmtMoney } from '../ui.js';
@@ -13,7 +13,6 @@ import { whole, useBar, showSubs, subsSwitch } from './financeParts.js';
 import { movesBox, bindMoves } from './financeMoney.js';
 
 const KEY = 'onesolar.finances.pie';
-const MOST = 6;
 const readBy = () => {
   try {
     return localStorage.getItem(KEY) === 'spent' ? 'spent' : 'budget';
@@ -35,11 +34,10 @@ export function drawBudget(box, s) {
   const { total } = s.table;
   const gone = seasonGone(s.season, s.today);
   const value = (r) => Math.max(0, by === 'spent' ? r.spent : r.share);
-  // biggest budget first in both views, so a category keeps its colour when switching between Budget and Spent
   const rows = budgetRows(s.table.rows);
   const hasSubs = rows.some((r) => r.kids.length);
-  const top = rows.slice(0, MOST);
-  const others = rows.slice(MOST);
+  const others = rows.filter((r) => !r.tone);
+  const GRAYS = [0, '0b', '0c'];   // inside "Everything else": still no color, as everywhere else, only told apart
   const none = !Object.keys(s.budgets.amounts || {}).length;
 
   const head = () => `<div class="fin-row fin-top"><div>${total.budget
@@ -56,7 +54,7 @@ export function drawBudget(box, s) {
       const next = at + (value(k) / whole1) * (to - from);
       const d = ring(at, next, 98, 78);
       at = next;
-      return `<path d="${d}" class="pie-${tone} is-sub" data-slice="${esc(k.category)}"></path>`;
+      return `<path d="${d}" class="pie-${k.tone || tone} is-sub" data-slice="${esc(k.category)}"></path>`;
     }).join('');
   };
   /** Everything under a category, for the list: [{ row, depth }]. */
@@ -66,8 +64,8 @@ export function drawBudget(box, s) {
     const shown = rest ? others : rows;
     const sum = shown.reduce((t, r) => t + value(r), 0);
     const all = rows.reduce((t, r) => t + value(r), 0);   // percentages are of the whole, also inside "Everything else"
-    const parts = shown.map((r) => ({ key: r.category, name: nameOf(r), value: value(r), tone: rest ? others.indexOf(r) % MOST + 1 : top.indexOf(r) + 1 }));
-    const slices = parts.filter((p) => p.tone && p.value > 0 && (!rest || others.length <= MOST || parts.indexOf(p) < MOST));
+    const parts = shown.map((r) => ({ key: r.category, name: nameOf(r), value: value(r), tone: rest ? GRAYS[others.indexOf(r) % 3] : r.tone }));
+    const slices = parts.filter((p) => (rest || p.tone) && p.value > 0);
     const left = sum - slices.reduce((t, p) => t + p.value, 0);
     if (left > 0.004) slices.push({ key: '', name: 'Everything else', value: left, tone: 0 });
     const subs = hasSubs && showSubs();
@@ -79,10 +77,7 @@ export function drawBudget(box, s) {
       from = to;
       return `<path d="${d}" class="pie-${p.tone}" data-slice="${esc(p.key)}"></path>${outer}`;
     }).join('');
-    const items = parts.flatMap((p, i) => {
-      const tone = slices.some((x) => x.key === p.key) ? p.tone : 0;
-      return [{ ...p, tone, r: shown[i], depth: 0 }, ...(subs ? under(shown[i]).map(({ r, depth }) => ({ key: r.category, name: r.category, value: value(r), tone, r, depth })) : [])];
-    });
+    const items = parts.flatMap((p, i) => [{ ...p, r: shown[i], depth: 0 }, ...(subs ? under(shown[i]).map(({ r, depth }) => ({ key: r.category, name: r.category, value: value(r), tone: r.tone || p.tone, r, depth })) : [])]);
     const link = (p) => `<a href="${at(`budget/${encodeURIComponent(p.key)}`)}" data-go-category="${esc(p.key)}">${esc(p.name)}</a>`;
     const num = (v, cls = '') => `<td class="num ${cls}" title="${esc(fmtMoney(v || 0))}">${v ? whole(v) : ''}</td>`;
     box.innerHTML = `<section class="card fin-pie">${head()}
