@@ -16,13 +16,15 @@ import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { recentItems } from './command.js';
-import { carPart, bindCar } from './car.js';
+import { carPart, bindCar, carAhead } from './car.js';
 
 const view = { picking: false, group: 'when', show: 'open', other: 'watching' };
 
 export async function renderMyWork(el, { config, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
+  // Asked first, so the car can be fetched while the lists come. Without it: the list of Spaces only.
+  const car = Number(config.schemaVersion) >= 140 ? carAhead(pm.carModel()).catch(() => null) : null;
   const b = await loadBase();
   carsAt(b, 'home');   // a Space opened from here starts on the current car
   const load = softReads();
@@ -33,7 +35,7 @@ export async function renderMyWork(el, { config, rerender }) {
     pm.approvals(),
     load(pm.search({ filter: { f: 'worked_on' }, limit: 30, sort: 'updated', dir: 'desc' }), { items: [] }, 'what you worked on'),
     viewedKeys.length ? load(pm.search({ filter: { f: 'key', op: 'in', v: viewedKeys }, limit: 8 }), { items: [] }, 'what you viewed') : { items: [] },
-    Number(config.schemaVersion) >= 140 ? pm.carModel().catch(() => null) : null,   // without it: the list of Spaces only
+    car,
   ]);
   const viewed = viewedRaw.sort((a, c) => viewedKeys.indexOf(a.key) - viewedKeys.indexOf(c.key));
   const projectIds = [...new Set([...mine, ...watching, ...workedOn, ...viewed].map((i) => i.project_id).concat(approvals.map((a) => a.project_id)))];

@@ -39,6 +39,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
   const all = keep(material(T, u)), polished = keep(material(T, u, true)), nothing = keep(new T.MeshBasicMaterial({ visible: false }));
   // the light from the doors where it falls on the road, past the concrete
   const spill = keep(new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 at; uniform sampler2D lit; uniform vec3 lampCol; uniform float darkNow; void main() { float k = texture2D(lit, at).r; gl_FragColor = vec4(lampCol * k * k * 3. * .13 * darkNow, 1.);\n#include <colorspace_fragment>\n}' }));
+  let standing = false;   // the buildings asked for last are in the picture
   let bays = [], made = '', listed = [], marked = '', shape = 'row', gone = false, bits = [], under = null, over = null;   // under, over: what the polished floors mirror, and the floors
 
   const ground = () => bays.filter((b) => !b.y), spread = () => (bays.length ? [ground()[0].x - ground()[0].s.w / 2 - 0.3, ground().at(-1).x + ground().at(-1).s.w / 2 + 0.3] : [-4, 4]);
@@ -56,7 +57,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     listed = list;
     const now = JSON.stringify([list.map(({ key, name, kind, small }) => [key, name, kind, small]), shape]);
     if (now === made) return false;
-    made = now; marked = ''; u.marked.value = -1; bays = [];
+    made = now; standing = false; marked = ''; u.marked.value = -1; bays = [];
     const big = list.filter((p) => !p.small), small = list.filter((p) => p.small), tower = shape === 'slim' || shape === 'tower', roof = shape !== 'row' && big.length ? small : [], down = roof.length ? big : list;
     const floors = tower && big.length > 2 ? Array.from({ length: Math.ceil(down.length / 2) }, (_, i) => down.slice(i * 2, i * 2 + 2)).reverse() : [down];
     // the small ones may not hang over the ends of the roof they're on: they stand wall to wall if that's enough, else in rows too
@@ -83,7 +84,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     for (const b of bays) sign(b, mine.new);
     const [a, b] = spread(), coarse = phone || slim;
     work({ stand, a, b, coarse, prints: PRINTS }).then((d) => { if (!gone && made === now) raise(d, coarse, mine); else mine.new.forEach((x) => x.dispose()); })
-      .catch(() => { if (made === now) { made = ''; bays = []; } });   // without buildings there's still the car, and the list
+      .catch(() => { if (made === now) { made = ''; bays = []; standing = true; } });   // without buildings there's still the car, and the list
     return true;
   }
   /** The new buildings in, the old ones out. */
@@ -95,6 +96,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
     for (let i = 0; i < ROOMS; i++) { const q = mine.stand[i]; if (q) { u.rooms.value[i].set(q.x, q.y, q.s.w - 0.26, q.s.h); u.deeps.value[i].set(q.s.d, q.s.h - 0.28); } else u.rooms.value[i].set(0, 0, 0, 0); }
     if (mine.lit) { u.lit.value = mine.lit; u.span.value = mine.span; }
     shine();
+    standing = true;
     draw();
   }
   function raise(d, coarse, mine) {
@@ -187,6 +189,7 @@ export function makePit({ T, renderer, root, camera, floor, reach, plain = false
       const p = [at(-board.w / 2, 0), at(board.w / 2, 0), at(0, board.h / 2), at(0, -board.h / 2)];
       return p.some((q) => !q) ? null : { x: p[2][0], top: p[2][1], bottom: p[3][1], w: p[1][0] - p[0][0], letters: ((p[3][1] - p[2][1]) / board.h) * fitName(b.area.name, board).size };
     },
+    get standing() { return standing; },
     /** Where the camera may not be: in or right in front of the garages. */
     front: FRONT,
     dispose() { gone = true; [...bits, ...waste].forEach((x) => x.dispose()); renderer.renderLists.dispose(); },

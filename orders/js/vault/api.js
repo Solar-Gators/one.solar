@@ -4,6 +4,7 @@
  */
 import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
+import { packed, unpacked } from '../../../shared/car-file.js';
 
 function unwrap({ data, error }) {
   if (!error) return data;
@@ -31,10 +32,10 @@ export const vaultApi = {
   remove: (id) => rpc('vault_remove', { p_id: id }),
   putBack: (id) => rpc('vault_put_back', { p_id: id }),
   /** The model file itself, only for people on the team. */
-  modelFile: async (path) => unwrap(await supabase.storage.from('vault-models').download(path)),
+  modelFile: async (path) => unpacked(unwrap(await supabase.storage.from('vault-models').download(path))),
   async setModel(car, file) {
     const path = `${crypto.randomUUID()}.glb`;
-    unwrap(await supabase.storage.from('vault-models').upload(path, new Blob([file], { type: 'model/gltf-binary' }), { contentType: 'model/gltf-binary', cacheControl: '31536000', upsert: false }));
+    unwrap(await supabase.storage.from('vault-models').upload(path, await packed(new Blob([file], { type: 'model/gltf-binary' })), { contentType: 'model/gltf-binary', cacheControl: '31536000', upsert: false }));
     return rpc('vault_set_model', { p_program: car || null, p_path: path, p_name: file.name || 'model.glb', p_size: file.size });
   },
   linkPart: (car, part, { node = null, sub = null } = {}) => rpc('vault_link_part', { p_program: car || null, p_part: part, p_node: node, p_sub: sub }),
