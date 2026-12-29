@@ -1,6 +1,7 @@
 /** Dashboards → "On schedule?": the page. How each answer is worked out is in projects/onSchedule.js. */
 import { esc, fmtDate, plainText } from '../../ui.js';
 import { HEALTH } from './updates.js';
+import { dateChip } from '../../../../shared/look.js';
 import { itemHref, projectHref } from './kit.js';
 import { onSchedule, ANSWER } from '../../projects/onSchedule.js';
 
@@ -25,7 +26,7 @@ export function scheduleHtml(b, { answer, late, rows }) {
         <td data-label="Next milestone">${r.next ? `<span><a href="${itemHref(r.next.key)}">${esc(r.next.title)}</a> <span class="muted small">${esc(fmtDate(r.next.due_date))}</span></span>` : '<span class="muted">None ahead</span>'}</td>
         <td data-label="Latest update">${r.update ? `<span>${esc(HEALTH[r.update.health][0])} <span class="muted small">${esc(fmtDate(r.update.created_at))} · ${esc(plainText(r.update.body).slice(0, 90))}</span></span>` : '<span class="muted">None posted</span>'}</td></tr>`).join('')}</tbody></table></div></section>
     ${late.length ? `<section class="card"><h2>Milestones past their date <span class="muted">${late.length}</span></h2><ul class="pm-mini">${late.map((x) => `<li><a href="${itemHref(x.m.key)}">${esc(x.m.title)}</a>
-      <span class="muted small">${esc(x.space.name)} · was due ${esc(fmtDate(x.m.due_date))}</span> <span class="is-late">${x.days} day${x.days === 1 ? '' : 's'} late</span></li>`).join('')}</ul>
+      <span class="muted small">${esc(x.space.name)} · was due ${esc(fmtDate(x.m.due_date))}</span> ${dateChip(x.m.due_date)}</li>`).join('')}</ul>
       <p class="hint">Reached one already? Move it to done. Is the date wrong? Change it on the item.</p></section>` : ''}
     <p class="hint">Behind: a milestone's date has passed. At risk: the next one is within three weeks and something in that Space is overdue or blocked, or its last update says so. Only Spaces you can see are counted.</p>`;
 }

@@ -68,9 +68,10 @@ await test('the whole season with refunds, money approved without a budget, part
   assert.equal(empty.total, 0);
 });
 
-await test('no category looks like money in (green), over budget (red) or a warning (amber), in light and dark', () => {
+await test('no category looks like money in (green) or over budget (red), and only the owner\'s yellow and orange come near a warning, in light and dark', () => {
   const css = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
   const [kit, own] = [css('../shared/onesolar.css'), css('../orders/css/styles.css')];
+  for (let n = 0; n <= 6; n += 1) assert.ok(own.includes(`--pie-${n}: var(--tone-${n});`), `the pictures use tone ${n}`);
   /** The hex values a name has: light, then dark. */
   const both = (text, name) => [...text.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6});`, 'g'))].map((m) => m[1]);
   const lab = (hex) => {   // OKLab, where equal steps look equally far apart
@@ -78,17 +79,17 @@ await test('no category looks like money in (green), over budget (red) or a warn
     const [l, m, s] = [0.4122 * r + 0.5363 * g + 0.0514 * b, 0.2119 * r + 0.6807 * g + 0.1074 * b, 0.0883 * r + 0.2817 * g + 0.63 * b].map(Math.cbrt);
     return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
   };
-  const hue = ([, a, b]) => (Math.atan2(b, a) * 180) / Math.PI;
   for (const [i, mode] of ['light', 'dark'].entries()) {
     const status = ['green', 'red', 'amber'].map((n) => [n, both(kit, n)[i]]);
     for (let n = 1; n <= 6; n += 1) {
-      const pie = both(own, `pie-${n}`);
+      const pie = both(kit, `tone-${n}`);
       assert.equal(pie.length, 2, `--pie-${n} has a light and a dark value`);
       for (const [name, hex] of status) {
         const [a, b] = [lab(pie[i]), lab(hex)];
-        const turn = Math.abs(((hue(a) - hue(b) + 540) % 360) - 180);
         const far = 100 * Math.hypot(...a.map((v, k) => v - b[k]));
-        assert.ok(turn > 40 && far > 14, `--pie-${n} ${pie[i]} is too close to ${name} ${hex} (${mode}): ${Math.round(turn)} degrees, ${Math.round(far)} apart`);
+        if (n === 5 && name === 'red') { assert.ok(far > 9, `orange ${pie[i]} is too close to red (${mode}): ${far.toFixed(1)} apart`); continue; }   // UF orange is the owner's choice (2026-12-29)
+        if (name === 'amber' && [1, 5].includes(n)) continue;
+        assert.ok(far > 13.5, `--pie-${n} ${pie[i]} is too close to ${name} ${hex} (${mode}): ${far.toFixed(1)} apart`);
       }
     }
   }

@@ -143,6 +143,25 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await expect(page.locator('#rule-all')).toContainText('Decide together, in writing.');
   await page.keyboard.press('Escape');
 
+  // a circle's color: one of the six, by name, with its own value in dark mode; Undo brings the other back
+  const color = async () => (await sql(page, "select body ->> 'color' as c from scope_records where kind = 'division' and id = 'vd'"))[0].c;
+  await page.locator('.page-tabs').getByText('Map', { exact: true }).click();
+  await page.locator('.sm-plate[data-ce="vd"], [data-ce="vd"] .sm-plate').first().click();
+  await panel(page).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(panel(page).getByRole('radio')).toHaveCount(6);
+  await expect(panel(page).getByRole('radio', { name: 'Orange' })).toBeChecked();
+  await panel(page).getByRole('radio', { name: 'Plum' }).check();
+  await panel(page).getByRole('button', { name: 'Save' }).click();
+  await expect.poll(color).toBe('#7b3b5e');
+  const lobe = page.locator('.sm-lobe[data-ce="vd"], [data-ce="vd"] .sm-lobe').first();
+  await expect(lobe).toHaveCSS('fill', 'rgb(123, 59, 94)');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await expect(lobe).toHaveCSS('fill', 'rgb(161, 79, 125)');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.locator('.os-toast').getByRole('button', { name: 'Undo' }).first().click();
+  await expect.poll(color).toBe('#fa4616');
+  await page.keyboard.press('Escape');
+
   // what this browser kept from the old page
   await page.evaluate(() => localStorage.setItem('sg-respmap-data-v2', JSON.stringify({ schema: 2, savedAt: '2026-11-02T10:00:00Z', items: [{ id: 'chassis', name: 'Kept <i>name</i>' }] })));
   await page.locator('.page-tabs').getByText('Map', { exact: true }).click();

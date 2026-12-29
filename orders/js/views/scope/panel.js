@@ -5,6 +5,7 @@
 import { esc, fmtDate } from '../../ui.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { ICONS } from '../../../../shared/frame.js';
+import { TONES, toneOf } from '../../../../shared/look.js';
 import { CES } from '../../scope/shape.js';
 import { M } from './scopeMap.js';
 
@@ -19,6 +20,7 @@ export function valueWords(k, v) {
   if (k === 'helps') return v.map((c) => M.ce(c)?.name).join(', ');
   if (k === 'region') return M.region(v);
   if (k === 'subs') return v.map((s) => M.data.subs.get(s)?.name || 'A subsystem that is gone').join(', ');
+  if (k === 'color') return TONES[toneOf(v) - 1]?.[1] || 'A color from before';
   if (k === 'division') return M.data.site.find((d) => d.id === v)?.name || 'A division that is gone';
   return Array.isArray(v) ? v.join('\n') : String(v);
 }
@@ -75,13 +77,24 @@ function division(d) {
 }
 const ruleView = (r) => [`<h2 class="sm-title">${esc(r.name)}</h2><p class="sm-text">${esc(r.about)}</p><div class="sm-rule"><b>The rule</b><span class="sm-text">${esc(r.rule)}</span></div>${r.notes ? `<p class="sm-text">${esc(r.notes)}</p>` : ''}`, ''];
 
+/** A division's color: one of the site's six, so it is the same everywhere. A color from before them stays until another is picked. */
+function colors(t) {
+  const now = toneOf(t.color), others = M.data.divisions.filter((d) => d.id !== t.id);
+  const one = (hex, name, show, on) => {
+    const by = others.filter((d) => toneOf(d.color) && toneOf(d.color) === toneOf(hex)).map((d) => d.name);
+    return `<label><input type="radio" name="color" value="${esc(hex)}"${on ? ' checked' : ''}><span class="sm-tone" style="--swatch:${show}" aria-hidden="true"></span>${name}${by.length ? ` <span class="muted small">${esc(by.join(', '))}</span>` : ''}</label>`;
+  };
+  return `<fieldset class="field"><legend>Color</legend><div class="sm-checks">${TONES.map(([hex, name], i) => one(hex, name, `var(--tone-${i + 1})`, now === i + 1)).join('')}${!now && /^#[0-9a-f]{6}$/i.test(t.color) ? one(t.color.toLowerCase(), 'As it is now', t.color, true) : ''}</div>
+    <span class="hint">The division has this color everywhere on the site. Green, red and orange are left out because they mean something.</span></fieldset>`;
+}
+
 function fields(kind, t, base) {
   const area = (k, hint = '', rows = 3) => `<div class="field"><label for="f-${k}">${esc(wordOf(k, kind))}</label><textarea id="f-${k}" name="${k}" rows="${rows}" maxlength="4000">${esc(Array.isArray(t[k]) ? t[k].join('\n') : t[k])}</textarea>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   const line = (k, max, hint = '', more = '') => `<div class="field"><label for="f-${k}">${esc(wordOf(k, kind))}</label><input id="f-${k}" name="${k}" maxlength="${max}" value="${esc(t[k])}" autocomplete="off"${more}>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   const pick = (k, list, hint = '') => `<div class="field"><label for="f-${k}">${esc(wordOf(k, kind))}</label><select id="f-${k}" name="${k}">${list.map(([v, n]) => `<option value="${esc(v)}"${(t[k] || '') === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   if (kind === 'rule') return line('name', 80, '', ' required') + area('about') + area('rule', '', 5) + area('notes');
   if (kind === 'division') return pick('division', [['', 'Not linked yet'], ...M.data.site.map((d) => [d.id, d.name])], 'Its name, its people and its subsystems come from there.') + line('tagline', 200) + area('mission', '', 7)
-    + `<div class="field"><label for="f-color">Color</label><input id="f-color" name="color" type="color" value="${esc(String(t.color).toLowerCase())}"></div>`;
+    + colors(t);
   const all = [t.owner, ...(t.helps || [])], jobs = CES.filter((c) => t.owner === 'shared' || all.includes(c) || t[`does.${c}`]?.length || base[`does.${c}`]?.length);
   return line('name', 80, '', ' required') + line('short', 30, 'For the map, only if the name is too long.')
     + pick('owner', [...M.data.divisions.map((d) => [d.id, `Chief Engineer, ${d.name}`]), ['shared', 'All four together']], 'One Chief Engineer answers for it.')

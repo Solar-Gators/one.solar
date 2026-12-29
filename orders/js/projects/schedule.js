@@ -16,15 +16,14 @@
  *     finishes after from finishes; SF to finishes after from starts. Lag is in working days (negative = lead).
  *   - Slack is how many working days an item can slip without moving the last finish date. Critical: no slack.
  */
+import { teamToday } from '../../../shared/look.js';
 
 const DAY = 86400000;
 /** "2027-01-04" → day number; day number → "2027-01-04". */
 export const toDay = (iso) => (iso ? Math.round(Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`) / DAY) : null);
 export const toISO = (day) => (day === null || day === undefined ? null : new Date(day * DAY).toISOString().slice(0, 10));
-export const todayISO = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+/** Today in Florida, wherever this computer is. */
+export const todayISO = teamToday;
 
 /** A working calendar from project settings { working_days: [1..5] (0 = Sunday), holidays: ['2027-01-18'] }. */
 export function makeCalendar(settings = {}) {

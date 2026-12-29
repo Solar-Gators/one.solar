@@ -1,5 +1,7 @@
 # How one.solar looks and works
 
+Dates, statuses, faces, kinds of things, rings, the one highlighted card, empty pages and division colors: [look.md](../look.md).
+
 The parts every page is built from. Use them instead of making another, so a change in one place changes every app.
 
 **A visual change needs a yes first.** Show the person what it looks like now, what it would look like, and how a tool

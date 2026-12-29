@@ -1,0 +1,42 @@
+# The parts pages are drawn with
+
+One file of functions, [`shared/look.js`](../shared/look.js), and one block of styles, the last in
+[`shared/onesolar.css`](../shared/onesolar.css). They work in every app, light and dark. No page makes its own version. Each function gives
+back HTML and makes the text passed in safe; a part named `…Html` goes in as it is.
+
+| What | Call |
+| --- | --- |
+| **Date**: "5 days late", "Today", "In 3 days" (amber), "In 6 days", "Jan 14" | `dateChip(date, { done, what: 'Due' })`. `done`: finished, so only the date |
+| The same without the chip | `dateWords(date, { done })` → `{ text, tone: 'late' / 'soon' / '' }`; `daysTo(date)`; `teamToday()` |
+| **What comes first** (Home, My work, Inbox) | `rows.sort(firstUp((r) => ({ due, holds, blocked })))` |
+| **Kind**: an icon in a tinted square | `kindTile('request', { size: 'sm' / 'md' / 'lg', name })`. `name: ''` where the words stand beside it |
+| A Workbench kind of work | `kindTile(workKind(type), { name: type.name })` |
+| **Vendor**: two letters on white | `vendorTile('Digi-Key')` |
+| **Status in a list** | `statusPill({ name, color, category, fill })`. In Workbench: `statusChip(status)`, which knows the fill |
+| The shape alone, and how full each step is | `statusShape(fill, { size, name })`; `stepFills(steps)` |
+| **The way something goes**, on its page | `stepPath(steps, nowId, { look: 'under' / 'line', label })`. A step: `{ id, name, category, subHtml, press, stopped }` |
+| The same as a thin line, in a row | `track(done, of, { back, name })` |
+| **Ring**, "2 of 4" | `ring(2, 4, { size, inside, what: 'steps' })` |
+| **Bar** of several parts | `bar([{ n: 5, name: 'going', look: 'main' / 'soft' / 'wait' / 'rest' }])` |
+| **How much is left** | `levelBar(have, keep, { unit })`. Says Low or Out, and nothing when there is enough |
+| **Face** | `face(name, { size: 'sm' / 'md' / 'lg' / 'xl', alone })`. `alone: false` where the name stands beside it |
+| Nobody has it | `noOwner({ may })`, inside the button that chooses someone |
+| **The one thing to do now** | `nextCard({ why, title, href, tileHtml, chipHtml, factsHtml, actionsHtml })` |
+| **Nothing here yet** | `emptyPage({ drawing: 'board' / 'box', icon, title, text, actionHtml, moreHtml })` |
+| **Division**: its color | `loadDivisionColors(supabase)` once, then `divisionDot(id)`, or `data-division="<id>"` and `var(--ink)` in CSS (`.os-division-edge`) |
+| The tone of a division, for a picture (0: none) | `await loadDivisionColors(supabase)`, then `divisionTone(idOrName)` gives 1 to 6: `var(--tone-4)`, or `.pie-4` in Finances |
+| **Subsystem**: its icon in its division's color | `subsystemTile(subsystem, { size })`; `subsystemIcon(subsystem)` for the name alone |
+
+## Rules
+- **One orange button on a page.** Whatever has `data-next` holds it (`nextCard`, the top card of a Workbench item), at most once and only while there is something to do. Put `.btn-primary` in it: the
+  top bar's button, Comment and every other orange button on the page turn white by themselves, and back when the card is gone.
+- **Silent when fine.** No "Good", "Medium", "Upcoming" or "0%". Red is late, blocked or out; amber is soon, waiting or low; green is finished.
+- **Never color alone:** the word, icon or shape says it too.
+- **One palette.** Groups of things (divisions, budget categories, event stats) use `--tone-1` to `--tone-6`; `--tone-0` is for the rest. Each
+  has a dark partner. None is green or red, because those mean something (the owner chose UF orange and a yellow, 2026-12-29). They color a dot, an edge or an area; words stay dark
+  or light ink, since the yellow can't be read as text; a yellow mark on white has a thin darker edge.
+- **A division's color** is chosen on the CE Scope Map, from those six. No page says which division has which. A division without one is
+  slate. It is a dot, a thin edge or an icon's tint next to the name, or its part of a chart; never a button, a date or a status.
+- **A path's steps** can be pressed only where the person may make that move now (`press`). The page decides that, and the click is on
+  `[data-step]`; the database checks again. More than six steps show the one before, this one and the one after, with "step 3 of 9".
+- **A new icon** goes in [`shared/icons.js`](../shared/icons.js); an icon a subsystem can have also goes in `SUBSYSTEM_ICONS`.

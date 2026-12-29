@@ -11,6 +11,7 @@ import { findIn } from '../../../../shared/find-words.js';
 import { friendlyMessage } from '../../messages.js';
 import { guardLeaving, askLeave, releaseGuard } from '../../leaveGuard.js';
 import { scopeApi } from '../../scope/api.js';
+import { colorRule, toneOf } from '../../../../shared/look.js';
 import { OLD_KEY, readOld, differs } from '../../scope/oldCopy.js';
 import { CES, VIEW, CIRCLES, PLATES, cesOf, labelOf, widthOf, regionAt, tidy, nearest, middle } from '../../scope/shape.js';
 import { panelHtml, readForm, wordOf, valueWords } from './panel.js';
@@ -87,8 +88,8 @@ export async function renderScope(el, ctx) {
   const passes = () => { const hit = S.q ? new Set(find(S.q).map((t) => t.id)) : null, f = QUICK[S.quick]?.[1]; return new Set(data.topics.filter((t) => (!hit || hit.has(t.id)) && (!f || f(t))).map((t) => t.id)); };
 
   function drawHead() {
-    $('[data-colors]').textContent = data.divisions.map((d) => `[data-ce="${d.id}"]{--ce:${d.color}}`).join('')
-      + `.sm-dot.is-all{background:conic-gradient(${data.divisions.map((d, i) => `${d.color} ${i * 25}% ${i * 25 + 25}%`).join(',')})}`;
+    $('[data-colors]').textContent = data.divisions.map((d) => colorRule(`[data-ce="${d.id}"]`, '--ce', d.color)).join('')
+      + `.sm-dot.is-all{background:conic-gradient(${data.divisions.map((d, i) => `${toneOf(d.color) ? `var(--tone-${toneOf(d.color)})` : d.color} ${i * 25}% ${i * 25 + 25}%`).join(',')})}`;
     const checked = data.topics.filter((t) => t.checked).length, copy = old();
     $('[data-head]').innerHTML = `<div class="page-header"><div><h1${view === 'map' ? '' : ` data-crumb="${{ list: 'List', rules: 'Where two meet', changes: 'Changes', old: 'The old copy' }[view]}"`}>CE Scope Map</h1><p class="subtitle">Who owns what on the car, and what happens where Chief Engineers meet.</p></div>
       <div class="card-actions">${data.edit ? '<button type="button" class="btn" data-main="New topic" data-do="new">+ New topic</button>' : ''}${moreMenu([
@@ -109,7 +110,7 @@ export async function renderScope(el, ctx) {
       title="${esc(`${t.name}: ${M.owner(t.owner)}`)}" aria-label="${esc(`${t.name}, ${M.owner(t.owner)}${t.confirm ? ', still to confirm' : ''}`)}">${M.dot(t.owner)}${esc(labelOf(t))}${ask1(t)}</button>`).join('');
   const stage = (labels) => `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" aria-hidden="true">${CIRCLES.map((c) => `<ellipse class="sm-lobe" data-ce="${c.ce}" data-division="${c.ce}" cx="${c.cx}" cy="${c.cy}" rx="${c.rx}" ry="${c.ry}" transform="rotate(${c.rotate} ${c.cx} ${c.cy})"/>`).join('')}
       ${data.divisions.map((d) => `<text class="sm-plate" data-ce="${d.id}" data-division="${d.id}" text-anchor="middle" x="${PLATES[d.id][0]}" y="${PLATES[d.id][1]}">${esc(d.name)}</text>`).join('')}</svg>${labels}`;
-  const lastLine = () => (data.last ? `<a href="${href('changes')}">${data.last.start ? 'Moved here from the old page. Nothing changed since' : `Last changed ${esc(fmtDate(data.last.at))} by ${esc(data.last.by)}`}</a>` : '');
+  const lastLine = () => (data.last ? `<a href="${href('changes')}">${data.last.start ? esc(data.last.text) : `Last changed ${esc(fmtDate(data.last.at))} by ${esc(data.last.by)}`}</a>` : '');
   const mapBody = () => `${bar()}${S.move ? '<div class="sm-note"><span><b>Moving labels.</b> Drag one, or use the arrow keys. Where it lands says whose circles it is in; its owner stays the same.</span><button type="button" class="btn btn-sm" data-do="move">Done</button></div>' : ''}
     <div class="sm-legend">${data.divisions.map((d) => `<button type="button" data-division="${d.id}">${M.dot(d.id)}${esc(d.name)}</button>`).join('')}<span class="sm-who">${M.dot('shared')}All four</span><span class="muted">The dot is who owns it. <span class="sm-ask">?</span> still to confirm.</span></div>
     <p class="muted small sm-phonetip">Slide sideways to see the whole map, or use List.</p>

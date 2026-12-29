@@ -35,6 +35,15 @@ async function tidy() {
   } catch { /* next time */ }
 }
 
+const LINK_LASTS = 50 * 60 * 1000;   // signed for an hour
+const signedNow = new Map();         // path → { href, at }
+/** Addresses for files by their paths, in one question: Map(path → address). One asked for again soon keeps its address, so nothing loads twice. */
+export async function signedLinks(paths) {
+  const ask = [...new Set(paths)].filter((p) => !(Date.now() - signedNow.get(p)?.at < LINK_LASTS));
+  if (ask.length) for (const s of unwrap(await files().createSignedUrls(ask, 3600))) if (s.signedUrl) signedNow.set(s.path, { href: s.signedUrl, at: Date.now() });
+  return new Map(paths.map((p) => [p, signedNow.get(p)?.href || '']));
+}
+
 /** Where to load pictures from, for an hour: [[of, picture], …] → Map('of picture' → address). The text's own first; else one kept elsewhere that I can open. */
 export async function pictureLinks(list) {
   const ids = (some) => [...new Set(some.map(([, id]) => id))];

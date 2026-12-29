@@ -10,6 +10,7 @@
 | Something was lost or broken. Where are the backups? | [RECOVERY.md](RECOVERY.md) |
 | How do emails and Teams messages work? | [MAINTAINING.md → Email & Teams](MAINTAINING.md#email--teams-notifications) |
 | Which parts should a page be built from? | [design/ui-standards.md](design/ui-standards.md) |
+| How do I draw a date, a status, a face, a kind of thing, the one highlighted card? | [look.md](look.md) |
 | What is in the database, and where is this function? | [reference/schema/](reference/schema/README.md) (generated) |
 | Why is it done this way? | [decisions/](decisions/README.md) |
 | How do I change the database safely? | [supabase/CLAUDE.md](../supabase/CLAUDE.md) |

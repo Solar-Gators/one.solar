@@ -111,7 +111,7 @@ test('Build: a request with only a picture asks, a sent one doesn\'t; a new proc
   const add = page.locator('.os-create-btn', { hasText: 'New request' }), box = page.locator('dialog.pm-dialog'), question = page.locator('.ask-dialog');
   await expect(add).toBeVisible();
   await page.evaluate(() => (location.hash = '#/projects/p/MAKE/board'));
-  await expect(page.locator('.kanban-col, .pm-board').first()).toBeVisible();
+  await expect(page.locator('[data-first-item]')).toBeVisible();   // nothing in it yet: it asks for the first request
 
   for (const close of [() => page.keyboard.press('Escape'), () => box.locator('[data-cancel]').click(), () => back(page)]) {
     await add.click();

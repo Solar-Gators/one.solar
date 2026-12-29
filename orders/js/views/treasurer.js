@@ -7,7 +7,8 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, neededWords, NEEDED_SOON_DAYS, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { dateChip, SOON_DAYS } from '../../../shared/look.js';
 import { fromEarlier } from '../../../shared/open-requests.js';
 import { stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
@@ -17,14 +18,14 @@ import { rememberedSort } from './listSortState.js';
 import { bindPeek } from '../peek.js';
 import { withReceive, bindReceive } from './receiveButtons.js';
 
-// Only what's late or needed within a week. Kept while the page redraws (marking one received), like each list's sort.
+// Only what's late or needed within three days. Kept while the page redraws (marking one received), like each list's sort.
 let soonOnly = false;
 
 /** Here the needed-by date says how close it is, also once ordered: it can still arrive too late. */
 const DATE_CELLS = {
   requested: (r) => listDate(r.created_at),
   approvedOn: (r) => (r.latest_approval ? listDate(r.latest_approval.created_at) : '—'),
-  needed_by: (r) => (r.needed_by ? `${listDate(r.needed_by)} ${neededWords(r)}` : '—'),
+  needed_by: (r) => dateChip(r.needed_by, { what: 'Needed by' }) || '—',
 };
 const withDates = (columns) => columns.map((c) => (DATE_CELLS[c.key] ? { ...c, cell: DATE_CELLS[c.key] } : c));
 
@@ -103,7 +104,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     const draw = () => {
       const shown = soonOnly ? rows.filter(neededSoon) : rows;
       el.querySelector(`[data-shown="${name}"]`).textContent = soonOnly ? `${shown.length} of ${rows.length}` : '';
-      box.innerHTML = requestTable(shown, shownColumns, rows.length && !shown.length ? `Nothing here is late or needed within ${NEEDED_SOON_DAYS} days.` : empty, sort);
+      box.innerHTML = requestTable(shown, shownColumns, rows.length && !shown.length ? `Nothing here is late or needed within ${SOON_DAYS} days.` : empty, sort);
     };
     draws.push(draw);
     bindReceive(box, rerender);
@@ -114,7 +115,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
   const soonBtn = el.querySelector('#soon-only');
   const near = (rows) => rows.filter(neededSoon).length;
   const label = () => {
-    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed within ${NEEDED_SOON_DAYS} days: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
+    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed within ${SOON_DAYS} days: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
     soonBtn.setAttribute('aria-pressed', String(soonOnly));
   };
   if (soonBtn) label();

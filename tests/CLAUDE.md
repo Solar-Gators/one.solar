@@ -15,6 +15,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Any `.js` or `.html` | `node tests/run-all.mjs syntax site` |
 | A migration | `node tests/run-all.mjs migration rpc schemaDocs tableProtection teamDate` and the app's row |
 | Shared look (`shared/`, `orders/css/`) or the top bar | `smoke`, `layouts`, `phone`, `lists` specs |
+| The shared parts (`shared/look.js`) | `node tests/run-all.mjs look site`; `neededBy`, `divisions`, `smoke` specs |
 | Orders, approvals | `node tests/run-all.mjs db bugFixes`; `workflows`, `lists` specs |
 | Finances, budgets | `node tests/run-all.mjs ledger finance budget`; `finances` spec |
 | Sponsors | `node tests/run-all.mjs sponsor`; `workflows` spec |
@@ -38,6 +39,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
   `signOut` and `answer` (clicks yes or no on a one.solar question); `window.fakeSql('…')` runs SQL in the page's own database.
 - Never let the speed of the computer decide: wait for the thing itself (`expect`, `expect.poll`), not so many milliseconds. For
   the rest `helpers.mjs` has `pause` (the page's own clock), `still`, `atOnce` (double clicks), `undoStays` and `toTop` (before a "⋯" menu).
+- `e2e/workbenchSpace.mjs` makes a Workbench Space with late, blocked and waiting work, steps and a picture, and takes its pictures (`shots`).
 - `watch(page)` first in every browser test: it collects errors and keeps other sites (weather, letters, code libraries) from
   failing the test.
 - Say why in the test's name. Wait for something on the page rather than for a number of seconds.

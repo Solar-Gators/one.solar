@@ -1,5 +1,5 @@
 /**
- * The Treasurer's lists say when things are needed: words beside the date, the soonest first, and a count that filters.
+ * The Treasurer's lists say when things are needed: words, with the date on hover, the soonest first, and a count that filters.
  * An Admin's own columns and sort still win, and so does the sort somebody picked.
  */
 import { test, expect } from '@playwright/test';
@@ -20,18 +20,18 @@ test('To order & deliveries: needed-by in words, soonest first, a count that fil
   const titles = (box) => page.locator(`${box} .title-link`).allInnerTexts();
   const cell = (title) => page.locator('tr', { hasText: title }).locator('td[data-col="needed_by"]');
   expect(await titles('#to-order')).toEqual(['Way late', 'Needed today', 'In three', 'Far off', 'No date']);
-  await expect(cell('Way late').locator('.late-tag')).toHaveText('5 days late');
-  await expect(cell('Needed today')).toContainText('today');
-  await expect(cell('In three')).toContainText('in 3 days');
-  await expect(cell('Far off').locator('.late-tag, .needed-near')).toHaveCount(0);   // just the date
+  await expect(cell('Way late').locator('.os-date.is-late')).toHaveText('5 days late');
+  await expect(cell('Needed today')).toHaveText('Today');
+  await expect(cell('In three')).toHaveText('In 3 days');
+  await expect(cell('Far off').locator('.is-late, .is-soon')).toHaveCount(0);   // just the date
   await expect(cell('No date')).toHaveText('—');
-  await expect(cell('Still coming')).toContainText('1 day late');
+  await expect(cell('Still coming')).toHaveText('1 day late');
 
   // the extra column still fits a laptop as a table, not as cards
   await expect(page.locator('#to-order table')).not.toHaveClass(/is-stacked/);
 
   const count = page.locator('#soon-only');
-  await expect(count).toHaveText('Late or needed within 7 days: 3 to order, 1 on the way');
+  await expect(count).toHaveText('Late or needed within 3 days: 3 to order, 1 on the way');
   await count.click();
   await expect(count).toHaveText('Show all');
   await expect(count).toHaveAttribute('aria-pressed', 'true');
