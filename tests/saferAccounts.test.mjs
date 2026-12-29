@@ -281,7 +281,7 @@ await test('a private Space\'s work isn\'t shared by someone who can\'t see it, 
   assert.ok(!JSON.stringify(await by(null, 'sgaa_hub')).includes('Nose cone'));
   await db.query(`update sgaa_needs set status = 'open', published_at = now() where id = $1`, [id]);
   const need = (await by(null, 'sgaa_hub')).needs.find((x) => x.id === id);
-  assert.deepEqual([need.title, need.project], ['Nose cone', null], 'published on purpose, without the Space\'s name');
+  assert.deepEqual([need.title, need.project], ['Nose cone', undefined], 'published on purpose, without the Space\'s name');
   await by(coord, 'sgaa_share_from_projects', null, it.id, false);   // taking it off stays possible
   assert.ok(!JSON.stringify(await by(null, 'sgaa_hub')).includes('Nose cone'));
 });
@@ -329,7 +329,8 @@ await test('open Spaces work as before', async () => {
   await db.query(`insert into role_permissions (role, permission) values ('coordinator', 'projects.view') on conflict do nothing`);
   const id = await by(coord, 'sgaa_share_from_projects', null, it.id, true);
   await by(coord, 'sgaa_save_need', id, { status: 'open' });
-  assert.equal((await by(null, 'sgaa_hub')).needs.find((x) => x.id === id).project, 'Aero open');
+  const out = (await by(null, 'sgaa_hub')).needs.find((x) => x.id === id);
+  assert.ok(out && !JSON.stringify(out).includes('Aero open'), 'public, and 156: not even an open Space is named');
   await refused(dante, /can't share this/, 'sgaa_share_from_projects', space.id, null, true);
   await refused(null, /signed in|permission denied/, 'sgaa_share_from_projects', null, it.id, false);
 });

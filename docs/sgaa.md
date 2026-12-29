@@ -74,7 +74,7 @@ Also:
 - Archiving or deleting the item takes the need down (back to a draft) and tells whoever shared it, in Inbox → Updates.
 - Every picture is drawn again before it's uploaded (`sgaa/picture.js`), so nothing hidden in the file goes along. A photo nothing uses
   anymore is deleted (`sgaa_photos_unused`, then Storage).
-- From a **private Space**, only someone who can edit there can share. The public page never names a private Space. When a Space becomes private,
+- From a **private Space**, only someone who can edit there can share. The public page never names a Space. When a Space becomes private,
   an entry for the **whole Space** goes back to a draft. A whole Space that is on the page has a card on its Overview to take it off.
 - Offers are cleared after a year (name, address, words); one that was never confirmed is deleted after three days.
 - Without email (Admin → Notifications off) people who aren't signed in can't offer, because their address can't be checked.
