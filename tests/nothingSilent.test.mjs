@@ -224,7 +224,7 @@ await test('152: not for what you did yourself, an import, or a request from bef
 
 await test('152: something you already paid for (149) was approved, it did not arrive; being paid back is its own line', async () => {
   const r = await request('Tape', 'Submitted', mia, [wes]);
-  await db.query('update requests set already_paid = true, paid_on = current_date, paid_by = created_by where id = $1', [r.id]);
+  await db.query('update requests set already_paid = true, paid_on = os_today(), paid_by = created_by where id = $1', [r.id]);
   await db.query(`insert into request_items (request_id, item_name, quantity, unit_price) values ($1, 'Tape', 2, 5)`, [r.id]);
   await by(admin, 'review_request', r.id, 'approve', 'Fine');
   assert.equal((await one('select status from requests where id = $1', [r.id])).status, 'Received');
