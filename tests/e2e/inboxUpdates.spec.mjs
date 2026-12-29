@@ -100,10 +100,10 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(3);
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/list.png' });
 
-  // ---- the Overview's sentences open them
-  await open(page, '/projects/#/projects/p/VDR/overview', '.pm-say');
-  await expect(page.locator('.pm-say')).toContainText('1 item is late.');
-  await page.locator('.pm-say a', { hasText: 'late' }).click();
+  // ---- the Overview's numbers open them
+  await open(page, '/projects/#/projects/p/VDR/overview', '.pm-acts');
+  await expect(page.locator('.pm-act', { hasText: 'late' })).toContainText('oldest: Pack drawing');
+  await page.locator('.pm-act', { hasText: 'late' }).click();
   await expect(page).toHaveURL(/\/list$/);
   await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveText(/Late/);
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
@@ -123,7 +123,7 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
     await expect(page.locator('.pm-upd .rt-text').first()).toHaveText(text);
   }
   await expect(page.locator('.pm-upd .chip-tone').first()).toHaveText(/At risk/);
-  await expect(page.locator('.pm-upd summary')).toHaveText('Earlier updates (1)');
+  await expect(page.locator('.pm-upd summary')).toContainText('Last 2 updates');
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/summary.png' });
   await open(page, '/projects/#/projects/all', '[data-project="VDR"]');
   const vdr = page.locator('[data-project="VDR"]');

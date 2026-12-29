@@ -11,8 +11,9 @@ import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { icon } from '../../../../shared/icons.js';
-import { dateChip, initials, rememberSteps, statusMark, statusPill } from '../../../../shared/look.js';
+import { dateChip, face, initials, loadDivisionColors, noOwner, rememberSteps, statusMark, statusPill, subsystemTile } from '../../../../shared/look.js';
 import { pm } from '../../projects/api.js';
+import { supabase } from '../../supabase.js';
 import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
@@ -161,12 +162,14 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const settings = ['configure', 'workflows', 'members', 'automations'].some((c) => can(b, project.id, c));
   const hidden = project.settings?.hidden_tabs || [];
   noteRecentProject(project.key);
+  loadDivisionColors(supabase);
+  const tile = subsystemTile(b.subsystemById.get(project.subsystem_id) || { name: project.name, division_id: project.division_id });   // as on its card in Spaces
   // W9: the name opens a short list of other projects (recent first); picking one keeps the tab
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at).length;
   const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(page)}" aria-haspopup="menu" title="Switch to another Space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
-  return `${header(`${name} <span class="pm-key">${esc(project.key)}</span>`,
+  return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
     `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
 }
@@ -220,6 +223,7 @@ const IE_KEYS = { status: 'S', owner: 'A', due: 'D', priority: 'P', estimate: 'E
 const IE_LABELS = { status: 'status', owner: 'owner', due: 'due date', start: 'start date', priority: 'priority', type: 'kind', estimate: 'estimate', progress: 'progress' };
 /** How a field looks (the inside of its button). look: 'name' (owner with name), 'avatar', 'short', 'badge' (kind icon only). */
 export function ieInner(b, cfg, i, field, look = '', more = {}) {
+  if (look === 'face' && field === 'owner') return i.owner_id ? face(personName(b, i.owner_id)) : noOwner({ may: more.may !== false });
   if (look === 'fact') return factInner(b, i, field, more);   // the card at the top of an item's page (itemTop.js)
   switch (field) {
     case 'status': if (look === 'shape') return statusMark(cfg?.statusById.get(i.status_id));
@@ -240,10 +244,10 @@ export function ieInner(b, cfg, i, field, look = '', more = {}) {
 }
 /** A field you can click to change (or just its value, when I can't change it). */
 export function ie(b, cfg, i, field, look = '', more = {}) {
-  const inner = ieInner(b, cfg, i, field, look, more);
   const said = (label) => (look === 'fact' ? '' : ` aria-label="${esc(label)}"`);   // a fact says its value; the title, what a click does
   const may = !cfg ? false : field === 'status' ? mayMoveItem(b, i) : field === 'due' || field === 'start' ? mayDateItem(b, i)
     : field === 'owner' ? mayEditItem(b, i) || (!i.archived_at && can(b, i.project_id, 'assign')) : mayEditItem(b, i);
+  const inner = ieInner(b, cfg, i, field, look, { ...more, may });
   if (!may) return cfg && !i.archived_at && !cfg.project?.archived_at && !can(b, i.project_id, 'edit')
     ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask."${said(`${i.key}: ask to change ${IE_LABELS[field]}`)}>${inner}</button>`
     : `<span class="pm-ie-ro">${inner}</span>`;

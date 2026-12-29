@@ -96,14 +96,15 @@ test('Orders: a Space\'s money opens the requests it adds up, and the list keeps
   }, [sub, linked]);
   await page.goto('about:blank');   // the page keeps its list of Spaces
   await open(page, '/projects/#/projects/p/MON/summary', '.pm-summary');
-  const card = page.locator('.card', { hasText: 'Orders & budget' });
-  await card.locator('a', { hasText: '$70.00 spent' }).click();
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Orders this season' }) });
+  await card.locator('a', { hasText: '$70 spent' }).click();
   await expect(page).toHaveURL(/\/orders\/#\/requests\?/);
   const count = page.locator('[data-list-count]');
   await expect(count).toContainText('2 of 4 · $70.00');
   await expect(back(page)).toHaveText('← Back to Money');
   await back(page).click();
-  await card.locator('a', { hasText: '$50.00 spent' }).click();   // only the one linked to an item
+  await card.locator('summary').click();
+  await card.locator('a', { hasText: '$50 spent' }).click();   // only the one linked to an item
   await expect(count).toContainText('1 of 4 · $50.00');
   await expect(page.locator('#results')).toContainText('T-2');
 
