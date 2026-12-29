@@ -15,7 +15,7 @@ import { toast } from '../../../shared/toast.js';
 
 const APP_NAMES = { orders: 'Orders', projects: 'Workbench', events: 'Events', scope: 'CE Scope Map', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
 const KIND_ACTION = { join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events', moved: 'Open in Events', asked: 'Answer the invitation',
-  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse', wiring_access: 'See who can edit', wiring: 'Open GatorWire' };
+  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse', wiring_access: 'See who can edit', wiring: 'Open GatorWire', space_access: 'Open the Space' };
 const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r.kind === 'assigned' && 'Open My work') || KIND_ACTION[r.kind] || (r.app === 'projects' ? 'Open in Workbench' : 'Open'));
 
 /** "Are you coming?" can be answered here (158): the event's id, from the line's link. */
@@ -137,13 +137,13 @@ export async function renderOsInbox(el, { params }) {
       }
       return;
     }
-    const answer = e.target.closest('[data-answer]');   // someone asks to edit the wiring (134): answered here, without opening GatorWire
+    const answer = e.target.closest('[data-answer]');   // someone asks to edit the wiring (134) or for access to a Space (159): answered right here
     if (answer) {
       const r = sel();
       answer.disabled = true;
       try {
-        await api.answerWiringAccess(r.ask, answer.dataset.answer === 'yes');
-        toast(answer.dataset.answer === 'yes' ? 'They can edit now, and will see it in their Inbox.' : 'They\'ll see it in their Inbox.');
+        await (r.kind === 'space_access' ? api.answerSpaceAccess : api.answerWiringAccess)(r.ask, answer.dataset.answer === 'yes');
+        toast(answer.dataset.answer === 'yes' ? r.kind === 'space_access' ? 'They have access now, and will see it in their Inbox.' : 'They can edit now, and will see it in their Inbox.' : 'They\'ll see it in their Inbox.');
         for (const list of [rows, todo]) list.splice(list.findIndex((x) => x.ask === r.ask), 1);
         setInboxCount(todo.length);
         draw();

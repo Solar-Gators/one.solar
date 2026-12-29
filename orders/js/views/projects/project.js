@@ -7,6 +7,7 @@
 import { esc, takeFlash } from '../../ui.js';
 import { needsDatabase, loadBase, loadConfig, shapesFor, header, projectTop, pairSwitch, spaceTab, projectHref, itemHref } from './kit.js';
 import { renderList } from './list.js';
+import { loadViews } from './saved.js';
 import { renderBoard } from './board.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, carsAt, otherCarNote } from './cycles.js';
 import { stayAfterNew } from './command.js';
@@ -51,10 +52,11 @@ export async function renderProject(el, ctx) {
   const project = b.projectByKey.get(key.toUpperCase());
   if (!project) {
     el.innerHTML = `<section class="card no-access"><h1>No Space "${esc(key)}"</h1><p>It doesn't exist, or it's private and you haven't been added to it.</p>
-      <div class="form-actions"><a class="btn btn-primary" href="#/projects/all">All Spaces</a></div></section>`;
+      <div class="form-actions"><button type="button" class="btn" data-ask-access="works:${esc(key)}">Ask for access</button><a class="btn btn-primary" href="#/projects/all">All Spaces</a></div></section>`;
     return;
   }
   carsAt(b, project.id);
+  if (['list', 'board'].includes(tab)) loadViews().catch(() => {});   // it asks for these next: with the rest, one wait less (it says so if they don't load)
   const cfg = await loadConfig(b, project.id);
   const scope = { b, project, cfg, cfgOf: () => cfg, statuses: cfg.statuses, types: cfg.types, fields: cfg.fields, projectIds: [project.id],
     rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b), pair: pairSwitch(project, tab, cfg) };
@@ -80,6 +82,7 @@ export async function renderAcross(el, ctx) {
   carsAt(b, 'team');
   // 063: the car cycles chosen at the top (this car, the next, both, everything)
   const projectIds = b.projects.filter((p) => !p.archived_at).map((p) => p.id);   // 074: every space; the car filters the work
+  if (['list', 'boards'].includes(which)) loadViews().catch(() => {});   // as above
   const shapes = await shapesFor(b, projectIds);
   const scope = { b, project: null, cfg: null, cfgOf: shapes.cfgOf, statuses: shapes.all.statuses, types: shapes.all.types, fields: [], projectIds,
     rerender: ctx.rerender, params: ctx.params, base: `#/projects/${which}`, only: carFilter(b) };

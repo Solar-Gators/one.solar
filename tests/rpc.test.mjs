@@ -124,6 +124,7 @@ const CALLABLE_ANYWAY = {
   sharepoint_sync_sweep: 'the SharePoint sync job; needs its key',
   ai_check_request: 'runs before every API request (PostgREST pre-request, 130); refuses an AI\'s sign-in outside its two functions',
   ai_client: 'read by the storage rule that refuses an AI\'s sign-in (130)',
+  attachment_listed: 'read by the storage rules for files (161): is a file listed anywhere, also where the person can\'t look',
   add_finance_rows: OLD_SHEETS,
   delete_finance_rows: OLD_SHEETS,
   delete_finance_sheet: OLD_SHEETS,

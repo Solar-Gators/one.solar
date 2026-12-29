@@ -17,7 +17,8 @@ import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
 import { filesIn } from '../../attachments.js';
-import { answerHtml, answerBox, giveFiles, isAnswer } from '../../answers.js';
+import { forText } from '../../textPictures.js';   // 161: also switches pictures in texts on
+import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -46,14 +47,13 @@ export async function loadBase({ fresh = false } = {}) {
     import('../../mentions.js').then((m) => m.bindMentions(document, { people: async () => (await loadBase()).people, selector: 'textarea[data-mentions]' })).catch(() => {});
   }
   if (!base || fresh) {
-    base = Promise.all([pm.projects(), pm.programs(), api.listProfiles(), pm.divisions(), pm.subsystems(), pm.myCaps(), pm.myRoles(auth.user?.id),
+    base = Promise.all([pm.projects(), pm.programs(), api.listProfiles(), pm.divisions(), pm.subsystems(), pm.myCaps(),
       pm.myOrg(auth.user?.id), pm.kinds()])
-      .then(([projects, programs, profiles, divisions, subsystems, caps, myRoles, myOrg, kinds]) => {
+      .then(([projects, programs, profiles, divisions, subsystems, caps, myOrg, kinds]) => {
         const people = profiles.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
         return {
           projects, programs, people, divisions, subsystems, caps, me: auth.user?.id, kinds,
           myOrg: myOrg[0] || null,   // my main division / subsystem: the default for new items
-          myRoles: new Map(myRoles.map((m) => [m.project_id, m.role_id])),
           projectById: new Map(projects.map((p) => [p.id, p])),
           projectByKey: new Map(projects.map((p) => [p.key, p])),
           personById: new Map(profiles.map((p) => [p.id, p])),
@@ -85,12 +85,14 @@ export async function loadConfig(b, projectId, { fresh = false } = {}) {
   return configs.get(projectId);
 }
 export function withLookups(b, project, c) {
-  const myRole = b.myRoles.get(project?.id);
+  // 159: a move can be limited to a level; the database decides the same way (pmx_may_press)
+  const takes = { manager: 'members', contributor: 'edit' };
+  const mine = !project ? [] : (c.roles || []).filter((r) => r.key !== 'builder' && can(b, project.id, takes[r.key] || 'transition')).map((r) => r.id);
   return {
     ...c, project,
     statusById: new Map(c.statuses.map((s) => [s.id, s])),
     typeById: new Map(c.types.map((t) => [t.id, t])),
-    who: { roleIds: [myRole, project?.visibility === 'team' ? project.team_role_id : null].filter(Boolean), manage: auth.can('projects.manage'), lead: !!project && can(b, project.id, 'members'), me: b.me },
+    who: { roleIds: mine, manage: auth.can('projects.manage'), lead: !!project && can(b, project.id, 'members'), me: b.me },
   };
 }
 export const invalidate = (projectId = null) => {
@@ -152,6 +154,8 @@ const PAIRS = { list: [['list', 'Table'], ['backlog', 'Backlog']], files: [['fil
  * A Space's top: name, key, and its tabs, all of them in view (on a phone too). Settings is the gear, for people who can change
  * something there. A tab the Space leaves out still opens from a link, and shows while it's open.
  */
+/** Only looking at a Space (not even sending requests to it): asking to work there is one click away. */
+export const mayAsk = (b, project) => !project.archived_at && !can(b, project.id, 'create');
 export function projectTop(b, project, page, actions = '', cfg = null) {
   const sprints = sprintsOn(project, cfg);
   const active = page === 'docs' ? 'files' : page === 'backlog' && !sprints ? 'list' : page;
@@ -164,7 +168,7 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${name} <span class="pm-key">${esc(project.key)}</span>`,
-    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only its members can see this Space">Private</span> ' : ''}${esc(project.description.split('\n')[0] || '')}`, actions, { name: project.name })}
+    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
 }
 /** Under the tabs on List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). */
@@ -174,8 +178,8 @@ export function pairSwitch(project, page, cfg = null) {
   return `<nav class="pm-subtabs" aria-label="${pair === PAIRS.list ? 'List as' : 'Files'}">${pair.map(([k, l]) => `<a href="${projectHref(project.key, k)}" ${k === page ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 }
 
-/** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. */
-export const rich = (text) => renderRichText(text).replace(/(^|[\s>(])@([A-Z][\w'.-]*(?: [A-Z][\w'.-]*)?)/g, '$1<span class="pm-mention">@$2</span>');
+/** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. of: whose text it is ('item:<id>'), for its pictures. */
+export const rich = (text, of = '') => renderRichText(text, { pictures: of }).replace(/(^|[\s>(])@([A-Z][\w'.-]*(?: [A-Z][\w'.-]*)?)/g, '$1<span class="pm-mention">@$2</span>');
 
 /** A short notice at the bottom of the screen, with optional Undo: the one every app uses (shared/toast.js). */
 export { toast } from '../../../../shared/toast.js';
@@ -185,9 +189,16 @@ export function friendly(err, item = null) {
   const m = String(err?.message || err || '');
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return err?.safeToRetry ? RETRY_TEXT : OFFLINE_TEXT;
   if (/jwt expired|invalid jwt|refresh token/i.test(m)) return EXPIRED_TEXT;
-  if (/^permission denied|row-level security/i.test(m)) return `You can't change that${item ? ` on ${item.key}` : ''} with your role in this Space. Ask its Space lead.`;
+  if (/^permission denied|row-level security/i.test(m)) return `You can't change that${item ? ` on ${item.key}` : ''}; ask whoever runs this Space.`;
   return m || 'Something went wrong. Try again.';
 }
+/** A save that didn't go through: says why, and offers to ask for access when that's what is missing (159). */
+export const refused = (err, item = null) => toast(friendly(err, item), 'bad', err?.access ? { undoLabel: 'Ask for access', undo: () => openAsk(err.access) } : {});
+export const openAsk = (what) => { const [level, ...space] = what.split(':'); return import('./access.js').then((m) => m.askAccess(level, space.join(':'))).catch((err) => toast(friendly(err), 'bad')); };
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+  const btn = e.target.closest?.('[data-ask-access]');
+  if (btn) (e.preventDefault(), e.stopPropagation(), openAsk(btn.dataset.askAccess));
+});
 /** Run something that changes data; a failure shows as a notice instead of breaking the page. Returns its result or undefined. */
 export async function attempt(fn, done = '') {
   try {
@@ -195,7 +206,7 @@ export async function attempt(fn, done = '') {
     if (done) toast(done);
     return r || true;   // a function with no result still counts as done
   } catch (err) {
-    toast(friendly(err), 'bad');
+    refused(err);
     return undefined;
   }
 }
@@ -228,7 +239,9 @@ export function ie(b, cfg, i, field, look = '') {
   const inner = ieInner(b, cfg, i, field, look);
   const may = !cfg ? false : field === 'status' ? mayMoveItem(b, i) : field === 'due' || field === 'start' ? mayDateItem(b, i)
     : field === 'owner' ? mayEditItem(b, i) || (!i.archived_at && can(b, i.project_id, 'assign')) : mayEditItem(b, i);
-  if (!may) return `<span class="pm-ie-ro">${inner}</span>`;
+  if (!may) return cfg && !i.archived_at && !cfg.project?.archived_at && !can(b, i.project_id, 'edit')
+    ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask." aria-label="${esc(`${i.key}: ask to change ${IE_LABELS[field]}`)}">${inner}</button>`
+    : `<span class="pm-ie-ro">${inner}</span>`;
   const key = IE_KEYS[field];
   return `<button type="button" class="pm-ie" data-ie="${esc(field)}" data-ie-id="${esc(i.id)}"${look ? ` data-ie-look="${esc(look)}"` : ''} aria-haspopup="listbox" title="Change ${IE_LABELS[field]}${key ? ` (${key})` : ''}" aria-label="${esc(`${i.key}: change ${IE_LABELS[field]}`)}">${inner}</button>`;
 }
@@ -291,6 +304,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
   const name = `f:${key}`;
   const id = `pmf-${key.replace(/\W/g, '-')}`;
   const req = required ? 'required' : '';
+  const pics = `data-pictures="${item.id ? `item:${esc(item.id)}` : `space:${esc(cfg.project.id)}`}"`;   // 161
   const label = `<label for="${id}">${esc(called || fieldLabel(key, cfg.fields))}${required ? ' <span class="pm-req" title="Required">*</span>' : ''}</label>`;
   // 148: a request form words its questions itself
   const wrap = (input, usual = '', wide = false, hint = help === undefined ? usual : esc(help)) => `<div class="field${wide ? ' span-4' : ''}" data-field="${esc(key)}">${label}${input}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
@@ -301,7 +315,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     const hint = esc(f.description || '');
     if (isAnswer(f)) return wrap(answerHtml(f, id, { required }), hint, true);
     switch (f.type) {
-      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${req}>${esc(v)}</textarea>`, hint, true);
+      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${pics} ${req}>${esc(v)}</textarea>`, hint, true);
       case 'integer': return wrap(`<input id="${id}" name="${name}" type="number" step="1" ${f.validation?.min !== undefined ? `min="${esc(f.validation.min)}"` : ''} ${f.validation?.max !== undefined ? `max="${esc(f.validation.max)}"` : ''} value="${esc(v)}" ${req}>`, hint);
       case 'decimal': case 'currency': case 'duration': return wrap(`<input id="${id}" name="${name}" type="number" step="any" value="${esc(v)}" ${req}>`, hint || (f.type === 'duration' ? 'Hours' : ''));
       case 'date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(v)}" ${req}>`, hint);
@@ -318,8 +332,8 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     }
   }
   switch (key) {
-    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${req}>${esc(item.description || '')}</textarea>`, 'Type @ to mention someone.', true);
-    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
+    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${pics} ${req}>${esc(item.description || '')}</textarea>`, 'Type @ to mention someone.', true);
+    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${pics} ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
     case 'priority': return wrap(`<select id="${id}" name="${name}">${PRIORITIES.map(([k, l]) => opt(k, l, (item.priority || 'medium') === k)).join('')}</select>`);
     case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required }), 'The one person accountable.');
     case 'collaborators': return wrap(peopleField(name, id, b, ctx.collaborators || [], { multi: true }));
@@ -517,7 +531,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       form.querySelector('#pm-new-title').focus();
       // a picture or file pasted or dropped anywhere on the form goes under the question that takes it; words stay words
       const take = (e, data) => {
-        const list = boxes.length ? filesIn(data) : [];
+        const list = boxes.length && !forText(e.target, data, boxes.some((x) => takes(x.f, 'a.png'))) ? filesIn(data) : [];
         if (!list.length) return;
         e.preventDefault();
         e.stopPropagation();
@@ -588,7 +602,7 @@ export async function runMove(b, cfg, item, tr) {
     try {
       return finish(await send());
     } catch (err) {
-      if (!err.needs) return toast(friendly(err, item), 'bad'), null;
+      if (!err.needs) return refused(err, item), null;
       needs.keys = err.needs.filter((k) => k !== 'comment');
       needs.required = new Set(needs.keys);
       needs.comment = err.needs.includes('comment');
@@ -600,7 +614,7 @@ export async function runMove(b, cfg, item, tr) {
     body: `${tr.description ? `<p class="muted">${esc(tr.description)}</p>` : ''}
       <div class="form-grid">${needs.keys.map((k) => fieldInput(k, { b, cfg, item, parents, collaborators: [] }, { required: needs.required.has(k) })).join('')}</div>
       <div class="field"><label for="pm-move-comment">Comment${needs.comment ? ' <span class="pm-req">*</span>' : ' (optional)'}</label>
-        <textarea id="pm-move-comment" name="comment" rows="3" data-rich data-mentions ${needs.comment ? 'required' : ''}></textarea></div>`,
+        <textarea id="pm-move-comment" name="comment" rows="3" data-rich data-mentions data-pictures="item:${esc(item.id)}" ${needs.comment ? 'required' : ''}></textarea></div>`,
     onOpen: bindOrgPickers,
     onSubmit: (form) => send({ fields: readFields(form, cfg), comment: form.elements.comment.value.trim() }),
   });

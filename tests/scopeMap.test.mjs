@@ -1,10 +1,10 @@
 /**
- * The CE Scope Map in one.solar (migration 159): everything the old page said arrived word for word, who may look and who may
+ * The CE Scope Map in one.solar (migration 162): everything the old page said arrived word for word, who may look and who may
  * change it, the history, taking changes back, two people at once, telling the other Chief Engineers, and its drawing.
  *
  *   node tests/scopeMap.test.mjs
  *
- * tests/support/scope-map-old.json is what scope-map/index.html had in it before 159 (its empty parts left out).
+ * tests/support/scope-map-old.json is what scope-map/index.html had in it before 162 (its empty parts left out).
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { readOld, differs } from '../orders/js/scope/oldCopy.js';
 
 const old = JSON.parse(readFileSync(new URL('support/scope-map-old.json', import.meta.url), 'utf8'));
 const uuid = (a, b) => `${a}0000000-0000-0000-0000-${String(b).padStart(12, '0')}`;
-// The site's own divisions exist when 159 runs, written a little differently.
+// The site's own divisions exist when 162 runs, written a little differently.
 const DIV = { aero: uuid(1, 1), vd: uuid(1, 2), powertrain: uuid(1, 3), electrical: uuid(1, 4) };
 const SUB = { pack: uuid(2, 1), motor: uuid(2, 2), telemetry: uuid(2, 3), gone: uuid(2, 4) };
 const db = await freshDb({ before: async (d, file) => {

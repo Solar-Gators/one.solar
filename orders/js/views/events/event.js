@@ -10,12 +10,13 @@ import { renderAttachments } from '../../attachments.js';
 import { activityFeed } from '../../activity.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
 import { teamDay } from '../../events/slots.js';
 import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
-  placeOf, attempt, friendly, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
+  placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { lessonCard } from './lessons.js';
@@ -64,10 +65,11 @@ export async function renderEvent(el, ctx) {
   const hostNames = [e.host_id, ...(e.cohosts || [])].filter(Boolean).map((x) => esc(personName(b, x)));
 
   const shift = e.kind === 'shift';
-  const actions = host ? `${!e.cancelled_at ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : ''}
+  const actions = host ? `${!e.cancelled_at ? (e.checkin_open ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : '<button type="button" class="btn btn-primary" data-open-screen>Open check-in and show the code</button>') : ''}
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
         ${shift ? `<a class="btn btn-ghost" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn btn-ghost" href="${eventHref(id, 'edit')}">Edit</a>`}
         ${!shift && mayCreate() ? `<a class="btn btn-ghost" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
+        ${e.invite?.link ? '' : '<button type="button" class="btn btn-ghost" data-copy-link title="Only people who can already see the event can open it">Copy link</button>'}
         ${!e.cancelled_at ? `<button type="button" class="btn btn-ghost" data-checkin-toggle>${e.checkin_open ? 'Close check-in' : 'Open check-in (no screen)'}</button>` : ''}
         <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : shift ? 'Cancel this shift' : 'Cancel the event'}</button>
         ${shift ? '' : '<button type="button" class="btn btn-ghost text-danger" data-delete-event>Delete</button>'}</div></details>` : '';
@@ -82,6 +84,7 @@ export async function renderEvent(el, ctx) {
 
   el.innerHTML = `${takeFlash()}${header(esc(e.title), `${shift ? '<span class="chip-tone tone-purple">Shift</span> ' : ''}${categoryChip(b, e.category_id)} ${phaseChip(e)}${shift ? ` <a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}`, actions)}
     ${e.cancelled_at ? `<div class="alert alert-error" role="status"><strong>Cancelled.</strong> ${esc(e.cancel_note || '')}</div>` : ''}
+    ${host && e.checkin_open && p === 'over' ? '<div class="alert alert-info" role="status" data-left-open>This event is over and check-in is still open. <button type="button" class="link-btn" data-close-checkin>Close it</button></div>' : ''}
     <div data-join-panel></div>
     <section class="card ev-info">
       <dl class="ev-facts">
@@ -121,6 +124,29 @@ export async function renderEvent(el, ctx) {
 }
 
 function bindHostActions(el, e, ctx) {
+  el.querySelector('[data-open-screen]')?.addEventListener('click', async (x) => {
+    const btn = x.currentTarget;
+    // Hours before it starts it's more likely a look at the screen than the real thing.
+    if (new Date(e.starts_at) - Date.now() > 2 * 36e5 && !await ask({ title: 'Open check-in now?', text: `It starts ${whenText(e)}. People can check in as soon as it's open.`, ok: 'Open check-in' })) return;
+    btn.disabled = true;
+    if (await attempt(() => ev.setCheckin(e.id, true))) location.hash = eventHref(e.id, 'screen');
+    else btn.disabled = false;
+  });
+  // The plain address: it lets nobody in who isn't invited. (Events with an invite link have their own box.)
+  el.querySelector('[data-copy-link]')?.addEventListener('click', async () => {
+    const url = `${appUrl('events/')}${eventHref(e.id)}`;
+    el.querySelector('.ev-more').open = false;
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: e.title, url }).catch(() => {});   // closed without sharing: fine
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Link copied. Only people who can already see the event can open it.');
+    } catch {
+      askText({ title: 'Copy this link', label: 'Only people who can already see the event can open it', value: url, readonly: true, ok: 'Close' });
+    }
+  });
+  el.querySelector('[data-close-checkin]')?.addEventListener('click', async () => {
+    if (await attempt(() => ev.setCheckin(e.id, false), 'Check-in closed')) ctx.rerender();
+  });
   el.querySelector('[data-checkin-toggle]')?.addEventListener('click', async () => {
     if (await attempt(() => ev.setCheckin(e.id, !e.checkin_open), e.checkin_open ? 'Check-in closed' : 'Check-in is open')) ctx.rerender();
   });
@@ -438,17 +464,10 @@ async function remind(silent, { e, ctx }) {
 
 /** Check several people in, one after another. Whoever it didn't work for is named and stays picked; one Undo for the rest. */
 async function checkInMany(ids, late, { b, e, ctx, go, box, mine }) {
-  const done = [], failed = [];
-  for (const uid of ids) {
-    if (ids.length > 1) go.textContent = `Checking in ${done.length + failed.length + 1} of ${ids.length}…`;
-    try {
-      await ev.hostCheckIn(e.id, uid, late);
-      done.push(uid);
-    } catch (err) {
-      failed.push([uid, friendly(err)]);
-    }
-  }
-  mine.add = failed.map(([uid]) => uid);
+  const r = await oneByOne(ids, (uid) => ev.hostCheckIn(e.id, uid, late), (uid) => personName(b, uid),
+    (i, n) => { if (n > 1) go.textContent = `Checking in ${i} of ${n}…`; });
+  const done = r.done.map((d) => d.x), { failed } = r;
+  mine.add = failed.map((f) => f.x);
   const here = () => box.isConnected && ctx.rerender();
   const names = (list) => (list.length === 1 ? personName(b, list[0]) : peopleWords(list.length));
   here();
@@ -458,7 +477,7 @@ async function checkInMany(ids, late, { b, e, ctx, go, box, mine }) {
     ctx.rerender();
     toast(stuck.length ? `Still checked in: ${stuck.join(', ')}` : `Undid the check-in of ${names(done)}`, stuck.length ? 'bad' : 'ok');
   };
-  toast([done.length ? `Checked in ${names(done)}.` : '', failed.length ? `Not checked in: ${failed.map(([uid, why]) => `${personName(b, uid)} (${why})`).join(', ')}` : ''].filter(Boolean).join(' '),
+  toast([done.length ? `Checked in ${names(done)}.` : '', failed.length ? `Not checked in: ${failed.map((f) => `${personName(b, f.x)} (${f.why})`).join(', ')}` : ''].filter(Boolean).join(' '),
     failed.length ? 'bad' : 'ok', done.length ? { undo } : {});
 }
 

@@ -1,5 +1,5 @@
 /**
- * The CE Scope Map's data access (migration 159). Everyone on the team reads it; each change is a database function that
+ * The CE Scope Map's data access (migration 162). Everyone on the team reads it; each change is a database function that
  * checks for a Chief Engineer or an Admin, keeps the change in the history and can be taken back.
  */
 import { supabase } from '../supabase.js';

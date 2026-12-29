@@ -249,6 +249,11 @@
   "returns": "text",
   "anon": true
  },
+ "attachment_listed": {
+  "args": "p_path text",
+  "returns": "boolean",
+  "anon": false
+ },
  "attachment_owner": {
   "args": "a attachments",
   "returns": "uuid",
@@ -1249,6 +1254,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_inbox_134": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_notice_updates": {
   "args": "",
   "returns": "jsonb",
@@ -1275,6 +1285,11 @@
   "anon": false
  },
  "my_notice_updates_150": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_notice_updates_158": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -1409,6 +1424,16 @@
   "returns": "void",
   "anon": false
  },
+ "os_picture_words": {
+  "args": "p_text text",
+  "returns": "text",
+  "anon": false
+ },
+ "os_pictures_back": {
+  "args": "p_new text, p_old text",
+  "returns": "text",
+  "anon": false
+ },
  "os_plain_text": {
   "args": "p_text text",
   "returns": "text",
@@ -1459,6 +1484,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_access_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_add_check": {
   "args": "p_item uuid, p_step uuid, p_text text",
   "returns": "jsonb",
@@ -1471,6 +1501,11 @@
  },
  "pm_add_path": {
   "args": "p_item uuid, p_path text, p_label text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "pm_add_picture": {
+  "args": "p_kind text, p_owner uuid, p_picture uuid, p_path text, p_file_name text, p_size bigint, p_mime text",
   "returns": "uuid",
   "anon": false
  },
@@ -1489,6 +1524,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_answer_access": {
+  "args": "p_id uuid, p_yes boolean",
+  "returns": "void",
+  "anon": false
+ },
  "pm_apply_config": {
   "args": "p_project uuid, p jsonb",
   "returns": "jsonb",
@@ -1501,6 +1541,11 @@
  },
  "pm_archived": {
   "args": "p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_ask_access": {
+  "args": "p_space text, p_level text, p_note text",
   "returns": "jsonb",
   "anon": false
  },
@@ -1555,16 +1600,6 @@
   "anon": false
  },
  "pm_delete_key_date": {
-  "args": "p_id uuid",
-  "returns": "void",
-  "anon": false
- },
- "pm_delete_project": {
-  "args": "p_id uuid, p_key text",
-  "returns": "jsonb",
-  "anon": false
- },
- "pm_delete_role": {
   "args": "p_id uuid",
   "returns": "void",
   "anon": false
@@ -1624,6 +1659,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_my_access": {
+  "args": "p_project uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_my_caps": {
   "args": "",
   "returns": "jsonb",
@@ -1667,6 +1707,11 @@
  "pm_remove_check": {
   "args": "p_item uuid, p_step uuid",
   "returns": "jsonb",
+  "anon": false
+ },
+ "pm_remove_picture": {
+  "args": "p_id uuid",
+  "returns": "text",
   "anon": false
  },
  "pm_remove_ref": {
@@ -1759,11 +1804,6 @@
   "returns": "void",
   "anon": false
  },
- "pm_save_role": {
-  "args": "p_project uuid, p_id uuid, p jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
  "pm_save_scenario": {
   "args": "p_project uuid, p_id uuid, p jsonb",
   "returns": "jsonb",
@@ -1817,6 +1857,11 @@
  "pm_set_ref_qty": {
   "args": "p_ref uuid, p_qty numeric",
   "returns": "void",
+  "anon": false
+ },
+ "pm_space_people": {
+  "args": "p_project uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "pm_start_by_itself": {
@@ -2537,6 +2582,11 @@
  "waiting_people": {
   "args": "",
   "returns": "TABLE(id uuid, full_name text, email text, created_at timestamp with time zone, email_confirmed boolean)",
+  "anon": false
+ },
+ "waiting_removed_before": {
+  "args": "",
+  "returns": "SETOF uuid",
   "anon": false
  },
  "withdraw_request": {

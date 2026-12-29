@@ -225,6 +225,39 @@ test('Ordering several at once: the ones that worked are unticked when one could
   await expect(page.locator('#b-number')).toHaveValue('6046');
 });
 
+test('Ordering several at once: the vendor\'s box ticks only theirs, the total adds up, and ticking alone orders nothing', async ({ page }) => {
+  await signUp(page, { name: 'Tia Treasurer', email: 'batch-vendor@ufl.edu', password }, ['treasurer']);
+  for (const [no, title, vendor, price] of [['SG27-721', 'Brake pads', 'Vendor A', 84], ['SG27-722', 'Bolts', 'Vendor A', 22.4], ['SG27-723', 'Epoxy', 'Vendor B', 61.2], ['SG27-724', 'Tape', '', 3], ['SG27-725', 'Glue', '', 4]]) {
+    await request(page, no, title, 'Approved');
+    await sql(page, `delete from request_items where request_id = (select id from requests where request_number = '${no}')`);
+    await sql(page, `insert into request_items (request_id, item_name, vendor, quantity, unit_price) select id, '${title}', '${vendor}', 1, ${price} from requests where request_number = '${no}'`);
+  }
+  await open(page, '/orders/#/treasurer', '#batch > summary');
+  await page.click('#batch > summary');
+  const group = (name) => page.locator('#batch fieldset', { hasText: name });
+  const total = page.locator('#batch-total');
+  await expect(page.locator('#batch input:checked')).toHaveCount(0);
+  await expect(total).toBeEmpty();
+  await expect(page.locator('#batch [data-vendor]')).toHaveCount(1);   // one order, or no vendor named: nothing to tick together
+  await group('Vendor A').locator('[data-vendor]').check();
+  await expect(total).toHaveText('2 picked, $106.40');
+  await expect(page.locator('#batch-go')).toHaveText('Mark 2 as ordered');
+  if (process.env.SHOTS) await page.locator('#batch').screenshot({ path: `${process.env.SHOTS}/13-vendor-laptop.png` });
+  await group('Vendor A').locator('[name="pick"]').first().uncheck();
+  expect(await group('Vendor A').locator('[data-vendor]').evaluate((b) => [b.checked, b.indeterminate])).toEqual([false, true]);
+  await group('Vendor A').locator('[data-vendor]').check();
+  await group('Vendor B').locator('[name="pick"]').check();
+  await expect(total).toHaveText('3 picked, $167.60');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.waitForTimeout(800);
+  if (process.env.SHOTS) await page.locator('#batch').screenshot({ path: `${process.env.SHOTS}/13-vendor-phone.png` });
+  expect(await sql(page, `select distinct status from requests`)).toEqual([{ status: 'Approved' }]);
+  await group('Vendor B').locator('[name="pick"]').uncheck();
+  await page.fill('#b-number', '6047');
+  await page.click('#batch-go');
+  await expect.poll(() => sql(page, `select request_number n from requests where status = 'Ordered' order by 1`)).toEqual([{ n: 'SG27-721' }, { n: 'SG27-722' }]);
+});
+
 /** Writes in the comment box, as typing does. */
 const comment = async (page, words) => {
   await page.locator('[data-comment-form] .rt-area').click();

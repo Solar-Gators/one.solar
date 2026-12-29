@@ -20,6 +20,7 @@ import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
 import { itemFiles, addBox } from './itemFiles.js';
 import { filesIn } from '../../attachments.js';
+import { forText } from '../../textPictures.js';
 import { answerHtml, answerBox, answersOf, giveFiles, isAnswer } from '../../answers.js';
 import { renderItemFiles, isSpDoc } from './spFiles.js';
 import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems } from '../../related.js';
@@ -41,11 +42,10 @@ const PINS_SHOWN = 3;        // pinned comments before "Show all"
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
-  const b = await loadBase();
-  const item = await pm.itemByKey(params.id.toUpperCase());
+  const [b, item] = await Promise.all([loadBase(), pm.itemByKey(params.id.toUpperCase())]);
   if (!item) {
     el.innerHTML = `<section class="card no-access"><h1>No item "${esc(params.id)}"</h1><p>It doesn't exist, or it's in a Space you can't see.</p>
-      <div class="form-actions"><a class="btn btn-primary" href="#/projects">My work</a></div></section>`;
+      <div class="form-actions">${/^[A-Z][A-Z0-9]*-\d+$/i.test(params.id) ? `<button type="button" class="btn" data-ask-access="works:${esc(params.id)}">Ask for access</button>` : ''}<a class="btn btn-primary" href="#/projects">My work</a></div></section>`;
     return;
   }
   if (item.key !== params.id.toUpperCase()) return void (location.hash = itemHref(item.key)); // it moved projects: its new name
@@ -59,6 +59,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const may = (cap) => can(b, project.id, cap);
   const collab = x.people.filter((p) => p.kind === 'collab').map((p) => p.user_id);
   const watchers = x.people.filter((p) => p.kind === 'watch').map((p) => p.user_id);
+  const texts = `item:${item.id}`;   // whose pictures its texts show (161)
   const mayEdit = !item.archived_at && (may('edit') || (may('create') && (item.owner_id === b.me || item.reporter_id === b.me || collab.includes(b.me))));
   const pending = x.approvals.find((a) => a.status === 'pending');
   const lastDecision = x.approvals.find((a) => a.status === 'rejected');
@@ -68,6 +69,9 @@ export async function renderItem(el, { config, params, rerender }) {
   const otherById = new Map(others.map((o) => [o.id, o]));
   const invIds = x.refs.filter((r) => r.kind === 'inventory').map((r) => r.ref_id);
   const load = softReads();
+  // Needed further down; asked now, with the rest.
+  const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
+  const askShared = mayShare ? pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
   const [live, linkKinds, stock, reserved, partsUsed, relatedFrom] = await Promise.all([
     describeLinks(x.refs),                    // 068: every linked record as it is now, from its own app
     linkTypes().catch(() => []),
@@ -115,7 +119,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (v === undefined || v === null || v === '') return '';
       if (f.type === 'url') return `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v.replace(/^https?:\/\//, '').slice(0, 60))}</a>`;
       if (['user', 'multiuser'].includes(f.type)) return esc([].concat(v).map((id) => personName(b, id)).join(', '));
-      if (f.type === 'longtext' || f.type === 'richtext') return `<div class="pm-rich rt-text">${rich(v)}</div>`;
+      if (f.type === 'longtext' || f.type === 'richtext') return `<div class="pm-rich rt-text">${rich(v, texts)}</div>`;
       if (f.type === 'datetime') return esc(fmtDateTime(v));
       if (f.type === 'date') return esc(fmtDate(v));
       if (f.type === 'currency') return esc(Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
@@ -220,12 +224,12 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   const commentRow = (c) => `<li class="pm-feed-comment${c.deleted_at ? ' is-removed' : ''}" data-comment-id="${esc(c.id)}"><div class="pm-comment-head">${c.author_id ? avatar(b, c.author_id) : '<span class="pm-avatar">⚙</span>'}
       <strong>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}</strong> <span class="muted small">${esc(fmtDateTime(c.created_at))}${c.edited_at ? ' · edited' : ''}</span></div>
-    <div class="pm-rich rt-text" data-comment-body="${esc(c.id)}">${rich(c.body)}</div>${commentTools(c)}</li>`;
+    <div class="pm-rich rt-text" data-comment-body="${esc(c.id)}">${rich(c.body, texts)}</div>${commentTools(c)}</li>`;
   const liveComments = x.comments.filter((c) => !c.deleted_at);
   const newest = (list) => [...list].sort((a, z) => (a.created_at < z.created_at ? 1 : -1));
   // 139: pinned comments, newest first: what was measured or decided, without reading the whole conversation
   const pins = newest(liveComments.filter((c) => c.pinned_at));
-  const pinRow = (c, n) => `<li${n >= PINS_SHOWN ? ' data-pin-more hidden' : ''}><div class="pm-rich rt-text">${rich(c.body)}</div>
+  const pinRow = (c, n) => `<li${n >= PINS_SHOWN ? ' data-pin-more hidden' : ''}><div class="pm-rich rt-text">${rich(c.body, texts)}</div>
       <div class="pm-comment-tools"><span>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}, ${esc(fmtDate(c.created_at))}</span><button type="button" data-go-comment="${esc(c.id)}">See comment</button>${mayEdit ? `<button type="button" data-pin="${esc(c.id)}">Unpin</button>` : ''}</div></li>`;
   const feed = (tab) => {
     const rows = tab === 'comments' ? newest(x.comments).map(commentRow)
@@ -239,8 +243,7 @@ export async function renderItem(el, { config, params, rerender }) {
             ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-check-del="${esc(c.id)}" aria-label="Remove">✕</button>` : ''}</li>`;
   const checkCount = (list) => (list.length ? `<span class="muted">${list.filter((c) => c.done).length}/${list.length}</span>` : '');
   // Shared with alumni: a card says so (and how to stop); not shared yet: "Share with alumni…" is in the ⋯ menu.
-  const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
-  const shared = mayShare ? await pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
+  const shared = await askShared;
   const alumniCard = shared ? await alumniShareCard({ projectId: project.id, itemId: item.id, mayEdit: may('edit'), what: 'this item' }) : '';
   const iWatch = watchers.includes(b.me);
   const watchTitle = `${iWatch ? 'You\'re watching' : 'Watch'} (${watchers.length ? watchers.map((id) => personName(b, id)).join(', ') : 'nobody yet'})`;
@@ -265,11 +268,10 @@ export async function renderItem(el, { config, params, rerender }) {
 
   // Only looking: say why, and how to change that (118)
   const team = b.subsystemById.get(project.subsystem_id);
-  const leads = mayEdit || !team || !b.myOrg ? [] : (await pm.subsystemLeads(team.id).catch(() => [])).map((id) => personName(b, id));
   const readOnly = mayEdit || may('transition') || item.archived_at || project.archived_at ? '' : `<div class="alert alert-info pm-readonly"><strong>You can look at this, but not change it.</strong> ${
     !b.myOrg ? `You haven't picked your subsystem yet${team ? `, and only people in ${esc(team.name)} change its work` : ''}. <a href="${esc(appUrl('account/'))}">Pick yours in My account</a>.`
-      : team ? `Only people in ${esc(team.name)} change its work. Need to? Ask ${leads.length ? esc(leads.join(' or ')) : 'its lead'}${may('comment') ? ', or leave a comment below' : ''}.`
-        : 'Ask whoever leads this Space to add you.'}</div>`;
+      : team ? `Only people in ${esc(team.name)} change its work. ${may('comment') ? 'You can still leave a comment.' : ''}`
+        : 'Only people who work in this Space change its work.'} <button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button></div>`;
 
   el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${esc(lastAt(projectHref(project.key)))}" data-up>‹ ${esc(project.name)}</a>
     ${header(`${typeBadge(type)} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
@@ -296,10 +298,10 @@ export async function renderItem(el, { config, params, rerender }) {
     <div class="pm-item">
       <div class="pm-item-main">
         <section class="card" data-desc-card><h2>${process ? esc(labelOf('description')) : 'What\'s expected'} ${mayEdit && item.description ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
-          <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
+          <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description, texts)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
           ${item.acceptance || mayEdit ? `<h3>Done means</h3><div data-row="acceptance">${mayEdit
-            ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
-            : `<div class="pm-rich rt-text">${rich(item.acceptance)}</div>`}</div>` : ''}</section>
+            ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance, texts)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
+            : `<div class="pm-rich rt-text">${rich(item.acceptance, texts)}</div>`}</div>` : ''}</section>
 
         <section class="card pm-answers" data-answers hidden></section>
 
@@ -341,7 +343,7 @@ export async function renderItem(el, { config, params, rerender }) {
         <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
-          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions required></textarea>
+          ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions data-pictures="${texts}" required></textarea>
             <div class="form-actions">${mayEdit ? '<label class="btn btn-ghost btn-sm pm-file-pick" title="Or paste or drop one. It goes in Files &amp; links.">Add a photo<input type="file" accept="image/*" multiple data-photo-pick></label>' : ''}${enterHint()}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
@@ -381,7 +383,7 @@ export async function renderItem(el, { config, params, rerender }) {
   // a photo or file pasted or dropped anywhere on the item goes in Files & links (a drop would otherwise leave the page)
   const body = el.querySelector('.pm-item');
   const take = (e, data) => {
-    const list = filesIn(data);
+    const list = forText(e.target, data) ? [] : filesIn(data);   // over a text, a picture goes in the text (textPictures.js)
     if (!list.length) return;
     e.preventDefault();
     e.stopPropagation();
@@ -478,7 +480,7 @@ export async function renderItem(el, { config, params, rerender }) {
   el.querySelector('[data-rename-title]')?.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), renameTitle(e.currentTarget)));
   const editDescription = () => {
     const box = el.querySelector('[data-desc]');
-    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-typing="${descBox}" data-rich data-mentions>${esc(item.description || '')}</textarea>
+    box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-typing="${descBox}" data-rich data-mentions data-pictures="${texts}">${esc(item.description || '')}</textarea>
       <div class="hint">Type @ to mention someone. Ctrl+Enter saves, Esc cancels.</div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel-desc>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>`;
     const form = box.querySelector('form');
@@ -495,7 +497,7 @@ export async function renderItem(el, { config, params, rerender }) {
       btn.textContent = 'Save';
     };
     form.onsubmit = (e) => (e.preventDefault(), save());
-    form.addEventListener('keydown', (e) => !e.target.matches('textarea') ? null : (e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? (e.preventDefault(), save()) : e.key === 'Escape' && text() === (item.description || '') ? done() : null));
+    form.addEventListener('keydown', (e) => !e.target.matches('textarea') ? null : (e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? (e.preventDefault(), form.requestSubmit()) : e.key === 'Escape' && text() === (item.description || '') ? done() : null));
     form.querySelector('[data-cancel-desc]').onclick = async () => (text() === (item.description || '') || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) && done();
   };
   const commentBox = (id) => `item:${item.id}:c:${id}`;
@@ -504,7 +506,7 @@ export async function renderItem(el, { config, params, rerender }) {
     const at = el.querySelector(`[data-comment-body="${CSS.escape(c.id)}"]`);
     if (!at || at.querySelector('form')) return;
     const name = commentBox(c.id);
-    at.innerHTML = `<form class="pm-desc-form"><textarea rows="3" aria-label="Your comment" data-typing="${name}" data-rich data-mentions required>${esc(c.body)}</textarea>
+    at.innerHTML = `<form class="pm-desc-form"><textarea rows="3" aria-label="Your comment" data-typing="${name}" data-rich data-mentions data-pictures="${texts}" required>${esc(c.body)}</textarea>
       <div class="form-actions">${enterHint()}<button type="button" class="btn btn-ghost btn-sm" data-cancel>Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save</button></div></form>`;
     const form = at.querySelector('form');
     const text = () => form.querySelector('textarea').value;
@@ -518,7 +520,7 @@ export async function renderItem(el, { config, params, rerender }) {
     };
     form.onsubmit = (e) => (e.preventDefault(), e.stopPropagation(), save());
     form.querySelector('[data-cancel]').onclick = async () => (text() === c.body || (await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true })))
-      && (typed(name), (at.innerHTML = rich(c.body)));
+      && (typed(name), (at.innerHTML = rich(c.body, texts)));
   };
   const reopenComments = () => liveComments.filter((c) => c.author_id === b.me && typingOn(commentBox(c.id))).forEach(editComment);
   /**
@@ -566,7 +568,7 @@ export async function renderItem(el, { config, params, rerender }) {
     holder.querySelector('[data-ief-cancel]').onclick = close;
     holder.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), close());
-      else if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA' && (e.ctrlKey || e.metaKey)) (e.preventDefault(), save());
+      else if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA' && (e.ctrlKey || e.metaKey)) (e.preventDefault(), holder.requestSubmit());
     });
     // a pick saves at once; typing waits for Enter or Save
     holder.addEventListener('change', (e) => {

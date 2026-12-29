@@ -4,7 +4,7 @@
 --   Guests, former members, signed-out visitors and people's AIs get nothing.
 -- Nobody reads or writes these tables directly: everything goes through the functions below, which check.
 -- What the old page said (scope-map/index.html) is at the end of this file, word for word: tests/scopeMap.test.mjs compares it.
-select public.migration_begin(159);
+select public.migration_begin(162);
 
 /**
  * One row for a topic, the rule of a place where circles meet, or a division's own text. `body` holds everything a person can
@@ -523,4 +523,4 @@ begin
   insert into scope_history (kind, text) values ('start', 'Everything on the old page moved in (its 2026-2027 version, September 2026)');
 end $$;
 
-select public.migration_done(159, '159_scope_map.sql');
+select public.migration_done(162, '162_scope_map.sql');

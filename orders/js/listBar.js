@@ -22,6 +22,7 @@ const KEY = (id) => `onesolar:list:${id}`;
 const VIEWS = (id) => `onesolar:views:${id}`;
 const GROUP = (id) => `onesolar:list:${id}:group`;
 
+export const rememberGroup = (id, value) => { try { localStorage.setItem(GROUP(id), value); } catch { /* private window: fine */ } };
 /** "Group by" as it was left on this list ('' = no groups), if the list still offers it. */
 export function rememberedGroup(id, options, fallback = '') {
   try {
@@ -126,7 +127,7 @@ export function bindListBar(el, { id, filters, values, onChange, views = null, c
   bar.addEventListener('change', (e) => {
     const g = e.target.closest('[data-list-group]');
     if (g) {
-      try { localStorage.setItem(GROUP(id), g.value); } catch { /* private window: fine */ }
+      rememberGroup(id, g.value);
       const menu = g.closest('details');
       menu.open = false;
       onGroup?.(g.value);

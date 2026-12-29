@@ -17,7 +17,7 @@ const CANCEL = '[data-cancel], [data-close], [data-pick-cancel], [data-report-ca
 const half = new WeakMap();   // dialog → Map(field → what was in it before, or null: changed, whatever it says now)
 const before = new WeakMap();   // field → what was in it when they came to it
 
-const valueOf = (f) => (f.isContentEditable ? `${f.textContent.trim()}${f.querySelectorAll('img').length}`
+const valueOf = (f) => (f.isContentEditable ? f.closest('.rt')?.querySelector('.rt-src')?.value ?? `${f.textContent.trim()}${f.querySelectorAll('img').length}`
   : ['checkbox', 'radio'].includes(f.type) ? String(f.checked) : f.multiple && f.options ? [...f.selectedOptions].map((o) => o.value).join('\n') : f.value);
 const fieldOf = (el) => el.closest?.('[contenteditable="true"]') || el;
 

@@ -24,6 +24,7 @@ import { startRichText } from '../../shared/rich-text.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
 import { ask } from '../../shared/ask.js';
+import { askAhead, dropAhead } from './ahead.js';
 import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './access.js';
@@ -114,7 +115,7 @@ function showRejoinedNotice() {
   let box = document.getElementById('people-flag');
   const ok = auth.signedIn && auth.can('users.manage') && Number(config.schemaVersion) >= 35;
   if (!ok) return box?.remove();
-  rejoined ||= Promise.all([api.listRemovedPeople(), api.listProfiles()])
+  rejoined ||= Promise.all([askAhead('removed', api.listRemovedPeople), askAhead('people', api.listProfiles)])   // People draws the same two lists
     .then(([removed, people]) => people.filter((p) => rejoinedFlag(p, removed)))
     .catch(() => []);
   rejoined.then((list) => {
@@ -442,7 +443,7 @@ async function main() {
   // Going to another page closes the menus. The same page drawn again, or for the first time, leaves one that was just opened.
   let drawn = '';
   const leaving = () => { const was = drawn; drawn = location.hash; if (was && was !== drawn) closeMenus(); };
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), leaving(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), leaving(), updateChrome(), dropAhead(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

@@ -6,7 +6,7 @@ import { esc, fmtDate, fmtDateTime, fmtMoney, askText, softReads } from '../../u
 import { todayISO } from '../../projects/schedule.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
-import { relDay } from '../../projects/core.js';
+import { LEVELS, relDay } from '../../projects/core.js';
 import { projectHref, itemHref, personName, avatar, can, rich, dueChip, attempt, invalidate } from './kit.js';
 import { progressBar } from './projects.js';
 import { updateCard, bindUpdateCard } from './updates.js';
@@ -22,17 +22,14 @@ export async function renderOverview(el, scope) {
   const load = softReads();
   const [{ items: all }, counts, updates, people, events, alumniCard, spend, late, whole] = await Promise.all([
     pm.searchAll({ project: project.id, cars: only, sort: 'rank' }, 3000), quickCounts(scope),
-    load(pm.spaceUpdates(project.id), [], 'its updates'), project.subsystem_id ? load(pm.subsystemPeople(project.subsystem_id), [], 'who is in the subsystem') : [], pm.events({ projectIds: [project.id], limit: 15 }),
+    load(pm.spaceUpdates(project.id), [], 'its updates'), load(pm.spacePeople(project.id), { people: [] }, 'who works here'), pm.events({ projectIds: [project.id], limit: 15 }),
     project.archived_at ? '' : alumniShareCard({ projectId: project.id, mayEdit: can(b, project.id, 'edit'), what: 'this Space', heading: 'h2', compact: true }),
     load(pm.projectSpend(project.id), null, 'what it spent'),   // 060
     load(pm.orderWarnings(project.id), [], 'late orders'),   // 061
     project.subsystem_id ? load(pm.subsystemSpend(project.id), null, "the subsystem's orders") : null,   // 097
   ]);
   const keyOf = new Map((await pm.itemsByIds([...new Set(events.map((e) => e.item_id).filter(Boolean))])).map((i) => [i.id, i.key]));
-  const roleName = (m) => cfg.roles.find((r) => r.id === m.role_id)?.name || '';
   const latest = events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(e.summary)}${keyOf.get(e.item_id) && !e.summary.includes(keyOf.get(e.item_id)) ? ` <a href="${itemHref(keyOf.get(e.item_id))}">${esc(keyOf.get(e.item_id))}</a>` : ''}</li>`);
-  const added = new Set(cfg.members.map((m) => m.user_id));
-  const crew = project.subsystem_id ? people.filter((x) => !added.has(x.user_id) && b.personById.get(x.user_id)) : [];
 
   el.innerHTML = `${load.note()}<div class="pm-summary">
     ${updateCard(b, project, updates)}
@@ -40,14 +37,12 @@ export async function renderOverview(el, scope) {
     ${comingUp(b, project, all)}
     ${bigPieces(b, cfg, all)}
     <section class="card"><h2>People</h2>
-      <ul class="pm-mini">${project.lead_id ? `<li>${avatar(b, project.lead_id)} ${esc(personName(b, project.lead_id))} <span class="muted">Space lead</span></li>` : ''}
-        ${cfg.members.filter((m) => m.user_id !== project.lead_id).map((m) => `<li>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))} <span class="muted">${esc(roleName(m))}</span></li>`).join('')}
-        ${crew.filter((x) => x.user_id !== project.lead_id).map((x) => `<li>${avatar(b, x.user_id)} ${esc(personName(b, x.user_id))} <span class="muted">${x.leads ? 'Subsystem lead' : 'In the subsystem'}</span></li>`).join('')}</ul>
-      <p class="muted small">${project.visibility === 'team' ? 'Everyone on the team can see this Space.' : 'Only the people here can see this Space.'}${can(b, project.id, 'members') ? ` <a href="${projectHref(project.key, 'settings/people')}">Add people or change roles</a>` : ''}</p>
+      <ul class="pm-mini">${people.people.filter((x) => x.level !== 'sees').map((x) => `<li>${avatar(b, x.id)} ${esc(personName(b, x.id))} <span class="muted">${esc(LEVELS[x.level])}</span></li>`).join('')}</ul>
+      <p class="muted small">${project.visibility === 'team' ? 'Everyone on the team can see this Space.' : 'Only the people here can see this Space.'}${can(b, project.id, 'members') ? ` <a href="${projectHref(project.key, 'settings/people')}">Add people, or change what they can do</a>` : ''}</p>
     </section>
     ${spendCard(b, project, spend, late, whole)}
     ${alumniCard}
-    ${project.description.includes('\n') || project.description.length > 160 ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description)}</div></section>` : ''}
+    ${project.description.includes('\n') || project.description.length > 160 || project.description.includes('](picture:') ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description, `space:${project.id}`)}</div></section>` : ''}
     <details class="card pm-wide pm-latest"><summary><strong>What changed lately</strong></summary>
       ${latest.length ? `<ul class="pm-activity">${latest.join('')}</ul>` : '<p class="muted">Nothing has happened yet.</p>'}</details></div>`;
 
