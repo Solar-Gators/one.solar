@@ -10,7 +10,7 @@
  *   projects/  #/projects/… (051)
  *   events/    #/events/… (064)
  *   vault/     #/vault, #/vault/s/<subsystem>, #/vault/f/<folder> (129): PLM Vault
- *   scope-map/ #/scope, #/scope/list… (156): the CE Scope Map
+ *   scope-map/ #/scope, #/scope/list… (159): the CE Scope Map
  *   account/   #/account: My account & notifications, for all of one.solar; #/account/ai: Your AI (130)
  *   help/      #/help: Help and "Your first week", for all of one.solar
  *   inbox/     #/inbox: what's waiting on you in every app (the bell); #/deleted: recently deleted, from every app

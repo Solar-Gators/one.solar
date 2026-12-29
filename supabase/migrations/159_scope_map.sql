@@ -4,7 +4,7 @@
 --   Guests, former members, signed-out visitors and people's AIs get nothing.
 -- Nobody reads or writes these tables directly: everything goes through the functions below, which check.
 -- What the old page said (scope-map/index.html) is at the end of this file, word for word: tests/scopeMap.test.mjs compares it.
-select public.migration_begin(156);
+select public.migration_begin(159);
 
 /**
  * One row for a topic, the rule of a place where circles meet, or a division's own text. `body` holds everything a person can
@@ -165,9 +165,16 @@ as $$ select coalesce((select d.name from org_divisions d where p_kind = 'divisi
 
 -- ---- Telling the other Chief Engineers -------------------------------------------------------------------------------
 
-alter table public.os_notices drop constraint if exists os_notices_kind_check;
-alter table public.os_notices add constraint os_notices_kind_check
-  check (kind in ('eval_shared', 'event_cancelled', 'role', 'order', 'sponsor_lead', 'joined', 'wiring', 'paid_back', 'handover', 'scope'));
+-- One more kind of notice, next to whichever there are by now.
+do $$
+declare v_kinds text;
+begin
+  select string_agg(distinct quote_literal(m[1]), ', ') into v_kinds from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') m
+  where c.conname = 'os_notices_kind_check' and c.conrelid = 'public.os_notices'::regclass and m[1] <> 'scope';
+  if v_kinds is null then raise exception 'os_notices has no list of kinds to add to'; end if;
+  alter table public.os_notices drop constraint os_notices_kind_check;
+  execute format('alter table public.os_notices add constraint os_notices_kind_check check (kind in (%s, %L))', v_kinds, 'scope');
+end $$;
 
 /** The Chief Engineers of a division on the map, from People. */
 create or replace function public.scopex_chiefs(p_ce text)
@@ -196,12 +203,12 @@ as $$
 $$;
 
 do $$ begin
-  if to_regprocedure('public.my_notice_updates_150()') is null then alter function public.my_notice_updates() rename to my_notice_updates_150; end if;
+  if to_regprocedure('public.my_notice_updates_before_scope()') is null then alter function public.my_notice_updates() rename to my_notice_updates_before_scope; end if;
 end $$;
 /** What was there, with changes to the CE Scope Map. Run as the person. */
 create or replace function public.my_notice_updates()
 returns jsonb language sql stable set search_path = public, pg_temp as $$
-  select my_notice_updates_150() || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'scope', 'kind', 'scope', 'title', s.title, 'note', s.body,
+  select my_notice_updates_before_scope() || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'scope', 'kind', 'scope', 'title', s.title, 'note', s.body,
       'href', 'scope-map/#/scope/changes', 'at', s.created_at, 'unread', s.read_at is null)) from os_notices s where s.user_id = auth.uid() and s.kind = 'scope'), '[]');
 $$;
 
@@ -516,4 +523,4 @@ begin
   insert into scope_history (kind, text) values ('start', 'Everything on the old page moved in (its 2026-2027 version, September 2026)');
 end $$;
 
-select public.migration_done(156, '156_scope_map.sql');
+select public.migration_done(159, '159_scope_map.sql');

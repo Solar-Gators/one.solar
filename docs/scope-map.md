@@ -1,7 +1,7 @@
 # CE Scope Map
 
 Who owns what on the car, and what happens where Chief Engineers meet: 53 topics in four circles, one for each division.
-Address: **`/scope-map/`**. Needs [`156_scope_map.sql`](../supabase/migrations/156_scope_map.sql).
+Address: **`/scope-map/`**. Needs [`159_scope_map.sql`](../supabase/migrations/159_scope_map.sql).
 
 The words came from the old page, unchanged. They are **preliminary**: the page says so until a Chief Engineer or an Admin
 has marked every topic as checked.

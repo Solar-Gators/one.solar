@@ -1,6 +1,6 @@
 /**
  * CE Scope Map: #/scope/map, /list, /rules ("Where two meet") and /changes; ?topic=, ?division= or ?rule= opens one beside it.
- * Who owns what on the car. Everyone on the team looks; Chief Engineers and Admins change it (156), and every change can be
+ * Who owns what on the car. Everyone on the team looks; Chief Engineers and Admins change it (159), and every change can be
  * taken back. Phones open on the list. The panel and its forms: panel.js. The drawing's sums: ../../scope/shape.js.
  */
 import { esc, fmtDate, fmtDateTime, moreMenu } from '../../ui.js';
@@ -61,7 +61,7 @@ const QUICK = {
 };
 
 export async function renderScope(el, ctx) {
-  if (Number(ctx.config.schemaVersion) < 156) {
+  if (Number(ctx.config.schemaVersion) < 159) {
     el.innerHTML = '<section class="card no-access"><h1>The CE Scope Map is being moved</h1><p>The database needs an update first. Try again in a few minutes.</p></section>';
     return;
   }

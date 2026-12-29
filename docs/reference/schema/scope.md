@@ -16,27 +16,27 @@ Read: only through functions
 
 ## Functions the website calls (8)
 
-- `scope_add(body jsonb)` → jsonb · 156:279
-- `scope_changes(before bigint, topic text)` → jsonb · 156:415
-- `scope_check(id text, on bool, version int)` → jsonb · 156:305
-- `scope_home()` → jsonb · 156:394
-- `scope_places(places jsonb)` → jsonb · 156:320
-- `scope_remove(id text)` → jsonb · 156:295
-- `scope_save(kind text, id text, set jsonb, was jsonb)` → jsonb · 156:262
-- `scope_undo(change bigint, later bool)` → jsonb · 156:346
+- `scope_add(body jsonb)` → jsonb · 159:286
+- `scope_changes(before bigint, topic text)` → jsonb · 159:422
+- `scope_check(id text, on bool, version int)` → jsonb · 159:312
+- `scope_home()` → jsonb · 159:401
+- `scope_places(places jsonb)` → jsonb · 159:327
+- `scope_remove(id text)` → jsonb · 159:302
+- `scope_save(kind text, id text, set jsonb, was jsonb)` → jsonb · 159:269
+- `scope_undo(change bigint, later bool)` → jsonb · 159:353
 
 ## Helpers, only used inside the database (13)
 
-- `scopex_ces(p text)` → text[] · 156:85
-- `scopex_chiefs(ce text)` → uuid[] · 156:173
-- `scopex_clean(kind text, key text, value jsonb)` → jsonb · 156:90
-- `scopex_edits(user uuid)` → bool · 156:48
-- `scopex_hold(kind text, id text)` → scope_records · 156:246
-- `scopex_me()` → text · 156:70
-- `scopex_name(kind text, body jsonb)` → text · 156:162
-- `scopex_need_edit()` → void · 156:62
-- `scopex_need_look()` → void · 156:55
-- `scopex_part(body jsonb, key text)` → jsonb · 156:77
-- `scopex_put(kind text, id text, new jsonb, text text, takes_back bigint)` → bigint · 156:211
-- `scopex_tell(kind text, id text, before jsonb, after jsonb, text text)` → void · 156:185
-- `scopex_words(keys text[])` → text · 156:153
+- `scopex_ces(p text)` → text[] · 159:85
+- `scopex_chiefs(ce text)` → uuid[] · 159:180
+- `scopex_clean(kind text, key text, value jsonb)` → jsonb · 159:90
+- `scopex_edits(user uuid)` → bool · 159:48
+- `scopex_hold(kind text, id text)` → scope_records · 159:253
+- `scopex_me()` → text · 159:70
+- `scopex_name(kind text, body jsonb)` → text · 159:162
+- `scopex_need_edit()` → void · 159:62
+- `scopex_need_look()` → void · 159:55
+- `scopex_part(body jsonb, key text)` → jsonb · 159:77
+- `scopex_put(kind text, id text, new jsonb, text text, takes_back bigint)` → bigint · 159:218
+- `scopex_tell(kind text, id text, before jsonb, after jsonb, text text)` → void · 159:192
+- `scopex_words(keys text[])` → text · 159:153

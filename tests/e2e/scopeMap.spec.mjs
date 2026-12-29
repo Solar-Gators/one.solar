@@ -1,5 +1,5 @@
 /**
- * The CE Scope Map (156), clicked through on the fake backend: a member looks and can't change anything; a Chief Engineer edits,
+ * The CE Scope Map (159), clicked through on the fake backend: a member looks and can't change anything; a Chief Engineer edits,
  * takes it back, marks a topic as checked, moves a label by hand and with the keyboard, adds and removes a topic; two people at
  * the same part; what a browser kept from the old page; the list on a phone; print. No console errors.
  */
