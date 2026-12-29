@@ -1422,10 +1422,10 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 :root { --face: #0b2545; --slate: #64748b; --shape-on: var(--blue); --shape-off: #7b8794; }
 :root[data-theme="dark"] { --face: #2c5687; --slate: #94a3b8; --shape-off: #93a4b8; }
 
-/* The site's one palette for groups of things: divisions, the CE Scope Map, budget categories, event stats. Never green, red or
-   amber, which mean something. The light ones are also in TONES (shared/look.js) and update 165; tests/look.test.mjs compares. */
-:root { --tone-1: #257de0; --tone-2: #a86099; --tone-3: #07519d; --tone-4: #a191f2; --tone-5: #5531f0; --tone-6: #891579; --tone-0: #9aa5b4; }
-[data-theme="dark"] { --tone-1: #4c9bf5; --tone-2: #b774c7; --tone-3: #1467c2; --tone-4: #c8b7ff; --tone-5: #6e40fe; --tone-6: #bd0ba7; --tone-0: #6b7c93; }
+/* The site's one palette for groups of things: divisions, the CE Scope Map, budget categories, event stats. Never green or
+   red, which mean something. 4 and 5 are UF's blue and orange; 1 is faint on white, so its marks have an edge. The light ones are also in TONES (shared/look.js) and update 165; tests/look.test.mjs compares. */
+:root { --tone-1: #f5c400; --tone-2: #2a9db5; --tone-3: #7b3b5e; --tone-4: #0021a5; --tone-5: #fa4616; --tone-6: #9a4fd6; --tone-0: #9aa5b4; }
+[data-theme="dark"] { --tone-1: #ffd21f; --tone-2: #6fd3e6; --tone-3: #a14f7d; --tone-4: #4d6bff; --tone-5: #ff6a3d; --tone-6: #c58af0; --tone-0: #6b7c93; }
 
 /* The named tones people pick from (COLOR_TONES in orders/js/ui.js) */
 .tone-gray   { background: #eef1f4; color: #4b5563; border-color: #dfe3e8; }
@@ -1485,8 +1485,9 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .os-tile.is-xl { width: 56px; height: 56px; border-radius: 14px; }
 .os-tile.is-vendor { background: var(--surface); border-color: var(--border); color: var(--text); }
 [data-division] { --ink: var(--division, var(--slate)); }
-.os-tile.is-division { background: color-mix(in srgb, var(--ink) 15%, var(--surface)); color: color-mix(in srgb, var(--ink) 60%, var(--text)); }
-.os-division-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--ink); }
+.os-tile.is-division { background: color-mix(in srgb, var(--ink) 15%, var(--surface)); color: color-mix(in srgb, var(--ink) 45%, var(--text)); }
+[data-theme="dark"] .os-tile.is-division { color: color-mix(in srgb, var(--ink) 45%, var(--text)); }   /* lighter: plum is dark, and the lines are thin */
+.os-division-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 75%, #000); }
 .os-division-edge { border-top: 3px solid var(--ink); }
 
 /* Faces: navy for everybody */
