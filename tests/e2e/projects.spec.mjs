@@ -909,8 +909,8 @@ test.describe('projects', () => {
     expect(tab.every(([, line]) => line === 'none')).toBe(true);
     expect(tab[1][0] - tab[0][0]).toBeGreaterThan(90);   // tabs, not three words run together
     await expect(page.locator('.pm-review .card', { hasText: 'Dates that moved' })).toContainText('Module design');
-    await open(page, '/projects/#/projects/dashboards/workload', '.pm-load');
-    await expect(page.locator('.pm-load')).toContainText(MEMBER.name);
+    await open(page, '/projects/#/projects/dashboards/workload', '.pm-squares');
+    await expect(page.locator('.pm-squares')).toContainText(MEMBER.name);
 
     await signIn(page, MEMBER);
     await open(page, '/projects/#/projects/dashboards', '.pm-dash');

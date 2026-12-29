@@ -15,6 +15,7 @@ import { from } from '../../wayBack.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { judgeSpaces, scheduleHtml } from './onSchedule.js';
 import { factsHtml, needsHelpHtml } from './needsHelp.js';
+import { squaresHtml } from './squares.js';
 import { loadDivisionColors } from '../../../../shared/look.js';
 import { supabase } from '../../supabase.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, cyclesOf, carsAt, otherCarNote } from './cycles.js';
@@ -70,6 +71,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   }
 
   if (tab === 'workload') {
+    const estimated = items.some((i) => Number(i.estimate_hours) > 0);   // the hours only say something where people estimate
     const w = workload(items.map((i) => ({ ...i, owner_id: ownerOf(i) })), b.people.filter((p) => items.some((i) => i.owner_id === p.id)), prefs);
     const cell = (r, wk) => {
       const h = r.byWeek[wk];
@@ -78,16 +80,16 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const bySub = new Map();
     for (const i of items) bySub.set(i.subsystem_id || i.division_id || '', (bySub.get(i.subsystem_id || i.division_id || '') || 0) + (Number(i.estimate_hours) || 0));
     const most = Math.max(1, ...bySub.values());
-    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this uses the estimates on open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}
-      <section class="card"><h2>Open work by person and week due</h2>
+    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this uses the estimates on open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${squaresHtml(b, { items, ownerOf, org, to, today })}
+      ${estimated ? `<details class="card pm-hours"><summary>Hours by person and week, from the estimates</summary><h2>Open work by person and week due</h2>
         <div class="table-wrap"><table class="table pm-table pm-load"><thead><tr><th>Person</th><th>Items</th><th>Overdue</th>${w.weeks.map((x) => `<th>Week of ${esc(fmtDate(x))}</th>`).join('')}<th>No date</th><th>Total</th><th>Has (h/week)</th></tr></thead><tbody>
           ${w.rows.filter((r) => r.items).map((r) => `<tr class="${r.id ? '' : 'pm-unassigned'}"><td>${r.id ? `${avatar(b, r.id)} ${esc(personName(b, r.id))}` : '<strong>No owner</strong>'}</td><td>${to({ owner: r.id || 'none' }, r.items)}${r.unestimated ? ` <span class="muted small">(${r.unestimated} not estimated)</span>` : ''}</td>
             <td class="${r.late ? 'is-late' : ''}">${r.late ? `${r.late} h` : ''}</td>${w.weeks.map((wk) => cell(r, wk)).join('')}<td>${r.undated ? `${r.undated} h` : ''}</td><td><strong>${Math.round(r.total * 10) / 10} h</strong></td><td>${r.hours ?? '<span class="muted">—</span>'}</td></tr>`).join('')
             || '<tr><td colspan="12" class="muted">No open items in scope.</td></tr>'}</tbody></table></div>
         <p class="hint">A red week means more estimated hours are due that week than the person says they have.</p>
-        ${about('<p>Each person sets their hours a week on <a href="../account/">My account</a>. Items without an estimate count as 0 hours and are listed as "not estimated".</p>', 'How this works', 'projects-workload')}</section>
-      <section class="card"><h2>Estimated open work by subsystem</h2>${bySub.size ? `<ul class="pm-hbars">${[...bySub].sort((x, y) => y[1] - x[1]).map(([id, h]) => `<li><span>${esc(b.subsystemById.get(id)?.name || b.divisionById.get(id)?.name || 'No subsystem')}</span>
-        <span class="pm-hbar" style="--w:${Math.round((h / most) * 100)}%"></span><span>${Math.round(h)} h</span></li>`).join('')}</ul>` : none('Nothing open.')}</section>`;
+        ${about('<p>Each person sets their hours a week on <a href="../account/">My account</a>. Items without an estimate count as 0 hours and are listed as "not estimated".</p>', 'How this works', 'projects-workload')}
+        <h2>Estimated open work by subsystem</h2>${bySub.size ? `<ul class="pm-hbars">${[...bySub].sort((x, y) => y[1] - x[1]).map(([id, h]) => `<li><span>${esc(b.subsystemById.get(id)?.name || b.divisionById.get(id)?.name || 'No subsystem')}</span>
+        <span class="pm-hbar" style="--w:${Math.round((h / most) * 100)}%"></span><span>${Math.round(h)} h</span></li>`).join('')}</ul>` : none('Nothing open.')}</details>` : ''}`;
     return bindScope();
   }
 

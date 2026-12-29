@@ -1528,12 +1528,12 @@ main:has(.pm-car-stage) > * > .os-next { margin-bottom: 18px; }
 .pm-asking li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pm-asking .card-actions { margin-left: auto; }
 
-/* Dashboards: which Space needs help (wb-13) */
+/* Dashboards: which Space needs help (wb-13), and who has how much (wb-14) */
 .pm-facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .pm-facts > a { display: flex; align-items: center; gap: 10px; padding: 2px; border-radius: var(--r); color: var(--muted); font-size: 13px; line-height: 1.25; text-decoration: none; }
 .pm-facts > a:hover > span:last-child { text-decoration: underline; }
 .pm-facts strong { display: block; color: var(--text); font-size: 24px; line-height: 1.1; }
-.pm-facts .os-tile { width: 36px; height: 36px; }
+.pm-facts .os-tile, .pm-load-free .os-tile { width: 36px; height: 36px; }
 .pm-help { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pm-help th { padding: 4px 10px 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; text-align: left; white-space: nowrap; }
 .pm-help th .os-ico { vertical-align: -2px; }
@@ -1554,6 +1554,29 @@ main:has(.pm-car-stage) > * > .os-next { margin-bottom: 18px; }
 .pm-help-bar.is-blocked i { background: repeating-linear-gradient(135deg, var(--red) 0 2px, var(--st-danger-bg) 2px 5px); opacity: 1; }
 .pm-help-n > .muted::before { content: ""; display: inline-block; width: 92px; }
 .pm-help-k { display: none; }
+.pm-load-free { display: flex; align-items: center; gap: 14px; }
+.pm-load-free > div { flex: 1; min-width: 0; }
+.pm-load-free h2 { margin: 0; font-size: 16px; }
+.pm-load-free p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.pm-squares > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 10px; }
+.pm-squares h2 { margin: 0 auto 0 0; font-size: 16px; }
+.pm-squares-key { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 13px; }
+.pm-squares-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.pm-squares ul { list-style: none; margin: 0; padding: 0; }
+.pm-squares li { display: grid; grid-template-columns: auto 170px minmax(0, 1fr) 28px 84px; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border-soft); font-size: 14px; }
+.pm-squares li strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pm-squares li small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
+.pm-squares li b { text-align: right; }
+.pm-squares .chip-tone { padding: 1px 8px; border-color: var(--st-danger-bd); border-radius: 6px; }
+.pm-sqs { display: flex; flex-wrap: wrap; gap: 4px; border-radius: 6px; text-decoration: none; }
+.pm-sq { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border-radius: 5px; font: 700 12px/1 Inter, sans-serif; font-style: normal; }
+.pm-sq.is-late { background: var(--red); color: var(--surface); }
+.pm-sq.is-late::after { content: "!"; }
+.pm-sq.is-soon { border: 2px solid var(--amber); background: var(--st-warning-bg); }
+.pm-sq.is-later { background: var(--blue); }
+.pm-sq.is-none { border: 1.5px dashed var(--shape-off); }
+.pm-hours > summary { cursor: pointer; font-weight: 600; }
+.pm-hours h2 { margin-top: 18px; font-size: 15px; }
 @media (max-width: 760px) {
   .pm-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pm-help thead { display: none; }
@@ -1568,4 +1591,10 @@ main:has(.pm-car-stage) > * > .os-next { margin-bottom: 18px; }
   .pm-help-bar { display: block; width: 100%; margin: 0 0 3px; }
   .pm-help-n > .muted::before { display: block; width: 0; height: 11px; }
   .pm-help-k { display: inline; color: var(--muted); font-size: 12.5px; }
+  .pm-load-free { flex-wrap: wrap; }
+  .pm-load-free > div { flex: 1 1 200px; }
+  .pm-load-free .btn { width: 100%; justify-content: center; }
+  .pm-squares li { grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px 0; }
+  .pm-squares li .pm-sqs { grid-column: 1 / -1; order: 9; padding: 4px 0; }
+  .pm-squares li b { display: none; }
 }

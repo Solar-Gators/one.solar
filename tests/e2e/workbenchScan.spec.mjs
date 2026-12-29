@@ -93,7 +93,7 @@ test('All work: kind, key, face, late days, and what is stuck at the right; "+ O
   expect(problems).toEqual([]);
 });
 
-test('Dashboards: which Space needs help; every number opens its list, a private Space stays private', async ({ page }) => {
+test('Dashboards: which Space needs help, and who has how much; every number opens its list, a private Space stays private', async ({ page }) => {
   page.setDefaultTimeout(30_000);
   const problems = await watch(page);
   await team(page, 'mel');
@@ -118,6 +118,26 @@ test('Dashboards: which Space needs help; every number opens its list, a private
   await expect(page.locator('.pm-rows')).toContainText('Busbar drawing');
   await page.locator('[data-way-back]').click();
 
+  await open(page, '/projects/#/projects/dashboards/workload', '.pm-squares li');
+  await expect(page.locator('.pm-load-free h2')).toHaveText(/^\d+ items are free to take$/);
+  const rows = page.locator('.pm-squares li');
+  await expect(rows).toHaveCount(3);
+  const sizes = await rows.evaluateAll((l) => l.map((r) => [r.querySelectorAll('.pm-sq').length, Number(r.querySelector('b').textContent)]));
+  expect(sizes.every(([a, b]) => a === b)).toBe(true);
+  expect(sizes.map(([n]) => n)).toEqual(sizes.map(([n]) => n).sort((x, y) => y - x));
+  const mel = rows.filter({ hasText: 'Mel Member' });
+  await expect(mel.locator('small')).toHaveText('Battery');
+  await expect(mel.getByRole('link')).toHaveAccessibleName(/^Mel Member: \d+ open, \d+ late, \d+ due in the next 7 days/);
+  await expect(page.locator('.pm-hours')).toHaveCount(0);   // nobody estimates here
+  await shots(page, 'wb-14');
+  const had = Number(await mel.locator('b').textContent());
+  await mel.getByRole('link').click();
+  await expect(page.locator('.pm-rows tr[data-item]')).toHaveCount(had);
+  await sql(page, `update pm_items set estimate_hours = 3 where title = 'Busbar drawing'`);
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/dashboards/workload', '.pm-hours');
+  await page.locator('.pm-hours > summary').click();
+  await expect(page.locator('.pm-load')).toContainText('Lee Lead');
   await page.goto('/projects/#/projects/dashboards/schedule');
   await expect(page.locator('.pm-sched th', { hasText: 'Milestones' })).toBeVisible();
   expect(problems).toEqual([]);
