@@ -119,6 +119,60 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
   expect(problems).toEqual([]);
 });
 
+test('wb-15: the Calendar starts with this week, says whose each item is, and keeps what is late in one line', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  const { id, space, key } = await team(page);
+  await items(page, space, [
+    { title: 'Example old', owner_id: id.mel, due_date: day(-40) }, { title: 'Example older', owner_id: id.sam, due_date: day(-50) },
+    { title: 'Example today', owner_id: id.mel, due_date: day(0) }, { title: 'Example free', due_date: day(6), start_date: day(1) },
+    { title: 'Example someday' }, { title: 'Example finished', owner_id: id.sam, due_date: day(7) },
+  ]);
+  await sql(page, `update pm_items i set status_id = s.id, category = 'done' from pm_statuses s where i.title = 'Example finished' and s.project_id = i.project_id and s.category = 'done'`);
+  await open(page, `/projects/#/projects/p/${key}/calendar`, '.pm-cal');
+  const entry = (title) => page.locator('.pm-cal-item', { hasText: title });
+  await expect(page.locator('.pm-cal-week')).toHaveCount(5);
+  await expect(page.locator('.pm-cal-week').first().locator('.is-today')).toContainText('Example today');
+  await expect(entry('Example today').locator('.os-avatar')).toHaveAttribute('title', 'Mel Example');
+  await expect(entry('Example free').getByRole('img', { name: 'No owner' })).toHaveText('?');
+  await expect(entry('Example finished').getByRole('img', { name: 'Finished' })).toBeVisible();
+  await expect(page.locator('.pm-cal-item')).toHaveCount(3);   // due dates only
+  await shot(page, 'calendar');
+  await page.getByLabel('Show scheduled work').check();
+  await expect(entry('Starts: Example free')).toHaveCount(1);
+  await page.getByLabel('Show scheduled work').uncheck();
+  await expect(page.locator('.pm-cal-item')).toHaveCount(3);
+
+  // the items without a date are behind a button; one of them gets a date
+  const undated = page.locator('.pm-cal-side');
+  await expect(undated).toHaveCount(0);
+  await page.getByRole('button', { name: 'No date yet 1' }).click();
+  await undated.getByRole('button', { name: 'Pick a date' }).click();
+  await page.locator('#rd-date').fill(day(3));
+  await page.locator('dialog[open] [data-submit]').click();
+  await expect(page.locator(`[data-drop="${day(3)}"]`)).toContainText('Example someday');
+  await expect(page.getByRole('button', { name: /No date yet/ })).toHaveCount(0);
+
+  // the arrows go to real months, Today comes back
+  const title = page.locator('.pm-cal-title'), weeks = await title.textContent();
+  const [y, m] = day(0).split('-').map(Number);
+  const name = (n) => new Date(Date.UTC(y, m - 1 + n, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await page.getByRole('button', { name: 'Later' }).click();
+  await expect(title).toHaveText(name(1));
+  await page.getByRole('button', { name: 'Earlier' }).click();
+  await expect(title).toHaveText(name(0));
+  await expect(page.locator('.pm-cal-late')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(title).toHaveText(weeks);
+
+  // what is late from before: one line that opens exactly those
+  await expect(page.locator('.pm-cal-late')).toContainText('2 from before this week are still open');
+  await page.locator('.pm-cal-late a').click();
+  await expect(page.locator('.pm-table tbody tr')).toHaveCount(2);
+  await expect(page.locator('[data-linked]')).toContainText('Due before');
+  expect(problems).toEqual([]);
+});
+
 test('wb-16: New item: pick the kind by its picture, with your face as the owner and "In a week" as the date', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);

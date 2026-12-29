@@ -21,7 +21,7 @@ can set up a completely new kind of project without a developer.
 | **Board** | A kanban. Columns are a saved mapping of statuses (several statuses can share a column, each column can have a limit); **Group by** puts the cards in rows. Drag a card, or press **Move** on it. **+ Owner** on a card gives it to someone. A card says what it waits on across its top (amber: another item, red: blocked), has a red edge when it's late, and leads with the first picture of its description or files (off for a board: "⋯" → Columns & cards). A Space with nothing in it yet shows one button instead, *+ Add the first item*, on its Board and its List. A request to a builder also says what is asked for, who asked and who builds it. |
 | **List → Backlog** | Unfinished work with what to do first at the top: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional (Settings → Tabs and planning); a Space that uses them has this as a **Backlog** tab of its own. |
 | **Timeline** | A Gantt chart like the team's roadmap slides: drag to plan (with Undo), click for details, draw dependencies, present or export. The forecast, baseline, critical path and what-ifs are under Plan. |
-| **Calendar** | Deadlines, milestones, starts and project events, by month, week or agenda. Drag a deadline to another day. |
+| **Calendar** | Due dates, milestones and project events, by month, week or agenda, each with its owner's face (a dashed "?" when nobody has it, a check when finished). It opens on five weeks from this one; the arrows go to real months. What is late from before is one line on top. Starts show with *Show scheduled work*. Drag an item to another day to change when it's due. |
 | **Files → Links** | Links to the Space's documents anywhere (Teams / SharePoint / OneDrive / GitHub / CAD…). |
 | **Files → SharePoint files** | The recent files in the Space's SharePoint channel folder (Admin → SharePoint channels), a search, and *Open channel folder*. Without a channel, the links show here instead. |
 | **Settings** (the gear) | One page with a list at the side. *Everyday:* About, People, Dates. *How work is set up:* Kinds of work, Statuses, Automatic rules, Who may do what, Templates, Tabs and planning, Archive or delete. Each part has its own Save, and you see only the parts you may change. |
@@ -335,7 +335,7 @@ and key start as Build and MAKE.
   named date ranges (Design, Build, Test) shaded on the timeline; they never move items.
 - An item's *+ Link a record* picks the kind of record inside one dialog (only the kinds your role can link). Events and
   sponsors show a *Projects* card listing the items linked to them.
-- Calendar: *No date yet* lists open undated items; drag one onto a day or use *Pick a date*.
+- Calendar: *No date yet* (a button, for the month and week) opens the open items without a date; drag one onto a day or use *Pick a date*.
 - Board: a parent chip on cards (click to show only that parent's items), a right-click or ⋯ menu (move, assign,
   copy link, add a related item, archive), and *Stand-up*, which walks the board one person at a time with a 2-minute
   clock (arrow keys move on, Esc ends it).
