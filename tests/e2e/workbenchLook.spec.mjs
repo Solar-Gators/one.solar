@@ -155,3 +155,137 @@ test('an item\'s top card: the workflow as a path, one orange move, who, when, s
   await expect(top.locator('[data-step], [data-move-to], [data-ie]')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('an item\'s page: what done means in a frame, the next step, what comes first and what comes after as a picture', async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  const problems = await watch(page);
+  const { item, person, space } = await packSpace(page);
+  const at = async (title) => { await page.goto('about:blank'); await open(page, `/projects/#/projects/item/${item[title].key}`, '[data-feed]'); };
+  await at('Busbar drawing');
+  await expect(page.locator('.pm-target h3')).toHaveText('Done means');
+  await expect(page.locator('.pm-target')).toContainText('Sam can cut the bars');
+  const steps = page.locator('.pm-checklist li'), next = page.locator('.pm-checklist li.is-next');
+  await expect(page.locator('.pm-check-head')).toContainText('2 of 4');
+  await expect(next).toHaveCount(1);
+  await expect(next).toContainText('Add the bolt sizes');
+  await page.locator('[data-card="checklist"]').scrollIntoViewIfNeeded();
+  await shots(page, 'wb-06', { full: true });
+  await steps.nth(2).locator('[data-check]').press('Space');   // with the keyboard
+  await expect(next).toContainText('Ask Sam to check it');
+  await expect(page.locator('.pm-check-head')).toContainText('3 of 4');
+  await steps.nth(3).locator('[data-check]').check();
+  await expect(next).toHaveCount(0);
+  await steps.nth(3).hover();
+  await page.getByRole('button', { name: 'Remove "Ask Sam to check it"' }).click();
+  await expect(steps).toHaveCount(3);
+
+  // the picture: first, this one, then
+  await at('Assemble module 5');
+  const deps = page.locator('.pm-deps');
+  await expect(page.locator('.pm-related h2')).toHaveText('What it depends on');
+  await expect(deps.locator('h4')).toHaveText(['First', 'This item', 'Then']);
+  await expect(deps.locator('.pm-dep')).toHaveCount(3);
+  await expect(deps.locator('.pm-dep').nth(0)).toContainText('Busbar drawing');
+  await expect(deps.locator('.pm-dep').nth(0)).toHaveClass(/is-overdue/);
+  await expect(deps.locator('.pm-dep').nth(2)).toContainText('Assemble module 6');
+  await expect(page.locator('.pm-related .pm-top-hold')).toContainText('Busbar drawing is 2 days late');
+  await expect(page.locator('.pm-target')).toHaveClass(/is-empty/);
+  await page.locator('.pm-related').scrollIntoViewIfNeeded();
+  await shots(page, 'wb-07', { full: true });
+  // adding under it is one button until it's asked for
+  await expect(page.locator('[data-under]')).toBeHidden();
+  await page.getByRole('button', { name: '+ Item under this' }).click();
+  await expect(page.locator('[data-under] input:not([type=hidden])').first()).toBeFocused();
+  // many before it: the one that decides, and the rest behind one line
+  for (const t of ['Order fuse holders', 'Weld test strips', 'Sort the cells by capacity']) await sql(page, 'insert into pm_deps (from_item, to_item, from_project, to_project) values ($1, $2, $3, $3)', [item[t].id, item['Assemble module 5'].id, space]);
+  await at('Assemble module 5');
+  await expect(deps.locator('.pm-dep:visible')).toHaveCount(3);
+  await deps.locator('summary').click();
+  await expect(deps.locator('.pm-dep:visible')).toHaveCount(6);
+  await deps.locator('.pm-dep', { hasText: 'Weld test strips' }).hover();
+  await deps.locator('.pm-dep', { hasText: 'Weld test strips' }).getByRole('button', { name: 'Remove this dependency' }).click();
+  const sure = page.locator('dialog[open] [type="submit"], dialog[open] .btn-danger');
+  if (await sure.count()) await sure.first().click();
+  await expect.poll(async () => (await sql(page, 'select count(*)::int n from pm_deps where to_item = $1', [item['Assemble module 5'].id]))[0].n).toBe(3);
+
+  // only looking: the same picture, nothing to change in it
+  await sql(page, `update pm_projects set team_role_id = pmx_level(id, 'viewer') where key = 'PACK'`);
+  await lookAs(page, person.sam);
+  await at('Assemble module 5');
+  await expect(deps.locator('.pm-dep').first()).toBeVisible();
+  await expect(page.locator('[data-unlink], [data-add-dep], [data-open-under]')).toHaveCount(0);
+  await at('Busbar drawing');
+  await expect(page.locator('[data-check]').first()).toBeDisabled();
+  await expect(page.locator('[data-check-del]')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('Activity: what people said with their faces, changes as one small line, older ones folded', async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  const problems = await watch(page);
+  const { item, person } = await packSpace(page);
+  const it = item['Busbar drawing'];
+  await page.evaluate(async ({ id, mel }) => {
+    const { pm } = await import('/orders/js/projects/api.js');
+    await pm.comment(id, 'We measured it: 3 mm copper stays under 60 °C at 80 A. Use 3 mm.', []);
+    await pm.comment(id, 'Good, I changed the drawing to 3 mm.', []);
+    await window.fakeSql(`update pm_comments set author_id = $2 where item_id = $1 and body like 'Good%'`, [id, mel]);
+  }, { id: it.id, mel: person.mel });
+  await open(page, `/projects/#/projects/item/${it.key}`, '[data-feed]');
+  const feed = page.locator('.pm-feed'), row = (t) => feed.locator('li', { hasText: t });
+  await row('We measured it').hover();
+  await row('We measured it').getByRole('button', { name: 'Pin', exact: true }).click();
+  await expect(row('We measured it').locator('.os-line-pinned')).toHaveText('Pinned');
+  await expect(row('Good, I changed').locator('.os-avatar')).toHaveText('MM');
+  await expect(row('Good, I changed').locator('time')).toHaveAttribute('title', /20\d\d/);
+  // the tools of a comment show when it's pointed at, or reached with the keyboard
+  await page.mouse.move(2, 2);
+  await expect(row('Good, I changed').locator('.os-line-tools')).toHaveCSS('opacity', '0');
+  await row('Good, I changed').getByRole('button').first().focus();
+  await expect(row('Good, I changed').locator('.os-line-tools')).toHaveCSS('opacity', '1');
+  // All: comments and changes on one line down the side; "commented" and "pinned a comment" aren't said again
+  await sql(page, `insert into pm_events (project_id, item_id, kind, summary, actor_id, actor_name, created_at)
+    select project_id, id, 'updated', 'Changed the title, try ' || n, $2, 'Mel Member', now() - (n || ' days')::interval from pm_items, generate_series(1, 14) n where id = $1`, [it.id, person.mel]);
+  await page.reload();
+  await page.locator('[data-activity-tab="all"]').click();
+  await expect(feed).toContainText('changed the title, try 1');
+  await expect(feed.locator('.tl-comment')).toHaveCount(0);
+  await expect(feed.locator('.pm-feed-comment')).toHaveCount(2);
+  await expect(feed.locator('li:not(.pm-feed-comment, .os-line-more):visible')).toHaveCount(10);
+  await expect.poll(() => page.locator('.pm-rich img').first().evaluate((i) => i.naturalWidth)).toBeGreaterThan(0);
+  await shots(page, 'wb-08', { full: true });
+  await feed.getByRole('button', { name: /older change/ }).click();
+  await expect(feed).toContainText('try 14');
+  await expect(row('try 14')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('on a touch screen: what a mouse finds by pointing is there to press, and nothing is wider than the phone', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  const problems = await watch(page);
+  const { item } = await packSpace(page);
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/p/PACK/board', '.kcard');
+  await expect(page.locator('.kcard', { hasText: 'Busbar drawing' }).locator('[data-card-move]')).toBeVisible();
+  await expect(page.locator('.kcard', { hasText: 'Busbar drawing' }).locator('.pm-card-tools')).toHaveCSS('opacity', '1');
+  await fits();
+  await page.evaluate((id) => import('/orders/js/projects/api.js').then(({ pm }) => pm.comment(id, 'Bolt sizes go next to each hole.', [])), item['Busbar drawing'].id);
+  await page.goto('about:blank');
+  await open(page, `/projects/#/projects/item/${item['Busbar drawing'].key}`, '[data-feed] li');
+  await expect(page.locator('[data-check-del]').first()).toHaveCSS('opacity', '1');
+  await expect(page.locator('.pm-feed-comment .os-line-tools')).toHaveCSS('opacity', '1');
+  await fits();
+  await page.locator('.pm-top [data-move-to]').tap();
+  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('In Review');
+  await page.goto('about:blank');
+  await open(page, `/projects/#/projects/item/${item['Assemble module 5'].key}`, '[data-feed]');
+  const boxes = await page.locator('.pm-dep').evaluateAll((all) => all.map((n) => n.getBoundingClientRect()).map((r) => [r.left, r.top]));
+  expect(new Set(boxes.map(([left]) => Math.round(left))).size, 'under each other').toBe(1);
+  await expect(page.locator('.pm-dep-del')).toHaveCSS('opacity', '1');
+  await fits();
+  expect(problems).toEqual([]);
+  await context.close();
+});

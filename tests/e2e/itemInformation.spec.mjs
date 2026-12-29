@@ -104,7 +104,7 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await expect(page.locator('.alert-error')).toContainText('Waiting on: Alex, until Friday');
   await expect(page.locator('.pm-wait-btn')).toHaveCount(0);
   await page.locator('[data-activity-tab="history"]').click();
-  await expect(page.locator('[data-feed]')).toContainText('Marked it as blocked');
+  await expect(page.locator('[data-feed]')).toContainText('marked it as blocked');
   await expect(page.locator('[data-feed]')).toContainText('Waiting on: nothing → Alex, until Friday');
   await expect(page.locator('[data-feed]')).not.toContainText('blocked_reason');
   await page.locator('.pm-pins [data-go-comment]').click();   // from the history back to the comment itself
