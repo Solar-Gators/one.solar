@@ -90,6 +90,8 @@ export const ev = {
   undoCheckIn: (eventId, userId) => call('ev_remove_attendance', { p_event: eventId, p_user: userId }),
   restoreCheckIn: (eventId, userId, was) => call('ev_restore_attendance', { p_event: eventId, p_user: userId, p_was: was }),
   excuse: (eventId, userId, excused, note = '') => call('ev_set_excused', { p_event: eventId, p_user: userId, p_excused: excused, p_note: note }),
+  /** 156: several people; returns the ones it changed. */
+  excuseMany: (eventId, userIds, excused, note = '') => call('ev_set_excused_many', { p_event: eventId, p_users: userIds, p_excused: excused, p_note: note }),
   saveCategory: (id, p) => call('ev_save_category', { p_id: id, p }),
   saveTemplate: (id, p) => call('ev_save_template', { p_id: id, p }),
   // polls

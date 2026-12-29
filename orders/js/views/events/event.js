@@ -190,6 +190,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     return { uid, st, inv, att, value, sortTime: att?.checked_in_at || '' };
   });
 
+  const acts = host || seesAll();   // a column of buttons, and "Excuse everyone"
   const tile = (n, label, extra = '') => `<div class="ev-tile${extra}"><strong>${n}</strong><span>${label}</span></div>`;
   box.innerHTML = `<section class="ev-tiles" data-tiles>
       ${tile(s.invited, 'invited')}
@@ -209,6 +210,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
           ${allColumns.map(([k, l]) => `<label class="pm-check"><input type="checkbox" data-col="${esc(k)}" ${state.columns.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
           ${questions.length ? '<p class="hint">Sign-in questions are at the end.</p>' : ''}</div></details>
         <select data-view aria-label="Saved views"><option value="">Saved views…</option></select>
+        ${acts ? '<button type="button" class="btn btn-sm" data-excuse-all hidden></button>' : ''}
         <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button>
       </div>
       <div data-table></div>
@@ -233,10 +235,17 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
   const cols = () => state.columns.map((k) => allColumns.find(([x]) => x === k)).filter(Boolean);
   const keep = () => remember.set('list', { columns: state.columns, sort: state.sort, dir: state.dir });
 
-  const acts = host || seesAll();   // a column of buttons
+  /** Of the people in the list now: those invited who haven't checked in and aren't excused yet. */
+  const toExcuse = () => shown().filter((r) => r.inv && !r.att && !r.inv.excused);
   const draw = () => {
     const list = shown();
     const c = cols();
+    const all = box.querySelector('[data-excuse-all]');
+    if (all) {
+      const n = toExcuse().length;
+      all.hidden = !n || Number(ctx.config.schemaVersion) < 156;
+      all.textContent = state.filter === 'all' && !state.q ? 'Excuse everyone' : `Excuse these ${n}`;
+    }
     box.querySelector('[data-table]').innerHTML = list.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable" data-fit><thead><tr>
       ${c.map(([k, l]) => `<th aria-sort="${state.sort === k ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="ev-sort" data-sort="${esc(k)}">${esc(l)}${state.sort === k ? (state.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}
       ${acts ? '<th><span class="visually-hidden">Actions</span></th>' : ''}</tr></thead><tbody>
@@ -274,6 +283,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       keep();
       return draw();
     }
+    if (x.target.closest('[data-excuse-all]')) return excuseAll(toExcuse(), rows, { e, ctx });
     const act = x.target.closest('[data-act]');
     if (act) await rowAction(act.dataset.act, act.closest('[data-row]').dataset.row, { b, e, rows, ctx });
   });
@@ -337,6 +347,21 @@ function rowActions(e, r, host) {
   if (!host) return r.inv && !r.att ? btn(r.inv.excused ? 'unexcuse' : 'excuse', r.inv.excused ? 'Not excused' : 'Excuse') : '';
   if (r.att) return `${btn(r.att.late ? 'ontime' : 'late', r.att.late ? 'On time' : 'Late')}${btn('undo', 'Undo check-in')}`;
   return `${!e.cancelled_at ? btn('in', 'Check in') : ''}${r.inv ? btn(r.inv.excused ? 'unexcuse' : 'excuse', r.inv.excused ? 'Not excused' : 'Excuse') : ''}`;
+}
+
+/** Everyone in the list at once, with one reason and one Undo (156). */
+async function excuseAll(list, rows, { e, ctx }) {
+  const people = list.length === 1 ? '1 person' : `${list.length} people`;
+  const here = rows.filter((r) => r.att).length;
+  const note = await askText({ title: `Excuse ${people}?`, label: 'Why (optional, the same for everyone)', placeholder: 'Rained out', required: false, ok: `Excuse ${people}`,
+    text: `It won't count against their attendance, and they get no more reminders for it.${here ? ' Anyone who checked in keeps their check-in.' : ''}` });
+  if (note === null) return;
+  const done = await attempt(() => ev.excuseMany(e.id, list.map((r) => r.uid), true, note));
+  if (!done) return;
+  ctx.rerender();
+  toast(`${done.length === 1 ? '1 person is' : `${done.length} people are`} excused`, 'ok', { undo: async () => {
+    if (await attempt(() => ev.excuseMany(e.id, done, false), 'Nobody was excused after all')) ctx.rerender();
+  } });
 }
 
 async function rowAction(act, uid, { b, e, ctx }) {

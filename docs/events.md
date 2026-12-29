@@ -96,7 +96,8 @@ Late is worked out from the start time and the event's "late after" minutes (a h
 On an event's Attendance tab: **Everyone / Came / Late / Not here / Excused / Walk-ins**, find a name, click a
 column to sort, **Columns** to choose what's shown (name, division / subsystem, position, status, RSVP and its note,
 check-in time, how, walk-in, why excused, email, and each sign-in question's answer), **Saved views** to keep a
-set-up under a name, and **CSV** / **Excel** to download exactly what's shown. Columns, sort and saved views are
+set-up under a name, and **CSV** / **Excel** to download exactly what's shown. **Excuse everyone** excuses all the people
+invited who haven't checked in, with one reason and one Undo; with a filter or a name typed it's **Excuse these 5**. Columns, sort and saved views are
 remembered in this browser.
 
 ### Stats

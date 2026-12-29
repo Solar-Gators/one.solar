@@ -150,6 +150,17 @@ test.describe('events', () => {
     await page.locator('[data-col^="q:"]').first().check();
     await page.click('.ev-cols summary');
     await expect(row('Mia Member')).toContainText('BMS');
+    // everyone who hasn't come, excused at once, and back
+    await page.click('[data-excuse-all]');
+    await expect(page.locator('dialog[open]')).toContainText('Excuse 1 person?');
+    await page.fill('#ask-text', 'Rained out');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/excuse.png` });
+    await page.locator('dialog[open]').getByRole('button', { name: 'Excuse 1 person' }).click();
+    await expect(row('Max Member')).toContainText('Excused');
+    await expect(row('Mia Member')).toContainText('Came late');
+    await expect(page.locator('[data-excuse-all]')).toBeHidden();
+    await page.click('.pm-toast-undo');
+    await expect(row('Max Member')).toContainText('Invited');
     // Max by hand (a walk-in? no: he's invited)
     // the searchable people picker: open it, type, pick
     await page.click('#ev-add-person');

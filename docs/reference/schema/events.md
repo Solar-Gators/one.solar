@@ -115,7 +115,7 @@ id uuid pk, name text!, questions jsonb!, created_by uuid → profiles, created_
 
 Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.create'::text) AS has_permission) OR ( SELECT ev_sees_all() AS ev_sees_all)))`
 
-## Functions the website calls (56)
+## Functions the website calls (57)
 
 - `ev_answer_assignment(id uuid, yes bool, note text)` → jsonb · 075:1537
 - `ev_answer_swap(swap uuid, yes bool)` → jsonb · 075:1682
@@ -167,6 +167,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_sees_schedule(schedule uuid)` → bool · 075:254
 - `ev_set_checkin(event uuid, open bool)` → jsonb · 064:517
 - `ev_set_excused(event uuid, user uuid, excused bool, note text)` → void · 064:670
+- `ev_set_excused_many(event uuid, users uuid[], excused bool, note text)` → uuid[] · 156:7 · 156: excuse everyone on an event's list at once. The same as ev_set_excused (064), for several people: who ma…
 - `ev_set_late(event uuid, user uuid, late bool)` → void · 064:630
 - `ev_set_poll_open(poll uuid, open bool)` → jsonb · 075:617
 - `ev_sign_up(role uuid, note text)` → jsonb · 075:1324
