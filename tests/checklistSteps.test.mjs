@@ -54,7 +54,7 @@ const guest = await person('c-guest@ufl.edu', 'Gus Guest', ['guest']);
 const project = await by(admin, 'pm_save_project', null, { key: 'chk', name: 'Checklists', visibility: 'private' });
 const role = async (key) => (await one(`select id from pm_roles where project_id = $1 and key = $2`, [project.id, key])).id;
 // "Helper" may make items but not edit other people's: the checklist only of an item they own, reported or help with
-const helper = (await by(admin, 'pm_save_role', project.id, null, { name: 'Helper', caps: ['view', 'create', 'comment'] })).id;
+const helper = (await one(`insert into pm_roles (project_id, key, name, caps) values ($1, 'helper', 'Helper', '{view,create,comment}') returning id`, [project.id])).id;
 await by(admin, 'pm_set_member', project.id, contrib, await role('contributor'));
 for (const p of [owner, collab, other]) await by(admin, 'pm_set_member', project.id, p, helper);
 await by(admin, 'pm_set_member', project.id, viewer, await role('viewer'));
@@ -154,7 +154,7 @@ await test('the same people as before may change it, and nobody else', async () 
   const tries = [['pm_add_check', item, randomUUID(), 'No'], ['pm_tick_check', item, a.id, true], ['pm_remove_check', item, a.id]];
   for (const who of [viewer, other, outsider, guest, null]) {
     await assert.rejects(by(who, 'pm_save_checklist', item, whole), undefined, 'refused the old way');
-    for (const [fn, ...args] of tries) await assert.rejects(by(who, fn, ...args), /can't|permission denied|doesn't exist|accept|sign/i, `${fn} by ${who}`);
+    for (const [fn, ...args] of tries) await assert.rejects(by(who, fn, ...args), /can't|Only people who work in this Space|permission denied|doesn't exist|accept|sign/i, `${fn} by ${who}`);
   }
   assert.equal(await texts(item), 'A');
   for (const who of [admin, contrib, owner, collab]) {

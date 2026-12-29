@@ -3,34 +3,34 @@
  * only to people whose role may change it, and the database checks every save again. On a phone the list is the first thing, and a
  * part opens in its place.
  */
-import { esc, fmtDateTime, setFlash, softReads } from '../../ui.js';
-import { auth } from '../../auth.js';
+import { esc, fmtDateTime, softReads } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { pm } from '../../projects/api.js';
-import { holdsValue, builderRole, isProcess, CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
+import { holdsValue, builderRole, isProcess, LEVELS, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
 import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, formSections, canCreateProjects, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
 import { renderWorkflows, actionsEditor } from './workflowEditor.js';
 import { pickPerson } from './pick.js';
+import { waitingRows } from './access.js';
 import { FILE_KINDS } from '../../answers.js';
 import { applyConfigDialog, download } from './templates.js';
 
 // [address, name, the capability it takes, its group], or the part it sits under when it isn't in the list itself
 const GROUPS = { day: 'Everyday', work: 'How work is set up' };
 const PARTS = [['about', 'About', 'configure', 'day'], ['making', 'Processes and builders', 'members', 'day'], ['people', 'People', 'members', 'day'], ['dates', 'Dates', 'configure', 'day'],
-  ['types', 'Kinds of work', 'configure', 'work'], ['workflows', 'Statuses', 'workflows', 'work'], ['rules', 'Automatic rules', 'automations', 'work'], ['access', 'Who may do what', 'members', 'work'],
-  ['templates', 'Templates', 'configure', 'work'], ['tabs', 'Tabs and planning', 'configure', 'work'], ['archive', 'Archive or delete', 'configure', 'work'],
+  ['types', 'Kinds of work', 'configure', 'work'], ['workflows', 'Statuses', 'workflows', 'work'], ['rules', 'Automatic rules', 'automations', 'work'],
+  ['templates', 'Templates', 'configure', 'work'], ['tabs', 'Tabs and planning', 'configure', 'work'], ['archive', 'Archive', 'space', 'work'],
   ['fields', 'Fields', 'configure', 'types'], ['forms', 'Forms', 'configure', 'types']];
-const OLD = { details: 'about' };   // addresses from before, still good
+const OLD = { details: 'about', access: 'people' };   // addresses from before, still good
 const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
 const TRIGGERS = [['created', 'An item is created'], ['updated', 'An item is changed'], ['status', 'An item changes status'], ['assigned', 'An item gets a new owner'], ['comment', 'Someone comments'],
   ['dependency_done', 'Everything it was waiting on is finished'], ['milestone', 'A milestone is reached'], ['due_soon', 'An item is due soon'], ['overdue', 'An item is overdue'], ['schedule', 'On a schedule']];
 
 export async function renderSettings(el, scope) {
   const { b, project } = scope;
-  const parts = PARTS.filter(([k, , cap]) => can(b, project.id, cap) && (k !== 'making' || builderRole(scope.cfg)) && (k !== 'archive' || can(b, project.id, 'space') || auth.can('projects.manage')));
-  if (!parts.length) return void (el.innerHTML = '<div class="empty"><p><strong>Your role in this Space can\'t change its settings.</strong></p><p>Ask the Space lead.</p></div>');
+  const parts = PARTS.filter(([k, , cap]) => can(b, project.id, cap) && (k !== 'making' || builderRole(scope.cfg)));
+  if (!parts.length) return void (el.innerHTML = '<div class="empty"><p><strong>Only whoever runs this Space can change its settings.</strong></p><p><button type="button" class="btn" data-ask-access="runs:' + esc(project.id) + '">Ask to help run it</button></p></div>');
   const asked = OLD[scope.params.sub] || scope.params.sub;
   const [tab, , , under] = parts.find(([k]) => k === asked) || parts[0];
   const base = projectHref(project.key, 'settings');
@@ -44,7 +44,7 @@ export async function renderSettings(el, scope) {
     <div class="pm-set-part"><p class="pm-back-line pm-set-back"><a href="${base}">← Settings</a></p>${up ? `<p class="pm-back-line"><a href="${base}/${up[0]}">← ${esc(up[1])}</a></p>` : ''}<div data-pane></div></div></div>`;
   const pane = el.querySelector('[data-pane]');
   const s = { ...scope, base, reload: async () => (invalidate(project.id), await loadConfig(b, project.id), scope.rerender()) };
-  return ({ about, making, people, dates, types, workflows: renderWorkflows, fields, forms, rules, access, templates, tabs: tabsAndPlanning, archive })[tab](pane, s);
+  return ({ about, making, people, dates, types, workflows: renderWorkflows, fields, forms, rules, templates, tabs: tabsAndPlanning, archive })[tab](pane, s);
 }
 
 /** A part that is one form: its Save saves only what's in it. */
@@ -65,7 +65,7 @@ function bindPart(el, { project, rerender }, read) {
 }
 const lines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
 // 098: moving, hiding or archiving a space takes more than leading it (the database checks again)
-const lockedFor = (b, project) => (can(b, project.id, 'space') ? '' : ' disabled title="This takes a Space admin or an Admin"');
+const lockedFor = (b, project) => (can(b, project.id, 'space') ? '' : ' disabled title="Only an Admin can change this"');
 
 // ---- About ---------------------------------------------------------------------------------------------
 function about(el, scope) {
@@ -142,29 +142,15 @@ function tabsAndPlanning(el, scope) {
   });
 }
 
-// ---- Archive or delete ---------------------------------------------------------------------------------
-function archive(el, { b, project, rerender }) {
-  const may = can(b, project.id, 'space');
-  el.innerHTML = `${may ? `<section class="card"><h2>${project.archived_at ? 'This Space is archived' : 'Archive this Space'}</h2>
-      <p class="muted">${project.archived_at ? 'Everything in it is still here, but nothing new can be added until it\'s restored.' : 'Nothing is deleted. It leaves the list of Spaces, and nothing new can be added until it\'s restored.'}</p>
-      <button type="button" class="btn" data-archive-space>${project.archived_at ? 'Restore this Space' : 'Archive this Space'}</button></section>` : ''}
-    ${auth.can('projects.manage') ? `<section class="card pm-danger-zone"><h2>Delete this Space</h2>
-      <p class="muted">Deletes ${esc(project.name)} and everything in it for good: items, comments, history, workflows, boards and files.${project.subsystem_id ? ' Its subsystem gets a fresh, empty Space right away.' : ''} To keep it but hide it, archive it instead.</p>
-      <button type="button" class="btn btn-danger" data-delete-space>Delete this Space…</button></section>` : ''}`;
-  el.querySelector('[data-archive-space]')?.addEventListener('click', async () => {
+// ---- Archive (Admins only; a Space is never deleted: 159) -----------------------------------------------
+function archive(el, { project, rerender }) {
+  el.innerHTML = `<section class="card"><h2>${project.archived_at ? 'This Space is archived' : 'Archive this Space'}</h2>
+      <p class="muted">${project.archived_at ? 'Everything in it is still here, but nothing new can be added until it\'s restored.' : 'For when a subsystem is moved or its work changes. Nothing is deleted: it leaves the list of Spaces, and nothing new can be added until it\'s restored.'}</p>
+      <button type="button" class="btn" data-archive-space>${project.archived_at ? 'Restore this Space' : 'Archive this Space'}</button></section>`;
+  el.querySelector('[data-archive-space]').addEventListener('click', async () => {
     const on = !project.archived_at;
     if (on && !(await ask({ title: `Archive ${project.name}?`, text: 'Nothing is deleted, and it can be restored here.', ok: 'Archive' }))) return;
     if (await attempt(() => pm.saveProject(project.id, { version: project.version, archived: on }), on ? `${project.name} is archived.` : `${project.name} is back.`)) (invalidate(), rerender());
-  });
-  el.querySelector('[data-delete-space]')?.addEventListener('click', async () => {
-    const res = await formDialog({ title: `Delete ${esc(project.name)} for good?`, submit: 'Delete this Space', danger: true,
-      body: `<p class="alert alert-error">Everything in <strong>${esc(project.name)}</strong> is deleted: every item, comment, history, workflow, board and file. This can't be undone.</p>
-        <div class="field"><label for="del-key">Type its key, <strong>${esc(project.key)}</strong>, to confirm</label><input id="del-key" name="key" type="text" autocomplete="off" required pattern="${esc(project.key)}|${esc(project.key.toLowerCase())}"></div>`,
-      onSubmit: (f) => pm.deleteProject(project.id, f.elements.key.value) });
-    if (!res) return;
-    setFlash(`Deleted ${res.key}${res.items ? ` and its ${res.items} item${res.items === 1 ? '' : 's'}` : ''}.${res.new_space ? ` Its subsystem has a fresh, empty space: ${res.new_space}.` : ''}`);
-    invalidate();
-    location.hash = '#/projects/all';
   });
 }
 
@@ -340,79 +326,54 @@ function questions(el, { b, cfg, base, reload }, type) {
   });
 }
 
-// ---- People, and who may do what -----------------------------------------------------------------------
-const withinMine = (b, project) => {
-  const mine = new Set(b.caps[project.id]);
-  return (caps) => roleGives(caps).every((c) => mine.has(c));
-};
-async function people(el, { b, project, cfg, reload }) {
-  const within = withinMine(b, project);
-  const roleOpts = (sel) => cfg.roles.filter((r) => r.key !== 'builder').map((r) => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''} ${within(r.caps) ? '' : 'disabled'}>${esc(r.name)}</option>`).join('');
-  const outside = b.people.filter((p) => !cfg.members.some((m) => m.user_id === p.id));
-  const crew = project.subsystem_id ? (await pm.subsystemPeople(project.subsystem_id).catch(() => [])).filter((x) => b.personById.get(x.user_id) && !cfg.members.some((m) => m.user_id === x.user_id)) : [];
-  const sub = b.subsystemById.get(project.subsystem_id)?.name || 'the subsystem';
-  el.innerHTML = `<section class="card"><h2>People</h2>
-      <p class="muted">${project.visibility === 'team' ? 'The whole team can see this Space. People listed here can do more, by their role.' : 'Only these people (and anyone who manages all Spaces) can see this Space.'} <a href="${projectHref(project.key, 'settings/access')}">What each role may do</a></p>
-      ${cfg.members.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Person</th><th>Role in this Space</th><th></th></tr></thead><tbody>${cfg.members.map((m) => `<tr data-user="${esc(m.user_id)}">
-        <td>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))}</td><td><select data-role aria-label="Role of ${esc(personName(b, m.user_id))}">${roleOpts(m.role_id)}</select></td>
-        <td><button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button></td></tr>`).join('')}</tbody></table></div>` : ''}
-      <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: outside.map((p) => p.id) })}
-        <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => ['contributor', 'requester'].includes(r.key))?.id)}</select><button type="submit" class="btn">Add</button></form>
-      <p class="hint">You can only hand out roles that can do no more than your own.</p></section>
-    ${crew.length ? `<section class="card"><h2>In ${esc(sub)}</h2><p class="muted">They're in the subsystem, so they can work here without being added above. Who is in it is set on <a href="../people/#/people">People</a>.</p>
-      <ul class="pm-mini">${crew.map((x) => `<li>${avatar(b, x.user_id)} ${esc(personName(b, x.user_id))}${x.leads ? ' <span class="muted">Subsystem lead</span>' : ''}</li>`).join('')}</ul></section>` : ''}`;
+// ---- People: who can see it, who works here, who runs it, and why (159) ------------------------------------
+const WHY = { lead: 'Space lead', subsystem_lead: 'Leads the subsystem', ce: 'Chief Engineer of the division', subsystem: 'In the subsystem', added: 'Added here' };
+async function people(el, scope) {
+  const { b, project, cfg, reload } = scope;
+  const { people: list, waiting } = await pm.spacePeople(project.id);
+  const level = (key) => cfg.roles.find((r) => r.key === key);
+  const give = ['viewer', 'requester', 'contributor', 'manager'].map(level).filter((r) => r && (r.key !== 'viewer' || project.visibility === 'private'));
+  const names = { viewer: LEVELS.sees, requester: 'Can send requests', contributor: LEVELS.works, manager: LEVELS.runs };
+  const opts = (sel) => (give.some((r) => r.id === sel) || !sel ? give : [cfg.roles.find((r) => r.id === sel), ...give]).filter(Boolean).map((r) => opt(r.id, names[r.key] || r.name, r.id === sel)).join('');
+  const added = new Set(cfg.members.map((m) => m.user_id));
+  const more = level('requester') || level('contributor');
+  const now = project.visibility === 'private' ? 'private' : project.team_role_id === more?.id ? 'more' : 'team';
+  const choice = (v, text, off) => `<label class="pm-check"><input type="radio" name="who" value="${v}" ${now === v ? 'checked' : ''}${off ? lockedFor(b, project) : ''}> ${text}</label>`;
+  el.innerHTML = `${waitingRows(b, waiting)}<section class="card"><h2>People</h2>
+      <p class="muted">Being in the subsystem is enough to work here. Add anyone else by name. Who is in the subsystem is set on <a href="../people/#/people">People</a>.</p>
+      <div class="table-wrap"><table class="table pm-table stack-mobile"><thead><tr><th>Person</th><th>What they can do</th><th>Why</th><th></th></tr></thead><tbody>${list.map((p) => `<tr data-user="${esc(p.id)}">
+        <td data-label="Person">${avatar(b, p.id)} ${esc(personName(b, p.id))}</td><td data-label="What they can do">${p.role_id && p.why.length === 1 ? `<select data-role aria-label="What ${esc(personName(b, p.id))} can do">${opts(p.role_id)}</select>` : esc(LEVELS[p.level])}</td>
+        <td data-label="Why">${esc(p.why.map((w) => WHY[w]).join(', '))}</td><td>${p.why.includes('added') ? '<button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button>' : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>
+      <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: b.people.filter((p) => !added.has(p.id)).map((p) => p.id) })}
+        <select name="role" aria-label="What they can do">${opts(more?.id)}</select><button type="submit" class="btn">Add</button></form>
+      <dl class="pm-levels">${project.visibility === 'private' ? '<dt>Can see it</dt><dd>looks at everything here and comments.</dd>' : ''}${level('requester') ? '<dt>Can send requests</dt><dd>sends requests and changes their own.</dd>' : ''}
+        <dt>Works here</dt><dd>adds, changes, moves and assigns work.</dd><dt>Runs it</dt><dd>also changes the settings and statuses, archives items, and adds people. Admins can do everything.</dd></dl></section>
+    ${partForm('The rest of the team', `<div class="pm-checks" style="flex-direction:column">${choice('team', 'Can see it and comment', now === 'private')}${choice('more', level('requester') ? 'Can also send requests' : 'Can also work here', now === 'private')}
+      ${choice('private', 'Can\'t see it: only the people above can', now !== 'private')}</div>${can(b, project.id, 'space') ? '' : '<p class="hint">Only an Admin can hide a Space or show a hidden one.</p>'}`)}`;
+  bindPart(el, scope, ({ elements: f }) => ({ visibility: f.who.value === 'private' ? 'private' : 'team', ...(f.who.value === 'private' ? {} : { team_role_id: f.who.value === 'more' ? more?.id : level('viewer')?.id || null }) }));
+  const redo = () => (invalidate(), reload());
   el.addEventListener('change', async (e) => {
     const user = e.target.closest('[data-user]')?.dataset.user;
-    if (user && e.target.matches('[data-role]')) (await attempt(() => pm.setMember(project.id, user, e.target.value), 'Role changed.')) ? (invalidate(), reload()) : reload();
+    if (user && e.target.matches('[data-role]')) (await attempt(() => pm.setMember(project.id, user, e.target.value), 'Saved.'), redo());
   });
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     const user = t?.closest('[data-user]')?.dataset.user;
-    if (t?.dataset.remove !== undefined && (await ask({ title: `Remove ${personName(b, user)} from this Space?`, text: 'Their items and history stay.', ok: 'Remove from Space', danger: true }))) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && (invalidate(), reload());
+    const request = t?.dataset.answer && t.closest('[data-request]').dataset.request;
+    if (request) {
+      const yes = t.dataset.answer === 'yes';
+      const who = personName(b, waiting.find((r) => r.id === request).user);
+      await attempt(() => pm.answerAccess(request, yes), yes ? `${who} can do that now, and will see it in their Inbox.` : `${who} will see it in their Inbox.`);
+      redo();
+    } else if (t?.dataset.remove !== undefined) {
+      const rest = list.find((p) => p.id === user).why.filter((w) => w !== 'added');
+      if (await ask({ title: `Remove ${personName(b, user)} from this Space?`, text: rest.length ? `They still have access: ${rest.map((w) => WHY[w].toLowerCase()).join(', ')}.` : 'Their items and history stay.', ok: 'Remove from Space', danger: true })) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && redo();
+    }
   });
   el.querySelector('[data-add]').onsubmit = async (e) => {
     e.preventDefault();
-    if (await attempt(() => pm.setMember(project.id, e.target.elements.user.value, e.target.elements.role.value), 'Added.')) (invalidate(), reload());
+    if (await attempt(() => pm.setMember(project.id, e.target.elements.user.value, e.target.elements.role.value), 'Added.')) redo();
   };
-}
-
-function access(el, scope) {
-  const { b, project, reload } = scope;
-  const cfg = { ...scope.cfg, roles: scope.cfg.roles.filter((r) => r.key !== 'builder') };   // 148: builders are a list, not a role to hand out
-  const within = withinMine(b, project);
-  const locked = lockedFor(b, project);
-  const save = can(b, project.id, 'configure');
-  el.innerHTML = `${save ? partForm('Who can see it', `
-      <label class="pm-check"><input type="radio" name="visibility" value="team" ${project.visibility === 'team' ? 'checked' : ''}${locked}> The whole team</label>
-      <label class="pm-check"><input type="radio" name="visibility" value="private" ${project.visibility === 'private' ? 'checked' : ''}${locked}> Only the people added to it (a sensitive Space)</label>
-      <div class="field" style="max-width:340px;margin-top:8px"><label for="pd-team-role">Role for team members who haven't been added</label>
-        <select id="pd-team-role" name="team_role">${opt('', 'Viewer only (can see, nothing more)', !project.team_role_id)}${cfg.roles.map((r) => opt(r.id, r.name, r.id === project.team_role_id)).join('')}</select>
-        <div class="hint">Only for a Space the whole team can see. People added to the Space get the role you give them.</div></div>`) : ''}
-    <section class="card"><h2>Roles</h2><p class="muted">What each role can do in this Space. A tick saves as soon as you make it.</p>
-      <div class="table-wrap"><table class="table pm-table pm-caps"><thead><tr><th>Can…</th>${cfg.roles.map((r) => `<th>${esc(r.name)}</th>`).join('')}</tr></thead><tbody>
-        ${CAPS.map(([cap, label, about]) => `<tr><td title="${esc(about)}">${esc(label)}<div class="muted small">${esc(about)}</div></td>${cfg.roles.map((r) => `<td><input type="checkbox" data-cap="${cap}" data-role-id="${esc(r.id)}" ${r.caps.includes(cap) ? 'checked' : ''}
-          ${cap === 'view' || !within(r.caps) || !within([...r.caps, cap]) ? 'disabled' : ''} aria-label="${esc(r.name)}: ${esc(label)}"></td>`).join('')}</tr>`).join('')}
-        <tr><td></td>${cfg.roles.map((r) => `<td><button type="button" class="btn btn-sm btn-ghost" data-rename="${esc(r.id)}">Rename</button><button type="button" class="btn btn-sm btn-ghost" data-del-role="${esc(r.id)}">Delete</button></td>`).join('')}</tr></tbody></table></div>
-      <p><button type="button" class="btn btn-sm" data-new-role>+ Role</button></p></section>`;
-  if (save) bindPart(el, scope, ({ elements: f }) => ({ visibility: f.visibility.value, team_role_id: f.team_role.value || null }));
-  el.addEventListener('change', async (e) => {
-    if (!e.target.dataset.cap) return;
-    const r = cfg.roles.find((x) => x.id === e.target.dataset.roleId);
-    const caps = e.target.checked ? [...r.caps, e.target.dataset.cap] : r.caps.filter((c) => c !== e.target.dataset.cap);
-    (await attempt(() => pm.saveRole(project.id, r.id, { name: r.keptName, caps }), 'Saved.')) ? (invalidate(), reload()) : reload();
-  });
-  el.addEventListener('click', async (e) => {
-    const t = e.target.closest('button');
-    if (!t) return;
-    if (t.dataset.newRole !== undefined || t.dataset.rename) {
-      const r = cfg.roles.find((x) => x.id === t.dataset.rename);
-      const res = await formDialog({ title: r ? 'Rename role' : 'New role', submit: 'Save',
-        body: `<div class="field"><label for="rl-name">Name</label><input id="rl-name" name="name" type="text" maxlength="60" required value="${esc(r?.name || '')}" placeholder="Test lead"></div>
-          ${r ? '' : '<p class="hint">A new role can see and comment. Tick anything else it should be able to do in the table.</p>'}`,
-        onSubmit: (f) => pm.saveRole(project.id, r?.id || null, { name: f.elements.name.value.trim() === r?.name ? r.keptName : f.elements.name.value.trim(), caps: r?.caps || ['view', 'comment'] }) });
-      if (res) (invalidate(), reload());
-    } else if (t.dataset.delRole && (await ask({ title: 'Delete this role?', ok: 'Delete role', danger: true }))) (await attempt(() => pm.deleteRole(t.dataset.delRole), 'Deleted.')) && reload();
-  });
 }
 
 // ---- Work types ----------------------------------------------------------------------------------------
@@ -766,7 +727,7 @@ async function templates(el, { b, project, reload }) {
   const [list] = await Promise.all([pm.templates()]);
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at);
   el.innerHTML = `<section class="card"><h2>Reuse this Space's set-up</h2>
-      <p>Save how this Space works (roles, workflows, kinds of work, fields, forms, shared boards, rules and settings) as a template for new Spaces, or download it as a file.</p>
+      <p>Save how this Space works (workflows, kinds of work, fields, forms, shared boards, rules and settings) as a template for new Spaces, or download it as a file.</p>
       <div class="card-actions"><button type="button" class="btn" data-save-template>Save as a template…</button><button type="button" class="btn" data-export>Download the configuration</button></div></section>
     <section class="card"><h2>Bring a set-up into this Space</h2>
       <p>From a template or another Space. You choose the parts and see exactly what would change first. It only adds and updates: nothing is removed and no item is touched.</p>

@@ -321,9 +321,6 @@ a.pm-project:hover { border-color: var(--orange); }
   .pm-set-nav a, .pm-set-nav a[aria-current="page"] { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 0; background: none; box-shadow: none; color: var(--text); font-weight: 500; font-size: 15px; }
   .pm-set-nav a::after { content: '›'; color: var(--muted); font-size: 20px; }
 }
-.pm-caps td, .pm-caps th { text-align: center; }
-.pm-caps td:first-child, .pm-caps th:first-child { text-align: left; min-width: 220px; }
-.pm-caps input { width: auto; }
 .pm-form-build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .pm-form-sec { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 10px 12px; }
 .pm-form-fields { list-style: none; margin: 0 0 8px; padding: 0; }
@@ -620,6 +617,8 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-ie.is-saving::after { content: ""; width: 10px; height: 10px; border: 2px solid var(--muted); border-right-color: transparent; border-radius: 50%; animation: pm-spin .7s linear infinite; }
 .pm-ie progress { width: 80px; }
 .pm-ie-ro { display: inline-flex; align-items: center; gap: 6px; }
+.pm-ie-ro.is-ask { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: help; }
+.pm-ie-ro.is-ask:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
 td .pm-ie { margin: -3px -6px; }
 @media (pointer: coarse) { .pm-ie { min-height: 36px; } }
 .pm-tip { margin-left: 8px; color: var(--muted); }
@@ -1000,8 +999,6 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-switch-caret { font-size: .55em; color: var(--muted); vertical-align: middle; }
 
 /* 073: deleting for good */
-.pm-danger-zone { border-color: var(--st-danger-bd); }
-.pm-danger-zone h2 { color: var(--st-danger-fg); }
 .pm-more [data-delete-item], .pm-menu-danger { color: var(--red); }
 /* 074: the car cycles, listed on the Spaces page (spaces last across cars) */
 .pm-cycle-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
@@ -1294,3 +1291,10 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
   main:has(.pm-car-stage) .page-header .subtitle { display: none; }
 }
 @media (hover: none) { .pm-car :is(.pm-car-zoom button, .pm-car-sky > summary) { min-width: 40px; height: 40px; } .pm-car-sky > summary { width: 40px; } .pm-car-zoom { bottom: 54px; } }
+
+/* Settings → People (159): what each level can do, and who is waiting */
+.pm-levels { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 14px 0 0; font-size: 13px; }
+.pm-levels dt { font-weight: 600; }
+.pm-levels dd { margin: 0; color: var(--muted); }
+.pm-asking li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pm-asking .card-actions { margin-left: auto; }
