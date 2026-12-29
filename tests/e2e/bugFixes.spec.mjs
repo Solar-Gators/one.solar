@@ -149,8 +149,8 @@ test.describe('phone and laptop layout', () => {
     await page.keyboard.press('Escape');
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await open(page, '/orders/#/treasurer', '#batch');
-    await page.locator('#batch > summary').click();
+    await open(page, '/orders/#/treasurer', '#batch-open');
+    await page.locator('#batch-open').click();
     const row = page.locator('.batch-row', { hasText: 'Motor bearings' });
     await expect(row).toBeVisible();
     await shot(page, 'batch');

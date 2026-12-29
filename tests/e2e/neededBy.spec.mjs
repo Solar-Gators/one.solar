@@ -16,7 +16,9 @@ test('To order & deliveries: needed-by in words, soonest first, a count that fil
   for (const [num, title, status, n] of [['SG99-801', 'Far off', 'Approved', 30], ['SG99-802', 'In three', 'Approved', 3], ['SG99-803', 'Way late', 'Approved', -5],
     ['SG99-804', 'Needed today', 'Approved', 0], ['SG99-805', 'No date', 'Approved', null], ['SG99-806', 'Still coming', 'Ordered', -1], ['SG99-807', 'Eight days', 'Ordered', 8]])
     await sql(page, `insert into requests (request_number, title, status, season, requester, needed_by) values ($1, $2, $3, (select value ->> 'season' from app_settings where key = 'general'), 'Mel', $4::date)`, [num, title, status, n === null ? null : await day(n)]);
-  await open(page, '/orders/#/treasurer', '#to-order tbody tr');
+  await open(page, '/orders/#/treasurer', '#to-order .oj-row');
+  await page.getByRole('button', { name: 'Show as a table' }).click();   // the list has the same dates: ordersLook.spec.mjs
+  await expect(page.locator('#to-order tbody tr').first()).toBeVisible();
   const titles = (box) => page.locator(`${box} .title-link`).allInnerTexts();
   const cell = (title) => page.locator('tr', { hasText: title }).locator('td[data-col="needed_by"]');
   expect(await titles('#to-order')).toEqual(['Way late', 'Needed today', 'In three', 'Far off', 'No date']);

@@ -60,6 +60,6 @@ test('a circuit board\'s list: no prices, several boards, a part not to fit, and
   await page.setViewportSize({ width: 1366, height: 820 });
   await page.reload();
   await expect(page.locator('.detail-items thead')).toBeVisible();   // still a table: the longer total didn't widen a column
-  await expect(page.locator('.os-record-id')).toContainText('$10.00 so far, 2 prices missing');
+  await expect(page.locator('.oj-what')).toContainText('$10.00 so far, 2 prices missing');
   expect(problems).toEqual([]);
 });

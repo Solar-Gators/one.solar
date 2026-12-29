@@ -128,9 +128,9 @@ async function attachSteps(rows) {
 }
 
 /** 117: who can decide each request that waits for approval, as r.standing (see approvalState in workflow.js). */
-async function attachStanding(rows) {
+async function attachStanding(rows, asked = null) {
   if (!rows.some((r) => r.status === 'Submitted')) return rows;
-  const now = unwrapOr({}, await supabase.rpc('requests_waiting', {})) || {};
+  const now = unwrapOr({}, await (asked || supabase.rpc('requests_waiting', {}))) || {};
   for (const r of rows) if (now[r.id]) r.standing = now[r.id];
   return rows;
 }
@@ -224,9 +224,11 @@ export const api = {
   /**
    * Requests, newest first. `status`: a status or list of statuses.
    * `season`: only that season; `notSeason`: every season except that one (Archive).
-   * All of them, however many (fetched a page at a time).
+   * All of them, however many (fetched a page at a time). `standing`: with who decides the ones that wait for approval (r.standing),
+   * asked at the same time; a list of only 'Submitted' always has it.
    */
-  async listRequests(status, { season, notSeason } = {}) {
+  async listRequests(status, { season, notSeason, standing } = {}) {
+    const waiting = standing && supabase.rpc('requests_waiting', {});
     const run = () =>
       selectRequests((select) =>
         allPages(() => {
@@ -246,6 +248,7 @@ export const api = {
       res = await run();
     }
     const rows = remember('request', unwrap(res)).map(hydrate);
+    if (waiting) await attachStanding(rows, waiting);
     return status === 'Submitted' ? attachStanding(rows) : attachSteps(rows);
   },
 
@@ -377,10 +380,10 @@ export const api = {
     return unwrap(res).map(hydrate);
   },
 
-  /** Your latest requests, any status or season (the Home page). */
-  async listMyRecent(userId, limit = 5) {
+  /** Your requests that were decided on, latest first, any season (the Home page reads the others for everyone). */
+  async listMyLately(userId, limit = 12) {
     const res = await selectRequests((select) =>
-      supabase.from('requests').select(select).eq('created_by', userId).order('created_at', { ascending: false }).limit(limit)
+      supabase.from('requests').select(select).eq('created_by', userId).in('status', ['Approved', 'Received', 'Rejected', 'Cancelled']).order('updated_at', { ascending: false }).limit(limit)
     );
     return attachSteps(unwrap(res).map(hydrate));
   },

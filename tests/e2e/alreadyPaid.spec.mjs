@@ -62,7 +62,7 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await page.click('[data-decision="approve"]');
   await expect(page.locator('#pay-card')).toContainText('Waiting to be paid back');
   await expect(page.locator('#pay-card')).toContainText('$42.50 to Pat Payer');
-  await expect(page.locator('.os-record-meta')).toContainText('To be paid back');
+  await expect(page.locator('[data-way] [aria-current="step"]')).toContainText('Paid back');   // the step it waits for
   for (const gone of ['#order-form', '#receive-form', '#it-arrived', '#undo-received']) await expect(page.locator(gone)).toHaveCount(0);
 
   // the lists of things to order and receive don't have it

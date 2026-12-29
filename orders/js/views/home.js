@@ -1,134 +1,120 @@
 /**
  * Home (#/home): the landing page and the site's default page. Also opened by
  * clicking the logo or "Orders" in the header.
- * What's waiting for your approval first (with what each would leave in its budget), what's on its way, anything else
- * that needs you, your latest requests, and how ordering works.
+ * First the one thing that waits on you (a request that was sent back, with the words that say what to fix, or one to
+ * approve), then what else does, what is moving with how far it is and who has it, and what arrived lately. Somebody
+ * with nothing here yet sees what the page is for instead.
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, esc, fmtDate, fmtMoney, statusBadge, stateBadge, stepTag, takeFlash, introText, helpOpen, softReads } from '../ui.js';
+import { STATUS, esc, fmtDate, fmtMoney, takeFlash, introText, helpOpen, softReads, neededChip } from '../ui.js';
 import { budgetFor, seesBudgets, waitingOnMe, workflowSettings } from '../workflow.js';
-import { shippingPerRequest } from '../formFields.js';
 import { sponsorFollowUps } from './sponsors.js';
-import { onTheWaySection, bindReceive } from './receiveButtons.js';
+import { canMark, receivedButton, bindReceive } from './receiveButtons.js';
+import { daysOnTheWay, team, whereNow, whatIs, waited } from '../journey.js';
+import { row, rows, requestCard, mostUrgent, money, date, person, wayCell, act, openButton, neededStill, whatFrom, yourTurn } from '../requestRows.js';
+import { emptyPage, firstUp, kindTile, stepPath } from '../../../shared/look.js';
+
+const APPROVALS = 5, MOVING = 5, LATELY = 3;
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The steps every request takes: on the first visit, and under "How ordering works". */
+const howItGoes = () => `<div class="oj-how">${stepPath([
+  { id: 'ask', name: 'You ask', subHtml: 'what, why, by when' },
+  { id: 'approve', name: 'A lead approves', subHtml: 'or asks for a fix' },
+  { id: 'buy', name: 'The Treasurer buys', subHtml: 'through the department' },
+  { id: 'here', name: 'It arrives', subHtml: 'you get a message' },
+], '', { label: 'How ordering works' })}</div>`;
 
 export async function renderHome(el, { config, rerender }) {
   const me = auth.user.id;
   const reviews = auth.can('request.review');
   const orders = auth.can('request.order');
   const load = softReads();
-  const [mine, recent, submitted, toOrder, onTheWay, followUps] = await Promise.all([
+  const [unfinished, lately, submitted, toOrder, onTheWay, followUps, who] = await Promise.all([
     load(api.listMyUnfinished(me), [], 'your drafts and changes to make'),
-    load(api.listMyRecent(me, 5), null, 'your latest requests'),
+    load(api.listMyLately(me), [], 'your latest requests'),
     api.listRequests(STATUS.SUBMITTED), // for everyone: an approval rule can name anyone
     reviews || orders ? api.countByStatus(STATUS.APPROVED) : 0,
     api.listRequests([STATUS.ORDERED]),
     load(sponsorFollowUps(config), [], 'sponsor follow-ups'),
+    team(),
   ]);
+  const mine = (r) => r.created_by === me;
+  const soonest = firstUp((r) => ({ due: r.needed_by }));
 
-  // What approving each would leave in its budget, for people who see Finances (125).
-  const approve = submitted.filter(waitingOnMe);
+  // ---- What waits on you: the ones that were sent back, then what you approve ----
+  const { card: fixCard, rest: todo } = yourTurn(unfinished, { button: 'Fix and send again' });
+  const approve = submitted.filter(waitingOnMe).sort(soonest);
   const lead = reviews || orders; // only they have the Queue
   const waiting = submitted.length - approve.length;
-  const SHOW = 5;
-  const listed = lead ? approve.slice(0, SHOW) : approve;
-  const money = seesBudgets();
-  const budgets = money && listed.length && workflowSettings(config).budgets.field ? await load(api.budgetUse(), null, 'the budgets') : [];
+
+  // What approving each would leave in its budget, for people who see Finances (125).
+  const listed = lead ? approve.slice(0, APPROVALS) : approve;
+  const seesMoney = seesBudgets();
+  const budgets = seesMoney && listed.length && workflowSettings(config).budgets.field ? await load(api.budgetUse(), null, 'the budgets') : [];
   const after = (r) => {
-    if (!budgets) return '<span class="muted">Couldn\'t check</span>';
+    if (!seesMoney) return '';
+    if (!budgets) return '<span class="muted">Couldn\'t check the budget</span>';
     const b = budgetFor(config, r, budgets);
     if (!b) return '<span class="muted">No budget set</span>';
     const left = b.amount - b.used - r.total;
-    return left < 0 ? `<span class="chip-tone tone-red" title="${esc(b.value)}">${fmtMoney(-left)} over</span>` : `<span title="${esc(b.value)}">${fmtMoney(left)} left</span>`;
+    return left < 0 ? `<span class="chip-tone tone-red">${fmtMoney(-left)} over</span> <span class="muted">in ${esc(b.value)}</span>` : `<span class="muted">${fmtMoney(left)} left in ${esc(b.value)} after it</span>`;
   };
+  const first = fixCard ? null : mostUrgent(listed);
+  const approveCard = first ? requestCard(first, {
+    why: 'Waiting on you', chip: neededChip(first), actions: openButton(first, 'Review', { primary: true }),
+    facts: [esc(whatIs(first)), `${person(first)} <span class="muted">${waited(first)}</span>`, after(first)],
+  }) : '';
   const approvals = approve.length ? `<section class="home-block home-approve"><h2>Needs your approval <span class="muted">${approve.length}</span></h2>
-    <div class="table-wrap"><table class="table home-table">
-      <thead><tr><th>Request</th><th>Subsystem</th><th class="num">Total</th>${money ? '<th>Budget after</th>' : ''}<th><span class="sr-only">Review</span></th></tr></thead>
-      <tbody>${listed.map((r) => `<tr><td class="home-title"><a href="#/requests/${esc(r.request_number)}" title="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a></td>
-        <td class="home-vendor">${esc(r.subsystem || '—')}</td><td class="num">${fmtMoney(r.total)}</td>${money ? `<td>${after(r)}</td>` : ''}
-        <td class="home-act"><a class="btn btn-sm" href="#/requests/${esc(r.request_number)}" aria-label="Review ${esc(r.request_number)}">Review</a></td></tr>`).join('')}</tbody></table></div>
-    ${lead && approve.length > SHOW ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
+    ${approveCard}${listed.length > (first ? 1 : 0) ? rows(listed.filter((r) => r !== first).map((r) => row(r, {
+      line: [whatFrom(r), after(r)].filter(Boolean).join(' · '), cells: [person(r), date(neededChip(r)), money(r), act(openButton(r, 'Review'))],
+    })), 'approve', 'Needs your approval') : ''}
+    ${lead && approve.length > APPROVALS ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
 
-  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-  // What needs you: your own requests first, then the queues your role works.
-  const tasks = [
-    ...[...mine]
-      .sort((a, b) => (a.status === b.status ? 0 : a.status === STATUS.CHANGES_REQUESTED ? -1 : 1))
-      .map((r) => ({
-        href: `#/requests/${r.request_number}`,
-        title: r.title || 'Untitled request',
-        note: r.status === STATUS.CHANGES_REQUESTED
-          ? `${r.latest_approval?.approver || 'A reviewer'} asked for changes`
-          : 'Draft: not submitted yet',
-        badge: statusBadge(r.status),
-      })),
-    ...(reviews && waiting ? [{ href: '#/approvals', title: `${plural(waiting, 'request')} waiting for someone else's approval`, note: 'Queue › To approve', count: waiting }] : []),
-    ...(orders && toOrder ? [{ href: '#/treasurer', title: `${plural(toOrder, 'approved request')} to order`, note: 'Queue › To order', count: toOrder }] : []),
-    ...followUps.map((c) => ({ href: `#/sponsors/${c.id}`, title: `Follow up with ${c.name}`, note: `Sponsors · due ${fmtDate(c.follow_up)}` })),
+  const queues = [
+    ...(reviews && waiting ? [['#/approvals', 'hourglass', `${plural(waiting, 'request')} waiting for someone else's approval`]] : []),
+    ...(orders && toOrder ? [['#/treasurer', 'cart', `${plural(toOrder, 'approved request')} to order`]] : []),
+    ...followUps.map((c) => [`#/sponsors/${c.id}`, 'sponsor', `Follow up with ${c.name}`, `due ${fmtDate(c.follow_up)}`]),
   ];
+  const also = todo.length || queues.length ? `<section class="home-block home-also"><h2>${fixCard || approve.length ? 'Also waiting' : 'Waiting on you'}</h2>
+    ${todo.length ? rows(todo, 'todo', 'Yours to finish') : ''}
+    ${queues.length ? `<ul class="task-list">${queues.map(([href, kind, title, note]) => `<li><a href="${esc(href)}">${kindTile(kind, { size: 'sm', name: '' })}
+      <span class="task-text"><strong>${esc(title)}</strong>${note ? `<span class="muted small">${esc(note)}</span>` : ''}</span><span class="task-go" aria-hidden="true">→</span></a></li>`).join('')}</ul>` : ''}</section>` : '';
 
-  const steps = [
-    ['Make a request', `Say what you need and why, with one row per item${config.oneVendorPerRequest !== false ? ' from a single vendor' : ''}.${
-      shippingPerRequest(config) ? ' Enter shipping once for the whole order.' : ''} A long parts list? Import it from Excel instead of typing it.`],
-    ['It gets approved', 'A Chief Engineer approves it, or sends it back with a note so you can fix it and resubmit.'],
-    ['The Treasurer orders it', 'Approved requests are ordered through the department. You can see the ticket number on the request.'],
-    ['It arrives', "The request is marked Received when it's delivered. Everything stays searchable in Requests and the Archive."],
-  ];
+  // ---- What is moving: yours, and what you can mark as received ----
+  const moving = [
+    ...submitted.filter((r) => mine(r) && !waitingOnMe(r)),
+    ...lately.filter((r) => r.status === STATUS.APPROVED || (r.status === STATUS.RECEIVED && r.already_paid && !r.paid_back_on)),
+    ...onTheWay.filter((r) => mine(r) || canMark(r, config)),
+  ].sort((a, b) => !mine(a) - !mine(b) || soonest(a, b) || (daysOnTheWay(b) || 0) - (daysOnTheWay(a) || 0));   // the same day: longest on the way first
+  const movingRow = (r, i) => row(r, {
+    line: esc([r.vendors.join(', '), mine(r) ? '' : r.requester].filter(Boolean).join(' · ')), hidden: i >= MOVING,
+    cells: [wayCell(whereNow(r, who)), money(r), date(r.already_paid ? '' : neededStill(r)), act(canMark(r, config) ? receivedButton(r, config) : '')],
+  });
+  const done = lately.filter((r) => [STATUS.RECEIVED, STATUS.REJECTED, STATUS.CANCELLED].includes(r.status) && !moving.includes(r)).slice(0, LATELY);
+  const allLink = '<a class="small" href="#/requests">All requests</a>';
+  const isNew = !unfinished.length && !lately.length && !submitted.some(mine) && !onTheWay.some(mine) && !load.missed.length;
+  const nothing = isNew && !approve.length && !queues.length && !moving.length;
+  const newButton = '<a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a>';
 
   el.innerHTML = `
     ${takeFlash()}
     <div class="page-header home-head">
-      <div><h1>Orders</h1>
-        <p class="subtitle">${esc(config.season)} season · ${introText('home', 'Request parts for the team and follow them through approval, ordering and delivery.')}</p></div>
-      <div class="card-actions"><a class="btn" href="#/requests">All requests</a><a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a></div>
+      <div><h1>Orders</h1>${introText('home', '') ? `<p class="subtitle">${introText('home', '')}</p>` : ''}</div>
+      ${nothing ? '' : `<div class="card-actions">${newButton}</div>`}
     </div>
     ${load.note()}
+    ${nothing ? emptyPage({ drawing: 'box', title: 'Need a part?', text: 'Ask for it here. You can watch it all the way to the shop.',
+      actionHtml: '<a class="btn btn-primary" href="#/new">+ New request</a>', moreHtml: howItGoes() }) : `
+    ${fixCard}
     ${approvals}
-    ${onTheWaySection(onTheWay, config)}
-    <div class="home-grid">
-      <div class="home-main">
-        ${tasks.length || !approve.length ? `<section class="card">
-          <h2>${approve.length ? 'Also waiting on you' : 'Needs your attention'}</h2>
-          ${
-            tasks.length
-              ? `<ul class="task-list">${tasks
-                  .map(
-                    (t) => `<li><a href="${esc(t.href)}">
-                      ${t.count ? `<span class="task-count">${t.count}</span>` : ''}
-                      <span class="task-text"><strong>${esc(t.title)}</strong><span class="muted small">${esc(t.note)}</span></span>
-                      ${t.badge || '<span class="task-go" aria-hidden="true">→</span>'}
-                    </a></li>`
-                  )
-                  .join('')}</ul>`
-              : load.missed.length ? '<p class="muted">Some of this couldn\'t be loaded.</p>' : '<p class="muted all-clear">You\'re all caught up. Nothing is waiting on you.</p>'
-          }
-        </section>` : ''}
-
-        <section class="card">
-          <div class="card-head"><h2>Your latest requests</h2>${recent?.length ? '<a class="small" href="#/requests?owner=mine">See all</a>' : ''}</div>
-          ${
-            !recent ? '<p class="muted">These couldn\'t be loaded.</p>' : recent.length
-              ? `<ul class="recent-list">${recent
-                  .map(
-                    (r) => `<li><a href="#/requests/${esc(r.request_number)}">
-                      <span class="recent-title"><strong>${esc(r.title || 'Untitled request')}</strong>
-                        <span class="muted small">${esc(r.request_number)} · ${fmtDate(r.created_at)} · ${fmtMoney(r.total)}</span></span>
-                      <span class="nowrap">${stateBadge(r)}${stepTag(r)}</span>
-                    </a></li>`
-                  )
-                  .join('')}</ul>`
-              : `<p class="muted">You haven't made a request yet.</p><a class="btn" href="#/new">Start your first request</a>`
-          }
-        </section>
-      </div>
-
-      ${(() => {
-        // The steps stay folded under their heading; open it to read them.
-        const body = `<ol class="steps">${steps.map(([t, d]) => `<li><strong>${esc(t)}</strong><span>${esc(d)}</span></li>`).join('')}</ol>
-          <p class="muted small">Questions? Read the <a href="../help/">Help page</a>. You can come back here any time by clicking the logo.</p>`;
-        return `<section class="card home-steps is-folded"><details data-help="orders-home-steps"${helpOpen('orders-home-steps') ? ' open' : ''}><summary><h2>How ordering works</h2></summary>${body}</details></section>`;
-      })()}
-    </div>`;
+    ${also}
+    ${moving.length ? `<section class="home-block on-the-way"><div class="oj-head"><h2>Moving along <span class="muted">${moving.length}</span></h2>${allLink}</div>
+      ${rows(moving.map(movingRow), 'moving', 'Moving along')}
+      ${moving.length > MOVING ? `<button type="button" class="link-btn" data-show-all>Show all ${moving.length}</button>` : ''}</section>` : ''}
+    ${done.length ? `<section class="home-block home-lately"><div class="oj-head"><h2>${done.every((r) => r.status === STATUS.RECEIVED) ? 'Arrived lately' : 'Finished lately'}</h2>${moving.length ? '' : allLink}</div>
+      ${rows(done.map((r) => row(r, { line: esc(r.vendors.join(', ')), cells: [wayCell(whereNow(r, who)), money(r), date(''), act(openButton(r, 'Again', { href: `#/requests/${r.request_number}/again` }))] })), 'moving', 'Finished lately')}</section>` : ''}
+    <div class="home-foot home-steps"><details data-help="orders-home-steps"${helpOpen('orders-home-steps') ? ' open' : ''}><summary>How ordering works</summary>${howItGoes()}</details>${moving.length || done.length ? '' : allLink}</div>`}`;
   bindReceive(el, rerender);
 }

@@ -117,9 +117,9 @@ test('Queue: approve a request from the peek panel, and the queue updates when i
   for (const [n, t] of [['SG27-931', 'Queue peek A'], ['SG27-932', 'Queue peek B']]) {
     await sql(page, `insert into requests (request_number, title, status, season, requester) values ($1, $2, 'Submitted', ${season}, 'Someone Else')`, [n, t]);
   }
-  await open(page, '/orders/#/approvals', 'tr[data-href]');
-  await expect(page.locator('tr[data-href]')).toHaveCount(2);
-  await page.locator('tr[data-href]').first().click();
+  await open(page, '/orders/#/approvals', '#queue [data-next]');
+  await expect(page.locator('#queue :is([data-next], .oj-row)')).toHaveCount(2);
+  await page.locator('#queue [data-next] .btn').click();
   const peek = page.locator('aside.peek');
   await expect(peek.locator('.peek-body')).toContainText(/Queue peek [AB]/);
   await peek.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -127,7 +127,7 @@ test('Queue: approve a request from the peek panel, and the queue updates when i
   await expect(page).toHaveURL(/#\/approvals$/);
   await page.keyboard.press('Escape');
   await expect(peek).toHaveCount(0);
-  await expect(page.locator('tr[data-href]')).toHaveCount(1);
+  await expect(page.locator('#queue :is([data-next], .oj-row)')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
 
@@ -144,8 +144,8 @@ test('Queue: a request changed while its panel is open isn\'t approved; what cha
     if (kind !== 'submitted') await sql(page, `update requests set updated_at = now() where request_number = 'SG27-941'`);
   };
   await version('submitted', 'Bolts', 50);
-  await open(page, '/orders/#/approvals', 'tr[data-href]');
-  await page.locator('tr[data-href]').first().click();
+  await open(page, '/orders/#/approvals', '#queue [data-next]');
+  await page.locator('#queue [data-next] .btn').click();
   const peek = page.locator('aside.peek');
   await expect(peek.locator('#items-body')).toContainText('$50.00');
   await version('resubmitted', 'Oscilloscope', 5000);
