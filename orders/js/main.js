@@ -439,7 +439,10 @@ async function main() {
   followMainAction(app);   // the page's main button goes in the top bar
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), closeMenus(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  // Going to another page closes the menus. The same page drawn again, or for the first time, leaves one that was just opened.
+  let drawn = '';
+  const leaving = () => { const was = drawn; drawn = location.hash; if (was && was !== drawn) closeMenus(); };
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), leaving(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

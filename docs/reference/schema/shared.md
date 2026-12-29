@@ -93,9 +93,9 @@ Read: only through functions
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 068:122
 - `os_mentions_seen(kind text, id uuid)` → void · 082:104
-- `os_picture_words(text text)` → text · 156:126
-- `os_pictures_back(new text, old text)` → text · 156:137
-- `os_plain_text(text text)` → text · 156:152 · 100's, pictures as words first
+- `os_picture_words(text text)` → text · 157:126
+- `os_pictures_back(new text, old text)` → text · 157:137
+- `os_plain_text(text text)` → text · 157:152 · 100's, pictures as words first
 - `os_recently_deleted()` → jsonb · 107:594
 - `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_save_once(once uuid, what text, p jsonb)` → jsonb · 145:24

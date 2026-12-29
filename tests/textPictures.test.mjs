@@ -1,5 +1,5 @@
 /**
- * Pictures in Workbench's texts (migration 156): who can open one, asked the way Supabase Storage asks (its own rules, taken from
+ * Pictures in Workbench's texts (migration 157): who can open one, asked the way Supabase Storage asks (its own rules, taken from
  * supabase/restore/post_restore.sql), and that a picture reads as words wherever it can't show.
  *
  *   node tests/textPictures.test.mjs

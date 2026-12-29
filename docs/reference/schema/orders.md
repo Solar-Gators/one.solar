@@ -125,16 +125,16 @@ Triggers: season_plan_money
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_season(answer text, user uuid)` → void · 117:425 · needs `seasons.manage`
 - `approver_leaving_problems()` → jsonb · 117:129 · needs `users.manage`
-- `attachment_access(kind text, owner uuid, edit bool)` → bool · 156:49 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · 099's, with pictures in texts
+- `attachment_access(kind text, owner uuid, edit bool)` → bool · 157:49 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · 099's, with pictures in texts
 - `attachment_counts(kind text)` → jsonb · 018:367
-- `attachment_kind(a attachments)` → text · 156:40 · signed-out too
-- `attachment_listed(path text)` → bool · 156:91
-- `attachment_owner(a attachments)` → uuid · 156:36 · signed-out too
+- `attachment_kind(a attachments)` → text · 157:40 · signed-out too
+- `attachment_listed(path text)` → bool · 157:91
+- `attachment_owner(a attachments)` → uuid · 157:36 · signed-out too
 - `cancel_facts(id uuid)` → jsonb · 144:59 · needs `request.order` · What to say before cancelling: what was refunded already, and what is here already. refunded is null for who…
 - `cancel_request(id uuid, reason text)` → void · 149:452 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
 - `decide_season_work(project uuid, choice text)` → void · 107:330 · needs `Space role: archive`
 - `delete_archive_import(id uuid)` → void · 008:387 · needs `seasons.manage`
-- `delete_attachment(id uuid)` → text · 069:699
+- `delete_attachment(id uuid)` → text · 156:271
 - `delete_request(id uuid)` → void · 013:111 · The requester: delete a Draft or a request with Changes Requested.
 - `edit_request_items(id uuid, items jsonb, reason text)` → jsonb · 120:63 · needs `request.order` · Same as 034, plus the two parts marked v_open.
 - `edit_request_items_checked(id uuid, items jsonb, reason text, expected_updated_at timestamptz)` → jsonb · 045:111
@@ -212,7 +212,7 @@ Triggers: season_plan_money
 - `request_total(request_id uuid)` → numeric · 143:29 · Was: the lines added up, then never rounded.
 - `request_visible(id uuid)` → bool · 099:17 · needs `request.review` / `request.order`
 - `rule_matches(when jsonb, request jsonb, total numeric)` → bool · 010:75 · Does a rule's "when" match this request? Empty conditions match everything.
-- `save_request_106(id uuid, request jsonb, items jsonb, action text)` → text · 149:123 · save_request: same as 010, plus History entries for submitting / resubmitting.
+- `save_request_106(id uuid, request jsonb, items jsonb, action text)` → text · 156:18 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_season_step_107(season text, step int, choices jsonb, done bool)` → void · 107:275 · needs `seasons.manage` / `request.order`
 - `season_answer_problem(by uuid, user uuid, season text)` → text · 115:406
 - `season_apply_work(change bigint, project uuid, choice text)` → void · 107:84
