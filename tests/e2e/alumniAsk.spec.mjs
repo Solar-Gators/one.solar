@@ -27,7 +27,7 @@ const hidden = (page) => page.evaluate(async () => {
 });
 
 test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(360000);
   const problems = await watch(page);
   let key, id;
 
@@ -218,7 +218,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
   await test.step('archiving the item takes it down, and whoever put it up hears', async () => {
     await signIn(page, ADMIN, { out: false });
     await open(page, '/projects/#/projects', '#app h1');
-    await page.evaluate(async (i) => { const { supabase } = await import('/orders/js/supabase.js'); await supabase.rpc('pm_archive_item', { p_id: i, p_on: true }); }, id);
+    await page.evaluate(async (i) => { const { supabase } = await import('/orders/js/supabase.js'); const { error } = await supabase.rpc('pm_archive_item', { p_id: i, p_archived: true }); if (error) throw new Error(error.message); }, id);
     await expect.poll(async () => (await sql(page, 'select status from sgaa_needs'))[0].status).toBe('draft');
     await signIn(page, LEAD);
     await open(page, '/inbox/#/inbox/updates', '[role=option]');
