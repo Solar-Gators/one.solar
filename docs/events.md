@@ -46,6 +46,9 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 - **Sign-in questions:** asked when someone checks in. Text, yes / no (a tick box), pick one, or a number; each can
   be required. **Add a saved set**, or **Save these questions as a set** for next time.
 
+**The end follows the start:** change the start and the end moves by as much; on a new event it's filled in an hour later. It can be
+changed or cleared.
+
 **Moving an event:** when you change the day, time or place of an event that isn't over, the form offers **Tell the 24 people
 invited**, already ticked. Everyone still expected (not the excused, nor who said they can't come) gets one line in Inbox →
 Updates and, if they take invitation emails, one email, with the old and the new time. Untick it and nobody is told. Answers
@@ -55,11 +58,14 @@ stay as they are.
 becomes an ordinary event, all of them or none. **Email the people invited** sends each person one email with all the dates.
 Changing one later doesn't change the others.
 
+**Copy link** (⋯ menu; on a phone, the phone's own share window) gives the event's address. Only people who can already see the
+event can open it; to let others in, use [Anyone with the link](#anyone-with-the-link-076).
+
 **Duplicate** (on an event) opens the form with the same set-up a week later. **Cancel the event** (⋯ menu) keeps
 it and its attendance but marks it cancelled for everyone; **Bring it back** undoes that. **Delete** removes it and
 everything about it.
 
-If your sign-in expires or the page reloads while you're filling in the form, sign in again in the same tab: what you
+If your sign-in expires or the page reloads while you're filling in this form, **Find a time** or a shift schedule's, sign in again in the same tab: what you
 filled in is back, with **Throw it away** at the top. It stays in that browser tab only (12 hours at most) and goes when
 you save, leave without saving or sign out, or when someone else signs in.
 
@@ -85,7 +91,9 @@ see. Cancelled events and shifts aren't asked. Writing one is in the event's log
 
 ### Checking in
 
-1. The host opens **Check-in screen** → **Open check-in**, and puts it on a screen.
+1. The host presses **Open check-in and show the code**, and puts it on a screen. (More than two hours before the start it asks
+   first.) If it's still open once the event is over, the event and My schedule say so to the host, with **Close it**; it never closes
+   by itself, and the event is no longer under **Check in now**.
 2. Members scan the QR code with their phone's camera. It opens one.solar's check-in page for that event (they sign
    in first if they aren't). They answer the questions and tap **I'm here**.
 3. No phone camera? In one.solar → Events, the event shows **I'm here** while check-in is open; it asks for the code
@@ -208,8 +216,8 @@ or only from a date on; a shift changed by itself leaves the repeat. People on a
 confirm again; on one that's cancelled, they're told.
 
 Organizers work on **Coverage**: gaps first (or next 7 days, all, past), a bar per role, people as chips (click one
-to move, take off, approve), **+ assign** (people free for it first, with their hours so far and clashes),
-sign-ups to approve, and the repeats. **Sign-up sheet** is what members see. **People** shows shifts, hours and
+to move, take off, approve), **+ assign** (tick several at once, as many as there are places left; people free for it first, with their hours so far and clashes),
+sign-ups to approve (one at a time, or **Approve all 12**), and the repeats. **Sign-up sheet** is what members see. **People** shows shifts, hours and
 who's below the minimum. **Log** has every change. ⋯ → **Copy to new dates** or **Save as a template** (offered
 when making a new schedule).
 
@@ -317,6 +325,8 @@ optionally runs them every 15 minutes from the database.
 - [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs): standing, wording, CSV and every stat.
 - [`tests/easierEvents.test.mjs`](../tests/easierEvents.test.mjs) and [`tests/e2e/easierEvents.spec.mjs`](../tests/e2e/easierEvents.spec.mjs):
   telling people an event moved, reminding, checking in several people and afterwards, every week, and answering in the Inbox.
+- [`tests/e2e/runningEvents.spec.mjs`](../tests/e2e/runningEvents.spec.mjs): the end that follows the start, one button for check-in and
+  its screen, check-in left open, Copy link, several people on a shift at once, Approve all, and poll and schedule forms coming back.
 - [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
   what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,

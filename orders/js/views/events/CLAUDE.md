@@ -16,6 +16,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 | `calendar.js` | "Add to calendar": the pop-up |
 | `join.js` | "Join on Teams": the button and link, and the form's box (153) |
 | `people.js`, `pickers.js` | Picking people (`peoplePicker`, `personSelect`), and who's invited: use these in any form |
+| `kept.js` | What was typed in a form, back after a reload |
 | `kit.js` | Shared: the team, categories; dialogs come from Workbench's `kit.js` |
 
 No page, tested in Node, in `orders/js/events/`: `core.js`, `stats.js`, `slots.js` (poll grid, time zones), `shifts.js`
