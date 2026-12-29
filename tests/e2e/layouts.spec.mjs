@@ -128,7 +128,7 @@ test('Sponsors: name and one main button, tabs, then the bar; columns 220px wide
   }
   await open(page, '/sponsors/', '.sp-kanban');
   for (const w of await page.locator('.kanban-col').evaluateAll((l) => l.map((c) => c.getBoundingClientRect().width))) expect(Math.round(w)).toBe(220);
-  await expect(page.locator('.list-bar')).toContainText('Raised $8,750.00 · Committed $2,750.00');
+  await expect(page.locator('.sp-money')).toContainText(/\$8,750 in\s*\$2,750 promised/);
   await expect(page.locator('.page-header .btn:visible')).toHaveCount(1);   // the ⋯ menu: the main button is in the top bar
   await expect(page.locator('.os-create-btn')).toHaveText(/sponsor/i);
   await shot(page, 'm4-sponsors');

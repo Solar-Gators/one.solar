@@ -8,7 +8,8 @@ import { esc, fmtMoney, renderRichText } from '../ui.js';
 import { SPENT } from '../ledger.js';
 import { moneyIn, moneyFlow, seasonMonths, monthIn, fundingSays, sourceKey } from '../financeMath.js';
 import { whole, plural, niceTop, shortMoney, monthName } from './financeParts.js';
-import { drawFlow, sourceLink } from './financeFlow.js';
+import { drawFlow, sourceLink, sourceHref } from './financeFlow.js';
+import { dateChip } from '../../../shared/look.js';
 import { picturesReady } from '../textPictures.js';
 
 let picked = '';   // a month; none: just the chart. Kept while you look at its purchases
@@ -16,6 +17,7 @@ let picked = '';   // a month; none: just the chart. Kept while you look at its 
 export function drawMonths(box, s) {
   const { funding, season } = s;
   const says = fundingSays(s);
+  const sourceRow = (key, html) => `<a href="${esc(sourceHref(key))}" data-go-source="${esc(key)}">${html}</a>`;
   const toSource = (name) => { const f = s.funds.find((x) => x.name === name); return sourceLink(f ? sourceKey(f, s.funds) : name, name); };
   const allIn = moneyIn({ funds: s.funds, payments: s.payments, board: s.sponsors.loose });
   // what came after the season ended has a column of its own
@@ -42,7 +44,12 @@ export function drawMonths(box, s) {
       : s.over ? (short ? `It is ${whole(Math.abs(short))} ${short > 0 ? 'short of' : 'more than'} the budget.` : '')
         : end.gap ? `${toCome > 0 ? 'Even if all of it comes in, it is' : 'It is'} ${whole(end.gap)} short of what's planned.`
           : end.leftDue ? `With ${toCome > 0 ? 'all of it in and ' : ''}every budget spent, ${whole(end.leftDue)} is left over.` : '';
-    const late = says.late.map((x) => `<li class="is-late">${toSource(x.source)} is ${plural(x.days, 'day')} late with ${whole(x.amount)}.</li>`).join('');
+    // each late one: what came in (green), what didn't (striped), and how late. A donated part is never in this list
+    const late = says.late.map((x) => {
+      const f = s.funds.find((y) => y.name === x.source);
+      const bar = `<span class="money-bar" role="img" aria-label="${esc(`${whole(x.got)} of ${whole(x.got + x.amount)} is in`)}" title="${esc(`${whole(x.got)} of ${whole(x.got + x.amount)} is in`)}">${x.got ? `<i class="is-in" style="flex-grow:${x.got}"></i>` : ''}<i class="is-soon" style="flex-grow:${x.amount}"></i></span>`;
+      return `<li>${sourceRow(f ? sourceKey(f, s.funds) : x.source, `<strong>${esc(x.source)}</strong>${bar}<span class="fin-late-sum"><strong>${whole(x.amount)}</strong> to come</span>${dateChip(x.date, { what: 'Expected', today: s.today })}`)}</li>`;
+    }).join('');
     return `<div class="fin-row fin-top"><div><span class="fin-big" title="${esc(fmtMoney(toCome > 0 ? toCome : received))}">${big}</span> <span class="muted">${of}</span>
         ${cash || cover ? `<p class="fin-say">${cash} <span class="muted">${cover}</span></p>` : ''}
         ${late ? `<ul class="fin-late">${late}</ul>` : ''}${funding.inKind ? `<p class="muted small">Plus ${whole(funding.inKind)} in donated parts, which isn't money.</p>` : ''}</div>

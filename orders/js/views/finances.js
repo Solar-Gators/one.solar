@@ -26,6 +26,9 @@ import { fieldOptions } from '../formFields.js';
 import { loadExcelJS } from '../excel.js';
 import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory, fundAmounts, dayOf } from '../ledger.js';
 import { seasonYears, moneyDue, findSource } from '../financeMath.js';
+import { categoryColors } from '../financeColors.js';
+import { loadDivisionColors } from '../../../shared/look.js';
+import { supabase } from '../supabase.js';
 import { seasonFunding, endedSeason, seasonNumbers, settled, namesNow, keptThen } from '../seasonMath.js';
 import { seasonButton, bindSeasonMenu, endedBand } from '../seasonMenu.js';
 import { view, at as placeAt, trail, clearFilters, toAmount, saving, changes, typingIn, typedIn, rememberFocus, refocus, SAVED_BOXES, boxError, noBoxError, budgetFields } from './financeState.js';
@@ -125,7 +128,7 @@ export async function renderFinances(el, ctx) {
   const schema = Number(config.schemaVersion);
   const years = seasonYears(season);
   const lastSeason = years ? `${years[0] - 1}-${years[0]}` : '';
-  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames, owedBefore] = await Promise.all([
+  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames, owedBefore, divisions] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -142,6 +145,7 @@ export async function renderFinances(el, ctx) {
     over && schema >= 138 ? api.finishedSeason(season) : null,
     schema >= 138 ? load(api.categoryRenames(), [], 'which categories were renamed') : [],
     schema >= 149 && !over ? load(api.owedBefore(season), [], 'who is still owed from earlier seasons') : [],
+    schema >= 165 ? loadDivisionColors(supabase) : [],
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -178,6 +182,8 @@ export async function renderFinances(el, ctx) {
   const lines = ledgerLines({ requests, purchases: then?.purchases || purchases, field: budgets.field, season, asEnded: over });
   const table = budgetTable(lines, budgets.amounts, budgets.order, schema >= 58 ? budgets.parents : {});
   if (over) Object.assign(table, { rows: table.rows.map(settled), total: settled(table.total) });
+  // the same colors in the cash flow, the pie and the list, and in every season: this season's budgets decide them
+  table.rows = categoryColors({ budgets: budgetsOf(config, config.season), org, divisions, nowCalled: namesNow(renames, season, config.season) })(table.rows);
   const lastLines = lastSeason ? ledgerLines({ requests: lastRequests, purchases, field: budgets.field, season: lastSeason, asEnded: true }) : [];
   const nowCalled = namesNow(renames, lastSeason, season);   // renamed since: the same category
   if (renames.length) for (const l of lastLines) l.category = l.category && nowCalled(l.category);
