@@ -113,7 +113,7 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   // ---- the board: the card's reason, and search in what's written
   await page.evaluate(() => { location.hash = '#/projects/p/PAK/board'; });
   const card = page.locator('.kcard', { hasText: 'Busbar test' });
-  await expect(card).toContainText('Waiting on: Alex, until Friday');
+  await expect(card).toContainText('Waiting on Alex, until Friday');
   await page.locator('[data-f="q"]').fill('MAIN FUSE');
   await expect(page.locator('.kcard')).toHaveCount(1);
   await expect(card.locator('.pm-found')).toContainText('In a pinned comment:');

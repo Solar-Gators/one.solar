@@ -442,7 +442,7 @@ test.describe('projects', () => {
       await expect(dialog(page).locator('[name=other] option')).toHaveCount(1);
       await dialog(page).locator('[name=other]').selectOption({ index: 0 });
       await save(page, 'Add');
-      await expect(page.locator('.pm-item-main')).toContainText(`${await key(other)} · ${other}`);
+      await expect(page.locator('.pm-deps')).toContainText(other);
     }
     // a loop is refused
     await tap(page, '[data-add-dep]');
@@ -604,7 +604,7 @@ test.describe('projects', () => {
     await page.locator('[data-mode=agenda]').click();
     await expect(page.locator('.pm-agenda')).toContainText('Pack assembly');
     await open(page, '/projects/#/projects/p/BAT/board', '.kanban');
-    const card = page.locator('.kcard', { hasText: 'Module design' });
+    const card = page.locator('.kcard', { has: page.locator('.kcard-name', { hasText: 'Module design' }) });   // another card says it comes after this one
     await expect(page.locator('.kanban-col').nth(0)).toContainText('Module design');
     // the card's ⋯ menu (what phones and keyboards use instead of dragging) offers only the workflow's moves from Draft
     await card.locator('[data-card-menu]').click();

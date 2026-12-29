@@ -167,7 +167,7 @@ export async function renderItem(el, { config, params, rerender }) {
       division: 'division_id', subsystem: 'subsystem_id', vehicle: 'vehicle' }[k];
     if (k === 'collaborators') return !collab.length;
     if (k === 'labels') return !(item.labels || []).length;
-    if (k === 'progress') return false;
+    if (k === 'progress') return !Number(item.progress);
     return col ? item[col] === null || item[col] === undefined || item[col] === '' : !read(k);
   };
   const prefs = itemPrefs();
@@ -179,7 +179,7 @@ export async function renderItem(el, { config, params, rerender }) {
   sections.forEach((s) => (s.rows = s.rows.filter((q) => !facts.includes(q))));
   const pinned = prefs.pinned.map((k) => allRows.find(([r]) => r === k)).filter((q) => q && !facts.includes(q));
   // C2: empty fields are folded away (unless you choose to see them), except ones you can fill in right here
-  const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && !(INLINE[k] && mayEdit);
+  const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && (!(INLINE[k] && mayEdit) || k === 'estimate_hours' || k === 'progress');
   const emptyCount = allRows.filter((q) => !facts.includes(q) && foldable(q[0])).length;
   const process = isProcess(cfg, cfg.typeById.get(item.type_id));   // 148: a request has a requester and a builder
   const askedAs = process ? layoutFor(cfg, item.type_id, 'create').flatMap((s) => s.fields) : [];
@@ -212,7 +212,7 @@ export async function renderItem(el, { config, params, rerender }) {
     const lines = ch ? Object.entries(ch).filter(([k, v]) => v.length === 2 && !(k === 'blocked' && ch.blocked_reason)).map(([k, [from, to]]) => `<li>${esc(k === 'blocked_reason' ? 'Waiting on' : k === 'actual_start' ? 'Started' : fieldLabel(k.replace(/_id$/, '').replace(/^estimate$/, 'estimate_hours'), cfg.fields))}: ${esc(show(k, from))} → <strong>${esc(show(k, to))}</strong></li>`).join('') : '';
     // blocked and its reason change together: say it the way people do
     const says = !ch?.blocked || Object.keys(ch).some((k) => !k.startsWith('blocked')) ? e.summary : ch.blocked[1] ? 'Marked it as blocked' : 'Marked it as not blocked any more';
-    return changeRow({ kind: e.kind, when: e.created_at, html: `<strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(String(says).replace(/^[A-Z](?=[a-z])/, (l) => l.toLowerCase()))}`,
+    return changeRow({ kind: e.kind, when: e.created_at, html: `<strong title="${esc(e.actor_name || 'one.solar')}">${esc((e.actor_name || 'one.solar').split(' ')[0])}</strong> ${esc(String(says).replace(/^[A-Z](?=[a-z])/, (l) => l.toLowerCase()))}`,
       more: `${lines ? `<ul class="pm-changes">${lines}</ul>` : ''}${e.kind === 'status' && e.data?.comment ? `<blockquote>${esc(e.data.comment)}</blockquote>` : ''}${e.data?.note ? `<blockquote>${esc(e.data.note)}</blockquote>` : ''}` });
   };
   // Activity: comments and the history, newest first; "All" puts them in one list

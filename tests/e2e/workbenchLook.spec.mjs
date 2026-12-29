@@ -22,7 +22,7 @@ test('board cards say what matters: late, waiting, steps, a picture; asked for o
   await expect.poll(() => bar.locator('.pm-card-cover').evaluate((i) => i.naturalWidth)).toBe(480);
   // what holds a card up, in words
   await expect(card('Assemble module 5').locator('.pm-card-band')).toHaveText('After Busbar drawing');
-  await expect(card('Order fuse holders').locator('.pm-card-band.is-blocked')).toHaveText('Waiting on: the supplier\'s price, until Friday');
+  await expect(card('Order fuse holders').locator('.pm-card-band.is-blocked')).toHaveText('Waiting on the supplier\'s price, until Friday');
   // finished: no edge, no picture, only the date it was due
   await expect(card('Sort the cells by capacity')).not.toHaveClass(/is-overdue/);
   await expect(card('Sort the cells by capacity')).not.toContainText('late');

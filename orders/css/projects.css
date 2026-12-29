@@ -1306,6 +1306,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-dep-at { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
 .pm-dep-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; }
 .pm-dep-facts .os-avatar { margin-left: auto; }
+.pm-dep-nobody { border: 1px dashed var(--muted); background: none; color: var(--muted); }
 .pm-dep-go { align-self: center; padding-top: 24px; color: var(--muted); }
 .pm-dep-more { margin-top: 8px; }
 .pm-dep-more > summary { cursor: pointer; color: var(--blue); font-size: 13px; }
