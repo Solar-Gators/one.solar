@@ -154,9 +154,9 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await panel(page).getByRole('button', { name: 'Save' }).click();
   await expect.poll(color).toBe('#7b3b5e');
   const lobe = page.locator('.sm-lobe[data-ce="vd"], [data-ce="vd"] .sm-lobe').first();
-  await expect(lobe).toHaveCSS('fill', 'rgb(7, 81, 157)');
+  await expect(lobe).toHaveCSS('fill', 'rgb(123, 59, 94)');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-  await expect(lobe).toHaveCSS('fill', 'rgb(20, 103, 194)');
+  await expect(lobe).toHaveCSS('fill', 'rgb(161, 79, 125)');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   await page.locator('.os-toast').getByRole('button', { name: 'Undo' }).first().click();
   await expect.poll(color).toBe('#fa4616');
