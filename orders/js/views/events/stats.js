@@ -11,6 +11,8 @@
 import { esc, fmtDate } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
+import { supabase } from '../../supabase.js';
+import { loadDivisionColors, divisionTone, divisionDot } from '../../../../shared/look.js';
 import { peopleStats, eventsTable, groupStats, byMonth, personHistory, countedEvents, pct } from '../../events/stats.js';
 import { from } from '../../wayBack.js';
 import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, share, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
@@ -153,11 +155,19 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
   });
 }
 
+/** Each division's tone, the one Chief Engineers chose; one without gets a tone no other has, or gray. The same whatever is filtered. */
+function divisionTones(divisions) {
+  const own = new Map(divisions.map((d) => [d.id, divisionTone(d.id)]));
+  const free = [1, 2, 3, 4, 5, 6].filter((t) => ![...own.values()].includes(t));
+  return new Map(divisions.map((d) => [d.id, own.get(d.id) || free.shift() || 0]));
+}
+
 export async function renderEventStats(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
   const tab = TABS.some(([k]) => k === ctx.params.id) ? ctx.params.id : 'people';
-  const { b, data } = await loadAll();
+  const [{ b, data }] = await Promise.all([loadAll(), loadDivisionColors(supabase)]);
+  const toneOf = divisionTones(b.divisions);
   const f = filtersOf(data.events, ctx.params.query);
   el.innerHTML = `${header('Attendance stats', 'Who came to what, and how many came to what. Only events that have started count; cancelled ones don\'t.',
     '<button type="button" class="btn" data-copy-link>Copy link</button>')}
@@ -193,7 +203,7 @@ export async function renderEventStats(el, ctx) {
     const x = (i) => 40 + 12 + (i * (W - 40 - 24 - right)) / (months.length - 1);
     const y = (v) => 14 + (1 - v) * (H - 44);
     const label = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short' });
-    const tone = (d) => (b.divisions.indexOf(d) < 6 ? b.divisions.indexOf(d) + 1 : 0);   // a division keeps its colour whatever is filtered
+    const tone = (d) => toneOf.get(d.id);
     const ends = divs.map((d) => ({ d, y: y([...months].reverse().find((m) => m.rates.has(d.id)).rates.get(d.id)) })).sort((a, z) => a.y - z.y);
     ends.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 16); });
     const over = Math.max(0, ends.at(-1).y - (H - 26));   // names pushed off the bottom: move the pile up
@@ -255,7 +265,7 @@ export async function renderEventStats(el, ctx) {
       drawChart(opts);
       table(out, f, [
         { key: 'name', label: f.groupBy === 'subsystem' ? 'Subsystem' : 'Division', value: (r) => (f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name),
-          html: (r) => people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name), export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
+          html: (r) => `${kind(r) === 'division' && r.id ? `${divisionDot(r.id)} ` : ''}${people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name)}`, export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
         { key: 'people', label: 'People', num: true, value: (r) => r.people },
         { key: 'avg', label: 'Average rate', value: (r) => r.avgRate, html: (r) => share(0, 0, r.avgRate, ''), export: (r) => (r.avgRate === null ? '' : Math.round(r.avgRate * 100)) },
         { key: 'above', label: `At or above ${f.threshold}%`, num: true, value: (r) => r.above, html: (r) => people(r, r.above, 'atleast') },
