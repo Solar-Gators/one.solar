@@ -490,7 +490,7 @@ table.list.asg-t{min-width:0}
 @page{size:letter landscape;margin:0}
 @media print{
   html,body{background:#fff!important}
-  #evLeft,.topbar,aside.side,.tb,.banner,.ptools,.cmp,.rv,.inbox,.empty,.os-toast,dialog,.ed{display:none!important}
+  #evLeft,.topbar,aside.side,.tb,.banner,.ptools,.cmp,.rv,.inbox,.ev-scores,.os-next,.empty,.os-toast,dialog,.ed{display:none!important}
   .qa{box-shadow:none;border:0;max-width:none}
   .layout{display:block}
   main{padding:0}
@@ -576,6 +576,86 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
 .mk-bar{width:44px;display:flex;flex-direction:column;border-radius:8px 8px 4px 4px;overflow:hidden;gap:2px}
 .mk-bar i{display:block;min-height:2px}
 @media (max-width:640px){ table.heat td.c{min-width:64px} }
+
+/* ---------- where someone is, at a glance (pictures.js) ---------- */
+.ev-now{margin-bottom:18px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);overflow:hidden}
+.ev-now.is-hot{border-color:color-mix(in srgb,var(--orange) 45%,var(--line));border-left:4px solid var(--orange)}
+.ev-now .os-next,.ev-calm{display:flex;align-items:center;gap:18px;margin:0;padding:18px 20px;border:0;border-radius:0;box-shadow:none;background:none}
+.ev-now .os-next-facts{display:grid;gap:3px;color:var(--ink-2)}
+.ev-fact{display:inline-flex;align-items:center;gap:7px;color:var(--muted)}
+.ev-way{padding:14px 20px;border-top:1px solid var(--border-soft);background:var(--panel-2)}
+.ev-way .os-path.is-under .os-shape{background:var(--panel-2);box-shadow:0 0 0 5px var(--panel-2)}
+.ev-h{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.ev-none{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);color:var(--muted);font-size:14px}
+
+.ev-queue ul,.ev-scores ul{list-style:none;margin:0;padding:0}
+.ev-queue h3,.ev-scores h3{margin:0;font-size:16px;font-weight:700;color:var(--ink)}
+.ev-progress{margin-bottom:12px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel)}
+.ev-progress h3{margin-bottom:12px}
+.ev-progress .os-bar{height:11px}
+.ev-progress ul{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:10px;font-size:13.5px}
+.ev-progress li,.ev-stage{display:flex;align-items:center;gap:7px}
+.ev-list{display:block;margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);overflow:hidden}
+.ev-list.os-next{border-color:color-mix(in srgb,var(--orange) 45%,var(--line));border-left:4px solid var(--orange)}
+.ev-list-top{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--border-soft)}
+.ev-list-top .os-count-n{margin:0;padding:1px 8px;border-radius:999px;background:var(--nav-active);color:var(--ink);font:700 12.5px var(--font)}
+.ev-order{margin-left:auto;color:var(--muted);font-size:13px}
+.ev-wait{display:grid;grid-template-columns:36px minmax(0,1.3fr) minmax(0,1.2fr) 92px 132px;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border-soft)}
+.ev-wait:last-child{border-bottom:0}
+.ev-face{display:inline-grid;border-radius:50%}
+.ev-face[data-division]{padding:2px;border:2px solid var(--ink)}
+.ev-face[data-division] .os-avatar{width:28px;height:28px;font-size:10.5px}
+.ev-whom{display:grid;min-width:0}
+.ev-whom b,.ev-whom span{overflow-wrap:anywhere}
+.ev-whom span{color:var(--muted);font-size:13px}
+.ev-stage{font-size:13.5px;font-weight:500}
+.inbox .ev-wait .btn{justify-content:center;padding:7px 10px;font-size:13.5px}
+.ev-old{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;color:var(--muted);font-size:13.5px}
+
+.ev-scores{margin-bottom:14px;padding:16px 20px;max-width:1056px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel)}
+.ev-scores-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ev-private{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:13px}
+.ev-scale,.ev-scores li{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) 130px;align-items:center;gap:0 60px}
+.ev-scale{margin-top:10px;padding-bottom:6px;font-size:12.5px;color:var(--muted)}
+.ev-scale > div{position:relative;height:2.6em}
+.ev-scale > div span{position:absolute;bottom:0;width:104px;margin-left:-52px;text-align:center;line-height:1.25}
+.ev-scores li{min-height:38px;border-top:1px solid var(--border-soft);font-size:14px}
+.ev-scores li b{font-weight:600;overflow-wrap:anywhere}
+.ev-line{position:relative;height:24px}
+.ev-line::before{content:"";position:absolute;top:11px;left:0;right:0;height:2px;background:var(--line)}
+.ev-line > *{position:absolute;top:12px;transform:translate(-50%,-50%)}
+.ev-line i{width:2px;height:8px;background:var(--line)}
+.ev-line s{height:4px;transform:translateY(-50%);background:color-mix(in srgb,var(--blue) 50%,var(--surface))}
+.ev-line em{width:13px;height:13px;border:2px solid var(--blue);border-radius:50%;background:var(--panel)}
+.ev-line strong{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:var(--panel);font-size:12.5px;font-weight:700}
+.ev-moved{color:var(--muted);font-size:13px}
+.ev-level{display:none}
+.ev-legend{display:flex;gap:16px;margin:10px 0 0;color:var(--muted);font-size:13px}
+.ev-legend span{display:inline-flex;align-items:center;gap:6px}
+.ev-legend i{width:12px;height:12px;border:2px solid var(--blue);border-radius:50%}
+.ev-legend .is-now{background:var(--blue)}
+main > .os-next{max-width:1056px}
+@media (max-width:760px){
+  .ev-now .os-next,.ev-calm{flex-wrap:wrap;gap:14px;padding:16px}
+  .ev-now .os-next-tile{align-self:flex-start}
+  .ev-way{padding:14px 16px}
+  .ev-way .os-steps{flex-direction:column;gap:10px}
+  .ev-way .os-path.is-under .os-step{flex-direction:column;align-items:flex-start;gap:0;text-align:left;padding-left:32px}
+  .ev-way .os-path.is-under .os-step-go{position:static;font-size:13.5px;text-align:left}
+  .ev-way .os-path.is-under .os-shape{position:absolute;left:0;top:1px}
+  .ev-way .os-path.is-under .os-step + .os-step::before{display:none}
+  .ev-way .os-path.is-under .os-step-sub{font-size:13px}
+  .ev-wait{grid-template-columns:36px minmax(0,1fr) auto;gap:6px 10px;padding:12px}
+  .ev-stage{grid-column:2;grid-row:2}
+  .ev-days{grid-column:3;grid-row:1;justify-self:end}
+  .inbox .ev-wait .btn{grid-column:2 / -1;grid-row:3;min-height:40px;justify-self:stretch}
+  .ev-order{display:none}
+  .ev-scores{padding:14px}
+  .ev-scale{display:none}
+  .ev-scores li{grid-template-columns:minmax(0,1fr);gap:2px;padding:9px 0}
+  .ev-scores li .ev-line{margin:0 12px}
+  .ev-level{display:inline}
+}
 </style>
 </head>
 <body>
@@ -785,6 +865,8 @@ import { startPlaces } from "../orders/js/keepPlace.js";
 import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js";
 
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
+import { loadDivisionColors, nextCard, kindTile } from "../shared/look.js";
+import { selfCard, queueOf, queueHTML, scoresHTML } from "./pictures.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
 
 const ORDERS_URL = appUrl("orders/");
@@ -1148,7 +1230,7 @@ function sendQueued(){ try { sb.functions?.invoke("send-notifications", {body:{}
 function showSignIn(msg=""){
   pageFor(null);
   dropUnsaved(evalState); $("#main").inert = false;
-  me = null; people = []; roleRows = []; permRows = []; evals = []; inbox = []; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
+  me = null; people = []; roleRows = []; permRows = []; evals = []; inbox = []; selfDrafts = new Map(); oldOpen = false; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
   types = []; groups = []; qnaires = []; setupView = {id:null, draft:null, dirty:false}; groupDrafts = {};
   // One sign-in for all of one.solar (sign-in/), which comes back here. The local fake backend keeps its own form.
   if (!FAKE) { location.replace(signInUrl(location.pathname + location.hash)); return; }
@@ -1396,6 +1478,7 @@ async function route(){
     if (seq !== routeSeq) return;
     if (!saved && !leaveUnsaved("Leave")) { history.replaceState(history.state, "", "#/evals/" + st.row.id); return; }   // still on it, with the text
     dropUnsaved(st); dropDraft(typedKey(st)); evalState = null;
+    if (st.row.kind === "self" && selfDrafts.has(st.row.id)) selfDrafts.set(st.row.id, {rubric:st.row.rubric, answers:st.row.answers});   // what was just typed counts
   }
   if (a === "rubrics") {
     section = "rubrics";
@@ -1420,6 +1503,8 @@ async function route(){
   render();
   places.moved(); places.shown();
   showWayBack($("#main")); arriveAtSpot($("#main"));   // opened from a search for a setting
+  const step = nextStep; nextStep = null;   // "Set a meeting" or "Share it", pressed in the queue
+  if (step && section === "eval" && evalState?.row.id === step.id && evalState.row.evaluator_id === me.id && evalState.row.status === "final") step.go === "meet" ? openMeeting() : shareEval();
 }
 window.addEventListener("hashchange", () => { places.heard(); route().finally(places.stayed); });
 function go(trackId, versionId=null, mode="view"){
@@ -2500,15 +2585,18 @@ function exportData(){
    ========================================================= */
 let evals = [];
 let filt = {q:"", semester:"", status:"", type:"", mine:false};
+let selfDrafts = new Map();   // my own unfinished self-evals: id -> {rubric, answers}, for "3 of 5"
 let inbox = [];   // self-evals sent to me as evaluator: who and when, not the answers
 const LIST_COLS = "id, kind, member_name, member_email, member_id, semester, division, subsystem, lead_id, evaluator_id, ce_id, self_eval_id, status, template_label, updated_at, finalized_at, shared_at, member_commented_at, meeting_at, meeting_place";
 const LIST_COLS_036 = LIST_COLS + ", type_id, type_settings, subject_id, input_ids";
 async function loadEvals(){
-  const [list, box] = await Promise.all([
+  const [list, box, drafts] = await Promise.all([
     rows(sb.from("evals").select(LIST_COLS_036).order("updated_at", {ascending:false}))
       .catch(() => rows(sb.from("evals").select(LIST_COLS).order("updated_at", {ascending:false}))),
-    call("eval_inbox", {}).catch(e => (fail("Couldn't load the self-evals sent to you", e), []))
+    call("eval_inbox", {}).catch(e => (fail("Couldn't load the self-evals sent to you", e), [])),
+    rows(sb.from("evals").select("id, rubric, answers").eq("kind", "self").eq("status", "draft").eq("evaluator_id", me.id)).catch(() => [])
   ]);
+  selfDrafts = new Map(drafts.map(d => [d.id, d]));
   evals = list.map(e => ({...e, input_ids:e.input_ids || (e.lead_id ? [e.lead_id] : [])})); inbox = Array.isArray(box) ? box : [];
 }
 /**
@@ -2602,23 +2690,44 @@ const inputNames = e => (e.input_ids || []).map(personName).filter(Boolean);
 const formHasBind = (trackId, b) => db.versions.some(v => (v.trackId === trackId || track(v.trackId)?.parent === trackId)
   && v.rubric.pages?.some(p => (p.fields || []).some(f => fieldOf(f).bind === b)));
 
+let oldOpen = false;    // the queue's earlier semesters are open
+let nextStep = null;    // {id, go}: what to open on an eval once it's there
+/** What's waiting on me as an evaluator (mp-05). Only for people self-evals are sent to; the database gives nobody else any. */
 function inboxHTML(){
   if (!inbox.length) return "";
-  // Shared ones are done (or finished, where the type never shares): their eval is in the list below, with the self-eval on it.
-  const isDone = r => { const e = evals.find(x => x.id === r.ce_eval_id);
-    return r.ce_status === "shared" || (r.ce_status === "final" && !!e && S(e).visibility.eval.subject !== "shared" && !(S(e).meeting && !r.meeting_at)); };
-  const open = inbox.filter(r => !isDone(r)), done = inbox.length - open.length;
-  if (!open.length) return "";
-  const waiting = open.filter(r => !r.ce_eval_id || r.ce_status === "draft").length, several = new Set(open.map(r => r.type_id)).size > 1;
-  return `<section class="inbox"><h3>Self-evals sent to you${waiting ? ` · ${waiting} waiting for your eval` : ""}</h3>
-    <div class="table-wrap tablewrap"><table class="table list"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th><th>Details</th><th>Submitted</th><th>Your eval</th><th>Meeting</th><th></th></tr></thead><tbody>
-    ${open.map(r => `<tr>
-      <td><b>${esc(r.member_name || "Unnamed")}</b></td>${several ? `<td>${esc(r.type_name)}</td>` : ""}<td>${esc(r.semester)}</td>
-      <td>${esc([r.division, r.subsystem].filter(Boolean).join(" · "))}</td><td>${fmtDate(r.submitted_at)}</td>
-      <td>${r.ce_eval_id ? statusBadge(r.ce_status) : '<span class="st draft">Not started</span>'}</td>
-      <td>${r.meeting_at ? esc(fmtWhen(r.meeting_at)) : '<span class="savest">—</span>'}</td>
-      <td>${r.ce_eval_id ? `<a class="btn" href="#/evals/${esc(r.ce_eval_id)}" aria-label="${r.ce_status === "draft" ? "Continue" : "Open"} your eval of ${esc(r.member_name || "them")}">${r.ce_status === "draft" ? "Continue" : "Open"}</a>` : `<button class="btn" data-act="evStart" data-id="${esc(r.self_id)}">Start your eval</button>`}</td></tr>`).join("")}
-    </tbody></table></div>${done ? `<p class="savest">${done} more ${done === 1 ? "is" : "are"} done: see the list below.</p>` : ""}</section>`;
+  const queue = queueOf({inbox, evals, me:me.id, settings:S});
+  if (queue.now.length || queue.old.length) loadDivisionColors(sb);
+  return queueHTML(queue, {missing:notSentIn(queue.semester), showOld:oldOpen, divisionId:name => orgDivs.find(d => sameName(d.name, name))?.id || ""});
+}
+/**
+ * How many people only I evaluate haven't sent me a self-eval this semester. It comes from who evaluates whom (which every
+ * evaluator sees on the self-eval's form) and what was sent to me, so it can't say whether anyone started. null: nobody is assigned.
+ */
+function notSentIn(semester){
+  const kinds = activeTypes().filter(t => t.settings.questionnaire?.on && typeAssigned(t.id));
+  if (!semester || !kinds.length) return null;
+  const has = new Set([...inbox.map(r => [r.type_id, r.member_id, r.semester]), ...evals.filter(e => e.kind !== "self" || e.status !== "draft").map(e => [e.type_id || "member", e.subject_id || e.member_id, e.semester])].map(x => x.join("|")));
+  return kinds.reduce((n, t) => n + people.filter(p => { if (p.id === me.id || !onTeam(p.id) || !ruleMatch(t.settings.subjects, p.id)) return false;
+    const by = assignedTo(t.id, p.id); return by.length === 1 && by[0] === me.id && !has.has([t.id, p.id, semester].join("|")); }).length, 0);
+}
+
+/**
+ * My own self-eval, as one card (mp-04): the one I'm writing, else the one I sent in this semester, else an eval that came back
+ * in the last month and has no comment of mine. The evaluation itself only counts once its kind lets me read it: an Admin's list
+ * holds more than that, and the card must never say more than any member's would. → {html, id} (id: the row it stands for)
+ */
+function mySelfCard(first){
+  const day = 864e5, mine = evals.filter(e => e.kind === "self" && e.evaluator_id === me.id);
+  const readable = e => evals.find(x => x.kind !== "self" && x.self_eval_id === e.id && stageOk(x.status, S(x).visibility.eval.subject));
+  const recent = (iso, days) => iso && Date.now() - new Date(iso) < days * day;
+  const self = mine.find(e => e.status === "draft")
+    || mine.find(e => e.status !== "draft" && !readable(e) && (e.semester === semesterNow() || recent(e.finalized_at, 120)))
+    || mine.find(e => { const x = readable(e); return x && !x.member_commented_at && recent(x.shared_at || x.finalized_at, 30); });
+  if (!self) return {html:"", id:""};
+  const s = S(self), ce = self.status === "draft" ? null : readable(self);
+  return {id:ce ? "" : self.id, html:selfCard({self:{id:self.id, status:self.status, semester:self.semester, meeting_at:self.meeting_at, meeting_place:self.meeting_place, finalized_at:self.finalized_at},
+    wrote:selfDrafts.get(self.id), ready:ce?.id || "", evaluator:personName(self.ce_id), label:L(s, "evaluator"), first,
+    type:{meeting:!!s.meeting, comments:s.comments !== false, subject:s.visibility.eval.subject}})};
 }
 
 function renderList(){
@@ -2631,11 +2740,16 @@ function renderList(){
     && (!q || [e.member_name, e.member_email, e.subsystem, e.division, personName(writerOf(e)), typeName(e), ...inputNames(e)].join(" ").toLowerCase().includes(q)))
     // A self-eval whose eval is in the list rides on that row (one row per person and semester).
     .filter(e => !(e.kind === "self" && evals.some(x => x.kind !== "self" && x.self_eval_id === e.id)));
-  const hasSelf = e => e.kind !== "self" && e.self_eval_id && evals.some(x => x.id === e.self_eval_id);
   const who = "Evals you write, your own, ones you're asked to give input on, and the others your role lets you see.";
-  const acts = (subject ? `<button class="btn" data-act="newSelf"${writer ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
+  const queue = inboxHTML(), card = mySelfCard(!queue.includes("os-next"));
+  // only their own evals: no search, no filters, and only the columns that say something
+  const own = !writer && !inbox.length && !can("evals.assign") && evals.every(e => [e.subject_id, e.member_id, e.kind === "self" ? e.evaluator_id : null].includes(me.id));
+  if (own) Object.assign(filt, {q:"", semester:"", status:"", type:"", mine:false});
+  const unfinished = evals.filter(e => e.kind === "self" && e.evaluator_id === me.id && e.status === "draft").length;
+  const sent = !!card.id && !unfinished;   // it's in: another one is possible, but not the next thing to do
+  const acts = (subject && unfinished < subjectTypes().length ? `<button class="btn" data-act="newSelf"${writer || sent ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
     + (writer ? `<button class="btn" data-act="newEval" data-main="New evaluation">New evaluation</button>` : "");
-  let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)") + inboxHTML();
+  let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)") + queue + card.html;
   if (!setupReady && can("evals.types")) h += `<div class="banner"><span class="bt">The database doesn't have the eval-types update yet (036_eval_types.sql), so only the Member eval works. Run it in Supabase.</span></div>`;
   if (!evals.length) {
     h += writer ? `<div class="empty"><h3>No evaluations yet</h3><p>Self-evals sent to you show up above. You can also start an eval yourself; it's a draft until you mark it finished.</p>
@@ -2645,6 +2759,12 @@ function renderList(){
       : `<div class="empty"><h3>Nothing here yet</h3><p>Evals you're allowed to see, or asked to give input on, will show up here.</p></div>`;
     m.innerHTML = h + deletedHTML(); bindDeleted(); return;
   }
+  if (own) {
+    const list = shown.filter(e => e.id !== card.id), from = card.id ? personName(evals.find(e => e.id === card.id)?.ce_id).split(" ")[0] : "";
+    h += `<h3 class="ev-h">${card.id ? "Earlier evals" : "Your evals"}</h3>` + (list.length ? listHTML(list, several, true)
+      : `<div class="ev-none">${kindTile("comment", {name:""})}<span>None yet. Once ${esc(from || "someone")} shares one with you, it stays here every semester.</span></div>`);
+    m.innerHTML = h; return;
+  }
   h += `<div class="filters">
       <input class="fi" type="search" id="fQ" placeholder="Search name, subsystem, evaluator…" value="${esc(filt.q)}" aria-label="Search">
       ${several ? `<select class="sel" id="fType" aria-label="Kind"><option value="">Every kind</option>${usedTypes.map(t => `<option value="${esc(t)}"${t === filt.type ? " selected" : ""}>${esc(typeById(t)?.name || t)}</option>`).join("")}</select>` : ""}
@@ -2652,23 +2772,28 @@ function renderList(){
       <select class="sel" id="fSt" aria-label="Status"><option value="">Any status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === filt.status ? " selected" : ""}>${v}</option>`).join("")}</select>
       ${writer ? `<label class="chk2"><input type="checkbox" id="fMine"${filt.mine ? " checked" : ""}> Only ones I wrote</label>` : ""}
     </div>
-    <div class="table-wrap tablewrap"><table class="table list ev-rows"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th><th>Subsystem</th><th>Input from</th><th>Evaluator</th><th>Status</th><th>Updated</th>${can("evals.assign") ? `<th><span class="sr-only">Actions</span></th>` : ""}</tr></thead><tbody>
-    ${shown.map(e => `<tr data-act="openEval" data-id="${esc(e.id)}" tabindex="0">
-        <td class="ev-who"><b>${esc(e.member_name || "Unnamed")}</b>${e.member_id === me.id || e.subject_id === me.id ? ' <span class="badge">You</span>' : ""}${(e.input_ids || []).includes(me.id) ? ' <span class="badge">Your input</span>' : ""}</td>
-        ${several ? `<td class="ev-kind">${esc(typeName(e))}</td>` : ""}
-        <td class="ev-sem">${esc(e.semester)}</td><td class="ev-org">${esc(e.subsystem || e.division || "")}</td>
-        <td class="ev-inp" title="${esc(listText(inputNames(e)))}">${esc(listText(inputNames(e)))}</td><td>${esc(personName(writerOf(e)))}</td>
-        <td class="ev-st">${statusBadge(e.status, e.kind, e)}${hasSelf(e) ? ' <span class="savest" title="Their self-eval is linked on this evaluation">+ self-eval</span>' : ""}${e.member_commented_at ? ' <span class="badge" title="They added comments">Comments</span>' : ""}${
-          e.meeting_at && e.status !== "shared" && new Date(e.meeting_at) > Date.now() - 6 * 3600e3 ? ` <span class="badge" title="Eval meeting">${esc(fmtWhen(e.meeting_at))}</span>` : ""}</td>
-        <td>${fmtDate(e.updated_at)}</td>${can("evals.assign") ? `<td class="ev-act">${moreMenu([`<a href="#/evals/${esc(e.id)}">Open</a>`,
-          `<button type="button" data-act="chgEvaluator" data-id="${esc(e.id)}">Change evaluator…</button>`,
-          `<button type="button" data-act="evRemove" data-id="${esc(e.id)}">Delete…</button>`], `More for ${e.member_name || "this evaluation"}`)}</td>` : ""}</tr>`).join("") || `<tr><td colspan="${(several ? 8 : 7) + (can("evals.assign") ? 1 : 0)}" class="none">No evaluations match.</td></tr>`}
-    </tbody></table></div>`;
+    ` + listHTML(shown, several, false);
   m.innerHTML = h + deletedHTML();
   // phones: the filters open from one button
   filterSheet(m.querySelector(".filters"), {key:"evals", n:[filt.semester, filt.status, filt.type, filt.mine].filter(Boolean).length, done:`Show ${shown.length} evaluation${shown.length === 1 ? "" : "s"}`,
     clear:() => { Object.assign(filt, {semester:"", status:"", type:"", mine:false}); renderList(); }});
   bindDeleted();
+}
+/** The list itself. own: someone's own evals only, without the columns that say nothing then. */
+function listHTML(list, several, own){
+  const hasSelf = e => e.kind !== "self" && e.self_eval_id && evals.some(x => x.id === e.self_eval_id);
+  return `<div class="table-wrap tablewrap"><table class="table list ev-rows"><thead><tr><th>Who</th>${several ? "<th>Kind</th>" : ""}<th>Semester</th>${own ? "" : "<th>Subsystem</th><th>Input from</th>"}<th>Evaluator</th><th>Status</th>${own ? "" : "<th>Updated</th>"}${can("evals.assign") ? `<th><span class="sr-only">Actions</span></th>` : ""}</tr></thead><tbody>
+    ${list.map(e => `<tr data-act="openEval" data-id="${esc(e.id)}" tabindex="0">
+        <td class="ev-who"><b>${esc(e.member_name || "Unnamed")}</b>${e.member_id === me.id || e.subject_id === me.id ? ' <span class="badge">You</span>' : ""}${(e.input_ids || []).includes(me.id) ? ' <span class="badge">Your input</span>' : ""}</td>
+        ${several ? `<td class="ev-kind">${esc(typeName(e))}</td>` : ""}
+        <td class="ev-sem">${esc(e.semester)}</td>${own ? "" : `<td class="ev-org">${esc(e.subsystem || e.division || "")}</td>
+        <td class="ev-inp" title="${esc(listText(inputNames(e)))}">${esc(listText(inputNames(e)))}</td>`}<td>${esc(personName(writerOf(e)))}</td>
+        <td class="ev-st">${statusBadge(e.status, e.kind, e)}${hasSelf(e) ? ' <span class="savest" title="Their self-eval is linked on this evaluation">+ self-eval</span>' : ""}${e.member_commented_at ? ' <span class="badge" title="They added comments">Comments</span>' : ""}${
+          e.meeting_at && e.status !== "shared" && new Date(e.meeting_at) > Date.now() - 6 * 3600e3 ? ` <span class="badge" title="Eval meeting">${esc(fmtWhen(e.meeting_at))}</span>` : ""}</td>
+        ${own ? "" : `<td>${fmtDate(e.updated_at)}</td>`}${can("evals.assign") ? `<td class="ev-act">${moreMenu([`<a href="#/evals/${esc(e.id)}">Open</a>`,
+          `<button type="button" data-act="chgEvaluator" data-id="${esc(e.id)}">Change evaluator…</button>`,
+          `<button type="button" data-act="evRemove" data-id="${esc(e.id)}">Delete…</button>`], `More for ${e.member_name || "this evaluation"}`)}</td>` : ""}</tr>`).join("") || `<tr><td colspan="${(several ? 8 : 7) + (can("evals.assign") ? 1 : 0)}" class="none">No evaluations match.</td></tr>`}
+    </tbody></table></div>`;
 }
 const deletedHTML = () => can("evals.assign") ? `<details class="deleted" id="delList"><summary>Deleted evals</summary><div id="delBody"><p class="savest">Loading…</p></div></details>` : "";
 const bindDeleted = () => $("#delList")?.addEventListener("toggle", ev => { if (ev.target.open) loadDeleted(); });
@@ -2899,9 +3024,17 @@ async function openEval(id){
   if (row?.kind === "self") other = (await rows(sb.from("evals").select("*").eq("self_eval_id", row.id)))[0] || null;
   else if (row?.self_eval_id) other = (await rows(sb.from("evals").select("*").eq("id", row.self_eval_id)))[0] || null;
   if (row && row.kind !== "self" && S(row).input?.notes) notes = await rows(sb.from("eval_input_notes").select("*").eq("eval_id", id).order("updated_at")).catch(e => (fail("Couldn't load the notes on this eval", e), []));
-  evalState = row ? {row, other, notes, dirty:false, saving:false, err:"", timer:null} : {row:{id, missing:true}};
+  const before = row && isMyShared(row) ? await earlierShared(row) : null;
+  evalState = row ? {row, other, notes, before, dirty:false, saving:false, err:"", timer:null} : {row:{id, missing:true}};
   if (row) evalState.was = [typedOn(evalState)];
   restoreTyped();
+}
+/** My own eval, shared with me: the only kind that is drawn as a picture (mp-06). Not one I wrote, gave input on or may read by role. */
+const isMyShared = e => e.kind !== "self" && e.status === "shared" && e.evaluator_id !== me.id && (e.subject_id === me.id || e.member_id === me.id);
+/** The one before it: also mine, also shared, the same kind, the latest earlier semester. null when there is none, or it didn't load. */
+async function earlierShared(e){
+  const was = evals.filter(x => x.id !== e.id && isMyShared(x) && (x.type_id || "member") === (e.type_id || "member") && bySemester(x.semester, e.semester) < 0).sort((a, b) => bySemester(b.semester, a.semester))[0];
+  return was ? (await rows(sb.from("evals").select("id, semester, rubric, ratings").eq("id", was.id).eq("status", "shared")).catch(() => []))[0] || null : null;
 }
 const evalLive = () => {
   const r = evalState?.row;
@@ -2918,7 +3051,7 @@ function reviewHTML(ce, self){
   if (qs) {
     const own = self.evaluator_id === me.id || self.member_id === me.id;   // the person evaluated, reading their shared eval
     const name = own ? "Your" : `${esc(self.member_name || `The ${lc(L(s, "subject"))}`)}'s`;
-    return `<details class="rv" open><summary>${name} self-eval answers</summary>
+    return `<details class="rv"${own ? "" : " open"}><summary>${name} self-eval answers</summary>
       <div class="rvsub">Submitted ${fmtDate(self.finalized_at)}.${s.meeting && !own ? " Good things to talk about in the meeting." : ""} <a href="#/evals/${esc(self.id)}">Open the self-eval</a></div>
       ${qs.map((q, i) => { const a = (self.answers?.[q.id] || "").trim();
         return `<div class="ans" style="grid-template-columns:1fr;margin-top:10px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:14px;color:var(--navy)">${i + 1}. ${esc(q.text)}</div>
@@ -3022,6 +3155,7 @@ function drawEval(){
   } else if (keeps) {
     const writer = esc(personName(e.evaluator_id) || "Its writer");
     tip = e.status === "shared" ? `Shared with ${who}. ${writer} wrote it.` : `${writer} finished this and left before sharing it. You took it over, so you can share it with ${who}. ${writer}'s name stays on it, and the words can't be changed.`;
+  } else if (isMyShared(e)) {   // the picture and the card say it
   } else if (e.subject_id === me.id || e.member_id === me.id) {
     tip = `This is your ${esc(typeName(e))} from <b>${esc(personName(e.evaluator_id))}</b>.${iCanComment(e) && rubricHasComments(e) ? " Add your own comments in the comments box; they save as you type." : iCanComment(e) ? " Add your own comments at the end; they save as you type." : ""}`
       + (e.meeting_at && e.status !== "shared" ? ` Meeting: ${meetingText(e)}.` : "");
@@ -3029,9 +3163,15 @@ function drawEval(){
     tip = `${esc(personName(e.evaluator_id))} asked for your input as ${esc(lc(L(s, "input")))}. ${e.status === "draft" ? "It's still a draft, so it may change." : "It's finished."}`
       + (s.input.notes && e.status === "draft" ? " Leave them notes below." : "");
   } else if (linked && e.meeting_at && e.status !== "shared") tip = `Eval meeting: ${meetingText(e)}.`;
-  if (!tip && !mine && can("evals.all")) tip = TROUBLESHOOT_NOTE;
+  if (!tip && !mine && !isMyShared(e) && can("evals.all")) tip = TROUBLESHOOT_NOTE;
   if (tip) h += `<div class="banner note"><span class="bt">${tip}</span>${live && !linked && s.subjects.rule === "anyone" && !e.subject_id && v.subject !== "never"
     ? `<label class="inl">${esc(L(s, "subject"))}'s email <input class="fi" id="evEmail" type="email" value="${esc(e.member_email)}" placeholder="so they can read it" maxlength="200"></label>` : ""}</div>`;
+  if (isMyShared(e)) {
+    h += scoresHTML(e, evalState.before);
+    if (iCanComment(e) && !(e.member_comments || "").trim()) h += nextCard({title:"Add your side", tileHtml:kindTile("comment", {name:""}), level:3,
+      factsHtml:`<span>Your comments go on the eval next to ${esc(personName(e.evaluator_id).split(" ")[0] || "the evaluator")}'s. You haven't written any.</span>`,
+      actionsHtml:`<button type="button" class="btn btn-primary" data-act="goComment">Write a comment</button>`});
+  }
   h += inputBarHTML(e, "evaluator") + notesHTML(e);
   h += reviewHTML(e, self);
   h += `<div class="sheets"><div class="sheetwrap">${pagesHTML(e.rubric, {mode:"fill", ev:e, live, who:e.template_label.split(" · ")[0] || "Solar Evals", label:e.semester || ""})}</div></div>`;
@@ -3076,8 +3216,7 @@ function renderSelf(){
     : v === "shared" ? (s.meeting ? " You'll be told when it's finished and when your meeting is; you'll read their eval after the meeting." : " You'll read their eval once they share it.")
     : (s.meeting ? " You'll be told about the meeting." : "");
   let tip;
-  if (mine && e.status === "draft") tip = `${qs ? "Answer the questions in your own words." : "Rate yourself honestly; the middle rating means you fully meet expectations."} Only you can see this until you submit it. `
-    + `${e.ce_id ? "When you're done, submit it" : `Pick your ${esc(evL)} first, then submit`}: ${ceName} ${s.notify.submitted ? "is told and " : ""}writes their own eval of you. ${answersWhen(s)}`;
+  if (mine && e.status === "draft") tip = `${qs ? "" : "Rate yourself honestly; the middle rating means you fully meet expectations. "}Only you can see this until you submit it. ${e.ce_id ? "" : `Pick your ${esc(evL)} first. `}${answersWhen(s)}`;
   else if (mine && ce) tip = `<b>${esc(personName(ce.evaluator_id))}</b>'s evaluation of you is ready. <a href="#/evals/${esc(ce.id)}">Open it</a>${S(ce).comments ? " to read it and add your comments" : ""}.`;
   else if (mine) tip = `Submitted to ${ceName}. ${answersWhen(s)}${after}` + (e.meeting_at ? ` <br>Your eval meeting: ${meetingText(e)}.` : "");
   else tip = `${esc(e.member_name)}'s own answers.${e.meeting_at ? ` Eval meeting: ${meetingText(e)}.` : ""}${ce ? ` <a href="#/evals/${esc(ce.id)}">Open the eval</a>` : ""}`;
@@ -4041,6 +4180,9 @@ document.addEventListener("click", async e => {
     case "sPreview": openNewSelf(setupView.id); break;
     case "newSelf": openNewSelf(); break;
     case "evStart": startReview(d.id); break;
+    case "evNext": nextStep = {id:d.id, go:d.do}; location.hash = "#/evals/" + d.id; break;
+    case "evOld": oldOpen = !oldOpen; renderList(); $("[data-act='evOld']")?.focus(); break;
+    case "goComment": { const c = $("[data-mc]"); if (c) { c.scrollIntoView({block:"center", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); c.focus({preventScroll:true}); } break; }
     case "selfSubmit": submitSelf(true); break;
     case "selfBack": if (await ask({title:"Take your self-eval back?", text:"It becomes a draft only you can see, until you submit it again.", ok:"Take it back"})) submitSelf(false); break;
     case "evMeet": openMeeting(); break;

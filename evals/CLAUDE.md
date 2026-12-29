@@ -6,6 +6,8 @@ Usage: [docs/solar-evals.md](../docs/solar-evals.md). Database: [evals.md](../do
   with a `/* =====` comment and a title in capitals: `grep -nA1 "^/\* =====" evals/index.html` lists them (WHO IS SIGNED IN,
   EVAL TYPES, RUBRICS, ROUTES, ASSIGNMENTS, SUMMARY, THE PAGES, EVALUATIONS, QUESTIONNAIRES, SETUP, CLICKS, START).
 - `summary.js`: the averages, without a page (tested by `tests/evalSummary.test.mjs`).
+- `pictures.js`: your own self-eval's card, an evaluator's queue and your own scores as a picture, without a page (tested by
+  `tests/evalPictures.test.mjs` and the spec of the same name). The card is given nothing about an evaluation its person may not read yet.
 - It has its own top bar set-up and helpers, and doesn't load `orders/js/`. Only colours and shared parts from `shared/`.
 
 ## Traps

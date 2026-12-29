@@ -42,10 +42,10 @@ test('Inbox → Updates and the self-evals sent to you', async ({ page }) => {
 
   await open(page, '/evals/?fake#/evals', 'section.inbox');
   const top = page.locator('section.inbox');
-  await expect(top.locator('h3')).toContainText('2 waiting for your eval');
-  await expect(top.locator('tbody tr')).toHaveCount(2);
+  await expect(top.locator('.ev-list-top')).toContainText('Waiting on you2');
+  await expect(top.locator('.ev-wait')).toHaveCount(2);
   await expect(top).not.toContainText('Shay Shared');
-  await expect(top).toContainText('1 more is done');
+  await expect(top.locator('.ev-progress')).toContainText('1 of 3 shared');
   await expect(page.locator('.ev-rows')).toContainText('Shay Shared');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/evals-after.png` });
   await open(page, '/inbox/#/inbox/updates', '.os-inbox-row');
