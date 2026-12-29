@@ -13,8 +13,8 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 | Page | Who | What it's for |
 | --- | --- | --- |
 | **My schedule** | every member | A **Check in now** card while check-in is open. **Are you coming?**: every question that waits for you in one card, soonest first: events, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it), polls, shifts to confirm and shifts offered to you. It's gone once everything is answered. Then what you answered, with **Change**, and your shifts, with clashes flagged; **Open sign-ups**; what you're running; and this semester: how many events you came to, a square for each, and **Show the list** (shifts counted apart). |
-| **An event** | anyone invited | When, where, who's hosting, who's invited, the notes, your RSVP and whether you checked in, and the names of the others who are going. |
-| **An event → Attendance** | its hosts, and leads with *See attendance* | The numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
+| **An event** | anyone invited | Its day as a page of a calendar, the time, the place, who's hosting, who's invited, the notes, your RSVP and whether you checked in, and the names of the others who are going. |
+| **An event → Attendance** | its hosts, and leads with *See attendance* | Until two hours before the start: who hasn't answered, **Remind**, and everyone's answer as one bar with their faces. From then on, or once check-in is open: the numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
 | **An event → Log** | the same | Every change: created, edited, check-in opened / closed, who checked in (scanned or by hand, and by whom), undone, excused. |
 | **Check-in screen** | hosts | Full screen for a projector or a laptop at the door: a QR code that changes every 30 seconds, the same code in big letters to type, a countdown, how many are in and the last few names. **Close check-in** when everyone's in. |
 | **All** | leads | Tabs: **Events** (every event you can see, upcoming / past / everything, by category, with invited, came and turnout), **Find a time** (polls) and **Shift schedules**. |
@@ -123,7 +123,7 @@ invited who haven't checked in, with one reason and one Undo; with a filter or a
 remembered in this browser.
 
 While people can still answer, **No answer yet** lists the people invited who haven't. **Copy names** and **Copy emails** copy
-whoever the list shows. Whoever runs the event also has **Remind 9 people…** until it starts: each gets a line in their
+whoever the list shows. Whoever runs the event also has **Remind 9 people** until it starts, at the top of the page: each gets a line in their
 Inbox and, if they take invitation emails, an email. Once a day for each event.
 
 ### Answering in the Inbox

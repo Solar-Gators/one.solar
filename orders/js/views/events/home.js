@@ -175,9 +175,9 @@ export async function renderEventsHome(el, ctx) {
   el.innerHTML = `${takeFlash()}${newEventAction()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.',
     forCalendar.length ? '<button type="button" class="btn" data-calendar>Add to my calendar</button>' : '')}
     ${load.note()}
-    ${checkInNow.length ? `<section class="card ev-now is-next" data-next><h2>Check in now</h2>
+    ${checkInNow.length ? `<section class="card ev-now os-next" data-next><h2>Check in now</h2>
       <ul class="ev-rows">${checkInNow.map((e) => eventLine(b, e, { actions: `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here</a>` })).join('')}</ul></section>` : ''}
-    ${asks.length ? `<section class="card ev-needs${checkInNow.length ? '"' : ' is-next" data-next'}><div class="ev-ask-head">${kindTile('event', { name: '' })}<h2>${comes ? 'Are you coming?' : 'Waiting for your answer'} <span class="ev-count">${asks.length}</span></h2>
+    ${asks.length ? `<section class="card ev-needs${checkInNow.length ? '"' : ' os-next" data-next'}><div class="ev-ask-head">${kindTile('event', { name: '' })}<h2>${comes ? 'Are you coming?' : 'Waiting for your answer'} <span class="ev-count">${asks.length}</span></h2>
         <span class="muted small">The hosts plan with your answer</span></div>
       <ul class="ev-rows">${asks.slice(0, FIRST).map((x) => x.html).join('')}</ul>
       ${asks.length > FIRST ? `<details class="ev-more-asks"><summary>Show ${asks.length - FIRST} more</summary><ul class="ev-rows">${asks.slice(FIRST).map((x) => x.html).join('')}</ul></details>` : ''}</section>` : ''}

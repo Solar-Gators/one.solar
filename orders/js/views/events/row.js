@@ -3,7 +3,7 @@
  * kind, what time, where) with an icon each. No "Upcoming": only today, tomorrow and the days just after are said, in amber.
  */
 import { icon } from '../../../../shared/icons.js';
-import { calendarTile, dateChip, dateWords } from '../../../../shared/look.js';
+import { bar, calendarTile, dateChip, dateWords } from '../../../../shared/look.js';
 import { esc } from '../../ui.js';
 import { phase, whenText } from '../../events/core.js';
 import { placeText } from '../../events/teams.js';
@@ -30,6 +30,11 @@ export function whenChip(e) {
   return `${dateWords(day, on).tone === 'soon' ? dateChip(day, { ...on, what: 'On' }) : ''}${phaseChip(e)}`;
 }
 export const eventFacts = (b, e, { place = esc(placeText(e)) } = {}) => `${e.kind === 'shift' ? fact('people', 'Shift') : kindFact(b, e)}${fact('clock', esc(hoursText(e)))}${place ? fact('place', place) : ''}`;
+
+/** The answers in the order they're drawn: [which, in words, how the bar draws it]. */
+export const ANSWERS = [['yes', 'going', 'main'], ['maybe', 'maybe', 'soft'], ['no', 'can\'t', 'rest'], ['none', 'no answer', 'wait']];
+/** answersOf() as one bar. */
+export const answersBar = (a) => bar(ANSWERS.map(([k, name, look]) => ({ n: a[k].length, name, look })), { name: 'Answers' });
 
 /** One line of a list. tile, facts, more (under the facts) and actions (at the end; under it on a phone) are HTML. */
 export const eventRow = ({ tile, title, href, facts, more = '', actions = '', cls = '', attrs = '' }) => `<li class="ev-row${cls}"${attrs ? ` ${attrs}` : ''}>

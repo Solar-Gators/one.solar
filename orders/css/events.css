@@ -27,15 +27,15 @@
 .ev-ask-what { font-size: 14px; font-weight: 600; }
 .ev-answer { display: inline-flex; align-items: center; gap: 10px; }
 .ev-answer[hidden] { display: none; }
-/* The questions that wait for you, or the check-in that's open now: the one highlighted card (as .os-next in look.js) */
-.card.is-next { border-color: color-mix(in srgb, var(--orange) 45%, var(--border)); border-left: 4px solid var(--orange); }
+/* A highlighted card with more in it than one line: .os-next of look.js, not laid out as a row */
+.card.os-next { display: block; background: var(--surface); }
 .ev-ask-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); }
 .ev-ask-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
 .ev-ask-head > .muted { margin-left: auto; }
 .ev-more-asks > summary { padding-top: 10px; border-top: 1px solid var(--border-soft); color: var(--blue); cursor: pointer; }
 /* While it waits, the top bar's button is white, even where the card itself has no orange one */
-body.os-framed:has(main .card.is-next) .os-create .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
-body.os-framed:has(main .card.is-next) .os-create .btn-primary:hover { background: var(--btn-hover); }
+body.os-framed:has(main .card.os-next) .os-create .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
+body.os-framed:has(main .card.os-next) .os-create .btn-primary:hover { background: var(--btn-hover); }
 /* This semester: a ring, and a square for each event */
 .ev-season { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
 .ev-season-main { flex: 1 1 260px; min-width: 0; display: grid; gap: 8px; }
@@ -73,17 +73,38 @@ body.os-framed:has(main .card.is-next) .os-create .btn-primary:hover { backgroun
 .ev-rsvp .btn.is-on { background: var(--navy); border-color: var(--navy); color: var(--surface); }
 
 /* One event */
-.ev-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; margin: 0 0 8px; }
-.ev-facts dt { font-size: 12px; color: var(--muted); }
-.ev-facts dd { margin: 2px 0 0; }
-.ev-notes { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 6px; }
+.ev-head-event { flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; gap: 12px 16px; }
+.ev-head-event > .os-cal { margin-top: 2px; }
+.ev-facts { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.ev-facts h1 { margin: 0; }
+.ev-about { font-size: 13.5px; }
+@media (max-width: 640px) { .ev-head-event { flex-wrap: wrap; } .ev-facts { flex-basis: calc(100% - 100px); } }
+/* Before check-in: who's coming */
+.ev-answers > .os-bar { height: 12px; margin: 14px 0 12px; border-radius: 6px; }
+.ev-answers-do { margin-left: auto; }
+.ev-answers-more { margin: 10px 0 0; }
+.ev-says { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 16px; }
+.ev-says p { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.ev-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ev-key { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--blue); }
+.ev-key.is-soft { background: color-mix(in srgb, var(--blue) 50%, var(--surface)); }
+.ev-key.is-rest, .os-bar .is-rest { background: var(--shape-off); }
+.ev-key.is-wait { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--blue) 55%, var(--surface)) 0 2px, var(--surface) 2px 4px); }
+.ev-answers-mine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+@media (max-width: 640px) {
+  .ev-says { grid-template-columns: 1fr 1fr; }
+  .ev-answers-who { flex-basis: 100%; }
+  .ev-answers-do, .ev-answers-do .btn, .ev-answers-mine .ev-rsvp { width: 100%; justify-content: center; }
+  .ev-answers-mine .ev-rsvp { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .ev-answers-mine .ev-rsvp .btn { min-height: 44px; justify-content: center; padding-inline: 4px; }
+}
+.ev-notes + * { border-top: 1px solid var(--border); padding-top: 10px; }
 .ev-lesson label { display: block; font-weight: 600; margin-bottom: 6px; }
 .ev-lesson textarea { width: 100%; }
 .ev-lesson .form-actions { margin-top: 8px; }
 .ev-lessons { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; }
 .ev-lessons ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
 .ev-lessons .rt-text { overflow-wrap: anywhere; }
-.ev-cal-btn { display: flex; margin-top: 6px; }
 .ev-cal-list { display: grid; gap: 8px; max-height: 40vh; overflow: auto; }
 .ev-cal-list .pm-check { align-items: flex-start; }
 .ev-cal-warn { margin: 12px 0; }
