@@ -16,8 +16,9 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
 import { bindInline, saveField, redrawItem, makeMove } from './inline.js';
-import { itemTop, whereItStands, around, stepsFact } from './itemTop.js';
-import { kindTile, workKind } from '../../../../shared/look.js';
+import { itemTop, dependsPicture, whereItStands, around, stepsFact } from './itemTop.js';
+import { icon } from '../../../../shared/icons.js';
+import { kindTile, workKind, ring } from '../../../../shared/look.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
 import { itemFiles, addBox } from './itemFiles.js';
@@ -198,13 +199,10 @@ export async function renderItem(el, { config, params, rerender }) {
     }).join('')
     + (emptyCount ? `<p class="pm-side-tools"><button type="button" class="btn btn-sm btn-ghost" data-hide-empty>${prefs.hideEmpty ? `Show ${emptyCount} empty field${emptyCount === 1 ? '' : 's'}` : 'Hide empty fields'}</button></p>` : '');
 
-  const depRow = (d, otherId, mine) => {
-    const o = otherById.get(otherId);
-    return `<li>${o ? `<a href="${itemHref(o.key)}">${esc(o.key)} · ${esc(o.title)}</a> ${o.category === 'done' ? '<span class="chip-tone tone-green">Done</span>' : o.due_date ? `<span class="muted small">due ${esc(fmtDate(o.due_date))}</span>` : ''}
-        ${o.project_id !== project.id ? `<span class="chip">${esc(b.projectById.get(o.project_id)?.name || 'another Space')}</span>` : ''}` : '<span class="muted">An item in a Space you can\'t see</span>'}
-      <span class="muted small">${esc(DEP_KINDS[d.kind])}${d.lag_days ? `, ${d.lag_days > 0 ? '+' : ''}${d.lag_days} working day${Math.abs(d.lag_days) === 1 ? '' : 's'}` : ''}</span>
-      ${mine && may('plan') ? `<button type="button" class="btn btn-sm btn-ghost" data-unlink="${esc(d.id)}" aria-label="Remove this dependency">✕</button>` : ''}</li>`;
-  };
+  // What comes first and what comes after, as a picture (itemTop.js). How they're linked is said only when it isn't the usual "starts after the first one finishes"
+  const depWords = (d) => `${d.kind === 'FS' ? '' : DEP_KINDS[d.kind]}${d.lag_days ? `${d.kind === 'FS' ? '' : ', '}${d.lag_days > 0 ? '+' : ''}${d.lag_days} working day${Math.abs(d.lag_days) === 1 ? '' : 's'}` : ''}`;
+  const depTools = (d) => (d.to_item === item.id && may('plan') ? `<button type="button" class="btn btn-sm btn-ghost pm-dep-del" data-unlink="${esc(d.id)}" aria-label="Remove this dependency">✕</button>` : '');
+  const linked = x.depsIn.length + x.depsOut.length > 0;
   const eventRow = (e) => {
     const ch = e.data?.changes;
     const show = (k, v) => (v === null || v === undefined || v === '' ? 'nothing' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : k === 'owner_id' ? personName(b, v) : k === 'status_id' ? cfg.statusById.get(v)?.name || 'a status' : k === 'type_id' ? cfg.typeById.get(v)?.name || 'a type'
@@ -242,9 +240,9 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   let activityTab = 'comments';
   try { activityTab = localStorage.getItem('onesolar:pm-activity') || 'comments'; } catch { /* private window */ }
-  const checkRow = (c) => `<li data-step="${esc(c.id)}"><label class="pm-check"><input type="checkbox" data-check="${esc(c.id)}" ${c.done ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> <span>${esc(c.text)}</span></label>
-            ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-check-del="${esc(c.id)}" aria-label="Remove">✕</button>` : ''}</li>`;
-  const checkCount = (list) => (list.length ? `<span class="muted">${list.filter((c) => c.done).length}/${list.length}</span>` : '');
+  const checkRow = (c) => `<li data-step="${esc(c.id)}"><label class="pm-check"><input type="checkbox" data-check="${esc(c.id)}" ${c.done ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> <span>${esc(c.text)}</span></label><span class="pm-next-mark" data-next-mark hidden>Next</span>
+            ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost pm-check-del" data-check-del="${esc(c.id)}" aria-label="${esc(`Remove "${c.text}"`)}">✕</button>` : ''}</li>`;
+  const checkHead = (list) => (list.length ? `${ring(list.filter((c) => c.done).length, list.length, { size: 24, what: 'steps done' })}Checklist <span class="muted" aria-hidden="true">${list.filter((c) => c.done).length} of ${list.length}</span>` : 'Checklist');
   // 163: for the Space's leads, Chief Engineers, Admins and the Alumni page's editors: "Share with alumni…" in the ⋯ menu, and a small card once it is
   const alumni = await askAlumni;
   const iWatch = watchers.includes(b.me);
@@ -267,6 +265,9 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   const adds = [mayEdit && !shows.checklist && ['checklist', 'Checklist'], may('create') && !item.archived_at && !shows.related && ['related', 'Sub-item'],
     may('plan') && !item.archived_at && !shows.related && ['dependency', 'Dependency'], (mayEdit || (may('create') && !item.archived_at)) && !shows.files && ['files', 'File or link']].filter(Boolean);
+
+  // with dependencies and nothing under it yet, adding something under it is one button beside "+ Dependency"
+  const under = x.children.length > 0 || cardOpen('related') || !linked;
 
   // Only looking: say why, and how to change that (118)
   const team = b.subsystemById.get(project.subsystem_id);
@@ -299,7 +300,7 @@ export async function renderItem(el, { config, params, rerender }) {
       <div class="pm-item-main">
         <section class="card" data-desc-card><h2>${process ? esc(labelOf('description')) : 'What\'s expected'} ${mayEdit && item.description ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
           <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description, texts)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
-          ${item.acceptance || mayEdit ? `<h3>Done means</h3><div data-row="acceptance">${mayEdit
+          ${item.acceptance || mayEdit ? `<div class="pm-target${item.acceptance ? '' : ' is-empty'}" data-row="acceptance">${item.acceptance ? `<h3>${icon('target', 18)} Done means</h3>` : ''}${mayEdit
             ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance, texts)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
             : `<div class="pm-rich rt-text">${rich(item.acceptance, texts)}</div>`}</div>` : ''}</section>
 
@@ -308,18 +309,16 @@ export async function renderItem(el, { config, params, rerender }) {
         ${pins.length ? `<section class="card pm-pins"><h2>Pinned</h2><ul>${pins.map(pinRow).join('')}</ul>
           ${pins.length > PINS_SHOWN ? `<button type="button" class="btn btn-sm btn-ghost" data-pin-all>Show all ${pins.length}</button>` : ''}</section>` : ''}
 
-        <section class="card" data-card="checklist" ${shows.checklist ? '' : 'hidden'}><h2>Checklist <span data-check-count>${checkCount(checks.steps())}</span></h2>
+        <section class="card" data-card="checklist" ${shows.checklist ? '' : 'hidden'}><h2 class="pm-check-head" data-check-count>${checkHead(checks.steps())}</h2>
           <ul class="pm-checklist">${checks.steps().map(checkRow).join('')}</ul>
           ${mayEdit ? `<form data-check-add="${esc(item.id)}" class="pm-inline-add"><input type="text" data-typing="~item:${item.id}:step" maxlength="300" placeholder="+ Add a step" aria-label="Add a checklist step"></form>` : ''}</section>
 
-        <section class="card pm-related" data-card="related" ${shows.related ? '' : 'hidden'}><h2>Related work</h2>
-          <h3>Under it ${x.children.length ? `<span class="muted">${x.children.filter((c) => c.category === 'done').length}/${x.children.length} done</span>` : ''}</h3>
+        <section class="card pm-related" data-card="related" ${shows.related ? '' : 'hidden'}><h2>${linked ? 'What it depends on' : 'Related work'}</h2>${linked ? dependsPicture(b, cfg, item, x, otherById, { words: depWords, tools: depTools }) : ''}
+          ${under ? `<div data-under><h3>Under it ${x.children.length ? `<span class="muted">${x.children.filter((c) => c.category === 'done').length}/${x.children.length} done</span>` : ''}</h3>` : '<div data-under hidden><h3>Under it</h3>'}
           ${x.children.length ? `<ul class="pm-mini">${x.children.map((c) => `<li>${typeBadge(cfg.typeById.get(c.type_id))} <a href="${itemHref(c.key)}">${esc(c.key)} · ${esc(c.title)}</a> ${statusChip(cfg.statusById.get(c.status_id))} ${avatar(b, c.owner_id)}</li>`).join('')}</ul>` : ''}
           ${may('create') && !item.archived_at ? quickAdd(b, { project_id: project.id, parent_id: item.id, parent_type_id: item.type_id, division_id: item.division_id || undefined, subsystem_id: item.subsystem_id || undefined },
-            { placeholder: '+ Add an item under this (Enter to add)', typing: `~item:${item.id}:under` }) : x.children.length ? '' : '<p class="muted">Nothing under it.</p>'}
-          ${x.depsIn.length ? `<h3>Waits on</h3><ul class="pm-mini">${x.depsIn.map((d) => depRow(d, d.from_item, true)).join('')}</ul>` : ''}
-          ${x.depsOut.length ? `<h3>Waiting on this</h3><ul class="pm-mini">${x.depsOut.map((d) => depRow(d, d.to_item, false)).join('')}</ul>` : ''}
-          <p class="pm-related-foot">${x.depsIn.length || x.depsOut.length ? '' : '<span class="muted small">No dependencies.</span> '}${may('plan') && !item.archived_at ? '<button type="button" class="btn btn-sm btn-ghost" data-add-dep>+ Dependency</button>' : ''}</p></section>
+            { placeholder: '+ Add an item under this (Enter to add)', typing: `~item:${item.id}:under` }) : x.children.length ? '' : '<p class="muted">Nothing under it.</p>'}</div>
+          <p class="pm-related-foot">${linked ? '' : '<span class="muted small">No dependencies.</span> '}${!under && may('create') && !item.archived_at ? '<button type="button" class="btn btn-sm btn-ghost" data-open-under>+ Item under this</button>' : ''}${may('plan') && !item.archived_at ? '<button type="button" class="btn btn-sm btn-ghost" data-add-dep>+ Dependency</button>' : ''}</p></section>
 
         <section class="card pm-links" data-card="files" ${shows.files ? '' : 'hidden'}><h2>Files &amp; links ${infoTip(`Everything this item needs, in one place: photos and files (10 MB each), links, folder paths, SharePoint files, and orders, parts or people from one.solar. Linking never moves, copies or changes the original. Saying how many of a part this needs reserves them in Inventory; Use takes them out of stock for this item. A SharePoint file with ${item.key} in its name shows up here on its own.`)}</h2>
           ${x.refs.length || relatedFrom.length || x.hiddenRefs.length ? `<ul class="pm-mini">${x.refs.map((r) => {
@@ -432,15 +431,18 @@ export async function renderItem(el, { config, params, rerender }) {
   const drawChecks = () => {
     const list = checks.steps();
     const ul = el.querySelector('.pm-checklist');
+    const next = list.find((c) => !c.done);
     const rows = new Map([...ul.children].map((li) => [li.dataset.step, li]));
     rows.forEach((li, id) => list.some((c) => c.id === id) || li.remove());
     list.forEach((c, i) => {
       let li = rows.get(c.id);
       if (!li) (li = document.createElement('template')).innerHTML = checkRow(c), (li = li.content.firstElementChild);
       li.querySelector('[data-check]').checked = c.done;
+      li.classList.toggle('is-next', c === next);
+      li.querySelector('[data-next-mark]').hidden = c !== next;
       if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
     });
-    el.querySelector('[data-check-count]').innerHTML = checkCount(list);
+    el.querySelector('[data-check-count]').innerHTML = checkHead(list);
     const top = el.querySelector('[data-top-steps]');
     top.innerHTML = stepsFact(list);
     top.hidden = !list.length;
@@ -658,6 +660,12 @@ export async function renderItem(el, { config, params, rerender }) {
       if (d.openCard === 'dependency') return void ((await depDialog(b, item)) && again());
       opened.add(`${item.id}:${d.openCard}`);
       return void showCard(d.openCard).querySelector('input:not([type=hidden])')?.focus();
+    }
+    if (d.openUnder !== undefined) {
+      opened.add(`${item.id}:related`);
+      const box = el.querySelector('[data-under]');
+      (box.hidden = false), t.remove();
+      return void box.querySelector('input:not([type=hidden])')?.focus();
     }
     if (d.editComment) return void editComment(liveComments.find((c) => c.id === d.editComment));
     if (d.pin) {

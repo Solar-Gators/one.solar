@@ -275,8 +275,26 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-dl > div:last-child { border-bottom: 0; }
 .pm-dl dt { color: var(--muted); font-size: 13px; }
 .pm-dl dd { margin: 0; overflow-wrap: anywhere; }
-.pm-checklist li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 3px 0; }
-.pm-checklist input:checked + span { text-decoration: line-through; color: var(--muted); }
+.pm-check-head { display: flex; align-items: center; gap: 8px; }
+.pm-checklist li { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
+.pm-checklist li:last-child { border-bottom: 0; }
+.pm-checklist .pm-check { flex: 1; min-width: 0; gap: 10px; overflow-wrap: anywhere; }
+.pm-checklist input { display: grid; place-items: center; appearance: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--control-border); border-radius: 50%; background: var(--surface); cursor: pointer; }
+.pm-checklist input:hover { border-color: var(--green); }
+.pm-checklist input:checked { border-color: var(--green); background: var(--green); }
+.pm-checklist input:checked::after { content: ""; width: 9px; height: 5px; margin-top: -3px; border: solid var(--surface); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.pm-checklist input:checked + span { color: var(--muted); }
+.pm-checklist input:disabled { cursor: default; }
+.pm-checklist .is-next .pm-check { font-weight: 600; }
+.pm-checklist .is-next input { border-color: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+.pm-next-mark { padding: 1px 8px; border: 1px solid var(--st-info-bd); border-radius: 6px; background: var(--st-info-bg); color: var(--st-info-fg); font-size: 12px; font-weight: 600; }
+.pm-next-mark[hidden] { display: none; }
+@media (hover: hover) { .pm-checklist li:not(:hover, :focus-within) .pm-check-del, .pm-dep:not(:hover, :focus-within) .pm-dep-del { opacity: 0; } }
+/* "Done means": what to aim for, in a frame of its own */
+.pm-target:not(.is-empty) { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
+.pm-target.is-empty { margin-top: 10px; }
+.pm-target h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--text); font-size: 14px; }
+.pm-target h3 .os-ico { color: var(--blue); }
 .pm-comment-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 4px; }
 .pm-comment-head .btn { margin-left: auto; }
 .pm-comment-form { margin-top: 10px; }
@@ -888,7 +906,8 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 
 /* C1: the item page's "Related work" and "Links & files" cards */
 .pm-related h3, .pm-links h3 { margin-top: 10px; }
-.pm-related > h3:first-of-type { margin-top: 0; }
+.pm-related [data-under] > h3 { margin-top: 0; }
+.pm-deps + .pm-top-hold, .pm-deps ~ [data-under]:not([hidden]) { margin-top: 14px; }
 .pm-related-foot { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; }
 /* C10: ⓘ explanations that open in place */
 .pm-info { display: inline-block; vertical-align: middle; font-size: 13px; font-weight: normal; }
@@ -1271,6 +1290,30 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
   .pm-top-do { flex: 1 0 100%; margin: 0; }
   .pm-top-do > :first-child { flex: 1; justify-content: center; min-height: 40px; }
   .pm-top-do.is-split .pm-ie { min-width: 44px; }
+}
+/* What it depends on (itemTop.js): first → this one → then; under each other where it's narrow */
+.pm-related { container-type: inline-size; }
+.pm-deps { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 10px; align-items: start; }
+.pm-deps.is-two { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); max-width: 66%; }
+.pm-deps h4 { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.pm-deps ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pm-dep { display: grid; gap: 6px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.pm-dep.is-this { border: 2px solid var(--navy); padding: 8px 9px; background: var(--surface-2); }
+.pm-dep.is-overdue { border-color: var(--st-danger-bd); background: color-mix(in srgb, var(--st-danger-bg) 55%, var(--surface)); }
+.pm-dep-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.pm-dep-name a { color: inherit; text-decoration: none; }
+.pm-dep-name a:hover { color: var(--blue); text-decoration: underline; }
+.pm-dep-del { margin: -4px -6px -4px 0; }
+.pm-dep-at { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.pm-dep-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; }
+.pm-dep-facts .os-avatar { margin-left: auto; }
+.pm-dep-go { align-self: center; padding-top: 24px; color: var(--muted); }
+.pm-dep-more { margin-top: 8px; }
+.pm-dep-more > summary { cursor: pointer; color: var(--blue); font-size: 13px; }
+.pm-dep-more > ul { margin-top: 8px; }
+@container (max-width: 520px) {
+  .pm-deps, .pm-deps.is-two { grid-template-columns: minmax(0, 1fr); max-width: none; }
+  .pm-dep-go { padding: 0; justify-self: center; transform: rotate(90deg); }
 }
 .pm-head h1 > .os-tile { margin-right: 4px; vertical-align: -6px; }
 .pm-pins { border-left: 3px solid var(--orange); }
