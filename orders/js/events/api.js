@@ -78,9 +78,9 @@ export const ev = {
   // ---- changing ----
   sync: () => call('ev_sync'),
   save: (id, p) => call('ev_save_event', { p_id: id, p }),
-  /** 157: the same event at several times ([{ starts_at, ends_at }]): all saved or none; returns [{ id, starts_at }]. */
+  /** 158: the same event at several times ([{ starts_at, ends_at }]): all saved or none; returns [{ id, starts_at }]. */
   saveRepeat: (p, times) => call('ev_save_repeat', { p, p_times: times }),
-  /** 157: remind everyone who hasn't answered, once a day; returns how many. */
+  /** 158: remind everyone who hasn't answered, once a day; returns how many. */
   askAgain: (eventId) => call('ev_ask_again', { p_event: eventId }),
   remove: (id) => call('ev_delete_event', { p_id: id }),
   saveLesson: (eventId, text, was) => call('ev_save_lesson', { p_event: eventId, p_text: text, p_was: was }),
@@ -94,7 +94,7 @@ export const ev = {
   undoCheckIn: (eventId, userId) => call('ev_remove_attendance', { p_event: eventId, p_user: userId }),
   restoreCheckIn: (eventId, userId, was) => call('ev_restore_attendance', { p_event: eventId, p_user: userId, p_was: was }),
   excuse: (eventId, userId, excused, note = '') => call('ev_set_excused', { p_event: eventId, p_user: userId, p_excused: excused, p_note: note }),
-  /** 156: several people; returns the ones it changed. */
+  /** 157: several people; returns the ones it changed. */
   excuseMany: (eventId, userIds, excused, note = '') => call('ev_set_excused_many', { p_event: eventId, p_users: userIds, p_excused: excused, p_note: note }),
   saveCategory: (id, p) => call('ev_save_category', { p_id: id, p }),
   saveTemplate: (id, p) => call('ev_save_template', { p_id: id, p }),

@@ -232,7 +232,7 @@ await test('excused: invited people only, with a note; by hosts or anyone who se
   await by(db, lead, 'ev_save_event', townHall.id, { invite: { all: true } });
 });
 
-await test('excuse everyone: not the ones who came, the ones excused before keep their note, and Undo takes back only its own (156)', async () => {
+await test('excuse everyone: not the ones who came, the ones excused before keep their note, and Undo takes back only its own (157)', async () => {
   const all = await invitees(townHall.id);
   await rejects(by(db, mia, 'ev_set_excused_many', townHall.id, all, true, 'Rain'), /hosts or people who can see attendance/);
   const [came] = all.filter((x) => x !== zoe);

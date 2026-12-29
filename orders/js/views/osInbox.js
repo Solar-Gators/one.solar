@@ -1,7 +1,7 @@
 /**
  * one.solar Inbox (inbox/, the bell), for every app, with the selected one beside the list, Linear-style. Two tabs (101):
  * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these) and "Updates"
- * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), events moved or cancelled (157), and orders and sponsors (113), kept after you read them). Opening one goes to its page in its own app.
+ * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), events moved or cancelled (158), and orders and sponsors (113), kept after you read them). Opening one goes to its page in its own app.
  * What you're told about is chosen in My account.
  */
 import { api } from '../api.js';
@@ -18,7 +18,7 @@ const KIND_ACTION = { join: 'See who', request: 'Open the request', item: 'Open 
   season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse', wiring_access: 'See who can edit', wiring: 'Open GatorWire' };
 const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r.kind === 'assigned' && 'Open My work') || KIND_ACTION[r.kind] || (r.app === 'projects' ? 'Open in Workbench' : 'Open'));
 
-/** "Are you coming?" can be answered here (157): the event's id, from the line's link. */
+/** "Are you coming?" can be answered here (158): the event's id, from the line's link. */
 const eventOf = (r) => (r.kind === 'rsvp' && /#\/events\/e\/([0-9a-f-]{36})/.exec(r.href)?.[1]) || '';
 const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
 const rsvpHtml = (r, cls = '') => (eventOf(r) ? `<span class="os-inbox-rsvp${cls}" role="group" aria-label="Your answer">${RSVP.map(([k, label]) => `<button type="button" class="btn btn-sm" data-rsvp="${k}">${label}</button>`).join('')}</span>` : '');

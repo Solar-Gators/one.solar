@@ -93,7 +93,7 @@ export async function renderEventForm(el, ctx) {
   const teams = Number(ctx.config.schemaVersion) >= TEAMS_SINCE;
   const easier = Number(ctx.config.schemaVersion) >= EASIER_SINCE;
   const repeats = easier && !editing && !poll;
-  // Who hears that it moved (157): everyone still expected.
+  // Who hears that it moved (158): everyone still expected.
   let expected = 0;
   if (easier && editing && ['upcoming', 'now'].includes(phase(source))) {
     const [invitees, rsvps] = await Promise.all([ev.invitees(editing), ev.rsvps(editing)]);
@@ -182,7 +182,7 @@ export async function renderEventForm(el, ctx) {
     look();
     kept.keep({ ...typed(), ...(repeats ? { repeat: form.elements.repeat.value ? { until: form.elements.until.value, skip: [...skipped] } : null } : {}) });
   };
-  // What depends on the day and time: telling people it moved, and the dates of a weekly event (157).
+  // What depends on the day and time: telling people it moved, and the dates of a weekly event (158).
   const skipped = new Set(e.repeat?.skip || []);
   let dates = [];
   let saving = false;

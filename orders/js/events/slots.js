@@ -69,7 +69,7 @@ export function daysLater(at, n, tz = TEAM_TZ) {
   const w = utcToZoned(Date.parse(at), tz);
   return new Date(zonedToUtc(plusDays(w.date, n), w.minutes, tz)).toISOString();
 }
-/** At most this many events made at once (ev_save_repeat, 157, has the same number). */
+/** At most this many events made at once (ev_save_repeat, 158, has the same number). */
 export const REPEAT_MAX = 26;
 /** The same event every week, up to and including the day `until`: [{ day, starts_at, ends_at }], the first one first. */
 export function weeklyTimes({ starts_at, ends_at }, until) {

@@ -77,7 +77,7 @@ Read: only through functions
 - `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 157:257
+- `my_notice_updates()` → jsonb · 158:257
 - `my_notice_updates_113()` → jsonb · 152:81
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_notice_updates_148()` → jsonb · 134:577
@@ -131,7 +131,7 @@ Read: only through functions
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
 - `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
-- `notification_outdated(event text, request uuid, payload jsonb)` → text · 157:133 · 153's; new: a "Moved" email is dropped when the event moved again, and "Are you coming?" once they've answere…
+- `notification_outdated(event text, request uuid, payload jsonb)` → text · 158:133 · 153's; new: a "Moved" email is dropped when the event moved again, and "Are you coming?" once they've answere…
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104

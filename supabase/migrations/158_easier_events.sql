@@ -1,6 +1,6 @@
-select public.migration_begin(157);
+select public.migration_begin(158);
 
--- 157: easier events.
+-- 158: easier events.
 --
 --   1. An event that moved: when its day, time or place changes and the host leaves "Tell the people invited" ticked, everyone still
 --      expected gets one line in Inbox -> Updates and, if they take invitation emails, one email. Pages from before this don't ask
@@ -272,4 +272,4 @@ revoke execute on function public.evx_invite_mail(uuid[], text, text, text, json
 revoke execute on function public.evx_when_where(public.ev_events), public.ev_ask_again(uuid), public.ev_save_repeat(jsonb, jsonb), public.my_notice_updates() from public, anon;
 grant execute on function public.evx_when_where(public.ev_events), public.ev_ask_again(uuid), public.ev_save_repeat(jsonb, jsonb), public.my_notice_updates() to authenticated;
 
-select public.migration_done(157, '157_easier_events.sql');
+select public.migration_done(158, '158_easier_events.sql');

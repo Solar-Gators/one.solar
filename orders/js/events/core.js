@@ -15,8 +15,8 @@ export function phase(e, now = new Date()) {
   return 'upcoming';
 }
 
-/** The database can tell people an event moved, remind who hasn't answered, and save an event on several dates (157). */
-export const EASIER_SINCE = 157;
+/** The database can tell people an event moved, remind who hasn't answered, and save an event on several dates (158). */
+export const EASIER_SINCE = 158;
 /** Did the day, the time or the place change? */
 export const hasMoved = (was, now) => {
   const at = (iso) => (iso ? new Date(iso).getTime() : null);

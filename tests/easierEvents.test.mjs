@@ -1,6 +1,6 @@
 /**
- * Easier events (157): telling people an event moved, reminding who hasn't answered (once a day), checking in afterwards, and the
- * same event on several dates. What each sends, to whom, and who is refused; pages from before 157 send nothing new.
+ * Easier events (158): telling people an event moved, reminding who hasn't answered (once a day), checking in afterwards, and the
+ * same event on several dates. What each sends, to whom, and who is refused; pages from before 158 send nothing new.
  *
  *   node tests/easierEvents.test.mjs
  */
@@ -21,7 +21,7 @@ async function test(name, fn) {
   }
 }
 
-console.log('Easier events (157)');
+console.log('Easier events (158)');
 const db = await freshDb();
 let n = 0;
 async function person(name, role) {
@@ -99,7 +99,7 @@ await test('an event that moved: one Inbox line and one email for everyone still
   assert.equal((await news(mia, 'cancelled')).length, 1);
 });
 
-await test('nothing is sent when the box is unticked, when nothing moved, for a past event, or by a page from before 157', async () => {
+await test('nothing is sent when the box is unticked, when nothing moved, for a past event, or by a page from before 158', async () => {
   const e = await save({ title: 'Quiet', starts_at: at(72), invite: { people: everyone } });
   const past = await save({ title: 'Past', starts_at: at(-200), invite: { people: everyone } });
   await db.query('insert into ev_invitees (event_id, user_id) values ($1, $2)', [past.id, mia]);
