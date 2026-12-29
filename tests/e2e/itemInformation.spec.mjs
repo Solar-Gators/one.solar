@@ -72,6 +72,13 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await expect(files.locator('.pm-photo .pm-file-name')).toHaveText('Busbar after the run');
   await expect(files.locator('.pm-photo')).toHaveCount(1);
 
+  // ---- "Add a photo" next to Comment: in the files too, not in the comment
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-comment]').getByText('Add a photo').click()]);
+  await chooser.setFiles([{ name: 'bench.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }]);
+  await expect(files.locator('.pm-photo')).toHaveCount(2);
+  await expect(page.locator('[data-comment] .rt-area')).toHaveText('Result: 52 C next to the main fuse');
+  await expect(page.locator('[data-comment] .rt-area img')).toHaveCount(0);
+
   // ---- a comment: changed in place, then pinned
   await page.locator('[data-comment] [type=submit]').click();
   await expect(page.locator('.pm-feed-comment')).toHaveCount(1);

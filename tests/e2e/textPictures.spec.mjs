@@ -262,16 +262,27 @@ test('Enter right after pasting a big photo takes it along; and a save has every
     const { error } = await supabase.rpc('pm_update_item', { p_id: id, p_version: version, p: { description: 'Theirs' } });
     if (error) throw new Error(error.message);
   }, it.id);
+  await hold(page);   // saved with one there and one still on its way: both are in what's saved
+  await give(page, '[data-desc] .rt-area', [[200, 200]]);
+  await expect(page.locator('[data-desc] .rt-area img')).toHaveCount(2);
+  const inBox = await page.locator('[data-desc] .rt-area img').evaluateAll((all) => all.map((i) => i.dataset.picture));
+  const inText = async () => [...(await saved(page, it.id)).matchAll(/picture:([0-9a-f-]{36})/g)].map((m) => m[1]);
   await page.locator('[data-desc] .rt-area').press('Control+Enter');
-  await expect(page.locator('[data-desc] .pm-rich img')).toHaveCount(1);
+  await expect(page.locator('[data-desc] .rt-pic-note')).toContainText('It saves by itself');
+  expect(await saved(page, it.id)).toBe('Theirs');
+  await uploads(page, 'go');
+  await expect(page.locator('[data-desc] .pm-rich img')).toHaveCount(2);
+  expect(await inText()).toEqual(inBox);
+  expect(await sql(page, `select 1 from attachments where pm_item_id = $1 and picture = any($2::uuid[])`, [it.id, inBox])).toHaveLength(2);
   expect(await saved(page, it.id)).toMatch(/^Words from before\.\nSecond line\.!\[\]/);
   await page.reload();
-  await loads(page.locator('[data-desc] .pm-rich img'));
+  await loads(page.locator('[data-desc] .pm-rich img').last());
   await page.locator('[data-edit-desc]').click();
   await page.locator('[data-desc] .rt-area').press('Control+Home');
   await page.keyboard.type('Again. ');
   await page.keyboard.press('Control+Enter');
   await expect(page.locator('[data-desc] .pm-rich')).toContainText('Again. Words');
+  expect(await inText()).toEqual(inBox);
   expect(problems).toEqual([]);
 });
 

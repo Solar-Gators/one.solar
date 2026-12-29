@@ -477,7 +477,8 @@ original in Microsoft 365.
   drop it, or press the picture button over the box. It's in the text where the cursor was, and uploads behind it: Save, and Enter in a
   comment, wait for it. Click it to size it by its corner, to *Describe* it (read aloud to people who can't see it) or to remove it; with the
   keyboard, Shift and an arrow choose it, Tab goes to its size and the arrows change that. Ctrl+Z takes any of it back. For the reader it's
-  never wider than the page, and a click opens it big.
+  never wider than the page, and a click opens it big. *Add a photo* next to Comment, and a photo pasted or dropped beside the texts, still
+  go in Files & links.
   - In the text it's a mark with an id and no address, `![what it shows](picture:<id> 320x213)` (`shared/rich-text.js`), so only our own
     stored pictures are ever loaded. Where a picture can't show it reads *[picture: what it shows]*: Inbox, emails, Teams, search, the
     Excel file, a person's AI (which gets its pictures back when it writes the text again: `os_pictures_back`).

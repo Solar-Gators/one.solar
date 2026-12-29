@@ -344,7 +344,7 @@ export async function renderItem(el, { config, params, rerender }) {
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
           ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions data-pictures="${texts}" required></textarea>
-            <div class="form-actions">${enterHint()}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
+            <div class="form-actions">${mayEdit ? '<label class="btn btn-ghost btn-sm pm-file-pick" title="Or paste or drop one. It goes in Files &amp; links.">Add a photo<input type="file" accept="image/*" multiple data-photo-pick></label>' : ''}${enterHint()}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
@@ -398,6 +398,11 @@ export async function renderItem(el, { config, params, rerender }) {
   body.addEventListener('dragover', (e) => e.dataTransfer?.types?.includes('Files') && (e.preventDefault(), body.classList.add('is-dropping')), true);
   body.addEventListener('dragleave', (e) => !body.contains(e.relatedTarget) && body.classList.remove('is-dropping'));
   body.addEventListener('drop', (e) => (body.classList.remove('is-dropping'), take(e, e.dataTransfer)), true);
+  el.querySelector('[data-photo-pick]')?.addEventListener('change', (e) => {
+    const list = [...e.target.files];
+    e.target.value = '';
+    if (list.length) files.upload(list);
+  });
 
   // the page is drawn again after each change; the keyboard goes back to where it was
   let place = null;
