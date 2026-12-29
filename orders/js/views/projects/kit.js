@@ -10,7 +10,8 @@ import { touched, kept } from '../../../../shared/half-filled.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
-import { dateChip, initials, rememberSteps, statusPill } from '../../../../shared/look.js';
+import { dateChip, initials, rememberSteps, statusMark, statusPill } from '../../../../shared/look.js';
+import { icon } from '../../../../shared/icons.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
@@ -124,6 +125,8 @@ export const priorityChip = (p) => {
   const hit = PRIORITIES.find(([k]) => k === p);
   return hit && p !== 'medium' ? `<span class="chip-tone tone-${hit[2]} pm-priority">${hit[1]}</span>` : '';
 };
+/** High and Urgent as an arrow and the word, on a quiet line; '' for the others. */
+export const priorityMark = (p) => (['high', 'urgent'].includes(p) ? `<span class="pm-pri is-${p}">${icon('up', 13)}${PRIORITIES.find(([k]) => k === p)[1]}</span>` : '');
 /** When it's due: the date chip (shared/look.js); a finished one shows only the date. */
 export const dueChip = (item) => dateChip(item.due_date, { done: item.category === 'done' });
 /** `crumb`: what the top bar calls this page, e.g. { name: 'Battery' } or { name: 'BATT-3', up: 'Battery', href: '#/projects/p/BATT' }. */
@@ -214,11 +217,14 @@ const IE_LABELS = { status: 'status', owner: 'owner', due: 'due date', start: 's
 /** How a field looks (the inside of its button). look: 'name' (owner with name), 'avatar', 'short', 'badge' (kind icon only). */
 export function ieInner(b, cfg, i, field, look = '') {
   switch (field) {
-    case 'status': return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
+    case 'status': if (look === 'shape') return statusMark(cfg?.statusById.get(i.status_id));
+      if (look === 'word') return esc(cfg?.statusById.get(i.status_id)?.name || '');
+      return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
     case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
     case 'due': return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
-    case 'priority': return priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
+    case 'priority': if (look === 'arrow') return priorityMark(i.priority);
+      return priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
     case 'type': return typeBadge(cfg?.typeById.get(i.type_id), look !== 'badge') || '<span class="muted">—</span>';
     case 'estimate': return i.estimate_hours === null || i.estimate_hours === undefined || i.estimate_hours === '' ? '<span class="muted">—</span>' : `${Number(i.estimate_hours)} h`;
     case 'progress': return `<progress max="100" value="${Number(i.progress) || 0}"></progress> ${Number(i.progress) || 0}%`;

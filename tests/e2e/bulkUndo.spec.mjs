@@ -47,9 +47,9 @@ test('several items changed or archived come back with Undo; My work stays group
 
   await open(page, '/projects/#/projects', '#mw-group');
   await page.locator('#mw-group').selectOption('project');
-  await expect(page.locator('.pm-mine-group')).toContainText('Second thoughts');
+  await expect(page.locator('.pm-lines h2')).toContainText('Second thoughts');
   await page.reload();
   await expect(page.locator('#mw-group')).toHaveValue('project');
-  await expect(page.locator('.pm-mine-group')).toContainText('Second thoughts');
+  await expect(page.locator('.pm-lines h2')).toContainText('Second thoughts');
   expect(problems).toEqual([]);
 });

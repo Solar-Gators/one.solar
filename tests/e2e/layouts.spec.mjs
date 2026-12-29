@@ -163,16 +163,20 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
     }
     await window.fakeSql(`update pm_items set blocked = true, blocked_reason = 'Waiting for cells' where title = 'Build module 2'`);
   });
-  await open(page, '/projects/#/projects', '.pm-mine tr[data-item]');
+  await open(page, '/projects/#/projects', '[data-next]');
   await page.reload();
-  const mine = page.locator('.pm-mine tr[data-item]');
+  const mine = page.locator('.pm-line:visible');
   await expect(mine.first()).toBeVisible();
   await shot(page, 'm2-mywork');
-  const lefts = await page.locator('.pm-mine-title .pm-type:visible').evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().left)));
-  expect(new Set(lefts).size).toBe(1);
-  for (const h of await mine.evaluateAll((l) => l.filter((r) => r.offsetParent).map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(41);
-  await expect(page.locator('.pm-mine').first()).toContainText('6 days late');
-  await expect(page.locator('.pm-mine').first()).toContainText('Blocked: Waiting for cells');
+  for (const part of ['.pm-line-title', '.pm-line .os-shape']) {
+    const lefts = await page.locator(`${part}:visible`).evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `${part}: one under the other`).toBe(1);
+  }
+  for (const h of await mine.evaluateAll((l) => l.map((r) => r.getBoundingClientRect().height))) expect(h).toBeLessThanOrEqual(66);
+  await expect(page.locator('[data-next]')).toContainText('Busbar design review');
+  await expect(page.locator('[data-next]')).toContainText('6 days late');
+  await expect(page.locator('.pm-lines h2:visible')).toHaveText([/Keep going/, /Can't start yet/]);
+  await expect(page.locator('.pm-lines')).toContainText('Blocked: Waiting for cells');
   await expect(page.locator('.pm-pickbox:visible')).toHaveCount(0);
   await shot(page, 'm2-mywork');
   await page.locator('[data-picking]').click();
@@ -199,7 +203,7 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
   await expect(page.locator('.os-crumbs')).toHaveText(`/Battery/${key}`);
 
   await phone(page);
-  await open(page, '/projects/#/projects', '.pm-mine');
+  await open(page, '/projects/#/projects', '.pm-lines');
   await noSideways(page);
   await shot(page, 'm2-mywork-phone');
   await open(page, '/projects/#/projects/p/BATT/list', '.pm-tabs');

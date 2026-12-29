@@ -79,9 +79,47 @@
 .pm-mine-title > a:first-of-type { color: var(--text); font-weight: 600; }
 .pm-mine-title .pm-keylink { color: var(--muted); font-size: 13px; }
 /* 151: who waits for this item, and jobs nobody has */
-.pm-waiters { display: block; margin-top: 2px; padding-left: 24px; color: var(--muted); font-size: 13px; font-weight: 400; white-space: normal; }
-@media (min-width: 761px) { .pm-mine td:has(> .pm-waiters) { height: 60px; } }
-.pm-waiters b { color: var(--text); font-weight: 600; }
+.pm-waiters b, .pm-next-who b { color: var(--text); font-weight: 600; }
+/* My work: the one thing to do next, then the rest as lines */
+.pm-faces { display: inline-flex; vertical-align: middle; }
+.pm-faces > * + * { margin-left: -4px; box-shadow: 0 0 0 2px var(--surface); }
+.pm-next-who { display: inline-flex; align-items: center; gap: 8px; }
+.pm-next-step { color: var(--muted); gap: 7px; }
+.is-picking > .os-next { display: none; }
+.pm-lines { padding: 0; }
+.pm-lines-part > h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px 8px; font-size: 14px; }
+.pm-lines-part + .pm-lines-part { border-top: 1px solid var(--border); }
+.pm-lines ul { list-style: none; margin: 0; padding: 0; }
+.pm-line { display: flex; align-items: center; gap: 6px 12px; min-height: 60px; padding: 8px 16px; border-top: 1px solid var(--border-soft); }
+.pm-line .pm-pickbox { display: none; }
+.is-picking .pm-line .pm-pickbox, .pm-lines:has(.pm-pickbox:checked) .pm-pickbox { display: block; }
+/* the item on the card is among the others only while several are being picked */
+.pm-line.is-next, .pm-lines.is-one, .pm-lines-part:not(:has(.pm-line:not(.is-next))) { display: none; }
+.is-picking .pm-line.is-next { display: flex; }
+.is-picking .pm-lines-part, .is-picking .pm-lines { display: block; }
+.pm-line-main { flex: 1; min-width: 0; }
+.pm-line-title { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.pm-line-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pm-line-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.pm-line-facts a { color: inherit; text-decoration: none; }
+.pm-line-facts a:hover { text-decoration: underline; }
+.pm-line-facts [data-ie="status"] { cursor: pointer; }
+.pm-line-end { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 14px; max-width: 45%; }
+.pm-line-steps { color: var(--muted); font-size: 13px; }
+.pm-line-wait { max-width: 100%; }
+.pm-line-wait > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-line-due { display: flex; flex: none; justify-content: flex-end; min-width: 116px; }
+.pm-line-due .os-date { padding: 1px 7px; }
+.pm-line-due .pm-ie, .pm-line :is(.pm-ie, .pm-ie-ro):has(.os-shape) { margin: 0; padding: 0; border: 1px solid transparent; }
+.pm-pri { display: inline-flex; align-items: center; gap: 3px; color: var(--st-warning-fg); font-size: 13px; font-weight: 600; }
+.pm-pri.is-urgent { color: var(--st-danger-fg); }
+@media (max-width: 760px) {
+  .pm-line { flex-wrap: wrap; padding: 10px 12px; }
+  .pm-line-due { min-width: 0; }
+  .pm-line .pm-ie:has(.os-shape) { min-width: 38px; min-height: 38px; margin: 0 -10px; justify-content: center; }
+  .pm-line-end { order: 1; flex: 1 0 100%; max-width: 100%; justify-content: flex-start; padding-left: 38px; }
+  .pm-line-end:empty { display: none; }
+}
 .pm-free h2 { margin: 0; font-size: 16px; }
 .pm-free ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .pm-free li { display: flex; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--border-soft); }
@@ -92,16 +130,12 @@
 .pm-free li .btn { flex: none; }
 .pm-free-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border-soft); color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) { .pm-free li .btn { min-height: 40px; } }
-.pm-mine-group th { background: var(--surface); padding: 12px 12px 6px; font-size: 14px; color: var(--text); text-transform: none; letter-spacing: 0; }
-.pm-mine .pm-mine-group td { height: auto; }
-.pm-mine .is-bad .pm-mine-group th { color: var(--red); }
 .pm-mine .pm-sel-cell { display: none; width: 36px; }
 .is-picking .pm-mine .pm-sel-cell, .pm-mine:has(.pm-pickbox:checked) .pm-sel-cell { display: table-cell; }
 @media (max-width: 640px) {
   .pm-mine thead { display: none; }
   .pm-mine, .pm-mine tbody { display: block; }
   .pm-mine tr[data-item] { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border-soft); }
-  .pm-mine .pm-mine-group, .pm-mine .pm-mine-group th { display: block; }
   .pm-mine td { height: auto; padding: 0; border: 0; }
   .pm-mine td.pm-mine-title { flex: 1 1 80%; white-space: normal; }
   .pm-mine td:empty { display: none; }
@@ -1281,6 +1315,8 @@ main:has(.pm-car-stage) { --gut: 20px; max-width: none; padding: 0 var(--gut) 40
 main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: auto; margin-right: auto; }
 .pm-car { position: relative; margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--r-lg, 12px); overflow: hidden; background: var(--surface); }
 .pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - 96px)); margin: 0 calc(-1 * var(--gut)) 10px; border-width: 0 0 1px; border-radius: 0; }
+.pm-car:has(> .pm-car-stage):has(+ .os-next) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - 134px)); }   /* the card to start with is in the strip under it */
+main:has(.pm-car-stage) > * > .os-next { margin-bottom: 18px; }
 .pm-car.is-off.is-off { --car-h: 130px; }
 .pm-car-stage { position: relative; height: var(--car-h); overflow: hidden; text-align: center; background: var(--surface-2); }
 .pm-car-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
@@ -1333,6 +1369,7 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
 }
 @media (max-width: 759px) {   /* the tabs along the bottom are on the window too */
   .pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - var(--tabs-h) - env(safe-area-inset-bottom) - 88px)); }
+  .pm-car:has(> .pm-car-stage):has(+ .os-next) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - var(--tabs-h) - env(safe-area-inset-bottom) - 236px)); }
   .pm-car.is-off.is-off { --car-h: 130px; }
   .pm-car-how { left: 104px; right: 48px; max-width: calc(100% - 156px); padding: 4px 8px; font-size: 12px; }
   .pm-car-menu.is-long { width: 366px; }
