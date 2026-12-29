@@ -103,7 +103,7 @@ await test('everything the old page said arrived, word for word', async () => {
   }
   for (const c of old.chiefEngineers) {
     const { body: b } = of('division').find((r) => r.id === c.id);
-    assert.deepEqual({ name: b.name, color: b.color, tagline: b.tagline, mission: b.mission }, { name: c.shortName, color: { aero: '#a191f2', vd: '#5531f0', powertrain: '#891579', electrical: '#257de0' }[c.id], tagline: c.tagline, mission: c.mission }, c.id);
+    assert.deepEqual({ name: b.name, color: b.color, tagline: b.tagline, mission: b.mission }, { name: c.shortName, color: { aero: '#0021a5', vd: '#fa4616', powertrain: '#9a4fd6', electrical: '#f5c400' }[c.id], tagline: c.tagline, mission: c.mission }, c.id);
   }
   assert.ok(of('topic').every((r) => !r.body.checked), 'preliminary: nobody has checked anything yet');
 });
@@ -258,7 +258,7 @@ await test('the other Chief Engineers on a topic are told, once per topic; nobod
 await test('what can\'t be right is refused: other links, colors, places, owners, long texts, unknown parts', async () => {
   const no = (set, why, kind = 'topic', id = 'motor') => assert.rejects(save(admin, id, set, {}, kind), why, JSON.stringify(set).slice(0, 60));
   for (const l of ['javascript:alert(1)', 'data:text/html,x', '//example.com', 'https://x.com/"onclick', 'http://a b', 'ftp://x.com', ' JavaScript:x']) await no({ links: [l] }, /isn't a web address/);
-  for (const c of ['#1F7A6B', '#ff0000', '#C2622A']) await assert.rejects(save(admin, 'aero', { color: c }, { color: '#a191f2' }, 'division'), /one of the six colors/);
+  for (const c of ['#1F7A6B', '#ff0000', '#C2622A']) await assert.rejects(save(admin, 'aero', { color: c }, { color: '#0021a5' }, 'division'), /one of the six colors/);
   for (const c of ['red', '#fff', '#12345g', '#123456;x', 'url(x)']) await no({ color: c }, /Choose a color/, 'division', 'aero');
   await no({ region: 'aero-vd-powertrain' }, /no such place/);   // no rule for exactly those three
   await no({ region: 'moon' }, /no such place/);

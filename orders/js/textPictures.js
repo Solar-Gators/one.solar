@@ -288,7 +288,7 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
   });
   // chosen with the keyboard: Shift and an arrow over it, then Tab goes to its size
   document.addEventListener('selectionchange', function look() {
-    if (!area.isConnected) return document.removeEventListener('selectionchange', look);
+    if (!area.isConnected) return boxes.delete(box), document.removeEventListener('selectionchange', look);   // its page is gone: let it go
     const r = range();
     if (!r) return;
     const inside = r.collapsed ? null : r.cloneContents();
