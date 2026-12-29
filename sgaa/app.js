@@ -488,7 +488,8 @@ function messageCard(m) {
     </div>
     <h3>${esc(m.subject)}</h3>
     <div class="prose message-body">${esc(m.body).replace(/\n/g, '<br>')}</div>
-    ${!fromMe && m.from_email ? `<div class="form-actions"><a class="btn btn-sm" href="${esc(reply)}">Reply by email</a></div>` : ''}
+    ${!fromMe && m.from_email ? `<div class="form-actions"><a class="btn btn-sm" href="${esc(reply)}">Reply by email</a></div>`
+      : fromMe ? '' : '<p class="muted small">The sender\'s email address was cleared after a year.</p>'}
   </article>`;
 }
 

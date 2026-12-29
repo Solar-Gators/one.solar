@@ -77,9 +77,9 @@ test.describe.serial('divisions and subsystems', () => {
     await expect(page.locator('[data-own="Other"]')).toHaveCount(0);
   });
 
-  test('one of Orders\' own choices is no name for a subsystem; the page says the Space keeps its name', async () => {
+  test('one of Orders\' own choices is no name for a subsystem; the page says what a rename does', async () => {
     await open(page, '/admin/#/admin/org', '.orgl-row');
-    await expect(page.locator('#app')).toContainText('Its Workbench Space keeps the name it has');
+    await expect(page.locator('#app')).toContainText('Its Workbench Space gets the new name too, unless someone gave the Space a name of its own');
     await expect(page.locator('#app')).not.toContainText('everywhere at once');
     await expect(page.locator('#app')).toContainText('A rename never takes over one of Orders\' own choices');   // whoever renames
     await menu('Motor', 'rename-sub');
@@ -87,6 +87,53 @@ test.describe.serial('divisions and subsystems', () => {
     await answer(page);
     await expect(page.locator('[data-err]')).toContainText('"Other" is a choice of its own in Orders');
     await expect(row('Motor')).toHaveCount(1);
+  });
+
+  test('a Chief Engineer renames: Orders\' form and the Workbench Space say the new name; a Space with its own name keeps it', async () => {
+    const mine = `(select id from profiles where email = $1)`;
+    const roles = async (list) => {
+      await sql(page, `delete from profile_roles where user_id = ${mine}`, [ADMIN.email]);
+      await sql(page, `insert into profile_roles (user_id, role) select id, r from profiles, unnest($2::text[]) r where email = $1`, [ADMIN.email, list]);
+      await page.goto('about:blank');   // a fresh page, with the new role
+    };
+    await sql(page, `update pm_projects set name = 'Night shift' where subsystem_id = (select id from org_subsystems where name = 'Motor')`);
+    // a Chief Engineer who may not change Orders' settings (Admin can take that away), so it's the job that does it
+    await sql(page, `delete from role_permissions where role = 'ce' and permission = 'settings.edit'`);
+    await sql(page, `insert into role_permissions (role, permission) values ('ce', 'inventory.manage') on conflict do nothing`);
+    await roles(['member', 'ce']);
+    await open(page, '/admin/#/admin/org', '.orgl-row');
+    await menu('Power Stage', 'rename-sub');
+    await page.fill('#ask-text', 'Inverter');
+    await answer(page);
+    await expect(page.locator('.os-toast')).toContainText('Power Stage is Inverter now');
+    await expect(page.locator('.os-toast')).not.toContainText('Orders still says');
+    await row('Inverter').locator('.orgl-space a').click();
+    await expect(page).toHaveURL(/\/projects\/#\/projects\/p\//);
+    await expect(page.locator('#app')).toContainText('Inverter');
+    await expect(page.locator('#app')).not.toContainText('Power Stage');
+    await open(page, '/orders/#/new', '#f-title');
+    const choices = () => page.locator('#f-subsystem option').allInnerTexts();
+    expect(await choices()).toContain('Inverter');
+    expect(await choices()).not.toContain('Power Stage');
+
+    // This one's Space has a name of its own. And nothing else of Orders' settings opened up for them.
+    await open(page, '/admin/#/admin/org', '.orgl-row');
+    await menu('Motor', 'rename-sub');
+    await page.fill('#ask-text', 'Drive');
+    await answer(page);
+    await expect(row('Drive')).toHaveCount(1);
+    await row('Drive').locator('.orgl-space a').click();
+    await expect(page.locator('#app')).toContainText('Night shift');
+    await page.goto('about:blank');
+    await page.goto('/orders/#/settings/dropdowns');
+    await expect(page.locator('#app')).toContainText(/don.t have access|can.t open|permission/i);
+    await expect(page.locator('[data-orgc]')).toHaveCount(0);
+    await open(page, '/admin/#/admin/org', '.orgl-row');
+    await menu('Drive', 'rename-sub');
+    await page.fill('#ask-text', 'Motor');
+    await answer(page);
+    await expect(row('Motor')).toHaveCount(1);
+    await sql(page, `insert into role_permissions (role, permission) values ('ce', 'settings.edit') on conflict do nothing`);
   });
 
   test('an Inventory manager renames: Orders keeps its name, and the page says so', async () => {

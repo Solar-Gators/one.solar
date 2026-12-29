@@ -22,6 +22,8 @@ import { questionsEditor, bindQuestions, readQuestions } from './form.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { askAvailability, pollOpen } from './poll.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { teamsField, bindTeamsField } from './join.js';
+import { TEAMS_SINCE } from '../../events/teams.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
@@ -238,8 +240,10 @@ const breakDays = (breaks) => breaks.flatMap((k) => {
   return out;
 });
 
+let teamsToo = false;   // the database can keep a shift's Teams link (153)
 /** Add or change one shift (team time). */
 function shiftDialog(b, lists, s, shift = null) {
+  let teamsWrong = () => '';
   const at = shift ? utcToZoned(Date.parse(shift.starts_at), TZ) : { date: todayISO(), minutes: 18 * 60 };
   const end = shift ? utcToZoned(Date.parse(shift.ends_at), TZ) : { minutes: 21 * 60 };
   const endMin = end.minutes || 1440;   // midnight is the end of the day here, the last choice
@@ -250,12 +254,18 @@ function shiftDialog(b, lists, s, shift = null) {
       <p class="hint">Eastern time.${shift?.series_id ? ' Changing the time or label means the repeat won\'t change this shift any more.' : ''}${shift ? ' People on it are told; if the time moves they confirm again.' : ''}</p>
       <div class="form-grid"><div class="field span-2"><label for="sh-label">Label <span class="muted">(optional)</span></label><input id="sh-label" name="label" maxlength="80" value="${esc(shift?.shift_label || '')}" placeholder="e.g. Molds"></div>
       <div class="field span-2"><label for="sh-loc">Where</label><input id="sh-loc" name="location" maxlength="200" value="${esc(shift?.location ?? s.location ?? '')}"></div>
+      ${teamsToo ? teamsField(shift?.teams_link, { id: 'sh-teams' }) : ''}
       <div class="field span-4"><label for="sh-notes">Notes</label><textarea id="sh-notes" data-rich name="notes" rows="2" maxlength="5000">${esc(shift?.notes || '')}</textarea></div></div>
       ${shift ? '' : rolesEditor(b, lists)}`,
-    onOpen: (f) => !shift && bindRoles(f, b, lists),
+    onOpen: (f) => {
+      teamsWrong = bindTeamsField(f, 'shift');
+      if (!shift) bindRoles(f, b, lists);
+    },
     onSubmit: (f) => {
       const e = f.elements;
-      const p = { label: e.label.value.trim(), location: e.location.value.trim(), notes: e.notes.value };
+      const wrong = teamsWrong();
+      if (wrong) throw new Error(wrong);
+      const p = { label: e.label.value.trim(), location: e.location.value.trim(), notes: e.notes.value, ...(e.teams_link ? { teams_link: e.teams_link.value.trim() } : {}) };
       // Only a time that was changed is sent, so changing a label or a note never moves a shift.
       if (!shift || e.date.value !== at.date || Number(e.start.value) !== at.minutes || Number(e.end.value) !== endMin) {
         Object.assign(p, shiftTimes(e.date.value, Number(e.start.value), Number(e.end.value), TZ, shift));
@@ -341,6 +351,7 @@ async function loadSchedule(id) {
 }
 
 export async function renderSchedule(el, ctx) {
+  teamsToo = Number(ctx.config.schemaVersion) >= TEAMS_SINCE;
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
   const id = ctx.params.id;

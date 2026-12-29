@@ -75,6 +75,14 @@ export async function open(page, path, landmark) {
   await page.waitForTimeout(500);
 }
 
+/** Clicks or taps that belong together (a double click): no time passes for the page in between, however late the second one comes. */
+export async function atOnce(page, act) {
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 60_000);
+  await act();
+  await page.clock.resume();
+}
+
 /**
  * Sign up on the one.solar sign-in page (a Guest), coming back to Orders, then give the account roles directly in the
  * fake database.

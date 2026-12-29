@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { open, watch } from './helpers.mjs';
+import { open, watch, atOnce } from './helpers.mjs';
 import { busyProject, colorProject, demoProject } from '../support/gatorwire-demo.mjs';
 
 const value = (v) => ({ state: 'VALUE', value: v });
@@ -204,6 +204,7 @@ test('what was clicked stays in sight when the panel opens, also on a phone', as
 
   await page.setViewportSize({ width: 390, height: 844 });
   await click(page, 'J-004');
+  await expect(page.locator('.gw-dock')).toBeVisible();
   await expect.poll(() => inSight('J-004')).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -257,7 +258,7 @@ test('"How this works" shows the legend of the drawing that is open, also on a p
   expect(words[0]).toMatch(/^A part, such as/);
   expect(words.slice(1)).toEqual(['Also a part: Horn', 'A connector, where it unplugs', 'A box with parts inside: Rear box', 'Green: Control <5 V', 'Light Blue: CAN',
     'Black: HV−, or Dark Grey: Ground (the same color on this drawing)', 'Purple: Lights', 'Pink line: no name yet. Only people who can edit see this.']);
-  await expect(card(page)).toContainText('Double click a wire to open its pins and wires');
+  await expect(card(page)).toContainText('Double click a wire or a box to open its pins and wires');
   // Drawn as on the drawing: the dotted edge of a connector, the thick one of a box.
   await expect(card(page).locator('li', { hasText: 'A connector' }).locator('rect').last()).toHaveAttribute('stroke-dasharray', '2 4');
   await expect(card(page).locator('li', { hasText: 'A box with' }).locator('rect').last()).toHaveAttribute('stroke-width', '4');
@@ -353,7 +354,7 @@ test('a double click on a wire opens its pins and wires at once, with every wire
   await page.evaluate(() => { window.__docks = 0; new MutationObserver(() => { if (document.querySelector('.gw-dock')) window.__docks++; }).observe(document.body, { childList: true, subtree: true }); });
 
   const at = await onLine(page, 'L-0001', 0.6);
-  await page.mouse.dblclick(at[0], at[1] + 4);   // a little beside the thin line
+  await atOnce(page, () => page.mouse.dblclick(at[0], at[1] + 4));   // a little beside the thin line
   await expect(full(page)).toBeVisible();
   expect(await page.evaluate(() => window.__docks)).toBe(0);   // the panel never flashed up
   await expect(page.locator('.gw-number')).not.toHaveCount(0);
@@ -404,14 +405,59 @@ test('a double click on a wire opens its pins and wires at once, with every wire
   expect(problems).toEqual([]);
 });
 
+test('a double click on an item, a connector or a splice opens its pins and wires too, and a single click still opens the panel', async ({ page }) => {
+  const problems = await start(page);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  const before = await view(page);
+  await page.evaluate(() => { window.__docks = 0; new MutationObserver(() => { if (document.querySelector('.gw-dock')) window.__docks++; }).observe(document.body, { childList: true, subtree: true }); });
+  const things = await page.evaluate(() => ['C-001', 'J-001', 'JX-001'].filter((id) => document.querySelector(`.diagram-paper g[data-cell-id="cell-${id}"]`)));
+  expect(things).toHaveLength(3);
+  const middle = (id) => shape(page, id).evaluate((el) => { el.scrollIntoView({ block: 'center', inline: 'center' }); const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  for (const id of things) {
+    const at = await middle(id);
+    const was = await view(page);
+    await atOnce(page, () => page.mouse.dblclick(...at));
+    await expect(full(page)).toBeVisible();
+    await expect(page.locator(`.ce-board .ce-node[data-node="${id}"]`)).toBeVisible();   // the board, not the list
+    await expect(page.getByRole('button', { name: 'Pins and wires', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => window.__docks)).toBe(0);   // the panel never flashed up
+    await page.getByRole('button', { name: 'Back to the drawing' }).click();
+    await expect(page.locator('.gw-shell')).toHaveCount(0);
+    await expect.poll(() => view(page)).toEqual(was);
+    await page.waitForTimeout(600);
+  }
+  expect(before[2]).toBe((await view(page))[2]);
+
+  // Two slow clicks: the panel is already there. Then one click, and Enter does the same.
+  const [x, y] = await middle('C-001');
+  await page.mouse.click(x, y);
+  await page.locator('.gw-dock').waitFor({ state: 'attached' });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(full(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.gw-shell')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.mouse.click(...await middle('C-001'));
+  await expect(page.locator('.gw-dock .gw-title strong')).toHaveText('Battery');
+  await page.waitForTimeout(600);
+  await expect(full(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(full(page)).toBeVisible();
+  await expect(page.locator('.ce-board .ce-node[data-node="C-001"]')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test.describe('by touch', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   test('a double tap on a wire opens its pins and wires without zooming the page; a single tap opens the panel', async ({ page }) => {
     await start(page);
     const before = await view(page);
     const at = await onLine(page, 'L-0002');
-    await page.touchscreen.tap(at[0] + 3, at[1] + 6);
-    await page.touchscreen.tap(at[0] - 3, at[1] + 4);
+    await atOnce(page, async () => {
+      await page.touchscreen.tap(at[0] + 3, at[1] + 6);
+      await page.touchscreen.tap(at[0] - 3, at[1] + 4);
+    });
     await expect(full(page)).toBeVisible();
     await expect(page.locator('.gw-number[data-wire="W-002"]')).toBeInViewport();
     expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
@@ -422,6 +468,16 @@ test.describe('by touch', () => {
     await page.waitForTimeout(600);
     await page.touchscreen.tap(...await onLine(page, 'L-0002'));
     await expect(page.locator('.gw-dock')).toBeVisible();
+    await page.locator('.gw-close').tap();
+    await page.waitForTimeout(600);
+    const box = await shape(page, 'C-001').boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await atOnce(page, async () => {
+      await page.touchscreen.tap(x, y);
+      await page.touchscreen.tap(x + 3, y - 2);
+    });
+    await expect(full(page)).toBeVisible();
+    await expect(page.locator('.ce-board .ce-node[data-node="C-001"]')).toBeInViewport();
   });
 });
 

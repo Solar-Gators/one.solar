@@ -11,7 +11,7 @@ const SAVE_TO = process.argv[2];
 const src = readFileSync(W + '/tools/fake-supabase.js', 'utf8');
 const { PGlite } = await import(pathToFileURL(W + '/node_modules/@electric-sql/pglite/dist/index.js').href);
 const stub = src.match(/const STUB = `([\s\S]*?)`;/)[1];
-const names = src.match(/const MIGRATIONS = \[([^\]]*)\]/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
+const names = readdirSync(W + '/supabase/migrations').filter((n) => n.endsWith('.sql')).sort();
 const db = new PGlite({ parsers: { 1082: (v) => v } });
 await db.exec(`create schema sim;
  create function sim.now() returns timestamptz language sql stable as $$ select pg_catalog.now() + coalesce(nullif(current_setting('sim.offset', true), ''), '0')::interval $$;

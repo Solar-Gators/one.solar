@@ -6,12 +6,13 @@
 import { esc } from '../../ui.js';
 import { siteUrl } from '../../supabase.js';
 import { whenText } from '../../events/core.js';
+import { teamsLinkOf } from '../../events/teams.js';
 import { calendarFile, googleLink } from '../../events/ics.js';
 import { formDialog, toast, eventHref, downloadFile, safeName } from './kit.js';
 
-/** An event (or shift) as the calendar gets it: title, time, place and its address here. Never the notes. */
+/** An event (or shift) as the calendar gets it: title, time, place, Teams link and its address here. Never the notes. */
 export const calendarItem = (e, { tentative = false } = {}) => ({
-  id: e.id, title: e.title, starts_at: e.starts_at, ends_at: e.ends_at, location: e.location, updated_at: e.updated_at, tentative,
+  id: e.id, title: e.title, starts_at: e.starts_at, ends_at: e.ends_at, location: e.location, updated_at: e.updated_at, teams: e.cancelled_at ? '' : teamsLinkOf(e), tentative,
   url: `${siteUrl()}${eventHref(e.id)}`,
 });
 
@@ -30,7 +31,7 @@ export async function addToCalendar(items) {
         <span>${esc(x.title)}<br><span class="muted small">${esc(whenText(x))}</span></span></label>`).join('')}</div>`}
       <p class="ev-cal-warn"><strong>Later changes don't follow.</strong> If a time or place changes in one.solar, your calendar keeps the old one. Save the file and add it again to update it.</p>
       ${one ? `<p><a class="btn btn-sm" href="${esc(googleLink(one))}" target="_blank" rel="noopener noreferrer" data-google>Open in Google Calendar</a></p>
-        <p class="hint">That link gives Google the title, time and place, and the event's address here. Using it twice adds it twice.</p>` : ''}
+        <p class="hint">That link gives Google the title, time and place, and the event's address here${one.teams ? ', but not the Teams link' : ''}. Using it twice adds it twice.</p>` : ''}
       ${HOW}`,
     onSubmit: (f) => {
       const ids = new Set([...f.querySelectorAll('[name=item]:checked')].map((i) => i.value));

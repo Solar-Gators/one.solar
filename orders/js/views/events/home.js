@@ -13,6 +13,8 @@ import { HOLDING, STATUS_WORDS, STATUS_TONES } from '../../events/shifts.js';
 import { loadBase, needsDatabase, header, eventHref, pollHref, scheduleHref, categoryChip, phaseChip, standingChip, inviteWords, attempt,
   organizes, tone, dayText, spanText, personName, newEventAction } from './kit.js';
 import { pollOpen } from './poll.js';
+import { joinButton } from './join.js';
+import { teamsLinkOf } from '../../events/teams.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 
 const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
@@ -42,12 +44,17 @@ export function bindRsvp(el, mineOf, after) {
   }));
 }
 
+/** " · NEB 100 or Teams" */
+const where = (e) => [e.location, !e.cancelled_at && teamsLinkOf(e) ? 'Teams' : ''].filter(Boolean).join(' or ').replace(/^(?=.)/, ' · ');
+const joinClass = (e) => (joinButton(e) ? ' is-joinable' : '');
+
 /** mine: my RSVP (null: none yet); leave it out for no RSVP buttons. */
 function eventCard(b, e, { mine = undefined, rec = null, actions = '', clash = '' } = {}) {
-  return `<article class="ev-card" data-event="${esc(e.id)}">
+  return `<article class="ev-card${joinClass(e)}" data-event="${esc(e.id)}">
     <div class="ev-card-top">${categoryChip(b, e.category_id)} ${phaseChip(e)}</div>
     <h3><a href="${eventHref(e.id)}">${esc(e.title)}</a></h3>
-    <p class="ev-when">${esc(whenText(e))}${e.location ? ` · ${esc(e.location)}` : ''}</p>
+    <p class="ev-when">${esc(whenText(e))}${esc(where(e))}</p>
+    ${joinButton(e)}
     ${clash}
     ${rec ? `<p class="muted small">${standingChip(rec)}</p>` : ''}
     ${e.cancelled_at ? `<p class="muted small">Cancelled${e.cancel_note ? `: ${esc(e.cancel_note)}` : ''}</p>` : ''}
@@ -57,10 +64,11 @@ function eventCard(b, e, { mine = undefined, rec = null, actions = '', clash = '
 }
 /** One of my shifts. */
 function shiftCard(x, c, s, clash = '') {
-  return `<article class="ev-card ev-card-shift" data-event="${esc(x.id)}">
+  return `<article class="ev-card ev-card-shift${joinClass(x)}" data-event="${esc(x.id)}">
     <div class="ev-card-top">${tone('purple', 'Shift')} ${tone(STATUS_TONES[c.status], STATUS_WORDS[c.status])}</div>
     <h3><a href="${s ? scheduleHref(s.id, 'sheet') : eventHref(x.id)}">${esc(s?.title || x.title)}${x.shift_label ? ` · ${esc(x.shift_label)}` : ''}</a></h3>
-    <p class="ev-when">${esc(dayText(x.starts_at))} ${esc(spanText(x))}${x.location ? ` · ${esc(x.location)}` : ''}</p>
+    <p class="ev-when">${esc(dayText(x.starts_at))} ${esc(spanText(x))}${esc(where(x))}</p>
+    ${joinButton(x)}
     ${clash}
     ${x.cancelled_at ? `<p class="muted small">Cancelled${x.cancel_note ? `: ${esc(x.cancel_note)}` : ''}</p>` : ''}
   </article>`;

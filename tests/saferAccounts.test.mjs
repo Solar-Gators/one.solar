@@ -103,7 +103,7 @@ async function everything() {
   }
   return out;
 }
-const ONLY_THEIRS = ['ai_connections', 'ai_log', 'ai_requests', 'gw_editors', 'gw_requests', 'inventory_prefs', 'notification_outbox', 'os_mentions', 'os_notices', 'pm_members', 'pm_notifications',
+const ONLY_THEIRS = ['ai_connections', 'ai_log', 'ai_requests', 'gw_editors', 'gw_requests', 'inventory_prefs', 'notification_outbox', 'os_mentions', 'os_notices', 'os_saved_once', 'pm_last_moves', 'pm_members', 'pm_notifications',
   'pm_prefs', 'pm_views', 'request_watchers', 'season_people', 'sgaa_alumni', 'sgaa_contacts', 'sponsor_watchers', 'vault_prefs'];
 
 await test('someone who used everything is deleted: every table that points at a person, before and after', async () => {
@@ -463,7 +463,8 @@ await test('Finances and a finished season: waiting imports aren\'t money spent,
 
 // ---- personal details, one year ------------------------------------------------------------------------------------------
 console.log('Personal details go after a year');
-const MAY = new Set(['notification_outbox.email', 'notification_outbox.payload', 'notification_outbox.error', 'notification_outbox.details_cleared_at', 'removed_people.email', 'role_changes.target_email']);
+const MAY = new Set(['notification_outbox.email', 'notification_outbox.payload', 'notification_outbox.error', 'notification_outbox.details_cleared_at', 'removed_people.email', 'role_changes.target_email',
+  'evals.member_email', 'eval_deletions.snapshot', 'sgaa_messages.from_email', 'client_errors.ua']);   // 155
 const expire = () => db.query(`select person_details_expire()`);
 /** Every row of every table as { table: [row, …] }, to see exactly which values changed. */
 async function rowsOfAll() {
@@ -513,6 +514,59 @@ await test('just inside and just outside a year: the message log, removed people
   assert.equal((await one(`select count(*)::int n from notification_outbox where details_cleared_at is not null and status in ('sending', 'pending')`)).n, 0, 'never sent');
 });
 
+await test('155: evals of deleted people, alumni page messages and error reports, just inside and just outside a year', async () => {
+  const INSIDE = `now() - interval '1 year' + interval '1 minute'`, OUTSIDE = `now() - interval '1 year' - interval '1 minute'`;
+  const makeEval = async (name, mail, over = {}) => {
+    const row = { member_name: name, member_email: mail, evaluator_id: lead, kind: 'eval', member_comments: 'Thanks', ...over };
+    const kind = over.kind ?? (await one(`select pg_get_constraintdef(oid) d from pg_constraint where conrelid = 'evals'::regclass and conname = 'evals_kind_check'`)).d.match(/'(\w+)'/g).map((x) => x.slice(1, -1)).find((x) => x !== 'self');
+    row.kind = kind;
+    const keys = Object.keys(row);
+    await db.query(`insert into evals (rubric, ${keys.join(', ')}) values ('[]', ${keys.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(row));
+  };
+  await db.exec(`set session_replication_role = replica`);
+  await makeEval('dante', 'dante@ufl.edu', { subject_id: dante });
+  await makeEval('dante self', 'dante@ufl.edu', { kind: 'self', evaluator_id: dante });
+  await makeEval('felix', 'felix@ufl.edu', { member_id: felix });
+  await makeEval('jonah', 'jonah@ufl.edu', { subject_id: jonah });     // a former member who isn't deleted can come back
+  await makeEval('lead', 'liam@ufl.edu', { subject_id: lead });
+  await makeEval('typed', 'typed@ufl.edu');                            // never had an account
+  await makeEval('gone', 'gone@ufl.edu');                              // removed, without an account to go by
+  await makeEval('late', 'late@ufl.edu');
+  await makeEval('back', (await one(`select lower(email) e from profiles where id = $1`, [coord])).e);
+  for (const [who, when] of [[dante, OUTSIDE], [felix, INSIDE]]) await db.query(`update profiles set deleted_at = ${when}, email = 'deleted:' || id where id = $1`, [who]);
+  await db.exec(`insert into removed_people (email, full_name, removed_at) values ('Gone@ufl.edu', 'Gone', ${OUTSIDE}), ('late@ufl.edu', 'Late', ${OUTSIDE}), ('late@ufl.edu', 'Late', ${INSIDE})`);
+  await db.query(`insert into removed_people (email, full_name, removed_at) select email, 'Back', ${OUTSIDE} from profiles where id = $1`, [coord]);
+  await db.exec(`insert into eval_deletions (eval_id, kind, status, subject_name, evaluator_name, snapshot, deleted_by_name) select id, kind, status, member_name, '', to_jsonb(evals), '' from evals`);
+  for (const [when, what] of [[OUTSIDE, 'old'], [INSIDE, 'new']]) {
+    await db.query(`insert into sgaa_messages (from_id, from_name, from_email, to_name, subject, body, created_at) values ($1, 'Ana', 'ana@alum.example', 'Team', $2, 'Call ana@alum.example', ${when})`, [jonah, what]);
+    await db.query(`insert into client_errors (message, kind, ua, at, last_at) values ($1, 'report', 'Browser 1', ${when}, now())`, [what]);
+  }
+  await db.query(`insert into sponsor_cards (name, stage, contact_name, contact_email) values ('Old sponsor', 'x', 'Pat', 'pat@sponsor.example')`);
+  await db.exec(`update sponsor_cards set created_at = now() - interval '5 years', updated_at = now() - interval '5 years'`);
+  await db.exec(`set session_replication_role = origin`);
+  const { it } = await item();
+  await by(lead, 'pm_comment', it.id, 'Ask dante@ufl.edu', []);
+  await db.exec(`update pm_comments set created_at = now() - interval '5 years'`);
+  await db.query(`insert into hand_overs (id, user_id, by_name, at, lines) values (gen_random_uuid(), $1, 'Ada', ${OUTSIDE}, '[]')`, [dante]);
+  const updated = await all(`select member_name, updated_at, member_comments from evals order by 1`);
+
+  const before = await rowsOfAll();
+  await expire();
+  const after = await rowsOfAll();
+  assert.deepEqual(Object.keys(before).filter((t) => JSON.stringify(before[t]) !== JSON.stringify(after[t])),
+    ['client_errors', 'eval_deletions', 'evals', 'removed_people', 'sgaa_messages'], 'comments on work, sponsors, hand-overs, orders and the rest stay');
+  for (const t of Object.keys(before)) assert.equal(after[t].length, before[t].length, `${t}: no row goes`);
+  const cleared = async (q) => (await all(q)).map((r) => r.n);
+  assert.deepEqual(await cleared(`select member_name n from evals where member_email = '' order by 1`), ['dante', 'dante self', 'gone']);
+  assert.deepEqual(await cleared(`select subject_name n from eval_deletions where snapshot ->> 'member_email' = '' order by 1`), ['dante', 'dante self', 'gone']);
+  assert.deepEqual(await all(`select member_name, updated_at, member_comments from evals order by 1`), updated, 'the evals themselves stay as they were');
+  assert.deepEqual(await all(`select subject n, from_name, from_email, body from sgaa_messages order by 1`), [
+    { n: 'new', from_name: 'Ana', from_email: 'ana@alum.example', body: 'Call ana@alum.example' }, { n: 'old', from_name: 'Ana', from_email: '', body: 'Call ana@alum.example' }]);
+  assert.deepEqual(await all(`select message n, ua from client_errors order by 1`), [{ n: 'new', ua: 'Browser 1' }, { n: 'old', ua: '' }]);
+  assert.equal((await one(`select contact_email e from sponsor_cards where name = 'Old sponsor'`)).e, 'pat@sponsor.example');
+  for (const who of [null, dante, lead, coord, admin]) await assert.rejects(as(who, () => db.query(`select person_email_expired(null, 'x', now())`)), /permission denied/);
+});
+
 await test('a deleted order\'s kept copy: only its old messages lose their address and text, and putting it back works', async () => {
   const number = await draft(dante, { title: 'Kept copy', justification: 'dante.diaz@ufl.edu asked for it' });
   const { id } = await one(`select id from requests where request_number = $1`, [number]);
@@ -553,15 +607,16 @@ await test('nothing else is touched, however old: every table filled, everything
   let filled = 0;
   for (const t of tables) {
     for (const { c } of await all(`select conname c from pg_constraint where conrelid = $1::regclass and contype = 'c'`, [t])) await db.exec(`alter table "${t}" drop constraint "${c}"`);
-    const cols = await all(`select a.attname c, format_type(a.atttypid, null) ty from pg_attribute a
+    const cols = await all(`select a.attname c, format_type(a.atttypid, null) ty, a.attnotnull nn from pg_attribute a
       where a.attrelid = $1::regclass and a.attnum > 0 and not a.attisdropped and a.attidentity = '' and a.attgenerated = ''`, [t]);
-    const value = (c, ty) => (ty === 'uuid' ? `'${dante}'` : /\[\]$/.test(ty) ? `'{}'` : /^json/.test(ty) ? `'{"text": "dante.diaz@ufl.edu wrote this"}'` : /^timestamp/.test(ty) ? (/cleared|deleted_at/.test(c) ? 'null' : `now() - interval '10 years'`)
+    const value = (c, ty, nn) => (ty === 'uuid' ? `'${dante}'` : /\[\]$/.test(ty) ? `'{}'` : /^json/.test(ty) ? `'{"text": "dante.diaz@ufl.edu wrote this"}'` : /^timestamp/.test(ty) ? (/cleared|deleted_at/.test(c) && !nn ? 'null' : `now() - interval '10 years'`)
       : ty === 'date' ? `current_date - 3650` : /^(int|big|small|num|double|real)/.test(ty) ? '987' : ty === 'boolean' ? 'false' : /^time/.test(ty) ? `'09:00'` : ty === 'text' ? `'dante.diaz@ufl.edu wrote this'` : null);
-    const set = cols.map((x) => [x.c, value(x.c, x.ty)]).filter(([, v]) => v !== null);
+    const set = cols.map((x) => [x.c, value(x.c, x.ty, x.nn)]).filter(([, v]) => v !== null);
     await db.exec('savepoint row');
     try { await db.exec(`insert into "${t}" (${set.map(([c]) => `"${c}"`).join(', ')}) values (${set.map(([, v]) => v).join(', ')})`); filled++; } catch { await db.exec('rollback to savepoint row'); }
     for (const { c } of cols.filter((x) => /^timestamp/.test(x.ty) && !/cleared/.test(x.c))) await db.exec(`update "${t}" set "${c}" = now() - interval '10 years' where "${c}" is not null`);
   }
+  await db.exec(`update eval_deletions set snapshot = jsonb_build_object('member_id', '${dante}', 'member_email', 'dante.diaz@ufl.edu', 'member_comments', 'dante.diaz@ufl.edu wrote this')`);
   await db.exec(`set session_replication_role = origin`);
   assert.ok(filled > tables.length * 0.9, `${filled} of ${tables.length} tables filled`);
   const before = await rowsOfAll();
@@ -575,6 +630,7 @@ await test('nothing else is touched, however old: every table filled, everything
     a.forEach((r, i) => Object.keys(r).forEach((c) => JSON.stringify(r[c]) !== JSON.stringify(b[i][c]) && changed.add(`${t}.${c}`)));
   }
   assert.deepEqual([...changed].sort(), [...MAY].sort());
+  assert.deepEqual(after.eval_deletions.map((r) => r.snapshot), [{ member_id: dante, member_email: '', member_comments: 'dante.diaz@ufl.edu wrote this' }], 'only the address in the kept copy');
 });
 
 await test('it runs with the Workbench\'s timed work; nobody can call it, and a fault in it stops nothing', async () => {

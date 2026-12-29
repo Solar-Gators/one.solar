@@ -152,4 +152,7 @@ export const MIGRATIONS = [
   '150_hand_over.sql',
   '151_easy_updates.sql',
   '152_request_news.sql',
+  '153_teams_meetings.sql',
+  '154_subsystem_names.sql',
+  '155_more_details_expire.sql',
 ];

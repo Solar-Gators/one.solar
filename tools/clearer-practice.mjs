@@ -3,7 +3,7 @@
  *
  *   npm run clearer:practice        → http://localhost:5236/
  *
- * The switch at the top says who you are: Member, Lead, Treasurer, Admin or Guest. What you change stays until this is
+ * The switch at the top says who you are: Member, Lead, Chief Engineer, Treasurer, Admin or Guest. What you change stays until this is
  * stopped; every start is the same team again. The real database can't be reached: its address is taken out of everything
  * sent, and the browser is told to refuse other sites. The team is made once (a few minutes, tools/clearer-practice-team.mjs)
  * and kept in the computer's temporary folder.
@@ -39,7 +39,7 @@ if (!existsSync(TEAM)) {
 const db = new PGlite({ parsers: { 1082: (v) => v }, loadDataDir: new Blob([await readFile(TEAM)]) });
 
 /** Who the switch offers: somebody with just that role, who has done the most. */
-const WHO = [['Member', 'member'], ['Lead', 'subsystem_lead'], ['Treasurer', 'treasurer'], ['Admin', 'admin'], ['Guest', 'guest']];
+const WHO = [['Member', 'member'], ['Lead', 'subsystem_lead'], ['Chief Engineer', 'ce'], ['Treasurer', 'treasurer'], ['Admin', 'admin'], ['Guest', 'guest']];
 const LOOK_AS = [];
 for (const [label, role] of WHO) {
   const { rows: [p] } = await db.query(`select p.id, p.email, p.full_name from profiles p where exists (select 1 from profile_roles r where r.user_id = p.id and r.role = $1)
