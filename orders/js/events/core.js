@@ -15,6 +15,21 @@ export function phase(e, now = new Date()) {
   return 'upcoming';
 }
 
+/** The database can tell people an event moved, remind who hasn't answered, and save an event on several dates (158). */
+export const EASIER_SINCE = 158;
+/** Did the day, the time or the place change? */
+export const hasMoved = (was, now) => {
+  const at = (iso) => (iso ? new Date(iso).getTime() : null);
+  return at(was.starts_at) !== at(now.starts_at) || at(was.ends_at) !== at(now.ends_at) || (was.location || '').trim() !== (now.location || '').trim();
+};
+/** Invited, not excused, and hasn't said they can't come: who hears that it moved. except: whoever is changing it. */
+export function stillExpected(invitees, rsvps, except) {
+  const no = new Set(rsvps.filter((r) => r.answer === 'no').map((r) => r.user_id));
+  return invitees.filter((i) => !i.excused && !no.has(i.user_id) && i.user_id !== except).map((i) => i.user_id);
+}
+/** "1 person", "3 people" */
+export const peopleWords = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
 /** "Spring 2027", "Summer 2027", "Fall 2026" (January–April, May–July, August–December). */
 export function semesterOf(iso) {
   const d = new Date(iso);
@@ -49,6 +64,18 @@ export function toLocalInput(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 export const fromLocalInput = (v) => (v ? new Date(v).toISOString() : '');
+
+/**
+ * The end (a datetime-local value) after the start moved from `was` to `now`: moved by as much on the clock; an hour after the
+ * start when there was none and `auto`.
+ */
+export function endAfter(was, now, end, auto = false) {
+  const clock = (v) => Date.parse(`${v}Z`);
+  const text = (ms) => new Date(ms).toISOString().slice(0, 16);
+  if (!now || Number.isNaN(clock(now))) return end;
+  if (!end) return auto ? text(clock(now) + 36e5) : '';
+  return was ? text(clock(end) + clock(now) - clock(was)) : end;
+}
 
 /**
  * Who's invited, in words: "Everyone", or "Electrical, Battery, Chief Engineers and 2 people".

@@ -10,7 +10,7 @@ import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { moveTo, moveNeeds, PRIORITIES } from '../../projects/core.js';
 import { planUndo, planUnarchive } from '../../projects/bulkUndo.js';
-import { toast, friendly, formDialog, personName } from './kit.js';
+import { toast, friendly, refused, formDialog, personName } from './kit.js';
 
 const REVIEW_AT = 5;
 /**
@@ -166,7 +166,7 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
       const now = await pm.asTheyAre(before.map((r) => r.id)).catch(() => null);   // no second look, no Undo
       report(res.changed, res.failed, now && (() => putBack(ids, patch, before, now)));
     } catch (err) {
-      toast(friendly(err), 'bad');
+      refused(err);
     }
   };
 

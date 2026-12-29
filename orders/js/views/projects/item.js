@@ -45,7 +45,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const item = await pm.itemByKey(params.id.toUpperCase());
   if (!item) {
     el.innerHTML = `<section class="card no-access"><h1>No item "${esc(params.id)}"</h1><p>It doesn't exist, or it's in a Space you can't see.</p>
-      <div class="form-actions"><a class="btn btn-primary" href="#/projects">My work</a></div></section>`;
+      <div class="form-actions">${/^[A-Z][A-Z0-9]*-\d+$/i.test(params.id) ? `<button type="button" class="btn" data-ask-access="works:${esc(params.id)}">Ask for access</button>` : ''}<a class="btn btn-primary" href="#/projects">My work</a></div></section>`;
     return;
   }
   if (item.key !== params.id.toUpperCase()) return void (location.hash = itemHref(item.key)); // it moved projects: its new name
@@ -265,11 +265,10 @@ export async function renderItem(el, { config, params, rerender }) {
 
   // Only looking: say why, and how to change that (118)
   const team = b.subsystemById.get(project.subsystem_id);
-  const leads = mayEdit || !team || !b.myOrg ? [] : (await pm.subsystemLeads(team.id).catch(() => [])).map((id) => personName(b, id));
   const readOnly = mayEdit || may('transition') || item.archived_at || project.archived_at ? '' : `<div class="alert alert-info pm-readonly"><strong>You can look at this, but not change it.</strong> ${
     !b.myOrg ? `You haven't picked your subsystem yet${team ? `, and only people in ${esc(team.name)} change its work` : ''}. <a href="${esc(appUrl('account/'))}">Pick yours in My account</a>.`
-      : team ? `Only people in ${esc(team.name)} change its work. Need to? Ask ${leads.length ? esc(leads.join(' or ')) : 'its lead'}${may('comment') ? ', or leave a comment below' : ''}.`
-        : 'Ask whoever leads this Space to add you.'}</div>`;
+      : team ? `Only people in ${esc(team.name)} change its work. ${may('comment') ? 'You can still leave a comment.' : ''}`
+        : 'Only people who work in this Space change its work.'} <button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button></div>`;
 
   el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${esc(lastAt(projectHref(project.key)))}" data-up>‹ ${esc(project.name)}</a>
     ${header(`${typeBadge(type)} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,

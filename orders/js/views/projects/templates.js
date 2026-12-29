@@ -1,5 +1,5 @@
 /**
- * Projects → Templates: a whole project configuration (roles, workflows, work types, fields, form layouts,
+ * Projects → Templates: a whole project configuration (workflows, work types, fields, form layouts,
  * shared boards, rules, settings and, if wanted, starter items) kept as one checked document. Make a project
  * from one, save a project's set-up as one, bring one into a project that's already running (after a preview
  * of exactly what would change; it only ever adds or updates), and export / import them as files.
@@ -10,7 +10,7 @@ import { pm } from '../../projects/api.js';
 import { needsDatabase, loadBase, invalidate, can, header, formDialog, attempt, toast, personName, projectHref } from './kit.js';
 import { createProjectDialog } from './projects.js';
 
-export const PARTS = [['roles', 'Space roles'], ['workflows', 'Workflows (statuses and moves)'], ['types', 'Kinds of work'], ['fields', 'Custom fields'], ['layouts', 'Form layouts'],
+export const PARTS = [['workflows', 'Workflows (statuses and moves)'], ['types', 'Kinds of work'], ['fields', 'Custom fields'], ['layouts', 'Form layouts'],
   ['views', 'Shared boards and views'], ['automations', 'Automation rules'], ['settings', 'Working days and other settings']];
 
 export async function renderTemplates(el, { config, rerender }) {
@@ -112,7 +112,7 @@ export function applyConfigDialog(b, projects, source, sourceName) {
     title: `Apply ${esc(sourceName)}`, submit: 'Preview', wide: true,
     body: `<div class="field" ${projects.length === 1 ? 'hidden' : ''}><label for="ac-project">To the Space</label><select id="ac-project" name="project">${projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
       <fieldset class="pm-section"><legend>Bring in</legend><div class="pm-checks" style="flex-direction:column">${PARTS.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="part" value="${k}" ${['fields', 'types', 'workflows'].includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>
-      <p class="hint">Things are matched by name (roles and fields by key): what the Space already has is updated, the rest is added. Nothing is removed, and existing items aren't touched.
+      <p class="hint">Things are matched by name (fields by key): what the Space already has is updated, the rest is added. Nothing is removed, and existing items aren't touched.
         Kinds of work bring their workflow with them; a kind that already has items keeps its current workflow.</p>
       <div data-preview aria-live="polite"></div>`,
     onOpen(form) {

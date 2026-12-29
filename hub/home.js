@@ -44,6 +44,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
 import { toast } from '../shared/toast.js';
 import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
+import { tickable, tickHTML, placeOptions, barHTML, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
 
 const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
@@ -367,13 +368,67 @@ function drawInbox() {
 
 /** Who is waiting to be accepted into the team (040), for anyone who can accept them. */
 
+let canTick = null;            // who can be ticked, to accept several at once (shared/accept-several.js)
+let ticked = new Set();        // nobody to start with
+let notAccepted = '';          // who "Accept 4" didn't work for, and why (kept while the page is drawn again)
+let putIn = null, places_ = [];   // the subsystem they go in, and the ones to choose from
+
 async function loadWaiting() {
   waiting = [];
+  ticked = new Set();
+  canTick = putIn = null;
+  notAccepted = '';
   if (!me.user || me.guest || !me.perms.has('people.accept')) return;
   // 043 adds whether they confirmed their email; before 043 only waiting_guests exists.
   let { data, error } = await sb.rpc('waiting_people', {});
   if (error && /waiting_people|function|schema cache/i.test(error.message || '')) ({ data, error } = await sb.rpc('waiting_guests', {}));
   if (!error && Array.isArray(data)) waiting = data;
+  if (!waiting.length) return;
+  [canTick, places_] = await Promise.all([tickable(sb), loadPlaces()]);
+}
+
+/** The subsystems this person may put others in: all of them, or those of their own divisions (person_org_may_edit). */
+async function loadPlaces() {
+  const all = me.perms.has('users.manage');
+  if (!all && !me.perms.has('people.subsystems')) return [];
+  const [divs, subs, mine] = await Promise.all([
+    sb.from('org_divisions').select('id, name, archived_at').order('sort').order('name'),
+    sb.from('org_subsystems').select('id, division_id, name, archived_at').order('sort').order('name'),
+    sb.from('person_org').select('division_id').eq('user_id', me.user.id),
+  ]).catch(() => [{}, {}, {}]);
+  const list = placeOptions(divs.data || [], subs.data || [], all ? 'all' : new Set((mine.data || []).map((r) => r.division_id)));
+  return list.length > 1 ? list : [];
+}
+
+const tickedPeople = () => waiting.filter((w) => ticked.has(w.id));
+const acceptBar = () => barHTML({ people: tickedPeople(), place: putIn, mayPlace: places_.length > 0 });
+function drawAcceptBar() {
+  const box = $('#accept-bar');
+  if (box) box.innerHTML = acceptBar();
+}
+
+async function pickPlace(btn) {
+  const { openPicker } = await import('../orders/js/views/projects/pick.js');
+  const v = await openPicker(btn, { label: 'Put them in', options: places_, value: putIn?.value || '', search: true, placeholder: 'Type a subsystem' });
+  if (v === undefined) return;
+  putIn = v ? places_.find((o) => o.value === v) : null;
+  drawAcceptBar();
+  $('[data-accept-place]')?.focus();
+}
+
+async function acceptTicked(btn) {
+  const people = tickedPeople();
+  document.querySelectorAll('#waiting button, #waiting input').forEach((x) => (x.disabled = true));
+  const done = await acceptSeveral(sb, people, putIn, (n) => (btn.textContent = `Accepting ${n} of ${people.length}…`));
+  const { said, problems } = acceptedWords(done, putIn, (e) => e?.message || "It didn't save. Try again.");
+  waiting = waiting.filter((w) => !done.accepted.includes(w));
+  ticked = new Set(done.failed.map((f) => f.person.id));   // who didn't work out stays ticked
+  notAccepted = waiting.length ? problems.join(' ') : '';
+  drawWaiting();
+  loadInbox().then(draw);
+  const note = $('#waiting-done');
+  note.textContent = waiting.length ? said : [said, ...problems].join(' ');   // the list is gone when everybody was accepted
+  note.hidden = !note.textContent;
 }
 
 function drawWaiting() {
@@ -384,23 +439,27 @@ function drawWaiting() {
     const days = Math.floor((Date.now() - new Date(d)) / 864e5);
     return days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
   };
+  const several = waiting.some((w) => canTick?.get(w.id) === true);
+  const tag = several ? 'label' : 'span';
   box.innerHTML = `<h2 class="section-title">Waiting to join the team (${waiting.length})</h2>
     <p class="muted small">They signed up for one.solar. Until someone accepts them they only see the public tools.
       Only accept people you know are on Solar Gators.</p>
     <ul class="waiting-list">${waiting.map((w) => `<li data-guest="${esc(w.id)}">
-      <span class="waiting-who"><strong>${esc(w.full_name || w.email)}</strong>${w.full_name ? ` <span class="muted">${esc(w.email)}</span>` : ''}
-        <span class="muted small">· signed up ${ago(w.created_at)}</span></span>
-      <span class="waiting-actions">${w.email_confirmed === false
+      <${tag} class="waiting-who">${several ? tickHTML(w, canTick.get(w.id), ticked.has(w.id)) : ''}<span><strong>${esc(w.full_name || w.email)}</strong>${w.full_name ? ` <span class="muted">${esc(w.email)}</span>` : ''}
+        <span class="muted small">· signed up ${ago(w.created_at)}</span></span></${tag}>
+      <span class="waiting-actions">${canTick?.get(w.id) === 'removed' ? '<span class="field-tag" title="Ask someone who manages people before you accept them">Was removed before</span>' : ''}${w.email_confirmed === false
         ? `<span class="field-tag" title="They need to click the link in the email one.solar sent them before they can be accepted">Email not confirmed yet</span>
           <button type="button" class="btn btn-sm btn-ghost" data-resend="${esc(w.id)}" title="Send the confirm-your-email message again (it may be in their Junk folder)">Resend email</button>`
         : `<button type="button" class="btn btn-sm" data-accept="${esc(w.id)}">Accept as Member</button>`}
       ${'email_confirmed' in w ? `<button type="button" class="btn btn-sm btn-ghost danger-link" data-decline="${esc(w.id)}">Not on the team…</button>` : ''}</span></li>`).join('')}</ul>
-    <p class="alert alert-error" id="waiting-error" role="alert" hidden></p>`;
+    ${several ? `<div id="accept-bar">${acceptBar()}</div>` : ''}
+    <p class="alert alert-error" id="waiting-error" role="alert"${notAccepted ? '' : ' hidden'}>${esc(notAccepted)}</p>`;
 }
 
 async function accept(btn) {
   const w = waiting.find((x) => x.id === btn.dataset.accept);
   if (!w) return;
+  notAccepted = '';
   btn.disabled = true;
   btn.textContent = 'Accepting…';
   const { error } = await sb.rpc('accept_member', { p_user: w.id });
@@ -1023,9 +1082,18 @@ async function loadPositions() {
   positions = data || [];
 }
 
+document.addEventListener('change', (e) => {
+  const id = e.target.dataset?.tickPerson;
+  if (!id) return;
+  ticked[e.target.checked ? 'add' : 'delete'](id);
+  drawAcceptBar();
+});
+
 document.addEventListener('click', async (e) => {
   const t = e.target;
   if (t.closest('[data-fav]')) return toggleFav(t.closest('[data-fav]').dataset.fav);
+  if (t.closest('[data-accept-place]')) return pickPlace(t.closest('[data-accept-place]'));
+  if (t.closest('[data-accept-all]')) return acceptTicked(t.closest('[data-accept-all]'));
   if (t.closest('[data-accept]')) return accept(t.closest('[data-accept]'));
   if (t.closest('[data-decline]')) return decline(t.closest('[data-decline]'));
   if (t.closest('[data-resend]')) return resendConfirm(t.closest('[data-resend]'));

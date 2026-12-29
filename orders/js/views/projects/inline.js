@@ -6,7 +6,7 @@
  */
 import { pm } from '../../projects/api.js';
 import { movesFor } from '../../projects/core.js';
-import { ieInner, can, runMove, toast, friendly, personName } from './kit.js';
+import { ieInner, can, runMove, toast, refused, openAsk, personName } from './kit.js';
 import { pickPerson, pickDate, pickPriority, pickKind, pickMove, pickNumber, closePicker, VIEW_WORKFLOW } from './pick.js';
 
 const NAMES = { owner_id: 'owner', due_date: 'due date', start_date: 'start date', priority: 'priority', type_id: 'kind', estimate_hours: 'estimate', progress: 'progress' };
@@ -94,7 +94,7 @@ export async function saveField({ b, item, cfg, root = document, after = null, u
   } catch (err) {
     Object.assign(item, before);
     redrawItem(root, b, cfg, item);
-    toast(friendly(err, item), 'bad');
+    refused(err, item);
     return null;
   } finally {
     nodes.forEach((n) => n.classList.remove('is-saving'));
@@ -112,7 +112,7 @@ async function changeStatus(btn, { b, item, cfg, root, after }) {
     return location.href === at ? openAgain(item.id, btn) : undefined;
   }
   const moves = movesFor(cfg, item, cfg.who);
-  if (!moves.length) return toast(`${item.key} can't move from "${cfg.statusById.get(item.status_id)?.name || 'here'}" with your role.`, 'bad');
+  if (!moves.length) return toast(`${item.key} can't move from "${cfg.statusById.get(item.status_id)?.name || 'here'}" yet: the next move is for someone else.`, 'bad', { undoLabel: 'Ask for access', undo: () => openAsk(`runs:${item.project_id}`) });
   const mine = { id: item.id, from: item.status_id, btn };
   const picked = pickMove(btn, cfg, moves, { workflow: true });   // closes any other list first
   list = mine;

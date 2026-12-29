@@ -9,13 +9,15 @@
  */
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, takeFlash, fmtDateTime, askText, renderRichText, todayISO } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { ev } from '../../events/api.js';
-import { toLocalInput, fromLocalInput } from '../../events/core.js';
+import { toLocalInput, fromLocalInput, peopleWords } from '../../events/core.js';
 import { utcToZoned, shiftTimes, minuteLabel, FREE, MAYBE } from '../../events/slots.js';
 import { HOLDING, ACTIVE, STATUS_WORDS, STATUS_TONES, MODE_WORDS, shiftFill, FILL_TONES, fillLabel, ruleShiftCount, ruleText, peopleFor,
   suggest, peopleLoad, hoursOf } from '../../events/shifts.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
-import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, eventHref, pollHref, personName, placeOf, attempt, toast, formDialog,
+import { keptForm } from './kept.js';
+import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, eventHref, pollHref, personName, placeOf, attempt, oneByOne, toast, formDialog,
   tone, dayText, spanText, dayKey, categoryChip, remember } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople, rolesEditor, bindRoles, readRoles } from './pickers.js';
 import { questionsEditor, bindQuestions, readQuestions } from './form.js';
@@ -56,19 +58,21 @@ export async function renderScheduleForm(el, ctx) {
       <p>${editing ? 'Only its organizers or an Admin can.' : 'Your role needs "Create events". Leads and up have it; ask an Admin.'}</p><a class="btn" href="#/events">My schedule</a></section>`;
     return;
   }
-  const s = source || { title: '', notes: '', invite: { all: true }, mode: 'self', approve_signups: false, confirm_assignments: true, waitlist: true,
-    allow_swaps: true, no_double_booking: false, cancel_cutoff_h: 24, questions: [], host_id: auth.user?.id, cohosts: [] };
+  const kept = keptForm('schedule', source);
+  const s = { ...(source || { title: '', notes: '', invite: { all: true }, mode: 'self', approve_signups: false, confirm_assignments: true, waitlist: true,
+    allow_swaps: true, no_double_booking: false, cancel_cutoff_h: 24, questions: [], host_id: auth.user?.id, cohosts: [] }), ...kept.value };
   const mine = events.filter((e) => e.kind === 'event' && (e.host_id === auth.user?.id || (e.cohosts || []).includes(auth.user?.id) || auth.hasRole('admin'))
     && new Date(e.ends_at || e.starts_at) > new Date(Date.now() - 864e5));
   const cats = b.categories.filter((c) => !c.archived_at || c.id === s.category_id);
 
-  el.innerHTML = `${header(editing ? `Settings: ${esc(s.title)}` : 'New shift schedule', editing ? '' : 'Shifts people sign up for or are given: shop days, testing, outreach, driving, anything that needs people at set times. You add the shifts next.')}
+  el.innerHTML = `${header(editing ? `Settings: ${esc(source.title)}` : 'New shift schedule', editing ? '' : 'Shifts people sign up for or are given: shop days, testing, outreach, driving, anything that needs people at set times. You add the shifts next.')}
     ${!editing && templates.length ? `<section class="card"><div class="card-head"><h2>Start from a template</h2></div>
       <div class="row-fields"><select data-template aria-label="Template">${opt('', 'Pick a template…', true)}${templates.map((t) => opt(t.id, t.title, false)).join('')}</select>
       <label>First day <input type="date" data-template-start value="${todayISO()}"></label><button type="button" class="btn btn-sm" data-use-template>Use it</button></div>
       <p class="hint">Copies its settings and shifts (moved to start on that day). Nobody is put on them.</p></section>` : ''}
     <form class="card ev-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
+      ${kept.note}
       <fieldset><legend>What</legend><div class="form-grid">
         <div class="field span-4"><label for="sc-title">Title</label><input id="sc-title" name="title" maxlength="120" required value="${esc(s.title)}" placeholder="e.g. Car 6 manufacturing, winter"></div>
         <div class="field span-2"><label for="sc-cat">Category</label><select id="sc-cat" name="category">${opt('', 'None', !s.category_id)}${cats.map((c) => opt(c.id, c.name, c.id === s.category_id)).join('')}</select></div>
@@ -111,27 +115,30 @@ export async function renderScheduleForm(el, ctx) {
   bindInvite(form, 'inv', b);
   bindPeoplePicker(form, b);
   bindPersonSelects(form, b);
-  bindQuestions(form);
-  let dirty = false;
-  guardLeaving(el, () => dirty);
-  form.addEventListener('input', () => (dirty = true));
-  form.addEventListener('change', () => (dirty = true));
+  let dirty = !!kept.draft;
+  const changed = () => {
+    dirty = true;
+    kept.keep(typed());
+  };
+  bindQuestions(form, changed);
+  guardLeaving(el, () => dirty, { kept: true });
+  kept.bind(form, ctx);
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
   el.querySelector('[data-use-template]')?.addEventListener('click', async () => {
     const tpl = el.querySelector('[data-template]').value;
     if (!tpl) return toast('Pick a template first.', 'bad');
     const made = await attempt(() => ev.copySchedule(tpl, el.querySelector('[data-template-start]').value || todayISO(), form.elements.title.value.trim() || null, false));
     if (!made) return;
     releaseGuard();
+    kept.drop();
     setFlash('Made from the template. Check the shifts, then publish.');
     location.hash = scheduleHref(made.id);
   });
-  form.addEventListener('submit', async (x) => {
-    x.preventDefault();
-    const btn = form.querySelector('[data-submit]');
-    const err = form.querySelector('.pm-dialog-error');
-    if (!form.checkValidity()) return form.reportValidity();
+  /** The form as it's saved. */
+  function typed() {
     const f = form.elements;
-    const p = {
+    return {
       title: f.title.value.trim(), category_id: f.category.value, location: f.location.value.trim(), notes: f.notes.value, event_id: f.event_id?.value ?? s.event_id ?? '',
       invite: readInvite(form), mode: f.mode.value, approve_signups: f.approve_signups.checked, confirm_assignments: f.confirm_assignments.checked,
       waitlist: f.waitlist.checked, allow_swaps: f.allow_swaps.checked, no_double_booking: f.no_double_booking.checked,
@@ -139,11 +146,19 @@ export async function renderScheduleForm(el, ctx) {
       per_member_min: f.per_min.value, per_member_max: f.per_max.value, late_after_min: f.late.value, host_id: f.host.value,
       cohosts: pickedPeople(form, 'cohost'), questions: readQuestions(form),
     };
+  }
+  form.addEventListener('submit', async (x) => {
+    x.preventDefault();
+    const btn = form.querySelector('[data-submit]');
+    const err = form.querySelector('.pm-dialog-error');
+    if (!form.checkValidity()) return form.reportValidity();
+    const p = typed();
     btn.disabled = true;
     err.innerHTML = '';
     try {
       const saved = await ev.saveSchedule(editing || null, p);
       releaseGuard();
+      kept.drop();
       setFlash(editing ? 'Saved.' : `Made "${saved.title}". Add its shifts, then publish it.`);
       location.hash = scheduleHref(saved.id);
     } catch (e2) {
@@ -305,29 +320,44 @@ function assignDialog(data, shift, role, { proposed = false } = {}) {
     const g = !okElig || a === '0' ? 2 : a === FREE || a === MAYBE ? 0 : 1;
     groups[g].push(p);
   }
+  const held = commitments.filter((c) => c.role_id === role.id && (['requested', 'pending', 'confirmed'].includes(c.status) || (proposed && c.status === 'proposed'))).length;
+  const left = role.max_people ? Math.max(0, role.max_people - held) : Infinity;
+  const verb = proposed ? 'Suggest' : 'Assign';
   const row = (p, disabled, why) => `<label class="ev-pick${disabled ? ' is-off' : ''}" data-name="${esc(personName(b, p).toLowerCase())}">
-    <input type="radio" name="who" value="${esc(p)}" ${disabled ? 'disabled' : ''}> <span><strong>${esc(personName(b, p))}</strong>
+    <input type="checkbox" name="who" value="${esc(p)}" ${disabled ? 'disabled data-off' : ''}> <span><strong>${esc(personName(b, p))}</strong>
     <span class="muted small">${[why, `${load.get(p)?.hours || 0} h so far`, clash(p) ? '⚠ on another shift then' : ''].filter(Boolean).join(' · ')}</span></span></label>`;
   const sortH = (a, z) => (load.get(a)?.hours || 0) - (load.get(z)?.hours || 0) || personName(b, a).localeCompare(personName(b, z));
   return formDialog({
-    title: `${proposed ? 'Suggest someone for' : 'Assign'} ${esc(role.name)} · ${esc(dayText(shift.starts_at))} ${esc(spanText(shift))}`, submit: proposed ? 'Suggest' : 'Assign',
-    body: `<input type="search" class="ev-pick-find" placeholder="Find a person…" aria-label="Find a person">
+    title: `${proposed ? 'Suggest someone for' : 'Assign'} ${esc(role.name)} · ${esc(dayText(shift.starts_at))} ${esc(spanText(shift))}`, submit: verb,
+    body: `${left === Infinity ? '' : `<p class="muted" data-left>${left ? `${left} ${left === 1 ? 'place' : 'places'} left` : 'No places left'}</p>`}<input type="search" class="ev-pick-find" placeholder="Find a person…" aria-label="Find a person">
       <div class="ev-pick-list">
         ${poll ? `<p class="ev-pick-group">Free${groups[0].length ? '' : ': nobody yet'}</p>${groups[0].sort(sortH).map((p) => row(p, false, ans(p) === MAYBE ? 'maybe' : 'free')).join('')}` : ''}
         <p class="ev-pick-group">${poll ? 'No answer' : 'People asked'}</p>${groups[1].sort(sortH).map((p) => row(p, false, '')).join('') || '<p class="muted small">Nobody.</p>'}
         ${groups[2].length ? `<p class="ev-pick-group">Can't, or not eligible</p>${groups[2].sort(sortH).map((p) => row(p, !(!elig || elig.has(p)), !elig || elig.has(p) ? 'said they can\'t' : `not eligible for ${role.name}`)).join('')}` : ''}
       </div>
       ${data.s.status === 'published' && !proposed ? `<p class="hint">${data.s.confirm_assignments ? 'They\'re asked to confirm.' : 'They\'re told.'}</p>` : ''}`,
-    onOpen: (f) => f.querySelector('.ev-pick-find').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      f.querySelectorAll('.ev-pick').forEach((l) => (l.hidden = !!q && !l.dataset.name.includes(q)));
-    }),
+    onOpen: (f) => {
+      f.querySelector('.ev-pick-find').addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        f.querySelectorAll('.ev-pick').forEach((l) => (l.hidden = !!q && !l.dataset.name.includes(q)));
+      });
+      const count = () => {
+        const n = f.querySelectorAll('[name=who]:checked').length;
+        f.querySelector('[data-submit]').textContent = n > 1 ? `${verb} ${n}` : verb;
+        f.querySelectorAll('[name=who]:not([data-off])').forEach((x) => (x.disabled = !x.checked && n >= left));   // no more than there are places
+      };
+      f.addEventListener('change', count);
+      count();
+    },
     onSubmit: async (f) => {
-      const who = f.querySelector('[name=who]:checked')?.value;
-      if (!who) throw new Error('Pick someone.');
-      const r = await ev.assign(role.id, who, proposed);
-      if (r?.conflicts?.length) toast(`Assigned. Heads up: ${personName(b, who)} is also on ${r.conflicts.map((c) => c.title).join(', ')} then.`);
-      return r;
+      const who = [...f.querySelectorAll('[name=who]:checked')].map((x) => x.value);
+      if (!who.length) throw new Error(left ? 'Pick someone.' : 'Every place in this role is taken.');
+      const { done, failed, said } = await oneByOne(who, (p) => ev.assign(role.id, p, proposed), (p) => personName(b, p));
+      if (!done.length) throw new Error(failed.length === 1 ? failed[0].why : said);
+      const also = done.filter((d) => d.result?.conflicts?.length).map((d) => `${personName(b, d.x)} is also on ${d.result.conflicts.map((c) => c.title).join(', ')} then`);
+      const words = `${proposed ? 'Suggested' : 'Assigned'} ${done.length === 1 ? personName(b, done[0].x) : peopleWords(done.length)}.`;
+      if (failed.length || also.length || done.length > 1) toast([words, said, also.length ? `Heads up: ${also.join('; ')}.` : ''].filter(Boolean).join(' '), failed.length ? 'bad' : 'ok');
+      return true;
     },
   });
 }
@@ -466,7 +496,7 @@ function coverageTab(box, data, ctx) {
         <span class="muted small">${(r.roles || []).map((x) => `${esc(x.name)} ${x.min ?? 0}${x.max ? `–${x.max}` : '+'}`).join(', ')}</span>
         <span><button type="button" class="btn btn-ghost btn-sm" data-edit-series>Change</button><button type="button" class="btn btn-ghost btn-sm" data-remove-series>Remove</button></span></li>`).join('')}</ul>` : ''}
     </section>
-    ${requests.length ? `<section class="card"><h2>Sign-ups to approve</h2><ul class="ev-plain">${requests.map((c) => {
+    ${requests.length ? `<section class="card"><div class="card-head"><h2>Sign-ups to approve</h2>${requests.length > 1 ? `<button type="button" class="btn btn-sm btn-primary" data-approve-all>Approve all ${requests.length}</button>` : ''}</div><ul class="ev-plain">${requests.map((c) => {
       const x = shifts.find((y) => y.id === c.event_id);
       const r = roles.find((y) => y.id === c.role_id);
       return `<li data-c="${esc(c.id)}"><strong>${esc(personName(b, c.user_id))}</strong> · ${esc(dayText(x.starts_at))} ${esc(spanText(x))} · ${esc(r?.name || '')}${c.note ? ` · “${esc(c.note)}”` : ''}
@@ -558,6 +588,15 @@ function coverageTab(box, data, ctx) {
         if (ok) reload();
       }
       return;
+    }
+    const all = e.target.closest('[data-approve-all]');
+    if (all) {
+      const n = requests.length;
+      if (!await ask({ title: `Approve all ${n} sign-ups?`, ok: `Approve ${n}`, text: 'Each of them gets their place and is told.' })) return;
+      all.disabled = true;
+      const { done, failed, said } = await oneByOne(requests, (c) => ev.decideSignup(c.id, true), (c) => personName(b, c.user_id), (i) => { all.textContent = `Approving ${i} of ${n}…`; });
+      reload();
+      return void toast([`Approved ${done.length} ${done.length === 1 ? 'sign-up' : 'sign-ups'}.`, said].filter(Boolean).join(' '), failed.length ? 'bad' : 'ok');
     }
     const li = e.target.closest('li[data-c]');
     if (li && e.target.closest('[data-approve]') && (await attempt(() => ev.decideSignup(li.dataset.c, true), 'Approved'))) return reload();
