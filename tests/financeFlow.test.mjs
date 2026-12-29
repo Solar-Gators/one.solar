@@ -1,6 +1,6 @@
 /** The sums behind Finances → Budget and Funding (financeMath.js), and dated payments into a funding source (104).   node tests/financeFlow.test.mjs */
 import assert from 'node:assert/strict';
-import { budgetTree, seasonGone, moneyIn, moneyDue, monthsOf, seasonMonths } from '../orders/js/financeMath.js';
+import { budgetTree, seasonGone, moneyIn, moneyDue, monthsOf, seasonMonths, moneyFlow } from '../orders/js/financeMath.js';
 import { budgetTable } from '../orders/js/ledger.js';
 import { freshDb } from './support/supabase-stub.mjs';
 
@@ -26,6 +26,20 @@ await test('budget as a tree for the charts: adds up to the table\'s total, a gr
   assert.deepEqual(tree.map((r) => [r.category, r.share, r.spent, r.kids.map((k) => k.category)]), [['Aero', 900, 0, ['Molds']], ['Battery', 500, 50, ['Cells', 'BMS']]]);
   assert.deepEqual(tree[0].kids[0].kids.map((k) => k.category), ['Resin']);
   assert.equal(tree.reduce((t, r) => t + r.share, 0), table.total.budget);
+});
+
+await test('the whole season: every budget next to everything expected, never less than what is spent or approved, and what that leaves', () => {
+  const amounts = { Aero: '900', Battery: '500', Cells: '300', Tools: '100' };
+  const table = budgetTable([{ category: 'Cells', amount: 120, status: 'received' }, { category: 'Tools', amount: 150, status: 'received' }, { category: 'Aero', amount: 1000, status: 'approved', upcoming: true }], amounts, [], { Cells: 'Battery' });
+  const f = [{ id: 'a', name: 'University', kind: 'Department', expected: 2000, received: 500 }];
+  const flow = moneyFlow({ funds: f, table, plan: true });
+  const by = Object.fromEntries(flow.outs.map((x) => [x.key, [x.amount, x.next]]));
+  assert.deepEqual([by.Battery, by.Tools], [[120, 380], [150, 0]]);
+  assert.equal(by.Aero[0] + by.Aero[1] >= 900, true);
+  const planned = flow.outs.reduce((s, x) => s + x.amount + (x.next || 0), 0);
+  assert.equal(flow.leftDue, 2000 - planned);
+  assert.equal(moneyFlow({ funds: [{ ...f[0], expected: 1000 }], table, plan: true }).gap, planned - 1000);
+  assert.equal(moneyFlow({ funds: f, table }).planned, undefined, 'so far is as it was');
 });
 
 await test('how much of the season has gone: August to July, 0 to 1', () => {

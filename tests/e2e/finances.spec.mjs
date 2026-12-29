@@ -266,6 +266,14 @@ test('Funding, the picture of the money: every part opens its page, by keyboard 
   await expect(page.getByText('There\'s no funding source called "Old name"')).toBeVisible();
   const art = page.locator('.flow-art');
   const names = () => art.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('aria-label')));
+  // the whole season first: what's budgeted next to what's expected, and what that leaves
+  expect(await names()).toEqual(['University: $1,500.00 in, $3,500.00 still to come', 'Sponsors: $2,000.00 still to come', 'Electrical: $500.00 spent of $1,000.00, $500.00 still to spend', 'No category: $40.00 spent',
+    '$5,960.00 left over, once everything expected is in and every budget is spent']);
+  await art.locator('[data-left]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#flow-left')).toContainText(/Expected in all\$7,000\.00Budgeted.\$1,000\.00.*Left over\$5,960\.00/s);
+  await page.locator('[data-plan="0"]').click();
+  await expect(page.locator('[data-plan="0"]')).toBeFocused();
   expect(await names()).toEqual(['University: $1,500.00 in, $3,500.00 still to come', 'Sponsors: $2,000.00 still to come', 'Electrical: $500.00 spent of $1,000.00', 'No category: $40.00 spent', '$960.00 left, $6,460.00 once the rest is in']);
   await page.locator('[data-subs]').check();
   expect(await names()).toContain('Motor: $200.00 spent of $400.00');
