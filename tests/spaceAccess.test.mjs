@@ -1,4 +1,4 @@
-/** Who may do what in a Space: the four levels, asking for access and the answer (156). */
+/** Who may do what in a Space: the four levels, asking for access and the answer (159). */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { freshDb } from './support/supabase-stub.mjs';
@@ -150,6 +150,24 @@ await test('added by hand, put in the subsystem, or gone from the team: nobody i
   assert.deepEqual(await inbox(lena), []);
   await db.query(`insert into profile_roles (user_id, role) values ($1, 'alumni')`, [zed]);
   assert.equal((await one(`select state from pm_access_requests where user_id = $1`, [zed])).state, 'closed');
+});
+
+await test('the Inbox shows the answer about a Space beside an event that moved and a host asking for an answer (158)', async () => {
+  const at = (hours) => new Date(Date.now() + hours * 36e5).toISOString();
+  const event = (title) => by(ada, 'ev_save_event', null, { title, location: 'Shop', starts_at: at(72), ends_at: at(74), invite: { people: [mia] } });
+  const moved = await event('Testing day'), asked = await event('Town hall');
+  await by(ada, 'ev_save_event', moved.id, { starts_at: at(96), ends_at: at(98), tell_moved: true });
+  assert.equal(await by(ada, 'ev_ask_again', asked.id), 1);
+  await by(mia, 'pm_ask_access', S, 'works', '');
+  await by(cal, 'pm_answer_access', (await inbox(cal))[0].ask, true);
+  const want = [['asked', 'Are you coming? Town hall'], ['moved', 'Moved: Testing day'], ['space_access', `You can work in ${space.name} now`]];
+  const short = (rows) => rows.map((x) => [x.kind, x.title]).filter(([k]) => want.some(([w]) => w === k)).sort();
+  assert.deepEqual(short(await by(mia, 'my_notice_updates')), want);
+  assert.deepEqual(short((await by(mia, 'my_updates')).items), want, 'and on the Inbox page itself');
+  const lines = (await by(mia, 'my_updates')).items.filter((x) => want.some(([w]) => w === x.kind));
+  assert.ok(lines.every((x) => x.unread));
+  await by(mia, 'my_updates_read', lines.map((x) => x.id));
+  assert.ok((await by(mia, 'my_updates')).items.filter((x) => want.some(([w]) => w === x.kind)).every((x) => !x.unread), 'reading marks all three');
 });
 
 await test('nobody reads or writes the requests themselves, and a move for whoever runs it is the lead\'s too', async () => {

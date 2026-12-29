@@ -1,5 +1,5 @@
 /**
- * Asking for access to a Space (156). Anything with data-ask-access="works:<space id or key, or an item's name>" opens the question;
+ * Asking for access to a Space (159). Anything with data-ask-access="works:<space id or key, or an item's name>" opens the question;
  * a refused save offers it by itself (kit.js → refused). Whoever runs the Space answers in their Inbox or in Settings → People.
  */
 import { esc } from '../../ui.js';

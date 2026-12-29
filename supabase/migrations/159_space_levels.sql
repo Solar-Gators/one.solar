@@ -1,8 +1,8 @@
 
-select public.migration_begin(156);
+select public.migration_begin(159);
 
 -- =============================================================================
--- 156: who may do what in a Space, in four levels instead of roles with tick boxes.
+-- 159: who may do what in a Space, in four levels instead of roles with tick boxes.
 --   1. Can see and comment   the whole team (a private Space: only people added to it)
 --   2. Works here            people in its subsystem, and people added by name
 --   3. Runs it               its lead, the Subsystem Lead, a Chief Engineer of its division, and people added by name
@@ -214,7 +214,7 @@ begin
     perform pmx_apply_config(o.id, v_config, array['roles', 'workflows', 'types', 'fields', 'layouts', 'views', 'automations', 'settings']
       || case when pmx_bool(p, 'include_items', true) then array['items'] else '{}'::text[] end, false, coalesce(nullif(p ->> 'start_date', '')::date, os_today()));
     if not exists (select 1 from pm_types where project_id = o.id) then raise exception 'That configuration has no work-item types.'; end if;
-    v_role := pmx_level(o.id, 'manager');   -- 156: whoever makes a Space runs it
+    v_role := pmx_level(o.id, 'manager');   -- 159: whoever makes a Space runs it
     insert into pm_members (project_id, user_id, role_id, added_by) values (o.id, auth.uid(), v_role, auth.uid());
     perform pmx_log(o.id, null, 'project', 'Created the project', jsonb_build_object('template', p ->> 'template_id'));
     select * into o from pm_projects where id = o.id;
@@ -267,7 +267,7 @@ begin
     end if;
   end if;
   if v.team_role_id is not null then
-    -- 156: the whole team sees and comments, or works there too (in a making Space: sends requests)
+    -- 159: the whole team sees and comments, or works there too (in a making Space: sends requests)
     if not exists (select 1 from pm_roles where id = v.team_role_id and project_id = o.id and key in ('viewer', 'contributor', 'requester')) then
       raise exception 'The whole team can look at a Space or work in it, nothing more.';
     end if;
@@ -312,7 +312,7 @@ begin
   if t.from_status is not null and t.from_status <> o.status_id then
     raise exception '% is now "%", so "%" doesn''t apply any more. Reload to see where it is.', o.key, (select name from pm_statuses where id = o.status_id), t.name using errcode = 'OS409';
   end if;
-  if not pmx_may_press(o.project_id, v_type.id, t.role_ids) then   -- 156
+  if not pmx_may_press(o.project_id, v_type.id, t.role_ids) then   -- 159
     if exists (select 1 from pm_roles where id = any(t.role_ids) and key = 'builder') then
       raise exception 'Only a builder for "%" can make the move "%". The Space''s lead keeps that list.', v_type.name, t.name using errcode = '42501';
     elsif exists (select 1 from pm_roles where id = any(t.role_ids) and key = 'contributor') then
@@ -341,7 +341,7 @@ begin
       insert into pm_approvals (item_id, project_id, transition_id, requested_by, payload)
       values (p_id, o.project_id, t.id, auth.uid(), jsonb_build_object('comment', coalesce(p ->> 'comment', ''))) returning id into v_appr;
       perform pmx_log(o.project_id, p_id, 'approval', 'Asked for approval: "' || t.name || '"', jsonb_build_object('transition', t.name, 'approval', v_appr));
-      v_who := pmx_ask_whom(o.project_id, case when t.no_self_approval then o.owner_id end);   -- 156
+      v_who := pmx_ask_whom(o.project_id, case when t.no_self_approval then o.owner_id end);   -- 159
       perform pmx_notify(v_who, 'review', p_id, 'Needs your approval: ' || o.title,
         coalesce(my_display_name(), 'Someone') || ' asked to move ' || o.key || ' with "' || t.name || '". It needs an approval.');
       return jsonb_build_object('pending', true, 'approval_id', v_appr, 'item', to_jsonb(o));
@@ -365,7 +365,7 @@ begin
   where m.workflow_id = v_wf and (m.from_status = p_item.status_id or m.from_status is null) and s.category = p_to order by s.sort, s.name limit 1;
   for t in select * from pm_transitions m where m.workflow_id = v_wf and m.to_status = v_to and (m.from_status = p_item.status_id or m.from_status is null)
            order by m.from_status nulls last, m.sort, m.name loop
-    if pmx_may_press(p_item.project_id, p_item.type_id, t.role_ids)   -- 156
+    if pmx_may_press(p_item.project_id, p_item.type_id, t.role_ids)   -- 159
        and pmx_matches(p_item.id, t.conditions) then return t; end if;
   end loop;
   return null;
@@ -391,7 +391,7 @@ revoke all on public.pm_access_requests from public, anon, authenticated;
 
 alter table public.os_notices drop constraint if exists os_notices_kind_check;
 alter table public.os_notices add constraint os_notices_kind_check
-  check (kind in ('eval_shared', 'event_cancelled', 'role', 'order', 'sponsor_lead', 'joined', 'wiring', 'paid_back', 'handover', 'space_access'));
+  check (kind in ('eval_shared', 'event_cancelled', 'role', 'order', 'sponsor_lead', 'joined', 'wiring', 'paid_back', 'handover', 'event_moved', 'event_ask', 'space_access'));
 
 create or replace function public.pmx_person(p_user uuid)
 returns text language sql stable security definer set search_path = public, pg_temp
@@ -574,11 +574,11 @@ create or replace function public.my_inbox()
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$ select pm_access_inbox() || my_inbox_134() $$;
 
-alter function public.my_notice_updates() rename to my_notice_updates_150;
+alter function public.my_notice_updates() rename to my_notice_updates_158;
 create or replace function public.my_notice_updates()
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$
-  select my_notice_updates_150() || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'projects', 'kind', 'space_access', 'title', s.title, 'note', s.body,
+  select my_notice_updates_158() || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'projects', 'kind', 'space_access', 'title', s.title, 'note', s.body,
       'href', coalesce((select 'projects/#/projects/p/' || p.key from pm_projects p where p.id = s.ref_id), 'projects/'), 'at', s.created_at, 'unread', s.read_at is null))
     from os_notices s where s.user_id = auth.uid() and s.kind = 'space_access'), '[]');
 $$;
@@ -589,8 +589,8 @@ revoke execute on function public.pmx_level_caps(text), public.pmx_level_name(te
   public.pmx_may_press(uuid, uuid, uuid[]), public.pmx_person(uuid), public.pmx_access_tell(uuid, uuid, text, text), public.pmx_has_level(uuid, uuid, text), public.pm_access_person_left()
   from public, anon, authenticated;
 revoke execute on function public.pm_ask_access(text, text, text), public.pm_my_access(uuid), public.pm_answer_access(uuid, boolean), public.pm_space_people(uuid), public.pm_access_inbox(),
-  public.my_inbox(), public.my_inbox_134(), public.my_notice_updates(), public.my_notice_updates_150() from public, anon;
+  public.my_inbox(), public.my_inbox_134(), public.my_notice_updates(), public.my_notice_updates_158() from public, anon;
 grant execute on function public.pm_ask_access(text, text, text), public.pm_my_access(uuid), public.pm_answer_access(uuid, boolean), public.pm_space_people(uuid), public.pm_access_inbox(),
-  public.my_inbox(), public.my_inbox_134(), public.my_notice_updates(), public.my_notice_updates_150() to authenticated;
+  public.my_inbox(), public.my_inbox_134(), public.my_notice_updates(), public.my_notice_updates_158() to authenticated;
 
-select public.migration_done(156, '156_space_levels.sql');
+select public.migration_done(159, '159_space_levels.sql');

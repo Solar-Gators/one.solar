@@ -142,7 +142,7 @@ function tabsAndPlanning(el, scope) {
   });
 }
 
-// ---- Archive (Admins only; a Space is never deleted: 156) -----------------------------------------------
+// ---- Archive (Admins only; a Space is never deleted: 159) -----------------------------------------------
 function archive(el, { project, rerender }) {
   el.innerHTML = `<section class="card"><h2>${project.archived_at ? 'This Space is archived' : 'Archive this Space'}</h2>
       <p class="muted">${project.archived_at ? 'Everything in it is still here, but nothing new can be added until it\'s restored.' : 'For when a subsystem is moved or its work changes. Nothing is deleted: it leaves the list of Spaces, and nothing new can be added until it\'s restored.'}</p>
@@ -326,7 +326,7 @@ function questions(el, { b, cfg, base, reload }, type) {
   });
 }
 
-// ---- People: who can see it, who works here, who runs it, and why (156) ------------------------------------
+// ---- People: who can see it, who works here, who runs it, and why (159) ------------------------------------
 const WHY = { lead: 'Space lead', subsystem_lead: 'Leads the subsystem', ce: 'Chief Engineer of the division', subsystem: 'In the subsystem', added: 'Added here' };
 async function people(el, scope) {
   const { b, project, cfg, reload } = scope;

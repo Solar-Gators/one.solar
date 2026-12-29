@@ -36,7 +36,7 @@ No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (ab
 
 ## Traps
 - **After a save** call `invalidate(projectId)`, or the page keeps showing the old set-up.
-- **Permission** is the person's level *in that Space* (156: sees, works here, runs it): `can(b, item.project_id, 'edit')`. A save goes through `attempt()` or `refused(err)`, which offer *Ask for access*. `auth.can('projects.…')` is only
+- **Permission** is the person's level *in that Space* (159: sees, works here, runs it): `can(b, item.project_id, 'edit')`. A save goes through `attempt()` or `refused(err)`, which offer *Ask for access*. `auth.can('projects.…')` is only
   for team-wide things. The database checks again with `pmx_need`.
 - **In-place edits** save one field without a version check; the full edit form sends the version and handles `OS409`.
 - **Never save a whole list from what the page last saw**: quick clicks and other people undo each other. One call per change, as

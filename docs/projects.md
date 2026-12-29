@@ -167,7 +167,7 @@ Two layers:
    (whole team)* (Subsystem Leads, Chief Engineers, E-board, Admins; 063), `projects.manage` *Manage all Spaces*
    (Admins: everything in every project, including private ones). Without *See Workbench* a person sees nothing,
    whatever project role they have.
-2. **A level in each Space** (156). There are four, they are the same in every Space, and most people never need adding:
+2. **A level in each Space** (159). There are four, they are the same in every Space, and most people never need adding:
 
 | Level | Who has it | What it gives |
 |---|---|---|
@@ -184,7 +184,7 @@ A move can be limited to people who work here, whoever runs the Space, or builde
 (`viewer`, `contributor`, `manager`, and `requester` and `builder` in Build); nobody edits those rows, and a set-up from before the levels
 is turned into them when it is brought in.
 
-**Asking for access (156).** Whatever someone can't do offers *Ask for access*: a value on an item, a save that was refused, the button at
+**Asking for access (159).** Whatever someone can't do offers *Ask for access*: a value on an item, a save that was refused, the button at
 the top of the Space, a Space's or item's address they can't open. The Space's lead, the people added to run it and its Subsystem Leads get
 it in their Inbox (with none of those, its Chief Engineers; with none of those, the Admins) and answer *Allow* or *Not now* there or in
 Settings → People. The answer is in the asker's Inbox. After a *Not now* the same thing can be asked again after three days. Asking about

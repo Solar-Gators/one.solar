@@ -51,6 +51,32 @@ test('a member: my own requests, the search on Today, a closed page, Your AI', a
   expect(problems).toEqual([]);
 });
 
+test('the account menu stays open when its page is drawn again, and closes on going to another', async ({ page }) => {
+  await signUp(page, { name: 'Gia Guest', email: 'gia-links@ufl.edu', password: 'fake-only-links-pass-3' }, ['member']);
+  const pop = page.locator('#account-pop');
+  await open(page, '/orders/#/home', '#account-btn');
+  // opened while the page is still being drawn
+  await page.reload({ waitUntil: 'commit' });
+  await expect(async () => { if (await pop.isHidden()) await page.locator('#account-btn').click({ timeout: 500 }); await expect(pop).toBeVisible({ timeout: 200 }); }).toPass();
+  await expect(page.locator('#app .first-load, #app .sk-page, body.is-loading')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await expect(pop).toBeVisible();
+  // drawn again
+  await page.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange')));
+  await page.waitForTimeout(800);
+  await expect(pop).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/requests'; });
+  await expect(pop).toBeHidden();
+  // the home page's own menu
+  await open(page, '/', '.account-link');
+  await page.locator('.account-link').first().click();
+  await page.evaluate(async () => { const { renderAccount } = await import('/shared/account-menu.js'); renderAccount(document.querySelector('#account'), { user: { email: 'gia-links@ufl.edu' }, name: 'Gia Guest' }); });
+  await expect(page.locator('.account-pop')).toBeVisible();
+  await expect(page.locator('.account-link').first()).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.account-pop')).toBeHidden();
+});
+
 test('somebody who is not accepted yet gets no "Your AI"', async ({ page }) => {
   await signUp(page, { name: 'Gus Guest', email: 'gus-links@ufl.edu', password: 'fake-only-links-pass-2' });
   await page.locator('#account-btn').click();

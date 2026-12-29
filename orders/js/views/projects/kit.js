@@ -84,7 +84,7 @@ export async function loadConfig(b, projectId, { fresh = false } = {}) {
   return configs.get(projectId);
 }
 export function withLookups(b, project, c) {
-  // 156: a move can be limited to a level; the database decides the same way (pmx_may_press)
+  // 159: a move can be limited to a level; the database decides the same way (pmx_may_press)
   const takes = { manager: 'members', contributor: 'edit' };
   const mine = !project ? [] : (c.roles || []).filter((r) => r.key !== 'builder' && can(b, project.id, takes[r.key] || 'transition')).map((r) => r.id);
   return {
@@ -191,7 +191,7 @@ export function friendly(err, item = null) {
   if (/^permission denied|row-level security/i.test(m)) return `You can't change that${item ? ` on ${item.key}` : ''}; ask whoever runs this Space.`;
   return m || 'Something went wrong. Try again.';
 }
-/** A save that didn't go through: says why, and offers to ask for access when that's what is missing (156). */
+/** A save that didn't go through: says why, and offers to ask for access when that's what is missing (159). */
 export const refused = (err, item = null) => toast(friendly(err, item), 'bad', err?.access ? { undoLabel: 'Ask for access', undo: () => openAsk(err.access) } : {});
 export const openAsk = (what) => { const [level, ...space] = what.split(':'); return import('./access.js').then((m) => m.askAccess(level, space.join(':'))).catch((err) => toast(friendly(err), 'bad')); };
 if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
