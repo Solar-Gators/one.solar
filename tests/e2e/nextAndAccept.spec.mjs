@@ -1,6 +1,6 @@
 /**
  * "Next: …" after a decision on a request (in the panel beside the queue and on a phone), and accepting several new people at
- * once (156), on Today and in People. Fake backend only. The rules are in tests/acceptSeveral.test.mjs.
+ * once (160), on Today and in People. Fake backend only. The rules are in tests/acceptSeveral.test.mjs.
  */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';

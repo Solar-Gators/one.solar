@@ -14,7 +14,7 @@ import { touched } from '../../../../shared/half-filled.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, waitWords, foundLine } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, waitWords, foundLine } from './kit.js';
 import { refDialog } from './item.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { updateAfterStandup } from './updates.js';
@@ -277,7 +277,7 @@ export async function renderBoard(el, scope) {
       const moves = movesOf(i, scope.cfgOf(i), (to) => to);
       const r = t.getBoundingClientRect();
       if (moves.length) openMenu(r.left, r.bottom + 4, moves, `Move ${i.key} to`);
-      else toast(`Your role can't move ${i.key} from here.`, 'bad');
+      else toast(`You can't move ${i.key} from here.`, 'bad', { undoLabel: 'Ask for access', undo: () => openAsk(`${can(b, i.project_id, 'edit') ? 'runs' : 'works'}:${i.project_id}`) });
     } else if (t?.dataset.cardMenu) {
       const r = t.getBoundingClientRect();
       cardMenu(t.dataset.cardMenu, r.left, r.bottom + 4);

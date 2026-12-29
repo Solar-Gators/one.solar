@@ -1,5 +1,5 @@
 /**
- * Accept several new people (156, shared/accept-several.js): the same functions as for one person, one after another, against
+ * Accept several new people (160, shared/accept-several.js): the same functions as for one person, one after another, against
  * the whole database. Who can't be ticked, who may place whom, and what is said when some of it doesn't work.
  *
  *   node tests/acceptSeveral.test.mjs
@@ -61,7 +61,7 @@ await db.query(`insert into removed_people (email, full_name, roles, kind, note,
 const isMember = async (p) => (await rows(`select is_member($1) m`, [p.id]))[0].m;
 const placesOf = async (p) => (await rows(`select s.name, o.main from person_org o left join org_subsystems s on s.id = o.subsystem_id where o.user_id = $1 order by s.name`, [p.id])).map((x) => `${x.name}${x.main ? ' *' : ''}`);
 
-console.log('Accept several new people (156)');
+console.log('Accept several new people (160)');
 
 await test('who can be ticked: not without a confirmed email, not somebody removed before unless they were let back in', async () => {
   for (const who of [admin, chief]) {

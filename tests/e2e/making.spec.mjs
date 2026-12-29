@@ -105,8 +105,8 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   await shot(page, '4-builders');
   // the People list doesn't offer "Builder": that's the list above
   await page.goto('/projects/#/projects/p/MAKE/settings/people');
-  await expect(page.locator('[data-add] [name=role] option')).toHaveText(['Space admin', 'Requester']);
-  await expect(page.locator('[data-add] [name=role] option:checked')).toHaveText('Requester');
+  await expect(page.locator('[data-add] [name=role] option')).toHaveText(['Can send requests', 'Works here', 'Runs it']);
+  await expect(page.locator('[data-add] [name=role] option:checked')).toHaveText('Can send requests');
   await signOut(page);
 
   // ---- someone asks, with a file

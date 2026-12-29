@@ -10,7 +10,7 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { builderRole } from '../../projects/core.js';
-import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine } from './kit.js';
+import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine, personName } from './kit.js';
 import { setMainAction } from '../../../../shared/frame.js';
 import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
 
@@ -113,9 +113,9 @@ export async function mainButton() {
   if (/^#\/projects\/all\b/.test(at) && canCreateProjects()) return setMainAction({ label: 'New Space', where: 'Workbench', act: newSpace, without: mine.length ? [] : [WORK_ITEM] });
   const here = currentProjectKey() ? b.projectByKey.get(currentProjectKey().toUpperCase()) : null;
   if (here && !mine.includes(here)) {
-    return setMainAction({ note: here.archived_at ? `${here.name} is archived, so nothing can be added to it.` : `You can't add items to ${here.name}. Ask its Space lead. You can still create:`, without: mine.length ? [] : [WORK_ITEM] });
+    return setMainAction({ note: here.archived_at ? `${here.name} is archived, so nothing can be added to it.` : `You can't add items to ${here.name}. Use "Ask to work here" at the top. You can still create:`, without: mine.length ? [] : [WORK_ITEM] });
   }
-  if (!mine.length) return setMainAction({ note: "You can't add items to any Space yet. Ask a lead to add you to one. You can still create:", without: [WORK_ITEM] });
+  if (!mine.length) return setMainAction({ note: "You can't add items to any Space yet. Open one and press Ask to work here. You can still create:", without: [WORK_ITEM] });
   setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its Space next', act: newItem, without: [WORK_ITEM] });
   // 148: in a making Space people send requests
   const cfg = here && await loadConfig(b, here.id).catch(() => null);
@@ -125,10 +125,12 @@ export async function mainButton() {
 /** "+ New space": from a template, then opens it. */
 async function newSpace() {
   const { createProjectDialog } = await import('./projects.js');
-  const p = await createProjectDialog(await loadBase());
+  const b = await loadBase();
+  const p = await createProjectDialog(b);
   if (!p) return;
   invalidate();
-  setFlash(`${p.name} is ready. You're its admin: set it up in Settings, or just start adding items.`);
+  const runs = p.lead_id === b.me ? 'You run it: set' : p.lead_id ? `${personName(b, p.lead_id)} runs it. Set` : 'Set';
+  setFlash(`${p.name} is ready. ${runs} it up in Settings, or just start adding items.`);
   location.hash = projectHref(p.key);
 }
 
@@ -144,7 +146,7 @@ export async function newItem() {
   let project = key ? b.projectByKey.get(key.toUpperCase()) : null;
   if (!project || !can(b, project.id, 'create')) {
     const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
-    if (!mine.length) return void toast('You can\'t add items to any Space yet. Ask a lead or an Admin to add you to one.', 'bad');
+    if (!mine.length) return void toast('You can\'t add items to any Space yet. Open one and use "Ask to work here".', 'bad');
     if (mine.length === 1) project = mine[0];
     else {
       const id = await openCommandBar({ mode: 'project', title: 'New item in which Space?' });

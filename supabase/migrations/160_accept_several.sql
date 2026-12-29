@@ -1,6 +1,6 @@
-select public.migration_begin(156);
+select public.migration_begin(160);
 
--- NNN: accepting several new people at once.
+-- 160: accepting several new people at once.
 --
 -- The pages accept them one after another with accept_member, as before. Somebody who was removed before can't be ticked, and only people
 -- managers may read who was removed; so whoever may accept people is told which of the people waiting that is, and nothing else about it.
@@ -20,4 +20,4 @@ $$;
 revoke execute on function public.waiting_removed_before() from public, anon;
 grant execute on function public.waiting_removed_before() to authenticated;
 
-select public.migration_done(156, '156_accept_several.sql');
+select public.migration_done(160, '160_accept_several.sql');

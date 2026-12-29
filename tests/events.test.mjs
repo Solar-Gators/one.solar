@@ -232,6 +232,24 @@ await test('excused: invited people only, with a note; by hosts or anyone who se
   await by(db, lead, 'ev_save_event', townHall.id, { invite: { all: true } });
 });
 
+await test('excuse everyone: not the ones who came, the ones excused before keep their note, and Undo takes back only its own (157)', async () => {
+  const all = await invitees(townHall.id);
+  await rejects(by(db, mia, 'ev_set_excused_many', townHall.id, all, true, 'Rain'), /hosts or people who can see attendance/);
+  const [came] = all.filter((x) => x !== zoe);
+  await db.query(`insert into ev_attendance (event_id, user_id, how) values ($1, $2, 'host') on conflict do nothing`, [townHall.id, came]);
+  const state = async () => new Map((await db.query('select user_id, excused, excused_note from ev_invitees where event_id = $1', [townHall.id])).rows.map((r) => [r.user_id, r]));
+  const here = new Set((await db.query('select user_id from ev_attendance where event_id = $1', [townHall.id])).rows.map((r) => r.user_id));
+  const before = await state();
+  const done = await by(db, ce, 'ev_set_excused_many', townHall.id, [...all, guest], true, 'Rain');
+  assert.deepEqual([...done].sort(), all.filter((x) => !here.has(x) && !before.get(x).excused).sort());
+  const now = await state();
+  assert.deepEqual([now.get(came).excused, now.get(zoe).excused_note, now.get(done[0]).excused_note], [false, 'Sick', 'Rain']);
+  assert.equal((await db.query(`select count(*)::int n from ev_log where event_id = $1 and action = 'excused' and details ->> 'note' = 'Rain'`, [townHall.id])).rows[0].n, done.length);
+  await by(db, ce, 'ev_set_excused_many', townHall.id, done, false, '');
+  assert.deepEqual([...(await state())], [...before]);
+  await db.query('delete from ev_attendance where event_id = $1 and user_id = $2', [townHall.id, came]);
+});
+
 await test('attendance: members see their own; hosts and leads see the event\'s', async () => {
   assert.deepEqual((await rowsAs(db, mia, `select user_id from ev_attendance`)).map((r) => r.user_id), [mia]);
   assert.ok((await rowsAs(db, lead, `select user_id from ev_attendance where event_id = $1`, [testDay.id])).length >= 3);

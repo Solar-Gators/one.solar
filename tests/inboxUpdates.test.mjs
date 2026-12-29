@@ -194,7 +194,7 @@ await test('Waiting on you: approvals, for people who can decide them, not the o
 });
 
 await test('Space updates: managers post, everyone who sees the Space reads, older ones stay, nobody edits the table', async () => {
-  await rejects(by(mia, 'pm_post_space_update', open.id, 'on_track', 'Going well'), /Your role/);
+  await rejects(by(mia, 'pm_post_space_update', open.id, 'on_track', 'Going well'), /Only whoever runs this Space/);
   await rejects(by(guest, 'pm_post_space_update', open.id, 'on_track', 'x'));
   await rejects(by(admin, 'pm_post_space_update', open.id, 'fine', 'x'), /Pick On track/);
   await rejects(by(admin, 'pm_post_space_update', open.id, 'at_risk', '  '), /Write a line/);
