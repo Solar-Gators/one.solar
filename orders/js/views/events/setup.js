@@ -2,14 +2,12 @@
  * Events → Settings ("Create events"): the team's event categories (Town hall, Testing day…) and
  * the saved sets of sign-in questions, and lists of people (Machinists, Drivers…) a shift's role can be limited to.
  */
-import { esc, COLOR_TONES } from '../../ui.js';
+import { esc } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { showsLine } from '../../setRows.js';
 import { ask } from '../../../../shared/ask.js';
-import { loadBase, needsDatabase, header, mayCreate, invalidate, attempt, formDialog, personName } from './kit.js';
+import { loadBase, needsDatabase, header, mayCreate, invalidate, attempt, formDialog, personName, CATEGORY_TONES, categoryTone } from './kit.js';
 import { questionsEditor, bindQuestions, readQuestions, peoplePicker, bindPeoplePicker } from './form.js';
-
-const TONES = COLOR_TONES.filter((t) => !t.key.endsWith('-strong'));
 
 export async function renderEventSetup(el, ctx) {
   const missing = needsDatabase(ctx.config);
@@ -21,7 +19,7 @@ export async function renderEventSetup(el, ctx) {
   el.innerHTML = `${header('Settings', 'Event categories (the stats can be filtered by them), sign-in questions to reuse, and lists of people for shift roles.')}${showsLine('events')}
     <section class="card" data-spot="ev-categories"><div class="card-head"><h2>Categories</h2>${may ? '<button type="button" class="btn btn-sm" data-add-cat>+ Add a category</button>' : ''}</div>
       <ul class="ev-setup-list">${cats.map((c) => `<li class="${c.archived_at ? 'is-archived' : ''}" data-cat="${esc(c.id)}">
-        <span class="chip-tone tone-${esc(c.color)}">${esc(c.name)}</span>${c.archived_at ? ' <span class="muted small">(retired)</span>' : ''}
+        <span class="chip-tone tone-${esc(categoryTone(c))}">${esc(c.name)}</span>${c.archived_at ? ' <span class="muted small">(retired)</span>' : ''}
         ${may ? `<span class="ev-setup-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-cat>Edit</button>
           <button type="button" class="btn btn-ghost btn-sm" data-retire-cat>${c.archived_at ? 'Bring back' : 'Retire'}</button></span>` : ''}</li>`).join('')}</ul>
       <p class="hint">Retiring a category keeps it on past events; it just isn't offered for new ones.</p></section>
@@ -39,7 +37,7 @@ export async function renderEventSetup(el, ctx) {
   const catDialog = (c = null) => formDialog({
     title: c ? `Edit ${esc(c.name)}` : 'New category',
     body: `<div class="field"><label for="cat-name">Name</label><input id="cat-name" name="name" maxlength="40" required value="${esc(c?.name || '')}" placeholder="e.g. Competition prep"></div>
-      <div class="field"><label for="cat-color">Color</label><select id="cat-color" name="color">${TONES.map((t) => `<option value="${t.key}" ${(c?.color || 'blue') === t.key ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>`,
+      <div class="field"><label for="cat-color">Color</label><select id="cat-color" name="color">${CATEGORY_TONES.map((t) => `<option value="${t.key}" ${(c ? categoryTone(c) : 'blue') === t.key ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>`,
     onSubmit: (f) => ev.saveCategory(c?.id || null, { name: f.elements.name.value.trim(), color: f.elements.color.value }),
   });
   const setDialog = (t = null) => formDialog({

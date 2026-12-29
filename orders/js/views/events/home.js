@@ -1,20 +1,22 @@
 /**
  * Events → My schedule: one place for what's on my plate.
- *   Needs you: availability polls to answer, shifts to confirm, shifts offered to me.
- *   Check in now; Coming up (events I'm invited to, with RSVP, and my shifts, with clashes flagged);
+ *   Check in now; then one card with every question that waits for me (am I coming, when am I free, shifts to confirm, shifts
+ *   offered to me), gone when it's all answered; then what I answered, and my shifts, with clashes flagged;
  *   Open sign-ups (published schedules I'm asked on, plus shifts up for grabs); what I'm running
- *   (events, polls, schedules); and my attendance (events and shifts counted apart).
+ *   (events, polls, schedules); and how many of this semester's I came to (the list is folded away).
  */
 import { auth } from '../../auth.js';
 import { esc, fmtDate, askText, takeFlash, softReads } from '../../ui.js';
 import { ev } from '../../events/api.js';
-import { phase, whenText, standing, semesterOf } from '../../events/core.js';
+import { icon } from '../../../../shared/icons.js';
+import { kindTile, ring } from '../../../../shared/look.js';
+import { phase, standing, semesterOf } from '../../events/core.js';
 import { HOLDING, STATUS_WORDS, STATUS_TONES } from '../../events/shifts.js';
-import { loadBase, needsDatabase, header, eventHref, pollHref, scheduleHref, categoryChip, phaseChip, standingChip, inviteWords, attempt,
+import { loadBase, needsDatabase, header, eventHref, pollHref, scheduleHref, categoryChip, standingChip, inviteWords, attempt,
   organizes, tone, dayText, spanText, personName, newEventAction } from './kit.js';
+import { eventRow, eventTile, eventFacts, whenChip, fact } from './row.js';
 import { pollOpen } from './poll.js';
 import { joinButton } from './join.js';
-import { teamsLinkOf } from '../../events/teams.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 
 const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
@@ -44,35 +46,34 @@ export function bindRsvp(el, mineOf, after) {
   }));
 }
 
-/** " · NEB 100 or Teams" */
-const where = (e) => [e.location, !e.cancelled_at && teamsLinkOf(e) ? 'Teams' : ''].filter(Boolean).join(' or ').replace(/^(?=.)/, ' · ');
 const joinClass = (e) => (joinButton(e) ? ' is-joinable' : '');
+const cancelledNote = (e) => (e.cancelled_at && e.cancel_note ? `<p class="muted small">${esc(e.cancel_note)}</p>` : '');
 
-/** mine: my RSVP (null: none yet); leave it out for no RSVP buttons. */
-function eventCard(b, e, { mine = undefined, rec = null, actions = '', clash = '' } = {}) {
-  return `<article class="ev-card${joinClass(e)}" data-event="${esc(e.id)}">
-    <div class="ev-card-top">${categoryChip(b, e.category_id)} ${phaseChip(e)}</div>
-    <h3><a href="${eventHref(e.id)}">${esc(e.title)}</a></h3>
-    <p class="ev-when">${esc(whenText(e))}${esc(where(e))}</p>
-    ${joinButton(e)}
-    ${clash}
-    ${rec ? `<p class="muted small">${standingChip(rec)}</p>` : ''}
-    ${e.cancelled_at ? `<p class="muted small">Cancelled${e.cancel_note ? `: ${esc(e.cancel_note)}` : ''}</p>` : ''}
-    ${!e.cancelled_at && e.ask_rsvp && mine !== undefined && phase(e) !== 'over' ? rsvpButtons(e, mine) : ''}
-    ${actions}
-  </article>`;
-}
+/** One event. actions: what can be done about it, as HTML. */
+const eventLine = (b, e, { actions = '', more = '' } = {}) => eventRow({ tile: eventTile(e), title: e.title, href: eventHref(e.id), facts: `${eventFacts(b, e)}${whenChip(e)}`,
+  more: `${more}${cancelledNote(e)}`, actions: `${joinButton(e)}${actions}`, cls: joinClass(e), attrs: `data-event="${esc(e.id)}"` });
 /** One of my shifts. */
-function shiftCard(x, c, s, clash = '') {
-  return `<article class="ev-card ev-card-shift${joinClass(x)}" data-event="${esc(x.id)}">
-    <div class="ev-card-top">${tone('purple', 'Shift')} ${tone(STATUS_TONES[c.status], STATUS_WORDS[c.status])}</div>
-    <h3><a href="${s ? scheduleHref(s.id, 'sheet') : eventHref(x.id)}">${esc(s?.title || x.title)}${x.shift_label ? ` · ${esc(x.shift_label)}` : ''}</a></h3>
-    <p class="ev-when">${esc(dayText(x.starts_at))} ${esc(spanText(x))}${esc(where(x))}</p>
-    ${joinButton(x)}
-    ${clash}
-    ${x.cancelled_at ? `<p class="muted small">Cancelled${x.cancel_note ? `: ${esc(x.cancel_note)}` : ''}</p>` : ''}
-  </article>`;
-}
+const shiftLine = (b, x, s, { actions = '', more = '', attrs = '' } = {}) => eventRow({ tile: eventTile(x), title: `${s?.title || x.title}${x.shift_label ? ` · ${x.shift_label}` : ''}`,
+  href: s ? scheduleHref(s.id, 'sheet') : eventHref(x.id), facts: `${eventFacts(b, x)}${whenChip(x)}`, more: `${more}${cancelledNote(x)}`, actions: `${joinButton(x)}${actions}`,
+  cls: ` ev-row-shift${joinClass(x)}`, attrs: attrs || `data-event="${esc(x.id)}"` });
+/** What I answered, and the way to change it; without an answer, the way to give one. */
+const answeredHtml = (e, mine) => `<span class="ev-answer">${mine ? `<span class="chip-tone tone-gray" data-answer="${esc(mine.answer)}">${esc(RSVP.find(([k]) => k === mine.answer)?.[1] || '')}</span>` : ''}
+  <button type="button" class="link-btn" data-change aria-label="${mine ? 'Change your answer for' : 'Answer for'} ${esc(e.title)}">${mine ? 'Change' : 'Answer'}</button></span>
+  <div data-choices hidden>${rsvpButtons(e, mine)}</div>`;
+
+/** This many questions, then a button for the rest. */
+const FIRST = 6;
+/** Every past event as a small square, oldest first. An excused one doesn't count, so it isn't among them. */
+const SQUARES = { came: ['check', 'came'], late: ['clock', 'late'], missed: ['', 'missed'] };
+const square = (k) => `<i class="ev-square is-${k}">${SQUARES[k][0] ? icon(SQUARES[k][0], 14) : ''}</i>`;
+const seasonHtml = ({ sem, list, came, late, excused, shifts, shiftsCame }) => {
+  const kinds = Object.keys(SQUARES).filter((k) => list.some((x) => x.s === k));
+  const words = `You came to ${came} of ${list.length} events${late ? `, ${late} of them late` : ''}`;
+  return `${list.length ? ring(came, list.length, { size: 68, inside: true, what: 'events' }) : ''}<div class="ev-season-main"><h2>Your ${esc(sem.split(' ')[0].toLowerCase())} events</h2>
+    ${list.length ? `<div class="ev-squares" role="img" aria-label="${esc(words)}">${list.map(({ e, s }) => `<span title="${esc(`${e.title}, ${dayText(e.starts_at)}: ${SQUARES[s][1]}`)}">${square(s)}</span>`).join('')}</div>` : ''}
+    <p class="ev-legend">${kinds.map((k) => `<span>${square(k)}${SQUARES[k][1]}</span>`).join('')}${excused ? `<span>excused from ${excused}</span>` : ''}${
+    shifts ? `<span>shifts: checked in to ${shiftsCame} of ${shifts}</span>` : ''}</p></div>`;
+};
 
 export async function renderEventsHome(el, ctx) {
   const missing = needsDatabase(ctx.config);
@@ -146,30 +147,47 @@ export async function renderEventsHome(el, ctx) {
     .filter((x) => x && !x.cancelled_at && new Date(x.ends_at) <= now && semesterOf(x.starts_at) === sem);
   const shiftsCame = pastShifts.filter((x) => attOf.has(x.id)).length;
 
-  const needs = toAnswer.length + toConfirm.length + offeredMe.length;
+  // What waits for me, soonest first; an event I can check in to now is past the question.
+  const here = new Set(checkInNow.map((e) => e.id));
+  const unanswered = (m) => m.e && m.e.ask_rsvp && !m.e.cancelled_at && !here.has(m.e.id) && !rsvpOf.has(m.e.id) && !attOf.has(m.e.id) && !invited.get(m.e.id)?.excused;
+  const pending = new Set(toConfirm.map((c) => c.id));
+  const two = (yes, yesWords, no, noWords) => `<div class="ev-rsvp is-two"><button type="button" class="btn btn-sm" ${yes}>${yesWords}</button><button type="button" class="btn btn-sm" ${no}>${noWords}</button></div>`;
+  const asks = [
+    ...coming.filter(unanswered).map((m) => ({ at: m.at, html: eventLine(b, m.e, { actions: rsvpButtons(m.e, null), more: clashNote(m.e.id) }) })),
+    ...toConfirm.map((c) => {
+      const x = shiftById.get(c.event_id);
+      return { at: x.starts_at, html: shiftLine(b, x, schById.get(c.schedule_id), { attrs: `data-c="${esc(c.id)}"`, more: `<p class="ev-ask-what">Confirm your shift</p>${clashNote(x.id)}`,
+        actions: two('data-confirm', 'Confirm', 'data-cant', 'Can\'t make it') }) };
+    }),
+    ...offeredMe.map((w) => {
+      const x = shiftById.get(w.event_id), s = schById.get(w.schedule_id);
+      const line = { attrs: `data-swap="${esc(w.id)}"`, more: `<p class="ev-ask-what">${esc(personName(b, w.from_user))} offers you this shift${w.note ? `: “${esc(w.note)}”` : ''}</p>`,
+        actions: two('data-take', 'Take it', 'data-no-swap', 'No thanks') };
+      return { at: x?.starts_at || '', html: x ? shiftLine(b, x, s, line) : eventRow({ tile: kindTile('event', { size: 'lg', name: '' }), title: s?.title || 'A shift', href: scheduleHref(w.schedule_id, 'sheet'), facts: '', ...line }) };
+    }),
+    ...toAnswer.map((p) => ({ at: p.deadline || '9', html: eventRow({ tile: `<span class="ev-row-poll">${kindTile('poll', { size: 'lg', name: '' })}</span>`, title: p.title, href: pollHref(p.id), attrs: `data-poll="${esc(p.id)}"`,
+      facts: `<span>When are you free?</span>${p.deadline ? fact('clock', `answer by ${esc(dayText(p.deadline))}`) : ''}`, actions: `<a class="btn btn-sm" href="${pollHref(p.id)}">Answer</a>` }) })),
+  ].sort((a, z) => (a.at < z.at ? -1 : a.at > z.at ? 1 : 0));
+  const comes = asks.length > toAnswer.length + offeredMe.length;   // at least one of them is "are you coming?"
+  const rest = coming.filter((m) => !unanswered(m) && !(m.e && here.has(m.e.id)) && !(m.c && pending.has(m.c.id)));
+  const allAnswered = rest.every((m) => m.e && rsvpOf.has(m.e.id));
+  const season = thisSem.map((e) => ({ e, s: standing(e, recOf(e)) })).filter((x) => SQUARES[x.s]).reverse();
   el.innerHTML = `${takeFlash()}${newEventAction()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.',
     forCalendar.length ? '<button type="button" class="btn" data-calendar>Add to my calendar</button>' : '')}
     ${load.note()}
-    ${needs ? `<section class="card ev-needs"><h2>Needs you <span class="ev-count">${needs}</span></h2><ul class="ev-plain">
-      ${toAnswer.map((p) => `<li><span>${tone('blue', 'When are you free?')} <strong>${esc(p.title)}</strong>${p.deadline ? ` <span class="muted small">by ${esc(dayText(p.deadline))}</span>` : ''}</span>
-        <a class="btn btn-sm" href="${pollHref(p.id)}">Answer</a></li>`).join('')}
-      ${toConfirm.map((c) => {
-        const x = shiftById.get(c.event_id);
-        return `<li data-c="${esc(c.id)}"><span>${tone('amber', 'Confirm your shift')} <strong>${esc(schById.get(c.schedule_id)?.title || x.title)}</strong> ${esc(dayText(x.starts_at))} ${esc(spanText(x))}</span>
-          <span><button type="button" class="btn btn-sm" data-confirm>Confirm</button><button type="button" class="btn btn-sm" data-cant>Can't</button></span></li>`;
-      }).join('')}
-      ${offeredMe.map((w) => {
-        const x = shiftById.get(w.event_id);
-        return `<li data-swap="${esc(w.id)}"><span>${tone('purple', 'Shift offered to you')} ${esc(personName(b, w.from_user))}: <strong>${esc(schById.get(w.schedule_id)?.title || x?.title || 'a shift')}</strong>
-          ${x ? `${esc(dayText(x.starts_at))} ${esc(spanText(x))}` : ''}${w.note ? ` · “${esc(w.note)}”` : ''}</span>
-          <span><button type="button" class="btn btn-sm" data-take>Take it</button><button type="button" class="btn btn-sm" data-no-swap>No thanks</button></span></li>`;
-      }).join('')}</ul></section>` : ''}
-    ${checkInNow.length ? `<section class="card ev-now"><h2>Check in now</h2>
-      <div class="ev-grid">${checkInNow.map((e) => eventCard(b, e, { actions: `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here</a>` })).join('')}</div></section>` : ''}
-    <section class="card"><div class="card-head"><h2>Coming up</h2></div>
-      ${coming.length ? `<div class="ev-grid">${coming.map((m) => (m.e ? eventCard(b, m.e, { mine: rsvpOf.get(m.e.id) || null, clash: clashNote(m.e.id) })
-        : shiftCard(m.x, m.c, schById.get(m.c.schedule_id), clashNote(m.x.id)))).join('')}</div>`
-        : '<p class="empty">Nothing coming up. When you\'re invited to an event or put on a shift, it shows here.</p>'}</section>
+    ${checkInNow.length ? `<section class="card ev-now os-next" data-next><h2>Check in now</h2>
+      <ul class="ev-rows">${checkInNow.map((e) => eventLine(b, e, { actions: `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here</a>` })).join('')}</ul></section>` : ''}
+    ${asks.length ? `<section class="card ev-needs${checkInNow.length ? '"' : ' os-next" data-next'}><div class="ev-ask-head">${kindTile('event', { name: '' })}<h2>${comes ? 'Are you coming?' : 'Waiting for your answer'} <span class="ev-count">${asks.length}</span></h2>
+        <span class="muted small">The hosts plan with your answer</span></div>
+      <ul class="ev-rows">${asks.slice(0, FIRST).map((x) => x.html).join('')}</ul>
+      ${asks.length > FIRST ? `<details class="ev-more-asks"><summary>Show ${asks.length - FIRST} more</summary><ul class="ev-rows">${asks.slice(FIRST).map((x) => x.html).join('')}</ul></details>` : ''}</section>` : ''}
+    ${rest.length ? `<section class="card" data-coming><h2>${allAnswered ? 'Answered' : 'Coming up'}</h2>
+      <ul class="ev-rows">${rest.map((m) => {
+        if (m.x) return shiftLine(b, m.x, schById.get(m.c.schedule_id), { more: clashNote(m.x.id), actions: m.x.cancelled_at ? '' : tone(m.c.status === 'confirmed' ? 'gray' : STATUS_TONES[m.c.status], STATUS_WORDS[m.c.status]) });
+        const { e } = m;
+        return eventLine(b, e, { more: clashNote(e.id), actions: e.cancelled_at ? '' : attOf.has(e.id) || invited.get(e.id)?.excused ? standingChip(standing(e, recOf(e))) : e.ask_rsvp ? answeredHtml(e, rsvpOf.get(e.id)) : '' });
+      }).join('')}</ul></section>`
+      : asks.length || checkInNow.length ? '' : '<section class="card"><p class="empty">Nothing coming up. When you\'re invited to an event or put on a shift, it shows here.</p></section>'}
     ${openSch.length || grabs.length ? `<section class="card"><div class="card-head"><h2>Open sign-ups</h2></div><ul class="ev-plain">
       ${openSch.map((s) => `<li><span><strong>${esc(s.title)}</strong>${s.signup_closes_at ? ` <span class="muted small">closes ${esc(dayText(s.signup_closes_at))}</span>` : ''}
         ${s.per_member_min ? ` <span class="muted small">· asked: at least ${s.per_member_min} each</span>` : ''}</span><a class="btn btn-sm" href="${scheduleHref(s.id, 'sheet')}">Sign up</a></li>`).join('')}
@@ -184,23 +202,35 @@ export async function renderEventsHome(el, ctx) {
       ${runSch.length || runPolls.length ? `<ul class="ev-plain">${runSch.map((s) => `<li><span>${tone(s.status === 'draft' ? 'gray' : 'green', s.status === 'draft' ? 'Draft schedule' : 'Schedule')} <strong>${esc(s.title)}</strong></span>
           <a class="btn btn-sm" href="${scheduleHref(s.id)}">Coverage</a></li>`).join('')}
         ${runPolls.map((p) => `<li><span>${tone('blue', pollOpen(p) ? 'Poll open' : 'Poll closed')} <strong>${esc(p.title)}</strong></span><a class="btn btn-sm" href="${pollHref(p.id)}">Results</a></li>`).join('')}</ul>` : ''}
-      ${hosting.length ? `<div class="ev-grid">${hosting.map((e) => eventCard(b, e, { actions: `<p class="muted small">Invited: ${esc(inviteWords(b, e))}</p>
-        <div class="form-actions"><a class="btn btn-sm" href="${eventHref(e.id)}">Open</a>${!e.cancelled_at ? `<a class="btn btn-sm" href="${eventHref(e.id, 'screen')}">Check-in screen</a>` : ''}</div>` })).join('')}</div>` : ''}</section>` : ''}
-    <section class="card"><div class="card-head"><h2>My attendance</h2>
-      ${thisSem.length ? `<p class="ev-summary" data-my-summary>${sem}: you came to <strong>${came}</strong> of ${thisSem.length - count('excused')} events${count('excused') ? ` (excused from ${count('excused')})` : ''}${count('late') ? `, ${count('late')} late` : ''}.</p>` : ''}
-      ${pastShifts.length ? `<p class="ev-summary muted">Shifts this semester: checked in to ${shiftsCame} of ${pastShifts.length}.</p>` : ''}</div>
-      ${past.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Date</th><th>Event</th><th>Category</th><th>You</th></tr></thead><tbody>
+      ${hosting.length ? `<ul class="ev-rows">${hosting.map((e) => eventLine(b, e, { more: `<p class="muted small">Invited: ${esc(inviteWords(b, e))}</p>`,
+        actions: e.cancelled_at ? '' : `<a class="btn btn-sm" href="${eventHref(e.id, 'screen')}">Check-in screen</a>` })).join('')}</ul>` : ''}</section>` : ''}
+    ${past.length || pastShifts.length ? `<section class="card ev-season" data-my-summary>
+      ${season.length || pastShifts.length || count('excused') ? seasonHtml({ sem, list: season, came, late: count('late'), excused: count('excused'), shifts: pastShifts.length, shiftsCame }) : '<div class="ev-season-main"><h2>Past events</h2></div>'}
+      ${past.length ? `<button type="button" class="btn" data-past aria-expanded="false" aria-controls="ev-past">Show the list</button>
+      <div id="ev-past" hidden><div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Date</th><th>Event</th><th>Category</th><th>You</th></tr></thead><tbody>
         ${past.map((e) => `<tr><td data-label="Date">${esc(fmtDate(e.starts_at))}</td><td data-label="Event" class="cell-primary"><a href="${eventHref(e.id)}">${esc(e.title)}</a></td>
           <td data-label="Category">${categoryChip(b, e.category_id)}</td><td data-label="You">${standingChip(standing(e, recOf(e))) || '<span class="muted">—</span>'}</td></tr>`).join('')}
-      </tbody></table></div>` : '<p class="empty">No past events yet.</p>'}</section>`;
+      </tbody></table></div></div>` : ''}</section>` : ''}`;
 
   bindRsvp(el, (id) => rsvpOf.get(id), () => ctx.rerender());
+  el.querySelectorAll('[data-change]').forEach((x) => x.addEventListener('click', () => {
+    const choices = x.closest('.ev-row').querySelector('[data-choices]');
+    choices.hidden = false;
+    x.parentElement.hidden = true;
+    (choices.querySelector('[aria-pressed="true"]') || choices.querySelector('button')).focus();
+  }));
+  el.querySelector('[data-past]')?.addEventListener('click', (x) => {
+    const list = el.querySelector('#ev-past');
+    list.hidden = !list.hidden;
+    x.currentTarget.setAttribute('aria-expanded', String(!list.hidden));
+    x.currentTarget.textContent = list.hidden ? 'Show the list' : 'Hide the list';
+  });
   el.querySelectorAll('[data-close-checkin]').forEach((x) => x.addEventListener('click', async () => {
     if (await attempt(() => ev.setCheckin(x.dataset.closeCheckin, false), 'Check-in closed')) ctx.rerender();
   }));
   el.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar(forCalendar));
   el.querySelector('.ev-needs')?.addEventListener('click', async (e) => {
-    const li = e.target.closest('li');
+    const li = e.target.closest('.ev-row');
     if (!li) return;
     if (li.dataset.c && e.target.closest('[data-confirm]') && (await attempt(() => ev.answerAssignment(li.dataset.c, true), 'Confirmed'))) return ctx.rerender();
     if (li.dataset.c && e.target.closest('[data-cant]')) {

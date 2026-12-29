@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, pct } from '../orders/js/events/stats.js';
-import { kindCounts } from '../orders/js/events/stats.js';
+import { kindCounts, answersOf } from '../orders/js/events/stats.js';
 import { slotCount, minuteLabel, zonedToUtc, utcToZoned, daysLater, shiftTimes, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
 import { roleFill, shiftFill, fillLabel, ruleDates, ruleShiftCount, ruleText, peopleFor, suggest, peopleLoad } from '../orders/js/events/shifts.js';
 
@@ -334,5 +334,12 @@ test('load: shifts and hours each, and who is under the minimum', () => {
   assert.deepEqual(load, [{ user_id: 'a', shifts: 1, hours: 3, pending: 1, under: false }, { user_id: 'b', shifts: 0, hours: 0, pending: 0, under: true }]);
 });
 
+test('who said what: only people on the list, and someone excused is only that', () => {
+  const inv = (user_id, more = {}) => ({ event_id: 'e', user_id, ...more });
+  const said = (user_id, answer, event_id = 'e') => ({ event_id, user_id, answer });
+  assert.deepEqual(answersOf({ id: 'e' }, [inv('a'), inv('b'), inv('c'), inv('d'), inv('x', { excused: true }), { event_id: 'other', user_id: 'z' }],
+    [said('a', 'yes'), said('b', 'maybe'), said('c', 'no'), said('x', 'yes'), said('d', 'yes', 'other'), said('gone', 'yes')]),
+  { yes: ['a'], maybe: ['b'], no: ['c'], none: ['d'], excused: ['x'] });
+});
 
 console.log(`\n${passed} passed`);

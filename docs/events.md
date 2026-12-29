@@ -12,14 +12,14 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 
 | Page | Who | What it's for |
 | --- | --- | --- |
-| **My schedule** | every member | **Needs you** (polls to answer, shifts to confirm, shifts offered to you); a **Check in now** card while check-in is open; **Coming up**: events you're invited to, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it), and your shifts, with clashes flagged; **Open sign-ups**; what you're running; and your own attendance this semester (events and shifts counted apart). |
-| **An event** | anyone invited | When, where, who's hosting, who's invited, the notes, your RSVP and whether you checked in. |
-| **An event → Attendance** | its hosts, and leads with *See attendance* | The numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
+| **My schedule** | every member | A **Check in now** card while check-in is open. **Are you coming?**: every question that waits for you in one card, soonest first: events, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it), polls, shifts to confirm and shifts offered to you. It's gone once everything is answered. Then what you answered, with **Change**, and your shifts, with clashes flagged; **Open sign-ups**; what you're running; and this semester: how many events you came to, a square for each, and **Show the list** (shifts counted apart). |
+| **An event** | anyone invited | Its day as a page of a calendar, the time, the place, who's hosting, who's invited, the notes, your RSVP and whether you checked in, and the names of the others who are going. |
+| **An event → Attendance** | its hosts, and leads with *See attendance* | Until two hours before the start: who hasn't answered, **Remind**, and everyone's answer as one bar with their faces. From then on, or once check-in is open: the numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
 | **An event → Log** | the same | Every change: created, edited, check-in opened / closed, who checked in (scanned or by hand, and by whom), undone, excused. |
 | **Check-in screen** | hosts | Full screen for a projector or a laptop at the door: a QR code that changes every 30 seconds, the same code in big letters to type, a countdown, how many are in and the last few names. **Close check-in** when everyone's in. |
-| **All** | leads | Tabs: **Events** (every event you can see, upcoming / past / everything, by category, with invited, came and turnout), **Find a time** (polls) and **Shift schedules**. |
+| **All** | leads | Tabs: **Events** (every event you can see, by category: upcoming ones by week, with everyone's answers as a bar for whoever may see them; past ones as a table with who came), **Find a time** (polls) and **Shift schedules**. |
 | **Stats** | *See attendance* | **People**, **Events** and **Divisions & subsystems** (below). **Count** picks Events (the default), Shifts, or both. |
-| **Settings** | *Create events* | The categories (Town hall, Testing day, Workday, Outreach, Social, Other; add, rename, recolor, retire), saved sets of sign-in questions, and **lists of people** (e.g. trained machinists) a shift role can be limited to. |
+| **Settings** | *Create events* | The categories (Town hall, Testing day, Workday, Outreach, Social, Other; add, rename, recolor, retire; green, amber, orange and red aren't offered, because they say how something is going), saved sets of sign-in questions, and **lists of people** (e.g. trained machinists) a shift role can be limited to. |
 | **Find a time** | *Create events* to make one; anyone asked answers | See [Finding a time and shift schedules](#finding-a-time-and-shift-schedules-075). |
 | **Shift schedules** | *Create events* to make one; anyone asked signs up | The same. |
 
@@ -123,13 +123,19 @@ invited who haven't checked in, with one reason and one Undo; with a filter or a
 remembered in this browser.
 
 While people can still answer, **No answer yet** lists the people invited who haven't. **Copy names** and **Copy emails** copy
-whoever the list shows. Whoever runs the event also has **Remind 9 people…** until it starts: each gets a line in their
+whoever the list shows. Whoever runs the event also has **Remind 9 people** until it starts, at the top of the page: each gets a line in their
 Inbox and, if they take invitation emails, an email. Once a day for each event.
 
 ### Answering in the Inbox
 
 "Are you coming?" in the Inbox has **Going**, **Maybe** and **Can't make it** (with a reason, if they like). The line goes once
 it's answered; Undo brings it back.
+
+### Who else is going
+
+People invited to an event see the names of the others who answered **Going**, until it's over. Only that: not who said Maybe or
+Can't make it, no reasons, not who hasn't answered, and not who came. Whoever isn't on its list sees no names; someone with
+its link is on the list once they've joined. Someone a host excused isn't shown. Hosts and leads with *See attendance* still see every answer.
 
 ### Stats
 
@@ -163,7 +169,7 @@ checked in; the others count once it's over.
 
 | Permission | Lets you | Given by default to |
 | --- | --- | --- |
-| *(any member)* | See events you're invited to, RSVP, check in, see your own attendance | everyone accepted onto the team |
+| *(any member)* | See events you're invited to and who else is going, RSVP, check in, see your own attendance | everyone accepted onto the team |
 | **Create events** (`events.create`) | Create events, host them, edit the categories and question sets | Subsystem Lead, Chief Engineer, E-board, Admin |
 | **See attendance** (`events.attendance`) | See every event, every attendance list and the stats; excuse people | Subsystem Lead, Chief Engineer, E-board, Admin |
 
@@ -295,6 +301,8 @@ optionally runs them every 15 minutes from the database.
 - **Easier events** (`157_easier_events.sql`): `ev_save_event` takes `tell_moved` and says how many were `told`; `ev_ask_again`
   reminds (`ev_events.rsvp_asked_at` keeps it to once a day); `ev_save_repeat` saves the same event at several times. All send
   `event_invite` emails and `os_notices` lines (`event_moved`, `event_ask`), which `my_notice_updates` shows only while they're true.
+- **Who else is going** (`166_whos_going.sql`): `ev_going(event)` gives the names of the others whose answer is `yes`, to someone in
+  `ev_invitees`. Who may read `ev_rsvps` didn't change.
 - **Scheduling** (`075_scheduling.sql`): `ev_polls`, `ev_poll_invitees`, `ev_availability` (one row per person and
   poll; `marks` is `{ "YYYY-MM-DD": "0120…" }`, one character per slot: 0 not free, 1 free, 2 maybe; a shift poll is
   `{ shiftId: "1" }`); `ev_schedules`, `ev_schedule_invitees`, `ev_series` (the repeat rule as JSON, plus skipped
@@ -327,6 +335,9 @@ optionally runs them every 15 minutes from the database.
   telling people an event moved, reminding, checking in several people and afterwards, every week, and answering in the Inbox.
 - [`tests/e2e/runningEvents.spec.mjs`](../tests/e2e/runningEvents.spec.mjs): the end that follows the start, one button for check-in and
   its screen, check-in left open, Copy link, several people on a shift at once, Approve all, and poll and schedule forms coming back.
+- [`tests/whosGoing.test.mjs`](../tests/whosGoing.test.mjs): who sees the names of the people going, and that nothing else comes along.
+- [`tests/e2e/lookEvents.spec.mjs`](../tests/e2e/lookEvents.spec.mjs): the card that asks, the host's page before the event, All events by week, and
+  what a member and someone who isn't invited see of the answers.
 - [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
   what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,

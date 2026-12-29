@@ -46,6 +46,20 @@ export function dateChip(date, { done = false, what = 'Due', today = teamToday()
 }
 
 /**
+ * A day as a page of a calendar: month, day, weekday. For an event, where the day is what people look for. size: sm 40 (no
+ * weekday), md 52, lg 76 (the page's own heading). A moment counts as its day in Florida; a page that says times on the reader's
+ * own clock passes that day itself, "2026-12-30".
+ */
+export function calendarTile(date, { size = 'md' } = {}) {
+  const n = daysTo(date);
+  if (n === null) return '';
+  const d = new Date(Date.parse(`${teamToday()}T00:00:00Z`) + n * 864e5);
+  const say = (o) => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...o });
+  return `<span class="os-cal is-${size}" role="img" aria-label="${esc(say({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))}"><i>${esc(say({ month: 'short' }))}</i><b>${d.getUTCDate()}</b>${
+    size === 'sm' ? '' : `<span>${esc(say({ weekday: 'short' }))}</span>`}</span>`;
+}
+
+/**
  * What comes first, on Home, in My work and in the Inbox: late and holding someone up, late, then due soonest; without a
  * date after that, and what can't go on (blocked) last. For sort(); `of` says for a row: { due, holds, blocked }.
  */

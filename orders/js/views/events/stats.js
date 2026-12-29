@@ -11,9 +11,11 @@
 import { esc, fmtDate } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
+import { supabase } from '../../supabase.js';
+import { loadDivisionColors, divisionTone } from '../../../../shared/look.js';
 import { peopleStats, eventsTable, groupStats, byMonth, personHistory, countedEvents, pct } from '../../events/stats.js';
 import { from } from '../../wayBack.js';
-import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
+import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, share, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
 
 let closeBound = false;
 const TABS = [['people', 'People'], ['events', 'Events'], ['groups', 'Divisions & subsystems']];
@@ -102,10 +104,6 @@ function readFilters(form, f) {
   });
 }
 
-/** How much of what they could have come to: a quiet bar, "9 of 15", 60%. */
-const share = (n, of, rate, words = `${n} of ${of}`) => (rate === null ? '<span class="muted">—</span>'
-  : `<span class="ev-share"><span class="ev-share-bar" aria-hidden="true"><span style="width:${Math.min(100, Math.round(rate * 100))}%"></span></span>${words ? `<span>${esc(words)}</span>` : ''} <span class="muted">${pct(rate)}</span></span>`);
-
 /** The ones behind "Columns ▾", by name: a kind of event is one choice for all of them. Kept in this browser, per tab. */
 const extrasOf = (cols) => [...new Set(cols.filter((c) => c.extra).map((c) => c.extra))];
 
@@ -157,11 +155,19 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
   });
 }
 
+/** Each division's tone, the one Chief Engineers chose; one without gets a tone no other has, or gray. The same whatever is filtered. */
+function divisionTones(divisions) {
+  const own = new Map(divisions.map((d) => [d.id, divisionTone(d.id)]));
+  const free = [1, 2, 3, 4, 5, 6].filter((t) => ![...own.values()].includes(t));
+  return new Map(divisions.map((d) => [d.id, own.get(d.id) || free.shift() || 0]));
+}
+
 export async function renderEventStats(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
   const tab = TABS.some(([k]) => k === ctx.params.id) ? ctx.params.id : 'people';
-  const { b, data } = await loadAll();
+  const [{ b, data }] = await Promise.all([loadAll(), loadDivisionColors(supabase)]);
+  const toneOf = divisionTones(b.divisions);
   const f = filtersOf(data.events, ctx.params.query);
   el.innerHTML = `${header('Attendance stats', 'Who came to what, and how many came to what. Only events that have started count; cancelled ones don\'t.',
     '<button type="button" class="btn" data-copy-link>Copy link</button>')}
@@ -197,13 +203,14 @@ export async function renderEventStats(el, ctx) {
     const x = (i) => 40 + 12 + (i * (W - 40 - 24 - right)) / (months.length - 1);
     const y = (v) => 14 + (1 - v) * (H - 44);
     const label = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short' });
-    const tone = (d) => (b.divisions.indexOf(d) < 6 ? b.divisions.indexOf(d) + 1 : 0);   // a division keeps its colour whatever is filtered
+    const tone = (d) => toneOf.get(d.id);
     const ends = divs.map((d) => ({ d, y: y([...months].reverse().find((m) => m.rates.has(d.id)).rates.get(d.id)) })).sort((a, z) => a.y - z.y);
     ends.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 16); });
     const over = Math.max(0, ends.at(-1).y - (H - 26));   // names pushed off the bottom: move the pile up
     const line = (d) => {
       const pts = months.map((m, i) => ({ m, x: x(i), v: m.rates.get(d.id) })).filter((p) => p.v !== undefined);
-      return `<g class="pie-${tone(d)}"><polyline points="${pts.map((p) => `${p.x.toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"></polyline>${pts.map((p) => {
+      const path = pts.map((p) => `${p.x.toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+      return `<g class="pie-${tone(d)}"><polyline class="is-edge" points="${path}"></polyline><polyline points="${path}"></polyline>${pts.map((p) => {
         const says = `${d.name}, ${label(p.m.month)}: ${pct(p.v)}`;
         return `<a href="${esc(addressOf({ ...f, from: p.m.from, to: p.m.to }, 'events'))}"${from('Attendance stats')} aria-label="${esc(says)}"><title>${esc(says)}. Click for that month's events.</title>
           <circle class="is-hit" cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14"></circle><circle cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5"></circle></a>`;
@@ -259,7 +266,7 @@ export async function renderEventStats(el, ctx) {
       drawChart(opts);
       table(out, f, [
         { key: 'name', label: f.groupBy === 'subsystem' ? 'Subsystem' : 'Division', value: (r) => (f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name),
-          html: (r) => people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name), export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
+          html: (r) => `${kind(r) === 'division' && r.id ? `<span class="os-division-dot pie-${toneOf.get(r.id) || 0}" aria-hidden="true"></span> ` : ''}${people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name)}`, export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
         { key: 'people', label: 'People', num: true, value: (r) => r.people },
         { key: 'avg', label: 'Average rate', value: (r) => r.avgRate, html: (r) => share(0, 0, r.avgRate, ''), export: (r) => (r.avgRate === null ? '' : Math.round(r.avgRate * 100)) },
         { key: 'above', label: `At or above ${f.threshold}%`, num: true, value: (r) => r.above, html: (r) => people(r, r.above, 'atleast') },

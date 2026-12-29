@@ -114,6 +114,17 @@ export function personHistory(data, personId, f = {}) {
 }
 
 /**
+ * Who said what about one event still to come, as lists of ids: { yes, maybe, no, none, excused }. Only people on its list; someone
+ * a host excused is in `excused` alone, whatever they answered.
+ */
+export function answersOf(e, invitees, rsvps) {
+  const said = new Map(rsvps.filter((r) => r.event_id === e.id).map((r) => [r.user_id, r.answer]));
+  const out = { yes: [], maybe: [], no: [], none: [], excused: [] };
+  for (const i of invitees) if (i.event_id === e.id) out[i.excused ? 'excused' : said.get(i.user_id) || 'none'].push(i.user_id);
+  return out;
+}
+
+/**
  * One event's numbers: invited, RSVPs, who came (and how many weren't invited), late, excused, missed, the
  * turnout (invited people who came, out of everyone invited), and the same by division and subsystem.
  */

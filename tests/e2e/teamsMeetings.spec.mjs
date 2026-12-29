@@ -81,9 +81,9 @@ test.describe('Teams meetings', () => {
     await expect(page.locator('.ev-join [data-join]')).toHaveAttribute('href', LINK);
     await expect(page.locator('.ev-join [data-join]')).toHaveAttribute('rel', /noopener/);
     await expect(page.locator('[data-join-place]')).toHaveText('NEB 100, or on Teams');
-    await open(page, '/events/#/events', '.ev-card');
-    await expect(page.locator('.ev-card.is-joinable [data-join]')).toHaveAttribute('href', LINK);
-    await expect(page.locator('.ev-card .ev-when')).toContainText('NEB 100 or Teams');
+    await open(page, '/events/#/events', '.ev-row');
+    await expect(page.locator('.ev-row.is-joinable [data-join]')).toHaveAttribute('href', LINK);
+    await expect(page.locator('.ev-row .ev-row-facts')).toContainText('NEB 100, or on Teams');
   });
 
   test('days before it is a plain link; cancelled, there is nothing to click', async () => {
@@ -94,7 +94,7 @@ test.describe('Teams meetings', () => {
     await expect(page.locator('.ev-join')).toHaveCount(0);
     await sql(page, `update ev_events set cancelled_at = now()`);
     await page.reload();   // the same address: opening it again wouldn't load it again
-    await expect(page.locator('.ev-info')).toBeVisible();
+    await expect(page.locator('.ev-facts')).toBeVisible();
     await expect(page.locator('[data-join]')).toHaveCount(0);
     await expect(page.locator('[data-join-place]')).toHaveText('NEB 100');
     await sql(page, `update ev_events set cancelled_at = null`);

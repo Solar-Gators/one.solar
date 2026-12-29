@@ -9,16 +9,19 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { renderAttachments } from '../../attachments.js';
 import { activityFeed } from '../../activity.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
+import { face, kindTile } from '../../../../shared/look.js';
+import { icon } from '../../../../shared/icons.js';
 import { ask } from '../../../../shared/ask.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE, STANDING_LABELS } from '../../events/core.js';
-import { eventStats, pct } from '../../events/stats.js';
+import { eventStats, answersOf, pct } from '../../events/stats.js';
 import { teamDay } from '../../events/slots.js';
-import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
+import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, standingChip, inviteWords, personName,
   placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { eventTile, eventFacts, whenChip, fact, ANSWERS, answersBar } from './row.js';
 import { lessonCard } from './lessons.js';
 import { placeHtml, bindJoin } from './join.js';
 import { addToCalendar, calendarItem } from './calendar.js';
@@ -44,6 +47,41 @@ const LOG_WORDS = {
 /** Log lines about a number of people instead of one. */
 const COUNTED = { told_moved: (n) => `told ${peopleWords(n)} it moved`, asked_again: (n) => `reminded ${peopleWords(n)} to answer` };
 
+/** The database says who else is going (166). */
+const GOING_SINCE = 166;
+/** This many faces, then "+23". */
+const FACES = 12;
+/** Who else said they're going, for someone invited: names only. Nothing while nobody has. */
+const goingHtml = (names) => (names.length ? `<div class="ev-going" data-going><p><strong>${names.length}</strong> ${names.length === 1 ? 'other is' : 'others are'} going</p>
+  <ul>${names.map((n, i) => `<li${i >= FACES ? ' hidden' : ''}>${face(n, { alone: false })}<span>${esc(n)}</span></li>`).join('')}</ul>
+  ${names.length > FACES ? `<button type="button" class="link-btn" data-more-going>+${names.length - FACES} more</button>` : ''}</div>` : '');
+
+/** From this long before the start the page is about check-in; before that, about who's coming. */
+const CHECKIN_FROM = 2 * 36e5;
+const isEarly = (e) => phase(e) === 'upcoming' && !e.checkin_open && new Date(e.starts_at) - Date.now() > CHECKIN_FROM;
+
+/** "Blake, Kofi and you", "Ada, Blake, Kofi and 9 more": first names, me last. */
+function whoWords(b, ids, me) {
+  const names = ids.filter((id) => id !== me).map((id) => personName(b, id).split(/\s+/)[0]).sort((x, y) => x.localeCompare(y));
+  const say = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3 + (ids.includes(me) ? 1 : 0)} more`] : [...names, ...(ids.includes(me) ? ['you'] : [])];
+  return say.length > 1 ? `${say.slice(0, -1).join(', ')} and ${say.at(-1)}` : say.join('');
+}
+/** Before check-in, for whoever sees the answers: who hasn't said, everyone's answer as one bar with their faces, and my own. */
+function answersCard(b, e, { answers, myInvite, myRsvp, host, ctx }) {
+  const me = auth.user?.id;
+  const n = answers.none.length;
+  const button = remindButton(e, answers.none.map((uid) => ({ uid })), host, ctx);
+  const all = ANSWERS.reduce((sum, [k]) => sum + answers[k].length, 0);
+  const title = n ? `${n} ${n === 1 ? 'hasn\'t' : 'haven\'t'} answered` : all ? 'Everyone has answered' : 'Nobody is invited yet';
+  const faces = (ids) => `${ids.map((id) => personName(b, id)).sort((x, y) => x.localeCompare(y)).slice(0, FACES).map((name) => face(name)).join('')}${ids.length > FACES ? `<span class="muted small">+${ids.length - FACES}</span>` : ''}`;
+  return `<section class="card ev-answers${button.includes('data-remind>') ? ' os-next" data-next' : '"'} data-answers>
+    <div class="ev-ask-head">${kindTile('people', { name: '' }).replace('tone-gray', 'tone-blue')}<h2>${title}</h2>${n ? `<span class="muted ev-answers-who">${esc(whoWords(b, answers.none, me))}</span>` : ''}${button ? `<span class="ev-answers-do">${button}</span>` : ''}</div>
+    ${all ? `${answersBar(answers)}<div class="ev-says">${ANSWERS.map(([k, words, look]) => `<div><p><i class="ev-key is-${look}" aria-hidden="true"></i><span><b>${answers[k].length}</b> ${words}</span></p>
+      <div class="ev-faces">${answers[k].length ? faces(answers[k]) : '<span class="muted small">Nobody</span>'}</div></div>`).join('')}</div>` : ''}
+    ${answers.excused.length ? `<p class="muted small ev-answers-more">${answers.excused.length} excused</p>` : ''}
+    ${myInvite && !myInvite.excused ? `<div class="ev-answers-mine"><span class="muted">Your own answer</span>${rsvpButtons(e, myRsvp)}</div>` : ''}</section>`;
+}
+
 export async function renderEvent(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
@@ -58,15 +96,20 @@ export async function renderEvent(el, ctx) {
   const me = auth.user?.id;
   const host = runs(e);
   const lead = host || seesAll();
-  const [invitees, rsvps, attendance, log] = await Promise.all([ev.invitees(id), ev.rsvps(id), ev.attendance(id), lead && tab === 'log' ? ev.log(id) : []]);
+  // whoever sees every answer doesn't need the short list; the page opens without it when it can't be read
+  const asksGoing = !lead && e.ask_rsvp && Number(ctx.config.schemaVersion) >= GOING_SINCE && ['upcoming', 'now'].includes(phase(e));
+  const [invitees, rsvps, attendance, log, going] = await Promise.all([ev.invitees(id), ev.rsvps(id), ev.attendance(id), lead && tab === 'log' ? ev.log(id) : [],
+    asksGoing ? ev.going(id).catch(() => []) : []]);
   const myInvite = invitees.find((i) => i.user_id === me);
   const myRsvp = rsvps.find((r) => r.user_id === me) || null;
   const myAtt = attendance.find((a) => a.user_id === me);
   const p = phase(e);
-  const hostNames = [e.host_id, ...(e.cohosts || [])].filter(Boolean).map((x) => esc(personName(b, x)));
+  const early = isEarly(e);
+  const answers = lead && early && e.ask_rsvp ? answersOf(e, invitees, rsvps) : null;
 
   const shift = e.kind === 'shift';
-  const actions = host ? `${!e.cancelled_at ? (e.checkin_open ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : '<button type="button" class="btn btn-primary" data-open-screen>Open check-in and show the code</button>') : ''}
+  const actions = host ? `${!e.cancelled_at ? (e.checkin_open ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>`
+    : `<button type="button" class="btn${early || p === 'over' ? '' : ' btn-primary'}" data-open-screen title="Opens check-in and shows the code">${icon('people', 16)} Check-in code</button>`) : ''}
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
         ${shift ? `<a class="btn btn-ghost" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn btn-ghost" href="${eventHref(id, 'edit')}">Edit</a>`}
         ${!shift && mayCreate() ? `<a class="btn btn-ghost" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
@@ -75,38 +118,55 @@ export async function renderEvent(el, ctx) {
         <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : shift ? 'Cancel this shift' : 'Cancel the event'}</button>
         ${shift ? '' : '<button type="button" class="btn btn-ghost text-danger" data-delete-event>Delete</button>'}</div></details>` : '';
 
-  const myBlock = !myInvite && !myAtt ? (lead ? '' : '<p class="muted">You aren\'t invited to this event.</p>')
+  const myBlock = answers ? '' : !myInvite && !myAtt ? (lead ? '' : '<p class="muted">You aren\'t invited to this event.</p>')
     : myAtt ? `<p class="ev-mine" data-me-in>✓ You checked in ${esc(fmtDateTime(myAtt.checked_in_at))}${myAtt.late ? ' (late)' : ''}.</p>`
     : e.cancelled_at ? ''
     : `${e.checkin_open ? `<p><a class="btn btn-primary" href="#/events/checkin/${esc(id)}" data-check-in="${esc(id)}">I'm here: check in</a></p>` : ''}
        ${myInvite?.excused ? `<p class="muted">You're excused${myInvite.excused_note ? `: ${esc(myInvite.excused_note)}` : ''}.</p>` : ''}
-       ${e.ask_rsvp && p !== 'over' ? `<div class="ev-mine"><span>Are you going?</span> ${rsvpButtons(e, myRsvp)}</div>` : ''}
+       ${e.ask_rsvp && p !== 'over' ? `<div class="ev-mine"><span>Are you going?</span> ${rsvpButtons(e, myRsvp)}</div>${
+    asksGoing ? '<p class="hint">Everyone invited can see who\'s going. Only the hosts and leads see the other answers.</p>' : ''}` : ''}
        ${p === 'over' && myInvite ? `<p>${standingChip(standing(e, { invited: true, excused: myInvite.excused, rsvp: myRsvp }))}</p>` : ''}`;
 
-  el.innerHTML = `${takeFlash()}${header(esc(e.title), `${shift ? '<span class="chip-tone tone-purple">Shift</span> ' : ''}${categoryChip(b, e.category_id)} ${phaseChip(e)}${shift ? ` <a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}`, actions)}
+  const hosts = [e.host_id, ...(e.cohosts || [])].filter(Boolean);
+  const others = hosts.filter((x) => x !== me).map((x) => esc(personName(b, x))).join(', ');
+  const hosting = hosts.includes(me) ? `You're hosting${others ? ` with ${others}` : ''}` : others && `Hosted by ${others}`;
+  const farOff = Math.abs(new Date(e.starts_at) - Date.now()) > 300 * 864e5;   // the day alone could be another year's
+  const invited = esc(inviteWords(b, e));
+  const about = [`${shift ? 'On it' : 'Invited'}: ${shift ? peopleWords(invitees.length) : invited}${lead && !shift && !/^\d+ people$/.test(invited) ? ` (${invitees.length})` : ''}`,
+    e.late_after_min !== null && e.late_after_min !== undefined ? `late after ${e.late_after_min} min` : ''].filter(Boolean).join(' · ');
+  el.innerHTML = `${takeFlash()}<div class="page-header ev-head ev-head-event">${eventTile(e, 'lg')}
+    <div class="ev-facts"><h1>${esc(e.title)}</h1>
+      <div class="ev-row-facts">${whenChip(e)}${farOff ? fact('events', String(new Date(e.starts_at).getFullYear())) : ''}${eventFacts(b, e, { place: placeHtml(e) && `<span data-join-place>${placeHtml(e)}</span>` })}
+        ${hosting ? `<span class="ev-fact">${face(personName(b, hosts[0]), { alone: false })}<span>${hosting}</span></span>` : ''}</div>
+      <div class="ev-row-facts ev-about"><span>${about}</span>${shift ? `<a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}
+        ${['upcoming', 'now'].includes(p) ? '<button type="button" class="link-btn" data-calendar>Add to calendar</button>' : ''}</div></div>
+    ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>
     ${e.cancelled_at ? `<div class="alert alert-error" role="status"><strong>Cancelled.</strong> ${esc(e.cancel_note || '')}</div>` : ''}
     ${host && e.checkin_open && p === 'over' ? '<div class="alert alert-info" role="status" data-left-open>This event is over and check-in is still open. <button type="button" class="link-btn" data-close-checkin>Close it</button></div>' : ''}
     <div data-join-panel></div>
-    <section class="card ev-info">
-      <dl class="ev-facts">
-        <div><dt>When</dt><dd>${esc(whenText(e, { year: true }))}${['upcoming', 'now'].includes(p) ? ' <button type="button" class="btn btn-sm ev-cal-btn" data-calendar>Add to calendar</button>' : ''}</dd></div>
-        ${placeHtml(e) ? `<div><dt>Where</dt><dd data-join-place>${placeHtml(e)}</dd></div>` : ''}
-        <div><dt>Hosted by</dt><dd>${hostNames.join(', ') || '—'}</dd></div>
-        <div><dt>${shift ? 'On it' : 'Invited'}</dt><dd>${shift ? `${invitees.length} ${invitees.length === 1 ? 'person' : 'people'}` : esc(inviteWords(b, e))}</dd></div>
-        ${e.late_after_min !== null && e.late_after_min !== undefined ? `<div><dt>Late after</dt><dd>${e.late_after_min} min</dd></div>` : ''}
-      </dl>
+    ${answers ? answersCard(b, e, { answers, myInvite, myRsvp, host, ctx }) : ''}
+    ${e.notes || myBlock.trim() || going.length ? `<section class="card ev-info">
       ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes, { pictures: 'text' })}</div>` : ''}
       ${myBlock}
-    </section>
+      ${goingHtml(going)}
+    </section>` : ''}
     <div data-event-lesson></div>
+    ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
+    ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
+      <div data-lead></div>` : ''}
     <div data-event-files></div>
     <div class="card" data-event-comments></div>
-    ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
-    <div data-projects-card></div>
-    ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
-      <div data-lead></div>` : ''}`;
+    <div data-projects-card></div>`;
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
+  el.querySelector('[data-more-going]')?.addEventListener('click', (x) => {
+    const hidden = el.querySelectorAll('[data-going] li[hidden]');
+    hidden.forEach((li) => (li.hidden = false));
+    hidden[0].tabIndex = -1;
+    hidden[0].focus();
+    x.currentTarget.remove();
+  });
+  el.querySelector('[data-answers] [data-remind]')?.addEventListener('click', () => remind(answers.none.map((uid) => ({ uid })), { e, ctx }));
   bindLinkBox(el);
   bindJoin(el, e);
   lessonCard(el.querySelector('[data-event-lesson]'), e, ctx.config);
@@ -121,14 +181,14 @@ export async function renderEvent(el, ctx) {
   if (!lead) return;
   const box = el.querySelector('[data-lead]');
   if (tab === 'log') return void (box.innerHTML = logHtml(b, log));
-  attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx });
+  attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ctx });
 }
 
 function bindHostActions(el, e, ctx) {
   el.querySelector('[data-open-screen]')?.addEventListener('click', async (x) => {
     const btn = x.currentTarget;
     // Hours before it starts it's more likely a look at the screen than the real thing.
-    if (new Date(e.starts_at) - Date.now() > 2 * 36e5 && !await ask({ title: 'Open check-in now?', text: `It starts ${whenText(e)}. People can check in as soon as it's open.`, ok: 'Open check-in' })) return;
+    if (new Date(e.starts_at) - Date.now() > CHECKIN_FROM && !await ask({ title: 'Open check-in now?', text: `It starts ${whenText(e)}. People can check in as soon as it's open.`, ok: 'Open check-in' })) return;
     btn.disabled = true;
     if (await attempt(() => ev.setCheckin(e.id, true))) location.hash = eventHref(e.id, 'screen');
     else btn.disabled = false;
@@ -195,7 +255,8 @@ const wereHtml = (late = false) => `<fieldset class="ev-were"><legend>This event
 /** What to save as late: during the event the database works it out (null). */
 const wasLate = (e, form) => (phase(e) !== 'over' ? null : asksLate(e) && form?.elements.were.value === 'late');
 
-function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }) {
+/** early: before check-in the answers are the card above, and the numbers of who came would all be 0. */
+function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ctx }) {
   const s = eventStats({ events: [e], invitees, rsvps, attendance, org: b.org, divisions: b.divisions, subsystems: b.subsystems }, e);
   const questions = e.questions || [];
   const allColumns = [...BASE_COLUMNS, ...questions.map((q) => [`q:${q.id}`, q.label])];
@@ -240,12 +301,12 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
   const free = b.people.filter((x) => !attOf.has(x.id));   // who can still be checked in by hand
   const acts = host || seesAll();   // a column of buttons, and "Excuse everyone"
   const tile = (n, label, extra = '') => `<div class="ev-tile${extra}"><strong>${n}</strong><span>${label}</span></div>`;
-  box.innerHTML = `<section class="ev-tiles" data-tiles>
+  box.innerHTML = `${early ? '' : `<section class="ev-tiles" data-tiles>
       ${tile(s.invited, 'invited')}
       ${e.ask_rsvp ? tile(`${s.yes}<small> / ${s.maybe} / ${s.no}</small>`, 'going / maybe / can\'t') : ''}
       ${tile(s.came, 'came', ' is-good')}${s.walkIns ? tile(s.walkIns, 'walk-ins') : ''}${s.late ? tile(s.late, 'late') : ''}
       ${tile(s.excused, 'excused')}${phase(e) === 'over' ? tile(s.missed, 'missed', s.missed ? ' is-bad' : '') : ''}
-      ${tile(pct(s.turnout), 'turnout')}</section>
+      ${tile(pct(s.turnout), 'turnout')}</section>`}
     ${host && !e.cancelled_at ? `<section class="card ev-add"><form class="ev-add-form" data-add>
       <label for="ev-add-person">Check people in by hand</label>
       ${peoplePicker({ ...b, people: free }, 'person', mine.add, { id: 'ev-add-person' })}
@@ -263,7 +324,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
         <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button>
       </div>
       <div class="ev-silent" data-silent hidden><button type="button" class="btn btn-sm" data-copy-list="name">Copy names</button>
-        <button type="button" class="btn btn-sm" data-copy-list="email">Copy emails</button>${remindButton(e, silent, host, ctx)}</div>
+        <button type="button" class="btn btn-sm" data-copy-list="email">Copy emails</button>${early ? '' : remindButton(e, silent, host, ctx)}</div>
       <div data-table></div>
     </section>`;
 
@@ -451,7 +512,7 @@ function remindButton(e, silent, host, ctx) {
   const n = toRemind(silent);
   if (!host || !n || e.kind === 'shift' || phase(e) !== 'upcoming' || Number(ctx.config.schemaVersion) < EASIER_SINCE) return '';
   if (e.rsvp_asked_at && teamDay(e.rsvp_asked_at) === teamDay(Date.now())) return '<span class="muted small" data-reminded>Reminded today. You can remind them again tomorrow.</span>';
-  return `<button type="button" class="btn btn-sm btn-primary" data-remind>Remind ${peopleWords(n)}…</button>`;
+  return `<button type="button" class="btn btn-sm btn-primary" data-remind>${icon('bell', 16)} Remind ${peopleWords(n)}</button>`;
 }
 async function remind(silent, { e, ctx }) {
   const n = toRemind(silent);

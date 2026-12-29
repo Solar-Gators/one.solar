@@ -51,6 +51,14 @@ await test('days are Florida\'s: an evening there is still today, a moment count
   assert.equal(look.daysTo('2027-03-15', '2027-03-13'), 2);
 });
 
+await test('a calendar page: month, day and weekday, the whole date for a screen reader, a moment on its day in Florida', () => {
+  const said = (html) => html.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).join(' ');
+  assert.equal(said(look.calendarTile('2026-12-30')), 'Dec 30 Wed');
+  assert.match(look.calendarTile('2026-12-30'), /role="img" aria-label="Wednesday, December 30, 2026"/);
+  assert.equal(said(look.calendarTile('2027-01-01T02:00:00Z', { size: 'sm' })), 'Dec 31');
+  assert.deepEqual([look.calendarTile(null), look.calendarTile('soon')], ['', '']);
+});
+
 await test('a status fills in its workflow\'s order: empty before the start, a tick at the end, evenly between', () => {
   const flow = (...cats) => cats.map((category, i) => ({ id: i, workflow_id: 'w', sort: i, category }));
   assert.deepEqual(look.stepFills(flow('todo', 'doing', 'done')), [0, 1 / 2, 1]);
