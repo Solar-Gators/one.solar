@@ -165,4 +165,5 @@ export const MIGRATIONS = [
   '163_alumni_ask.sql',
   '164_pictures_everywhere.sql',
   '165_division_look.sql',
+  '166_whos_going.sql',
 ];

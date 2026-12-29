@@ -80,6 +80,8 @@ export const ev = {
   save: (id, p) => call('ev_save_event', { p_id: id, p }),
   /** 158: the same event at several times ([{ starts_at, ends_at }]): all saved or none; returns [{ id, starts_at }]. */
   saveRepeat: (p, times) => call('ev_save_repeat', { p, p_times: times }),
+  /** 166: the names of the others who are going, for someone invited: ['Ada Example', …]. */
+  going: (eventId) => call('ev_going', { p_event: eventId }),
   /** 158: remind everyone who hasn't answered, once a day; returns how many. */
   askAgain: (eventId) => call('ev_ask_again', { p_event: eventId }),
   remove: (id) => call('ev_delete_event', { p_id: id }),

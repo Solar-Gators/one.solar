@@ -13,7 +13,7 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 | Page | Who | What it's for |
 | --- | --- | --- |
 | **My schedule** | every member | **Needs you** (polls to answer, shifts to confirm, shifts offered to you); a **Check in now** card while check-in is open; **Coming up**: events you're invited to, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it), and your shifts, with clashes flagged; **Open sign-ups**; what you're running; and your own attendance this semester (events and shifts counted apart). |
-| **An event** | anyone invited | When, where, who's hosting, who's invited, the notes, your RSVP and whether you checked in. |
+| **An event** | anyone invited | When, where, who's hosting, who's invited, the notes, your RSVP and whether you checked in, and the names of the others who are going. |
 | **An event → Attendance** | its hosts, and leads with *See attendance* | The numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
 | **An event → Log** | the same | Every change: created, edited, check-in opened / closed, who checked in (scanned or by hand, and by whom), undone, excused. |
 | **Check-in screen** | hosts | Full screen for a projector or a laptop at the door: a QR code that changes every 30 seconds, the same code in big letters to type, a countdown, how many are in and the last few names. **Close check-in** when everyone's in. |
@@ -131,6 +131,12 @@ Inbox and, if they take invitation emails, an email. Once a day for each event.
 "Are you coming?" in the Inbox has **Going**, **Maybe** and **Can't make it** (with a reason, if they like). The line goes once
 it's answered; Undo brings it back.
 
+### Who else is going
+
+People invited to an event see the names of the others who answered **Going**, until it's over. Only that: not who said Maybe or
+Can't make it, no reasons, not who hasn't answered, and not who came. Whoever isn't on its list sees no names; someone with
+its link is on the list once they've joined. Someone a host excused isn't shown. Hosts and leads with *See attendance* still see every answer.
+
 ### Stats
 
 Filters (remembered in this browser): semester (Spring = January–April, Summer = May–July, Fall = August–December),
@@ -163,7 +169,7 @@ checked in; the others count once it's over.
 
 | Permission | Lets you | Given by default to |
 | --- | --- | --- |
-| *(any member)* | See events you're invited to, RSVP, check in, see your own attendance | everyone accepted onto the team |
+| *(any member)* | See events you're invited to and who else is going, RSVP, check in, see your own attendance | everyone accepted onto the team |
 | **Create events** (`events.create`) | Create events, host them, edit the categories and question sets | Subsystem Lead, Chief Engineer, E-board, Admin |
 | **See attendance** (`events.attendance`) | See every event, every attendance list and the stats; excuse people | Subsystem Lead, Chief Engineer, E-board, Admin |
 
@@ -295,6 +301,8 @@ optionally runs them every 15 minutes from the database.
 - **Easier events** (`157_easier_events.sql`): `ev_save_event` takes `tell_moved` and says how many were `told`; `ev_ask_again`
   reminds (`ev_events.rsvp_asked_at` keeps it to once a day); `ev_save_repeat` saves the same event at several times. All send
   `event_invite` emails and `os_notices` lines (`event_moved`, `event_ask`), which `my_notice_updates` shows only while they're true.
+- **Who else is going** (`166_whos_going.sql`): `ev_going(event)` gives the names of the others whose answer is `yes`, to someone in
+  `ev_invitees`. Who may read `ev_rsvps` didn't change.
 - **Scheduling** (`075_scheduling.sql`): `ev_polls`, `ev_poll_invitees`, `ev_availability` (one row per person and
   poll; `marks` is `{ "YYYY-MM-DD": "0120…" }`, one character per slot: 0 not free, 1 free, 2 maybe; a shift poll is
   `{ shiftId: "1" }`); `ev_schedules`, `ev_schedule_invitees`, `ev_series` (the repeat rule as JSON, plus skipped
@@ -327,6 +335,7 @@ optionally runs them every 15 minutes from the database.
   telling people an event moved, reminding, checking in several people and afterwards, every week, and answering in the Inbox.
 - [`tests/e2e/runningEvents.spec.mjs`](../tests/e2e/runningEvents.spec.mjs): the end that follows the start, one button for check-in and
   its screen, check-in left open, Copy link, several people on a shift at once, Approve all, and poll and schedule forms coming back.
+- [`tests/whosGoing.test.mjs`](../tests/whosGoing.test.mjs): who sees the names of the people going, and that nothing else comes along.
 - [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
   what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,

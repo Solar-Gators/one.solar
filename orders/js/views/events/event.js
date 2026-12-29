@@ -9,6 +9,7 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { renderAttachments } from '../../attachments.js';
 import { activityFeed } from '../../activity.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
+import { face } from '../../../../shared/look.js';
 import { ask } from '../../../../shared/ask.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { ev } from '../../events/api.js';
@@ -44,6 +45,15 @@ const LOG_WORDS = {
 /** Log lines about a number of people instead of one. */
 const COUNTED = { told_moved: (n) => `told ${peopleWords(n)} it moved`, asked_again: (n) => `reminded ${peopleWords(n)} to answer` };
 
+/** The database says who else is going (166). */
+const GOING_SINCE = 166;
+/** This many faces, then "+23". */
+const FACES = 12;
+/** Who else said they're going, for someone invited: names only. Nothing while nobody has. */
+const goingHtml = (names) => (names.length ? `<div class="ev-going" data-going><p><strong>${names.length}</strong> ${names.length === 1 ? 'other is' : 'others are'} going</p>
+  <ul>${names.map((n, i) => `<li${i >= FACES ? ' hidden' : ''}>${face(n, { alone: false })}<span>${esc(n)}</span></li>`).join('')}</ul>
+  ${names.length > FACES ? `<button type="button" class="link-btn" data-more-going>+${names.length - FACES} more</button>` : ''}</div>` : '');
+
 export async function renderEvent(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
@@ -58,7 +68,10 @@ export async function renderEvent(el, ctx) {
   const me = auth.user?.id;
   const host = runs(e);
   const lead = host || seesAll();
-  const [invitees, rsvps, attendance, log] = await Promise.all([ev.invitees(id), ev.rsvps(id), ev.attendance(id), lead && tab === 'log' ? ev.log(id) : []]);
+  // whoever sees every answer doesn't need the short list; the page opens without it when it can't be read
+  const asksGoing = !lead && e.ask_rsvp && Number(ctx.config.schemaVersion) >= GOING_SINCE && ['upcoming', 'now'].includes(phase(e));
+  const [invitees, rsvps, attendance, log, going] = await Promise.all([ev.invitees(id), ev.rsvps(id), ev.attendance(id), lead && tab === 'log' ? ev.log(id) : [],
+    asksGoing ? ev.going(id).catch(() => []) : []]);
   const myInvite = invitees.find((i) => i.user_id === me);
   const myRsvp = rsvps.find((r) => r.user_id === me) || null;
   const myAtt = attendance.find((a) => a.user_id === me);
@@ -80,7 +93,8 @@ export async function renderEvent(el, ctx) {
     : e.cancelled_at ? ''
     : `${e.checkin_open ? `<p><a class="btn btn-primary" href="#/events/checkin/${esc(id)}" data-check-in="${esc(id)}">I'm here: check in</a></p>` : ''}
        ${myInvite?.excused ? `<p class="muted">You're excused${myInvite.excused_note ? `: ${esc(myInvite.excused_note)}` : ''}.</p>` : ''}
-       ${e.ask_rsvp && p !== 'over' ? `<div class="ev-mine"><span>Are you going?</span> ${rsvpButtons(e, myRsvp)}</div>` : ''}
+       ${e.ask_rsvp && p !== 'over' ? `<div class="ev-mine"><span>Are you going?</span> ${rsvpButtons(e, myRsvp)}</div>${
+    asksGoing ? '<p class="hint">Everyone invited can see who\'s going. Only the hosts and leads see the other answers.</p>' : ''}` : ''}
        ${p === 'over' && myInvite ? `<p>${standingChip(standing(e, { invited: true, excused: myInvite.excused, rsvp: myRsvp }))}</p>` : ''}`;
 
   el.innerHTML = `${takeFlash()}${header(esc(e.title), `${shift ? '<span class="chip-tone tone-purple">Shift</span> ' : ''}${categoryChip(b, e.category_id)} ${phaseChip(e)}${shift ? ` <a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}`, actions)}
@@ -97,6 +111,7 @@ export async function renderEvent(el, ctx) {
       </dl>
       ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes, { pictures: 'text' })}</div>` : ''}
       ${myBlock}
+      ${goingHtml(going)}
     </section>
     <div data-event-lesson></div>
     <div data-event-files></div>
@@ -107,6 +122,13 @@ export async function renderEvent(el, ctx) {
       <div data-lead></div>` : ''}`;
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());
+  el.querySelector('[data-more-going]')?.addEventListener('click', (x) => {
+    const hidden = el.querySelectorAll('[data-going] li[hidden]');
+    hidden.forEach((li) => (li.hidden = false));
+    hidden[0].tabIndex = -1;
+    hidden[0].focus();
+    x.currentTarget.remove();
+  });
   bindLinkBox(el);
   bindJoin(el, e);
   lessonCard(el.querySelector('[data-event-lesson]'), e, ctx.config);

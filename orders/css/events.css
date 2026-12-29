@@ -51,6 +51,12 @@
 .ev-cal-how { margin: 10px 0; }
 .ev-cal-how ul { margin: 6px 0 0; padding-left: 18px; }
 .ev-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+/* Who else is going (166) */
+.ev-going { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.ev-going p { margin: 0 0 8px; }
+.ev-going ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.ev-going li:not([hidden]) { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; }
+.ev-going .link-btn { margin-top: 8px; }
 .ev-more { position: relative; }
 .ev-more > summary { list-style: none; }
 .ev-more > summary::-webkit-details-marker { display: none; }
