@@ -244,6 +244,35 @@ await test('H: an invitation is answered as the person, only their own, and only
 });
 
 const orders = () => all('select request_number, status, created_by, requester, title, already_paid from requests order by created_at, request_number');
+await test('I: an order is only ever a draft of the person\'s own, with the form\'s rules, and says what is still missing', async () => {
+  const items = [{ name: 'M5 screw', vendor: 'McMaster', quantity: 4, unit_price: 0.5, link: 'https://example.com/m5' }];
+  const a = await good(mem, 'create_order_draft', { title: 'Screws', shipping: 3, items });
+  assert.match(a.done, /NOT submitted/);
+  assert.match(a.page, new RegExp(`/orders/#/requests/${a.number}/edit$`));
+  assert.ok(a.still_needed.includes('Justification'));
+  const o = (await orders()).find((x) => x.request_number === a.number);
+  assert.deepEqual([o.status, o.created_by, o.requester], ['Draft', mem, 'Mel Member']);
+  assert.equal((await good(mem, 'create_order_draft', { title: 'Screws', shipping: 3, items })).number, a.number, 'asked twice, saved once');
+  await no(/no order/, other, 'get_order', { id: a.number });
+  const paid = await good(mem, 'create_order_draft', { title: 'Tape', already_paid: true, paid_on: '2026-01-05', items });
+  assert.ok(paid.still_needed.some((x) => /receipt/.test(x)), 'a refund needs its receipt, on the site');
+  assert.equal((await one('select status from requests where request_number = $1', [paid.number])).status, 'Draft');
+  assert.ok(!(await all(`select 1 from requests where status = 'Submitted' and created_by = $1`, [mem])).length, 'nothing was submitted');
+  await no(/no question "Color"/, mem, 'create_order_draft', { title: 'x', answers: { Color: 'Red' } });
+  await no(/isn't something this takes/, mem, 'create_order_draft', { title: 'x', submit: true });
+  await no(/isn't a web address/, mem, 'create_order_draft', { title: 'x', items: [{ name: 'a', quantity: 1, unit_price: 1, link: 'javascript:alert(1)' }] });
+  await onlyFor('orders', 'create_order_draft', { title: 'x' });
+});
+await test('I: "order again" copies what the person may see, never the reason, the day or who asked, and not someone\'s draft', async () => {
+  await setting('layout', { leadOnly: LEADS });
+  const r = await good(mem, 'create_order_draft', { again: 'QO-1' });
+  const o = await one('select * from requests where request_number = $1', [r.number]);
+  const it = await one('select * from request_items where request_id = $1', [o.id]);
+  assert.deepEqual([o.status, o.title, o.requester, o.justification, o.needed_by, o.subsystem, it.item_name, it.vendor], ['Draft', 'Copper bars', 'Mel Member', '', null, '', 'Bar', '']);
+  assert.match(r.not_shown, /vendor/);
+  await setting('layout', { leadOnly: [] });
+  await no(/no order/, mem, 'create_order_draft', { again: 'QO-2' });
+});
 
 // The Build Space with its forms
 const build = await by(admin, 'pm_save_project', null, { key: 'QB', name: 'Quick build', template_id: (await one(`select id from pm_templates where name like 'Build%'`)).id });

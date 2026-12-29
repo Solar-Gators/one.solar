@@ -202,10 +202,10 @@ await test('level 1 reads only, level 2 can not ask for admin things, and ai_too
   await refused('level', null, mem, 'create_item', { title: 'x', space: 'opn' });
   await refused('level', null, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await by(mem, 'ai_set_level', CLAUDE, 'act');
-  assert.equal((await tools(mem)).length, 18);
+  assert.equal((await tools(mem)).length, 19);
   await refused('level', null, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
   await by(mem, 'ai_set_level', CLAUDE, 'admin');
-  assert.equal((await tools(mem)).length, 21);
+  assert.equal((await tools(mem)).length, 22);
   // The steps behind ai_run ask again, so going around it gains nothing.
   await by(mem, 'ai_set_level', CLAUDE, 'read');
   await assert.rejects(as(mem, () => call('ai_act', 'create_item', { title: 'x', space: 'opn' }), CLAUDE), /isn't allowed/);

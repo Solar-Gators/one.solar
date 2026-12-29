@@ -94,6 +94,11 @@
   "returns": "void",
   "anon": false
  },
+ "ai_draft_needs": {
+  "args": "p_request jsonb, p_items jsonb, p_paid boolean",
+  "returns": "text[]",
+  "anon": false
+ },
  "ai_end": {
   "args": "p_log bigint, p_ok boolean, p_data jsonb",
   "returns": "jsonb",
@@ -189,9 +194,19 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_order_answers": {
+  "args": "p_fields jsonb, p_answers jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_order_category": {
   "args": "o requests, p_finances boolean, p_not jsonb",
   "returns": "text",
+  "anon": false
+ },
+ "ai_order_draft": {
+  "args": "a jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_order_subsystem": {

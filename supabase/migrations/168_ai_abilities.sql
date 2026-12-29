@@ -269,6 +269,7 @@ as $catalog$ select $json$[
  {"name":"create_item","app":"projects","level":"act","title":"Create a Workbench item","description":"Add an item to a Space, as this person. Also sends a request to Build, like a 3D print. Say what still has to be added on the site.","props":{"title":{"type":"string","minLength":1,"maxLength":300},"space":{"type":"string","maxLength":200,"description":"Key or name. The Space of their main subsystem if left out"},"type":{"type":"string","maxLength":100,"description":"Kind of work, like 3D print"},"answers":{"type":"object","free":true,"description":"The form's questions and answers. If one is missing, you are told what the form asks"},"description":{"type":"string","maxLength":20000},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]},
  {"name":"update_item","app":"projects","level":"act","title":"Update a Workbench item","description":"Change an item, as this person. Only what you give changes; an empty due or assignee clears it.","props":{"id":{"type":"string","maxLength":60,"description":"Its key"},"version":{"type":"integer","description":"The one get_item gave you. Needed for description and answers"},"changes":{"type":"object","props":{"title":{"type":"string","minLength":1,"maxLength":300},"description":{"type":"string","maxLength":20000,"description":"The whole new text"},"answers":{"type":"object","free":true,"description":"By question"},"state":{"type":"string","minLength":1,"maxLength":100,"description":"Where it moves to"},"reason":{"type":"string","maxLength":5000,"description":"For a move that asks for one"},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"},"tick":{"type":"array","maxItems":50,"description":"Steps that are done, by their text or number"},"untick":{"type":"array","maxItems":50}}}},"required":["id","changes"]},
  {"name":"answer_event","app":"events","level":"act","title":"Answer an invitation","description":"Say whether this person comes to an event they're invited to. Only when they told you their answer.","props":{"id":{"type":"string","format":"uuid","description":"From list_events or my_work"},"answer":{"type":"string","enum":["going","maybe","cant"]},"reason":{"type":"string","maxLength":500}},"required":["id","answer"]},
+ {"name":"create_order_draft","app":"orders","level":"act","title":"Draft an order","description":"Save an order request as this person's own draft, new or the same as an earlier one. It never submits it: give them the link to check and submit it themselves.","props":{"again":{"type":"string","maxLength":60,"description":"Number of an order to copy. Anything else you give replaces what it had"},"title":{"type":"string","minLength":1,"maxLength":200},"subsystem":{"type":"string","maxLength":120},"budget_line":{"type":"string","maxLength":200},"priority":{"type":"string","maxLength":60},"needed_by":{"type":"string","format":"date"},"reason":{"type":"string","maxLength":20000,"description":"Why it is needed"},"already_paid":{"type":"boolean","description":"They bought it with their own money and want it paid back"},"paid_on":{"type":"string","format":"date"},"answers":{"type":"object","free":true,"description":"Other questions on the form"},"shipping":{"type":"number","description":"For the whole order"},"items":{"type":"array","maxItems":50,"description":"All from one vendor","items":{"props":{"name":{"type":"string","minLength":1,"maxLength":300},"vendor":{"type":"string","maxLength":200},"link":{"type":"string","maxLength":2000},"part_number":{"type":"string","maxLength":200},"quantity":{"type":"number"},"unit_price":{"type":"number"},"notes":{"type":"string","maxLength":2000},"answers":{"type":"object","free":true}},"required":["name"]}}}},
  {"name":"vault_add_folder","app":"vault","level":"act","title":"Add a Vault folder","description":"Add a folder in the PLM Vault, where this person may.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160}},"required":["parent","name"]},
  {"name":"vault_add_file","app":"vault","level":"act","title":"Add a Vault file","description":"Add a file's link or PDM path to a Vault folder. It uploads nothing.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160},"link":{"type":"string","maxLength":2000},"path":{"type":"string","maxLength":500,"description":"Where it is in PDM"}},"required":["parent","name"]},
  {"name":"request_role_change","app":"people","level":"admin","title":"Ask to change roles","description":"Ask to give someone exactly these roles. Nothing changes until this person approves it on the one.solar website.","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"roles":{"type":"array","maxItems":20,"description":"All the roles they should have after it"}},"required":["person","roles"]},
@@ -779,6 +780,135 @@ end;
 $$;
 --H]
 
+--[I
+/** Answers to the order form's own questions, by their words: { key: answer }. */
+create or replace function public.ai_order_answers(p_fields jsonb, p_answers jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare k text; v jsonb; f jsonb; v_out jsonb := '{}';
+begin
+  for k, v in select * from jsonb_each(coalesce(nullif(p_answers, 'null'), '{}')) loop
+    select x into f from jsonb_array_elements(p_fields) x where lower(btrim(k)) in (lower(btrim(x ->> 'label')), lower(x ->> 'key')) and x -> 'builtin' is distinct from 'true' limit 1;
+    if f is null then
+      raise exception 'The form has no question "%".%', left(k, 80), coalesce(' It also asks: ' || (select string_agg((x ->> 'label') || coalesce(' (' || (select string_agg(o, ', ') from jsonb_array_elements_text(case when jsonb_typeof(x -> 'options') = 'array' then x -> 'options' else '[]' end) o) || ')', ''), ', ')
+        from jsonb_array_elements(p_fields) x where x -> 'builtin' is distinct from 'true') || '.', '');
+    end if;
+    v_out := v_out || jsonb_build_object(f ->> 'key', case v when 'true' then 'Yes' when 'false' then 'No' else v #>> '{}' end);
+  end loop;
+  return v_out;
+end;
+$$;
+
+/** What the form will still ask before a draft can be sent. It reads only the form; the rule for "show only when" isn't open to the pages. */
+create or replace function public.ai_draft_needs(p_request jsonb, p_items jsonb, p_paid boolean)
+returns text[] language sql stable security definer set search_path = public, pg_temp
+as $$
+  with form as (select value as v from app_settings where key = 'form'),
+  r as (select f, n from form, jsonb_array_elements(v -> 'requestFields') with ordinality x(f, n) where f -> 'hidden' is distinct from 'true' and f ->> 'type' is distinct from 'section'),
+  i as (select f, n from form, jsonb_array_elements(v -> 'itemFields') with ordinality x(f, n) where f -> 'hidden' is distinct from 'true')
+  select coalesce(array_agg(label order by part, n), '{}') from (
+    select 1 as part, n, f ->> 'label' as label from r where f -> 'required' = 'true' and not (p_paid and f ->> 'key' in ('needed_by', 'priority')) and field_visible(f, p_request, null)
+      and coalesce(case when f -> 'builtin' = 'true' then p_request ->> (f ->> 'key') else p_request -> 'data' ->> (f ->> 'key') end, '') = ''
+    union all
+    select 2, n, f ->> 'label' from i where (f -> 'required' = 'true' or f ->> 'key' in ('quantity', 'unit_price')) and f ->> 'key' <> 'shipping_cost' and not (p_paid and f ->> 'key' in ('product_link', 'part_number'))
+      and exists (select 1 from jsonb_array_elements(p_items) e where field_visible(f, p_request, e) and coalesce(case when f -> 'builtin' = 'true' then e ->> (f ->> 'key') else e -> 'data' ->> (f ->> 'key') end, '') = '')
+    union all select 3, 1, 'at least one item' where jsonb_array_length(p_items) = 0) x
+  where (select is_member());
+$$;
+
+/** An order saved as this person's own draft: their request form, never submitted. */
+create or replace function public.ai_order_draft(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare
+  v_form  jsonb := (select value from app_settings where key = 'form');
+  -- what the form shows: not hidden, and answers only
+  v_rf    jsonb := (select coalesce(jsonb_agg(y order by n), '[]') from jsonb_array_elements(v_form -> 'requestFields') with ordinality x(y, n) where y -> 'hidden' is distinct from 'true' and y ->> 'type' is distinct from 'section');
+  v_if    jsonb := (select coalesce(jsonb_agg(y order by n), '[]') from jsonb_array_elements(v_form -> 'itemFields') with ordinality x(y, n) where y -> 'hidden' is distinct from 'true' and y ->> 'type' is distinct from 'section');
+  v_not   jsonb := ai_not_shown();
+  v_paid  boolean := coalesce((a ->> 'already_paid')::boolean, false);
+  o       requests;
+  l       record;
+  f       jsonb;
+  r       jsonb := '{"data": {}}';
+  v_items jsonb := '[]';
+  j       jsonb;
+  v_ship  numeric;
+  v_token uuid;
+  v_num   text;
+  v_need  text[];
+  v_budget text := (select y ->> 'key' from jsonb_array_elements(v_form -> 'requestFields') y where y ->> 'type' = 'budget' and y -> 'hidden' is distinct from 'true' limit 1);
+begin
+  if btrim(coalesce(a ->> 'again', '')) <> '' then
+    select * into o from requests where id = ai_order(a ->> 'again');
+    -- "Order again": the same answers, except who asks, when it is needed and why
+    for f in select * from jsonb_array_elements(v_rf) loop
+      continue when f ->> 'key' in ('requester', 'needed_by', 'justification') or not ai_shows(v_not, o.created_by, 'request:' || (f ->> 'key'));
+      if f -> 'builtin' = 'true' then r := r || jsonb_build_object(f ->> 'key', to_jsonb(o) -> (f ->> 'key'));
+      elsif coalesce(o.data ->> (f ->> 'key'), '') <> '' then r := jsonb_set(r, array['data', f ->> 'key'], o.data -> (f ->> 'key')); end if;
+    end loop;
+    -- a choice that isn't on the form's list any more is chosen again
+    if not coalesce(v_form -> 'subsystems' ? (r ->> 'subsystem'), true) then r := r - 'subsystem'; end if;
+    if not coalesce(v_form -> 'priorities' ? (r ->> 'priority'), true) then r := r - 'priority'; end if;
+    if a -> 'items' is null then
+      for l in select * from request_items i where i.request_id = o.id order by i.position loop
+        j := '{"data": {}}';
+        for f in select * from jsonb_array_elements(v_if) loop
+          continue when not ai_shows(v_not, o.created_by, 'item:' || (f ->> 'key'));
+          if f -> 'builtin' = 'true' then j := j || jsonb_build_object(f ->> 'key', to_jsonb(l) -> (f ->> 'key'));
+          elsif coalesce(l.data ->> (f ->> 'key'), '') <> '' then j := jsonb_set(j, array['data', f ->> 'key'], l.data -> (f ->> 'key')); end if;
+        end loop;
+        v_items := v_items || j;
+      end loop;
+    end if;
+  end if;
+
+  r := r || jsonb_strip_nulls(jsonb_build_object('requester', (select full_name from profiles where id = auth.uid()), 'title', a ->> 'title', 'subsystem', a ->> 'subsystem',
+    'priority', a ->> 'priority', 'needed_by', a ->> 'needed_by', 'justification', a ->> 'reason'));
+  if a ->> 'budget_line' is not null then
+    if v_budget is null then raise exception 'The form doesn''t ask for a budget line.'; end if;
+    r := jsonb_set(r, array['data', v_budget], a -> 'budget_line');
+  end if;
+  r := jsonb_set(r, '{data}', (r -> 'data') || ai_order_answers(v_rf, a -> 'answers'));
+  for j in select * from jsonb_array_elements(coalesce(nullif(a -> 'items', 'null'), '[]')) loop
+    v_items := v_items || jsonb_build_object('item_name', j -> 'name', 'vendor', j -> 'vendor', 'product_link', j -> 'link', 'part_number', j -> 'part_number', 'quantity', j -> 'quantity', 'unit_price', j -> 'unit_price', 'notes', j -> 'notes',
+      'data', ai_order_answers(v_if, j -> 'answers'));
+  end loop;
+  -- the form starts with these; what was said wins
+  for f in select * from jsonb_array_elements(v_rf) loop
+    continue when coalesce(f ->> 'default', '') = '';
+    if f -> 'builtin' = 'true' then if coalesce(r ->> (f ->> 'key'), '') = '' then r := r || jsonb_build_object(f ->> 'key', f -> 'default'); end if;
+    elsif coalesce(r -> 'data' ->> (f ->> 'key'), '') = '' then r := jsonb_set(r, array['data', f ->> 'key'], f -> 'default'); end if;
+  end loop;
+  if v_paid then r := r || jsonb_build_object('already_paid', true, 'paid_on', coalesce(a ->> 'paid_on', ''), 'needed_by', '', 'priority', '');
+  elsif a ->> 'paid_on' is not null then raise exception '"paid_on" goes with "already_paid".'; end if;
+  v_ship := nullif(a ->> 'shipping', '')::numeric;
+  if v_ship is not null then
+    if jsonb_array_length(v_items) = 0 then raise exception 'Shipping goes with items.'; end if;
+    v_items := (select jsonb_agg(e || jsonb_build_object('shipping_cost', case when n = 1 then v_ship::text else '' end) order by n) from jsonb_array_elements(v_items) with ordinality y(e, n));
+  end if;
+  if btrim(coalesce(r ->> 'title', '')) = '' then raise exception 'Give the order a "title".'; end if;
+  -- one vendor, address and list of choices: checked where every request is
+
+  -- the same draft asked for twice in a day (a lost connection) is one draft
+  v_token := md5(auth.uid() || ' ai draft ' || os_day(now()) || r::text || v_items::text)::uuid;
+  if exists (select 1 from requests where created_by = auth.uid() and client_token = v_token and status <> 'Draft') then v_token := gen_random_uuid(); end if;
+  v_num := save_request_once(v_token, r, v_items, 'draft');
+  if (select status from requests where request_number = v_num) <> 'Draft' then raise exception 'That didn''t stay a draft, so nothing was saved.'; end if;
+
+  v_need := ai_draft_needs(r, v_items, v_paid);
+  if v_paid then
+    if coalesce(a ->> 'paid_on', '') = '' then v_need := v_need || 'the day it was paid'::text; end if;
+    v_need := v_need || 'a picture of the receipt (only they can add it, on the site)'::text;
+  end if;
+  return jsonb_build_object('done', 'Saved as a draft, ' || v_num || '. It is NOT submitted.', 'number', v_num, 'page', ai_url('orders/#/requests/' || v_num || '/edit'),
+      'tell_them', 'Nobody sees this until they submit it. Give them the link to check it and submit it themselves.')
+    || case when v_need <> '{}' then jsonb_build_object('still_needed', v_need) else '{}' end
+    || case when o.id is not null and o.created_by is distinct from auth.uid() then ai_not_shown_says(v_not, array(select jsonb_array_elements_text(v_not))) else '{}' end;
+end;
+$$;
+--I]
+
 -- 130's, with the parts above
 create or replace function public.ai_act(p_tool text, a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
@@ -809,6 +939,7 @@ begin
   elsif p_tool = 'create_item' then return ai_create_item(a);
   elsif p_tool = 'update_item' then return ai_update_item(a);
   elsif p_tool = 'answer_event' then return ai_answer_event(a);   --H
+  elsif p_tool = 'create_order_draft' then return ai_order_draft(a);   --I
   elsif p_tool = 'vault_add_folder' then
     return jsonb_build_object('done', 'Folder added.', 'id', (vault_add_folders((a ->> 'parent')::uuid, array[a ->> 'name']))[1]);
   elsif p_tool = 'vault_add_file' then
@@ -831,7 +962,7 @@ begin
       a := jsonb_set(a, '{changes,description}', to_jsonb(os_pictures_back(a #>> '{changes,description}', (select i.description from pm_items i where i.id = ai_item(a ->> 'id')))));
     end if;
     v := case when p_tool like 'request\_%' then ai_ask(p_tool, a)
-              when p_tool in ('comment', 'create_item', 'update_item', 'answer_event', 'vault_add_folder', 'vault_add_file') then ai_act(p_tool, a)
+              when p_tool in ('comment', 'create_item', 'update_item', 'answer_event', 'create_order_draft', 'vault_add_folder', 'vault_add_file') then ai_act(p_tool, a)
               else ai_read(p_tool, a) end;
     if strpos(v::text, '(picture:') > 0 then v := os_picture_words(v::text)::jsonb; end if;
   exception when others then

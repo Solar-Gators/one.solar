@@ -23,7 +23,7 @@ export const LEVELS = [
     can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, and which evals there are'],
     cannot: ['Change or add anything', "See anything you can't"] },
   { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work.',
-    can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations'],
+    can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations', 'Save an order as a draft. You check it and submit it yourself'],
     cannot: ["Change anything you couldn't change yourself", 'Touch roles, settings or approvals'] },
   { key: 'admin', label: 'Changes and admin requests', short: 'Also asks for changes to roles, settings and orders. Each one waits until its person approves it on one.solar.',
     can: ['Everything in Everyday changes', 'Ask to change roles or settings, or to approve an order'],
