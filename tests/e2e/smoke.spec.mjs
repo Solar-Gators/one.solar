@@ -243,7 +243,7 @@ test.describe('signed in as an Admin', () => {
     await open(page, '/orders/', '#main-nav a');
     await page.locator('.os-side .os-places a', { hasText: 'People' }).click();
     await expect(page).toHaveURL(/\/people\//);
-    const row = page.locator('.os-people-row', { hasText: ADMIN.name || ADMIN.email }).first();
+    const row = page.locator('[data-user]', { hasText: ADMIN.name || ADMIN.email }).first();
     await expect(row).toBeVisible();
     await row.click();
     await expect(page).toHaveURL(/#\/people\/[0-9a-f-]{36}$/);
