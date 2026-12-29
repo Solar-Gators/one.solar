@@ -212,7 +212,7 @@ begin
       else pmx_default_config() end;
     if v_config is null then raise exception 'That template doesn''t exist any more.'; end if;
     perform pmx_apply_config(o.id, v_config, array['roles', 'workflows', 'types', 'fields', 'layouts', 'views', 'automations', 'settings']
-      || case when pmx_bool(p, 'include_items', true) then array['items'] else '{}'::text[] end, false, coalesce(nullif(p ->> 'start_date', '')::date, current_date));
+      || case when pmx_bool(p, 'include_items', true) then array['items'] else '{}'::text[] end, false, coalesce(nullif(p ->> 'start_date', '')::date, os_today()));
     if not exists (select 1 from pm_types where project_id = o.id) then raise exception 'That configuration has no work-item types.'; end if;
     v_role := pmx_level(o.id, 'manager');   -- 156: whoever makes a Space runs it
     insert into pm_members (project_id, user_id, role_id, added_by) values (o.id, auth.uid(), v_role, auth.uid());

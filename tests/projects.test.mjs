@@ -108,14 +108,14 @@ await test('070: the Engineering design template gives Design Review and Test th
   assert.ok(c.roles.find((r) => r.key === 'manager').caps.includes('workflows'));
 });
 
-await test('an Admin creates a project: it gets roles, a workflow and types, and they are its Project Administrator', async () => {
+await test('an Admin creates a project: it gets the levels, a workflow and types, and they run it', async () => {
   bat = await by(admin, 'pm_save_project', null, { key: 'bat', name: 'Battery Engineering' });
   assert.equal(bat.key, 'BAT');
-  assert.deepEqual((await all(`select key from pm_roles where project_id = $1 order by sort`, [bat.id])).map((r) => r.key), ['admin', 'manager', 'contributor', 'approver', 'viewer']);
+  assert.deepEqual((await all(`select key from pm_roles where project_id = $1 order by sort`, [bat.id])).map((r) => r.key), ['viewer', 'contributor', 'manager']);
   assert.deepEqual((await all(`select name from pm_statuses where project_id = $1 order by sort`, [bat.id])).map((r) => r.name), ['To Do', 'In Progress', 'In Review', 'Done']);
   assert.ok((await all(`select 1 from pm_types where project_id = $1`, [bat.id])).length >= 4);
   const m = await one(`select r.key from pm_members m join pm_roles r on r.id = m.role_id where m.project_id = $1 and m.user_id = $2`, [bat.id, admin]);
-  assert.equal(m.key, 'admin');
+  assert.equal(m.key, 'manager');
   assert.equal((await one(`select r.key from pm_projects p join pm_roles r on r.id = p.team_role_id where p.id = $1`, [bat.id])).key, 'viewer');
 });
 
@@ -146,8 +146,8 @@ await test('nobody can write a Projects table directly, even an Admin: every cha
 });
 
 await test('a private project is invisible to non-members: rows, search, functions; a team project is read-only for them', async () => {
-  private1 = await by(ce, 'pm_save_project', null, { key: 'SEC', name: 'Sponsor negotiations' });
-  private1 = await by(ce, 'pm_save_project', private1.id, { visibility: 'private' });
+  private1 = await by(ce, 'pm_save_project', null, { key: 'SEC', name: 'Sponsor negotiations', visibility: 'private' });
+  await rejects(by(ce, 'pm_save_project', private1.id, { visibility: 'team' }), /Only an Admin can move, hide or archive/, '42501');
   const task = await typeId(private1.id, 'Task');
   const secret = await create(ce, private1.id, task, 'Secret thing');
   for (const t of ['pm_projects', 'pm_items', 'pm_events', 'pm_types', 'pm_statuses', 'pm_roles', 'pm_members']) {
@@ -164,25 +164,17 @@ await test('a private project is invisible to non-members: rows, search, functio
   assert.equal(await visibleCount(admin, 'pm_items', 'project_id = $1', [private1.id]), 1);
   // team-visible BAT: a plain member is a Viewer
   assert.equal(await visibleCount(member, 'pm_projects', 'id = $1', [bat.id]), 1);
-  await rejects(create(member, bat.id, await typeId(bat.id, 'Task'), 'nope'), /Create items/, '42501');
+  await rejects(create(member, bat.id, await typeId(bat.id, 'Task'), 'nope'), /Only people who work in this Space/, '42501');
 });
 
-await test('members and roles: a project manager adds people without being an Admin, but can\'t hand out more than they have', async () => {
+await test('levels: whoever runs a project adds people to work in it or run it, without being an Admin', async () => {
   await by(admin, 'pm_set_member', bat.id, pmgr, await role(bat.id, 'manager'));
   await by(pmgr, 'pm_set_member', bat.id, member, await role(bat.id, 'contributor'));
-  await by(pmgr, 'pm_set_member', bat.id, approver, await role(bat.id, 'approver'));
-  // the manager role has no "configure", so it can't give out Project Administrator or edit that role (070: it does have "workflows")
-  await rejects(by(pmgr, 'pm_set_member', bat.id, other, await role(bat.id, 'admin')), /more than yours/, '42501');
-  await rejects(by(pmgr, 'pm_save_role', bat.id, await role(bat.id, 'contributor'), { name: 'Contributor', caps: ['view', 'configure'] }), /your own role can't do/, '42501');
-  assert.ok((await one(`select caps from pm_roles where id = $1`, [await role(bat.id, 'manager')])).caps.includes('workflows'), '070: Project Managers may change workflows');
-  await rejects(by(pmgr, 'pm_set_member', bat.id, admin, null), /more than yours/, '42501');
-  await rejects(by(member, 'pm_set_member', bat.id, other, await role(bat.id, 'viewer')), /Members and roles/, '42501');
+  await by(pmgr, 'pm_set_member', bat.id, approver, await role(bat.id, 'manager'));
+  await rejects(by(member, 'pm_set_member', bat.id, other, await role(bat.id, 'viewer')), /Only whoever runs this Space/, '42501');
   await rejects(by(admin, 'pm_set_member', bat.id, guest, await role(bat.id, 'viewer')), /on the team/);
-  await rejects(by(ce, 'pm_set_member', private1.id, ce, null), /has to be able to manage members/);
-  // a custom role
-  const r = await by(admin, 'pm_save_role', bat.id, null, { name: 'Test lead', caps: ['create', 'transition', 'approve'] });
-  assert.deepEqual(r.caps.sort(), ['approve', 'create', 'transition', 'view']);
-  await by(admin, 'pm_delete_role', r.id);
+  await rejects(by(pmgr, 'pm_save_project', bat.id, { team_role_id: await role(bat.id, 'manager') }), /nothing more/);
+  await rejects(by(pmgr, 'pm_save_project', bat.id, { archived: true }), /Only an Admin can/, '42501');
   const caps = await by(member, 'pm_my_caps');
   assert.deepEqual(caps[bat.id].sort(), ['assign', 'comment', 'create', 'edit', 'transition', 'view']);
   assert.equal(caps[private1.id], undefined);
@@ -212,7 +204,7 @@ await test('a workflow with custom statuses and transitions is saved as a whole,
     { id: tr.design, name: 'Start design', from_status: st.Draft, to_status: st['In Design'] },
     { id: tr.review, name: 'Send for review', from_status: st['In Design'], to_status: st['In Review'], require_fields: ['owner'] },
     { id: tr.approve, name: 'Approve', from_status: st['In Review'], to_status: st.Approved, require_approval: true, no_self_approval: true },
-    { id: tr.release, name: 'Release', from_status: st.Approved, to_status: st.Released, role_ids: [await role(bat.id, 'manager'), await role(bat.id, 'admin')], require_comment: true },
+    { id: tr.release, name: 'Release', from_status: st.Approved, to_status: st.Released, role_ids: [await role(bat.id, 'manager')], require_comment: true },
     { id: tr.rework, name: 'Needs rework', from_status: st['In Review'], to_status: st['In Design'], require_comment: true },
     { id: tr.reopen, name: 'Reopen', from_status: null, to_status: st.Draft },
   ];
@@ -226,7 +218,7 @@ await test('a workflow with custom statuses and transitions is saved as a whole,
   // without saying where "To Do" items go, it refuses: nothing is ever left without a status
   const err = await rejects(by(admin, 'pm_save_workflow', bat.id, wf.id, p), /Say which status they move to/, 'OS428');
   assert.match(err.detail, /To Do/);
-  await rejects(by(member, 'pm_save_workflow', bat.id, wf.id, p), /Workflows/, '42501');
+  await rejects(by(member, 'pm_save_workflow', bat.id, wf.id, p), /Only whoever runs this Space/, '42501');
   assert.equal((await by(pmgr, 'pm_save_workflow', bat.id, wf.id, { ...p, dry_run: true })).dry_run, true, '070: a Project Manager may change the workflow');
   const saved = await by(admin, 'pm_save_workflow', bat.id, wf.id, { ...p, mapping: { [old[0].id]: st.Draft } });
   assert.equal(saved.version, wf.version + 1);
@@ -258,7 +250,7 @@ await test('custom work-item types with their own level and allowed parents', as
   review = await by(admin, 'pm_save_type', bat.id, null, { name: 'Design Review', icon: '☑', color: 'orange', level: 1, defaults: { priority: 'high' } });
   assert.equal(designTask.workflow_id, wf.id);
   await rejects(by(admin, 'pm_save_type', bat.id, null, { name: 'design task' }), /duplicate|unique/i);
-  await rejects(by(member, 'pm_save_type', bat.id, null, { name: 'Mine' }), /Project settings/, '42501');
+  await rejects(by(member, 'pm_save_type', bat.id, null, { name: 'Mine' }), /Only whoever runs this Space/, '42501');
   const r = await create(admin, bat.id, review.id, 'PDR');
   assert.equal(r.priority, 'high', 'the type\'s default');
   await by(admin, 'pm_archive_item', r.id, true);
@@ -307,7 +299,7 @@ await test('a form layout decides which fields are required when creating and wh
     { title: 'Numbers', fields: [{ key: 'cf.cell_count' }, { key: 'due_date' }] }] });
   await by(admin, 'pm_save_layout', bat.id, { type_id: designTask.id, kind: 'edit', sections: [{ title: 'What', fields: [{ key: 'cf.chemistry', required: true }, { key: 'description' }] }] });
   await rejects(by(admin, 'pm_save_layout', bat.id, { kind: 'create', sections: [{ title: 'x', fields: [{ key: 'cf.nope' }] }] }), /field this project doesn't have/);
-  await rejects(by(member, 'pm_save_layout', bat.id, { kind: 'create', sections: [] }), /Project settings/, '42501');
+  await rejects(by(member, 'pm_save_layout', bat.id, { kind: 'create', sections: [] }), /Only whoever runs this Space/, '42501');
   const err = await rejects(create(member, bat.id, designTask.id, 'No chemistry'), /Fill in: Chemistry, Owner/, 'OS428');
   assert.deepEqual(JSON.parse(err.detail), ['cf.chemistry', 'owner']);
   const ok = await create(member, bat.id, designTask.id, 'With chemistry', { owner_id: member, custom: { chemistry: 'LFP' } });
@@ -352,14 +344,17 @@ await test('editing: a stale version is refused instead of overwriting someone e
   t1 = await item(t1.id);
 });
 
-await test('assigning someone else needs "Assign people"; a viewer can\'t edit at all', async () => {
-  await by(admin, 'pm_save_role', bat.id, await role(bat.id, 'approver'), { name: 'Approver', caps: ['view', 'comment', 'transition', 'approve', 'create'] });
-  const own = await create(approver, bat.id, review.id, 'Approver\'s own item');
-  await by(approver, 'pm_update_item', own.id, null, { title: 'Approver can edit their own' });
-  await rejects(by(approver, 'pm_update_item', own.id, null, { owner_id: member }), /Assign people/, '42501');
-  await rejects(by(approver, 'pm_update_item', t1.id, null, { title: 'not mine' }), /Edit items/, '42501');
-  await rejects(by(other, 'pm_update_item', t1.id, null, { title: 'viewer' }), /Edit items/, '42501');
+await test('someone who only sends requests changes their own item and gives it to nobody; a viewer can\'t edit at all', async () => {
+  const sends = (await one(`select public.pmx_level($1, 'requester') r`, [bat.id])).r;
+  await by(admin, 'pm_set_member', bat.id, approver, sends);
+  const own = await create(approver, bat.id, review.id, 'Their own item');
+  await by(approver, 'pm_update_item', own.id, null, { title: 'They can edit their own' });
+  await rejects(by(approver, 'pm_update_item', own.id, null, { owner_id: member }), /Only people who work in this Space/, '42501');
+  await rejects(by(approver, 'pm_update_item', t1.id, null, { title: 'not mine' }), /Only people who work in this Space/, '42501');
+  await rejects(by(other, 'pm_update_item', t1.id, null, { title: 'viewer' }), /Only people who work in this Space/, '42501');
   await by(other, 'pm_comment', t1.id, 'Viewers can comment', []);
+  await by(admin, 'pm_set_member', bat.id, approver, await role(bat.id, 'manager'));
+  await db.query(`delete from pm_roles where id = $1`, [sends]);
 });
 
 let epic;
@@ -389,7 +384,7 @@ await test('hierarchy: parents have to be higher up, in the same project, and ne
   assert.ok((await item(grand.id)).archived_at);
   await by(pmgr, 'pm_archive_item', epic.id, false);
   assert.equal((await item(grand.id)).archived_at, null);
-  await rejects(by(member, 'pm_archive_item', epic.id, true), /Archive and delete items/, '42501');
+  await rejects(by(member, 'pm_archive_item', epic.id, true), /Only whoever runs this Space/, '42501');
 });
 
 // ---- workflow engine -----------------------------------------------------------------------------------
@@ -401,7 +396,7 @@ await test('only moves the workflow has, from where the item is, are allowed', a
   await rejects(by(member, 'pm_transition', t1.id, uuid(), {}), /isn't part of this item's workflow/);
   const other1 = await transition(private1.id, 'Done');
   await rejects(by(member, 'pm_transition', t1.id, other1, {}), /isn't part of this item's workflow/);
-  await rejects(by(other, 'pm_transition', t1.id, tr.design, {}), /Move items between statuses/, '42501');
+  await rejects(by(other, 'pm_transition', t1.id, tr.design, {}), /Only people who work in this Space/, '42501');
   const moved = await by(member, 'pm_transition', t1.id, tr.design, { version: t1.version });
   assert.equal(moved.category, 'doing');
   assert.ok(moved.actual_start);
@@ -429,7 +424,7 @@ await test('an approval gate: a contributor\'s move waits; the owner can\'t appr
   assert.equal(res.pending, true);
   assert.equal((await item(t1.id)).status, 'In Review', 'not moved yet');
   await rejects(by(member, 'pm_transition', t1.id, tr.approve, {}), /already waiting for an approval/);
-  await rejects(by(member, 'pm_decide_approval', res.approval_id, true, ''), /Approve/, '42501');
+  await rejects(by(member, 'pm_decide_approval', res.approval_id, true, ''), /Only whoever runs this Space/, '42501');
   assert.equal((await one(`select count(*)::int c from pm_notifications where user_id = $1 and kind = 'review' and item_id = $2`, [approver, t1.id])).c, 1);
   await rejects(by(approver, 'pm_decide_approval', res.approval_id, false, ''), /Say why/);
   await by(approver, 'pm_decide_approval', res.approval_id, false, 'Numbers don\'t add up');
@@ -450,8 +445,7 @@ await test('an approval gate: a contributor\'s move waits; the owner can\'t appr
 });
 
 await test('a move limited to some roles is refused for everyone else, straight from the database', async () => {
-  await rejects(by(member, 'pm_transition', t1.id, tr.release, { comment: 'ship it' }), /Only Project (Manager|Administrator) or Project (Manager|Administrator) can make the move "Release"/, '42501');
-  await rejects(by(approver, 'pm_transition', t1.id, tr.release, { comment: 'ship it' }), /Only Project/, '42501');
+  await rejects(by(member, 'pm_transition', t1.id, tr.release, { comment: 'ship it' }), /Only whoever runs this Space can make the move "Release"/, '42501');
   const done = await by(pmgr, 'pm_transition', t1.id, tr.release, { comment: 'Released to manufacturing' });
   assert.equal(done.category, 'done');
   assert.equal(done.progress, 100);
@@ -459,7 +453,7 @@ await test('a move limited to some roles is refused for everyone else, straight 
 });
 
 await test('finished and formally accepted are separate: acceptance needs "Approve" and a finished item; reopening clears both', async () => {
-  await rejects(by(member, 'pm_accept', t1.id, true), /Approve/, '42501');
+  await rejects(by(member, 'pm_accept', t1.id, true), /Only whoever runs this Space/, '42501');
   const acc = await by(approver, 'pm_accept', t1.id, true);
   assert.ok(acc.accepted_at);
   assert.equal(acc.accepted_by, approver);
@@ -498,7 +492,7 @@ let chain;
 await test('dependencies: four kinds with lag, across projects, and never a loop', async () => {
   chain = [];
   for (const title of ['Cell selection', 'Module design', 'Enclosure design', 'Pack assembly']) chain.push(await create(member, bat.id, review.id, title, { owner_id: member }));
-  await rejects(by(member, 'pm_link', { from: chain[0].id, to: chain[1].id }), /Plan and schedule/, '42501');
+  await rejects(by(member, 'pm_link', { from: chain[0].id, to: chain[1].id }), /Only whoever runs this Space/, '42501');
   await by(pmgr, 'pm_link', { from: chain[0].id, to: chain[1].id, kind: 'FS' });
   await by(pmgr, 'pm_link', { from: chain[1].id, to: chain[2].id, kind: 'SS', lag_days: 2 });
   await by(pmgr, 'pm_link', { from: chain[2].id, to: chain[3].id, kind: 'FF', lag_days: -1 });
@@ -576,12 +570,12 @@ await test('saved views: personal ones are private; sharing with a project needs
   assert.equal(mine.sharing, 'private');
   assert.equal(await visibleCount(pmgr, 'pm_views', 'id = $1', [mine.id]), 0);
   assert.equal(await visibleCount(member, 'pm_views', 'id = $1', [mine.id]), 1);
-  await rejects(by(member, 'pm_save_view', null, { project_id: bat.id, kind: 'board', name: 'Team board', sharing: 'project', config: {} }), /Shared boards and views/, '42501');
+  await rejects(by(member, 'pm_save_view', null, { project_id: bat.id, kind: 'board', name: 'Team board', sharing: 'project', config: {} }), /Only whoever runs this Space/, '42501');
   sharedView = await by(pmgr, 'pm_save_view', null, { project_id: bat.id, kind: 'board', name: 'Design board', sharing: 'project', is_default: true,
     config: { columns: [{ name: 'Not started', status_ids: [st.Draft] }, { name: 'Working', status_ids: [st['In Design'], st['In Review']], wip: 3 }, { name: 'Finished', status_ids: [st.Approved, st.Released] }], swimlane: 'owner' } });
   assert.equal(await visibleCount(member, 'pm_views', 'id = $1', [sharedView.id]), 1);
   assert.equal(await visibleCount(guest, 'pm_views'), 0);
-  await rejects(by(member, 'pm_save_view', sharedView.id, { name: 'Renamed' }), /Shared boards and views/, '42501');
+  await rejects(by(member, 'pm_save_view', sharedView.id, { name: 'Renamed' }), /Only whoever runs this Space/, '42501');
   await rejects(by(pmgr, 'pm_save_view', mine.id, { name: 'Not yours' }), /Only its owner/, '42501');
   await rejects(by(member, 'pm_save_view', null, { kind: 'list', name: 'Bad', config: { filter: { f: 'nope' } } }), /Unknown filter field/);
   await rejects(by(member, 'pm_save_view', null, { kind: 'dashboard', name: 'For everyone', sharing: 'team', config: {} }), /Create projects/, '42501');
@@ -592,7 +586,7 @@ await test('saved views: personal ones are private; sharing with a project needs
   assert.equal(await visibleCount(other, 'pm_views', 'id = $1', [withOne.id]), 0);
   await rejects(by(pmgr, 'pm_save_view', sharedView.id, { name: 'x', version: 99 }), /Someone else changed this view/, 'OS409');
   await by(member, 'pm_delete_view', mine.id);
-  await rejects(by(member, 'pm_delete_view', sharedView.id), /Shared boards and views/, '42501');
+  await rejects(by(member, 'pm_delete_view', sharedView.id), /Only whoever runs this Space/, '42501');
 });
 
 // ---- templates -----------------------------------------------------------------------------------------
@@ -651,7 +645,7 @@ await test('applying a template to a project in use: previewed first, adds and u
   assert.equal((await one(`select count(*)::int c from pm_fields where project_id = $1 and key = 'process'`, [aero.id])).c, 1, 'its own fields stay');
   assert.deepEqual(await all(`select id, name from pm_statuses where project_id = $1 order by name`, [aero.id]), before);
   assert.equal((await one(`select count(*)::int c from pm_items where project_id = $1`, [aero.id])).c, items);
-  await rejects(by(member, 'pm_apply_config', aero.id, { template_id: tpl.id, parts: ['fields'] }), /Project settings/, '42501');
+  await rejects(by(member, 'pm_apply_config', aero.id, { template_id: tpl.id, parts: ['fields'] }), /Only whoever runs this Space/, '42501');
   // a field can't silently change kind
   const cfg = await by(ce, 'pm_export_config', aero.id, false);
   cfg.fields.find((f) => f.key === 'material').type = 'integer';
@@ -683,7 +677,7 @@ await test('export / import: a configuration document round-trips; a broken one 
 console.log('Automation');
 
 await test('a rule runs when its trigger and conditions match, and every run is logged', async () => {
-  await rejects(by(member, 'pm_save_automation', bat.id, null, { name: 'x', trigger: 'status', actions: [{ type: 'comment', text: 'hi' }] }), /Automation rules/, '42501');
+  await rejects(by(member, 'pm_save_automation', bat.id, null, { name: 'x', trigger: 'status', actions: [{ type: 'comment', text: 'hi' }] }), /Only whoever runs this Space/, '42501');
   await rejects(by(pmgr, 'pm_save_automation', bat.id, null, { name: 'x', trigger: 'status', actions: [] }), /at least one action/);
   await rejects(by(pmgr, 'pm_save_automation', bat.id, null, { name: 'x', trigger: 'status', actions: [{ type: 'eval', code: '1' }] }), /Unknown action/);
   await rejects(by(pmgr, 'pm_save_automation', bat.id, null, { name: 'x', trigger: 'status', actions: [{ type: 'set_field', field: 'project_id', value: private1.id }] }), /can't be set by a rule/);
@@ -834,7 +828,7 @@ await test('a Teams / SharePoint document is linked by its address alone; only h
   for (const bad of ['javascript:alert(1)', 'http://insecure.example.com/x', 'data:text/html,<script>', 'https://ok.example.com/a b', 'https://x.example.com/"onmouseover="x', 'file:///etc/passwd', '']) {
     await rejects(by(member, 'pm_add_resource', { item_id: t1.id, url: bad, title: 'x' }), /full link/);
   }
-  await rejects(by(other, 'pm_add_resource', { item_id: t1.id, url: 'https://example.com/x', title: 'viewer' }), /Create items/, '42501');
+  await rejects(by(other, 'pm_add_resource', { item_id: t1.id, url: 'https://example.com/x', title: 'viewer' }), /Only people who work in this Space/, '42501');
   const link = await one(`select id from pm_resource_links where resource_id = $1 and item_id = $2`, [r.id, other2.id]);
   await by(member, 'pm_remove_resource_link', link.id);
   assert.equal((await one(`select count(*)::int c from pm_resources where id = $1`, [r.id])).c, 1, 'still used by the other item');
@@ -855,7 +849,7 @@ await test('an item links to an Orders request and an Inventory item without cha
   assert.equal((await one(`select status from requests where id = $1`, [req])).status, 'Ordered');
   await db.query(`delete from role_permissions where role = 'member' and permission like 'inventory.%'`);
   await rejects(by(member, 'pm_add_ref', t1.id, 'inventory', cat, ''), /can't see Inventory/, '42501');
-  await rejects(by(other, 'pm_add_ref', t1.id, 'order', req, ''), /Edit items/, '42501');
+  await rejects(by(other, 'pm_add_ref', t1.id, 'order', req, ''), /Only people who work in this Space/, '42501');
   await by(member, 'pm_remove_ref', inv.id);
   // 060: the project adds up what its linked requests cost; nobody who can't see the links gets them
   await db.query(`insert into request_items (request_id, item_name, quantity, unit_price, position) values ($1, 'Nickel strip', 2, 25, 0)`, [req]);
@@ -883,7 +877,7 @@ await test('061: team dates, parts reserved from Inventory, and orders not place
   assert.equal(Number(res[cells].total), 40);
   assert.equal(res[cells].items[0].key, t1.key);
   await rejects(by(admin, 'pm_set_ref_qty', ref.id, -1), /above 0/);
-  await rejects(by(other, 'pm_set_ref_qty', ref.id, 2), /Edit items/, '42501');
+  await rejects(by(other, 'pm_set_ref_qty', ref.id, 2), /Only people who work in this Space/, '42501');
   assert.deepEqual(await by(guest, 'inventory_reserved', [cells]), {});
 
   // an order that isn't placed, for an item starting in 3 days: a warning, and its owner and manager are told once
@@ -918,14 +912,14 @@ await test('061: team dates, parts reserved from Inventory, and orders not place
 console.log('Planning');
 
 await test('sprints are optional: start one, close it, unfinished work carries over', async () => {
-  await rejects(by(member, 'pm_save_sprint', bat.id, null, { name: 'S1' }), /Plan and schedule/, '42501');
+  await rejects(by(member, 'pm_save_sprint', bat.id, null, { name: 'S1' }), /Only whoever runs this Space/, '42501');
   const s1 = await by(pmgr, 'pm_save_sprint', bat.id, null, { name: 'Sprint 1', start_date: '2027-01-04', end_date: '2027-01-17', goal: 'Cells chosen' });
   const s2 = await by(pmgr, 'pm_save_sprint', bat.id, null, { name: 'Sprint 2' });
   await by(pmgr, 'pm_save_sprint', bat.id, s1.id, { status: 'active' });
   await rejects(by(pmgr, 'pm_save_sprint', bat.id, s2.id, { status: 'active' }), /Another sprint is still running/);
   const a = await create(pmgr, bat.id, review.id, 'Sprint item A', { sprint_id: s1.id });
   const b = await create(pmgr, bat.id, review.id, 'Sprint item B', { sprint_id: s1.id });
-  await rejects(by(member, 'pm_update_item', a.id, null, { sprint_id: s2.id }), /Plan and schedule/, '42501');
+  await rejects(by(member, 'pm_update_item', a.id, null, { sprint_id: s2.id }), /Only whoever runs this Space/, '42501');
   await by(pmgr, 'pm_transition', a.id, tr.design, {});
   await by(admin, 'pm_save_workflow', bat.id, wf.id, { ...(await one(`select public.pmx_workflow_json($1) j`, [wf.id])).j });
   const closed = await by(pmgr, 'pm_save_sprint', bat.id, s1.id, { status: 'closed', move_to: s2.id });
@@ -943,7 +937,7 @@ await test('baselines and rescheduling: dates only move when someone says so, al
   // a what-if is kept apart from the live dates until it's applied
   const sc = await by(pmgr, 'pm_save_scenario', bat.id, null, { name: 'Cells arrive late', changes: { [a.id]: { start: '2027-01-11', due: '2027-01-15' }, [b.id]: { start: '2027-01-18', due: '2027-01-22' } } });
   assert.equal((await item(a.id)).due_date.toISOString?.().slice(0, 10) ?? String((await item(a.id)).due_date).slice(0, 10), '2027-01-08');
-  await rejects(by(member, 'pm_reschedule', bat.id, sc.changes, '', sc.id), /Plan and schedule/, '42501');
+  await rejects(by(member, 'pm_reschedule', bat.id, sc.changes, '', sc.id), /Only whoever runs this Space/, '42501');
   await rejects(by(pmgr, 'pm_reschedule', bat.id, { [a.id]: { start: '2027-02-01', due: '2027-01-01' } }, '', null), /start date is after/);
   const foreign = (await one(`select id from pm_items where project_id = $1 limit 1`, [aero.id])).id;
   await rejects(by(pmgr, 'pm_reschedule', bat.id, { [a.id]: { start: '2027-03-01', due: '2027-03-02' }, [foreign]: { start: '2027-03-01', due: '2027-03-02' } }, '', null), /isn't in this project/);
@@ -963,7 +957,7 @@ await test('moving an item to another project keeps its history, comments and do
   await by(member, 'pm_comment', it.id, 'Context that must survive', []);
   await by(member, 'pm_add_resource', { item_id: it.id, url: 'https://example.sharepoint.com/sites/x/doc.docx', title: 'Spec' });
   const sub = await create(member, bat.id, await typeId(bat.id, 'Subtask'), 'Stays behind', { parent_id: it.id });
-  await rejects(by(member, 'pm_move_item', it.id, { project_id: aero.id, type_id: await typeId(aero.id, 'Manufacturing Job') }), /Create items/, '42501');
+  await rejects(by(member, 'pm_move_item', it.id, { project_id: aero.id, type_id: await typeId(aero.id, 'Manufacturing Job') }), /Only people who work in this Space/, '42501');
   await by(ce, 'pm_set_member', aero.id, member, await role(aero.id, 'contributor'));
   await rejects(by(member, 'pm_move_item', it.id, { project_id: aero.id }), /Pick what kind of item/, 'OS428');
   const moved = await by(member, 'pm_move_item', it.id, { project_id: aero.id, type_id: await typeId(aero.id, 'Manufacturing Job') });
@@ -1007,7 +1001,7 @@ await test('the roll-up counts only projects its reader can see, by project, div
 await test('archiving a project hides nothing from history but stops new work; changing settings is versioned', async () => {
   const p = await one(`select * from pm_projects where id = $1`, [aero.id]);
   await rejects(by(ce, 'pm_save_project', aero.id, { name: 'Stale', version: p.version - 1 }), /Someone else changed this project/, 'OS409');
-  await rejects(by(member, 'pm_save_project', aero.id, { name: 'Not mine' }), /Project settings/, '42501');
+  await rejects(by(member, 'pm_save_project', aero.id, { name: 'Not mine' }), /Only whoever runs this Space/, '42501');
   await rejects(by(ce, 'pm_save_project', aero.id, { settings: { working_days: [] } }), /at least one working day/);
   await rejects(by(ce, 'pm_save_project', aero.id, { settings: { holidays: ['someday'] } }), /isn't a date/);
   const saved = await by(ce, 'pm_save_project', aero.id, { settings: { working_days: [1, 2, 3, 4, 5, 6], holidays: ['2027-01-18'] }, archived: true, version: p.version });

@@ -327,23 +327,21 @@ await test('archived: no new requests, no new builders, and an archived request 
   await refused(/archived/, ask(rae));
 });
 
-await test('the Builder role can\'t be deleted, so builder moves never open to everyone', async () => {
+await test('nobody is made a builder by a level: the list of builders does that', async () => {
   const role = (await one(`select id from pm_roles where project_id = $1 and key = 'builder'`, [S])).id;
-  await refused(/Processes and builders/, by(ada, 'pm_delete_role', role));
-  // holding the role by itself doesn't make someone a builder: the list does
-  await by(ada, 'pm_set_member', S, otis, role);
+  await refused(/Processes and builders/, by(ada, 'pm_set_member', S, otis, role));
   await refused(/Only a builder/, move(otis, await ask(rae), 'Review'));
 });
 
-await test('other Spaces: a move limited to a role works as before', async () => {
+await test('other Spaces: a move for people who work there is refused for whoever only looks', async () => {
   const P = (await by(ada, 'pm_save_project', null, { key: 'REG', name: 'Regular' })).id;
   const role = (await one(`select id from pm_roles where project_id = $1 and key = 'contributor'`, [P])).id;
   const type = await one(`select id, workflow_id from pm_types where project_id = $1 and name = 'Task'`, [P]);
   const t = (await one(`update pm_transitions set role_ids = array[$2::uuid] where id = (select id from pm_transitions where workflow_id = $1 order by sort desc limit 1) returning id`, [type.workflow_id, role])).id;
   await by(ada, 'pm_set_member', P, otis, role);
-  await by(ada, 'pm_set_member', P, wes, (await one(`select id from pm_roles where project_id = $1 and key = 'approver'`, [P])).id);
+  await by(ada, 'pm_set_member', P, wes, (await one(`select id from pm_roles where project_id = $1 and key = 'viewer'`, [P])).id);
   const id = (await by(ada, 'pm_create_item', null, { project_id: P, type_id: type.id, title: 'Task' })).id;
-  await refused(/Only Contributor can make the move/, by(wes, 'pm_transition', id, t, {}));
+  await refused(/Only people who work in this Space/, by(wes, 'pm_transition', id, t, {}));
   await by(otis, 'pm_transition', id, t, {});
 });
 
