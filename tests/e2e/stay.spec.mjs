@@ -200,7 +200,7 @@ test('The inventory shelf keeps the search after an item is changed', async ({ p
   await page.fill('dialog[open] #x-name', 'Wire blue');
   await page.locator('dialog[open]').getByRole('button', { name: 'Office' }).click();
   await page.locator('dialog[open] [type="submit"]').click();
-  await expect(page.locator('body')).toContainText('Saved: Wire blue', { timeout: 15000 });
+  await expect(page.locator('body')).toContainText('Saved: Wire blue');
   await expect(page.locator('[data-q]')).toHaveValue('wire');
   await expect(page.locator('[data-edit]:visible')).toHaveCount(1);
   expect(problems).toEqual([]);

@@ -3,13 +3,14 @@
  * paid back (with Undo), and nothing on the way there offers to order or receive it.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
 const LEAD = { name: 'Pat Payer', email: 'pat-payer@ufl.edu', password: 'fake-only-paid-pass-1' };
 
 test('bought it myself: ask, approve, paid back, Undo, and never something to order', async ({ page }) => {
   test.setTimeout(150000);
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, LEAD, ['admin', 'ce', 'treasurer']);
   await open(page, '/orders/#/new', '#f-title');
 

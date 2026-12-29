@@ -35,6 +35,8 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
   role is **refused**, not only what works.
 - Browser: `e2e/helpers.mjs` has `watch` (fails on any console error or call to the real Supabase), `open`, `signUp`,
   `signOut` and `answer` (clicks yes or no on a one.solar question); `window.fakeSql('…')` runs SQL in the page's own database.
+- Never let the speed of the computer decide: wait for the thing itself (`expect`, `expect.poll`), not so many milliseconds. For
+  the rest `helpers.mjs` has `pause` (the page's own clock), `still`, `atOnce` (double clicks), `undoStays` and `toTop` (before a "⋯" menu).
 - `watch(page)` first in every browser test: it collects errors and keeps other sites (weather, letters, code libraries) from
   failing the test.
 - Say why in the test's name. Wait for something on the page rather than for a number of seconds.

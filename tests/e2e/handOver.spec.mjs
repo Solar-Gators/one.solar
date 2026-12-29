@@ -3,7 +3,7 @@
  * the leaver's own part in My account; and what the page says when nothing is left.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
 const ADMIN = { name: 'Ada Admin', email: 'ho-ada@ufl.edu', password: 'fake-only-ho-pass-1' };
 
@@ -32,6 +32,7 @@ for (const [size, width] of [['a computer', 1280], ['a phone', 375]]) test(`by g
   test.setTimeout(150000);
   await page.setViewportSize({ width, height: 800 });
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, ADMIN, ['admin']);
   await team(page);
   await open(page, '/people/#/people/00000000-0000-0000-0000-0000000000a1', '#app [data-hand-over]');
@@ -63,6 +64,7 @@ for (const [size, width] of [['a computer', 1280], ['a phone', 375]]) test(`by g
 test('from Edit in People: the window, its Undo, and a leaver with nothing left', async ({ page }) => {
   test.setTimeout(150000);
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, ADMIN, ['admin']);
   await team(page);
   const edit = async (name) => {
@@ -90,6 +92,7 @@ test('from Edit in People: the window, its Undo, and a leaver with nothing left'
 test('the leaver in My account, and a window that says there is nothing', async ({ page }) => {
   test.setTimeout(120000);
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, ADMIN, ['admin']);
   await team(page);
   await sql(page, `update pm_items set owner_id = (select id from profiles where email = 'ho-ada@ufl.edu')`);

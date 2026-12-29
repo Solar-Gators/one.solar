@@ -144,6 +144,6 @@ test.describe('checklist', () => {
     await expect(page.locator('.pm-checklist')).toHaveCount(0);
     expect(await saved()).toBe('A B C D');
     await net(page, { error: '' });
-    await expect.poll(saved, { timeout: 15000 }).toBe('A✓ B C✓ D');
+    await expect.poll(saved).toBe('A✓ B C✓ D');
   });
 });

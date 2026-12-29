@@ -94,6 +94,7 @@ test('A new version going live: an open tab asks before mixing old and new, a ta
   loads = 0;
   await page.goto('/help/');
   await expect(page.locator('#app h1')).toBeVisible();
+  await expect.poll(() => loads).toBe(2);
   await page.waitForTimeout(1000);
   expect(loads).toBe(2);
   await expect(card).toHaveCount(0);
@@ -106,7 +107,7 @@ test('A first visit says "Loading…" at once, and says so when the code never c
   await page.route('**/orders/js/router.js', async (r) => { await held; await r.abort(); });
   await page.goto('/orders/', { waitUntil: 'commit' });
   await expect(page.locator('#app')).toHaveText('Loading…');
-  await expect(page.locator('#app')).toContainText('Still loading', { timeout: 12000 });
+  await expect(page.locator('#app')).toContainText('Still loading');
   let_go();
   await expect(page.locator('#app')).toContainText("didn’t finish loading");
   await page.unroute('**/orders/js/router.js');

@@ -23,7 +23,7 @@ test('"Everything shown" is all on the screen; a finished item that was blocked 
     const edge = box.getBoundingClientRect().right + 1;
     return { more: box.scrollWidth - box.clientWidth, bars: [...box.querySelectorAll('.pm-g-bar')].filter((n) => n.getBoundingClientRect().right > edge).length };
   });
-  const fits = () => expect.poll(off, { timeout: 15000 }).toEqual({ more: 0, bars: 0 });
+  const fits = () => expect.poll(off).toEqual({ more: 0, bars: 0 });
   await fits();
   // the menu taking its room after the chart is drawn, with the window the same size: folded, drawn, and back
   await page.locator('[data-os-collapse]').click();

@@ -11,7 +11,7 @@
  * only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut, answer } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut, answer, still, undoStays } from './helpers.mjs';
 
 const TEST_PASS = ['pm', 'fake', 'mode', 'only', '4826'].join('-');
 const ADMIN = { name: 'Ada Admin', email: 'pm-admin@ufl.edu', password: TEST_PASS };
@@ -24,7 +24,7 @@ const dialog = (page) => page.locator('dialog[open]');
 const move = async (page, name) => {
   await page.reload();   // the page refreshes itself after a change; start from the fresh one
   await expect(page.locator('.pm-status-btn [data-ie="status"]')).toBeVisible();
-  await page.waitForTimeout(400);
+  await still(page, () => document.querySelector('#app').innerHTML.length);   // drawing the page again would close the list
   await page.locator('.pm-status-btn [data-ie="status"]').click();
   await page.locator('.pm-pick-opt', { hasText: name }).click();
 };
@@ -86,6 +86,7 @@ test.describe('projects', () => {
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
     problems = await watch(page);
+    await undoStays(page);
     // Everyone signs up once (the fake database lives in this page's browser); then people sign in and out.
     await signUp(page, GUEST, []);
     await signOut(page);

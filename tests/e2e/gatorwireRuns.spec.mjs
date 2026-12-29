@@ -345,6 +345,16 @@ const onLine = (page, id, part = 0.5) => shape(page, id).locator('.diagram-hit')
 }, part);
 const view = (page) => page.evaluate(() => { const s = document.querySelector('.diagram-scroll'); return [Math.round(s.scrollLeft), Math.round(s.scrollTop), document.querySelector('.zoom-controls span').textContent, Math.round(scrollY)]; });
 const full = (page) => page.locator('.gw-shell:not(.gw-dock):not(.gw-table)');
+/** Two slow clicks: the panel is already there at the second. 400 ms apart by the page's clock, however long a busy computer takes to show the panel in between. */
+const slowDouble = async (page, x, y) => {
+  await page.evaluate(() => { window.__stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp'); window.__at = 1000; Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => window.__at }); });
+  await page.mouse.click(x, y);
+  await page.locator('.gw-dock').waitFor({ state: 'attached' });
+  await page.evaluate(() => { window.__at = 1400; });
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.evaluate(() => Object.defineProperty(Event.prototype, 'timeStamp', window.__stamp));
+};
 
 test('a double click on a wire opens its pins and wires at once, with every wire on that line, and closing it changes nothing on the drawing', async ({ page }) => {
   const problems = await start(page);
@@ -371,14 +381,7 @@ test('a double click on a wire opens its pins and wires at once, with every wire
   await page.getByRole('button', { name: 'Fit', exact: true }).click();
   const fitted = await view(page);
   const [x, y] = await onLine(page, 'L-0008');
-  // 400 ms apart by the page's clock, however long a busy computer takes to show the panel in between.
-  await page.evaluate(() => { window.__stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp'); window.__at = 1000; Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => window.__at }); });
-  await page.mouse.click(x, y);
-  await page.locator('.gw-dock').waitFor({ state: 'attached' });
-  await page.evaluate(() => { window.__at = 1400; });
-  await page.mouse.down();
-  await page.mouse.up();
-  await page.evaluate(() => Object.defineProperty(Event.prototype, 'timeStamp', window.__stamp));
+  await slowDouble(page, x, y);
   await expect(full(page)).toBeVisible();
   await expect(page.locator('.gw-facts-head')).toContainText('W-014');
   await page.keyboard.press('Escape');
@@ -430,10 +433,7 @@ test('a double click on an item, a connector or a splice opens its pins and wire
 
   // Two slow clicks: the panel is already there. Then one click, and Enter does the same.
   const [x, y] = await middle('C-001');
-  await page.mouse.click(x, y);
-  await page.locator('.gw-dock').waitFor({ state: 'attached' });
-  await page.mouse.down();
-  await page.mouse.up();
+  await slowDouble(page, x, y);
   await expect(full(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.gw-shell')).toHaveCount(0);
