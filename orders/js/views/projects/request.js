@@ -79,7 +79,7 @@ export function requestCard(b, cfg, item, { events = [], mayEdit = false, pendin
     <div class="pm-make-main">${path}${say}${holdHtml}
       <div class="pm-make-chips">${chip('orders', pieces)}${chip('sliders', madeOf)}<span class="pm-make-files" data-request-files></span>${item.due_date || dueHtml ? `<span class="pm-with-ico pm-make-due">Needed by ${dueHtml || dateChip(item.due_date, { done: at.done || at.stopped, what: 'Needed by' })}</span>` : ''}
         ${!picture && mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-add-picture>${icon('camera', 14)} Add a picture</button>` : ''}</div>
-      <div class="pm-make-people">${item.owner_id ? who(item.owner_id, at.done || at.handover ? 'Made by' : 'Builder:') : ''}${who(item.reporter_id, item.owner_id ? 'for' : 'Asked by')}</div></div></section>`;
+      <div class="pm-make-people">${item.owner_id ? who(item.owner_id, at.done || at.handover ? 'Made by' : 'Builder:') : ''}${item.reporter_id ? who(item.reporter_id, item.owner_id ? 'for' : 'Asked by') : ''}</div></div></section>`;
 }
 /** Its files as chips, once they're known. */
 export const fileChips = (list) => list.map((a) => `<a class="chip pm-with-ico" href="${esc(a.href || '#')}" target="_blank" rel="noopener noreferrer" title="${esc(`Open ${a.file_name}`)}">${icon('file', 13)}<span>${esc(a.file_name)}</span></a>`).join('');
