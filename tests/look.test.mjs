@@ -100,6 +100,7 @@ await test('levels, rings and bars say their numbers, and nothing when it is fin
   assert.match(look.levelBar(3, 6), /is-low.*<b>Low<\/b>/);
   assert.doesNotMatch(look.levelBar(6, 6), /os-level-word/);
   assert.equal(look.levelBar(5, 0), '');
+  assert.match(look.levelBar(9, 6, { state: 'low', word: 'Low soon' }), /is-low.*<b>Low soon<\/b> · keep 6/);
   assert.match(look.ring(2, 4, { what: 'steps' }), /aria-label="2 of 4 steps"/);
   assert.match(look.ring(0, 0), /aria-label="0 of 0 done"/);
   assert.match(look.bar([{ n: 5, name: 'going' }, { n: 0, name: 'maybe' }, { n: 2, name: 'no answer', look: 'wait' }]), /aria-label="5 going, 2 no answer"/);
