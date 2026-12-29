@@ -145,12 +145,14 @@ export function withPageFiles(page, html, read) {
   if (byAddress.length) {
     const files = [...new Set(byAddress.flatMap((r) => r.files))];
     const rules = byAddress.filter((r) => r.files.length || !r.more).map((r) => `[${r.pattern || 0},${r.more ? 1 : 0},${JSON.stringify(r.files.map((f) => files.indexOf(f)))}]`);
+    // They're asked a moment later (setTimeout), after the page's style sheets: those come first, or the first paint waits.
     // The sign-in is where supabase-js keeps it. Nobody signed in: they go to the sign-in page, so those files stay out.
     script = `<script>/* what this address needs, fetched together (tools/page-files.mjs) */
 (function(){try{if(!localStorage.getItem(${JSON.stringify(`sb-${db.hostname.split('.')[0]}-auth-token`)}))return}catch(e){return}
-var F=${JSON.stringify(files.map(at))},p=(location.hash.slice(1)||${JSON.stringify(home)}).split('?')[0],done=0;
+var F=${JSON.stringify(files.map(at))},p=(location.hash.slice(1)||${JSON.stringify(home)}).split('?')[0],done=0,L=[];
 [${rules.join(',')}].forEach(function(r){if(r[0]&&(!r[0].test(p)||done&&!r[1]))return;if(r[0]&&!r[1])done=1;
-r[2].forEach(function(i){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=F[i];document.head.appendChild(l)})})})();</script>`;
+r[2].forEach(function(i){L.push(F[i])})});
+setTimeout(function(){L.forEach(function(f){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=f;document.head.appendChild(l)})})})();</script>`;
   }
   // After the policy (it has to come first) and before the first script: a script waits for the style sheets above it.
   const head = html.search(/<(?:script|link)\b/);

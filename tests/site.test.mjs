@@ -159,7 +159,7 @@ function loads(file) {
 function askedFor(page, hash, signedIn = true) {
   const html = readFileSync(join(out, page), 'utf8'), code = html.match(/<script>(\/\* what this address needs[\s\S]*?)<\/script>/)?.[1], got = [];
   if (!code) return null;
-  new Function('localStorage', 'location', 'document', code)({ getItem: (k) => (signedIn && k === 'sb-xvacijpdfqccsigcoctg-auth-token' ? '{}' : null) }, { hash },
+  new Function('localStorage', 'location', 'setTimeout', 'document', code)({ getItem: (k) => (signedIn && k === 'sb-xvacijpdfqccsigcoctg-auth-token' ? '{}' : null) }, { hash }, (f) => f(),   // after the page's style sheets
     { createElement: () => ({}), head: { appendChild: (l) => { assert.equal(l.rel, 'modulepreload'); assert.equal(l.crossOrigin, ''); got.push(l.href); } } });
   return got.map((f) => (f.startsWith('https:') ? f : posix.normalize(posix.join(posix.dirname(page), f))));
 }
