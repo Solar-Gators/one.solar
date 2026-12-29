@@ -149,17 +149,17 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await page.locator('.sm-plate[data-ce="vd"], [data-ce="vd"] .sm-plate').first().click();
   await panel(page).getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(panel(page).getByRole('radio')).toHaveCount(6);
-  await expect(panel(page).getByRole('radio', { name: 'Violet' })).toBeChecked();
-  await panel(page).getByRole('radio', { name: 'Dark blue' }).check();
+  await expect(panel(page).getByRole('radio', { name: 'Orange' })).toBeChecked();
+  await panel(page).getByRole('radio', { name: 'Plum' }).check();
   await panel(page).getByRole('button', { name: 'Save' }).click();
-  await expect.poll(color).toBe('#07519d');
+  await expect.poll(color).toBe('#7b3b5e');
   const lobe = page.locator('.sm-lobe[data-ce="vd"], [data-ce="vd"] .sm-lobe').first();
   await expect(lobe).toHaveCSS('fill', 'rgb(7, 81, 157)');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await expect(lobe).toHaveCSS('fill', 'rgb(20, 103, 194)');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   await page.locator('.os-toast').getByRole('button', { name: 'Undo' }).first().click();
-  await expect.poll(color).toBe('#5531f0');
+  await expect.poll(color).toBe('#fa4616');
   await page.keyboard.press('Escape');
 
   // what this browser kept from the old page
