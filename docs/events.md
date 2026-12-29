@@ -133,7 +133,10 @@ it's answered; Undo brings it back.
 
 ### Who else is going
 
-People invited to an event see the names of the others who answered **Going**, until it's over. Only that: not who said Maybe or
+The page of an event you're invited to opens with its day, when, where and what kind, then the one question: **Are you coming?** Until you
+answer, that card is the highlighted one; after that it says what you answered, and pressing another answer changes it. Once check-in is open, its button is there.
+
+Under it, people invited to an event see the names of the others who answered **Going**, until it's over (the first 12 faces, then "+28"). Only that: not who said Maybe or
 Can't make it, no reasons, not who hasn't answered, and not who came. Whoever isn't on its list sees no names; someone with
 its link is on the list once they've joined. Someone a host excused isn't shown. Hosts and leads with *See attendance* still see every answer.
 

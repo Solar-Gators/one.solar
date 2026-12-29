@@ -113,14 +113,51 @@ test.describe('the look of Events', () => {
     await shots(page, 'mp-01-answered');
   });
 
+  test('mp-11: a member\'s event page asks one thing, says the answer after it, and has a place for you', async () => {
+    await sql(page, 'delete from ev_rsvps where user_id = $1 and event_id = $2', [id[KOFI.name], workday]);
+    await open(page, `/events/#/events/e/${workday}`, '[data-coming-card]');
+    const card = page.locator('[data-coming-card]');
+    await expect(page.locator('.ev-facts .ev-row-facts')).toHaveText(/^\s*Tomorrow\s*10:00 AM to 12:00 PM\s*Shop\s*Workday\s*$/);
+    await expect(card.locator('h2')).toHaveText('Are you coming?');
+    await expect(card).toContainText('Nadia Lead is hosting and plans with your answer');
+    await expect(card).toHaveClass(/os-next/);
+    await expect(page.locator('[data-you]')).toHaveText('You?');
+    await expect(page.locator('.ev-going-rules')).toContainText('are invited. Everyone invited can see who\'s going.');
+    await pause(page, 400);
+    expect(await orange()).toEqual([]);   // the question is the only orange thing
+    await shots(page, 'mp-11');
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await page.locator('[data-calendar]').boundingBox()).width).toBeGreaterThan(330);   // its own line on a phone
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await card.locator('[data-rsvp=yes]').click();
+    await expect(card.locator('h2')).toHaveText('You\'re going');
+    await expect(card).not.toHaveClass(/os-next/);
+    await expect(page.locator('[data-going] h2')).toHaveText('15 going');
+    await expect(page.locator('[data-you]')).toHaveText(/You$/);
+    await shots(page, 'mp-11-going');
+    await sql(page, 'update ev_events set checkin_open = true where id = $1', [workday]);
+    await page.reload();
+    await expect(card.locator('h2')).toHaveText('Check-in is open');
+    await pause(page, 400);
+    expect(await orange()).toEqual(['I\'m here: check in']);
+    await sql(page, 'update ev_events set checkin_open = false where id = $1', [workday]);
+    await sql(page, 'update ev_invitees set excused = true where event_id = $1 and user_id = $2', [workday, id[KOFI.name]]);
+    await page.reload();
+    await expect(card.locator('h2')).toHaveText('You\'re excused');
+    await expect(page.locator('[data-you]')).toHaveCount(0);
+    await sql(page, 'update ev_invitees set excused = false where event_id = $1 and user_id = $2', [workday, id[KOFI.name]]);
+    await sql(page, `update ev_rsvps set answer = 'maybe' where event_id = $1 and user_id = $2`, [workday, id[KOFI.name]]);
+  });
+
   test('q-who: an invited member sees the names of those going, and nothing else about the answers', async () => {
     await open(page, `/events/#/events/e/${workday}`, '[data-going]');
-    await expect(page.locator('[data-going] p')).toHaveText('14 others are going');
-    await expect(page.locator('[data-going] li:visible')).toHaveCount(12);
+    await expect(page.locator('[data-going] h2')).toHaveText('14 going');
+    const names = page.locator('[data-going] li:has(.os-avatar):visible');
+    await expect(names).toHaveCount(12);
     await shots(page, 'q-who');
     await page.click('[data-more-going]');
-    await expect(page.locator('[data-going] li:visible')).toHaveCount(14);
-    await expect(page.locator('[data-going] li:visible').nth(12)).toBeFocused();
+    await expect(names).toHaveCount(14);
+    await expect(names.nth(12)).toBeFocused();
     for (const name of [TEAM[14], TEAM[15], TEAM[16], 'A secret reason']) await expect(page.locator('main')).not.toContainText(name);
     for (const gone of ['[data-answers]', '[data-table]', '[data-remind]']) await expect(page.locator(gone)).toHaveCount(0);
     await signIn(OLA);
