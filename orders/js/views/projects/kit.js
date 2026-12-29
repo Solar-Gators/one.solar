@@ -242,14 +242,14 @@ export function formDialog({ title, body, submit = 'Save', cancel = '', onSubmit
       <h2>${title}</h2>
       <div class="pm-dialog-error" aria-live="polite"></div>
       ${body}
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>${esc(cancel || 'Cancel')}</button>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" ${cancel ? 'data-no' : 'data-cancel'}>${esc(cancel || 'Cancel')}</button>
         ${submit ? `<button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-submit>${esc(submit)}</button>` : ''}</div>
     </form>`;
     document.body.append(dialog);
     const form = dialog.querySelector('form');
     let result = null;
     dialog.addEventListener('close', () => (dialog.remove(), resolve(result)));
-    dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+    dialog.querySelector('[data-cancel], [data-no]').onclick = () => dialog.close();   // data-no ("Don't post") is an answer: half-filled.js asks nothing more
     form.onsubmit = async (e) => {
       e.preventDefault();
       const btn = form.querySelector('[data-submit]');
