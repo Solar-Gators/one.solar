@@ -16,7 +16,8 @@ Usage: [docs/inventory.md](../../../../docs/inventory.md). Database:
 | `setup.js` | Settings and spreadsheet import |
 | `kit.js` | Shared: loaded data, the quick-action dialogs, `can` |
 
-No page, tested in Node, in `orders/js/inventory/`: `core.js`, `simple.js`, `importer.js`, `presets.js`, `qr.js`, `reports.js`.
+No page, tested in Node, in `orders/js/inventory/`: `core.js`, `simple.js`, `importer.js`, `presets.js`, `qr.js`, `reports.js`,
+`pace.js` (one item's last 30 days).
 `api.js` there holds every read and database call (`inv.…`).
 
 ## Traps

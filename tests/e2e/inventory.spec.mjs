@@ -88,7 +88,8 @@ test.describe('inventory', () => {
     await dialog(page).getByRole('button', { name: 'Take it out' }).click();
     await expect(page.locator('.alert-success, .os-toast').filter({ hasText: '80 ea available now' }).first()).toBeVisible();
 
-    await page.click('.inv-actions [data-act="move"]');
+    await page.click('.page-header .head-more > summary');   // two buttons on the page, the rest under ⋯
+    await page.click('.page-header [data-act="move"]');
     await dialog(page).locator('#a-to').selectOption({ label: 'CAB-B · Cabinet B' });
     await dialog(page).locator('#a-qty').fill('30');
     await dialog(page).getByRole('button', { name: 'Move it' }).click();
@@ -147,7 +148,7 @@ test.describe('inventory', () => {
 
   test('stock by location, the division → subsystem report, and the history', async () => {
     await page.goto(itemUrl);
-    await expect(page.locator('.inv-big')).toContainText('130 ea');
+    await expect(page.locator('.inv-big')).toContainText('130 left');
     const where = page.locator('section', { hasText: 'Where it is' });
     await expect(where.locator('tr', { hasText: 'CAB-A' })).toContainText('100 ea');
     await expect(where.locator('tr', { hasText: 'CAB-B' })).toContainText('30 ea');
