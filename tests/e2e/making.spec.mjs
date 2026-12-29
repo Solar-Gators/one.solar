@@ -192,6 +192,8 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   await page.locator('dialog .rt-pic-size').press('Home');
   await page.locator('dialog .rt-pic-size').press('ArrowRight');
   await expect(pics.nth(0)).toHaveAttribute('width', '60');
+  // what would be sent has it at once, not only when the keys have rested
+  expect(await page.locator('dialog .rt-area').first().evaluate((x) => [...x.closest('.rt, .field, dialog').querySelectorAll('textarea')].some((b) => / 60x30\)/.test(b.value)))).toBe(true);
   await shot(page, '1-request-form');
 
   // one upload fails: the request is sent once, and that picture waits with Try again
