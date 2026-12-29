@@ -1616,15 +1616,52 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 
 /* Sponsors: columns wide enough that nothing wraps; the season's money in the bar */
 .sp-kanban .kanban-col, .sp-kanban .kanban-col.is-empty { flex: 0 0 220px; max-width: none; }
-.sp-counts { margin: 0 0 10px; }
-.sp-funnel { display: grid; gap: 2px; margin-bottom: 12px; padding: 10px 12px; }
-.sp-funnel-row { display: grid; grid-template-columns: minmax(90px, 150px) minmax(0, 1fr) 32px minmax(90px, 200px); gap: 12px; align-items: center; padding: 5px 8px; border-radius: var(--r); font-size: 14px; color: inherit; text-decoration: none; }
-a.sp-funnel-row:hover, a.sp-funnel-row:focus-visible { background: var(--row-hover); }
-a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: underline; }
-.sp-funnel-row.is-none { color: var(--muted); }
-.sp-funnel-bar i { display: block; width: var(--w); height: 14px; border-radius: 3px; background: var(--blue); }
-.sp-funnel-row strong { text-align: right; }
-@media (max-width: 760px) { .sp-funnel-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; } .sp-funnel-row strong { grid-area: 1 / 2; } .sp-funnel-bar, .sp-funnel-row .muted { grid-column: 1 / -1; } }
+.sp-kanban .kanban-col header { align-items: center; }
+.sp-kanban .kanban-col header h2, .sp-kanban .kanban-col.kind-received header h2 { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.sp-kanban h2 a { color: inherit; text-decoration: none; }
+.sp-kanban h2 a:hover { color: var(--blue); text-decoration: underline; }
+.sp-kind { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+/* Follow up now, above the board: a line each */
+.sp-now { display: block; padding: 0; overflow: hidden; background: var(--surface); }
+.sp-now > header { display: flex; align-items: center; gap: 10px; padding: 11px 16px; }
+.sp-now h2 { margin: 0; font-size: 17px; }
+.sp-now .segmented { margin: 0 0 0 auto; }
+.sp-now ul { list-style: none; margin: 0; padding: 0; }
+.sp-now li { display: grid; grid-template-columns: 24px minmax(120px, 1.2fr) minmax(110px, 1fr) 90px 108px 74px 112px; gap: 12px; align-items: center; min-height: 47px; padding: 6px 16px; border-top: 1px solid var(--border-soft); }
+.sp-now-name { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.sp-now-name:hover { color: var(--blue); text-decoration: underline; }
+.sp-now-stage { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.sp-now-sum { text-align: right; font-variant-numeric: tabular-nums; }
+.sp-now-who { justify-self: center; display: inline-flex; }
+.sp-now-do .btn { width: 100%; justify-content: center; }
+.sp-now > p { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border-soft); }
+.sp-now-all { display: block; width: 100%; padding: 10px 16px; border-top: 1px solid var(--border-soft); text-align: left; }
+/* The season's money */
+.sp-money { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; margin-bottom: 12px; padding: 12px 16px; font-size: 13.5px; }
+.sp-money ul { display: flex; flex: 1 1 340px; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.sp-money li { flex: 1 1 0; min-width: 78px; color: var(--muted); line-height: 1.35; }
+.sp-money li i { display: block; height: 11px; margin-bottom: 6px; background: var(--border); }
+.sp-money li:first-child i { border-radius: 6px 0 0 6px; }
+.sp-money li:last-child i { border-radius: 0 6px 6px 0; }
+.sp-money li:only-child i { border-radius: 6px; }
+.sp-money .is-in { background: var(--fin-money); }
+.sp-money .is-soon { background: repeating-linear-gradient(135deg, var(--fin-money) 0 4px, color-mix(in srgb, var(--fin-money) 14%, var(--surface)) 4px 8px); }
+.sp-money .is-talks { background: var(--blue); }
+.sp-money strong { color: var(--text); }
+.sp-money-gifts { display: inline-flex; align-items: center; gap: 5px; align-self: flex-end; color: var(--muted); }
+@media (max-width: 900px) {
+  .sp-now li { grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 6px 10px; padding: 10px 14px; }
+  .sp-now-name { grid-area: 1 / 2 / 2 / 3; }
+  .sp-now li > .os-tile { grid-area: 1 / 1 / 3 / 2; align-self: center; }
+  .sp-now-stage { grid-area: 2 / 2 / 3 / 3; font-size: 13.5px; }
+  .sp-now-sum { grid-area: 1 / 3 / 3 / 5; }
+  .sp-now-when { grid-area: 3 / 1 / 4 / 3; }
+  .sp-now-who { grid-area: 3 / 3 / 4 / 4; }
+  .sp-now-do { grid-area: 3 / 4 / 4 / 5; }
+  .sp-now-do .btn { min-height: 36px; }
+  .sp-now > header { padding: 10px 14px; gap: 8px; }
+}
+@media (max-width: 480px) { .sp-now .segmented button { padding: 6px 8px; } .sp-money ul { flex-wrap: wrap; gap: 8px 3px; } }
 .list-count strong { color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Requests on a phone: two lines each. Title and total; then status, priority, needed-by date and requester. */

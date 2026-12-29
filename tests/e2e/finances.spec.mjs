@@ -161,9 +161,8 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   // Sponsors counts the same
   await q(`update app_settings set value = value || jsonb_build_object('season', $1::text) where key = 'general'`, [season]);
   await open(page, '/sponsors/', '.sp-kanban');
-  const total = (name) => page.locator('.list-bar [data-list-count] span', { hasText: name });
-  await expect(total('Raised')).toContainText('$1,000.00');
-  await expect(total('Donated parts')).toContainText('$3,000.00');
+  await expect(page.locator('.sp-money li')).toHaveText([/^\s*\$1,000 in\s*$/]);
+  await expect(page.locator('.sp-money-gifts')).toContainText('$3,000 in parts');
   expect(problems).toEqual([]);
 });
 

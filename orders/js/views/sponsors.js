@@ -1,6 +1,6 @@
 /**
  * Sponsors (migration 015): sponsorships and donations as cards on a kanban board.
- *   #/sponsors?stage=contacted — the list of one stage's sponsors (the bars above the board link here).
+ *   #/sponsors?stage=contacted — the list of one stage's sponsors (the names of the board's columns link here).
  *   #/sponsors        — the board (one column per stage) or a searchable list of
  *                       every sponsor in every season, so future teams can find
  *                       similar sponsors and see what worked.
@@ -14,6 +14,7 @@
  * "Ask again" (past sponsors onto this season's board), the outreach tracker's
  * priority / category / date contacted, claiming a card ("I'll reach out"), and
  * renaming or merging tags.
+ * Above the board: "Follow up now" (who should hear from us today, the longest late first) and the season's money as one bar.
  * 111: what we promised each sponsor. The Promises tab lists every open one; a card on the board says when one is late.
  */
 import { showsLine } from '../setRows.js';
@@ -21,7 +22,9 @@ import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO } from '../ui.js';
-import { dateChip, initials } from '../../../shared/look.js';
+import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills } from '../../../shared/look.js';
+import { icon } from '../../../shared/icons.js';
+import { whole } from './financeParts.js';
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { readItemFile } from '../itemImport.js';
@@ -61,7 +64,7 @@ export function sponsorSettings(config) {
 }
 
 // Kept while moving around the app.
-const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '', stage: '' };
+const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '', stage: '', now: '', nowAll: false };
 let before = null;   // the view as it was, when a link opened one stage
 
 export const today = todayISO;
@@ -82,7 +85,9 @@ export async function setPromiseDone(p, done, redraw) {
   await redraw();
   toast(done ? 'Promise kept.' : 'Not done yet.', 'ok', { undo: () => api.saveSponsorPromise(p.id, null, { done: !done }).then(redraw, (err) => toast(err.message, 'bad')) });
 }
-const daysSince = (date) => Math.round((Date.parse(today()) - Date.parse(date)) / 864e5);
+const hasSum = (c) => c.amount !== null && c.amount !== undefined;
+/** "Follow up now" shows this many; "Show all" the rest. */
+const NOW = 5;
 /** The sponsors shown, as an Excel sheet (like Orders' and Finances' downloads). */
 async function downloadSponsors(list, { stageLabel, nameOf, cars, season }) {
   const ExcelJS = await loadExcelJS();
@@ -178,6 +183,8 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   const groupOf = (c) => groups.get(sponsorKey(c)) || [c];
   const canView = canEdit() || auth.can('sponsors.view');
   const stageLabel = (k) => stages.find((s) => s.key === k)?.label || k;
+  const way = stages.filter((s) => s.kind !== 'lost');   // how full each stage's circle is
+  const fullness = new Map(stepFills(way).map((f, i) => [way[i].key, f]));
 
   const textOf = (c) =>
     [c.name, c.kind, c.category, c.contact_name, c.contact_email, c.website, ...(c.tags || []), c.description, c.playbook, nameOf(c.owner_id), c.season, c.car]
@@ -255,24 +262,19 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   };
   const cardHtml = (c) => {
     const late = promises.filter((p) => p.card_id === c.id && isLate(p)).length;
-    const ago = c.contacted_on ? daysSince(c.contacted_on) : null;
-    // Emailed two weeks ago and still waiting at Contacted: time to nudge them.
-    const quiet = ago !== null && ago >= 14 && c.stage === contactedStage(stages);
     return `<article class="kcard" data-card="${esc(c.id)}" ${canEdit() ? 'draggable="true"' : ''}>
       <a class="kcard-name" href="#/sponsors/${esc(c.id)}">${c.priority ? `<span class="prio prio-${c.priority}" title="Priority ${c.priority} (1 = highest)">P${c.priority}</span> ` : ''}${esc(c.name)}</a>${returning(c)}
       ${c.category ? `<div class="muted small">${esc(c.category)}</div>` : ''}
       <div class="kcard-meta">
-        ${c.kind ? `<span class="chip">${esc(c.kind.replace(/ \(.*/, ''))}</span>` : ''}
-        ${c.amount !== null && c.amount !== undefined ? `<strong>${fmtMoney(c.amount)}</strong>` : ''}
+        ${c.kind ? `<span class="sp-kind">${icon(isInKind(c.kind) ? 'gift' : 'cash', 14)} ${esc(c.kind.replace(/ \(.*/, ''))}</span>` : '<span></span>'}
+        ${hasSum(c) ? `<strong title="${esc(fmtMoney(c.amount))}">${whole(c.amount)}</strong>` : ''}
       </div>
       ${(c.tags || []).length ? `<div class="kcard-tags">${c.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="kcard-foot">
-        ${c.owner_id ? `<span class="avatar" title="Lead: ${esc(nameOf(c.owner_id))}">${esc(initials(nameOf(c.owner_id)))}</span>` : ''}
+        ${c.owner_id ? face(nameOf(c.owner_id)) : ''}
         ${dateChip(c.follow_up, { what: 'Follow up', done: !isOpen(stages, c) })}
-        ${late ? `<span class="late-tag" title="Something we promised them is late">${late} promise${late === 1 ? '' : 's'} late</span>` : ''}
-        ${ago !== null ? `<span class="${quiet ? 'late-tag' : 'muted small'}" title="Last contacted ${esc(fmtDate(c.contacted_on))}">✉ ${ago <= 0 ? 'today' : `${ago}d ago`}</span>` : ''}
+        ${late ? `<span class="os-date is-late" title="Something we promised them is late">${icon('promise', 13)} ${late} promise${late === 1 ? '' : 's'} late</span>` : ''}
         ${outreach && canView && !c.owner_id && isOpen(stages, c) ? `<button type="button" class="btn btn-sm kcard-claim" data-claim="${esc(c.id)}" title="Become the lead, so nobody else emails them too">I'll reach out</button>` : ''}
-        ${c.watchers.length ? `<span class="muted small" title="${c.watchers.length} watching">👁 ${c.watchers.length}</span>` : ''}
         ${fileCounts[c.id] ? `<span class="muted small" title="${fileCounts[c.id]} file${fileCounts[c.id] === 1 ? '' : 's'} or link${fileCounts[c.id] === 1 ? '' : 's'}">📎 ${fileCounts[c.id]}</span>` : ''}
         ${canEdit() ? `<select class="kcard-move" data-move="${esc(c.id)}" aria-label="Move ${esc(c.name)} to">${stages
           .map((s) => `<option value="${esc(s.key)}" ${s.key === c.stage ? 'selected' : ''}>${esc(s.label)}</option>`)
@@ -281,40 +283,48 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     </article>`;
   };
 
-  /** The outreach tracker's summary: targets, someone on it, contacted, secured. */
-  const stats = (shown) => {
-    const first = stages[0]?.key;
-    const secured = shown.filter((c) => ['received', 'done'].includes(stages.find((s) => s.key === c.stage)?.kind) || /commit/i.test(c.stage));
-    const isIn = (c) => ['received', 'done'].includes(stages.find((s) => s.key === c.stage)?.kind);
-    const gifts = secured.filter((c) => isInKind(c.kind));
-    const cash = secured.filter((c) => !isInKind(c.kind));
-    const sum = (list) => list.reduce((total, c) => total + (Number(c.amount) || 0), 0);
-    const n = (label, value, hint) => `<span title="${esc(hint)}">${esc(label)} <strong>${value}</strong></span>`;
-    const by = (count, words, hint) => `<span title="${esc(hint)}">${count} ${count === 1 ? words.replace(/^targets$/, 'target') : words}</span>`;
-    return { money: [n('Raised', fmtMoney(sum(cash.filter(isIn))), 'Money received this season. Finances counts the same.'),
-      n('Committed', fmtMoney(sum(cash.filter((c) => !isIn(c)))), 'Money promised, not received yet'),
-      gifts.length ? n('Donated parts', fmtMoney(sum(gifts)), 'What in-kind gifts and discounts are worth (received or promised). Not money, so not in Raised.') : ''].filter(Boolean).join(' · '),
-    counts: `<p class="sp-counts muted small">${[
-      by(shown.filter((c) => stages.find((s) => s.key === c.stage)?.kind !== 'lost').length, 'targets', 'Sponsors on the board, not counting "not this year"'),
-      by(shown.filter((c) => c.owner_id).length, 'with someone on it', 'Cards with a lead'),
-      by(shown.filter((c) => c.contacted_on || c.stage !== first).length, 'contacted', 'Past the first stage, or a date contacted'),
-      by(secured.length, 'secured', 'Committed, received or thanked')].join(' · ')}</p>` };
+  const kindOf = (c) => stages.find((x) => x.key === c.stage)?.kind;
+  const stageShape = (key, size = 16) => (stages.find((x) => x.key === key)?.kind === 'lost' ? '<span class="os-shape is-stopped" aria-hidden="true"></span>' : statusShape(fullness.get(key) ?? 0, { size }));
+
+  /** Who should hear from us today: every open sponsor whose follow-up date is here or past, the longest late first. Received and thanked ones aren't asked again. */
+  const followNow = (shown) => {
+    const all = shown.filter((c) => isOpen(stages, c) && c.follow_up && daysTo(c.follow_up, today()) <= 0).sort((a, b) => a.follow_up.localeCompare(b.follow_up) || a.position - b.position);
+    if (!all.length) return '';
+    const mine = view.now === 'mine' ? all.filter((c) => c.owner_id === me) : all;
+    const list = view.nowAll ? mine : mine.slice(0, NOW);
+    let orange = 0;   // one on the page: the first that can be pressed
+    const act = (c) => {
+      const cls = () => (orange++ ? 'btn btn-sm' : 'btn btn-sm btn-primary');
+      if (canEdit() || c.owner_id === me) return `<a class="${cls()}" href="#/sponsors/${esc(c.id)}?log=1" aria-label="Log contact with ${esc(c.name)}">Log contact</a>`;
+      return outreach && canView && !c.owner_id ? `<button type="button" class="${cls()}" data-claim="${esc(c.id)}" title="Become the lead, so nobody else emails them too">I'll reach out</button>` : '';
+    };
+    return `<section class="os-next sp-now" data-next aria-label="Follow up now">
+      <header>${kindTile('mail', { name: '' })}<h2>Follow up now</h2><span class="os-count">${mine.length}</span>
+        <div class="segmented" role="group" aria-label="Whose">${[['', "Everyone's"], ['mine', 'Mine']].map(([k, l]) => `<button type="button" data-now="${k}" aria-pressed="${(view.now || '') === k}">${l}</button>`).join('')}</div></header>
+      ${list.length ? `<ul>${list.map((c) => `<li data-now-card="${esc(c.id)}">${kindTile(isInKind(c.kind) ? 'gift' : 'cash', { size: 'sm', name: isInKind(c.kind) ? 'Parts or services' : 'Money' })}
+        <a class="sp-now-name" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>
+        <span class="sp-now-stage">${stageShape(c.stage)}${esc(stageLabel(c.stage))}</span>
+        <strong class="sp-now-sum" title="${hasSum(c) ? esc(fmtMoney(c.amount)) : ''}">${hasSum(c) ? whole(c.amount) : ''}</strong>
+        <span class="sp-now-when">${dateChip(c.follow_up, { what: 'Follow up' })}</span>
+        <span class="sp-now-who">${c.owner_id ? face(nameOf(c.owner_id)) : noOwner({ may: false })}</span>
+        <span class="sp-now-do">${act(c)}</span></li>`).join('')}</ul>` : '<p class="muted">None of these are yours.</p>'}
+      ${mine.length > list.length ? `<button type="button" class="link-btn sp-now-all" data-now-all>Show all ${mine.length}</button>` : ''}</section>`;
   };
-  /** How many sponsors are at each stage and what they're worth: where they pile up is where to follow up. */
-  const funnel = (shown) => {
-    const steps = stages.filter((s) => s.kind !== 'lost').map((s) => ({ s, list: shown.filter((c) => c.stage === s.key) }));
-    const most = Math.max(...steps.map((x) => x.list.length));
-    if (!most) return '';
+  /** The season's money as one thin bar: in, promised, in talks, and what is asked or still to ask. Parts aren't money: they're said beside it, as in Finances. */
+  const moneyLine = (shown) => {
     const sum = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
-    return `<section class="card sp-funnel" aria-label="Sponsors at each stage">${steps.map(({ s, list }) => {
-      const gifts = list.filter((c) => isInKind(c.kind));   // parts aren't money: they're counted apart, as on Finances
-      const inner = `<span class="sp-funnel-name">${esc(s.label)}</span><span class="sp-funnel-bar"><i style="--w:${Math.round((list.length / most) * 100)}%"></i></span><strong>${list.length}</strong>
-        <span class="muted small">${[sum(list) - sum(gifts) ? fmtMoney(sum(list) - sum(gifts)) : '', sum(gifts) ? `${fmtMoney(sum(gifts))} in parts` : ''].filter(Boolean).join(' + ')}</span>`;
-      if (!list.length) return `<div class="sp-funnel-row is-none">${inner}</div>`;
-      const q = new URLSearchParams({ stage: s.key, ...Object.fromEntries(['season', 'car', 'who', 'q'].filter((k) => view[k]).map((k) => [k, view[k]])) });
-      return `<a class="sp-funnel-row" href="#/sponsors?${esc(q)}"${from('the board')}>${inner}</a>`;
-    }).join('')}</section>`;
+    const live = shown.filter((c) => kindOf(c) !== 'lost');
+    const part = (c) => (['received', 'done'].includes(kindOf(c)) ? 'in' : /commit|promis|pledg/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'soon' : /talk|negotiat|meeting/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'talks' : 'ask');
+    const cash = live.filter((c) => !isInKind(c.kind));
+    const parts = [['in', 'in', 'Received. Finances counts the same.'], ['soon', 'promised', 'Promised to us, not received yet'], ['talks', 'in talks', 'What we are talking about with them'], ['ask', 'asked or to ask', 'Not answered yet, or not asked yet']]
+      .map(([k, words, hint]) => ({ k, words, hint, n: sum(cash.filter((c) => part(c) === k)) })).filter((x) => x.n > 0);
+    const gifts = sum(live.filter((c) => isInKind(c.kind)));
+    if (!parts.length && !gifts) return '';
+    return `<section class="card sp-money" aria-label="This season's money">${parts.length ? `<ul>${parts.map((x) => `<li style="flex-grow:${x.n}" title="${esc(`${fmtMoney(x.n)}. ${x.hint}`)}"><i class="is-${x.k}" aria-hidden="true"></i><span><strong>${whole(x.n)}</strong> ${x.words}</span></li>`).join('')}</ul>` : ''}
+      ${gifts ? `<span class="sp-money-gifts" title="${esc(`${fmtMoney(gifts)} in donated parts and discounts, received or promised. Not money, so not in the bar.`)}">${icon('gift', 14)} ${parts.length ? '+ ' : ''}${whole(gifts)} in parts</span>` : ''}</section>`;
   };
+  /** The list of one stage's sponsors, with the filters that are on. */
+  const stageHref = (key) => `#/sponsors?${new URLSearchParams({ stage: key, ...Object.fromEntries(['season', 'car', 'who', 'q'].filter((k) => view[k]).map((k) => [k, view[k]])) })}`;
   const byOrder = (a, b) => (view.sort === 'priority' ? (a.priority ?? 9) - (b.priority ?? 9) : 0) || a.position - b.position;
 
   /** A season nobody has added a sponsor to yet: where last season's went, and how to start from them. */
@@ -327,15 +337,12 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   };
   const drawBoard = () => {
     const shown = cards.filter(matches);
-    const sums = stats(shown);
-    el.querySelector('[data-list-count]').innerHTML = sums.money;
     const fresh = freshSeason();
-    body.innerHTML = `${fresh}${funnel(shown)}${outreach && !fresh ? sums.counts : ''}<div class="kanban sp-kanban">${stages
+    body.innerHTML = `${fresh}${followNow(shown)}${moneyLine(shown)}<div class="kanban sp-kanban">${stages
       .map((s) => {
         const list = shown.filter((c) => c.stage === s.key).sort(byOrder);
-        const total = list.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
         return `<section class="kanban-col kind-${esc(s.kind || 'open')}${list.length ? '' : ' is-empty'}" data-stage="${esc(s.key)}" aria-label="${esc(s.label)}">
-          <header><h2>${esc(s.label)}</h2><span class="muted small">${list.length}${total ? ` · ${fmtMoney(total)}` : ''}</span></header>
+          <header><h2>${stageShape(s.key, 15)}${list.length ? `<a href="${esc(stageHref(s.key))}"${from('the board')} title="${esc(`See the ${list.length} in ${s.label} as a list`)}">${esc(s.label)}</a>` : esc(s.label)}</h2><span class="muted small">${list.length}</span></header>
           <div class="kanban-cards" data-drop="${esc(s.key)}">${list.map(cardHtml).join('') || '<p class="kanban-empty muted small">Nothing here.</p>'}</div>
           ${canEdit() ? `<form class="kanban-add" data-add="${esc(s.key)}"><input type="text" placeholder="+ Add a sponsor" aria-label="Add a sponsor to ${esc(s.label)}" maxlength="120"></form>` : ''}
         </section>`;
@@ -591,6 +598,13 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       if (location.hash.includes('?')) history.replaceState(history.state, '', '#/sponsors');
       if (view.mode === 'board' && view.season === 'all') view.season = config.season;
       return rerender();
+    }
+    if (btn.dataset.now !== undefined || btn.hasAttribute('data-now-all')) {
+      if (btn.dataset.now !== undefined) Object.assign(view, { now: btn.dataset.now, nowAll: false });
+      else view.nowAll = true;
+      const at = view.nowAll ? view.now : null;
+      drawBoard();
+      return (at === null ? body.querySelector(`[data-now="${view.now}"]`) : body.querySelectorAll('.sp-now-name')[NOW])?.focus();
     }
     if (btn.id === 'new-card') {
       const name = await askText({ title: 'New sponsor', label: 'Sponsor or donor name', placeholder: 'e.g. Duke Energy', ok: 'Add sponsor', hint: `It starts in "${stages[0].label}"; add contacts and notes on the next page.` });
