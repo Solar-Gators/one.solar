@@ -84,7 +84,7 @@ await test('someone who may only add items can\'t change one that isn\'t theirs,
   for (const [who, owner, reporter] of [['nobody', null, null], ['nobody, added by someone else', null, ada], ['someone, added by nobody', ada, null], ['someone else', ada, ada]]) {
     const id = await item(owner, reporter);
     for (const [what, way] of Object.entries(WAYS)) {
-      await assert.rejects(by(mia, ...(await way(id))), /Your role in this project|Only people who can change/, `${what}, of ${who}`);
+      await assert.rejects(by(mia, ...(await way(id))), /Only people who work in this Space|Only people who can change/, `${what}, of ${who}`);
     }
     assert.equal(await by(mia, 'attachment_access', 'item', id, true).catch(() => false), false, `files, of ${who}`);
     assert.equal((await one(`select title from pm_items where id = $1`, [id])).title, 'Nose cone');

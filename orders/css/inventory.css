@@ -68,6 +68,9 @@ a.inv-tile:hover { background: var(--surface-2); }
 /* Counts */
 .inv-count-input { width: 110px; font-size: 18px; text-align: right; }
 .inv-count-input.is-saved { border-color: var(--green); }
+.inv-same { margin-left: 6px; font-family: var(--font); white-space: nowrap; }
+.inv-same[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+@media (max-width: 760px) { .inv-same { display: block; width: 110px; min-height: 40px; margin: 6px 0 0; } }
 tr.is-recount td { background: var(--surface-2); }
 .inv-due { columns: 2; }
 

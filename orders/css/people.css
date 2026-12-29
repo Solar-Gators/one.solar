@@ -76,6 +76,7 @@ button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-col
 .os-people-row, .ppl-head { position: relative; grid-template-columns: 32px minmax(150px, 1.2fr) minmax(0, 1.3fr) minmax(0, 1.4fr) 84px minmax(62px, auto); }
 .os-people-row { min-height: 41px; padding: 4px 14px; }
 .os-people-row .os-avatar-lg { width: 30px; height: 30px; }
+.ppl-tick { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; cursor: pointer; }   /* in the avatar's place */
 .ppl-head { display: grid; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
 .ppl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-people-row .os-people-name { color: var(--navy); text-decoration: none; }
@@ -91,7 +92,7 @@ button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-col
 .os-people-row .os-people-roles { justify-content: flex-start; }
 .ppl-lead { color: var(--blue); font-size: 12px; }
 .os-people-group .os-people-row > * { order: 4; }
-.os-people-group .os-people-row > :is(.os-avatar, .ppl-name) { order: 1; }
+.os-people-group .os-people-row > :is(.os-avatar, .ppl-tick, .ppl-name) { order: 1; }
 .os-people-group .os-people-row > .os-people-roles { order: 2; }
 .os-people-group .os-people-row > .os-people-org { order: 3; }
 .os-people-sub ~ .ppl-ul .os-people-row { padding-left: 26px; }
@@ -136,7 +137,7 @@ button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-col
   .ppl-check input { margin: 0; }
   .ppl-head { display: none; }
   .os-people-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 3px 10px; padding: 8px 12px; }
-  .os-people-row .os-avatar { grid-row: 1 / span 2; }
+  .os-people-row :is(.os-avatar, .ppl-tick) { grid-row: 1 / span 2; }
   .os-people-row :is(.os-people-org, .os-people-roles) { grid-column: 2; }
   .os-people-row :is(.os-people-org, .os-people-roles):empty { display: none; }
   .os-people-org { white-space: normal; }

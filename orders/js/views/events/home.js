@@ -101,7 +101,7 @@ export async function renderEventsHome(el, ctx) {
   const now = new Date();
   const hostsIt = (e) => e.host_id === me || (e.cohosts || []).includes(me);
   // Check-ins I can scan into (events and my shifts), not yet checked in.
-  const checkInNow = all.filter((e) => (invited.has(e.id) || hostsIt(e)) && e.checkin_open && !e.cancelled_at && !attOf.has(e.id));
+  const checkInNow = all.filter((e) => (invited.has(e.id) || hostsIt(e)) && e.checkin_open && !e.cancelled_at && !attOf.has(e.id) && phase(e, now) !== 'over');
 
   // Needs you
   const answeredIds = new Set(answered.map((a) => a.poll_id));
@@ -125,6 +125,7 @@ export async function renderEventsHome(el, ctx) {
 
   // Running: events I host, polls and schedules I organize.
   const hosting = events.filter((e) => hostsIt(e) && phase(e, now) !== 'over').sort((a, z) => (a.starts_at < z.starts_at ? -1 : 1));
+  const leftOpen = events.filter((e) => hostsIt(e) && e.checkin_open && phase(e, now) === 'over');   // someone forgot to close check-in
   const runPolls = polls.filter((p) => organizes(p) && !p.schedule_id && (pollOpen(p) || !p.event_id));
   const runSch = schedules.filter((s) => organizes(s) && s.status !== 'closed' && !s.is_template);
 
@@ -177,7 +178,9 @@ export async function renderEventsHome(el, ctx) {
         return `<li><span>${tone('purple', 'Up for grabs')} <strong>${esc(schById.get(w.schedule_id)?.title || '')}</strong> ${x ? `${esc(dayText(x.starts_at))} ${esc(spanText(x))}` : ''} · from ${esc(personName(b, w.from_user))}</span>
           <a class="btn btn-sm" href="${scheduleHref(w.schedule_id, 'sheet')}">See it</a></li>`;
       }).join('')}</ul></section>` : ''}
-    ${hosting.length || runPolls.length || runSch.length ? `<section class="card"><div class="card-head"><h2>You're running</h2></div>
+    ${hosting.length || runPolls.length || runSch.length || leftOpen.length ? `<section class="card"><div class="card-head"><h2>You're running</h2></div>
+      ${leftOpen.length ? `<ul class="ev-plain">${leftOpen.map((e) => `<li><span>${tone('amber', 'Check-in still open')} <strong>${esc(e.title)}</strong> <span class="muted small">is over</span></span>
+        <button type="button" class="btn btn-sm" data-close-checkin="${esc(e.id)}">Close it</button></li>`).join('')}</ul>` : ''}
       ${runSch.length || runPolls.length ? `<ul class="ev-plain">${runSch.map((s) => `<li><span>${tone(s.status === 'draft' ? 'gray' : 'green', s.status === 'draft' ? 'Draft schedule' : 'Schedule')} <strong>${esc(s.title)}</strong></span>
           <a class="btn btn-sm" href="${scheduleHref(s.id)}">Coverage</a></li>`).join('')}
         ${runPolls.map((p) => `<li><span>${tone('blue', pollOpen(p) ? 'Poll open' : 'Poll closed')} <strong>${esc(p.title)}</strong></span><a class="btn btn-sm" href="${pollHref(p.id)}">Results</a></li>`).join('')}</ul>` : ''}
@@ -192,6 +195,9 @@ export async function renderEventsHome(el, ctx) {
       </tbody></table></div>` : '<p class="empty">No past events yet.</p>'}</section>`;
 
   bindRsvp(el, (id) => rsvpOf.get(id), () => ctx.rerender());
+  el.querySelectorAll('[data-close-checkin]').forEach((x) => x.addEventListener('click', async () => {
+    if (await attempt(() => ev.setCheckin(x.dataset.closeCheckin, false), 'Check-in closed')) ctx.rerender();
+  }));
   el.querySelector('[data-calendar]')?.addEventListener('click', () => addToCalendar(forCalendar));
   el.querySelector('.ev-needs')?.addEventListener('click', async (e) => {
     const li = e.target.closest('li');

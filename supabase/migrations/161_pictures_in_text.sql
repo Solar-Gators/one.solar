@@ -1,6 +1,6 @@
-select public.migration_begin(159);
+select public.migration_begin(161);
 -- =============================================================================
--- 159: Pictures in Workbench's texts
+-- 161: Pictures in Workbench's texts
 --
 --   A description, "done means", a comment, a formatted field and a Space's own texts can hold pictures, right where the
 --   cursor was. In the text a picture is a mark with no address in it:   ![what it shows](picture:<its id> 320x213)
@@ -67,11 +67,11 @@ begin
     select * into v_item from pm_items where id = p_owner;
     if v_item.id is null or not (v_item.project_id = any(pm_visible())) then return false; end if;
     return not p_edit or (v_item.archived_at is null and pmx_may_edit(v_item));
-  elsif p_kind = 'picture' then   -- 159: a picture in an item's text: whoever may comment may add one
+  elsif p_kind = 'picture' then   -- 161: a picture in an item's text: whoever may comment may add one
     select * into v_item from pm_items where id = p_owner;
     if v_item.id is null or not (v_item.project_id = any(pm_visible())) then return false; end if;
     return not p_edit or (v_item.archived_at is null and (pmx_may_edit(v_item) or 'comment' = any(pmx_caps_for(v_item.project_id, auth.uid()))));
-  elsif p_kind = 'space' then   -- 159: a picture in a Space's own text, or in an item that isn't made yet
+  elsif p_kind = 'space' then   -- 161: a picture in a Space's own text, or in an item that isn't made yet
     if not coalesce(p_owner = any(pm_visible()), false) then return false; end if;
     return not p_edit or (exists (select 1 from pm_projects where id = p_owner and archived_at is null)
       and pmx_caps_for(p_owner, auth.uid()) && array['create', 'configure']);
@@ -427,7 +427,7 @@ declare b jsonb := ai_begin(p_tool, p_args); a jsonb := coalesce(p_args, '{}'); 
 begin
   if b ? 'error' then return b; end if;
   begin
-    -- 159: an AI reads a picture as "[picture]", and writing that back keeps the picture
+    -- 161: an AI reads a picture as "[picture]", and writing that back keeps the picture
     if p_tool = 'update_item' and position('[picture' in coalesce(a #>> '{changes,description}', '')) > 0 then
       a := jsonb_set(a, '{changes,description}', to_jsonb(os_pictures_back(a #>> '{changes,description}', (select i.description from pm_items i where i.id = ai_item(a ->> 'id')))));
     end if;
@@ -599,4 +599,4 @@ revoke execute on function public.pmx_pictures_in(text), public.pmx_space_uses_p
 revoke execute on function public.pm_add_picture(text, uuid, uuid, text, text, bigint, text), public.pm_remove_picture(uuid), public.os_picture_words(text), public.os_pictures_back(text, text) from public, anon;
 grant execute on function public.pm_add_picture(text, uuid, uuid, text, text, bigint, text), public.pm_remove_picture(uuid), public.os_picture_words(text), public.os_pictures_back(text, text) to authenticated;
 
-select public.migration_done(159, '159_pictures_in_text.sql');
+select public.migration_done(161, '161_pictures_in_text.sql');

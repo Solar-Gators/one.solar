@@ -122,7 +122,7 @@ await test('people answer for themselves; nobody else reads it but them and the 
 });
 
 await test('a Space\'s own lead decides about its unfinished work; another member can\'t', async () => {
-  await assert.rejects(by(mel, 'decide_season_work', space, 'carry'), /can't do this|can't see it|can't open/);
+  await assert.rejects(by(mel, 'decide_season_work', space, 'carry'), /Only whoever runs|can't see it|can't open/);
   assert.deepEqual((await by(nadia, 'season_questions')).spaces, []);   // not asked yet
   await by(ce, 'save_season_step', SECOND, 4, null, null);
   await by(ce, 'save_season_step', SECOND, 4, {}, null);

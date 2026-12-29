@@ -94,6 +94,9 @@ export function createFakeClient(kind) {
     profile_roles: () => [{ role }],
     sgaa_alumni: () => (kind === 'alum' ? [{ status: 'alum' }] : []),
     role_permissions: () => PERMS[role].map((permission) => ({ permission })),
+    org_divisions: () => [{ id: 'd1', name: 'Electrical' }, { id: 'd2', name: 'Mechanical' }],
+    org_subsystems: () => firstWeek.subsystems.map((s) => ({ id: s.id, name: s.name, division_id: s.division === 'Electrical' ? 'd1' : 'd2' })),
+    person_org: () => [],
     roles: () => [
       { key: 'guest', label: 'Guest' }, { key: 'member', label: 'Member' }, { key: 'ce', label: 'Chief Engineer' }, { key: 'treasurer', label: 'Treasurer' },
       { key: 'coordinator', label: 'Business Coordinator' }, { key: 'admin', label: 'Admin' },
@@ -128,6 +131,7 @@ export function createFakeClient(kind) {
     rpc: async (fn, { p_key, p_value, p_user, p_items } = {}) => {
       if (fn === 'my_today') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? todayFor(role) : null, error: null };
       if (fn === 'my_first_week') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? firstWeek : null, error: null };   // 118
+      if (fn === 'set_person_org' && p_user !== user.id) return { data: null, error: null };
       if (fn === 'set_person_org') {
         const name = firstWeek.subsystems.find((s) => s.id === p_items?.[0]?.subsystem_id)?.name;
         firstWeek = { ...firstWeek, ask: false, places: [{ name, leads: ['Zara Zielinski'], space: { key: 'BATT', name, unowned: 23 } }] };
@@ -135,12 +139,13 @@ export function createFakeClient(kind) {
       }
       if (fn === 'season_welcome') return { data: signedIn && new URLSearchParams(location.search).has('newseason') ? { season: '2026-2027', places: [{ name: 'Battery', leads: ['Zara Zielinski'] }], open: 3 } : null, error: null };   // 107
       if (fn === 'my_inbox') return { data: signedIn && !['guest', 'alumni', 'alum'].includes(role) ? inboxFor(role) : [], error: null };
-      if (['waiting_guests', 'waiting_people', 'accept_member', 'decline_guest'].includes(fn)) {
+      if (['waiting_guests', 'waiting_people', 'waiting_removed_before', 'accept_member', 'decline_guest'].includes(fn)) {
         if (!PERMS[role].includes('people.accept')) return { data: null, error: { message: 'Your role does not allow this action (people.accept).' } };
         if (fn === 'accept_member' && waiting.find((w) => w.id === p_user)?.email_confirmed === false) {
           return { data: null, error: { message: "They haven't confirmed their email address yet." } };
         }
         if (fn === 'accept_member' || fn === 'decline_guest') waiting = waiting.filter((w) => w.id !== p_user);
+        if (fn === 'waiting_removed_before') return { data: [], error: null };
         if (fn === 'waiting_guests') return { data: waiting.map(({ email_confirmed, ...w }) => w), error: null };
         return { data: fn === 'waiting_people' ? waiting : null, error: null };
       }

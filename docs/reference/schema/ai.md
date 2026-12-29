@@ -50,7 +50,7 @@ Read: only through functions
 - `ai_read(tool text, a jsonb)` → jsonb · 149:854 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
 - `ai_rows(key text, rows jsonb)` → jsonb · 130:366
-- `ai_run(tool text, args jsonb)` → jsonb · 159:423 · 130's: pictures as words for an AI
+- `ai_run(tool text, args jsonb)` → jsonb · 161:423 · 130's: pictures as words for an AI
 - `ai_same_vendor(p text, asked text)` → bool · 137:122
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
 - `ai_set_level(client text, level text)` → void · 130:843

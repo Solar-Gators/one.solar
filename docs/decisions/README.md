@@ -20,6 +20,7 @@ Choices that last, and why they were made, so nobody has to guess or argue them 
 | 14 | [No push notifications for now](014-no-push-notifications.md) | Autumn 2026 |
 | 15 | ["Today" is the date in Florida](015-the-team-date.md) | December 2026 |
 | 16 | [The car's wiring is kept in one.solar, and editing it needs access](016-wiring-in-the-database.md) | December 2026 |
+| 17 | [Four levels in a Space, and Spaces are archived, never deleted](017-four-levels-in-a-space.md) | December 2026 |
 
 **Adding one:** the next number, and the same four parts (title, when, why, what it means). Write one when a choice would
 surprise a newcomer, or when undoing it would be costly. This repository is public: leave out names, amounts, who has which

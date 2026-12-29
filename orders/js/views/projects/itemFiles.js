@@ -34,7 +34,7 @@ export const addBox = ({ mayEdit, records }) => `<form class="pm-file-add" data-
 /**
  * Fills [data-files] in `card`. ctx: { project, item, x, docs (links to documents), mayEdit, mayName (documents), siteUrl, again (draw the
  * page again), onCount(how many), first (what's attached, already on its way),
- * 159: pictures that were in a text of the item and aren't any more show under a line of their own, until someone removes them for good.
+ * 161: pictures that were in a text of the item and aren't any more show under a line of their own, until someone removes them for good.
  * onUpload(): files were added, elsewhere(file): shown as a request's answer (answers.js), not here }. → { upload(files) }
  */
 export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, siteUrl, again, onCount, first, elsewhere = () => false, onUpload = () => {} }) {
