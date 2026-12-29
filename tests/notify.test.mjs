@@ -121,6 +121,22 @@ test('with the one.solar address (…/one.solar/orders/), Solar Evals links go t
   assert.equal(sp.link, 'https://solar-gators.github.io/one.solar/sponsors/#/sponsors/abc');
 });
 
+test('163: emails to someone who offered help: their own words and button, no list of facts, replies to the lead', () => {
+  const at = { siteUrl: 'https://one.ufsolargators.org/orders/' };
+  const c = render({ event: 'sgaa_confirm', payload: { what: 'Folding hinge', app_path: 'sgaa/#/confirm/abc' } }, at);
+  assert.equal(c.link, 'https://one.ufsolargators.org/sgaa/#/confirm/abc');
+  assert.equal(c.linkLabel, 'Yes, that\'s from me');
+  assert.deepEqual([c.facts, c.replyTo, c.fromName], [[], undefined, undefined]);
+  assert.match(c.lines.join(' '), /"Folding hinge".*three days.*Wasn't you/);
+  assert.doesNotMatch(emailHtml(c), /My account|you're a contact/);
+  const a = render({ event: 'sgaa_answer', payload: { recipient_name: 'Alex Alum', from_name: 'Robin Lead', reply_to: 'robin@example.org', what: 'Folding hinge', answer: 'yes', details: 'Yes please.\nCall me.', app_path: 'sgaa/#/' } }, at);
+  assert.deepEqual(a.lines, ['Hi Alex,', 'Yes please.', 'Call me.', 'Reply to this email to write to Robin Lead.']);
+  assert.equal(a.replyTo, 'robin@example.org');
+  const b = render({ event: 'sgaa_became', payload: { recipient_name: 'Alex Alum', from_name: 'Robin Lead', reply_to: 'robin@example.org', what: 'Folding hinge', details: 'It folds.', app_path: 'sgaa/#/' } }, at);
+  assert.equal(b.subject, 'What your help became: Folding hinge');
+  assert.ok(b.lines.includes('It folds.'));
+});
+
 test('alumni hub messages: replies go to the alum, the sender name says who, the link opens Messages', () => {
   const row = { event: 'sgaa_message', payload: { recipient_name: 'Cory Coordinator', from_name: 'Alex Alum', from_kind: 'an alum',
     reply_to: 'alex.alum@gmail.com', what: 'Carbon fiber prepreg', need: 'Carbon fiber prepreg', details: 'I can help.\nCall me.', app_path: 'sgaa/#/messages' } };

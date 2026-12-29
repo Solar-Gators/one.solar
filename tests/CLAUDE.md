@@ -22,7 +22,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Inventory | `node tests/run-all.mjs inventory`; `inventory` spec |
 | Events | `node tests/run-all.mjs events scheduling invite`; `events`, `scheduling`, `inviteLinks` specs |
 | Solar Evals | `node tests/run-all.mjs eval`; the `eval…` specs |
-| Alumni hub | `node tests/run-all.mjs sgaa`; `sgaa` spec |
+| Alumni page, offers to help (`sgaa/`: `show.js`, `offers.js`, `idea.js`, `picture.js`) | `node tests/run-all.mjs sgaa alumni notify`; `sgaa`, `alumniAsk`, `sponsorPage` specs |
 | CE Scope Map (`orders/js/views/scope/`, `orders/js/scope/`) | `node tests/run-all.mjs scopeMap site`; `scopeMap` spec |
 | GatorWire (`tools/gatorwire/`, then `npm run gatorwire`) | `node tests/run-all.mjs site gatorwire`; `gatorwire`, `gatorwireRuns`, `gatorwireTeam` specs |
 | People, roles, Admin | `node tests/run-all.mjs db people`; `smoke`, `onboarding` specs |

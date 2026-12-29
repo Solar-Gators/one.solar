@@ -95,6 +95,7 @@ async function patched(path, text) {
     cut('function asCurrentUser(fn) {', 'const toError', `function asCurrentUser(fn) { const run = queue.then(() => held(session ? 'authenticated' : 'anon', session?.user?.id || '', fn)); queue = run.catch(() => {}); return run; }\n`);
     cut('function superuser(sql, params) {', 'const authApi', `function superuser(sql, params) { const run = queue.then(() => held('', '', async (db) => (await db.query(sql, params)).rows)); queue = run.catch(() => {}); return run; }\n`);
     text = text.replace('fakeFiles.set(path, URL.createObjectURL(file));', "await fetch('/__practice/file?p=' + encodeURIComponent(path), { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file }); fakeFiles.set(path, 1);")
+      .replace("publicUrl: fakeFiles.get(path) || ''", "publicUrl: location.origin + '/__practice/file?p=' + encodeURIComponent(path)")
       .replace("signedUrl: fakeFiles.get(path) || null, error: fakeFiles.has(path) ? null : 'Not found (fake mode forgets files after a reload)'", "signedUrl: location.origin + '/__practice/file?p=' + encodeURIComponent(path), error: null");
   }
   if (path === '/hub/home.js') text = text.replace(/const sb = FAKE[\s\S]*?\n    \}\);/, "const sb = (await import('/tools/fake-supabase.js')).supabase;");

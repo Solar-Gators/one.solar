@@ -71,7 +71,7 @@ then the [Supabase CLI](https://supabase.com/docs/guides/cli). Allow an afternoo
    ```
 4. **Run `supabase/restore/post_restore.sql`** in the new project's SQL Editor. It re-creates the sign-up
    trigger and the attachments bucket and rules. Its last line should show `signup_trigger = true`,
-   `email_sync_trigger = true`, `attachment_rules = 3` and `sgaa_rules = 2`.
+   `email_sync_trigger = true`, `attachment_rules = 3` and `sgaa_rules = 3`.
 5. **Copy the files back**: `supabase link --project-ref <new ref>`, then, for each store's folder in the backup
    (`attachments/`, `sgaa/`), `supabase storage cp -r attachments ss:///attachments --experimental` (run it from
    the folder that holds them). These commands have changed between CLI versions: check `--help` if one is refused.

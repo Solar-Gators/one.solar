@@ -29,7 +29,7 @@ import { recentItems } from './command.js';
 import { closeAfter } from '../../peek.js';
 import { api } from '../../api.js';
 import { enterPosts, enterHint, touchKeyboard } from '../../enterPosts.js';
-import { alumniShareCard, bindAlumniShare } from './alumni.js';
+import { itemAlumni, showAlumniHref } from './alumni.js';
 import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
 import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
@@ -71,8 +71,8 @@ export async function renderItem(el, { config, params, rerender }) {
   const invIds = x.refs.filter((r) => r.kind === 'inventory').map((r) => r.ref_id);
   const load = softReads();
   // Needed further down; asked now, with the rest.
-  const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
-  const askShared = mayShare ? pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
+  const mayAskAlumni = !item.archived_at && (mayEdit || may('edit') || auth.can('sgaa.edit'));
+  const askAlumni = mayAskAlumni ? itemAlumni(item.id) : { may: false, card: '' };
   const [live, linkKinds, stock, reserved, partsUsed, relatedFrom] = await Promise.all([
     describeLinks(x.refs),                    // 068: every linked record as it is now, from its own app
     linkTypes().catch(() => []),
@@ -243,16 +243,15 @@ export async function renderItem(el, { config, params, rerender }) {
   const checkRow = (c) => `<li data-step="${esc(c.id)}"><label class="pm-check"><input type="checkbox" data-check="${esc(c.id)}" ${c.done ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> <span>${esc(c.text)}</span></label>
             ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-check-del="${esc(c.id)}" aria-label="Remove">✕</button>` : ''}</li>`;
   const checkCount = (list) => (list.length ? `<span class="muted">${list.filter((c) => c.done).length}/${list.length}</span>` : '');
-  // Shared with alumni: a card says so (and how to stop); not shared yet: "Share with alumni…" is in the ⋯ menu.
-  const shared = await askShared;
-  const alumniCard = shared ? await alumniShareCard({ projectId: project.id, itemId: item.id, mayEdit: may('edit'), what: 'this item' }) : '';
+  // 163: for the Space's leads, Chief Engineers, Admins and the Alumni page's editors: "Share with alumni…" in the ⋯ menu, and a small card once it is
+  const alumni = await askAlumni;
   const iWatch = watchers.includes(b.me);
   const watchTitle = `${iWatch ? 'You\'re watching' : 'Watch'} (${watchers.length ? watchers.map((id) => personName(b, id)).join(', ') : 'nobody yet'})`;
   const menu = [
     '<button type="button" data-copy-link>Copy link</button>',
     may('create') && !project.archived_at ? '<button type="button" data-copy-item>Copy this item</button>' : '',
     may('edit') && !item.archived_at ? '<button type="button" data-move-project>Move to another Space</button>' : '',
-    mayShare && shared === null ? '<button type="button" data-share-alumni>Share with alumni…</button>' : '',
+    alumni.may && !alumni.card ? '<button type="button" data-share-alumni>Share with alumni…</button>' : '',
     may('archive') ? `<button type="button" data-archive>${item.archived_at ? 'Restore' : 'Archive'}</button>` : '',
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',
   ].filter(Boolean).join('');
@@ -351,9 +350,8 @@ export async function renderItem(el, { config, params, rerender }) {
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
         <h3>People</h3><dl class="pm-dl"><div><dt>${process ? 'Requester' : 'Reporter'}</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
         <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p></section>
-        <div class="card pm-side-card" data-watch-panel></div>${alumniCard}</aside>
+        <div class="card pm-side-card" data-watch-panel></div>${alumni.card}</aside>
     </div>`;
-  bindAlumniShare(el, { projectId: project.id, itemId: item.id, done: () => again() });
   // 081: the Watching panel every record page has; the 👁 count in the header follows it
   watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => again() });
   // 139: files, links and folder paths, filled in after the page shows; SharePoint's (named with the key, or linked) under them
@@ -665,12 +663,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (why === null) return;
       return void saveField({ b, item, cfg, root: el, after: again }, { blocked: true, blocked_reason: why.trim() });
     }
-    if (d.shareAlumni !== undefined) {
-      const ok = await ask({ title: `Share ${item.key} with alumni?`, ok: 'Share with alumni',
-        text: `It goes on the Alumni page's "What we need" list${auth.can('sgaa.edit') ? '' : ' as a draft that someone with "Edit the Alumni page" makes public'}, so alumni can offer parts, money or know-how.` });
-      if (ok) fresh(() => pm.shareWithAlumni(project.id, item.id, true), 'Shared with alumni.');
-      return;
-    }
+    if (d.shareAlumni !== undefined) return void (location.href = showAlumniHref(item.id));
     if (d.pinField) return void (togglePin(d.pinField), again());
     if (d.hideEmpty !== undefined) return void (setItemPrefs({ ...itemPrefs(), hideEmpty: !itemPrefs().hideEmpty }), again());
     if (d.copyItem !== undefined) {

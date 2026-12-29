@@ -131,12 +131,15 @@ await test('someone who used everything is deleted: every table that points at a
   await db.exec(`set session_replication_role = replica; update pm_people set kind = 'watch'; set session_replication_role = origin`);
   await db.query(`insert into pm_views (owner_id, kind, name, sharing) values ($1, 'board', 'Everyone''s', 'team')`, [dante]);
 
+  await db.exec(`alter table sgaa_offers drop constraint sgaa_offers_need_id_fkey`);   // its made-up row is about no need
+
   const before = await everything();
   await by(admin, 'remove_person', dante, '');
   await db.exec('set constraints all immediate');
   const after = await everything();
   const changed = Object.keys(before).filter((t) => JSON.stringify(before[t]) !== JSON.stringify(after[t]));
-  assert.deepEqual(changed, [...ONLY_THEIRS, 'eval_assignments', 'pm_people', 'profiles', 'removed_people', 'role_changes'].sort());
+  assert.deepEqual(changed, [...ONLY_THEIRS, 'eval_assignments', 'pm_people', 'profiles', 'removed_people', 'role_changes', 'sgaa_offers'].sort());   // (163: the line stays, without their address)
+  assert.equal((await one(`select email from sgaa_offers`)).email, '');
   for (const t of ONLY_THEIRS.filter((x) => x !== 'pm_views')) {
     assert.deepEqual(after[t], before[t].filter((r) => !r.includes(dante)), `${t}: only their own rows go`);
   }
@@ -278,7 +281,7 @@ await test('a private Space\'s work isn\'t shared by someone who can\'t see it, 
   assert.ok(!JSON.stringify(await by(null, 'sgaa_hub')).includes('Nose cone'));
   await db.query(`update sgaa_needs set status = 'open', published_at = now() where id = $1`, [id]);
   const need = (await by(null, 'sgaa_hub')).needs.find((x) => x.id === id);
-  assert.deepEqual([need.title, need.project], ['Nose cone', null], 'published on purpose, without the Space\'s name');
+  assert.deepEqual([need.title, need.project], ['Nose cone', undefined], 'published on purpose, without the Space\'s name');
   await by(coord, 'sgaa_share_from_projects', null, it.id, false);   // taking it off stays possible
   assert.ok(!JSON.stringify(await by(null, 'sgaa_hub')).includes('Nose cone'));
 });
@@ -310,7 +313,8 @@ await test('a Space made private later: its name is gone from the page, also as 
   const { space, it } = await item({ space: 'Secret Array' });
   await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space.id]);
   const [whole, one1] = [await by(admin, 'sgaa_share_from_projects', space.id, null, true), await by(admin, 'sgaa_share_from_projects', null, it.id, true)];
-  const seen = async () => [JSON.stringify(await by(null, 'sgaa_hub')), JSON.stringify(await as(null, () => all('select * from sgaa_needs')))];
+  for (const id of [whole, one1]) await by(admin, 'sgaa_save_need', id, { status: 'open' });   // 163: sharing makes a draft
+  const seen = async () => [JSON.stringify(await by(null, 'sgaa_hub')), JSON.stringify(await as(lead, () => all(`select * from sgaa_needs where status in ('open', 'met')`)))];
   for (const page of await seen()) assert.ok(page.includes('Secret Array'));
   await db.query(`update pm_projects set visibility = 'private' where id = $1`, [space.id]);
   for (const page of await seen()) assert.ok(!page.includes('Secret Array') && page.includes(one1) && !page.includes(whole));
@@ -324,7 +328,9 @@ await test('open Spaces work as before', async () => {
   await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space.id]);
   await db.query(`insert into role_permissions (role, permission) values ('coordinator', 'projects.view') on conflict do nothing`);
   const id = await by(coord, 'sgaa_share_from_projects', null, it.id, true);
-  assert.equal((await by(null, 'sgaa_hub')).needs.find((x) => x.id === id).project, 'Aero open');
+  await by(coord, 'sgaa_save_need', id, { status: 'open' });
+  const out = (await by(null, 'sgaa_hub')).needs.find((x) => x.id === id);
+  assert.ok(out && !JSON.stringify(out).includes('Aero open'), 'public, and 163: not even an open Space is named');
   await refused(dante, /can't share this/, 'sgaa_share_from_projects', space.id, null, true);
   await refused(null, /signed in|permission denied/, 'sgaa_share_from_projects', null, it.id, false);
 });
@@ -464,7 +470,8 @@ await test('Finances and a finished season: waiting imports aren\'t money spent,
 // ---- personal details, one year ------------------------------------------------------------------------------------------
 console.log('Personal details go after a year');
 const MAY = new Set(['notification_outbox.email', 'notification_outbox.payload', 'notification_outbox.error', 'notification_outbox.details_cleared_at', 'removed_people.email', 'role_changes.target_email',
-  'evals.member_email', 'eval_deletions.snapshot', 'sgaa_messages.from_email', 'client_errors.ua']);   // 155
+  'evals.member_email', 'eval_deletions.snapshot', 'sgaa_messages.from_email', 'client_errors.ua',   // 155
+  'sgaa_offers.name', 'sgaa_offers.email', 'sgaa_offers.detail', 'sgaa_offers.note', 'sgaa_offers.answer']);   // 163
 const expire = () => db.query(`select person_details_expire()`);
 /** Every row of every table as { table: [row, …] }, to see exactly which values changed. */
 async function rowsOfAll() {

@@ -4,7 +4,8 @@
  *   node tests/sgaaLib.test.mjs
  */
 import assert from 'node:assert/strict';
-import { esc, formatText, money, ago, splitEvents, spotsLeft, fileSlug, toLocalInput, fromLocalInput, isSchoolEmail, joinProblems, linkedinHref, initials, directoryMatch, PROFILE_FIELDS, VISIBILITY } from '../sgaa/lib.js';
+import { esc, formatText, money, ago, splitEvents, spotsLeft, toLocalInput, fromLocalInput, isSchoolEmail, joinProblems, linkedinHref, initials, directoryMatch, PROFILE_FIELDS, VISIBILITY } from '../sgaa/lib.js';
+import { ideaHtml, helpAction, endText, arrivedText, flagsIn, nameRule, takeOut, startFrom } from '../sgaa/idea.js';
 import { isSafeNext } from '../shared/safe-next.js';
 
 let passed = 0;
@@ -79,14 +80,38 @@ test('spots left: blank without a limit, never below zero', () => {
   assert.equal(spotsLeft({ capacity: 2, going: 5 }), 0);
 });
 
-test('file names for Storage match what the database accepts', () => {
-  const ok = (n) => /^[A-Za-z0-9._-]{1,120}$/.test(n);
-  for (const [name, want] of [['My Photo (1).JPG', 'my-photo-1.jpg'], ['ünïcödé.png', 'unicode.png'], ['', 'photo.jpg'], ['.png', 'photo.png']]) {
-    const got = fileSlug(name.normalize('NFKD').replace(/[̀-ͯ]/g, ''));
-    assert.equal(got, want);
-    assert.ok(ok(got));
-  }
-  assert.ok(ok(fileSlug('x'.repeat(300) + '.jpeg')));
+test('163: what usually shouldn\'t be public is pointed out, with the word and why', () => {
+  const names = nameRule(['Robin Example', 'Sam Li', 'lead@example.org', '']);
+  const of = (text) => flagsIn({ body: text }, names).map((f) => f.word);
+  assert.deepEqual(of('It costs $1,250.50 or 300 dollars.'), ['$1,250.50', '300 dollars']);
+  assert.deepEqual(of('Call (352) 555-0101 or write to someone@example.org.'), ['someone@example.org', '(352) 555-0101']);
+  assert.deepEqual(of('See https://example.org/a?b=1 and hinge_v3.step'), ['https://example.org/a?b=1', 'hinge_v3.step']);
+  assert.deepEqual(of('Robin Example drew it, Sam cut it.'), ['Robin Example', 'Sam']);
+  assert.deepEqual(of('The same example, robin-blue, weighs 40% less in 8 s.'), []);
+  assert.equal(nameRule([]), null);
+});
+
+test('163: a draft starts from the item\'s clean sentences, and says which it left out', () => {
+  const s = startFrom('The hinge folds flat in eight seconds. Robin has the drawing.\nIt weighs half as much. It is $90 a pair.', nameRule(['Robin Example']));
+  assert.equal(s.summary, 'The hinge folds flat in eight seconds.');
+  assert.equal(s.body, 'It weighs half as much.');
+  assert.deepEqual(s.left, ['Robin has the drawing.', 'It is $90 a pair.']);
+  assert.deepEqual(startFrom('- One\n- Call 352-555-0101\nIt works.\n- Two', null), { summary: 'It works.', body: '- One\n- Two', left: ['- Call 352-555-0101'] });
+  assert.deepEqual(startFrom('It folds. [picture: Robin at the bench]\n[picture]', null), { summary: 'It folds.', body: '', left: [] });
+  assert.deepEqual(startFrom('', null), { summary: '', body: '', left: [] });
+  assert.equal(takeOut('One. Two $5. Three.', '$5'), 'One. Three.');
+});
+
+test('163: the idea page: escaped, a thank-you only when an alum helped, and nothing at zero', () => {
+  const n = { title: '<b>Hinge</b>', summary: 'Folds flat', why: 'Lighter', missing: 'One bar', cost: 400, neededBy: '2027-03-01', status: 'open', kind: 'parts', arrivedMoney: 0, arrivedOther: 0 };
+  const html = ideaHtml(n, { action: helpAction(n, { href: '#/offer/1' }) });
+  assert.ok(!html.includes('<b>Hinge') && html.includes('&lt;b&gt;Hinge'));
+  assert.ok(html.includes('About $400') && html.includes('by Mar 1, 2027') && html.includes('No account needed') && !html.includes('Arrived so far'));
+  assert.equal(arrivedText({ cost: 400, arrivedMoney: 150, arrivedOther: 1 }), '$150 of about $400 and 1 other thing');
+  assert.equal(endText({ status: 'open', outcome: 'helped' }), '');
+  assert.match(endText({ status: 'met', outcome: 'helped' }), /Thank you/);
+  assert.equal(endText({ status: 'met', outcome: 'bought' }), 'Sorted: the team bought it');
+  assert.equal(endText({ status: 'met', outcome: '' }), 'Sorted');
 });
 
 test('datetime-local round trip', () => {

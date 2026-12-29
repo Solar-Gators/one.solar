@@ -82,13 +82,6 @@ export function joinProblems(f, { signUp = false, now = new Date() } = {}) {
   return out;
 }
 
-/** A safe file name for Storage: "My Photo (1).JPG" → "my-photo-1.jpg". */
-export function fileSlug(name) {
-  const m = String(name || '').toLowerCase().match(/^(.*?)(\.[a-z0-9]{1,5})?$/);
-  const base = (m?.[1] || '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'photo';
-  return base + (m?.[2] || '.jpg');
-}
-
 // ---- the alumni directory --------------------------------------------------------------------------
 /** Who sees a directory field (sgaa_alumni.visibility). Name and class year always show to alumni and the team. */
 export const VISIBILITY = { all: 'Alumni and the team', team: 'Only the current team', hidden: 'Only me' };

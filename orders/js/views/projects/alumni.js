@@ -1,8 +1,8 @@
 /**
- * Projects → the alumni hub (SGAA, migration 052). A project or a work item can be shared with alumni: that puts
- * it on the hub's "What we need" list, where alumni see it and can contact the team about it. People who can
- * edit it in Projects share it as a draft for the hub's editors to check; people with "Edit the alumni hub"
- * make it public right away. A shared work item that's finished shows as met on the hub (052 sgaa_item_changed).
+ * Workbench → the Alumni page (052, 163). A lead of the Space, a Chief Engineer, an Admin or someone who edits the Alumni page can show a
+ * work item to alumni: "Share with alumni…" in the item's ⋯ menu opens the "Show alumni" page (sgaa/show.js), which starts from the item's
+ * words and always shows a preview first. Nobody else sees it, and the database checks it too (sgaa_ask_of). Once there is a draft or
+ * a public idea, the item has a small card with where it stands and who offered to help. A whole Space that was shared earlier keeps its card.
  */
 import { auth } from '../../auth.js';
 import { esc } from '../../ui.js';
@@ -11,47 +11,40 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { ask } from '../../../../shared/ask.js';
 import { attempt } from './kit.js';
 
-const STATUS = { draft: 'a draft (not public yet)', open: 'public', met: 'met' };
+const STATUS = { draft: 'A draft. Nobody outside the team sees it.', open: 'On the Alumni page.', met: 'On the Alumni page, as sorted.' };
 
-/**
- * The "Share with alumni" card, or '' when this person can't share it (or the database doesn't have 052 yet).
- * `mayEdit`: they can edit it in Projects.
- */
-export async function alumniShareCard({ projectId, itemId = null, mayEdit, what = 'this', heading = 'h3', compact = false }) {
-  const editor = auth.can('sgaa.edit');
-  if (!mayEdit && !editor) return '';
-  let shared;
-  try {
-    shared = await pm.sharedWithAlumni(projectId, itemId);
-  } catch {
-    return '';   // before 052
-  }
-  // W6: on a project's Overview, one line until it's shared (the explanation is the button's tooltip)
-  if (compact && !shared) {
-    return `<section class="card pm-alumni pm-oneline" data-alumni-card><${heading}>Share with alumni</${heading}><span class="muted small">Not shared.</span>
-      <button type="button" class="btn btn-sm" data-alumni-share="1" title="${esc(`Alumni can't see Workbench. Sharing puts ${what} on the Alumni page's “What we need” list, so alumni can offer parts, money or know-how.${editor ? '' : ' It starts as a draft that someone with “Edit the Alumni page” makes public.'}`)}">Share with alumni</button></section>`;
-  }
-  const hubLink = shared && appUrl(editor ? `sgaa/#/manage/needs/${shared.id}` : `sgaa/#/need/${shared.id}`);
-  const body = shared
-    ? `<p>${esc(what[0].toUpperCase() + what.slice(1))} is on the Alumni page's “What we need” list, ${esc(STATUS[shared.status] || shared.status)}.</p>
-       ${shared.status === 'draft' && !editor ? '<p class="muted small">Someone with “Edit the Alumni page” checks it and makes it public.</p>' : ''}
-       ${editor || shared.status !== 'draft' ? `<p><a href="${esc(hubLink)}">${editor ? 'Edit it on the Alumni page' : 'See it on the Alumni page'}</a></p>` : ''}
-       <p><button type="button" class="btn btn-sm" data-alumni-share="0">Stop sharing</button></p>`
-    : `<p class="muted small">Alumni can't see Workbench. Sharing puts ${esc(what)} on the Alumni page's “What we need” list, so alumni can offer
-        parts, money or know-how and contact the team about it. ${editor ? '' : 'It starts as a draft that someone with “Edit the Alumni page” makes public.'}</p>
-       <p><button type="button" class="btn btn-sm" data-alumni-share="1">Share with alumni</button></p>`;
-  return `<section class="card pm-alumni" data-alumni-card><${heading}>Share with alumni</${heading}>${body}</section>`;
+export const showAlumniHref = (itemId) => appUrl(`sgaa/#/show/${itemId}`);
+
+/** What the item page needs: { may, card }. may: this person can show it to alumni. */
+export async function itemAlumni(itemId) {
+  const have = await pm.alumniAsk(itemId).catch(() => null);
+  if (!have?.may) return { may: false, card: '' };
+  const need = have.need;
+  if (!need || !STATUS[need.status]) return { may: true, card: '' };
+  const offers = (await pm.alumniOffers(need.id).catch(() => null))?.offers;
+  const waiting = (offers || []).filter((o) => o.state === 'new').length;
+  return { may: true, card: `<section class="card pm-side-card pm-alumni" data-alumni-card><h3>Shown to alumni</h3><p>${STATUS[need.status]}</p>
+    ${offers ? `<p><a href="${esc(appUrl(`sgaa/#/offers/${need.id}`))}">${offers.length ? `${offers.length} offer${offers.length === 1 ? '' : 's'} to help${waiting ? `, ${waiting} to answer` : ''}` : 'No offers yet'}</a></p>` : ''}
+    <p><a href="${esc(showAlumniHref(itemId))}">${need.status === 'draft' ? 'Finish it' : 'Change what they see'}</a></p></section>` };
 }
 
-/** Wire the card's button; `done()` re-renders the page. */
-export function bindAlumniShare(root, { projectId, itemId = null, done }) {
-  root.querySelector('[data-alumni-card]')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-alumni-share]');
-    if (!btn) return;
-    const on = btn.dataset.alumniShare === '1';
-    if (!on && !(await ask({ title: 'Stop sharing with alumni?', text: 'It comes off the Alumni page (a draft is deleted; a public need is archived).', ok: 'Stop sharing', danger: true }))) return;
+/** A Space that is on the Alumni page: a card that says so and can take it off. '' for everything else. */
+export async function spaceAlumniCard(projectId) {
+  const shared = await pm.sharedWithAlumni(projectId).catch(() => null);
+  if (!shared || !STATUS[shared.status]) return '';
+  const edit = auth.can('sgaa.edit');
+  return `<section class="card pm-alumni" data-alumni-card><h2>Shown to alumni</h2><p>${STATUS[shared.status]}</p>
+    ${edit || shared.status !== 'draft' ? `<p><a href="${esc(appUrl(edit ? `sgaa/#/manage/needs/${shared.id}` : `sgaa/#/need/${shared.id}`))}">${edit ? 'Edit it' : 'See it'}</a></p>` : ''}
+    <p><button type="button" class="btn btn-sm" data-alumni-stop>Stop sharing</button></p></section>`;
+}
+
+/** Wire the Space card's button; `done()` draws the page again. */
+export function bindSpaceAlumni(root, projectId, done) {
+  root.querySelector('[data-alumni-stop]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (!(await ask({ title: 'Stop sharing with alumni?', text: 'It comes off the Alumni page.', ok: 'Stop sharing', danger: true }))) return;
     btn.disabled = true;
-    const ok = await attempt(() => pm.shareWithAlumni(projectId, itemId, on), on ? 'Shared with alumni.' : 'No longer shared with alumni.');
+    const ok = await attempt(() => pm.stopSharingWithAlumni(projectId), 'No longer shared with alumni.');
     btn.disabled = false;
     if (ok) done();
   });

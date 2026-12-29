@@ -22,7 +22,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `access.js` | Asking for access to a Space (159) |
 | `cycles.js` | Car cycles and the car switcher |
 | `onSchedule.js` | Dashboards → On schedule?: the page (the rule is in `orders/js/projects/onSchedule.js`) |
-| `updates.js`, `alumni.js` | Space updates (On track / At risk / Off track); sharing an item with the alumni hub |
+| `updates.js`, `alumni.js` | Space updates (On track / At risk / Off track); "Share with alumni…" on an item, for leads (163; the page itself is `sgaa/`) |
 
 ## Shared by every page: use these, don't write another
 | File | What it gives |
