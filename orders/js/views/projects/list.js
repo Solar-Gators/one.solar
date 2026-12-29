@@ -166,8 +166,8 @@ export async function renderList(el, scope) {
       ${canBulk && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Done' : 'Select'}</button>` : ''}</p>
     ${itemTable(b, shown, scope.cfgOf, { columns, cls: 'pm-rows', due: matchMedia('(max-width: 760px)').matches ? 'days' : 'short', select: canBulk, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
       empty: quick && !want ? quickEmpty(quick, !!st.f.q) : Object.values(st.f).some((v) => v && v !== 'open') ? '<p><strong>No items match.</strong></p><p><button type="button" class="btn btn-sm" data-clear-filters>Clear the filter</button></p>'
-        : project ? '<p><strong>No open items in this space yet.</strong></p><p>Type a title below and press Enter. You can fill in the rest later, right in the list.</p>'
-          : '<p><strong>Nothing open that you can see.</strong></p><p>Items show here once they\'re added to a space.</p>',
+        : project ? '<p><strong>No open items in this Space yet.</strong></p><p>Type a title below and press Enter. You can fill in the rest later, right in the list.</p>'
+          : '<p><strong>Nothing open that you can see.</strong></p><p>Items show here once they\'re added to a Space.</p>',
       foot: project && can(b, project.id, 'create') && !project.archived_at ? quickAdd(b, { project_id: project.id }, { placeholder: '+ Add an item (Enter to add, Shift+Enter for the full form)', cls: 'pm-qa-table' }) : '' })}
     ${pages > 1 ? `<nav class="pm-pages" aria-label="Pages"><button type="button" class="btn btn-sm" data-page="${st.page - 1}" ${st.page ? '' : 'disabled'}>← Previous</button>
       <span>Page ${st.page + 1} of ${pages}</span><button type="button" class="btn btn-sm" data-page="${st.page + 1}" ${st.page + 1 < pages ? '' : 'disabled'}>Next →</button></nav>` : ''}`;

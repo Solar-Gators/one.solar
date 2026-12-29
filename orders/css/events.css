@@ -60,9 +60,9 @@
 .ev-add-form label { font-weight: 600; }
 .ev-add-form select { flex: 1 1 220px; min-width: 0; max-width: 420px; }
 
-.ev-list-bar, .ev-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.ev-list-bar input[type="search"], .ev-filters input[type="search"] { flex: 1 1 180px; min-width: 0; }
-.ev-list-bar select, .ev-filters select { max-width: 100%; }
+.ev-list-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.ev-list-bar input[type="search"] { flex: 1 1 180px; min-width: 0; }
+.ev-list-bar select { max-width: 100%; }
 .ev-cols { position: relative; }
 .ev-cols > summary { list-style: none; }
 .ev-cols > summary::-webkit-details-marker { display: none; }
@@ -154,6 +154,25 @@
 
 /* The phone check-in page */
 .ev-phone { max-width: 480px; margin: 0 auto; }
+/* "What are you working on today?" under the tick (workingOn.js) */
+.ev-work { margin-top: 14px; }
+.ev-work h2 { margin: 0 0 2px; font-size: 18px; }
+.ev-work > p { margin: 0; }
+.ev-work-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.ev-work-list li[data-work] { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.ev-work-list li.is-on { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.ev-work-list li.is-saving { opacity: .6; }
+.ev-work-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ev-work-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ev-work-text b { display: block; font-weight: 600; }
+.ev-work-text small { display: block; color: var(--muted); font-size: 13px; }
+.ev-work-tick { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1.5px solid var(--border-strong, #98a2b3); border-radius: 50%; color: #fff; font-size: 13px; }
+.is-on .ev-work-tick { background: var(--navy); border-color: var(--navy); }
+.ev-work-undo { flex: none; min-height: 44px; padding: 0 14px; }
+.ev-work-more { margin-top: 14px; }
+.ev-work-more input { width: 100%; }
+.ev-work-foot { display: flex; justify-content: space-between; gap: 8px 16px; margin-top: 8px; }
+.ev-work-foot .link-btn { min-height: 44px; }
 .ev-phone h1 { font-size: 24px; margin-bottom: 4px; }
 .ev-phone .ev-here { width: 100%; min-height: 54px; font-size: 18px; margin-top: 8px; }
 .ev-phone input, .ev-phone select { font-size: 16px; }
@@ -199,7 +218,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 
 /* Tables: names and status chips on one line; the toolbar's menus as wide as they need. */
 .ev-table td:first-child, .ev-table .chip-tone, .ev-standing { white-space: nowrap; }
-.ev-list-bar select, .ev-filters select { width: auto; flex: 0 1 auto; }
+.ev-list-bar select { width: auto; flex: 0 1 auto; }
 .ev-form fieldset > .pm-check { display: flex; margin: 4px 0; }
 
 /* ---- Scheduling (075): find a time, shift schedules, My schedule ------------------------------------------ */

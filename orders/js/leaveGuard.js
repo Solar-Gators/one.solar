@@ -1,5 +1,5 @@
 /**
- * "You have unsaved changes": for the request form, the Admin editors, Inventory's item form and the alumni hub's forms.
+ * "You have unsaved changes": for the request form, the Admin editors, Inventory's item form and the Alumni page's forms.
  * A page registers itself with guardLeaving(el, isDirty); the router checks
  * unsaved() and asks askLeave() before switching pages. Closing or reloading the
  * tab asks the browser's own question (browsers allow no other there). The guard

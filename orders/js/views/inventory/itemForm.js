@@ -37,7 +37,7 @@ export async function renderInvItemForm(el, ctx) {
       <div class="inv-dialog-error" data-error aria-live="polite"></div>
       <div class="form-grid">
         ${field('i-name', 'Name', `<input id="i-name" name="name" required maxlength="120" value="${esc(it.name)}" autocomplete="off">`, 'What people call it, e.g. "M3×8 socket head cap screw".', 'span-4')}
-        ${field('i-sku', 'SKU <span class="muted">(optional)</span>', `<input id="i-sku" name="sku" maxlength="32" value="${esc(it.sku || '')}" class="mono" placeholder="made for you">`, 'Leave empty to get one like INV-00001.')}
+        ${field('i-sku', 'Code <span class="muted">(optional)</span>', `<input id="i-sku" name="sku" maxlength="32" value="${esc(it.sku || '')}" class="mono" placeholder="made for you">`, 'Leave empty to get one like INV-00001.')}
         ${field('i-cat', 'Category', `<select id="i-cat" name="category_id"><option value="">None</option>${b.categories.filter((c) => !c.archived_at || c.id === it.category_id).map((c) => `<option value="${esc(c.id)}" ${c.id === it.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
         ${field('i-mfr', 'Manufacturer', `<input id="i-mfr" name="manufacturer" maxlength="120" value="${esc(it.manufacturer)}">`)}
         ${field('i-mpn', 'Manufacturer part number', `<input id="i-mpn" name="mpn" maxlength="80" value="${esc(it.mpn)}" class="mono" autocomplete="off">`)}

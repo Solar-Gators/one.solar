@@ -322,6 +322,3 @@ export function openPeek(list, href, { ctx, share = null }) {
 
 /** The record in the panel is gone (deleted): close it, and draw the list without it. */
 export const closeAfter = () => { if (panel) panel.changed = true; close({ gone: true }); };
-
-/** Close the panel (e.g. before a list redraws itself from scratch). */
-export const closePeek = () => close({ refresh: false });

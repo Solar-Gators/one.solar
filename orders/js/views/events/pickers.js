@@ -17,7 +17,7 @@ export function inviteFields(b, invite = { all: true }, { prefix = 'inv', allLab
     <div class="ev-invite-mode">
       <label class="pm-check"><input type="radio" name="${prefix}-mode" value="all" ${mode === 'all' ? 'checked' : ''}> ${esc(allLabel)}</label>
       <label class="pm-check"><input type="radio" name="${prefix}-mode" value="link" ${mode === 'link' ? 'checked' : ''}> Anyone on the team with the link</label>
-      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, positions or people</label>
+      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, roles or people</label>
     </div>
     ${linkHint(mode, inv)}
     <div class="ev-invite-some" ${mode === 'some' ? '' : 'hidden'}>
@@ -25,7 +25,7 @@ export function inviteFields(b, invite = { all: true }, { prefix = 'inv', allLab
         <div class="ev-org">${divs.map((d) => `<div class="ev-org-div">${check(`${prefix}-division`, d.id, d.name, (inv.divisions || []).includes(d.id))}
           <div class="ev-org-subs">${b.subsystems.filter((s) => s.division_id === d.id && !s.archived_at).map((s) => check(`${prefix}-subsystem`, s.id, s.name, (inv.subsystems || []).includes(s.id))).join('')}</div></div>`).join('')}</div></div>`
         : '<p class="hint">No divisions yet (Admin → Divisions &amp; subsystems).</p>'}
-      <div class="field"><span class="label">Positions</span><div class="pm-checks">${b.positions.map((r) => check(`${prefix}-role`, r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
+      <div class="field"><span class="label">Roles</span><div class="pm-checks">${b.positions.map((r) => check(`${prefix}-role`, r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
       <div class="field"><span class="label">People</span>${peoplePicker(b, `${prefix}-person`, inv.people || [])}</div>
     </div></div>`;
 }
@@ -70,7 +70,7 @@ function eligibleOptions(b, lists, current) {
     + group('Lists', lists.filter((l) => !l.archived_at).map((l) => [`list:${l.id}`, l.name]))
     + group('Divisions', b.divisions.filter((d) => !d.archived_at).map((d) => [`division:${d.id}`, d.name]))
     + group('Subsystems', b.subsystems.filter((s) => !s.archived_at).map((s) => [`subsystem:${s.id}`, s.name]))
-    + group('Positions', b.positions.map((r) => [`role:${r.key}`, r.label]));
+    + group('Roles', b.positions.map((r) => [`role:${r.key}`, r.label]));
 }
 const eligibleFrom = (v) => {
   if (!v) return null;

@@ -23,7 +23,7 @@
    ========================================================= */
 :root{
   --panel:var(--surface); --panel-2:var(--surface-2); --ink:var(--text); --line:var(--border);
-  --accent:var(--orange); --accent-hover:var(--orange-dark); --accent-ink:#ffffff; --sel:var(--nav-active);
+  --accent:var(--orange); --sel:var(--nav-active);
   --flag:var(--amber); --ok:var(--green); --bad:var(--red);
   --ink-2:#34414e; --flag-bg:#fdf3e4; --ins:#dff3e6; --ins-ink:#11603a; --del:#fbe3e1; --del-ink:#9b2c24;
   --paper-font:"Lato",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
@@ -592,7 +592,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
       <a href="#/rubrics" data-tab="rubrics">Forms</a>
       <a href="#/questions" data-tab="questions" id="tabQ" hidden>Questionnaires</a>
       <a href="#/summary" data-tab="summary" id="tabSum" hidden>Summary</a>
-      <a href="#/assign" data-tab="assign" id="tabAssign" hidden>Chart</a>
+      <a href="#/assign" data-tab="assign" id="tabAssign" hidden>Who evaluates whom</a>
       <a href="#/setup" data-tab="setup" id="tabSetup" hidden>Settings</a>
     </nav>
     <div class="topbar-end" id="acct"></div>
@@ -780,6 +780,7 @@ import { followMainAction } from "../shared/main-action.js";
 import { toast as sharedToast } from "../shared/toast.js";
 import { ask } from "../shared/ask.js";
 import { touched } from "../shared/half-filled.js";
+import { shownPermission } from "../shared/shown-words.js";
 import { startPlaces } from "../orders/js/keepPlace.js";
 import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js";
 
@@ -891,6 +892,7 @@ async function loadMe(session){
   people = await rows(sb.from("profiles").select("id, full_name, email").order("full_name"));
   [roleRows, permRows, permList] = await Promise.all([rows(sb.from("profile_roles").select("user_id, role")),
     rows(sb.from("role_permissions").select("role, permission")), rows(sb.from("permissions").select("key, label").order("sort")).catch(() => [])]);
+  permList = permList.map(shownPermission);
   roleList = labels;
 }
 
@@ -1036,7 +1038,8 @@ function orgPickChange(t){
   return true;
 }
 const L = (s, k) => s?.labels?.[k] || DEFAULT_SETTINGS.labels[k];
-const lc = s => String(s || "").toLowerCase();
+/** Lower case for the middle of a sentence; words in capitals (CE) stay. */
+const lc = s => String(s || "").replace(/[^\s]+/g, w => /^[A-Z]{2,}('s)?$/.test(w) ? w : w.toLowerCase());
 const typeName = e => typeById(e?.type_id)?.name || "Member eval";
 const stageOk = (status, need) => need === "draft" ? true : need === "final" ? status === "final" || status === "shared" : need === "shared" ? status === "shared" : false;
 function userPerms(uid){ const rs = roleRows.filter(r => r.user_id === uid).map(r => r.role); if (rs.some(r => r !== "guest" && r !== "alumni")) rs.push("member"); return new Set(permRows.filter(p => rs.includes(p.role)).map(p => p.permission)); }
@@ -1099,13 +1102,13 @@ const roleLabel = k => roleList.find(r => r.key === k)?.label || k;
 /** "people whose role can “Fill out evals”", "Chief Engineers", "the Leads group", "Pres Ident". */
 function ruleText(rule){
   const ex = (rule?.except || []).map(roleLabel);
-  return ruleText0(rule) + (ex.length ? `, except ${listText(ex)}` : "") + (rule?.except_others ? ", not counting people whose position has its own eval" : "");
+  return ruleText0(rule) + (ex.length ? `, except ${listText(ex)}` : "") + (rule?.except_others ? ", not counting people whose role has its own eval" : "");
 }
 function ruleText0(rule){
   switch (rule?.rule) {
     case "anyone": return "anyone with a one.solar account";
     case "permission": return `people whose role can “${permLabel(rule.value)}”`;
-    case "role": return `people in the ${roleLabel(rule.value)} position`;
+    case "role": return `people in the ${roleLabel(rule.value)} role`;
     case "group": return `the “${groups.find(g => g.id === rule.value)?.name || "?"}” group`;
     case "person": return personName(rule.value) || "one person";
     case "chart": return "whoever the evaluation chart says";
@@ -1230,7 +1233,7 @@ async function showGuest(){
     <p>You're listed as a former member, so Solar Evals isn't available to you anymore. If that's a mistake, ask an Admin to reactivate you.</p>
     <div class="row"><a class="btn btn-primary" href="../">one.solar home</a><button class="btn" id="guestCheck">Check again</button></div></div>`
     : `<div class="empty"><h3>You're signed up. Almost in!</h3>
-    <p>Someone on the team needs to accept you before you can use Solar Evals. Ask ${askWho} to accept you on the one.solar home screen.</p>
+    <p>Someone on the team needs to accept you before you can use Solar Evals. Ask ${askWho} to accept you on Today, the first page of one.solar.</p>
     <p class="${confirmed ? "" : "warn"}" data-email-confirmed="${confirmed}">${confirmed ? "✓ Email address confirmed." : "✗ Email address not confirmed yet. Click the link in the email we sent you; nobody can accept you until you do."}</p>
     <div class="row"><a class="btn btn-primary" href="../">one.solar home</a><button class="btn" id="guestCheck">Check again</button></div></div>`;
   $("#guestCheck").onclick = async () => {
@@ -1240,7 +1243,7 @@ async function showGuest(){
 }
 /** The shared account menu (../shared/account-menu.js): My account, Appearance, Sign out. */
 function drawAccount(who = me){
-  renderAccount($("#acct"), { user: who && { email: who.email }, name: who?.name, role: who?.roleLabel, signIn: false,
+  renderAccount($("#acct"), { user: who && { email: who.email }, name: who?.name, role: who?.roleLabel, ai: !!me, signIn: false,
     onSignOut: async () => {
       if (!(await saveAll()) && !leaveUnsaved("Sign out")) { draftsFor(me.id); keepTyped(evalState); return; }   // staying: the menu had already let go of what was kept
       dropUnsaved(evalState);
@@ -1330,7 +1333,7 @@ const BINDINGS = [
   [/^(review )?date$/, "review_date"]
 ];
 const FIELD_BINDS = [["", "Free text (filled in by hand)"], ["member_name", "Who it's for"], ["semester", "Semester"],
-  ["division", "The variant (division, position…)"], ["subsystem", "Subsystem"], ["input", "Who gives input (e.g. lead)"],
+  ["division", "The variant (division, role…)"], ["subsystem", "Subsystem"], ["input", "Who gives input (e.g. lead)"],
   ["evaluator", "The evaluator"], ["review_date", "A date"]];
 const BOX_ROLES = [["", "Written answer"], ["comments", "The person's own comments"], ["evidence", "Evidence (needed for ratings away from the middle)"]];
 const fieldOf = f => typeof f === "string"
@@ -1442,10 +1445,10 @@ function render(){
 let asgView = {type:lsGet("sg-evals-asg-type") || "", subj:"", eval:""};
 const asgPositions = () => roleList.filter(r => r.key !== "guest" && r.key !== "alumni").slice().sort((a, b) => a.label.localeCompare(b.label));
 const asgTeam = () => people.filter(p => onTeam(p.id));
-const asgWho = (kind, value) => kind === "role" ? `${roleLabel(value)} <span class="asg-m">(position)</span>` : esc(personName(value) || "Someone who left");
+const asgWho = (kind, value) => kind === "role" ? `${roleLabel(value)} <span class="asg-m">(role)</span>` : esc(personName(value) || "Someone who left");
 function asgOptions(val, none){
   return `<option value="">${esc(none)}</option>`
-    + `<optgroup label="Positions">${asgPositions().map(r => `<option value="role:${esc(r.key)}"${"role:" + r.key === val ? " selected" : ""}>${esc(r.label)}</option>`).join("")}</optgroup>`
+    + `<optgroup label="Roles">${asgPositions().map(r => `<option value="role:${esc(r.key)}"${"role:" + r.key === val ? " selected" : ""}>${esc(r.label)}</option>`).join("")}</optgroup>`
     + `<optgroup label="People">${asgTeam().map(p => `<option value="person:${esc(p.id)}"${"person:" + p.id === val ? " selected" : ""}>${esc(p.full_name || p.email)}</option>`).join("")}</optgroup>`;
 }
 /* ---------- the evaluation chart (054): one org chart for the whole team ----------
@@ -1497,11 +1500,11 @@ function chartTreeHTML(){
   };
   const seen = new Set();
   return chart.length ? `<div class="ch-wrap"><ul class="ch">${tops.sort((a, b) => a.sort - b.sort).map(c => branch(c, seen)).join("")}</ul></div>`
-    : `<p class="asg-m">The chart is empty. Add the top position (e.g. the President) first.</p>`;
+    : `<p class="asg-m">The chart is empty. Add the top role (e.g. the President) first.</p>`;
 }
 
 function chartEditorHTML(){
-  if (!chartEdit) return can("evals.assign") ? `<p><button class="btn" data-act="chNew">+ Add a position to the chart</button></p>` : "";
+  if (!chartEdit) return can("evals.assign") ? `<p><button class="btn" data-act="chNew">+ Add a role to the chart</button></p>` : "";
   const d = chartEdit.d, role = chartEdit.role, positions = asgPositions();
   const below = new Set();   // boxes under this one can't be where it sits
   const walk = k => chart.filter(c => c.reports_to === k).forEach(c => { if (!below.has(c.role)) { below.add(c.role); walk(c.role); } });
@@ -1510,14 +1513,14 @@ function chartEditorHTML(){
     `<label class="ch-chk"><input type="checkbox" data-ch-list="${key}" value="${esc(p.key)}"${list.includes(p.key) ? " checked" : ""}> ${esc(p.label)}</label>`).join("")}</div>`;
   const forms = db.tracks.filter(t => !t.removed).slice().sort((a, b) => (a.parent ? 1 : 0) - (b.parent ? 1 : 0) || a.name.localeCompare(b.name));
   const free = positions.filter(p => !chartBoxOf(p.key));
-  return `<div class="card scard ch-edit" id="chEditor"><h3>${chartEdit.isNew ? "Add a position" : `Edit: ${esc(roleLabel(role))}`}</h3>
-    ${chartEdit.isNew ? srow("Position", `<select class="fi" data-ch="role"><option value="">Pick a position…</option>${free.map(p => `<option value="${esc(p.key)}"${p.key === role ? " selected" : ""}>${esc(p.label)}</option>`).join("")}</select>`,
-      `Not there? Add it in Admin → Roles & permissions → New position.`) : ""}
+  return `<div class="card scard ch-edit" id="chEditor"><h3>${chartEdit.isNew ? "Add a role" : `Edit: ${esc(roleLabel(role))}`}</h3>
+    ${chartEdit.isNew ? srow("Role", `<select class="fi" data-ch="role"><option value="">Pick a role…</option>${free.map(p => `<option value="${esc(p.key)}"${p.key === role ? " selected" : ""}>${esc(p.label)}</option>`).join("")}</select>`,
+      `Not there? Add it in Admin → Roles & permissions → + Add role.`) : ""}
     ${srow("Sits under", `<select class="fi" data-ch="reports_to"><option value="">The top of the chart</option>${chart.filter(c => c.role !== role && !below.has(c.role)).map(c =>
-      `<option value="${esc(c.role)}"${c.role === d.reports_to ? " selected" : ""}>${esc(roleLabel(c.role))}</option>`).join("")}</select>`, "Where the box is drawn. Usually the position that evaluates it.")}
-    ${srow("Eval type", `<select class="fi" data-ch="type_id">${types.map(t => `<option value="${esc(t.id)}"${t.id === d.type_id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>`, "The kind of eval people in this position get.")}
-    ${srow("Evaluated by", checks("evaluators", d.evaluators, "Evaluated by"), "Whoever holds these positions. Several people: they pick one (or whoever starts it).")}
-    ${srow("Feedback from", checks("feedback", d.feedback, "Feedback from"), "Everyone in these positions is added as input when the eval starts (never the person themselves or their evaluator). Ticking its own position means “the others in it”.")}
+      `<option value="${esc(c.role)}"${c.role === d.reports_to ? " selected" : ""}>${esc(roleLabel(c.role))}</option>`).join("")}</select>`, "Where the box is drawn. Usually the role that evaluates it.")}
+    ${srow("Eval type", `<select class="fi" data-ch="type_id">${types.map(t => `<option value="${esc(t.id)}"${t.id === d.type_id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>`, "The kind of eval people in this role get.")}
+    ${srow("Evaluated by", checks("evaluators", d.evaluators, "Evaluated by"), "Whoever holds these roles. Several people: they pick one (or whoever starts it).")}
+    ${srow("Feedback from", checks("feedback", d.feedback, "Feedback from"), "Everyone in these roles is added as input when the eval starts (never the person themselves or their evaluator). Ticking its own role means “the others in it”.")}
     ${srow("Input picked from", checks("feedback_pick", d.feedback_pick, "Input picked from"), "Instead of adding everyone, the person or their evaluator picks from these (e.g. their own subsystem lead).")}
     ${srow("Form", `<select class="fi" data-ch="form_id"><option value="">They pick (or the type's form)</option>${forms.map(t =>
       `<option value="${esc(t.id)}"${t.id === d.form_id ? " selected" : ""}>${esc(t.parent ? `${track(t.parent)?.name || ""} · ${t.name}` : t.name)}</option>`).join("")}</select>`, "Picked for them when their eval or self-eval starts.")}
@@ -1530,7 +1533,7 @@ function chartUseHTML(){
   const mayUse = can("evals.assign") || can("evals.types");
   return `<div class="card scard"><h3>Which evals use the chart</h3><p class="sd">On: who evaluates whom (and, unless anyone can be evaluated, who gets this eval) comes from the chart. Off: the rules in Setup, as before. Turning it off puts back the rules it had.</p>
     ${types.filter(t => t.active || usesChart(t.id)).map(t => srow(esc(t.name), `<label class="sw2"><input type="checkbox" data-ch-use="${esc(t.id)}"${usesChart(t.id) ? " checked" : ""}${mayUse ? "" : " disabled"}> Use the chart</label>`,
-      usesChart(t.id) ? `${chart.filter(c => c.type_id === t.id).length} position${chart.filter(c => c.type_id === t.id).length === 1 ? "" : "s"} on the chart get this eval.` : "")).join("")}</div>`;
+      usesChart(t.id) ? `${chart.filter(c => c.type_id === t.id).length} role${chart.filter(c => c.type_id === t.id).length === 1 ? "" : "s"} on the chart get this eval.` : "")).join("")}</div>`;
 }
 
 function chartOpen(role){
@@ -1568,7 +1571,7 @@ async function chartSave(){
   renderAssign();
 }
 async function chartRemove(){
-  if (!chartEdit?.role || !(await ask({title:`Take ${roleLabel(chartEdit.role)} off the chart?`, text:"The positions under it move up to its place.", ok:"Take it off", danger:true}))) return;
+  if (!chartEdit?.role || !(await ask({title:`Take ${roleLabel(chartEdit.role)} off the chart?`, text:"The roles under it move up to its place.", ok:"Take it off", danger:true}))) return;
   try { await call("eval_chart_remove", {p_role:chartEdit.role}); await chartReload(); chartEdit = null; toast("Taken off the chart."); }
   catch (e) { fail("Couldn't take it off", e); }
   renderAssign();
@@ -1589,7 +1592,7 @@ function renderAssign(){
   const rs = assignments.filter(a => a.type_id === ty.id);
   let h = toolbarHTML("Evaluation chart", `<div class="meta">Who evaluates whom, and whose feedback goes in. Only people whose role can “Assign evaluators” change it; everyone sees the result when they start an eval.</div>`, "", "var(--orange)");
   h += `<div class="setup ch-page">`;
-  h += `<div class="card scard"><h3>The chart</h3><p class="sd">Click a box to change it. Boxes are one.solar positions: give people their positions in People.</p>${chartTreeHTML()}${chartEditorHTML()}</div>`;
+  h += `<div class="card scard"><h3>The chart</h3><p class="sd">Click a box to change it. Boxes are one.solar roles: give people their roles in People.</p>${chartTreeHTML()}${chartEditorHTML()}</div>`;
   h += chartUseHTML();
   h += `<h3 class="ch-h">Exceptions, and who's covered</h3>`;
   h += `<div class="sum-bar" style="margin-bottom:12px"><label class="sum-ctl">Eval type <select class="sel" data-act="asgType">${types.map(t =>
@@ -1878,7 +1881,7 @@ function sumMakeupHTML(allSems){
   const pos = [...holders].sort((a, b) => b[1].length - a[1].length || roleLabel(a[0]).localeCompare(roleLabel(b[0])));
   if (pos.length) {
     const max = Math.max(...pos.map(([, ids]) => ids.length));
-    h += `<section class="sum-card"><h3>Positions · now</h3><div class="sub">How many people hold each one.solar position today (positions aren't kept per semester). Open one to see the names.</div>
+    h += `<section class="sum-card"><h3>Roles · now</h3><div class="sub">How many people hold each one.solar role today (roles aren't kept per semester). Open one to see the names.</div>
       <div class="mk-pos">${pos.map(([role, ids]) => `<details><summary><span>${esc(roleLabel(role))}</span><span class="b"><i style="width:${(100 * ids.length) / max}%"></i></span><span class="n">${ids.length}</span></summary>
         <div class="names">${ids.map(id => esc(personName(id))).filter(Boolean).sort().join(" · ")}</div></details>`).join("")}</div></section>`;
   }
@@ -1966,7 +1969,7 @@ function renderRubric(){
     else h += `<div class="banner note"><span class="bt">A variant of <b>${esc(parent.name)}</b>.${usedTxt}</span></div>`;
   } else h += `<div class="banner note"><span class="bt">The <b>main ${esc(t.name)} form</b>. ${variantsOf(t.id).length
       ? "Its variants on the left start from it; changes specific to one of them belong there."
-      : "You can add variants of it (e.g. one per division or position) on the left."}${usedTxt}</span></div>`;
+      : "You can add variants of it (e.g. one per division or role) on the left."}${usedTxt}</span></div>`;
   h += `<div class="sheets"><div class="sheetwrap">${pagesHTML(v.rubric, {mode:"view", who:t.name, label:v.label})}</div></div>`;
   m.innerHTML = h; afterPages();
 }
@@ -2446,7 +2449,7 @@ function openTrackDlg(mode, t){
   trackEditing = {mode, t, parent};
   $("#trackTitle").textContent = mode === "rename" ? `Rename ${t.parent ? "variant" : "form"}` : mode === "variant" ? `Add a variant of ${parent.name}` : "New form";
   $("#trackLead").textContent = mode === "rename" ? "Its versions, and evals written on it, stay with it."
-    : mode === "variant" ? `A version of ${parent.name} for one group, e.g. a division or a position. Its first version starts as a copy of ${parent.name}. Eval types that use ${parent.name} with variants let people pick it.`
+    : mode === "variant" ? `A version of ${parent.name} for one group, e.g. a division or a role. Its first version starts as a copy of ${parent.name}. Eval types that use ${parent.name} with variants let people pick it.`
     : "A separate form, e.g. for a different kind of eval. It starts with no versions: you'll build the first one from a blank page or a copy. Then pick it for an eval type in Setup.";
   $("#tName").placeholder = mode === "variant" ? "e.g. Treasurer, or Strategy" : "e.g. Leadership eval";
   $("#tName").value = t ? t.name : ""; $("#tColor").value = t ? (t.color || "#5d6d7e") : parent ? (parent.color || "#5d6d7e") : "#13315c";
@@ -2616,7 +2619,7 @@ function renderList(){
     // A self-eval whose eval is in the list rides on that row (one row per person and semester).
     .filter(e => !(e.kind === "self" && evals.some(x => x.kind !== "self" && x.self_eval_id === e.id)));
   const hasSelf = e => e.kind !== "self" && e.self_eval_id && evals.some(x => x.id === e.self_eval_id);
-  const who = "Evals you write, your own, ones you're asked to give input on, and the others your position lets you see.";
+  const who = "Evals you write, your own, ones you're asked to give input on, and the others your role lets you see.";
   const acts = (subject ? `<button class="btn" data-act="newSelf"${writer ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
     + (writer ? `<button class="btn" data-act="newEval" data-main="New evaluation">New evaluation</button>` : "");
   let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)") + inboxHTML();
@@ -3247,7 +3250,7 @@ async function removeQuestionnaire(){
    ========================================================= */
 let setupView = {id:null, draft:null, dirty:false};   // id: a type id, "new" or "groups"
 let groupDrafts = {};                                  // id (or "new") → {name, members}
-const RULES = [["anyone", "Anyone with an account"], ["permission", "Anyone whose position can…"], ["role", "Anyone in the position…"],
+const RULES = [["anyone", "Anyone with an account"], ["permission", "Anyone whose role can…"], ["role", "Anyone in the role…"],
   ["group", "Anyone in the group…"], ["person", "One person…"]];
 const ANS_LEVELS = [["never", "Never"], ["submitted", "As soon as it's submitted"], ["final", "Once the eval is finished"], ["shared", "Once the eval is shared"]];
 const EVAL_LEVELS = {
@@ -3324,7 +3327,7 @@ function ruleHTML(path, rule, opts = {}){
   const sel = (list, val, ph) => `<select class="fi" data-sp="${path}.value" aria-label="${esc(ph)}"><option value="">${esc(ph)}</option>${list.map(([v, l]) => `<option value="${esc(v)}"${v === val ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   let second = "";
   if (r.rule === "permission") second = sel(permList.map(p => [p.key, p.label]), r.value, "Pick a permission");
-  if (r.rule === "role") second = sel(roleList.map(p => [p.key, p.label]), r.value, "Pick a position");
+  if (r.rule === "role") second = sel(roleList.map(p => [p.key, p.label]), r.value, "Pick a role");
   if (r.rule === "group") second = sel(groups.map(g => [g.id, `${g.name} (${g.members.length})`]), r.value, groups.length ? "Pick a group" : "No groups yet: add one under Groups");
   if (r.rule === "person") second = sel(people.filter(p => !gone(p) || p.id === r.value).map(p => [p.id, p.full_name || p.email]), r.value, "Pick the person");
   const n = r.rule === "none" ? 0 : candidates(r).length;
@@ -3335,7 +3338,7 @@ function ruleHTML(path, rule, opts = {}){
 /** 065: positions left out of a "who" rule, even when they fit it (e.g. Subsystem Leads, who get the Leadership eval). */
 function exceptHTML(path, r, hint){
   const ex = r.except || [], list = roleList.filter(x => x.key !== "guest" && x.key !== "alumni");
-  return `<details class="except"${ex.length ? " open" : ""}><summary>Except people in these positions${ex.length ? `: <b>${esc(listText(ex.map(roleLabel)))}</b>` : ""}</summary>
+  return `<details class="except"${ex.length ? " open" : ""}><summary>Except people in these roles${ex.length ? `: <b>${esc(listText(ex.map(roleLabel)))}</b>` : ""}</summary>
     <div class="exl">${list.map(x => `<label class="sw2"><input type="checkbox" data-except="${path}" value="${esc(x.key)}"${ex.includes(x.key) ? " checked" : ""}> ${esc(x.label)}</label>`).join("")}</div>
     <div class="fh">${esc(typeof hint === "string" ? hint : "Someone in any of these is left out, even if they fit the rule above.")}</div></details>`;
 }
@@ -3376,7 +3379,7 @@ function howItWorks(d){
   steps.push(`${cap(ruleText(s.evaluators))} write${s.evaluators.rule === "person" ? "s" : ""} the eval${s.questionnaire.on ? ` (from the self-eval, or on their own)` : ""} on the <b>${esc(f ? f.name : "?")}</b> form${s.form.variants && f && variantsOf(f.id).length ? `, picking the ${esc(lc(L(s, "variant")))}` : ""}${alsoForms(s).length ? `, or on another form picked when it's started: ${esc(listText(alsoForms(s).map(trackLabel)))}` : ""}.`
     + (s.input.on ? ` ${s.input.pickedBy === "subject" ? `The ${sub} picks` : s.input.pickedBy === "evaluator" ? `The ${ev} picks` : `The ${sub} or ${ev} picks`} up to ${s.input.max} ${inp}${s.input.max > 1 ? "s" : ""} from ${ruleText(s.input)}${s.notify.input ? ", who are emailed" : ""}.`
       + (v.eval.input === "never" ? ` They don't see the eval.` : ` They can read it ${whenEval[v.eval.input]}${s.input.notes ? " and leave private notes for the " + ev : ""}.`) : " Nobody else gives input."));
-  const fin = [v.eval.viewers === "final" || v.eval.viewers === "shared" ? `people whose position can “See all evals” (${v.eval.viewers === "final" ? "once it's finished" : "once it's shared"})` : "",
+  const fin = [v.eval.viewers === "final" || v.eval.viewers === "shared" ? `people whose role can “See all evals” (${v.eval.viewers === "final" ? "once it's finished" : "once it's shared"})` : "",
     v.eval.extra !== "never" ? `${ruleText(v.extraWho)} (${whenEval[v.eval.extra]})` : ""].filter(Boolean);
   if (fin.length) steps.push(`Also readable by ${listText(fin)}.`);
   if (v.eval.subject === "final") steps.push(`When the ${ev} marks it finished, the ${sub} can read it${s.notify.finished ? " and is emailed" : ""}${s.comments ? ", and can add comments" : ""}.`);
@@ -3421,13 +3424,13 @@ function renderSetup(){
       ${srow("The person evaluated", `<input class="fi" data-sp="settings.labels.subject" value="${L2("subject")}" maxlength="40">`)}
       ${srow("The evaluator", `<input class="fi" data-sp="settings.labels.evaluator" value="${L2("evaluator")}" maxlength="40">`)}
       ${srow("Someone giving input", `<input class="fi" data-sp="settings.labels.input" value="${L2("input")}" maxlength="40">`)}
-      ${srow("A variant of the form", `<input class="fi" data-sp="settings.labels.variant" value="${L2("variant")}" maxlength="40">`, "e.g. Division, or Position.")}</div>
-    <div class="card scard"><h3>Who evaluates whom</h3><p class="sd">Use a permission, a one.solar position, a group (Setup → Groups), or one person. Nobody needs a new position just for evals.</p>
+      ${srow("A variant of the form", `<input class="fi" data-sp="settings.labels.variant" value="${L2("variant")}" maxlength="40">`, "e.g. Division, or Role.")}</div>
+    <div class="card scard"><h3>Who evaluates whom</h3><p class="sd">Use a permission, a one.solar role, a group (Settings → Groups), or one person. Nobody needs a new role just for evals.</p>
       ${srow(`Who is evaluated (${L2("subject")})`, ruleHTML("settings.subjects", s.subjects, {chart:true, except:"Someone in any of these doesn't get this eval, even if they fit the rule above: they can't start its self-eval, and nobody can start one about them. E.g. leave Subsystem Leads out of the Member eval when they get the Leadership eval."}))}
-      ${s.subjects.rule !== "none" && s.subjects.rule !== "person" ? srow("Their own eval comes first", chk("settings.subjects.except_others", !!s.subjects.except_others, "Leave out people whose position has its own eval"),
+      ${s.subjects.rule !== "none" && s.subjects.rule !== "person" ? srow("Their own eval comes first", chk("settings.subjects.except_others", !!s.subjects.except_others, "Leave out people whose role has its own eval"),
         (() => { const pos = [...new Set(chart.filter(c => c.type_id !== setupView.id && typeById(c.type_id)?.active).map(c => roleLabel(c.role)))];
-          return `${s.subjects.except_others ? "On: someone who also holds a position the evaluation chart puts under another eval doesn't get this one (that eval already covers it)."
-            : "Off: someone who fits the rule above gets this eval even if their position has its own."}${pos.length ? ` Positions with their own eval now: ${esc(listText(pos))}.` : " Nothing on the evaluation chart uses another eval yet."}`; })()) : ""}
+          return `${s.subjects.except_others ? "On: someone who also holds a role the evaluation chart puts under another eval doesn't get this one (that eval already covers it)."
+            : "Off: someone who fits the rule above gets this eval even if their role has its own."}${pos.length ? ` Roles with their own eval now: ${esc(listText(pos))}.` : " Nothing on the evaluation chart uses another eval yet."}`; })()) : ""}
       ${srow(`Who evaluates (${L2("evaluator")})`, ruleHTML("settings.evaluators", s.evaluators, {chart:true, except:"Someone in any of these can't write this eval or be picked as the evaluator, even if they fit the rule above."}), s.evaluators.rule === "chart" ? `Set it on the <a href="#/assign">Evaluation chart</a> tab.` : s.evaluators.rule === "person" ? "Self-evals go straight to them." : "People pick theirs on their self-eval; evaluators can also start an eval themselves.")}
       ${s.evaluators.rule === "person" || s.evaluators.rule === "chart" ? "" : srow("Assigned", chk("settings.assigned", !!s.assigned, "An Admin or the President says who evaluates whom"),
         s.assigned ? `Set it on the <a href="#/assign/${esc(setupView.id || "")}">Assignments</a> tab (anyone whose role can “Assign evaluators”). Someone with no assignment picks from the list above; assigned people still need to be on it.`
@@ -3462,8 +3465,8 @@ function renderSetup(){
         <tr><td>Their subsystem leads</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.leads", ANS_LEVELS, v.answers.leads || "never", "When") : '<span class="fixed">—</span>'}</td><td class="fixed">Only if they give input</td></tr>
         <tr><td>Also: ${v.extraWho.rule === "none" ? "nobody" : esc(ruleText(v.extraWho))}</td><td>${s.questionnaire.on ? pick("settings.visibility.answers.extra", ANS_LEVELS, v.answers.extra, "When") : '<span class="fixed">—</span>'}</td><td>${pick("settings.visibility.eval.extra", EVAL_LEVELS.extra, v.eval.extra, "When")}</td></tr>
       </tbody></table></div>
-      ${srow("“Also” is", ruleHTML("settings.visibility.extraWho", v.extraWho, {none:"Nobody"}), "e.g. the e-board position, or a group of advisors.")}
-      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles (evals.view). Subsystem leads are people in the Subsystem Lead position who are in the same subsystem (People, or the subsystem on the self-eval).</div></div>
+      ${srow("“Also” is", ruleHTML("settings.visibility.extraWho", v.extraWho, {none:"Nobody"}), "e.g. the e-board role, or a group of advisors.")}
+      <div class="fh" style="padding:0 0 8px">“See all evals” is a permission in Admin → Roles &amp; permissions. Subsystem leads are people in the Subsystem Lead role who are in the same subsystem (People, or the subsystem on the self-eval).</div></div>
     <div class="card scard" data-spot="setup-emails"><h3>Emails</h3><p class="sd">Sent only if notifications are on in Admin, and each person can still turn them off for themselves.</p>
       ${NOTIFY.map(([k, l, hint]) => srow(l, chk(`settings.notify.${k}`, s.notify[k], hint))).join("")}</div>
   </div>`;
@@ -3596,7 +3599,7 @@ function renderGroups(){
   };
   $("#main").innerHTML = toolbarHTML("Groups", `<div class="meta">Named lists of people for “who evaluates whom”, e.g. the leads who give input on a CE's eval. Changing a group changes who fits, right away.</div>`,
       `<button class="btn btn-primary" data-act="gNew"${groupDrafts.new ? " disabled" : ""}>+ New group</button>`, "var(--navy)")
-    + `<div class="setup">${groupDrafts.new ? card("new", null) : ""}${groups.map(g => card(g.id, g)).join("") || (groupDrafts.new ? "" : `<div class="empty"><h3>No groups yet</h3><p>Make one when a position isn't enough, e.g. “Leads” or “Advisors”.</p></div>`)}</div>`;
+    + `<div class="setup">${groupDrafts.new ? card("new", null) : ""}${groups.map(g => card(g.id, g)).join("") || (groupDrafts.new ? "" : `<div class="empty"><h3>No groups yet</h3><p>Make one when a role isn't enough, e.g. “Leads” or “Advisors”.</p></div>`)}</div>`;
 }
 function groupInput(t){
   const id = t.dataset.gname; if (!id || !groupDrafts[id]) return;

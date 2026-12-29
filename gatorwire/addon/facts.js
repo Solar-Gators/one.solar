@@ -13,7 +13,6 @@ import { contactOf, nodeOf, openView, pathOf, readDrawing, runsOfWires, wiringIn
 import { combineLegends } from './legend.js';
 
 export const KINDS = { component: 'components', connector: 'connectors', junction: 'junctions', wire: 'segments' };
-export const kindOfList = (list) => Object.keys(KINDS).find((k) => KINDS[k] === list);
 
 const PART = [
   { key: 'manufacturer', at: 'overrides', label: 'Maker' },

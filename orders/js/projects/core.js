@@ -2,21 +2,22 @@
  * Projects: small pure helpers shared by the pages (tested in Node: tests/projectsModules.test.mjs).
  * Nothing here talks to the database; the rules that matter are enforced there (migration 051).
  */
+import { shownMessage, shownSpaceRole } from '../../../shared/shown-words.js';
 
 /** What a project role can be allowed to do (pm_roles.caps), with the words the pages use. */
 export const CAPS = [
-  ['view', 'See the space', 'Open the space and read everything in it.'],
+  ['view', 'See the Space', 'Open the Space and read everything in it.'],
   ['comment', 'Comment', 'Write comments and mention people.'],
   ['create', 'Create items', 'Add work items, link documents, and edit items that are theirs.'],
-  ['edit', 'Edit items', 'Change any item in the space.'],
+  ['edit', 'Edit items', 'Change any item in the Space.'],
   ['assign', 'Assign people', 'Make someone else the owner of an item.'],
   ['transition', 'Move items between statuses', 'Make the moves the workflow allows (each move can still be limited to some roles).'],
   ['approve', 'Approve', 'Approve moves that need approval, and formally accept finished work.'],
   ['delete', 'Archive and delete items', 'Archive and restore items, delete them (deleted ones can be put back for 90 days), and remove other people\'s comments.'],
   ['plan', 'Plan and schedule', 'Dependencies, sprints, baselines, rescheduling and calendar events.'],
-  ['boards', 'Shared boards and views', 'Save boards, views and dashboards that everyone in the space sees.'],
-  ['automations', 'Automation rules', 'Create and change the space\'s rules.'],
-  ['configure', 'Space settings, types and fields', 'Space details, work-item types, custom fields and form layouts.'],
+  ['boards', 'Shared boards and views', 'Save boards, views and dashboards that everyone in the Space sees.'],
+  ['automations', 'Automation rules', 'Create and change the Space\'s rules.'],
+  ['configure', 'Space settings, kinds of work and fields', 'Space details, kinds of work, custom fields and form layouts.'],
   ['workflows', 'Workflows', 'Statuses and the moves between them.'],
   ['members', 'Members and roles', 'Add people, change their role, and edit roles.'],
 ];
@@ -42,7 +43,7 @@ export const holdsValue = (f) => !['formula', 'files', 'pictures'].includes(f.ty
 /** The built-in fields a form layout can hold (the title is always there), with their labels. */
 export const BUILTIN_FIELDS = [
   ['description', 'Description'], ['priority', 'Priority'], ['owner', 'Owner'], ['collaborators', 'Collaborators'], ['division', 'CE division'],
-  ['subsystem', 'Subsystem'], ['vehicle', 'Vehicle'], ['start_date', 'Start date'], ['due_date', 'Due date'], ['estimate_hours', 'Estimate (hours)'],
+  ['subsystem', 'Subsystem'], ['vehicle', 'Car'], ['start_date', 'Start date'], ['due_date', 'Due date'], ['estimate_hours', 'Estimate (hours)'],
   ['progress', 'Progress'], ['parent', 'Parent'], ['sprint', 'Sprint'], ['car', 'Car cycle'], ['labels', 'Labels'], ['acceptance', 'What "done" means'], ['blocked', 'Blocked'],
 ];
 /** Built-in fields a workflow move can require. */
@@ -217,6 +218,48 @@ export function workload(items, people, prefs = [], { weeks = 6, today = new Dat
 }
 
 /** "3 days ago", "in 2 days", "today". */
+/**
+ * 151: a Space's update, written from its items after the stand-up. One line each for what was finished and started since the last
+ * update, what is stuck, late and without an owner; a line with nothing in it is left out, and an item is in one line only.
+ * items: from pm_search. since: when the last update was posted. nameOf(user id), statusOf(item): { name, first } (first: the first
+ * "in progress" status, so its items are the ones that were started).
+ */
+export function standupText(items, { since, today, nameOf, statusOf, most = 6 }) {
+  const day = String(since).slice(0, 10);
+  const some = (list, tail = () => '') => {
+    const who = new Map();   // "A, B (Mel), C (Sam)": one name after what's theirs
+    list.slice(0, most).forEach((i) => { const n = tail(i); who.set(n, [...(who.get(n) || []), i.title]); });
+    return [...who].map(([n, titles]) => titles.join(', ') + (n ? ` (${n})` : '')).join(', ') + (list.length > most ? ` and ${list.length - most} more` : '');
+  };
+  const owner = (i) => (i.owner_id ? nameOf(i.owner_id) : '');
+  const open = items.filter((i) => i.category !== 'done');
+  const stuck = open.filter((i) => i.blocked);
+  const late = open.filter((i) => !i.blocked && i.due_date && i.due_date < today);
+  const calm = open.filter((i) => !stuck.includes(i) && !late.includes(i));
+  const doing = calm.filter((i) => i.category === 'doing');
+  const further = new Map();
+  doing.filter((i) => !statusOf(i).first).forEach((i) => { const n = statusOf(i).name; further.set(n, [...(further.get(n) || []), i]); });
+  const say = (label, list, tail) => (list.length ? `${label}: ${some(list, tail)}.` : '');
+  const why = (i) => { const w = String(i.blocked_reason || '').replace(/^waiting (on|for)[:\s]*/i, '').replace(/[.\s]+$/, ''); return w ? `${i.title} waits on ${w}` : `${i.title} can't go on`; };
+  return [
+    say('Finished', items.filter((i) => i.category === 'done' && i.completed_at && i.completed_at > since), owner),
+    say('Started', doing.filter((i) => statusOf(i).first && i.actual_start && i.actual_start >= day), owner),
+    ...[...further].map(([name, list]) => say(name, list, owner)),
+    stuck.length ? `Stuck: ${stuck.slice(0, most).map(why).join('; ')}${stuck.length > most ? `; and ${stuck.length - most} more` : ''}.` : '',
+    say('Late', late, owner),
+    say('Nobody has', calm.filter((i) => i.category === 'todo' && !i.owner_id)),
+  ].filter(Boolean).join('\n');
+}
+
+/** People by first name, or their full name when two of them share it: "Sam", "Lee Example". */
+export function firstNames(people) {
+  const first = (p) => (p.full_name || '').trim().split(/\s+/)[0];
+  const times = new Map();
+  people.forEach((p) => times.set(first(p), (times.get(first(p)) || 0) + 1));
+  const names = new Map(people.map((p) => [p.id, first(p) && times.get(first(p)) === 1 ? first(p) : p.full_name || p.email || 'Someone']));
+  return (id) => names.get(id) || 'Someone';
+}
+
 export function relDay(iso, today = new Date()) {
   if (!iso) return '';
   const d = Math.round((Date.parse(`${String(iso).slice(0, 10)}T00:00:00`) - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
@@ -335,11 +378,11 @@ export function treeOrder(items, closed = new Set()) {
 
 /**
  * The database still says "project" (pm_projects); the website calls them Spaces (072). api.js rewords its
- * messages once, for every Workbench call. Role names (Project Administrator, Project Manager) and anything quoted
- * (a permission's name, "See projects") stay as they are.
+ * messages once, for every Workbench call. Names of roles and permissions get the words people read (shared/shown-words.js);
+ * anything else quoted stays as it is.
  */
 export function spaceWords(message) {
-  return String(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
-    : part.replace(/\bproject manager\b/g, 'space lead').replace(/\b(Project Administrator|Project Manager)\b|\b(Projects?|projects?)\b/g, (m, role, w) => role
-      || ({ Project: 'Space', Projects: 'Spaces', project: 'space', projects: 'spaces' })[w]))).join('');
+  return shownMessage(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
+    : part.replace(/\bproject manager\b/g, 'Space lead').replace(/\b(Project Administrator|Project Manager)\b|\b(Projects?|projects?)\b/g, (m, role, w) => (role && shownSpaceRole(role))
+      || ({ Project: 'Space', Projects: 'Spaces', project: 'Space', projects: 'Spaces' })[w]))).join('');
 }

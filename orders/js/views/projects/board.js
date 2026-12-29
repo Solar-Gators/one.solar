@@ -17,6 +17,7 @@ import { bindKanbanDnd } from '../../kanbanDnd.js';
 import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, waitWords, foundLine } from './kit.js';
 import { refDialog } from './item.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
+import { updateAfterStandup } from './updates.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
@@ -132,14 +133,14 @@ export async function renderBoard(el, scope) {
     ${stray.length ? `<details class="card"><summary>${stray.length} item${stray.length === 1 ? ' is' : 's are'} in a status that no column shows</summary>
       <ul class="pm-mini">${stray.map((i) => `<li><a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> <span class="muted">${esc(scope.statuses.find((s) => s.id === i.status_id)?.name || '')}</span></li>`).join('')}</ul>
       <p class="hint">Add the status to a column in "Columns &amp; cards".</p></details>` : ''}
-    ${items.length ? '' : quick ? `<div class="empty">${quickEmpty(quick, !!st.f.q)}</div>` : st.f.q ? `<div class="empty"><p><strong>Nothing on this board matches "${esc(st.f.q)}".</strong></p><p>It looks in titles and in everything written in the items. Work finished more than 30 days ago is in the List. <button type="button" class="btn btn-sm" data-clear-all>Clear the filters</button></p></div>` : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
+    ${items.length ? '' : quick ? `<div class="empty">${quickEmpty(quick, !!st.f.q)}</div>` : st.f.q ? `<div class="empty"><p><strong>Nothing on this board matches "${esc(st.f.q)}".</strong></p><p>It looks in titles and in everything written in the items. Work finished more than 30 days ago is in the List. <button type="button" class="btn btn-sm" data-clear-all>Clear the filters</button></p></div>` : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a Space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
 
   const changed = () => ((st.dirty = true), scope.rerender());
   // V9: the stand-up's clock, and Esc / arrow keys while it runs
   const suStep = (n) => {
     if (!st.su) return;
     const next = st.su.n + n;
-    if (next >= st.su.order.length) return ((st.su = null), toast('Stand-up done.'), scope.rerender());
+    if (next >= st.su.order.length) return ((st.su = null), scope.rerender(), updateAfterStandup(b, scope));
     st.su = { ...st.su, n: Math.max(0, next), at: Date.now() };
     scope.rerender();
   };
@@ -329,7 +330,7 @@ function boardSettings(scope, columns, config) {
   const extras = [...CARD_EXTRAS, ...scope.fields.filter((f) => !f.archived_at && holdsValue(f) && f.type !== 'longtext' && f.type !== 'richtext').map((f) => [`cf.${f.key}`, f.name])];
   return formDialog({
     title: 'Columns and cards', submit: 'Apply', wide: true,
-    body: `<p class="muted">A column can hold several statuses. A limit warns when a column has too much in it at once. Apply, then "Save" or "Save as…" to keep it.</p>
+    body: `<p class="muted">A column can hold several statuses. A limit warns when a column has too much in it at once. Apply, then "Save changes" or "Save as a new board…" to keep it.</p>
       <div data-cols></div><p class="hint" data-missing></p><p><button type="button" class="btn btn-sm" data-add-col>+ Column</button></p>
       <fieldset class="pm-section"><legend>Also show on each card</legend><div class="pm-checks"><label class="pm-check"><input type="checkbox" name="show_parent" ${config.hide_parent ? '' : 'checked'}> Parent</label><label class="pm-check"><input type="checkbox" name="show_top" ${config.show_top ? 'checked' : ''}> Top-level items (epics) as cards of their own</label>${extras.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="extra" value="${esc(k)}" ${(config.card_fields || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>`,
     onOpen(form) {

@@ -20,6 +20,7 @@ import { toast } from '../shared/toast.js';
 import { ask, askText } from '../shared/ask.js';
 import { closeAsking, topDialog } from '../shared/half-filled.js';
 import { guardLeaving, changedSince, releaseGuard, unsaved, askLeave } from '../orders/js/leaveGuard.js';
+import { shownMessage } from '../shared/shown-words.js';
 import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, fileSlug, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
@@ -52,7 +53,7 @@ async function rows(q) {
   if (error) throw new Error(friendly(error.message));
   return data || [];
 }
-const friendly = (m) => String(m || 'Something went wrong.').replace(/^.*?ERROR:\s*/, '');
+const friendly = (m) => shownMessage(m || 'Something went wrong.').replace(/^.*?ERROR:\s*/, '');
 
 const insider = () => hub && ['team', 'alum'].includes(hub.viewer);
 const photoUrl = (path) => {
@@ -81,8 +82,8 @@ async function renderTop() {
     role = { team: 'Team', alum: 'Alum', pending: 'Alum (pending)', former: 'Former member', guest: 'Guest' }[hub?.viewer] || '';
   }
   renderAccount($('#account'), {
-    user, name, role,
-    links: [...(mayHaveCard() ? [{ label: 'My directory card', href: '#/profile' }] : []), ...(canManage() ? [{ label: 'Manage SGAA', href: '#/manage' }] : [])],
+    user, name, role, ai: hub?.viewer === 'team',
+    links: [...(mayHaveCard() ? [{ label: 'My directory card', href: '#/profile' }] : []), ...(canManage() ? [{ label: 'Manage the Alumni page', href: '#/manage' }] : [])],
     onSignOut: async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); },
   });
   $('#nav-manage').hidden = !canManage();
@@ -464,7 +465,7 @@ async function renderMessages(_, params) {
   const count = (fn) => all.filter(fn).length;
   const chip = (key, label, n) => `<a class="chip${show === key ? ' on' : ''}" href="#/messages${key === 'mine' ? '' : `?show=${key}`}">${esc(label)}${n != null ? ` (${n})` : ''}</a>`;
   return `<div class="page-head"><div><h1>Messages</h1>
-    <p class="muted">What was sent through the alumni hub's contact form. Replies happen by email, straight between the two of you.</p></div>
+    <p class="muted">What was sent through the Alumni page's contact form. Replies happen by email, straight between the two of you.</p></div>
     ${hub.contacts.length ? '<a class="btn btn-primary" href="#/contact">New message</a>' : ''}</div>
   <div class="filter-chips" role="group" aria-label="Show">
     ${chip('mine', 'Mine', count(mine))}${chip('to', 'To me', count((m) => m.to_id === user.id))}${chip('sent', 'Sent', count((m) => m.from_id === user.id))}
@@ -587,7 +588,7 @@ async function renderProfile() {
     </div>`;
   const where = hub.viewer === 'team' ? '<div class="alert alert-info">Your card goes in the directory once you graduate. Until then, only you see it.</div>'
     : hub.viewer === 'pending' ? '<div class="alert alert-info">Your card goes in the directory once your alumni account is approved.</div>' : '';
-  return `<a class="back-link" href="#/${hub.viewer === 'pending' ? '' : 'directory'}">← ${hub.viewer === 'pending' ? 'Alumni hub' : 'Alumni directory'}</a>
+  return `<a class="back-link" href="#/${hub.viewer === 'pending' ? '' : 'directory'}">← ${hub.viewer === 'pending' ? 'Alumni' : 'Alumni directory'}</a>
   <div class="narrow"><form class="card stack" data-form="profile">
     <h1>My directory card</h1>
     <p class="muted">Your name and class year are on your card for alumni and the team. Everything else is up to you: leave a
@@ -658,7 +659,7 @@ function alumFields(v = {}) {
 
 async function renderJoin() {
   const v = hub.viewer;
-  const back = '<a class="back-link" href="#/">← Alumni hub</a>';
+  const back = '<a class="back-link" href="#/">← Alumni</a>';
   if (v === 'alum') {
     location.hash = '#/';
     return undefined;
@@ -801,12 +802,12 @@ const MANAGE_TABS = [
 const mayTab = (who) => (who === 'edit' ? hub.canEdit : hub.canAlumni);
 
 async function renderManage([tab, id]) {
-  if (!canManage()) return '<div class="empty">Managing SGAA needs "Edit the alumni hub" or "Approve alumni" (Admin → Roles &amp; permissions).</div>';
+  if (!canManage()) return '<div class="empty">Managing the Alumni page needs "Edit the Alumni page" or "Approve alumni" (Admin → Roles &amp; permissions).</div>';
   const mine = MANAGE_TABS.filter(([, , who]) => mayTab(who));
   if (!mine.some(([k]) => k === tab)) tab = mine[0][0];
   const tabs = `<div class="tabs">${mine.map(([k, l]) => `<a href="#/manage/${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</div>`;
   const body = await ({ needs: manageNeeds, updates: manageUpdates, events: manageEvents, contacts: manageContacts, pages: managePages, alumni: manageAlumni }[tab])(id);
-  return `<div class="page-head"><div><h1>Manage SGAA</h1><p class="muted">${tab === 'alumni'
+  return `<div class="page-head"><div><h1>Manage the Alumni page</h1><p class="muted">${tab === 'alumni'
     ? 'Alumni who signed up here wait for someone to recognize them.'
     : 'Everything here is public once it\'s published, except contacts\' names (alumni and the team only) and their emails (never shown).'}</p></div></div>${tabs}${body}`;
 }
@@ -845,7 +846,7 @@ async function manageNeeds(id) {
   }
   const list = all.filter((n) => n.status !== 'archived');
   return `<div class="toolbar"><a class="btn btn-primary" href="#/manage/needs/new">+ New need</a>
-    <span class="muted small">Tip: in Workbench, "Share with alumni" on a project or work item adds it here too.</span></div>
+    <span class="muted small">Tip: in Workbench, "Share with alumni" on a Space or item adds it here too.</span></div>
   ${list.length ? `<div class="table-wrap"><table class="table">
     <thead><tr><th>Need</th><th>Status</th><th>Rough cost</th><th>Updated</th></tr></thead>
     <tbody>${list.map((n) => `<tr><td><a href="#/manage/needs/${n.id}">${esc(n.title)}</a>${n.pm_item_id || n.pm_project_id ? ' <span class="tag">From Workbench</span>' : ''}</td>
@@ -1311,7 +1312,7 @@ signedOutElsewhere(() => location.reload());
   try {
     await loadHub();
   } catch (err) {
-    main.innerHTML = `<div class="alert alert-error">SGAA couldn't load: ${esc(err.message)}</div>`;
+    main.innerHTML = `<div class="alert alert-error">The Alumni page couldn't load: ${esc(err.message)}</div>`;
     throw err;
   }
   await renderTop();

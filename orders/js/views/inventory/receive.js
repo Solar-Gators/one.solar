@@ -53,7 +53,7 @@ export async function renderInvReceive(el, ctx) {
     ${groups.size ? [...groups.values()].map((g) => `<section class="card inv-receive-req">
       <div class="card-head"><h2><a href="${requestHref(g.request_id)}">${esc(g.request_number)}</a> · ${esc(g.title)}</h2>
         <span class="muted small">${esc(g.status)}${g.ordered_on ? ` · ordered ${esc(fmtDate(g.ordered_on))}` : ''}${g.subsystem ? ` · ${esc(g.subsystem)}` : ''}</span></div>
-      <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Line</th><th class="num">Ordered</th><th class="num">Received</th><th>Catalog item</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Line</th><th class="num">Ordered</th><th class="num">Received</th><th>Item in Inventory</th><th></th></tr></thead><tbody>
       ${g.lines.map((l) => {
         const done = Number(l.outstanding) <= 0;
         return `<tr data-line="${esc(l.line_id)}" class="${done ? 'is-done' : ''}">
@@ -61,7 +61,7 @@ export async function renderInvReceive(el, ctx) {
             <div class="muted small">${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
           <td class="num" data-label="Ordered">${esc(fmtNum(l.quantity))}</td>
           <td class="num" data-label="Received">${esc(fmtNum(l.received))}${done ? ' <span class="chip chip-tone tone-green">all here</span>' : ''}</td>
-          <td data-label="Catalog item">${l.link ? `<a href="${itemHref(l.link.item_id)}">${esc(l.link.name)}</a>${Number(l.link.units_per) !== 1 ? ` <span class="muted small">(1 ordered = ${esc(fmtNum(l.link.units_per))} ${esc(l.link.unit)})</span>` : ''}
+          <td data-label="Item in Inventory">${l.link ? `<a href="${itemHref(l.link.item_id)}">${esc(l.link.name)}</a>${Number(l.link.units_per) !== 1 ? ` <span class="muted small">(1 ordered = ${esc(fmtNum(l.link.units_per))} ${esc(l.link.unit)})</span>` : ''}
               <button type="button" class="link-btn small" data-link="${esc(l.line_id)}">change</button>`
             : l.suggest?.length ? `<span class="muted small">Same part number:</span> ${l.suggest.map((s) => `<button type="button" class="btn btn-sm" data-use-suggest="${esc(l.line_id)}" data-item="${esc(s.item_id)}" data-per="${esc(s.pack_qty)}">${esc(s.name)} (${esc(s.sku)})</button>`).join(' ')}
               <button type="button" class="link-btn small" data-link="${esc(l.line_id)}">another</button>`
@@ -115,7 +115,7 @@ async function linkDialog(b, line, { itemId = '', per = '' } = {}) {
     title: `Link "${esc(line.item_name)}"`,
     wide: true,
     body: `<p class="muted small">${esc(line.vendor || '')}${line.part_number ? ` · part number <span class="mono">${esc(line.part_number)}</span>` : ''}${/^https?:\/\//i.test(line.product_link || '') ? ` · <a href="${esc(line.product_link)}" target="_blank" rel="noopener">product page</a>` : ''}</p>
-      <div class="field"><label for="k-q">Find the catalog item</label><input id="k-q" type="search" data-q placeholder="Name, SKU, part number" autocomplete="off" value="${esc(itemId ? '' : line.part_number || '')}"></div>
+      <div class="field"><label for="k-q">Find the item in Inventory</label><input id="k-q" type="search" data-q placeholder="Name, code, part number" autocomplete="off" value="${esc(itemId ? '' : line.part_number || '')}"></div>
       <div class="field"><label for="k-item">Item</label><select id="k-item" name="item" required size="6" data-items></select>
         <div class="hint">Not in the catalog? <a href="#/inventory/items/new?name=${encodeURIComponent(line.item_name || '')}&mpn=${encodeURIComponent(line.part_number || '')}" target="_blank" rel="noopener">Add it</a> (opens a new tab), then search again.</div></div>
       <div class="field"><label for="k-per">One ordered unit holds</label><div class="inv-amount"><input id="k-per" name="per" type="number" min="0" step="any" required value="${esc(per || line.link?.units_per || 1)}"><span data-unit></span></div>
@@ -233,7 +233,7 @@ async function manualReceive(b, prefs, locationId) {
   const picked = await formDialog({
     title: 'Receive something else',
     body: `<p class="muted small">For stock that didn't come through Orders: a donation, a sample, stock found on a shelf. Orders deliveries are received from their line above, so the request stays up to date.</p>
-      <div class="field"><label for="m-q">Find the item</label><input id="m-q" type="search" data-q autocomplete="off" placeholder="Name, SKU, part number"></div>
+      <div class="field"><label for="m-q">Find the item</label><input id="m-q" type="search" data-q autocomplete="off" placeholder="Name, code, part number"></div>
       <div class="field"><select name="item" size="8" aria-label="Item" data-items required></select>
         <div class="hint">Not in the catalog? <a href="#/inventory/items/new">Add it first</a>.</div></div>`,
     submit: 'Next',

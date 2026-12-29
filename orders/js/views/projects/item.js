@@ -15,7 +15,7 @@ import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/c
 import { appUrl } from '../../../../shared/onesolar.js';
 import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
-import { bindInline, saveField } from './inline.js';
+import { bindInline, saveField, redrawItem } from './inline.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
 import { itemFiles, addBox } from './itemFiles.js';
@@ -44,7 +44,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const b = await loadBase();
   const item = await pm.itemByKey(params.id.toUpperCase());
   if (!item) {
-    el.innerHTML = `<section class="card no-access"><h1>No item "${esc(params.id)}"</h1><p>It doesn't exist, or it's in a space you can't see.</p>
+    el.innerHTML = `<section class="card no-access"><h1>No item "${esc(params.id)}"</h1><p>It doesn't exist, or it's in a Space you can't see.</p>
       <div class="form-actions"><a class="btn btn-primary" href="#/projects">My work</a></div></section>`;
     return;
   }
@@ -194,7 +194,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const depRow = (d, otherId, mine) => {
     const o = otherById.get(otherId);
     return `<li>${o ? `<a href="${itemHref(o.key)}">${esc(o.key)} · ${esc(o.title)}</a> ${o.category === 'done' ? '<span class="chip-tone tone-green">Done</span>' : o.due_date ? `<span class="muted small">due ${esc(fmtDate(o.due_date))}</span>` : ''}
-        ${o.project_id !== project.id ? `<span class="chip">${esc(b.projectById.get(o.project_id)?.name || 'another space')}</span>` : ''}` : '<span class="muted">An item in a space you can\'t see</span>'}
+        ${o.project_id !== project.id ? `<span class="chip">${esc(b.projectById.get(o.project_id)?.name || 'another Space')}</span>` : ''}` : '<span class="muted">An item in a Space you can\'t see</span>'}
       <span class="muted small">${esc(DEP_KINDS[d.kind])}${d.lag_days ? `, ${d.lag_days > 0 ? '+' : ''}${d.lag_days} working day${Math.abs(d.lag_days) === 1 ? '' : 's'}` : ''}</span>
       ${mine && may('plan') ? `<button type="button" class="btn btn-sm btn-ghost" data-unlink="${esc(d.id)}" aria-label="Remove this dependency">✕</button>` : ''}</li>`;
   };
@@ -247,7 +247,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const menu = [
     '<button type="button" data-copy-link>Copy link</button>',
     may('create') && !project.archived_at ? '<button type="button" data-copy-item>Copy this item</button>' : '',
-    may('edit') && !item.archived_at ? '<button type="button" data-move-project>Move to another space</button>' : '',
+    may('edit') && !item.archived_at ? '<button type="button" data-move-project>Move to another Space</button>' : '',
     mayShare && shared === null ? '<button type="button" data-share-alumni>Share with alumni…</button>' : '',
     may('archive') ? `<button type="button" data-archive>${item.archived_at ? 'Restore' : 'Archive'}</button>` : '',
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',
@@ -376,7 +376,7 @@ export async function renderItem(el, { config, params, rerender }) {
     boxes = shown.map((q, i) => answerBox(card.querySelectorAll('[data-answer]')[i], q.f, { item, saved: q.saved, mayEdit }));
     return list;
   });
-  const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles, first: attached, elsewhere: (a) => questions.some(({ f }) => f.key === a.field_key) });
+  const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles, onUpload: () => startsItself.get(item.id).run('file'), first: attached, elsewhere: (a) => questions.some(({ f }) => f.key === a.field_key) });
   renderItemFiles(filesCard, { b, project, item, x, mayLink: mayEdit || may('create'), siteUrl: config.siteUrl, onChange: () => again() }).then(someFiles);
   // a photo or file pasted or dropped anywhere on the item goes in Files & links (a drop would otherwise leave the page)
   const body = el.querySelector('.pm-item');
@@ -412,6 +412,19 @@ export async function renderItem(el, { config, params, rerender }) {
     stay();
   };
   const fresh = async (fn, done) => (await attempt(fn, done)) && again();
+  startsItself.set(item.id, { item, run: async (why) => {
+    if (item.owner_id !== b.me || item.category !== 'todo' || item.archived_at) return;
+    const status0 = item.status_id;
+    const moved = await pm.startByItself(item.id, why).catch(() => null);   // the step or file is saved either way
+    if (!moved) return;
+    // the page may have been drawn again meanwhile, with an item of its own
+    const show = (now) => { const at = startsItself.get(item.id).item; Object.assign(at, now); if (el.isConnected) redrawItem(el, b, cfg, at); };
+    show(moved);
+    toast(`Moved to ${cfg.statusById.get(moved.status_id)?.name || 'In Progress'}, because you ${why === 'step' ? 'ticked a step' : 'added a file'}.`, 'ok', { undo: async () => {
+      const back = await attempt(() => pm.undoMove(item.id), `Back to ${cfg.statusById.get(status0)?.name || 'where it was'}. It won't move by itself again.`);
+      if (back) show(back);
+    } });
+  } });
   // the checklist: each tick or step is saved on its own, and only its own rows are drawn again, so nothing being typed is lost
   const checkBox = el.querySelector('[data-check-add] input');
   const drawChecks = () => {
@@ -632,7 +645,7 @@ export async function renderItem(el, { config, params, rerender }) {
     }
     if (d.shareAlumni !== undefined) {
       const ok = await ask({ title: `Share ${item.key} with alumni?`, ok: 'Share with alumni',
-        text: `It goes on the alumni hub's "What we need" list${auth.can('sgaa.edit') ? '' : ' as a draft that someone with "Edit the alumni hub" makes public'}, so alumni can offer parts, money or know-how.` });
+        text: `It goes on the Alumni page's "What we need" list${auth.can('sgaa.edit') ? '' : ' as a draft that someone with "Edit the Alumni page" makes public'}, so alumni can offer parts, money or know-how.` });
       if (ok) fresh(() => pm.shareWithAlumni(project.id, item.id, true), 'Shared with alumni.');
       return;
     }
@@ -739,10 +752,19 @@ export async function renderItem(el, { config, params, rerender }) {
   }
 }
 
+/**
+ * 151: what to do when the owner ticks a step or adds a file to an item that hasn't started (item id → { item, run }, set each time
+ * its page is drawn). The database decides: a move that asks for anything, or that they can't make, doesn't happen.
+ */
+const startsItself = new Map();
 /** Saves this item's checklist and says what went wrong; it outlives the page, so it looks for the box when it needs it. */
 function itemChecks(itemId) {
   let left = [];   // steps that weren't added and aren't back in the box
-  const saver = checklistSaver((c) => pm.saveCheck(itemId, c), {
+  const saver = checklistSaver(async (c) => {
+    const now = await pm.saveCheck(itemId, c);
+    if (c.kind === 'tick' && c.done) startsItself.get(itemId)?.run('step');   // not waited for: the tick is saved
+    return now;
+  }, {
     refused(err, c) {
       const box = document.querySelector(`[data-check-add="${CSS.escape(itemId)}"] input`);
       if (c.kind === 'add' && box && !box.value) box.value = c.text;
@@ -806,7 +828,7 @@ function depDialog(b, item) {
   let found = [];
   return formDialog({
     title: `Add a dependency to ${esc(item.key)}`, submit: 'Add',
-    body: `<div class="field"><label for="dep-q">Find the other item</label><input id="dep-q" type="search" placeholder="Title or key, in any space you can see" autocomplete="off">
+    body: `<div class="field"><label for="dep-q">Find the other item</label><input id="dep-q" type="search" placeholder="Title or key, in any Space you can see" autocomplete="off">
         <select name="other" size="6" required aria-label="Matching items"></select></div>
       <fieldset class="pm-section"><legend>Which comes first?</legend>
         <label class="pm-check"><input type="radio" name="dir" value="in" checked> ${esc(item.key)} waits on the other item</label>
@@ -907,13 +929,13 @@ export async function refDialog(item, first) {
 /** Move to another project: pick the project, then what kind of item it becomes there. */
 async function moveDialog(b, item) {
   const targets = b.projects.filter((p) => p.id !== item.project_id && !p.archived_at && can(b, p.id, 'create'));
-  if (!targets.length) return toast('There\'s no other space you can add items to.', 'bad'), null;
+  if (!targets.length) return toast('There\'s no other Space you can add items to.', 'bad'), null;
   const shapes = new Map();
   const typesOf = async (id) => shapes.get(id) || shapes.set(id, (await pm.shapes([id])).types.filter((t) => !t.archived_at)).get(id);
   return formDialog({
-    title: `Move ${esc(item.key)} to another space`, submit: 'Move it',
-    body: `<p class="muted">It gets the other space's next number; its old name still opens it. History, comments, checklist, documents and links come along. Items under it stay here.
-        Custom fields the other space doesn't have are kept in the history only.</p>
+    title: `Move ${esc(item.key)} to another Space`, submit: 'Move it',
+    body: `<p class="muted">It gets the other Space's next number; its old name still opens it. History, comments, checklist, documents and links come along. Items under it stay here.
+        Custom fields the other Space doesn't have are kept in the history only.</p>
       <div class="field"><label for="mv-project">Space</label><select id="mv-project" name="project">${targets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.key)})</option>`).join('')}</select></div>
       <div class="field"><label for="mv-type">It becomes a</label><select id="mv-type" name="type" required></select></div>`,
     onOpen(form) {

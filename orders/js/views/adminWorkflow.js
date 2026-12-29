@@ -409,12 +409,12 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
   el.innerHTML = `
     ${takeFlash()}
-    ${adminHeader('notifications', 'Email and Microsoft Teams messages from every app (Orders, Sponsors, Solar Evals and Workbench): what gets sent and how it\'s worded. Each person picks which messages they get on <a href="../account/">My account</a>.')}
+    ${adminHeader('notifications', 'Email and Microsoft Teams messages from every app: what gets sent and how it\'s worded. Each person picks which messages they get on <a href="../account/">My account</a>.')}
     <div id="n-errors"></div>
     <div class="card set-card">
       ${setGroup('Sending', [
         setRow({ id: 'n-enabled', name: 'Send notifications', line: 'Off: nobody gets any message from one.solar',
-          help: "Messages go to each person's UF email / Teams account. People can turn them off on their Account page.",
+          help: "Messages go to each person's UF email / Teams account. People can turn them off in My account.",
           control: setSwitch({ id: 'n-enabled', on: state.enabled }) }),
         setRow({ id: 'n-delay', name: 'Wait before "needs your approval"', line: '0 sends it right away',
           help: 'Skipped if the request is handled before then (e.g. a CE approving their own order).',

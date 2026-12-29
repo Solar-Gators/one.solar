@@ -27,7 +27,7 @@ test('Setup: leave out other positions, except list, and the rule check', async 
   await open(page, '/evals/?fake#/setup/member', '[data-act="sCheck"]');
   const own = page.locator('input[data-sp="settings.subjects.except_others"]');
   await expect(own).toBeChecked();
-  await expect(page.locator('.srow, .scard').filter({ hasText: 'Positions with their own eval now' }).first()).toContainText('Subsystem Lead');
+  await expect(page.locator('.srow, .scard').filter({ hasText: 'Roles with their own eval now' }).first()).toContainText('Subsystem Lead');
 
   await page.click('[data-act="sCheck"]');
   const ck = page.locator('#ruleCheck');

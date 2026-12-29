@@ -10,7 +10,7 @@ import { recognise, resourceIcon, guessCategory, readPasted } from '../orders/js
 import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/formula.js';
 import { onSchedule } from '../orders/js/projects/onSchedule.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
-import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, attention, workload, findMentions, filterText, fieldLabel, unreachableStatuses, treeOrder, spaceWords } from '../orders/js/projects/core.js';
+import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, attention, workload, findMentions, filterText, fieldLabel, unreachableStatuses, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -29,6 +29,30 @@ const TODAY = '2027-01-04';
 const item = (id, start, due, extra = {}) => ({ id, key: id, start_date: start, due_date: due, category: 'todo', ...extra });
 const plan = (items, deps, opts = {}, settings = {}) => schedule(items, deps, settings, { today: TODAY, ...opts });
 const dep = (from_item, to_item, kind = 'FS', lag_days = 0) => ({ from_item, to_item, kind, lag_days });
+
+console.log('The update the stand-up writes');
+
+const nameOf = firstNames([{ id: 'm', full_name: 'Mel Example' }, { id: 's', full_name: 'Sam Example' }, { id: 't', full_name: 'Sam Other' }]);
+const words = (items) => standupText(items, { since: '2027-01-01T12:00:00+00:00', today: TODAY, nameOf, statusOf: (i) => ({ name: i.step || 'In Progress', first: !i.step }) });
+const w = (title, extra) => ({ title, category: 'todo', ...extra });
+
+test('first names, and full names when two people share one', () => assert.deepEqual([nameOf('m'), nameOf('s'), nameOf('x')], ['Mel', 'Sam Example', 'Someone']));
+test('one line each, an item in one line only, and only what changed since the last update', () => assert.equal(words([
+  w('Sort the cells', { category: 'done', completed_at: '2027-01-03T10:00:00+00:00', owner_id: 'm' }), w('Print the holders', { category: 'done', completed_at: '2027-01-02T10:00:00+00:00', owner_id: 'm' }),
+  w('Old one', { category: 'done', completed_at: '2026-12-20T10:00:00+00:00', owner_id: 'm' }),
+  w('Fan mount', { category: 'doing', actual_start: '2027-01-02', owner_id: 's' }), w('Long running', { category: 'doing', actual_start: '2026-11-02', owner_id: 's' }),
+  w('Weld strips', { category: 'doing', step: 'In Review', owner_id: 'm' }), w('Fuse holders', { blocked: true, blocked_reason: 'Waiting on: the price, until Friday.', due_date: '2027-01-02' }),
+  w('Mystery', { blocked: true }), w('Busbar', { due_date: '2027-01-03', owner_id: 'm' }), w('Label the box'), w('Hers', { owner_id: 'm' })]),
+`Finished: Sort the cells, Print the holders (Mel).
+Started: Fan mount (Sam Example).
+In Review: Weld strips (Mel).
+Stuck: Fuse holders waits on the price, until Friday; Mystery can't go on.
+Late: Busbar (Mel).
+Nobody has: Label the box.`));
+test('nothing to say: nothing written; a long list is cut short', () => {
+  assert.equal(words([w('Hers', { owner_id: 'm' })]), '');
+  assert.equal(words(Array.from({ length: 9 }, (_, i) => w(`J${i}`))), 'Nobody has: J0, J1, J2, J3, J4, J5 and 3 more.');
+});
 
 console.log('Working calendar');
 
@@ -406,11 +430,11 @@ test('W5: the List tree puts items under their parent on the same page, and fold
 });
 
 await test('072: the database\'s "project" reads "Space" on the website, except role names and quoted names', () => {
-  assert.equal(spaceWords('Another project already uses the key BAT.'), 'Another space already uses the key BAT.');
+  assert.equal(spaceWords('Another project already uses the key BAT.'), 'Another Space already uses the key BAT.');
   assert.equal(spaceWords('Projects you can see'), 'Spaces you can see');
-  assert.equal(spaceWords('Your role can\'t open Projects (it needs "See projects").'), 'Your role can\'t open Workbench (it needs "See projects").');
+  assert.equal(spaceWords('Your role can\'t open Projects (it needs "See projects").'), 'Your role can\'t open Workbench (it needs "See Workbench").');
   assert.equal(spaceWords('The space lead has to be someone on the team.'), 'The space lead has to be someone on the team.');
-  assert.equal(spaceWords('Only a Project Administrator can do that.'), 'Only a Project Administrator can do that.');
+  assert.equal(spaceWords('Only a Project Administrator can do that.'), 'Only a Space admin can do that.');
   assert.equal(spaceWords(''), '');
 });
 

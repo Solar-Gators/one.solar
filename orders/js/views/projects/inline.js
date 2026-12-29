@@ -7,11 +7,23 @@
 import { pm } from '../../projects/api.js';
 import { movesFor } from '../../projects/core.js';
 import { ieInner, can, runMove, toast, friendly, personName } from './kit.js';
-import { pickPerson, pickDate, pickPriority, pickKind, pickMove, pickNumber, VIEW_WORKFLOW } from './pick.js';
+import { pickPerson, pickDate, pickPriority, pickKind, pickMove, pickNumber, closePicker, VIEW_WORKFLOW } from './pick.js';
 
 const NAMES = { owner_id: 'owner', due_date: 'due date', start_date: 'start date', priority: 'priority', type_id: 'kind', estimate_hours: 'estimate', progress: 'progress' };
 const COLUMN = { owner: 'owner_id', due: 'due_date', start: 'start_date', priority: 'priority', type: 'type_id', estimate: 'estimate_hours', progress: 'progress' };
 const bound = new WeakSet();
+
+// Status lists never offer moves from a status the item has left. A list asked for while a move of that item is being saved (and
+// its page drawn again) opens when that's done; one that's already open is opened again when the item turns out to be elsewhere.
+const moving = new Map();   // item id → a promise of the moved item (null: it didn't move), kept when the move is saved and shown
+let list = null;            // the open status list: { id, from, btn }
+const openAgain = (id, btn) => (btn?.isConnected ? btn : document.querySelector(`[data-ie="status"][data-ie-id="${CSS.escape(id)}"]`))?.click();
+function checkList(item) {
+  if (!list || !item || list.id !== item.id || list.from === item.status_id) return;
+  const { id, btn } = list;
+  closePicker();
+  setTimeout(() => openAgain(id, btn));   // once a page being drawn is in its place
+}
 
 /**
  * Make [data-ie] buttons inside `root` work. itemOf(id) gives the item object (kept up to date here); cfgOf(item)
@@ -20,6 +32,7 @@ const bound = new WeakSet();
 export function bindInline(root, { b, itemOf, cfgOf, after = null }) {
   if (bound.has(root)) return;
   bound.add(root);
+  if (list) checkList(itemOf(list.id));   // the page was drawn again under an open list
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-ie]');
     if (!btn || !root.contains(btn) || btn.classList.contains('is-saving')) return;
@@ -33,6 +46,7 @@ export function bindInline(root, { b, itemOf, cfgOf, after = null }) {
 /** Redraw every inline value of an item inside root (after it changed). */
 export function redrawItem(root, b, cfg, item) {
   root.querySelectorAll(`[data-ie-id="${CSS.escape(item.id)}"]`).forEach((n) => (n.innerHTML = ieInner(b, cfg, item, n.dataset.ie, n.dataset.ieLook)));
+  checkList(item);
 }
 
 /** Open the picker for one field and save what's picked. */
@@ -89,21 +103,41 @@ export async function saveField({ b, item, cfg, root = document, after = null, u
 
 /** Status is a workflow move: pick where it goes; a move that needs more (fields, a comment, approval) asks first. */
 async function changeStatus(btn, { b, item, cfg, root, after }) {
+  if (moving.has(item.id)) {
+    const at = location.href;
+    btn.classList.add('is-saving');
+    const now = await moving.get(item.id);
+    btn.classList.remove('is-saving');
+    if (now) (Object.assign(item, now), redrawItem(root, b, cfg, item));   // this page may have been drawn before the move was in
+    return location.href === at ? openAgain(item.id, btn) : undefined;
+  }
   const moves = movesFor(cfg, item, cfg.who);
   if (!moves.length) return toast(`${item.key} can't move from "${cfg.statusById.get(item.status_id)?.name || 'here'}" with your role.`, 'bad');
-  const id = await pickMove(btn, cfg, moves, { workflow: true });
+  const mine = { id: item.id, from: item.status_id, btn };
+  const picked = pickMove(btn, cfg, moves, { workflow: true });   // closes any other list first
+  list = mine;
+  const id = await picked;
+  if (list === mine) list = null;
   if (id === VIEW_WORKFLOW) return (await import('./workflowEditor.js')).showWorkflow(b, cfg, item);
   if (!id) return;
   const tr = moves.find((t) => t.id === id);
   const before = { status_id: item.status_id, category: item.category };
-  const to = cfg.statusById.get(tr.to_status);
-  Object.assign(item, { status_id: to.id, category: to.category });
-  redrawItem(root, b, cfg, item);
-  btn.classList.add('is-saving');
-  const res = await runMove(b, cfg, { ...item, ...before }, tr);
-  btn.classList.remove('is-saving');
-  if (!res || res.pending) Object.assign(item, before);
-  else if (res.id) Object.assign(item, res);
-  redrawItem(root, b, cfg, item);
-  if (res) after?.(item, ['status_id']);   // a move waiting for approval changes the page too (the approval note)
+  let landed;
+  moving.set(item.id, new Promise((r) => (landed = r)));
+  let saved = null;
+  try {
+    const to = cfg.statusById.get(tr.to_status);
+    Object.assign(item, { status_id: to.id, category: to.category });
+    redrawItem(root, b, cfg, item);
+    btn.classList.add('is-saving');
+    const res = await runMove(b, cfg, { ...item, ...before }, tr);
+    btn.classList.remove('is-saving');
+    if (!res || res.pending) Object.assign(item, before);
+    else if (res.id) Object.assign(item, (saved = res));
+    redrawItem(root, b, cfg, item);
+    if (res) await after?.(item, ['status_id']);   // a move waiting for approval changes the page too (the approval note)
+  } finally {
+    moving.delete(item.id);
+    landed(saved);
+  }
 }

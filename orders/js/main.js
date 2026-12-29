@@ -133,6 +133,18 @@ function showRejoinedNotice() {
   });
 }
 
+/** "Your AI" in the menu under your name, below My account: for whoever may connect one, like the card on My account. */
+function yourAiLine() {
+  const account = document.querySelector('#account-pop [data-nav="account"]');
+  if (!account) return;
+  let line = document.getElementById('menu-ai');
+  if (!line) {
+    line = Object.assign(document.createElement('a'), { id: 'menu-ai', href: appUrl('account/#/account/ai'), textContent: 'Your AI' });
+    account.after(line);
+  }
+  line.hidden = !auth.signedIn || auth.isGuest || !(Number(config.schemaVersion) >= 130);
+}
+
 /** Show/hide nav links by permission and fill in the account menu. */
 function updateChrome() {
   if (!auth.signedIn) setAccess(null); // nobody's settings are offered any more
@@ -145,6 +157,7 @@ function updateChrome() {
   document.querySelectorAll('[data-nav="requests"], [data-nav="new"]').forEach((node) => (node.hidden = guest));
   // Help (help/) is for every app: "Your first week", then the team's own instructions.
   document.getElementById('nav-help').hidden = !auth.signedIn;
+  yourAiLine();
   updateAnnouncement();
   // Tell leads (only) when the live database is missing a migration.
   const banner = document.getElementById('banner');

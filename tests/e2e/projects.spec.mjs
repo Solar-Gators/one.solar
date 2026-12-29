@@ -77,7 +77,7 @@ const reveal = async (page, sel) => {
 const noOverflow = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
 test.describe('projects', () => {
-  test.describe.configure({ mode: 'serial' });
+  test.describe.configure({ mode: 'serial', timeout: 180_000 });   // many steps each: 90 s isn't enough on a busy computer
   /** @type {import('@playwright/test').Page} */
   let page;
   let problems;
@@ -109,17 +109,17 @@ test.describe('projects', () => {
     // 072: every subsystem already has its own Space (other test files may have added subsystems); otherwise none yet
     const auto = await sql(page, `select name from pm_projects where subsystem_id is not null and archived_at is null order by name`);
     if (auto.length) for (const { name } of auto) await expect(page.locator('.pm-project-grid')).toContainText(name);
-    else await expect(page.locator('.empty')).toContainText('No spaces yet');
+    else await expect(page.locator('.empty')).toContainText('No Spaces yet');
     await page.click('.os-create-btn');
     await dialog(page).locator('#np-name').fill('Battery Engineering');
     await expect(dialog(page).locator('#np-key')).toHaveValue('BE');
     await dialog(page).locator('#np-key').fill('BAT');
     await dialog(page).locator('#np-template').selectOption({ label: 'Simple board' });
     await dialog(page).locator('#np-sub').selectOption({ label: 'Battery' });
-    await save(page, 'Create space');
+    await save(page, 'Create Space');
     await expect(page.locator('h1')).toContainText('Battery Engineering');
     await expect(page.locator('.pm-key').first()).toHaveText('BAT');
-    await expect(page.locator('.os-toast')).toContainText('Project Administrator');
+    await expect(page.locator('.os-toast')).toContainText("You're its admin");
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toBeVisible();
   });
 
@@ -178,8 +178,8 @@ test.describe('projects', () => {
       await d.locator('[name=noself]').check();
     });
     await move('Release', 'Approved', 'Released', async (d) => {
-      await d.getByLabel('Project Manager', { exact: true }).check();
-      await d.getByLabel('Project Administrator', { exact: true }).check();
+      await d.getByLabel('Space manager', { exact: true }).check();
+      await d.getByLabel('Space admin', { exact: true }).check();
       await d.locator('[name=comment]').check();
     });
     await move('Reopen', 'Any status', 'Draft');
@@ -235,7 +235,7 @@ test.describe('projects', () => {
 
   test('the Admin adds a project manager and a contributor; the manager sets up a board with its own columns', async () => {
     await open(page, '/projects/#/projects/p/BAT/settings/people', '[data-add]');
-    for (const [who, role] of [[MANAGER, 'Project Manager'], [MEMBER, 'Contributor']]) {
+    for (const [who, role] of [[MANAGER, 'Space manager'], [MEMBER, 'Contributor']]) {
       await page.locator('[data-add] .pm-person-add').click();   // only people not in the project yet
       await page.locator('.pm-pick-q').fill(who.name);
       await page.locator('.pm-pick-opt', { hasText: who.name }).click();
@@ -347,7 +347,7 @@ test.describe('projects', () => {
     await page.locator('[data-view-workflow]').click();
     await expect(dialog(page).locator('.pm-wf-node.is-current')).toContainText('Draft');
     await expect(dialog(page)).toContainText('From here it can go to');
-    await expect(dialog(page)).toContainText('Project Manager');   // who can change it (070)
+    await expect(dialog(page)).toContainText('Space manager');   // who can change it (070)
     await shot(page, 'view-workflow');
     await dialog(page).locator('[data-cancel]').click();
     await page.locator('.pm-status-btn [data-ie="status"]').click();
@@ -780,7 +780,7 @@ test.describe('projects', () => {
     await page.locator('.pm-template', { hasText: 'Battery design process' }).locator('[data-use]').click();
     await dialog(page).locator('#np-name').fill('Battery v2');
     await dialog(page).locator('#np-key').fill('BAT2');
-    await save(page, 'Create space');
+    await save(page, 'Create Space');
     await expect(page.locator('h1')).toContainText('Battery v2');
     await open(page, '/projects/#/projects/p/BAT2/board', '.kanban-col');
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board came too, on its own statuses
@@ -795,7 +795,7 @@ test.describe('projects', () => {
     await dialog(page).locator('#np-name').fill('Aerobody Manufacturing');
     await dialog(page).locator('#np-key').fill('AERO');
     await dialog(page).locator('#np-template').selectOption({ label: 'Manufacturing' });
-    await save(page, 'Create space');
+    await save(page, 'Create Space');
     await expect(page.locator('h1')).toContainText('Aerobody Manufacturing');
     await open(page, '/projects/#/projects/p/AERO/board', '.kanban-col');
     await expect(page.locator('.kanban-col h2')).toHaveText(['Planned', 'Material Ready', 'In Manufacturing', 'Inspection', 'Complete']);
@@ -874,7 +874,7 @@ test.describe('projects', () => {
     await dialog(page).locator('#np-name').fill('Sponsor talks');
     await dialog(page).locator('#np-key').fill('SEC');
     await dialog(page).locator('#np-vis').selectOption('private');
-    await save(page, 'Create space');
+    await save(page, 'Create Space');
     await expect(page.locator('h1')).toContainText('Sponsor talks');
     await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-title').fill('Confidential offer');
@@ -905,7 +905,7 @@ test.describe('projects', () => {
     await open(page, '/projects/#/projects/all', '.pm-project');
     await expect(page.locator('#app')).not.toContainText('Sponsor talks');
     await page.goto('/projects/#/projects/p/SEC');
-    await expect(page.locator('.no-access')).toContainText('No space "SEC"');
+    await expect(page.locator('.no-access')).toContainText('No Space "SEC"');
     const rows = await page.evaluate(async () => {
       const { supabase } = await import('/orders/js/supabase.js');
       const [items, search] = await Promise.all([supabase.from('pm_items').select('title').eq('title', 'Confidential offer'), supabase.rpc('pm_search', { p: { q: 'Confidential' } })]);
@@ -947,7 +947,7 @@ test.describe('projects', () => {
     // An Admin ("Edit the alumni hub") goes from the item to the need, which links back.
     await signIn(page, ADMIN);
     await open(page, `/projects/#/projects/item/${itemKey}`, '[data-alumni-card]');
-    await tap(page, '[data-alumni-card] a:has-text("Edit it on the alumni hub")');
+    await tap(page, '[data-alumni-card] a:has-text("Edit it on the Alumni page")');
     await expect(page.locator('form[data-form="need"] .alert-info')).toContainText(`Shared from Workbench: ${itemKey} · Pack layout`);
     await expect(page.locator('form[data-form="need"] .alert-info a')).toHaveAttribute('href', new RegExp(`projects/#/projects/item/${itemKey}$`));
     await open(page, '/sgaa/#/manage/needs', 'table');
@@ -960,7 +960,7 @@ test.describe('projects', () => {
     await expect(page.locator('[data-alumni-card]')).toContainText('public');
     expect(await one(page, aero)).toEqual({ status: 'open' });
     await tap(page, '[data-alumni-share="0"]');
-    expect(await answer(page)).toContain('It comes off the alumni hub');
+    expect(await answer(page)).toContain('It comes off the Alumni page');
     await expect(page.locator('[data-alumni-share="1"]')).toBeVisible();
     expect(await one(page, aero)).toEqual({ status: 'archived' });
   });
@@ -1039,8 +1039,8 @@ test.describe('projects', () => {
     await dialog(page).locator('#kd-name').fill('Calc');
     await dialog(page).locator('#kd-icon').fill('∑');
     await dialog(page).locator('.pm-kind-color', { has: page.locator('input[value="purple"]') }).click();
-    await save(page, 'Add to every space');
-    await expect(toast(page)).toContainText('Calc is now in every space');
+    await save(page, 'Add to every Space');
+    await expect(toast(page)).toContainText('Calc is now in every Space');
     await expect(page.locator('.pm-kinds')).toContainText('Calc');
     const missing = await sql(page, `select p.key from pm_projects p where p.archived_at is null
       and not exists (select 1 from pm_types t where t.project_id = p.id and t.name = 'Calc' and t.color = 'purple' and t.kind_id is not null)`);
@@ -1226,10 +1226,10 @@ test.describe('projects', () => {
     await open(page, '/projects/#/projects/p/AERO/settings/archive', '[data-delete-space]');
     await page.locator('[data-delete-space]').click();
     await dialog(page).locator('#del-key').fill('WRONG');
-    await save(page, 'Delete this space');
+    await save(page, 'Delete this Space');
     await expect(dialog(page)).toBeVisible();   // the key doesn't match: nothing happens
     await dialog(page).locator('#del-key').fill('AERO');
-    await save(page, 'Delete this space');
+    await save(page, 'Delete this Space');
     await expect(page.locator('.os-toast')).toContainText('Deleted AERO');
     expect((await one(page, `select count(*)::int c from pm_projects where key = 'AERO'`)).c).toBe(0);
   });

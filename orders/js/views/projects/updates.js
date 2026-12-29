@@ -4,7 +4,8 @@
  */
 import { esc, fmtDateTime, renderRichText, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { relDay } from '../../projects/core.js';
+import { relDay, standupText, firstNames } from '../../projects/core.js';
+import { todayISO } from '../../projects/schedule.js';
 import { can, formDialog, toast } from './kit.js';
 
 export const HEALTH = { on_track: ['On track', 'green'], at_risk: ['At risk', 'amber'], off_track: ['Off track', 'red'] };
@@ -31,23 +32,54 @@ export function updateCard(b, project, updates) {
   if (!u && !may) return '';
   const entry = (x) => `${chip(x.health)} <span class="muted small">${esc(x.author_name || 'Someone')} ·</span> ${when(x)}<div class="rt-text">${renderRichText(x.body)}</div>`;
   return `<section class="card pm-wide pm-upd" aria-label="Space update"><div class="pm-upd-main">
-      ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this space is doing, so nobody has to ask.</p>'}
+      ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this Space is doing, so nobody has to ask.</p>'}
       ${earlier.length ? `<details><summary>Earlier updates (${earlier.length})</summary><ul>${earlier.map((x) => `<li>${entry(x)}</li>`).join('')}</ul></details>` : ''}</div>
     ${may ? '<button type="button" class="btn" data-post-update>Post an update</button>' : ''}</section>`;
 }
 
 export function bindUpdateCard(el, project, updates, done) {
   el.querySelector('[data-post-update]')?.addEventListener('click', async () => {
-    const ok = await formDialog({ title: `Update for ${esc(project.name)}`, submit: 'Post',
-      body: `<fieldset class="pm-health"><legend class="sr-only">How is it going?</legend>${Object.entries(HEALTH).map(([k, [label, tone]]) => `<label><input type="radio" name="health" value="${k}" required ${updates[0]?.health === k ? 'checked' : ''}>
-          <span class="pm-health-dot is-${tone}" aria-hidden="true"></span> ${label}</label>`).join('')}</fieldset>
-        <div class="field"><label for="upd-body">What changed, and what do you need?</label><textarea id="upd-body" name="body" rows="4" data-rich required maxlength="4000"></textarea>
-          <div class="hint">Everyone who can see this space can read it.</div></div>`,
-      onSubmit: (f) => {
-        if (!f.elements.health.value) throw new Error('Pick On track, At risk or Off track.');
-        if (!f.elements.body.value.trim()) throw new Error('Write a line about what changed or what you need.');
-        return pm.postSpaceUpdate(project.id, f.elements.health.value, f.elements.body.value);
-      } });
-    if (ok) (toast('Update posted.'), done());
+    if (await askUpdate(project, updates[0], { title: `Update for ${esc(project.name)}`, label: 'What changed, and what do you need?', hint: 'Everyone who can see this Space can read it.' })) done();
   });
+}
+
+/** The update's own window; true once it's posted. text: what's already written in it. */
+async function askUpdate(project, last, { title, label, hint, text = '', cancel = '' }) {
+  const ok = await formDialog({ title, submit: 'Post', cancel,
+    body: `<fieldset class="pm-health"><legend class="sr-only">How is it going?</legend>${Object.entries(HEALTH).map(([k, [label, tone]]) => `<label><input type="radio" name="health" value="${k}" required ${last?.health === k ? 'checked' : ''}>
+        <span class="pm-health-dot is-${tone}" aria-hidden="true"></span> ${label}</label>`).join('')}</fieldset>
+      <div class="field"><label for="upd-body">${esc(label)}</label><textarea id="upd-body" name="body" rows="${text ? 8 : 4}" data-rich required maxlength="4000">${esc(text)}</textarea>
+        <div class="hint">${esc(hint)}</div></div>`,
+    onSubmit: (f) => {
+      if (!f.elements.health.value) throw new Error('Pick On track, At risk or Off track.');
+      if (!f.elements.body.value.trim()) throw new Error('Write a line about what changed or what you need.');
+      return pm.postSpaceUpdate(project.id, f.elements.health.value, f.elements.body.value);
+    } });
+  if (ok) toast('Update posted.');
+  return !!ok;
+}
+
+/**
+ * The stand-up is over (151): for people who may post, the Space's update opens already written from its items. Nothing is posted
+ * unless they press Post. It covers the whole Space, whatever the Board's filters say.
+ */
+export async function updateAfterStandup(b, scope) {
+  const { project } = scope;
+  const over = () => toast('Stand-up done.');
+  if (!project || project.archived_at || !can(b, project.id, 'configure')) return over();
+  let text, last;
+  try {
+    const [updates, { items }] = await Promise.all([pm.spaceUpdates(project.id),
+      pm.searchAll({ project: project.id, cars: scope.only, filter: { any: [{ f: 'category', op: 'ne', v: 'done' }, { f: 'completed', op: 'last', v: 60 }] }, sort: 'rank' }, 2000)]);
+    last = updates[0];
+    const kind = (i) => scope.cfgOf(i)?.typeById.get(i.type_id);
+    const firsts = new Set(scope.cfgOf({ project_id: project.id })?.workflows.map((w) => scope.statuses.filter((s) => s.workflow_id === w.id && s.category === 'doing').sort((x, y) => x.sort - y.sort)[0]?.id));
+    text = standupText(items.filter((i) => kind(i)?.level !== 0), { since: last?.created_at || new Date(Date.now() - STALE_DAYS * 864e5).toISOString(), today: todayISO(), nameOf: firstNames(b.people),
+      statusOf: (i) => ({ name: scope.statuses.find((s) => s.id === i.status_id)?.name || 'In progress', first: firsts.has(i.status_id) }) });
+  } catch (err) {
+    console.error(err);
+    return over();
+  }
+  await askUpdate(project, last, { title: 'Stand-up done. Post this as the update?', cancel: 'Don\'t post', text: text.slice(0, 4000),
+    label: last ? 'What changed since the last update' : 'What changed in the last two weeks', hint: 'Written from the board. Change anything. Everyone who can see this Space can read it.' });
 }

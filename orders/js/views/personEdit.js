@@ -32,7 +32,7 @@ export function describeRoleChange(c, roles) {
   if (c.via === 'accept_member') return 'Accepted as Member';
   if (c.via === 'remove_person') return `Removed from the site${c.note ? `: ${c.note}` : ''}`;
   if (c.via === 'rename') return `Changed their name: ${c.note}`;
-  if (c.via === 'sgaa_review_alum') return 'Approved as an alum (alumni hub)';
+  if (c.via === 'sgaa_review_alum') return 'Approved as an alum (Alumni page)';
   if (c.via === 'sgaa_set_alum') return 'Marked as an alum';
   const one = c.via === 'database' && /^(added|removed) (.+)$/.exec(c.note || ''); // one role row, changed outside the site
   if (one) return `${one[1] === 'added' ? 'Added' : 'Removed'} ${label(one[2])}`;
@@ -95,7 +95,7 @@ export function personActions({ people, done, failed }) {
         label: `Type their email (${p.email}) to confirm`,
         placeholder: p.email,
         hint: `This can't be undone. ${isFormer(p)
-          ? 'Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections, alumni hub details and place in past seasons\' team lists. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'
+          ? 'Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections, Alumni page details and place in past seasons\' team lists. Kept, with their name: what they did for the team, like orders, approvals, comments, evals and attendance. Boards they shared go to someone who can manage them. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'
           : 'They never joined the team, so their account goes with everything in it. Their email address is kept for one year, in the list of removed people and in the role history, then cleared.'} If they sign up again with that address within the year, they're flagged here.`,
         ok: 'Delete permanently',
         danger: true,
@@ -123,7 +123,7 @@ export function personActions({ people, done, failed }) {
         warn: await lastOne(p),
         label: 'Note (optional, kept for the record)',
         placeholder: 'e.g. Graduated Spring 2027',
-        hint: `They leave the team like Deactivate (no team apps, history kept) and become an alum: they can still sign in, to the alumni hub only.
+        hint: `They leave the team like Deactivate (no team apps, history kept) and become an alum: they can still sign in, to the Alumni page only.
           ${SCHOOL_EMAIL.test(p.email || '') ? 'They\'ll be asked to switch to a personal email, since UF turns theirs off soon.' : ''}`,
         ok: 'Graduated',
         multiline: true,
@@ -131,10 +131,10 @@ export function personActions({ people, done, failed }) {
       });
       if (note !== null) await run(b, () => api.graduatePerson(p.id, note), async () => `${nameOf(p)} is now an alum.${await nothingLeft(p.id)}`, p, left(p));
     },
-    'alum-on': (p, b) => run(b, () => api.setAlum(p.id, true), `${nameOf(p)} is now an alum: they can sign in to the alumni hub.`, p),
+    'alum-on': (p, b) => run(b, () => api.setAlum(p.id, true), `${nameOf(p)} is now an alum: they can sign in to the Alumni page.`, p),
     async 'alum-off'(p, b, { formerMembersCanSignIn } = {}) {
       if (await ask({ title: `Mark ${nameOf(p)} as not an alum?`, ok: 'Not an alum', danger: true,
-        text: `${nameOf(p)} won't be an alum any more: no alumni hub${formerMembersCanSignIn ? '' : ', and they can\'t sign in'}.` })) {
+        text: `${nameOf(p)} won't be an alum any more: no Alumni page${formerMembersCanSignIn ? '' : ', and they can\'t sign in'}.` })) {
         await run(b, () => api.setAlum(p.id, false), `${nameOf(p)} is no longer an alum.`, p);
       }
     },
@@ -209,9 +209,9 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     if (former) {
       const alum = alums[p.id] === 'alum';
       return `<h3>${alum ? 'Alum' : 'Former member'}</h3>
-        <p class="muted small">${alum ? 'Graduated: can sign in to the alumni hub only. Their history is kept.' : 'Deactivated: no access. Their history is kept.'}</p>
+        <p class="muted small">${alum ? 'Graduated: can sign in to the Alumni page only. Their history is kept.' : 'Deactivated: no access. Their history is kept.'}</p>
         <div class="ppl-acts"><button type="button" class="btn" data-do="reactivate" data-reactivate="${esc(p.id)}">Reactivate</button>
-          ${alum ? '<button type="button" class="btn" data-do="alum-off">Not an alum</button>' : '<button type="button" class="btn" data-do="alum-on" title="They graduated: they can sign in to the alumni hub">Mark as alum</button>'}
+          ${alum ? '<button type="button" class="btn" data-do="alum-off">Not an alum</button>' : '<button type="button" class="btn" data-do="alum-on" title="They graduated: they can sign in to the Alumni page">Mark as alum</button>'}
           ${iAmAdmin ? '<button type="button" class="btn btn-ghost danger-link" data-do="remove" data-permanent>Delete permanently…</button>' : ''}</div>`;
     }
     // deactivating takes their roles away, so the same rule as taking them off applies (042); 117: an approval rule names them

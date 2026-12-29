@@ -8,7 +8,7 @@
  */
 import { setGroup, setRow } from '../setRows.js';
 import { api } from '../api.js';
-import { esc, errorBox, setFlash, takeFlash, statusLabel, renderRichText, about } from '../ui.js';
+import { esc, errorBox, setFlash, takeFlash, statusLabel, renderRichText } from '../ui.js';
 import { COPY_MODES, pageLayout, detailCandidates, itemCandidates } from '../pageLayout.js';
 import { exportCatalog, exportTemplates } from '../excel.js';
 import { adminHeader, adminTop } from './admin.js';
@@ -354,13 +354,13 @@ export async function renderExportTemplates(el, { config, rerender, reloadConfig
 
 /** Pages whose intro line can be replaced. */
 export const INTRO_PAGES = [
-  ['home', 'Home (landing page)', 'Request parts for the team and follow them through approval, ordering and delivery.'],
+  ['home', 'Home', 'Request parts for the team and follow them through approval, ordering and delivery.'],
   ['requests', 'Requests', 'Purchase requests for the current season.'],
-  ['new', 'New Request', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.'],
-  ['approvals', 'Approvals', 'How many requests are waiting, and their total.'],
-  ['treasurer', 'Treasurer', 'How many requests are waiting to be ordered or delivered.'],
+  ['new', 'New request', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.'],
+  ['approvals', 'To approve', 'How many requests are waiting, and their total.'],
+  ['treasurer', 'To order & deliveries', 'How many requests are waiting to be ordered or delivered.'],
   ['archive', 'Archive', 'Orders from past seasons.'],
-  ['export', 'Export', 'Download requests and items as an Excel workbook.'],
+  ['export', 'Download Excel', 'Download requests and items as an Excel workbook.'],
   ['finances', 'Finances', 'The season and whether you can edit (the standard line).'],
   ['sponsors', 'Sponsors', 'Sponsorships and donations, from first contact to thank-you. Every season stays here for the next team.'],
 ];
