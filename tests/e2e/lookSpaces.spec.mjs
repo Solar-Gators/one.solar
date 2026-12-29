@@ -28,7 +28,7 @@ async function team(page) {
     if (k !== 'lee') await signOut(page);
   }
   const [sub] = await sql(page, `with d as (insert into org_divisions (name) values ('Example division') returning id) insert into org_subsystems (division_id, name) select id, 'Example Battery' from d returning id, division_id`);
-  await sql(page, `update scope_records set body = body || jsonb_build_object('division', $1::text, 'color', '#5531f0') where kind = 'division' and id = 'vd'`, [sub.division_id]);
+  await sql(page, `update scope_records set body = body || jsonb_build_object('division', $1::text, 'color', '#fa4616') where kind = 'division' and id = 'vd'`, [sub.division_id]);
   await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
   const space = await page.evaluate(async ([s, d, lead]) => {
     const { pm } = await import('/orders/js/projects/api.js');
@@ -70,9 +70,9 @@ test('wb-09: a Space is found by its color and icon, and says what is late, bloc
   await expect(card.getByRole('img', { name: LEE.name })).toBeVisible();
   // the color is the one from the CE Scope Map: the heading's dot, the card's edge and the icon
   const ink = (loc, of) => loc.evaluate((n, k) => getComputedStyle(n)[k], of);
-  const violet = 'rgb(85, 49, 240)';
-  await expect.poll(() => ink(card, 'borderTopColor')).toBe(violet);
-  expect(await ink(page.locator('.pm-program h2', { hasText: 'Example division' }).locator('.os-division-dot'), 'backgroundColor')).toBe(violet);
+  const orange = 'rgb(250, 70, 22)';
+  await expect.poll(() => ink(card, 'borderTopColor')).toBe(orange);
+  expect(await ink(page.locator('.pm-program h2', { hasText: 'Example division' }).locator('.os-division-dot'), 'backgroundColor')).toBe(orange);
   await expect(card.locator('.os-tile')).toHaveAttribute('data-division', sub.division_id);
   // nothing is late or free any more: no "0 late"
   await sql(page, `update pm_items set owner_id = $1, due_date = null, blocked = false, blocked_reason = ''`, [id.mel]);
