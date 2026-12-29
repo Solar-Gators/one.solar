@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
-import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, pct } from '../orders/js/events/stats.js';
+import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, bigEvents, pct } from '../orders/js/events/stats.js';
 import { kindCounts, answersOf } from '../orders/js/events/stats.js';
 import { slotCount, minuteLabel, zonedToUtc, utcToZoned, daysLater, shiftTimes, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
 import { roleFill, shiftFill, fillLabel, ruleDates, ruleShiftCount, ruleText, peopleFor, suggest, peopleLoad } from '../orders/js/events/shifts.js';
@@ -120,6 +120,19 @@ test('counted events: started, not cancelled, in the filters', () => {
   assert.deepEqual(countedEvents(data, { now, semester: 'Fall 2026' }).map((e) => e.id), ['th', 'td']);
   assert.deepEqual(countedEvents(data, { now, categories: ['test'] }).map((e) => e.id), ['td']);
   assert.deepEqual(countedEvents(data, { now, from: '2026-10-15', to: '2026-12-31' }).map((e) => e.id), ['td']);
+});
+
+test('the bigger events in order: how many of the people invited came; small ones, running ones and walk-ins are left out', () => {
+  const rows = (f, least) => bigEvents(data, { now, ...f }, least).map((r) => [r.event.id, r.came, r.invited]);
+  assert.deepEqual(rows({}, 4), [['th', 2, 4]]);
+  assert.deepEqual(rows({}, 1), [['old', 0, 1], ['th', 2, 4], ['td', 1, 2]]);   // Zoe walked in to td
+  assert.deepEqual(rows({ division: 'elec' }, 4), [['th', 1, 2]]);   // big by its whole list, counted for Electrical
+  assert.equal(bigEvents(data, { now }, 4)[0].rate, 0.5);
+  const running = { ...data, events: [{ id: 'th', starts_at: '2026-10-01T18:00:00Z', ends_at: '2099-01-01T00:00:00Z' }] };
+  assert.deepEqual(bigEvents(running, { now }, 1), []);
+  assert.deepEqual(rows({}), []);   // nothing here has 20
+  const zoe = peopleStats(data, { now }).find((r) => r.person.id === 'zoe');
+  assert.deepEqual([zoe.late, zoe.lateInvited, zoe.cameInvited, zoe.walkIns], [1, 1, 1, 1]);
 });
 
 test('From and To are Florida days: 9 PM on the last day counts on that day, in summer and winter', () => {
