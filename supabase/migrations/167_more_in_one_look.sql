@@ -181,4 +181,57 @@ $$;
 revoke execute on function public.search_everything(text, integer), public.search_everything_143(text, integer) from public, anon;
 grant execute on function public.search_everything(text, integer), public.search_everything_143(text, integer) to authenticated;
 
+-- ---- 4. Emails and Teams messages about a request -----------------------------------------------------------------------
+
+-- The message shows the request, its amount and its steps by itself now (supabase/functions/send-notifications), so the texts say only
+-- what is new. A text an Admin changed stays as it is: only one that is still word for word the first one is replaced.
+do $$
+declare
+  v_all jsonb := (select value from app_settings where key = 'notifications');
+  t     record;
+begin
+  if v_all -> 'templates' is null then return; end if;
+  for t in select * from (values
+    ('submitted', '{request_number} needs your approval', E'{requester} submitted "{title}": {total} from {vendor}.\nRule: {rule}',
+      'Needs your approval: {title}', E'**{requester} asks for this.** You decide.\nRule: {rule}'),
+    ('approved', '{request_number} was approved', E'Hi {first_name}, "{title}" was approved by {approver}. The treasurer will order it next.\nComment: {comment}',
+      'Approved: {title}', E'**{approver} approved it.** The Treasurer buys it next.\nComment: {comment}'),
+    ('ready_to_order', '{request_number} is ready to order', '"{title}" ({total} from {vendor}) was approved by {approver} and is ready to order.',
+      'Ready to order: {title}', '**{approver} approved it.** It''s ready to buy.'),
+    ('changes_requested', '{request_number}: changes requested', E'Hi {first_name}, {approver} asked for changes to "{title}":\n{comment}\nEdit it and submit again.',
+      'Changes requested: {title}', E'**{approver} asked for changes:**\n{comment}\nEdit it and submit again.'),
+    ('rejected', '{request_number} was rejected', E'Hi {first_name}, {approver} rejected "{title}":\n{comment}',
+      'Rejected: {title}', E'**{approver} rejected it:**\n{comment}'),
+    ('ordered', '{request_number} has been ordered', E'Hi {first_name}, "{title}" has been ordered from {vendor}.\nOrder / ticket number: {ticket}',
+      'Ordered: {title}', E'**It''s on the way.** We tell you when it arrives.\nTicket number {ticket}'),
+    ('received', '{request_number} has arrived', E'Hi {first_name}, "{title}" was marked received by {received_by}.\nWhere: {where}',
+      'Arrived: {title}', E'**It''s here.** Marked received by {received_by}.\nWhere: {where}'),
+    ('cancelled', '{request_number} was cancelled', E'Hi {first_name}, "{title}" was cancelled by {approver}.\nWhy: {comment}',
+      'Cancelled: {title}', E'**{approver} cancelled it.**\nWhy: {comment}'),
+    ('items_changed', '{request_number}: the items changed', E'Hi {first_name}, {approver} changed the items on "{title}" (now {total}):\n{changes}\nWhy: {comment}',
+      'Items changed: {title}', E'**{approver} changed the items:**\n{changes}\nWhy: {comment}'),
+    ('request_update', '{request_number} is now {status}', 'Hi {first_name}, "{title}" ({requester}) is now {status}. You''re getting this because you watch it.',
+      '{status}: {title}', E'**It''s now {status}.**\nYou''re getting this because you watch it.')
+  ) v(event, was_subject, was_body, subject, body) loop
+    if v_all -> 'templates' -> t.event = jsonb_build_object('subject', t.was_subject, 'body', t.was_body) then
+      v_all := jsonb_set(v_all, array['templates', t.event], jsonb_build_object('subject', t.subject, 'body', t.body));
+    end if;
+  end loop;
+  update app_settings set value = v_all where key = 'notifications' and value is distinct from v_all;
+end $$;
+
+-- One that somebody paid for themself has other steps (sent, approved, paid back); the message has to know.
+create or replace function public.notification_paid_already()
+returns trigger language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  if exists (select 1 from requests where id = new.request_id and already_paid) then new.payload := new.payload || '{"already_paid": true}'; end if;
+  return new;
+end;
+$$;
+revoke execute on function public.notification_paid_already() from public, anon, authenticated;
+drop trigger if exists notification_paid_already on public.notification_outbox;
+create trigger notification_paid_already before insert on public.notification_outbox for each row
+  when (new.request_id is not null) execute function public.notification_paid_already();
+
 select public.migration_done(167, '167_more_in_one_look.sql');
