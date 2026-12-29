@@ -19,8 +19,8 @@ test('a member: my own requests, the search on Today, a closed page, Your AI', a
     select n, t, 'Submitted', (select value ->> 'season' from app_settings where key = 'general'), 'x', case when mine then (select id from profiles where email = 'lina-links@ufl.edu') end
     from (values ('SG27-801', 'Mine to see', true), ('SG27-802', 'Somebody else''s', false)) v(n, t, mine)`);
 
-  await open(page, '/', '.app-card');
-  await page.locator('.app-orders .app-links a', { hasText: 'My requests' }).click();
+  await open(page, '/', '#my-requests .today-req');
+  await page.locator('#my-requests').getByRole('link', { name: 'All' }).click();
   await expect(page.locator('#results')).toContainText('Mine to see');
   await expect(page.locator('#results')).not.toContainText("Somebody else's");
 

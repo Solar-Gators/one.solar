@@ -185,7 +185,7 @@ export async function renderAccount(el, { config, params, rerender }) {
         </form>
       </section>
       <section class="card" id="roles-card" hidden></section>
-      <section class="card" id="org-card"></section>
+      <section class="card" id="org-card"><h2>Division &amp; subsystems</h2><p class="muted small" role="status">Loading…</p></section>
       <section class="card" id="email">
         <h2>Email address</h2>
         ${schoolEmail && leaving ? `<div class="alert alert-warning"><strong>Switch to a personal email.</strong> UF turns off

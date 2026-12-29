@@ -41,20 +41,21 @@ function todayFor(role) {
 
 // "Waiting on you" (067): what my_inbox would return for each fake role.
 function inboxFor(role) {
+  const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
   const row = (app, kind, title, note, href, extra = {}) => ({ app, kind, title, note, href, count: null, due: null, urgent: false, ...extra });
   const mine = [
     row('orders', 'request', 'Battery spot welder tips', 'SG27-104 · sent back: make the changes and resubmit', 'orders/#/requests/SG27-104', { urgent: true }),
-    row('projects', 'item', 'BAT-12 · Pack thermal test plan', 'Workbench · overdue since Nov 20', 'projects/#/projects/item/BAT-12', { urgent: true }),
+    row('projects', 'item', 'BAT-12 · Pack thermal test plan', 'Workbench · overdue since Nov 20', 'projects/#/projects/item/BAT-12', { urgent: true, due: day(-5) }),
     row('evals', 'eval', 'Finish your self-evaluation', 'Solar Evals · Fall 2026 · draft', 'evals/#/evals/fake-1'),
-    row('events', 'rsvp', 'Are you coming? General body meeting', 'Events · Tue Dec 1, 6:30 PM', 'events/#/events/e/fake-1'),
+    row('events', 'rsvp', 'Are you coming? General body meeting', 'Events · Tue Dec 1, 6:30 PM', 'events/#/events/e/fake-1', { due: day(1) }),
     row('orders', 'request', 'Spare fuses', 'SG27-109 · draft: not submitted yet', 'orders/#/requests/SG27-109'),
   ];
   const queues = {
     admin: [row('orders', 'queue', '3 requests to approve', 'Orders › Queue › To approve', 'orders/#/approvals', { count: 3 }),
-      row('sponsors', 'follow_up', 'Follow up with Acme Volts', 'Sponsors · follow-up was due Nov 21', 'sponsors/#/sponsors/fake-1', { urgent: true })],
+      row('sponsors', 'follow_up', 'Follow up with Acme Volts', 'Sponsors · follow-up was due Nov 21', 'sponsors/#/sponsors/fake-1', { urgent: true, due: day(-2) })],
     ce: [row('orders', 'queue', '3 requests to approve', 'Orders › Queue › To approve', 'orders/#/approvals', { count: 3 })],
     treasurer: [row('orders', 'queue', '2 approved requests to order', 'Orders › Queue › To order', 'orders/#/treasurer', { count: 2 })],
-    coordinator: [row('sponsors', 'follow_up', 'Follow up with Acme Volts', 'Sponsors · follow-up was due Nov 21', 'sponsors/#/sponsors/fake-1', { urgent: true })],
+    coordinator: [row('sponsors', 'follow_up', 'Follow up with Acme Volts', 'Sponsors · follow-up was due Nov 21', 'sponsors/#/sponsors/fake-1', { urgent: true, due: day(-2) })],
   };
   const all = [...mine, ...(queues[role] || [])];
   const joining = PERMS[role]?.includes('people.accept') ? waiting.filter((w) => w.email_confirmed).length : 0;   // 102
@@ -89,7 +90,12 @@ export function createFakeClient(kind) {
     try { return JSON.parse(localStorage.getItem('fake-onesolar-appearance')); } catch { return null; }
   };
   const rows = {
-    requests: () => [['Submitted', 3], ['Approved', 2], ['Ordered', 7]].flatMap(([status, n]) => Array(n).fill({ status })),   // this season's; my_today's 14 has two older ones
+    requests: (mine) => mine ? [
+      { request_number: 'SG27-104', title: 'Battery spot welder tips', status: 'Changes Requested', created_by: user.id, needed_by: day(3), requester: 'Riley Tester',
+        request_items: [{ item_name: 'Welder tips', vendor: 'Mouser', quantity: 2 }], approvals: [{ approver: 'Zara Zielinski', decision: 'request_changes', comment: 'These are for the old welder.', created_at: new Date().toISOString() }] },
+      { request_number: 'SG27-097', title: 'M5 socket head screws', status: 'Ordered', created_by: user.id, needed_by: day(4), request_items: [{ item_name: 'Screws', vendor: 'McMaster-Carr', quantity: 1 }], approvals: [] },
+      { request_number: 'SG27-109', title: 'Spare fuses', status: 'Draft', created_by: user.id, needed_by: null, request_items: [], approvals: [] },
+    ] : [['Submitted', 3], ['Approved', 2], ['Ordered', 7]].flatMap(([status, n]) => Array(n).fill({ status })),   // this season's; my_today's 14 has two older ones
     profiles: () => [{ full_name: 'Riley Tester', email: user.email, created_at: new Date(Date.now() - 2 * 864e5).toISOString() }],
     profile_roles: () => [{ role }],
     sgaa_alumni: () => (kind === 'alum' ? [{ status: 'alum' }] : []),
@@ -106,12 +112,13 @@ export function createFakeClient(kind) {
       ...(storedLook() ? [{ key: 'appearance', value: storedLook() }] : []),
     ],
   };
+  const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
   const query = (table) => {
     // Settings can be read signed out, like the real database.
     const where = [];
     // Only app_settings is filtered (by key); the other tables already return just this person's rows.
     const result = () => {
-      let data = signedIn || table === 'app_settings' ? rows[table]() : [];
+      let data = signedIn || table === 'app_settings' ? (rows[table] || (() => []))(where.some(([c]) => c === 'created_by')) : [];
       if (table === 'app_settings') data = data.filter((r) => where.every(([c, v]) => r[c] === v));
       return { data, error: null };
     };
@@ -121,6 +128,8 @@ export function createFakeClient(kind) {
       in: () => q,
       neq: () => q,
       order: () => q,
+      is: () => q,
+      limit: () => q,
       maybeSingle: async () => ({ data: result().data[0] || null, error: null }),
       then: (ok, bad) => Promise.resolve(result()).then(ok, bad),
     };

@@ -119,7 +119,7 @@ test.describe('signed in as an Admin', () => {
   });
 
   test('home screen shows the apps (its own stand-in backend)', async () => {
-    await open(page, '/?fake=admin', '#apps .app-main');
+    await open(page, '/?fake=admin', '#apps .app-chip');
     await expect(page.locator('#apps')).toContainText('Orders');
   });
 

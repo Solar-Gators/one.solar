@@ -162,11 +162,12 @@ export function bar(parts, { name = '' } = {}) {
   return `<span class="os-bar" role="img" aria-label="${esc(`${name ? `${name}: ` : ''}${shown.map((p) => `${p.n} ${p.name}`).join(', ') || 'nothing yet'}`)}">${
     shown.map((p) => `<i class="is-${esc(p.look || 'main')}" style="flex-grow:${Number(p.n)}" title="${esc(`${p.n} ${p.name}`)}"></i>`).join('')}</span>`;
 }
-/** How much is left, with a mark at how much to keep. Says "Low" or "Out"; says nothing when there is enough. '' without a `keep`. */
-export function levelBar(n, keep, { unit = '' } = {}) {
+/**
+ * How much is left, with a mark at how much to keep. Says "Low" or "Out"; says nothing when there is enough. '' without a `keep`.
+ * state, word: where the page has its own rule for low ("Low soon"; Inventory counts the level itself as low).
+ */
+export function levelBar(n, keep, { unit = '', state = n <= 0 ? 'out' : n < keep ? 'low' : 'ok', word = { out: 'Out', low: 'Low' }[state] } = {}) {
   if (!(keep > 0)) return '';
-  const state = n <= 0 ? 'out' : n < keep ? 'low' : 'ok';
-  const word = { out: 'Out', low: 'Low' }[state];
   return `<span class="os-level is-${state}"><span class="os-level-bar" role="img" aria-label="${esc(`${n} left, keep ${keep}${unit ? ` ${unit}` : ''}`)}"><i style="width:${Math.min(100, Math.max(0, (n / (keep * 3)) * 100)).toFixed(1)}%"></i></span>${
     word ? `<span class="os-level-word"><b>${word}</b> · keep ${esc(keep)}</span>` : ''}</span>`;
 }

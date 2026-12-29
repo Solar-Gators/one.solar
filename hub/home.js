@@ -1,5 +1,6 @@
 /**
- * one.solar home screen: a card per app, grouped under headings, shown or hidden by who's signed in.
+ * one.solar home screen, "Today": what is waiting on you, starting with one thing (shared/waiting.js decides which, the same as in the
+ * Inbox), then what's coming up, your open requests, and the apps, shown or hidden by who's signed in.
  *
  * The cards are hub/apps.js (the built-in apps) plus what admins change on the page itself
  * (✎ Edit home screen, needs "Customize lists & appearance", site.customize):
@@ -13,9 +14,9 @@
  *     order:    [ id, … ],                                               // card order
  *     sections: [ { id, name }, … ] }                                    // headings, in order
  *
- * Everyone can also star cards (★): favourites go to the top, in this browser. With many cards a
- * search box appears ("/" jumps to it). The cards you see are remembered for the app switcher
- * (shared/app-switcher.js) in every app's top bar.
+ * The team sees the cards as one row of small buttons, under what is waiting on them; visitors and guests see them as
+ * cards with their descriptions. Everyone can also star them (★): favourites go first, in this browser. The ones you see are
+ * remembered for the sidebar and the app switcher (shared/app-switcher.js) in every app.
  *
  * Signing in happens on the shared sign-in page (orders/), which sends you back here.
  * On localhost, ?fake (or ?fake=admin, ?fake=treasurer, ?fake=coordinator, ?fake=guest, ?fake=out)
@@ -31,14 +32,16 @@ registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) op
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { ask, askText } from '../shared/ask.js';
 import { touched } from '../shared/half-filled.js';
-import { shownStatus } from '../shared/shown-words.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { setAccess } from '../shared/command-palette.js';
 import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
 import { startPlaces } from '../orders/js/keepPlace.js';
-import { FINISHED, openCounts, fromEarlier, whereTo, noteOf, lineWords } from '../shared/open-requests.js';
+import { fromEarlier, requestWay } from '../shared/open-requests.js';
+import { dateChip, nextCard } from '../shared/look.js';
+import { heldWords, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
+import { moreMenu } from '../shared/more-menu.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
@@ -76,7 +79,6 @@ let positions = []; // [{ key, label }]: the positions, for "Only these position
 let editing = false;
 let draft = null; // a copy of the settings while editing; saved with Save changes
 let draftStart = ''; // the draft as it started, to tell whether anything changed
-let query = '';
 
 let settingsFailed = false;   // then nobody edits the home screen: saving would replace what couldn't be read
 async function loadSettings() {
@@ -146,6 +148,14 @@ async function loadMe() {
   me.perms = new Set((perms || []).map((p) => p.permission));
   me.roleLabel = roleLabelOf(me.roles, labels);   // same order as the other apps
   await Promise.all([loadWaiting(), loadInbox(), loadToday(), loadFirstWeek()]);
+  await countOnTheWay();
+}
+/** "5 from earlier seasons", for whoever has orders on their way in the list. */
+async function countOnTheWay() {
+  onTheWayNow = null;
+  if (!today?.season || !inbox?.some(onTheWay)) return;
+  const { data, error } = await sb.from('requests').select('status').eq('season', today.season).eq('status', 'Ordered');
+  if (!error && data) onTheWayNow = data.length;
 }
 
 // ---- "Waiting on you" (067): what needs me, from every app --------------------------------------
@@ -156,19 +166,17 @@ let inboxFailed = false;
 const didNotLoad = (error) => !!error && !/schema cache|does not exist/i.test(error.message || '');
 const INBOX_ALL = 'onesolar:inbox-all';
 const INBOX_SHOWN = 6;
-// Someone else can't go on until you do these: first in the list, and never folded behind "Show all"
-const HOLDS_UP = ['join', 'queue', 'approval', 'wiring_access'];
+let mineOpen = null;   // my unfinished requests with their items, for "Your open requests"; null: only what my_today() says is known
 async function loadInbox() {
   inbox = null;
   inboxFailed = false;
   if (!me.user || me.guest) return;
+  const near = readNear(sb, me.user.id);
   const { data, error } = await sb.rpc('my_inbox', {});
   inboxFailed = didNotLoad(error);
-  if (!error && Array.isArray(data)) {
-    const rows = data.filter((r) => safeHref(r.href));
-    inbox = [...rows.filter((r) => HOLDS_UP.includes(r.kind)), ...rows.filter((r) => !HOLDS_UP.includes(r.kind))];
-    await loadMoves(inbox);
-  }
+  const { rows, requests } = await waitingRows(sb, me.user.id, !error && Array.isArray(data) ? data.filter((r) => safeHref(r.href)) : [], near, { moves: (keys) => easyMoves(rpc, { keys }) });
+  mineOpen = requests;
+  if (!error && Array.isArray(data)) inbox = rows;
 }
 
 // Start, Done and Stuck on my Workbench items in that list (151). Without an answer the row has Open, as before.
@@ -177,27 +185,27 @@ const rpc = async (fn, args) => {
   if (error) throw error;
   return data;
 };
-const keyOf = (r) => (r.kind === 'item' ? decodeURIComponent(r.href.split('/item/')[1] || '') : '');
-async function loadMoves(rows) {
-  const mine = rows.filter(keyOf);
-  if (!mine.length) return;
-  const can = await easyMoves(rpc, { keys: mine.map(keyOf) }).catch(() => new Map());
-  for (const r of mine) r.move = can.get(keyOf(r)) || null;
+const keyOf = (r) => r.key;
+/** What can be done with an item now, asked again after something was. */
+async function loadMove(r) {
+  r.move = (await easyMoves(rpc, { keys: [r.key] }).catch(() => new Map())).get(r.key) || null;
+  r.blocked = isStopped(r);
+  r.line = lineOf(r);
 }
 const DID = { doing: 'Started just now', done: 'Done just now', pending: 'Asked for approval just now' };
-/** The buttons of one row: [what it does, its label]. None: the row keeps its Open. */
+const LABEL = { doing: 'Start', done: 'Done', stuck: 'Stuck', undo: 'Undo' };
+/** What can be pressed on one of my items, the likely one first; the others are under its three dots. None: the line opens it. */
 function actsOf(r) {
   const m = r.move;
-  if (!m || m.process) return [];
-  if (r.did === 'done') return [['undo', 'Undo']];
-  if (r.did === 'pending') return [];
-  return [r.did && ['undo', 'Undo'], m.start && ['doing', 'Start'], m.done && ['done', 'Done'], m.edit && r.did !== 'stuck' && ['stuck', 'Stuck']].filter(Boolean);
+  if (!m || m.process || r.did === 'pending') return [];
+  if (r.did === 'done') return ['undo'];
+  return [r.did && 'undo', m.start && 'doing', m.done && 'done', m.edit && r.did !== 'stuck' && 'stuck'].filter(Boolean);
 }
+const actButton = (r, k, cls = 'btn btn-sm') => `<button type="button" class="${cls}" data-act="${k}" aria-label="${esc(`${LABEL[k]}: ${r.title}`)}">${LABEL[k]}</button>`;
 async function act(btn) {
   const r = inbox.find((x) => keyOf(x) && keyOf(x) === btn.closest('[data-do]').dataset.do);
   const what = btn.dataset.act;
-  const all = [...btn.parentElement.children];
-  all.forEach((x) => (x.disabled = true));
+  btn.closest('[data-do]').querySelectorAll('button').forEach((x) => (x.disabled = true));
   try {
     if (what === 'undo') {
       await (r.did === 'stuck' ? unstick(rpc, r.before) : undoMove(rpc, r.move));
@@ -210,7 +218,7 @@ async function act(btn) {
       if (done?.open) return void (location.href = appUrl(r.href));
       if (done) r.did = done.pending ? 'pending' : what;
     }
-    await loadMoves([r]);
+    await loadMove(r);
   } catch (err) {
     toast(notSaved(err), 'bad');
   }
@@ -220,14 +228,11 @@ async function act(btn) {
 /** Finished here just now: still shown (for Undo), no longer counted. */
 const waitingCount = () => inbox.filter((r) => r.did !== 'done').length;
 /** The line under a row's title. */
-const metaOf = (r) => {
-  const note = noteOf(r, today?.open?.ordered);
-  if (r.did === 'done') return esc(DID.done);
-  if (r.did) return esc([r.did === 'stuck' ? `Waiting on: ${r.why}` : DID[r.did], note.replace(/^(Workbench|Projects) · /, '')].join(' · '));
-  return `${r.urgent ? '<b>Needs action</b> · ' : ''}${esc(note)}`;
-};
+const metaOf = (r) => (r.did && r.did !== 'stuck' ? DID[r.did] : r.did ? `Waiting on: ${r.why}` : onTheWay(r) && onTheWayNow !== null ? [r.line, fromEarlier(r.count - onTheWayNow)].filter(Boolean).join(' · ') : r.line);
+const onTheWay = (r) => /show=delivery$/.test(r.href);
+let onTheWayNow = null;   // this season's orders on their way; the line in "Waiting on you" counts every season's
 
-// ---- Today (078): the team at a glance, coming up, my requests, recently visited --------------------------
+// ---- Today (078): coming up, my requests, recently visited --------------------------
 
 let today = null;   // my_today(): null until loaded (signed out, not on the team, the database is older than 078, or todayFailed)
 let todayFailed = false;
@@ -238,11 +243,6 @@ async function loadToday() {
   const { data, error } = await sb.rpc('my_today', {});
   todayFailed = didNotLoad(error);
   if (!error && data && typeof data === 'object') today = data;
-  // The team's requests as the list they open counts them: this season's (my_today counts every season's).
-  if (today?.season && today.counts?.open_requests != null) {
-    const { data: rows, error: failed } = await FINISHED.reduce((q, status) => q.neq('status', status), sb.from('requests').select('status').eq('season', today.season));
-    today.open = failed || !rows ? null : openCounts(rows, today.counts);
-  }
   // 107: a new season's welcome; asked for only until this season's was seen
   seasonHello = null;
   if (today?.season && seenSeason() !== today.season) {
@@ -252,31 +252,19 @@ async function loadToday() {
   }
 }
 
-const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', scope: 'CE Scope Map', vault: 'PLM Vault', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
-const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', ai_request: 'Decide', wiring_access: 'Decide' };
+const ACTION = { join: 'Review', queue: 'Review', approval: 'Decide', approve: 'Decide', rsvp: 'Reply', poll: 'Answer', shift: 'Confirm', swap: 'Answer', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', season_orders: 'Answer', ai_request: 'Decide', wiring_access: 'Decide', space_access: 'Decide', offer: 'Answer' };
+/** What its button says, and where it goes: a request to change opens in the form. */
+const goOf = (r) => {
+  if (r.kind === 'join') return ['Review', '#waiting'];
+  if (r.kind === 'request' && !r.toMe) return [r.back ? 'Fix it' : 'Finish it', appUrl(`${r.href}/edit`)];
+  return [r.toMe ? 'Decide' : onTheWay(r) ? 'Open' : ACTION[r.kind] || 'Open', appUrl(r.href)];
+};
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
 const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
 /** The strip has no calendar square beside it, so it says the date: "Sun, Jan 4, 10 AM". */
 const whenDated = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
 const timeOnly = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
-const STATUS_FILL = { Draft: 0, Submitted: 25, 'Changes Requested': 25, Approved: 50, Ordered: 75, Received: 100 };
-
-/** The strip across the top: season, what's next, the team's requests, your work. Only what this person can see. */
-function statsHTML() {
-  const c = today?.counts || {};
-  const next = (today?.coming || [])[0];
-  const o = today?.open;
-  const cell = (label, value, sub, href) => `<${href ? `a href="${esc(appUrl(href))}"` : 'div'} class="today-stat">
-      <span class="today-stat-label">${esc(label)}</span><span class="today-stat-value">${esc(value)}</span><span class="today-stat-sub">${esc(sub)}</span></${href ? 'a' : 'div'}>`;
-  return [
-    today?.season ? cell('Season', String(today.season).replace('-', '–'), 'the current season', '') : '',
-    cell('Next up', next ? whenDated(next.starts_at) : 'Nothing', next ? `${next.title}${next.kind === 'shift' ? ` · your shift${next.role ? `: ${next.role}` : ''}` : ''}` : 'in the next two weeks', next ? next.href : 'events/'),
-    c.open_requests == null ? '' : cell('Open requests', o ? o.open : '–', o ? [o.toApprove ? `${o.toApprove} awaiting approval` : '', o.toOrder ? `${o.toOrder} to order` : '', fromEarlier(o.earlier)].filter(Boolean).join(' · ') || 'nothing awaiting approval' : "couldn't be counted", 'orders/#/requests?status=%40open'),
-    c.my_work != null ? cell('Your work', c.my_work, c.my_overdue ? `${c.my_overdue} overdue` : 'nothing overdue', 'projects/#/projects') : '',
-  ].join('');
-}
-
 function comingHTML() {
   const rows = today?.coming || [];
   const going = { yes: 'you are going', maybe: 'maybe', no: "you can't make it", pending: 'waiting for approval', requested: 'waiting for approval', proposed: 'offered to you' };
@@ -290,11 +278,11 @@ function comingHTML() {
 }
 
 function requestsHTML() {
-  const rows = today?.requests || [];
-  return `<h2 class="today-card-head">Your open requests<a class="today-head-link" href="${esc(appUrl('orders/#/requests?owner=mine'))}">All</a></h2>${rows.length ? rows.map((r) => `<a class="today-row today-req" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">
-      <span class="badge" data-status="${esc(r.status)}" style="--fill:${STATUS_FILL[r.status] ?? 0}%" title="${esc(shownStatus(r.status))}"></span>
-      <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta"><span class="today-id">${esc(r.number)}</span> · ${esc(shownStatus(r.status))}</span></span></a>`).join('')
-    : `<p class="today-empty">Nothing open. <a href="${esc(appUrl('orders/#/new'))}">New request</a></p>`}`;
+  const rows = (mineOpen || today?.requests || []).slice(0, 6);
+  return `<h2 class="today-card-head">Your open requests<a class="today-head-link" href="${esc(appUrl('orders/#/requests?owner=mine'))}">All</a></h2>${rows.length ? rows.map((r) => {
+    const number = r.request_number || r.number;
+    return `<a class="today-row today-req" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(number)}`))}" title="${esc(number)}"><span class="today-text"><span class="today-title">${esc(r.title || 'Untitled request')}</span>${wayHtml(r.way || requestWay(r), me.name)}</span></a>`;
+  }).join('') : `<p class="today-empty">Nothing open. <a href="${esc(appUrl('orders/#/new'))}">New request</a></p>`}`;
 }
 
 function recentHTML() {
@@ -307,14 +295,12 @@ function drawToday() {
   box.hidden = editing || !(today || todayFailed || inbox || inboxFailed || me.failed);
   if (box.hidden) return;
   const mine = $('#my-requests');
-  $('#today-stats').hidden = !today;
   $('#coming').hidden = !today && !todayFailed;
   if (!today) {
     mine.hidden = $('#recent').hidden = true;
     $('#coming').innerHTML = todayFailed ? `<h2 class="today-card-head">Coming up</h2>${againHTML("Couldn't load your events and requests.")}` : '';
     return bindAgain($('#coming'));
   }
-  $('#today-stats').innerHTML = statsHTML();
   $('#coming').innerHTML = comingHTML();
   mine.hidden = !(today.requests || []).length && today.counts?.open_requests == null;
   mine.innerHTML = requestsHTML();
@@ -332,37 +318,65 @@ function bindAgain(box) {
     btn.disabled = true;
     btn.textContent = 'Trying…';
     if (me.failed) return location.reload();   // the side menu was drawn without knowing what they may see: start over
-    await Promise.all([inboxFailed && loadInbox(), todayFailed && loadToday()]).catch(() => {});
+    await Promise.all([inboxFailed && loadInbox(), todayFailed && loadToday()]).then(countOnTheWay).catch(() => {});
     draw();
   };
+}
+
+const chipOf = (r) => dateChip(r.due, { what: r.what, done: r.did === 'done' });
+
+/** The one to start on, with the page's orange button. */
+function firstCard(r) {
+  const acts = actsOf(r);
+  const [label, href] = goOf(r);
+  const main = acts.find((k) => k !== 'undo' && k !== 'stuck');
+  const rest = acts.filter((k) => k !== main);
+  const plain = rest.includes('undo') ? 'undo' : rest.includes('stuck') ? 'stuck' : '';
+  const card = nextCard({
+    level: 3, why: 'Start here', title: r.title, href: r.kind === 'join' ? '#waiting' : appUrl(r.href), tileHtml: tileOf(r, 'lg'), chipHtml: chipOf(r),
+    factsHtml: `<span class="today-meta">${esc(!r.did && r.holding.length ? heldWords(r) : metaOf(r))}</span>`,
+    actionsHtml: `${main ? actButton(r, main, 'btn btn-primary') : `<a class="btn btn-primary" href="${esc(href)}">${esc(label)}</a>`}${plain ? actButton(r, plain, 'btn') : ''}${
+      moreMenu(rest.filter((k) => k !== plain).map((k) => actButton(r, k, '')), `More for ${r.title}`)}`,
+  });
+  return r.key ? `<div class="today-do" data-do="${esc(r.key)}">${card}</div>` : card;
+}
+
+function rowHTML(r) {
+  const acts = r.move?.blocked && !r.did ? [] : actsOf(r);   // someone said it can't go on: open it; what else can be done is under the dots
+  const [label, href] = goOf(r);
+  const to = r.kind === 'join' ? '#waiting' : appUrl(r.href);
+  const rest = (acts.length ? acts.slice(1) : actsOf(r)).map((k) => actButton(r, k, ''));
+  return `<li class="today-line${r.key ? ' today-do' : ''}"${r.key ? ` data-do="${esc(r.key)}"` : ''}><a class="today-row inbox-row today-wait${r.group === 'late' && !r.did ? ' is-urgent' : ''}" href="${esc(to)}">
+      ${tileOf(r)}<span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${esc(metaOf(r))}</span></span>${chipOf(r)}</a>
+    <span class="today-acts">${acts.length ? actButton(r, acts[0]) : `<a class="btn btn-sm" href="${esc(href)}" aria-label="${esc(`${label}: ${r.title}`)}">${esc(label)}</a>`}${moreMenu(rest, `More for ${r.title}`)}</span></li>`;
 }
 
 function drawInbox() {
   const box = $('#inbox');
   box.hidden = editing || !(inbox || inboxFailed || me.failed);
   if (box.hidden) return;
+  const head = `<h2 class="today-card-head">Waiting on you${inbox?.length ? ` <span class="inbox-n">${waitingCount()}</span>` : ''}<a class="today-head-link" href="${esc(appUrl('inbox/'))}">Open Inbox</a></h2>`;
   if (!inbox) {
-    box.innerHTML = `<h2 class="today-card-head">Waiting on you</h2>${againHTML(me.failed ? "Couldn't load your account, so some apps and what's waiting on you are missing." : "Couldn't load what's waiting on you.")}`;
+    box.innerHTML = `${head}<div class="today-card">${againHTML(me.failed ? "Couldn't load your account, so some apps and what's waiting on you are missing." : "Couldn't load what's waiting on you.")}</div>`;
     return bindAgain(box);
   }
   let all = false;
   try { all = localStorage.getItem(INBOX_ALL) === '1'; } catch {}
-  const shown = Math.max(INBOX_SHOWN, inbox.filter((r) => HOLDS_UP.includes(r.kind)).length);
-  const rows = all ? inbox : inbox.slice(0, shown);
-  box.innerHTML = `<h2 class="today-card-head">Waiting on you<span class="today-n inbox-n">${waitingCount()}</span></h2>
+  const first = nextUp(inbox.filter((r) => !['done', 'pending'].includes(r.did)));
+  // someone else can't go on without some of them: those are never folded behind "Show all"
+  const rows = inbox.filter((r, i) => r !== first && (all || i < INBOX_SHOWN || (r.holds && r.kind !== 'item')));
+  const folded = inbox.length - rows.length - (first ? 1 : 0);
+  box.innerHTML = `${head}
     ${inbox.length
-      ? `<ul class="inbox-list">${rows.map((r) => { const acts = actsOf(r); return `<li${acts.length || r.did ? ` class="today-do" data-do="${esc(keyOf(r))}"` : ''}><a class="today-row inbox-row today-wait${r.urgent && !r.did ? ' is-urgent' : ''}" href="${r.kind === 'join' ? '#waiting' : esc(appUrl(whereTo(r)))}">
-          <span class="today-app app-${esc(r.app)}">${esc(APP_LABEL[r.app] || r.app)}</span>
-          <span class="today-text"><span class="today-title">${esc(lineWords(r.title))}</span><span class="today-meta">${metaOf(r)}</span></span>
-          ${r.count ? `<span class="today-count">${esc(r.count)}</span>` : ''}
-          ${acts.length || r.did ? '' : `<span class="btn btn-sm today-act">${esc(ACTION[r.kind] || 'Open')}</span>`}</a>${acts.length ? `<span class="today-acts">${acts.map(([k, l]) => `<button type="button" class="btn btn-sm" data-act="${k}" aria-label="${esc(`${l}: ${lineWords(r.title)}`)}">${l}</button>`).join('')}</span>` : ''}</li>`; }).join('')}</ul>
-        <div class="today-card-foot">${inbox.length > shown ? `<button type="button" class="link-btn" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : '<span></span>'}<a href="${esc(appUrl('inbox/'))}">Open Inbox</a></div>`
-      : askingSubsystem() ? '<p class="today-empty">Nothing yet. Start with the question at the top.</p>'
-      : '<p class="today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
+      ? `${first ? firstCard(first) : ''}${rows.length ? `<ul class="inbox-list today-card">${rows.map(rowHTML).join('')}</ul>` : ''}
+        ${folded || (all && inbox.length > INBOX_SHOWN) ? `<button type="button" class="link-btn small" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : ''}`
+      : askingSubsystem() ? '<p class="today-card today-empty">Nothing yet. Start with the question at the top.</p>'
+      : '<p class="today-card today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
   box.querySelectorAll('[data-act]').forEach((x) => (x.onclick = () => act(x)));
   $('#inbox-more')?.addEventListener('click', () => {
     try { localStorage.setItem(INBOX_ALL, all ? '0' : '1'); } catch {}
     drawInbox();
+    $('#inbox-more')?.focus();
   });
 }
 
@@ -666,7 +680,7 @@ function draw() {
     : me.guest
     ? "You're signed up! Someone on the team needs to accept you before you can use the team's apps. Ask your Chief Engineer or anyone on the e-board. Until then, here are the public tools."
     : me.user && inbox
-    ? `${dayLine()}${!waitingCount() && askingSubsystem() ? '' : ` · ${waitingCount() ? `${waitingCount()} ${waitingCount() === 1 ? 'thing is' : 'things are'} waiting on you` : 'nothing is waiting on you'}`}`
+    ? dayLine()
     : me.failed || inboxFailed
     ? `${dayLine()} · part of this page couldn't load`
     : me.user
@@ -685,13 +699,12 @@ function draw() {
   const shown = cards.filter((c) => sees(c));
   if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs, sectionsOf(settings, cards),
     cards.filter((c) => !sees(c) && allowed(c.access)).map((c) => c.id)); // for the sidebar and the app switcher in every app's top bar
-  const match = (c) => !query || `${c.name} ${c.blurb}`.toLowerCase().includes(query);
-  $('#search-wrap').hidden = shown.length < 7 && !query;
+  if (onTeam()) return drawAppRow(cards, shown);
 
-  const favCards = shown.filter((c) => favs.includes(c.id) && match(c)).sort((a, b) => favs.indexOf(a.id) - favs.indexOf(b.id));
+  const favCards = shown.filter((c) => favs.includes(c.id)).sort((a, b) => favs.indexOf(a.id) - favs.indexOf(b.id));
   const groups = [
     ...(favCards.length ? [{ id: 'favorites', name: '★ Your favorites', cards: favCards }] : []),
-    ...sectionsOf(settings, cards).map((x) => ({ ...x, cards: shown.filter((c) => c.section === x.id && !favs.includes(c.id) && match(c)) })),
+    ...sectionsOf(settings, cards).map((x) => ({ ...x, cards: shown.filter((c) => c.section === x.id && !favs.includes(c.id)) })),
   ].filter((g) => g.cards.length);
   const titled = groups.length > 1;
   $('#apps').innerHTML = groups.length
@@ -699,7 +712,7 @@ function draw() {
         ${titled ? `<h2 class="section-title">${esc(g.name)}</h2>` : ''}
         <div class="apps">${g.cards.map((c) => cardHTML(c)).join('')}</div>
       </section>`).join('')
-    : `<p class="muted">${query ? `Nothing matches “${esc(query)}”.` : `No apps to show${me.user ? ' for your role yet' : ''}.`}</p>`;
+    : `<p class="muted">No apps to show${me.user ? ' for your role yet' : ''}.</p>`;
 
   const locked = cards.filter((c) => !sees(c) && choiceOf(settings, c.id).show !== 'hidden');
   const forAll = locked.filter((c) => {
@@ -709,6 +722,21 @@ function draw() {
   $('#more').innerHTML = !me.user && !me.failed && locked.length
     ? `<p class="muted"><a class="link-btn" href="${esc(signInUrl())}">Sign in</a> for ${forAll.length ? `${forAll.map((c) => esc(c.name)).join(', ')}, and ` : ''}the apps your role can use.</p>`
     : '';
+}
+
+/** Someone on the team knows the apps: one row of small buttons, their favorites first, then in the order of the sections. */
+function drawAppRow(cards, shown) {
+  const place = sectionsOf(settings, cards).map((x) => x.id);
+  const at = (c) => (favs.includes(c.id) ? favs.indexOf(c.id) - 1000 : place.indexOf(c.section));
+  const row = [...shown].sort((a, b) => at(a) - at(b));
+  $('#more').innerHTML = '';
+  $('#apps').innerHTML = row.length ? `<h2 class="today-card-head">Apps</h2><ul class="app-row">${row.map((a) => {
+    const href = safeHref(a.href) || '#';
+    const ext = isExternal(href);
+    const fav = favs.includes(a.id);
+    return `<li class="app-chip${fav ? ' is-fav' : ''}"><a href="${esc(ext ? href : appUrl(href))}" title="${esc([a.blurb, a.note].filter(Boolean).join(' '))}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="app-emoji" aria-hidden="true">${esc(a.icon)}</span>${esc(a.name)}${ext ? ' <span class="app-ext" title="Opens in a new tab">↗</span>' : ''}</a><button type="button" class="fav${fav ? ' on' : ''}" data-fav="${esc(a.id)}" aria-pressed="${fav}"
+      aria-label="Favorite ${esc(a.name)}" title="${fav ? 'Remove from your favorites' : 'Add to your favorites (they go first)'}">${fav ? '★' : '☆'}</button></li>`;
+  }).join('')}</ul>` : '<p class="muted">No apps to show for your role yet.</p>';
 }
 
 // ---- "You're in" (U-1, 118): once, for someone newly on the team: which subsystem, then who and what to start with ----
@@ -834,7 +862,6 @@ function drawSeasonWelcome() {
 function drawEditing() {
   const cards = cardsOf(draft);
   const sections = sectionsOf(draft, cards);
-  $('#search-wrap').hidden = true;
   $('#more').innerHTML = '';
   $('#apps').innerHTML = `<div class="edit-bar card" role="region" aria-label="Editing the home screen">
       <div class="edit-intro"><strong>Editing the home screen</strong>
@@ -1139,31 +1166,11 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'search') {
-    query = e.target.value.trim().toLowerCase();
-    draw();
-  }
   if (editing && e.target.dataset.sectionName) {
     const x = draft.sections.find((s) => s.id === e.target.dataset.sectionName);
     if (x) x.name = e.target.value;
   }
 });
-// "/" jumps to the search box (Ctrl/⌘ + K opens the palette, as in every app); Escape clears it; Enter opens the first match.
-document.addEventListener('keydown', (e) => {
-  const box = $('#search');
-  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
-  if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#search-wrap').hidden) {
-    e.preventDefault();
-    box.focus();
-  } else if (e.target === box && e.key === 'Escape' && box.value) {
-    box.value = '';
-    query = '';
-    draw();
-  } else if (e.target === box && e.key === 'Enter') {
-    $('#apps .app-main')?.click();
-  }
-});
-
 // Drag and drop while editing: drop on a card to go before it, or on a section's empty space to go last.
 let dragging = null;
 const clearMarks = () => document.querySelectorAll('.drop-before, .drop-into').forEach((el) => el.classList.remove('drop-before', 'drop-into'));

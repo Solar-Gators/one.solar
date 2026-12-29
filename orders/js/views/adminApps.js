@@ -40,7 +40,7 @@ export async function renderHomeScreen(el) {
         </ul>
         <a class="btn btn-primary" href="${esc(appUrl('?edit'))}">Open the home screen editor</a>
         <p class="muted small">Who sees a card only tidies the home screen; each app's own permissions decide what people can do in it.
-          Everyone can also ☆ favourite cards and search them; that's kept in their own browser.</p>
+          Everyone can also ☆ favourite cards and star them; that's kept in their own browser.</p>
       </section>
       <section class="card">
         <h2>What's customized now</h2>

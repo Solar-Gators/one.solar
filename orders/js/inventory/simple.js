@@ -17,6 +17,15 @@ export const soundsLikeChemical = (name) => CHEMICAL_WORDS.test(String(name || '
 export const isChemical = (item, categoryName = '') =>
   !!item.hazardous || CHEMICAL_WORDS.test(categoryName) || /chemical/i.test(categoryName) || (!categoryName && soundsLikeChemical(item.name));
 
+const PICTURES = [[/screw|bolt|nut|washer|fastener|rivet|standoff|thread/, 'screw'], [/batter|cell/, 'battery'], [/wire|cable|connector|crimp|fuse|electric|terminal/, 'bolt'], [/board|chip|sensor|resistor|capacitor|electronic/, 'chip'],
+  [/motor/, 'motor'], [/solar|panel/, 'sun'], [/bearing|wheel|tire/, 'wheel'], [/glove|goggle|mask|respirator|safety/, 'shield'], [/tool|drill|blade|bit\b|wrench|sand/, 'wrench'], [/carbon|fiber|fibre|cloth|foam|core|sheet|tube|metal/, 'frame']];
+/** The icon for something without a photo: by its category, else by its name; a box when neither says. */
+export function pictureOf(item, categoryName = '') {
+  if (isChemical(item, categoryName)) return 'flask';
+  const by = (text) => PICTURES.find(([words]) => words.test(String(text || '').toLowerCase()))?.[1];
+  return by(categoryName) || by(item.name) || 'inventory';
+}
+
 /** How to count something new, guessed from its name (a unit code). */
 export function guessUnit(name) {
   const n = String(name || '');

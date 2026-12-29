@@ -80,7 +80,9 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
   item's history says why. It never goes to Done, never goes back, and a comment doesn't count. A move that needs a field, a comment or an
   approval, or that the person can't make, doesn't happen, and after Undo it doesn't happen to that item again. Requests in a making Space
   are left to their builders.
-- **Today → Waiting on you:** your own items have **Start**, **Done** and **Stuck** (what is it waiting on?), with Undo on the row until you
+- **Today → Waiting on you:** the first card is the one to start on: late and holding someone up, then late, then due soonest, never something
+  blocked (`shared/waiting.js`, the same order as the Inbox). Your own items have **Start**, **Done** and **Stuck** (what is it waiting on?): the likely one
+  shows, the others are under **⋯**, with Undo on the row until you
   leave the page. **Checking in to an event** asks what you're working on. Both use the same code (`orders/js/easyMoves.js`) and the workflow's
   own rules: Start goes to the first "in progress" status the item can go to and Done to the first "done" one; if you can't make that move there is
   no button, and a move that needs a comment or an approval asks for it.

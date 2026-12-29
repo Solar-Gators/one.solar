@@ -233,11 +233,12 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await line.click();
   await expect(page.locator('.os-inbox-preview')).toContainText('Nothing happens until you approve');
   await shot(page, '10b-inbox');
-  await open(page, '/', '#inbox .inbox-row');
-  await expect(page.locator('#inbox .inbox-row', { hasText: 'Your AI asks for your OK on 2 changes' })).toContainText('Decide');
-  await expect(page.locator('#inbox .inbox-n')).toHaveText(String(await page.locator('#inbox .inbox-row').count()));
+  await open(page, '/', '#inbox .os-next');
+  const today = page.locator('#inbox :is(.os-next, .today-line)', { hasText: 'Your AI asks for your OK on 2 changes' });
+  await expect(today.getByRole('link', { name: /^Decide/ })).toBeVisible();
+  await expect(page.locator('#inbox .inbox-n')).toHaveText(String(await page.locator('#inbox :is(.os-next, .today-line)').count()));
   await shot(page, '10c-today');
-  await page.locator('#inbox .inbox-row', { hasText: 'Your AI' }).click();
+  await today.getByRole('link', { name: /^Decide/ }).click();
   await expect(page.locator('[data-request]')).toHaveCount(2);
   // Turned off: it can be refused, not approved.
   await sql(page, `update app_settings set value = value || '{"on": false}' where key = 'ai'`);
