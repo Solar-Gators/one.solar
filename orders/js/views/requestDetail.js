@@ -17,6 +17,7 @@ import { typed } from '../keepTyping.js';
 import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, stateBadge, isPaidAlready, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
+import { nextWaiting } from '../nextWaiting.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
@@ -917,14 +918,14 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   const commentBox = el.querySelector('#r-comment');
   if (refused && commentBox) commentBox.value = refused.comment;   // what they typed isn't lost
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").
-  const run = async (form, fn, message) => {
+  const run = async (form, fn, message, next = () => null) => {
     form.querySelectorAll('button').forEach((b) => (b.disabled = true));
     errors.innerHTML = '';
     try {
       await fn();
       form.querySelectorAll('[data-typing]').forEach((b) => typed(b.dataset.typing));
       const said = typeof message === 'function' ? await message() : message;
-      if (said) setFlash(said);
+      if (said) setFlash(said, 'success', await next());
       await rerender();
     } catch (err) {
       // Someone else acted first (this page was out of date): show the latest instead.
@@ -1010,14 +1011,18 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       box.focus();
       return;
     }
-    run(e.target, () => api.review(r.id, decision, comment, r.updated_at), async () => {
+    let next = null;
+    run(e.target, async () => {
+      await api.review(r.id, decision, comment, r.updated_at);
+      next = nextWaiting(r, config).catch(() => null);   // it's saved whatever happens here
+    }, async () => {
       if (decision !== 'approve') return `${r.request_number} ${DECISION_LABELS[decision].toLowerCase()}.`;
       // "All of" rules: your approval may not be the last one.
       const now = await api.getRequest(r.request_number).catch(() => null);
       if (now?.status !== STATUS.SUBMITTED) return `${r.request_number} approved.`;
       const waiting = approvalState(now).waitingOn || [];
       return `Your approval is recorded. ${r.request_number} is still waiting on ${waiting.map((id) => names[id] || 'another approver').join(', ')}.`;
-    });
+    }, () => next);
   });
 
   el.querySelector('#order-form')?.addEventListener('submit', (e) => {

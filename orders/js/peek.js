@@ -320,5 +320,14 @@ export function openPeek(list, href, { ctx, share = null }) {
   return true;
 }
 
+/** From one record to another that isn't always in the list: in the open panel. False when none is open (follow the link instead). */
+export function openNext(href) {
+  if (!panel || !kindOf(href)) return false;
+  const a = document.createElement('a');
+  a.setAttribute('href', href);
+  show(panel.list, rowsOf(panel.list).find((r) => hrefOf(r) === href) || a, panel.ctx, panel.share, true);
+  return true;
+}
+
 /** The record in the panel is gone (deleted): close it, and draw the list without it. */
 export const closeAfter = () => { if (panel) panel.changed = true; close({ gone: true }); };

@@ -7,7 +7,7 @@
 import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { newId } from '../../projects/core.js';
-import { loadConfig, smartDefaults, unclaimed, createItemDialog, toast, friendly, can } from './kit.js';
+import { loadConfig, smartDefaults, unclaimed, createItemDialog, toast, refused, can } from './kit.js';
 
 /**
  * The one-line form. ctx: what the new item gets from where it's added ({ project_id, status_id, parent_id,
@@ -104,7 +104,7 @@ export function bindQuickAdd(root, { b, done }) {
           toast(`${made.key} removed (archived).`);
           done(null);
         } catch (err) {
-          toast(friendly(err, made), 'bad');
+          refused(err, made);
         }
       } });
       input.disabled = false;
@@ -116,7 +116,7 @@ export function bindQuickAdd(root, { b, done }) {
         const made = await createItemDialog(b, cfg, { ...given, title });
         if (made) (input.value = '', done(made));
       } else {
-        toast(friendly(err), 'bad');
+        refused(err);
         input.disabled = false;
         input.focus();
       }

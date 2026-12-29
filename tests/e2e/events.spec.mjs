@@ -105,8 +105,7 @@ test.describe('events', () => {
   test('the lead opens the check-in screen: a QR code and the same code to type', async () => {
     await signIn(page, LEAD);
     await open(page, eventUrl, '.ev-head');
-    await page.click('[data-screen]');
-    await page.click('[data-open]');
+    await page.click('[data-open-screen]');
     await expect(page.locator('[data-qr] svg')).toBeVisible();
     code = (await page.locator('[data-code]').textContent()).trim();
     expect(code).toMatch(/^[0-9A-F]{6}$/);
