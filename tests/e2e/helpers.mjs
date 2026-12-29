@@ -75,6 +75,28 @@ export async function open(page, path, landmark) {
   await page.waitForTimeout(500);
 }
 
+/*
+ * Tests on a slow computer. A wait of so many milliseconds is right on one computer and too short on another, so wait for the
+ * thing itself (expect, expect.poll), or use one of these.
+ */
+
+/** A wait by the page's own clock: whatever the page had planned to do by then is done, however busy it is, and drawn. */
+export const pause = (page, ms) => page.evaluate((t) => new Promise((ok) => { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => ok())), t); }), ms);
+
+/** Wait until something on the page stands still, and return it: `read` runs in the page and gives numbers or text (a list, or one). */
+export async function still(page, read, arg) {
+  const now = async () => [await page.evaluate(read, arg)].flat(3);
+  let was = await now();
+  for (let same = 0, i = 0; same < 6; i++) {
+    if (i > 400) throw new Error(`It never stood still: ${JSON.stringify(was).slice(0, 200)}`);
+    await pause(page, 30);
+    const is = await now();
+    same = is.length === was.length && is.every((x, k) => x === was[k] || Math.abs(x - was[k]) < 0.002) ? same + 1 : 0;
+    was = is;
+  }
+  return was;
+}
+
 /** Clicks or taps that belong together (a double click): no time passes for the page in between, however late the second one comes. */
 export async function atOnce(page, act) {
   await page.clock.install();
@@ -82,6 +104,20 @@ export async function atOnce(page, act) {
   await act();
   await page.clock.resume();
 }
+
+/** Notices with Undo stay until they are used (normally 9 seconds, which a slow computer can need to get there). Call it before the first page. */
+export const undoStays = (page) => page.route('**/shared/toast.js*', async (route) => {
+  const res = await route.fetch(), code = await res.text(), long = code.replace('Math.max(9000, long)', '3_600_000');
+  if (long === code) throw new Error('undoStays: shared/toast.js counts its seconds differently now');
+  await route.fulfill({ response: res, body: long });
+});
+
+/** Up to the top, and wait until the page has heard of it: scrolling closes menus, so one opened too soon would close again. */
+export const toTop = (page) => page.evaluate(() => new Promise((ok) => {
+  if (!scrollY) return ok();
+  addEventListener('scrollend', () => requestAnimationFrame(() => ok()), { once: true });
+  scrollTo(0, 0);
+}));
 
 /**
  * Sign up on the one.solar sign-in page (a Guest), coming back to Orders, then give the account roles directly in the

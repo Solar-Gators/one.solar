@@ -3,7 +3,7 @@
  * member sees them, can't change them, and keeps a view of their own. No console errors.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut, answer, sql } from './helpers.mjs';
+import { watch, open, signUp, signOut, answer, sql, undoStays } from './helpers.mjs';
 
 const TEST_PASS = ['pv', 'fake', 'mode', 'only', '7712'].join('-');
 const LEAD = { name: 'Vera Lead', email: 'pv-lead@ufl.edu', password: TEST_PASS };
@@ -22,8 +22,9 @@ const menu = async (page, row, item) => {
 };
 
 test('a lead sets up the Vault and a member uses it', async ({ page }) => {
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, MEM);
   await signOut(page);
   await signUp(page, LEAD);
@@ -108,7 +109,7 @@ test('a lead sets up the Vault and a member uses it', async ({ page }) => {
   await page.getByRole('button', { name: 'My view' }).click();
   await page.selectOption('[data-view="as"]', 'icons');
   await shot(page, '7-my-view');
-  await page.waitForTimeout(1200);
+  await expect.poll(async () => JSON.stringify(await sql(page, `select prefs from vault_prefs p join profiles o on o.id = p.user_id where o.email = $1`, [MEM.email]))).toContain('icons');   // saved a moment later
   await page.reload();
   await expect(page.locator('.vault-tiles.is-icons')).toBeVisible();
 
