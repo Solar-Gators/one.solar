@@ -260,6 +260,7 @@ Nothing is sent until an Admin turns it on in **Admin → one.solar → Notifica
 4. **Turn "Verify JWT" off** for this function (its details page). The function checks callers itself (S-7): only someone signed in who is on the team, or the scheduled job with `CRON_SECRET`, can make it send; everything else gets 401. With "Verify JWT" on, the scheduled job can't call it. Deploy the new code **before** turning it off.
 5. Later updates go live by themselves: when a merge changes this file, the GitHub integration deploys it, after the database update (see *Automatic* above). **By hand** only if the integration is off or its run failed: open the function → **Code**, paste the new file, and deploy again.
    **After migration 015 (Sponsors board), redeploy it once.** Older versions send "Sponsor card updated" messages with blanks like {sponsor} in them.
+   **After migration 156, redeploy it once:** older versions don't know the emails about offers to help on the Alumni page.
    **After migration 052 (alumni hub), redeploy it once.** Older versions send alumni messages without the Reply-To, so a contact's reply would go to the team's sending address instead of the alum.
 
 (With the Supabase CLI instead: `supabase functions deploy send-notifications`.)

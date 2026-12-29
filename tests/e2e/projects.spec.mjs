@@ -925,45 +925,41 @@ test.describe('projects', () => {
     })).toBe(0);
   });
 
-  test('share with alumni (052): a project manager shares a draft; the hub\'s editor sees where it came from; a project is shared and unshared', async () => {
-    // The project manager can edit the item but not the alumni hub: it goes to the hub as a draft.
+  test('share with alumni (156): only leads or above have it, in the ⋯ menu; a Space on the page can be taken off', async () => {
+    // The project manager can edit the item, but isn't a lead: nothing about alumni.
+    const itemId = (await one(page, 'select id from pm_items where key = $1', [itemKey])).id;
     await signIn(page, MANAGER);
     await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-item');
-    await expect(page.locator('[data-alumni-card]')).toHaveCount(0);   // not shared yet: it's in the ⋯ menu
+    await page.locator('.pm-more > summary').click();
+    await expect(page.locator('[data-copy-link]')).toBeVisible();
+    await expect(page.locator('[data-share-alumni], [data-alumni-card]')).toHaveCount(0);
+    expect((await rpc(page, 'sgaa_share_from_projects', { p_project: null, p_item: itemId, p_on: true })).error).toMatch(/can't share this/);
+
+    // An Admin has it in the menu, not as a button; the item's page says where it stands once there is a draft.
+    await signIn(page, ADMIN);
+    await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-item');
+    await expect(page.locator('[data-alumni-card]')).toHaveCount(0);
+    await expect(page.locator('[data-share-alumni]')).toBeHidden();
     await page.locator('.pm-more > summary').click();
     await page.locator('[data-share-alumni]').click();
-    await answer(page);
-    await expect(toast(page)).toContainText('Shared with alumni');
-    await expect(page.locator('[data-alumni-card]')).toContainText('a draft (not public yet)');
-    await expect(page.locator('[data-alumni-card] a')).toHaveCount(0);   // drafts aren't on the hub for them
-    // Someone who can only see the project gets no card: the team's view-only role on AERO.
-    await signIn(page, MEMBER);
-    const aeroItem = (await one(page, `select key from pm_items where title = 'Top shell mold'`)).key;
-    const aeroId = (await one(page, `select id from pm_projects where key = 'AERO'`)).id;
-    expect((await rpc(page, 'pm_my_caps', {})).data[aeroId]).not.toContain('edit');
-    await open(page, `/projects/#/projects/item/${aeroItem}`, '.pm-item-side');
-    await expect(page.locator('[data-alumni-card]')).toHaveCount(0);
-    expect((await rpc(page, 'sgaa_share_from_projects', { p_project: null, p_item: (await one(page, `select id from pm_items where key = $1`, [aeroItem])).id, p_on: true })).error).toMatch(/can't share this/);
-
-    // An Admin ("Edit the alumni hub") goes from the item to the need, which links back.
-    await signIn(page, ADMIN);
+    await expect(page.locator('#s-title')).toHaveValue('Pack layout');
+    await tap(page, '[data-draft]');
+    await expect(page.locator('.alert-success')).toContainText('Saved as a draft');
     await open(page, `/projects/#/projects/item/${itemKey}`, '[data-alumni-card]');
-    await tap(page, '[data-alumni-card] a:has-text("Edit it on the Alumni page")');
-    await expect(page.locator('form[data-form="need"] .alert-info')).toContainText(`Shared from Workbench: ${itemKey} · Pack layout`);
-    await expect(page.locator('form[data-form="need"] .alert-info a')).toHaveAttribute('href', new RegExp(`projects/#/projects/item/${itemKey}$`));
+    await expect(page.locator('[data-alumni-card]')).toContainText('A draft');
     await open(page, '/sgaa/#/manage/needs', 'table');
     await expect(page.locator('tr', { hasText: 'Pack layout' })).toContainText('From Workbench');
 
-    // Shared by an editor, a whole project goes up as public; stopping takes it off again (archived once public).
-    const aero = `select n.status from sgaa_needs n join pm_projects p on p.id = n.pm_project_id where p.key = 'AERO' and n.pm_item_id is null`;
-    await open(page, '/projects/#/projects/p/AERO/overview', '[data-alumni-card]');
-    await tap(page, '[data-alumni-share="1"]');
-    await expect(page.locator('[data-alumni-card]')).toContainText('public');
-    expect(await one(page, aero)).toEqual({ status: 'open' });
-    await tap(page, '[data-alumni-share="0"]');
+    // A Space: nothing on its Overview, unless it is on the Alumni page already.
+    await open(page, '/projects/#/projects/p/AERO/overview', '.pm-summary');
+    await expect(page.locator('[data-alumni-card]')).toHaveCount(0);
+    const aeroId = (await one(page, `select id from pm_projects where key = 'AERO'`)).id;
+    expect((await rpc(page, 'sgaa_share_from_projects', { p_project: aeroId, p_item: null, p_on: true })).error).toBeFalsy();
+    await page.reload();
+    await expect(page.locator('[data-alumni-card]')).toContainText('A draft');
+    await tap(page, '[data-alumni-stop]');
     expect(await answer(page)).toContain('It comes off the Alumni page');
-    await expect(page.locator('[data-alumni-share="1"]')).toBeVisible();
-    expect(await one(page, aero)).toEqual({ status: 'archived' });
+    await expect(page.locator('[data-alumni-card]')).toHaveCount(0);
   });
 
   test('planning in the Gantt: add an item and things under it, nest and un-nest them, and they show in List', async () => {

@@ -12,8 +12,11 @@ No money is tracked here: no pledges, no payments, no link to Orders. Giving goe
 
 | Page | Who sees it | What it's for |
 | --- | --- | --- |
-| **Home** | everyone | The intro, a few open needs, the latest update and the next event. |
-| **What we need** (and **a need**) | everyone | Parts, materials, money or know-how the team is looking for, by subsystem. "Contact the team about this" asks you to sign in. |
+| **Home** | everyone | One idea the team is building, more ideas, what alumni made possible, the latest update and the next event. Anything empty isn't shown. |
+| **What we need** (and **a need**) | everyone | Parts, materials, money or know-how the team is looking for, by subsystem. "I can help" needs no account (see below); "Contact the team" asks you to sign in. |
+| **I can help** | everyone | Offer money, the part itself, a discount, an introduction, machine time or advice. |
+| **Offers** (`#/offers/<need>`) | the Space's leads, and people with *See alumni messages* | Who offered to help with one need, and the answers. |
+| **Show alumni** (`#/show/<item>`) | leads and above | Turns a work item into a need, with a preview. |
 | **How to help** | everyone | Ways to help (written in Manage → Pages), the giving link, and the people alumni can contact. |
 | **Updates** | everyone | News from the team, with photos. |
 | **Events** | everyone | Reunions, races, design reviews. Signed-in alumni and team members can RSVP. |
@@ -43,40 +46,55 @@ No money is tracked here: no pledges, no payments, no link to Orders. Giving goe
 
 | Permission (Admin → Roles & permissions) | Lets you | Given by default to |
 | --- | --- | --- |
-| `sgaa.edit` Edit the Alumni page | needs, updates, events, contacts, pages; make shared Projects items public | CE, E-board, Coordinator, Admin |
+| `sgaa.edit` Edit the Alumni page | needs, updates, events, contacts, pages; show Workbench items to alumni | CE, E-board, Coordinator, Admin |
 | `sgaa.messages` See alumni messages | read every message alumni sent (contacts always see their own) | E-board, Coordinator, Admin |
 | `sgaa.alumni` Approve alumni | see who asked to join as an alum, approve or decline | CE, E-board, Coordinator, Admin |
 
-## Needs from Projects
+## From a work item to an alum's help (156)
 
-A Projects project or work item can be put on the alumni hub's "What we need" list with the **Share with alumni**
-card (on a project's Summary and on a work item's page). Alumni can't see Projects, so this is how a part or a
-problem from Projects reaches them.
+1. **Share with alumni…** is in a work item's **⋯** menu, only for the Space's leads (the subsystem's leads and the Space's own lead), Chief
+   Engineers, Admins and people with *Edit the Alumni page*. The database checks it too (`sgaa_ask_of`, `sgaa_save_ask`).
+2. It opens **Show alumni**, which starts from the item's title, its first clean sentence and its pictures. Next to it is exactly what a
+   stranger will see: the preview and the public page are the same code (`ideaHtml` in `sgaa/idea.js`). Prices, names of teammates, phone numbers,
+   email addresses, links and file names in the words are pointed out. Files, orders, comments and people never travel.
+3. Sharing is always a **draft**. Publishing is a press of its own.
+4. A visitor presses **I can help**. Someone signed in is known already; anyone else gives a name and an email address, and the offer reaches
+   the team only once they open the link in the email and press yes (three days). No account, no CAPTCHA, no outside service. The limits are in
+   `sgaa_offer`: 5 offers a day from one address, 20 waiting ones a day on one need, 60 a day and 40 emails a day in all, and one email a
+   day to one address.
+5. The leads see it in their **Inbox** and on the item, and answer *yes*, *not now* or a question, by email. From a yes, someone with *Edit
+   sponsors* makes a sponsor card without typing it again.
+6. The public page counts only what has **arrived**: money, and other things apart from it. Never what was promised, and never who.
+7. **How did it end?** *An alum helped* says thank you; *The team bought it itself* says that; *We don't need it anymore* takes it down. When an
+   item is done, it shows as sorted and the lead is asked which it was. After *An alum helped*, **What your help became** is one email, sent once,
+   to the people whose help arrived.
 
-- People who can **edit** it in Projects share it as a **draft**; someone with *Edit the Alumni page* checks the
-  wording in Manage → Needs and makes it public. People with *Edit the Alumni page* share it as public right away.
-- You can only share what you can see. From a **private Space** only someone who can edit there can share, and it always
-  starts as a draft. The public page never names a private Space.
-  Only someone who can open that Space can publish the draft.
-- When a Space becomes private, an entry for the **whole Space** goes back to a draft, because its title is the Space's name.
-  Someone in the Space can publish it again in other words. Entries for single work items stay, without the Space's name.
-- The need links back to Projects ("Shared from Projects: KEY · title") for team members, and shows a "From
-  Projects" tag in Manage → Needs.
-- When the shared work item is **done**, the need shows as **met**; reopened, it's open again.
-- **Stop sharing** deletes a draft and archives a public need.
+Also:
+
+- Archiving or deleting the item takes the need down (back to a draft) and tells whoever shared it, in Inbox → Updates.
+- Every picture is drawn again before it's uploaded (`sgaa/picture.js`), so nothing hidden in the file goes along. A photo nothing uses
+  anymore is deleted (`sgaa_photos_unused`, then Storage).
+- From a **private Space**, only someone who can edit there can share. The public page never names a private Space. When a Space becomes private,
+  an entry for the **whole Space** goes back to a draft. A whole Space that is on the page has a card on its Overview to take it off.
+- Offers are cleared after a year (name, address, words); one that was never confirmed is deleted after three days.
+- Without email (Admin → Notifications off) people who aren't signed in can't offer, because their address can't be checked.
 
 ## How it's built
 
-- `sgaa/`: `index.html`, `app.js` (pages and routing), `lib.js` (pure helpers, tested in Node), `sgaa.css`. Like
+- `sgaa/`: `index.html`, `app.js` (pages and routing), `show.js` (Show alumni), `offers.js` (I can help, and the team's answers), `idea.js` (how an
+  idea looks, and what to point out), `picture.js`, `lib.js` (pure helpers, tested in Node like `idea.js`), `sgaa.css`. Like
   Solar Evals, it's its own app, using one.solar's shared top bar and sign-in. It uses Orders' Supabase client
   (`orders/js/supabase.js`) so the fake dev server can swap it.
-- Public pages read everything in one call, `sgaa_hub()`, which also works without signing in. Every write is a
+- Public pages read everything in one call, `sgaa_hub()`, which also works without signing in. Since 156 it is the only way in
+  without signing in: the tables themselves can't be read. Every write is a
   `security definer` function (`sgaa_*`) that checks the permission itself.
 - Tables: `sgaa_alumni` (alum status and directory card, with per-field visibility), `sgaa_contacts`, `sgaa_needs`,
   `sgaa_updates` (+ `sgaa_update_images`), `sgaa_events`, `sgaa_rsvps`, `sgaa_messages`. Photos are in the public
-  storage bucket `sgaa`; only editors upload.
+  storage bucket `sgaa`; editors upload, and people who share upload pictures for needs. `sgaa_offers` can't be read directly.
 - `sgaa_directory()` blanks every field a card's owner hid from the person asking; your own card always shows
   everything to you.
+- The emails about an offer (`sgaa_confirm`, `sgaa_answer`, `sgaa_became`) go through the same outbox. They belong to what somebody just
+  did, so they aren't in Admin → Notifications; their wording is in `send-notifications`.
 - **Messages** go through the existing notifications outbox as the event `sgaa_message` (email only; its wording is
   in Admin → Notifications → *Alumni hub (SGAA)*). `send-notifications` sets the alum's address as Reply-To and sends
   as "Name via one.solar". Alumni can't start the sender themselves, so their messages go out on the **schedule**
@@ -98,8 +116,9 @@ problem from Projects reaches them.
 
 - `node tests/sgaa.test.mjs`: the database (who sees what, alumni sign-up and approval, graduating, messages and the
   outbox, RSVPs, the directory's privacy, sharing from Projects).
-- `node tests/sgaaLib.test.mjs`: `sgaa/lib.js` and `shared/safe-next.js`.
-- `npx playwright test tests/e2e/sgaa.spec.mjs` (and the last test in `projects.spec.mjs`): in a browser on the fake
+- `node tests/alumniAsk.test.mjs`: who may share, what a stranger may do, the limits, answers, endings.
+- `node tests/sgaaLib.test.mjs`: `sgaa/lib.js`, `sgaa/idea.js` and `shared/safe-next.js`.
+- `npx playwright test tests/e2e/sgaa.spec.mjs tests/e2e/alumniAsk.spec.mjs` (and the alumni test in `projects.spec.mjs`): in a browser on the fake
   backend. Locally, `npm run dev:fake` and open `/sgaa/`.
 - All are part of `npm test` / `npm run test:smoke`.
 

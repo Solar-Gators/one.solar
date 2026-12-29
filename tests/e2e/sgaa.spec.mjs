@@ -45,11 +45,14 @@ test('the alumni hub: publish, see it signed out, RSVP and contact', async ({ pa
 
   // Signed out: the need and the event are public; names and Manage aren't.
   await open(page, '/sgaa/?fake', '.hero h1');
-  await expect(page.locator('.need-grid')).toContainText('Carbon fiber prepreg');
+  await expect(page.locator('.hero h1')).toHaveText('What we\'re building this year');
+  await expect(page.locator('.idea-feature')).toContainText('Carbon fiber prepreg');
+  await expect(page.locator('main')).not.toContainText('Latest from the team');   // nothing there yet, so no empty box
   await expect(page.locator('#nav-manage')).toBeHidden();
   await page.click('text=Carbon fiber prepreg');
   await expect(page.locator('.prose strong')).toHaveText('20 yards');
   await expect(page.locator('.need-side')).toContainText('$2,500');
+  await expect(page.locator('.need-side')).toContainText('I can help');
   await expect(page.locator('.need-side')).toContainText('Sign in to contact');
   await open(page, '/sgaa/?fake#/help', '.contacts');
   await expect(page.locator('.contacts')).toContainText('Business Coordinator');
