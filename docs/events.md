@@ -35,7 +35,7 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
   People who RSVP'd, checked in or were excused stay on it even if the invite changes.
 - **Email the people invited:** sends an invitation email to the people newly invited by this save (when
   notifications are on; Admin → Notifications → *Event invitations* can turn just these off). Invitations always
-  show in My events.
+  show in My schedule.
 - **Hosts:** the host (you, unless you pick someone) and co-hosts. Hosts and co-hosts can edit the event and run
   check-in; Admins can run any event.
 - **Options:** ask people to RSVP; let members who weren't invited check in (they're marked **walk-in**); count

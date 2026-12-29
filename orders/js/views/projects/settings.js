@@ -10,7 +10,7 @@ import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, builderRole, isProcess, CAPS, roleGives, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
-import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, formSections, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
+import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, formSections, canCreateProjects, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
 import { renderWorkflows, actionsEditor } from './workflowEditor.js';
 import { pickPerson } from './pick.js';
 import { FILE_KINDS } from '../../answers.js';
@@ -30,7 +30,7 @@ const TRIGGERS = [['created', 'An item is created'], ['updated', 'An item is cha
 export async function renderSettings(el, scope) {
   const { b, project } = scope;
   const parts = PARTS.filter(([k, , cap]) => can(b, project.id, cap) && (k !== 'making' || builderRole(scope.cfg)) && (k !== 'archive' || can(b, project.id, 'space') || auth.can('projects.manage')));
-  if (!parts.length) return void (el.innerHTML = '<div class="empty"><p><strong>Your role in this space can\'t change its settings.</strong></p><p>Ask the space lead.</p></div>');
+  if (!parts.length) return void (el.innerHTML = '<div class="empty"><p><strong>Your role in this Space can\'t change its settings.</strong></p><p>Ask the Space lead.</p></div>');
   const asked = OLD[scope.params.sub] || scope.params.sub;
   const [tab, , , under] = parts.find(([k]) => k === asked) || parts[0];
   const base = projectHref(project.key, 'settings');
@@ -65,7 +65,7 @@ function bindPart(el, { project, rerender }, read) {
 }
 const lines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
 // 098: moving, hiding or archiving a space takes more than leading it (the database checks again)
-const lockedFor = (b, project) => (can(b, project.id, 'space') ? '' : ' disabled title="This takes a Project Administrator or an Admin"');
+const lockedFor = (b, project) => (can(b, project.id, 'space') ? '' : ' disabled title="This takes a Space admin or an Admin"');
 
 // ---- About ---------------------------------------------------------------------------------------------
 function about(el, scope) {
@@ -75,9 +75,9 @@ function about(el, scope) {
   el.innerHTML = partForm('About', `
       <div class="form-grid"><div class="field span-3"><label for="pd-name">Name</label><input id="pd-name" name="name" type="text" maxlength="120" required value="${esc(project.name)}"></div>
         <div class="field"><label>Key</label><output class="pm-formula">${esc(project.key)}</output><div class="hint">Can't change: it's in every item's name.</div></div>
-        <div class="field span-4"><label for="pd-desc">About this space</label><textarea id="pd-desc" data-rich name="description" rows="3">${esc(project.description)}</textarea></div>
+        <div class="field span-4"><label for="pd-desc">About this Space</label><textarea id="pd-desc" data-rich name="description" rows="3">${esc(project.description)}</textarea></div>
         <div class="field span-2"><label for="pd-lead">Space lead</label>${peopleField('lead', 'pd-lead', b, project.lead_id, { blank: 'Nobody' })}</div>
-        <div class="field span-2"><label for="pd-vehicle">Vehicle (optional)</label><input id="pd-vehicle" name="vehicle" type="text" maxlength="80" value="${esc(project.vehicle)}"></div>
+        <div class="field span-2"><label for="pd-vehicle">Car (optional)</label><input id="pd-vehicle" name="vehicle" type="text" maxlength="80" value="${esc(project.vehicle)}"></div>
         <div class="field span-2"><label for="pd-div">CE division</label><select id="pd-div" name="division" data-division${locked}>${opt('', '—', !project.division_id)}${b.divisions.filter((d) => !d.archived_at || d.id === project.division_id).map((d) => opt(d.id, d.name, d.id === project.division_id)).join('')}</select></div>
         <div class="field span-2"><label for="pd-sub">Subsystem</label><select id="pd-sub" name="subsystem" data-subsystem${locked}>${opt('', '—', !project.subsystem_id)}${b.subsystems.filter((s) => !s.archived_at || s.id === project.subsystem_id).map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}" ${s.id === project.subsystem_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div></div>
       <fieldset class="pm-section"><legend>Other subsystems involved</legend><details class="pm-multi"><summary>${others || 'No'} other subsystem${others === 1 ? '' : 's'}</summary>
@@ -131,7 +131,7 @@ function tabsAndPlanning(el, scope) {
   const st = scope.project.settings;
   const off = st.hidden_tabs || [];
   el.innerHTML = partForm('Tabs and planning', `
-      <fieldset class="pm-section"><legend>Tabs</legend><p class="hint" style="margin-top:0">Untick the ones this space doesn't use. Board, Files and Overview always show; a hidden tab still opens from a link.</p>
+      <fieldset class="pm-section"><legend>Tabs</legend><p class="hint" style="margin-top:0">Untick the ones this Space doesn't use. Board, Files and Overview always show; a hidden tab still opens from a link.</p>
         <div class="pm-checks">${OPTIONAL_TABS.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="tab" value="${esc(k)}" ${off.includes(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('')}</div></fieldset>
       <fieldset class="pm-section"><legend>Sprints</legend><label class="pm-check"><input type="checkbox" name="sprints" ${st.sprints ? 'checked' : ''}> Plan in sprints: a week or two of work at a time, on a Backlog tab of its own</label>
         <div class="field" style="max-width:220px;margin-top:8px"><label for="pd-sprint-days">A sprint lasts (days)</label><input id="pd-sprint-days" name="sprint_days" type="number" min="1" max="90" value="${esc(st.sprint_days || 14)}"></div></fieldset>
@@ -145,19 +145,19 @@ function tabsAndPlanning(el, scope) {
 // ---- Archive or delete ---------------------------------------------------------------------------------
 function archive(el, { b, project, rerender }) {
   const may = can(b, project.id, 'space');
-  el.innerHTML = `${may ? `<section class="card"><h2>${project.archived_at ? 'This space is archived' : 'Archive this space'}</h2>
-      <p class="muted">${project.archived_at ? 'Everything in it is still here, but nothing new can be added until it\'s restored.' : 'Nothing is deleted. It leaves the list of spaces, and nothing new can be added until it\'s restored.'}</p>
-      <button type="button" class="btn" data-archive-space>${project.archived_at ? 'Restore this space' : 'Archive this space'}</button></section>` : ''}
-    ${auth.can('projects.manage') ? `<section class="card pm-danger-zone"><h2>Delete this space</h2>
-      <p class="muted">Deletes ${esc(project.name)} and everything in it for good: items, comments, history, workflows, boards and files.${project.subsystem_id ? ' Its subsystem gets a fresh, empty space right away.' : ''} To keep it but hide it, archive it instead.</p>
-      <button type="button" class="btn btn-danger" data-delete-space>Delete this space…</button></section>` : ''}`;
+  el.innerHTML = `${may ? `<section class="card"><h2>${project.archived_at ? 'This Space is archived' : 'Archive this Space'}</h2>
+      <p class="muted">${project.archived_at ? 'Everything in it is still here, but nothing new can be added until it\'s restored.' : 'Nothing is deleted. It leaves the list of Spaces, and nothing new can be added until it\'s restored.'}</p>
+      <button type="button" class="btn" data-archive-space>${project.archived_at ? 'Restore this Space' : 'Archive this Space'}</button></section>` : ''}
+    ${auth.can('projects.manage') ? `<section class="card pm-danger-zone"><h2>Delete this Space</h2>
+      <p class="muted">Deletes ${esc(project.name)} and everything in it for good: items, comments, history, workflows, boards and files.${project.subsystem_id ? ' Its subsystem gets a fresh, empty Space right away.' : ''} To keep it but hide it, archive it instead.</p>
+      <button type="button" class="btn btn-danger" data-delete-space>Delete this Space…</button></section>` : ''}`;
   el.querySelector('[data-archive-space]')?.addEventListener('click', async () => {
     const on = !project.archived_at;
     if (on && !(await ask({ title: `Archive ${project.name}?`, text: 'Nothing is deleted, and it can be restored here.', ok: 'Archive' }))) return;
     if (await attempt(() => pm.saveProject(project.id, { version: project.version, archived: on }), on ? `${project.name} is archived.` : `${project.name} is back.`)) (invalidate(), rerender());
   });
   el.querySelector('[data-delete-space]')?.addEventListener('click', async () => {
-    const res = await formDialog({ title: `Delete ${esc(project.name)} for good?`, submit: 'Delete this space', danger: true,
+    const res = await formDialog({ title: `Delete ${esc(project.name)} for good?`, submit: 'Delete this Space', danger: true,
       body: `<p class="alert alert-error">Everything in <strong>${esc(project.name)}</strong> is deleted: every item, comment, history, workflow, board and file. This can't be undone.</p>
         <div class="field"><label for="del-key">Type its key, <strong>${esc(project.key)}</strong>, to confirm</label><input id="del-key" name="key" type="text" autocomplete="off" required pattern="${esc(project.key)}|${esc(project.key.toLowerCase())}"></div>`,
       onSubmit: (f) => pm.deleteProject(project.id, f.elements.key.value) });
@@ -177,10 +177,10 @@ function making(el, scope) {
   if (asked) return questions(el, scope, asked);
   const buildersOf = (t) => cfg.builders.filter((x) => x.type_id === t.id);
   el.innerHTML = `<section class="card"><h2>Processes and builders</h2>
-      <p class="muted">Anyone on the team can send a request. Only a process's builders can review it, start it and say it's ready; so can the people who manage this space.</p>
+      <p class="muted">Anyone on the team can send a request. Only a process's builders can review it, start it and say it's ready; so can the people who manage this Space.</p>
       <ul class="pm-mini pm-processes">${list.map((t) => `<li data-type="${esc(t.id)}"><h3>${typeBadge(t, true)}</h3>
         ${setUp ? `<a href="${base}/making/${esc(t.id)}" aria-label="What we ask for: ${esc(t.name)}">What we ask for</a>` : ''}
-        <div class="pm-builders">${buildersOf(t).map((x) => `<span class="chip">${esc(personName(b, x.user_id))}<button type="button" class="icon-btn" data-drop="${esc(x.user_id)}" aria-label="Take ${esc(personName(b, x.user_id))} off ${esc(t.name)}" title="Take off the list">&times;</button></span>`).join('') || '<span class="muted">No builders yet. New requests go to the space lead.</span>'}
+        <div class="pm-builders">${buildersOf(t).map((x) => `<span class="chip">${esc(personName(b, x.user_id))}<button type="button" class="icon-btn" data-drop="${esc(x.user_id)}" aria-label="Take ${esc(personName(b, x.user_id))} off ${esc(t.name)}" title="Take off the list">&times;</button></span>`).join('') || '<span class="muted">No builders yet. New requests go to the Space lead.</span>'}
           <button type="button" class="btn btn-sm" data-add-builder aria-label="Add a builder for ${esc(t.name)}">+ Builder</button></div></li>`).join('')}</ul>
       ${setUp ? `<p><button type="button" class="btn" data-add-process ${list.length ? '' : 'disabled'}>Add a process</button></p>
       <p class="hint">Every process has the same steps and its own questions. Rename or archive one under <a href="${base}/types">Kinds of work</a>.</p>` : ''}</section>`;
@@ -352,14 +352,14 @@ async function people(el, { b, project, cfg, reload }) {
   const crew = project.subsystem_id ? (await pm.subsystemPeople(project.subsystem_id).catch(() => [])).filter((x) => b.personById.get(x.user_id) && !cfg.members.some((m) => m.user_id === x.user_id)) : [];
   const sub = b.subsystemById.get(project.subsystem_id)?.name || 'the subsystem';
   el.innerHTML = `<section class="card"><h2>People</h2>
-      <p class="muted">${project.visibility === 'team' ? 'The whole team can see this space. People listed here can do more, by their role.' : 'Only these people (and anyone who manages all spaces) can see this space.'} <a href="${projectHref(project.key, 'settings/access')}">What each role may do</a></p>
-      ${cfg.members.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Person</th><th>Role in this space</th><th></th></tr></thead><tbody>${cfg.members.map((m) => `<tr data-user="${esc(m.user_id)}">
+      <p class="muted">${project.visibility === 'team' ? 'The whole team can see this Space. People listed here can do more, by their role.' : 'Only these people (and anyone who manages all Spaces) can see this Space.'} <a href="${projectHref(project.key, 'settings/access')}">What each role may do</a></p>
+      ${cfg.members.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Person</th><th>Role in this Space</th><th></th></tr></thead><tbody>${cfg.members.map((m) => `<tr data-user="${esc(m.user_id)}">
         <td>${avatar(b, m.user_id)} ${esc(personName(b, m.user_id))}</td><td><select data-role aria-label="Role of ${esc(personName(b, m.user_id))}">${roleOpts(m.role_id)}</select></td>
         <td><button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button></td></tr>`).join('')}</tbody></table></div>` : ''}
       <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: outside.map((p) => p.id) })}
         <select name="role" aria-label="Their role">${roleOpts(cfg.roles.find((r) => ['contributor', 'requester'].includes(r.key))?.id)}</select><button type="submit" class="btn">Add</button></form>
       <p class="hint">You can only hand out roles that can do no more than your own.</p></section>
-    ${crew.length ? `<section class="card"><h2>In ${esc(sub)}</h2><p class="muted">They're in the subsystem, so they can work here without being added above. Who is in it is set in Admin.</p>
+    ${crew.length ? `<section class="card"><h2>In ${esc(sub)}</h2><p class="muted">They're in the subsystem, so they can work here without being added above. Who is in it is set on <a href="../people/#/people">People</a>.</p>
       <ul class="pm-mini">${crew.map((x) => `<li>${avatar(b, x.user_id)} ${esc(personName(b, x.user_id))}${x.leads ? ' <span class="muted">Subsystem lead</span>' : ''}</li>`).join('')}</ul></section>` : ''}`;
   el.addEventListener('change', async (e) => {
     const user = e.target.closest('[data-user]')?.dataset.user;
@@ -368,7 +368,7 @@ async function people(el, { b, project, cfg, reload }) {
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     const user = t?.closest('[data-user]')?.dataset.user;
-    if (t?.dataset.remove !== undefined && (await ask({ title: `Remove ${personName(b, user)} from this space?`, text: 'Their items and history stay.', ok: 'Remove from space', danger: true }))) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && (invalidate(), reload());
+    if (t?.dataset.remove !== undefined && (await ask({ title: `Remove ${personName(b, user)} from this Space?`, text: 'Their items and history stay.', ok: 'Remove from Space', danger: true }))) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && (invalidate(), reload());
   });
   el.querySelector('[data-add]').onsubmit = async (e) => {
     e.preventDefault();
@@ -384,11 +384,11 @@ function access(el, scope) {
   const save = can(b, project.id, 'configure');
   el.innerHTML = `${save ? partForm('Who can see it', `
       <label class="pm-check"><input type="radio" name="visibility" value="team" ${project.visibility === 'team' ? 'checked' : ''}${locked}> The whole team</label>
-      <label class="pm-check"><input type="radio" name="visibility" value="private" ${project.visibility === 'private' ? 'checked' : ''}${locked}> Only the people added to it (a sensitive space)</label>
+      <label class="pm-check"><input type="radio" name="visibility" value="private" ${project.visibility === 'private' ? 'checked' : ''}${locked}> Only the people added to it (a sensitive Space)</label>
       <div class="field" style="max-width:340px;margin-top:8px"><label for="pd-team-role">Role for team members who haven't been added</label>
         <select id="pd-team-role" name="team_role">${opt('', 'Viewer only (can see, nothing more)', !project.team_role_id)}${cfg.roles.map((r) => opt(r.id, r.name, r.id === project.team_role_id)).join('')}</select>
-        <div class="hint">Only for a space the whole team can see. People added to the space get the role you give them.</div></div>`) : ''}
-    <section class="card"><h2>Roles</h2><p class="muted">What each role can do in this space. A tick saves as soon as you make it.</p>
+        <div class="hint">Only for a Space the whole team can see. People added to the Space get the role you give them.</div></div>`) : ''}
+    <section class="card"><h2>Roles</h2><p class="muted">What each role can do in this Space. A tick saves as soon as you make it.</p>
       <div class="table-wrap"><table class="table pm-table pm-caps"><thead><tr><th>Can…</th>${cfg.roles.map((r) => `<th>${esc(r.name)}</th>`).join('')}</tr></thead><tbody>
         ${CAPS.map(([cap, label, about]) => `<tr><td title="${esc(about)}">${esc(label)}<div class="muted small">${esc(about)}</div></td>${cfg.roles.map((r) => `<td><input type="checkbox" data-cap="${cap}" data-role-id="${esc(r.id)}" ${r.caps.includes(cap) ? 'checked' : ''}
           ${cap === 'view' || !within(r.caps) || !within([...r.caps, cap]) ? 'disabled' : ''} aria-label="${esc(r.name)}: ${esc(label)}"></td>`).join('')}</tr>`).join('')}
@@ -399,7 +399,7 @@ function access(el, scope) {
     if (!e.target.dataset.cap) return;
     const r = cfg.roles.find((x) => x.id === e.target.dataset.roleId);
     const caps = e.target.checked ? [...r.caps, e.target.dataset.cap] : r.caps.filter((c) => c !== e.target.dataset.cap);
-    (await attempt(() => pm.saveRole(project.id, r.id, { name: r.name, caps }), 'Saved.')) ? (invalidate(), reload()) : reload();
+    (await attempt(() => pm.saveRole(project.id, r.id, { name: r.keptName, caps }), 'Saved.')) ? (invalidate(), reload()) : reload();
   });
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
@@ -409,7 +409,7 @@ function access(el, scope) {
       const res = await formDialog({ title: r ? 'Rename role' : 'New role', submit: 'Save',
         body: `<div class="field"><label for="rl-name">Name</label><input id="rl-name" name="name" type="text" maxlength="60" required value="${esc(r?.name || '')}" placeholder="Test lead"></div>
           ${r ? '' : '<p class="hint">A new role can see and comment. Tick anything else it should be able to do in the table.</p>'}`,
-        onSubmit: (f) => pm.saveRole(project.id, r?.id || null, { name: f.elements.name.value.trim(), caps: r?.caps || ['view', 'comment'] }) });
+        onSubmit: (f) => pm.saveRole(project.id, r?.id || null, { name: f.elements.name.value.trim() === r?.name ? r.keptName : f.elements.name.value.trim(), caps: r?.caps || ['view', 'comment'] }) });
       if (res) (invalidate(), reload());
     } else if (t.dataset.delRole && (await ask({ title: 'Delete this role?', ok: 'Delete role', danger: true }))) (await attempt(() => pm.deleteRole(t.dataset.delRole), 'Deleted.')) && reload();
   });
@@ -421,12 +421,12 @@ async function types(el, { b, project, cfg, reload }) {
   const mayFlows = can(b, project.id, 'workflows');
   const sharing = (t) => cfg.types.filter((x) => !x.archived_at && x.workflow_id === t.workflow_id).length;
   const list = [...cfg.types].sort((x, y) => !!x.archived_at - !!y.archived_at || x.level - y.level || x.sort - y.sort);
-  el.innerHTML = `<section class="card"><h2>Kinds of work ${infoTip(`Each type has its own workflow, its own forms and its place in the hierarchy. The ones marked <span class="chip">Team</span> are on the whole team's list (<a href="#/projects/kinds">Kinds of work</a>): their name, icon and color are the same in every space, and only leads change them. You can still hide one here, and pick its workflow and what it goes under. Level 0 is the top (an epic); an item can go under any item of a lower-numbered level, or only under the types you name.`)}</h2>
+  el.innerHTML = `<section class="card"><h2>Kinds of work ${infoTip(`Each type has its own workflow, its own forms and its place in the hierarchy. The ones marked <span class="chip">Team</span> are on the whole team's list (<a href="#/projects/kinds">Kinds of work</a>): their name, icon and color are the same in every Space, and only leads change them. You can still hide one here, and pick its workflow and what it goes under. Level 0 is the top (an epic); an item can go under any item of a lower-numbered level, or only under the types you name.`)}</h2>
     <div class="table-wrap"><table class="table pm-table"><thead><tr><th>Kind</th><th>Level</th><th>Goes under</th><th>Statuses</th><th></th></tr></thead><tbody>${list.map((t) => `<tr class="${t.archived_at ? 'is-done' : ''}">
       <td>${typeBadge(t)} <strong>${esc(t.name)}</strong>${t.kind_id ? ' <span class="chip" title="On the whole team\'s list of kinds of work">Team</span>' : ''}${t.is_milestone ? ' <span class="chip">Milestone</span>' : ''}${t.archived_at ? ` <span class="chip-tone tone-gray">${t.kind_id ? 'Hidden here' : 'Archived'}</span>` : ''}<div class="muted small">${esc(t.description)}</div></td>
       <td>${t.level}</td><td>${t.parent_type_ids.length ? t.parent_type_ids.map((id) => esc(cfg.typeById.get(id)?.name || '')).join(', ') : t.level === 0 ? '<span class="muted">Top level</span>' : '<span class="muted">Anything higher up</span>'}</td>
       <td>${mayFlows ? `<a href="${projectHref(project.key, `settings/workflows/${t.workflow_id}`)}">${esc(flows.find((w) => w.id === t.workflow_id)?.name || '')}</a>` : esc(flows.find((w) => w.id === t.workflow_id)?.name || '')}
-        ${mayFlows && !t.archived_at && sharing(t) > 1 ? `<div class="muted small">Shared by ${sharing(t)} types · <button type="button" class="link-btn" data-own-flow="${esc(t.id)}">Give it its own</button></div>` : ''}</td><td class="pm-nowrap"><button type="button" class="btn btn-sm" data-edit-type="${esc(t.id)}">Edit</button>
+        ${mayFlows && !t.archived_at && sharing(t) > 1 ? `<div class="muted small">Shared by ${sharing(t)} kinds · <button type="button" class="link-btn" data-own-flow="${esc(t.id)}">Give it its own</button></div>` : ''}</td><td class="pm-nowrap"><button type="button" class="btn btn-sm" data-edit-type="${esc(t.id)}">Edit</button>
         ${t.archived_at ? '' : `<a class="btn btn-sm" href="${projectHref(project.key, 'settings/forms')}" data-type-form="${esc(t.id)}">Form &amp; fields</a>`}</td></tr>`).join('')}</tbody></table></div>
     <p><button type="button" class="btn" data-new-type>+ Kind of work</button></p>
     </section>
@@ -440,7 +440,7 @@ async function types(el, { b, project, cfg, reload }) {
     if (!t || (t.dataset.newType === undefined && !t.dataset.editType)) return;
     const ty = cfg.typeById.get(t.dataset.editType);
     const res = await formDialog({ title: ty ? `Kind of work: ${esc(ty.name)}` : 'New kind of work', submit: 'Save', wide: true,
-      body: `${ty?.kind_id ? '<p class="alert alert-info">On the whole team\'s list: its name, icon and color are changed in <a href="#/projects/kinds">Kinds of work</a> (leads), for every space at once.</p>' : ''}<div class="form-grid"><div class="field span-2"><label for="ty-name">Name</label><input id="ty-name" name="name" type="text" maxlength="40" required value="${esc(ty?.name || '')}" placeholder="Design Review" ${ty?.kind_id ? 'readonly' : ''}></div>
+      body: `${ty?.kind_id ? '<p class="alert alert-info">On the whole team\'s list: its name, icon and color are changed in <a href="#/projects/kinds">Kinds of work</a> (leads), for every Space at once.</p>' : ''}<div class="form-grid"><div class="field span-2"><label for="ty-name">Name</label><input id="ty-name" name="name" type="text" maxlength="40" required value="${esc(ty?.name || '')}" placeholder="Design Review" ${ty?.kind_id ? 'readonly' : ''}></div>
           <div class="field"><label for="ty-icon">Icon (a symbol or emoji)</label><input id="ty-icon" name="icon" type="text" maxlength="4" value="${esc(ty?.icon || '')}" placeholder="☑" ${ty?.kind_id ? 'readonly' : ''}></div>
           <div class="field"><label for="ty-color">Color</label><select id="ty-color" name="color" ${ty?.kind_id ? 'disabled' : ''}>${TONES.map((c) => opt(c, c, (ty?.color || 'blue') === c)).join('')}</select></div>
           <div class="field span-4"><label for="ty-desc">What it's for</label><input id="ty-desc" name="description" type="text" maxlength="500" value="${esc(ty?.description || '')}"></div>
@@ -453,7 +453,7 @@ async function types(el, { b, project, cfg, reload }) {
           <div class="field span-4"><label for="ty-body">Description (a starting outline)</label><textarea id="ty-body" data-rich name="body" rows="2">${esc(ty?.defaults?.description || '')}</textarea></div>
           <div class="field span-4"><label for="ty-acc">What "done" means</label><textarea id="ty-acc" data-rich name="acceptance" rows="2">${esc(ty?.defaults?.acceptance || '')}</textarea></div></div></fieldset>
         <label class="pm-check"><input type="checkbox" name="milestone" ${ty?.is_milestone ? 'checked' : ''}> A milestone (a date, not a stretch of work)</label>
-        ${ty ? `<label class="pm-check"><input type="checkbox" name="archived" ${ty.archived_at ? 'checked' : ''}> ${ty.kind_id ? 'Hidden in this space (existing items stay; no new ones here)' : 'Archived (existing items stay; no new ones)'}</label>` : ''}
+        ${ty ? `<label class="pm-check"><input type="checkbox" name="archived" ${ty.archived_at ? 'checked' : ''}> ${ty.kind_id ? 'Hidden in this Space (existing items stay; no new ones here)' : 'Archived (existing items stay; no new ones)'}</label>` : ''}
         <div data-mapping></div>`,
       async onSubmit(f) {
         const x = f.elements;
@@ -506,7 +506,7 @@ async function fields(el, { project, cfg, reload }) {
     ${list.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Field</th><th>Kind</th><th>On</th><th></th></tr></thead><tbody>${list.map((f) => `<tr class="${f.archived_at ? 'is-done' : ''}">
       <td><strong>${esc(f.name)}</strong> <code class="muted small">${esc(f.key)}</code>${f.archived_at ? ' <span class="chip-tone tone-gray">Archived</span>' : ''}<div class="muted small">${esc(f.description)}</div></td>
       <td>${esc(typeName(f.type))}${f.options.length ? `<div class="muted small">${esc(f.options.slice(0, 6).join(', '))}${f.options.length > 6 ? '…' : ''}</div>` : ''}${f.type === 'formula' ? `<div class="muted small"><code>${esc(f.formula)}</code></div>` : ''}</td>
-      <td>${f.type_ids.length ? f.type_ids.map((id) => esc(cfg.typeById.get(id)?.name || '')).join(', ') : '<span class="muted">Every type</span>'}</td>
+      <td>${f.type_ids.length ? f.type_ids.map((id) => esc(cfg.typeById.get(id)?.name || '')).join(', ') : '<span class="muted">Every kind</span>'}</td>
       <td><button type="button" class="btn btn-sm" data-edit-field="${esc(f.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No custom fields yet.</p>'}
     <p><button type="button" class="btn" data-new-field>+ Field</button></p></section>`;
   el.addEventListener('click', async (e) => {
@@ -535,7 +535,7 @@ function fieldDialog(project, cfg, fd, preset = {}) {
             <div class="hint">Field keys: ${cfg.fields.filter((x) => x.type !== 'formula').map((x) => `<code>${esc(x.key)}</code>`).join(' ') || 'none yet'} ${FORMULA_BUILTINS.map((x) => `<code>${x}</code>`).join(' ')}. Functions: ${FORMULA_FUNCTIONS.map((x) => `<code>${x}()</code>`).join(' ')}. + - * / and comparisons.</div>
             <div data-formula-check class="small" aria-live="polite"></div></div>
           <div class="field span-2" data-for="text integer decimal currency duration select date url"><label for="fd-default">Starts as (optional)</label><input id="fd-default" name="default" type="text" value="${esc(fd?.default_value ?? '')}"></div></div>
-        <fieldset class="pm-section"><legend>Only on these work types (none ticked: all of them)</legend><div class="pm-checks">${cfg.types.filter((x) => !x.archived_at).map((x) => `<label class="pm-check"><input type="checkbox" name="types" value="${esc(x.id)}" ${(fd ? fd.type_ids.includes(x.id) : preset.type_id === x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></fieldset>
+        <fieldset class="pm-section"><legend>Only on these kinds of work (none ticked: all of them)</legend><div class="pm-checks">${cfg.types.filter((x) => !x.archived_at).map((x) => `<label class="pm-check"><input type="checkbox" name="types" value="${esc(x.id)}" ${(fd ? fd.type_ids.includes(x.id) : preset.type_id === x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></fieldset>
         ${fd ? `<label class="pm-check"><input type="checkbox" name="archived" ${fd.archived_at ? 'checked' : ''}> Archived (its values are kept; it leaves forms and filters)</label>` : ''}`,
       onOpen(f) {
         const show = () => f.querySelectorAll('[data-for]').forEach((n) => (n.hidden = !n.dataset.for.split(' ').includes(f.elements.type.value)));
@@ -621,8 +621,8 @@ async function forms(el, { b, project, cfg, reload }) {
     el.querySelector('[data-save-form]').classList.toggle('btn-primary', dirty);
   };
   const KINDS = [['create', 'When creating an item'], ['edit', 'When editing an item'], ['view', 'On the item\'s page'], ['transition', 'When making a move']];
-  el.innerHTML = `<section class="card"><h2>Forms ${infoTip("A work type without its own form uses the space's; without that, the standard form.")}</h2><p class="muted">Which fields each form shows, in what order, and which are required.</p>
-      <div class="pm-filters"><label class="inline-field">For <select data-form-type>${opt('', 'Every type (the space\'s form)', !st.type)}${cfg.types.filter((t) => !t.archived_at).map((t) => opt(t.id, t.name, t.id === st.type)).join('')}</select></label>
+  el.innerHTML = `<section class="card"><h2>Forms ${infoTip("A kind of work without its own form uses the Space's; without that, the standard form.")}</h2><p class="muted">Which fields each form shows, in what order, and which are required.</p>
+      <div class="pm-filters"><label class="inline-field">For <select data-form-type>${opt('', 'Every kind (the Space\'s form)', !st.type)}${cfg.types.filter((t) => !t.archived_at).map((t) => opt(t.id, t.name, t.id === st.type)).join('')}</select></label>
         <label class="inline-field">Form <select data-form-kind>${KINDS.map(([k, l]) => opt(k, l, k === st.kind)).join('')}</select></label>
         ${st.kind === 'transition' ? `<label class="inline-field">Move <select data-form-move>${moves.map((t) => opt(t.id, `${t.name} → ${cfg.statusById.get(t.to_status)?.name}`, t.id === st.transition)).join('') || '<option value="">No moves</option>'}</select></label>` : ''}
         <span class="chip-tone tone-${own ? 'blue' : 'gray'}">${own ? 'Has its own form' : 'Using the default'}</span></div>
@@ -765,15 +765,15 @@ async function rules(el, { b, project, cfg, reload }) {
 async function templates(el, { b, project, reload }) {
   const [list] = await Promise.all([pm.templates()]);
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at);
-  el.innerHTML = `<section class="card"><h2>Reuse this space's set-up</h2>
-      <p>Save how this space works (roles, workflows, work types, fields, forms, shared boards, rules and settings) as a template for new spaces, or download it as a file.</p>
+  el.innerHTML = `<section class="card"><h2>Reuse this Space's set-up</h2>
+      <p>Save how this Space works (roles, workflows, kinds of work, fields, forms, shared boards, rules and settings) as a template for new Spaces, or download it as a file.</p>
       <div class="card-actions"><button type="button" class="btn" data-save-template>Save as a template…</button><button type="button" class="btn" data-export>Download the configuration</button></div></section>
-    <section class="card"><h2>Bring a set-up into this space</h2>
-      <p>From a template or another space. You choose the parts and see exactly what would change first. It only adds and updates: nothing is removed and no item is touched.</p>
+    <section class="card"><h2>Bring a set-up into this Space</h2>
+      <p>From a template or another Space. You choose the parts and see exactly what would change first. It only adds and updates: nothing is removed and no item is touched.</p>
       <div class="pm-filters"><select data-from aria-label="Take it from"><optgroup label="Templates">${list.map((t) => opt(`t:${t.id}`, t.name)).join('')}</optgroup>
-        ${others.length ? `<optgroup label="Other spaces">${others.map((p) => opt(`p:${p.id}`, p.name)).join('')}</optgroup>` : ''}</select>
+        ${others.length ? `<optgroup label="Other Spaces">${others.map((p) => opt(`p:${p.id}`, p.name)).join('')}</optgroup>` : ''}</select>
         <button type="button" class="btn" data-apply>Choose parts and preview…</button></div>
-      <p class="hint"><a href="#/projects/templates">All templates</a></p></section>`;
+      ${canCreateProjects() ? '<p class="hint"><a href="#/projects/templates">All templates</a></p>' : ''}</section>`;
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     if (!t) return;
@@ -781,9 +781,9 @@ async function templates(el, { b, project, reload }) {
       const res = await formDialog({ title: 'Save as a template', submit: 'Save template',
         body: `<div class="field"><label for="st-name">Template name</label><input id="st-name" name="name" type="text" maxlength="80" required value="${esc(project.name)} set-up"></div>
           <div class="field"><label for="st-desc">What it's for</label><textarea id="st-desc" name="description" rows="2"></textarea></div>
-          <label class="pm-check"><input type="checkbox" name="items"> Include this space's items as starter items</label>`,
+          <label class="pm-check"><input type="checkbox" name="items"> Include this Space's items as starter items</label>`,
         onSubmit: (f) => pm.saveTemplate(null, { name: f.elements.name.value.trim(), description: f.elements.description.value, from_project: project.id, include_items: f.elements.items.checked }) });
-      if (res) toast('Template saved. New spaces can start from it.');
+      if (res) toast('Template saved. New Spaces can start from it.');
     } else if (t.dataset.export !== undefined) {
       const cfg2 = await attempt(() => pm.exportConfig(project.id, false));
       if (cfg2) download(`${project.key.toLowerCase()}.onesolar-project.json`, { onesolar: 'project-template', name: `${project.name} set-up`, description: '', config: cfg2 });

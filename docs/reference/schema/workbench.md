@@ -292,7 +292,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_watch(item uuid, on bool)` → void · 051:2870 · needs `Space role: view`
 - `pmx_linked_request_total(request uuid, project uuid)` → numeric · 060:15
 
-## Helpers, only used inside the database (68)
+## Helpers, only used inside the database (69)
 
 - `pm_mark_read(ids bigint[])` → void · 051:3591
 - `pm_may_edit_kinds()` → bool · 063:153 · needs `projects.kinds` / `projects.manage`
@@ -303,6 +303,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_bool(p jsonb, key text, default bool)` → bool · 051:720
 - `pmx_can(project uuid, cap text)` → bool · 051:577
 - `pmx_caps_for(project uuid, user uuid)` → text[] · 098:72 · someone in the Space's subsystem works there as a Contributor
+- `pmx_change_says(item pm_items, keys text[], key text)` → text · 152:142
 - `pmx_check_actions(project uuid, actions jsonb)` → void · 069:310 · Same as 051 with one more action: { "type": "move_parent", "status": <status id> }.
 - `pmx_check_item(n pm_items, o pm_items)` → pm_items · 051:2225
 - `pmx_check_settings(p jsonb)` → jsonb · 069:487 · Same as 051, plus checks for hidden_tabs and phases. Both only change what the pages show.
@@ -354,7 +355,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_space_key(name text)` → text · 072:18
 - `pmx_texts(p jsonb)` → text[] · 051:702
 - `pmx_type_workflow(config jsonb, type text, name text, statuses jsonb, gate text)` → jsonb · 070:87
-- `pmx_update(id uuid, version int, p jsonb, internal bool)` → jsonb · 074:57 · needs `Space role: view` / `Space role: edit` / `Space role: assign` / `Space role: plan` · saving an item writes its car too (and its history says when the car changed)
+- `pmx_update(id uuid, version int, p jsonb, internal bool)` → jsonb · 152:154 · needs `Space role: view` / `Space role: edit` / `Space role: assign` / `Space role: plan` · saving an item writes its car too (and its history says when the car changed)
 - `pmx_uuid(p text)` → uuid · 051:683
 - `pmx_uuids(p jsonb)` → uuid[] · 051:694
 - `pmx_where(c jsonb, depth int)` → text · 101:41 · the "program" (car) filter is the item's own car now

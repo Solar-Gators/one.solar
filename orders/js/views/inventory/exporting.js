@@ -51,7 +51,7 @@ const catName = (b, id) => b.categories.find((c) => c.id === id)?.name || '';
 
 export const catalogSheet = (b, items = b.items) => ({
   name: 'Catalog',
-  columns: [{ header: 'SKU', width: 14 }, { header: 'Name', width: 34 }, { header: 'Category', width: 16 }, { header: 'Manufacturer', width: 18 },
+  columns: [{ header: 'Item code', width: 14 }, { header: 'Name', width: 34 }, { header: 'Category', width: 16 }, { header: 'Manufacturer', width: 18 },
     { header: 'Manufacturer part number', width: 20 }, { header: 'Unit', width: 8 }, { header: 'On hand', type: 'number' }, { header: 'Available', type: 'number' },
     { header: 'Set aside', type: 'number' }, { header: 'On order', type: 'number' }, { header: 'Reorder point', type: 'number' }, { header: 'Reorder quantity', type: 'number' },
     { header: 'Unit cost', type: 'money' }, { header: 'Count class', width: 8 }, { header: 'Lots', width: 8 }, { header: 'Hazardous', width: 10 }, { header: 'Status', width: 12 }, { header: 'State', width: 18 }],
@@ -64,7 +64,7 @@ export async function stockSheet(b) {
   const lotById = new Map(lots.map((l) => [l.id, l]));
   return {
     name: 'Stock by location',
-    columns: [{ header: 'Location', width: 14 }, { header: 'Location name', width: 22 }, { header: 'SKU', width: 14 }, { header: 'Item', width: 34 },
+    columns: [{ header: 'Location', width: 14 }, { header: 'Location name', width: 22 }, { header: 'Item code', width: 14 }, { header: 'Item', width: 34 },
       { header: 'Lot', width: 16 }, { header: 'Expires', type: 'date' }, { header: 'Status', width: 12 }, { header: 'Quantity', type: 'number' }, { header: 'Unit', width: 8 }],
     rows: stock.filter((s) => Number(s.qty) > 0).map((s) => {
       const i = b.itemById.get(s.item_id) || {};
@@ -82,7 +82,7 @@ export async function historySheet(b, { from, to } = {}) {
   for (let i = 0; i < ids.length; i += 200) for (const o of await inv.ops(ids.slice(i, i + 200))) ops.set(o.id, o);
   return {
     name: 'History',
-    columns: [{ header: 'Date', type: 'date' }, { header: 'Recorded', width: 20 }, { header: 'What', width: 14 }, { header: 'SKU', width: 14 }, { header: 'Item', width: 30 },
+    columns: [{ header: 'Date', type: 'date' }, { header: 'Recorded', width: 20 }, { header: 'What', width: 14 }, { header: 'Item code', width: 14 }, { header: 'Item', width: 30 },
       { header: 'Change', type: 'number' }, { header: 'Unit', width: 8 }, { header: 'Location', width: 12 }, { header: 'Set aside', width: 9 }, { header: 'For', width: 28 },
       { header: 'Project', width: 16 }, { header: 'Reason / note', width: 30 }, { header: 'By', width: 18 }, { header: 'Undo of an earlier entry', width: 10 }, { header: 'Undone', width: 9 }, { header: 'Operation', width: 38 }],
     rows: movements.map((m) => {
@@ -96,7 +96,7 @@ export async function historySheet(b, { from, to } = {}) {
 
 export const lowStockSheet = (b) => ({
   name: 'Low stock',
-  columns: [{ header: 'SKU', width: 14 }, { header: 'Item', width: 34 }, { header: 'Unit', width: 8 }, { header: 'Available', type: 'number' }, { header: 'Reorder point', type: 'number' },
+  columns: [{ header: 'Item code', width: 14 }, { header: 'Item', width: 34 }, { header: 'Unit', width: 8 }, { header: 'Available', type: 'number' }, { header: 'Reorder point', type: 'number' },
     { header: 'On order (ordered)', type: 'number' }, { header: 'Requested, not ordered', type: 'number' }, { header: 'Suggested order', type: 'number' }, { header: 'State', width: 18 }],
   rows: b.items.filter((i) => i.reorder_point !== null && Number(i.available) <= Number(i.reorder_point))
     .map((i) => [i.sku, i.name, i.unit, i.available, i.reorder_point, i.on_order, i.requested, suggestedOrder(i), stockState(i).label]),
@@ -115,13 +115,13 @@ export function usageSheets(usage) {
   return [
     {
       name: 'Usage by division',
-      columns: [{ header: 'CE division', width: 22 }, { header: 'Subsystem', width: 22 }, { header: 'SKU', width: 14 }, { header: 'Item', width: 30 }, { header: 'Used', width: 14 },
+      columns: [{ header: 'CE division', width: 22 }, { header: 'Subsystem', width: 22 }, { header: 'Item code', width: 14 }, { header: 'Item', width: 30 }, { header: 'Used', width: 14 },
         { header: 'Estimated cost', type: 'money' }, { header: 'Entries', type: 'number' }],
       rows: summary,
     },
     {
       name: 'Usage detail',
-      columns: [{ header: 'Month', width: 9 }, { header: 'CE division', width: 22 }, { header: 'Subsystem', width: 22 }, { header: 'SKU', width: 14 }, { header: 'Item', width: 30 },
+      columns: [{ header: 'Month', width: 9 }, { header: 'CE division', width: 22 }, { header: 'Subsystem', width: 22 }, { header: 'Item code', width: 14 }, { header: 'Item', width: 30 },
         { header: 'Used', type: 'number' }, { header: 'Unit', width: 8 }, { header: 'Estimated cost', type: 'money' }, { header: 'Cost known', width: 10 }, { header: 'By', width: 18 }, { header: 'Project', width: 16 }],
       rows: usage.map((u) => [u.month, u.division_name || (u.use_for === 'general' ? 'General shop' : ''), u.subsystem_name || '', u.sku || '', u.item_name, u.qty, u.unit, u.cost,
         u.cost_known ? 'yes' : 'no', u.used_by || '', u.project || '']),
@@ -131,7 +131,7 @@ export function usageSheets(usage) {
 
 export const countSheet = (b, count, lines, lotById = new Map()) => ({
   name: 'Count',
-  columns: [{ header: 'Location', width: 12 }, { header: 'SKU', width: 14 }, { header: 'Item', width: 30 }, { header: 'Lot', width: 14 }, { header: 'Expected at start', type: 'number' },
+  columns: [{ header: 'Location', width: 12 }, { header: 'Item code', width: 14 }, { header: 'Item', width: 30 }, { header: 'Lot', width: 14 }, { header: 'Expected at start', type: 'number' },
     { header: 'System when counted', type: 'number' }, { header: 'Counted', type: 'number' }, { header: 'Difference', type: 'number' }, { header: 'Unit', width: 8 },
     { header: 'Est. value of difference', type: 'money' }, { header: 'Counted by', width: 18 }, { header: 'Note', width: 26 }],
   rows: lines.map((l) => {

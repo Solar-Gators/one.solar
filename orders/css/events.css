@@ -60,9 +60,9 @@
 .ev-add-form label { font-weight: 600; }
 .ev-add-form select { flex: 1 1 220px; min-width: 0; max-width: 420px; }
 
-.ev-list-bar, .ev-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.ev-list-bar input[type="search"], .ev-filters input[type="search"] { flex: 1 1 180px; min-width: 0; }
-.ev-list-bar select, .ev-filters select { max-width: 100%; }
+.ev-list-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.ev-list-bar input[type="search"] { flex: 1 1 180px; min-width: 0; }
+.ev-list-bar select { max-width: 100%; }
 .ev-cols { position: relative; }
 .ev-cols > summary { list-style: none; }
 .ev-cols > summary::-webkit-details-marker { display: none; }
@@ -216,7 +216,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 
 /* Tables: names and status chips on one line; the toolbar's menus as wide as they need. */
 .ev-table td:first-child, .ev-table .chip-tone, .ev-standing { white-space: nowrap; }
-.ev-list-bar select, .ev-filters select { width: auto; flex: 0 1 auto; }
+.ev-list-bar select { width: auto; flex: 0 1 auto; }
 .ev-form fieldset > .pm-check { display: flex; margin: 4px 0; }
 
 /* ---- Scheduling (075): find a time, shift schedules, My schedule ------------------------------------------ */

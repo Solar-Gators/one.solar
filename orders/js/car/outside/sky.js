@@ -79,12 +79,10 @@ const KIND = {
   storm:    { heaps: 0,    deck: 1,    veil: 0,    haze: 0.2,  km: 1.5,  low: 0,   rain: 0.75, wet: 1,    pools: 0.8,  sunShare: 0,    gloom: 1,    bright: 0.40 },
   clearing: { heaps: 0.6,  deck: 0.35, veil: 0.2,  haze: 0.06, km: 40,   low: 0,   rain: 0,    wet: 0.85, pools: 0.6,  sunShare: 0.95, gloom: 0.6,  bright: 0.98 },
 };
-/** The kinds of weather, for picking one by hand. */
-export const WEATHERS = { clear: 'Clear', few: 'A few clouds', cumulus: 'Fair-weather clouds', broken: 'Mostly cloudy', overcast: 'Overcast', haze: 'Hazy', fog: 'Ground fog', drizzle: 'Drizzle', rain: 'Rain', downpour: 'Pouring', storm: 'Thunderstorm', clearing: 'Clearing after rain' };
 const between = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, mix(a[k], b[k], t)]));
 const along = (steps, x) => { let i = 0; while (i < steps.length - 2 && x > steps[i + 1][0]) i++; const [[a, p], [b, q]] = [steps[i], steps[i + 1]]; return between(KIND[p], KIND[q], clamp((x - a) / (b - a))); };
 
-/** The table's row for a report from the station (weatherOf), or for a name from WEATHERS. */
+/** The table's row for a report from the station (weatherOf), or for a kind of weather by name (a key of KIND). */
 export function rowOf(w) {
   if (typeof w === 'string') return { ...(KIND[w] || KIND.clear), thunder: w === 'storm' };
   if (!w) return { ...KIND.few, thunder: false };
@@ -98,7 +96,7 @@ export function rowOf(w) {
 }
 
 /**
- * What a sky does to the car. sky: a key of SKIES. weather: from weatherOf, or a name from WEATHERS. Null: the plain light.
+ * What a sky does to the car. sky: a key of SKIES. weather: from weatherOf, or a key of KIND. Null: the plain light.
  * day, warm, dark, flood, lamps, light and glow are for whoever only needs to know how light it is (pit.js, the lamps, the cells).
  */
 export function lookOf(sky, date = new Date(), weather = null) {

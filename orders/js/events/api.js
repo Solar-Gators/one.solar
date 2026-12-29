@@ -53,7 +53,6 @@ export const ev = {
   polls: () => rows(() => supabase.from('ev_polls').select('*').order('created_at', { ascending: false }).order('id')),
   poll: async (id) => unwrap(await supabase.from('ev_polls').select('*').eq('id', id).maybeSingle()),
   pollOfSchedule: async (scheduleId) => unwrap(await supabase.from('ev_polls').select('*').eq('schedule_id', scheduleId).maybeSingle()),
-  pollOfEvent: async (eventId) => unwrap(await supabase.from('ev_polls').select('id, title').eq('event_id', eventId).maybeSingle()),
   myPollInvites: (userId) => rows(() => supabase.from('ev_poll_invitees').select('*').eq('user_id', userId).order('poll_id')),
   myAvailability: (userId) => rows(() => supabase.from('ev_availability').select('poll_id, updated_at').eq('user_id', userId).order('poll_id')),
   pollResults: (id) => call('ev_poll_results', { p_poll: id }),

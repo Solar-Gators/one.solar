@@ -111,7 +111,7 @@ export async function renderEventForm(el, ctx) {
         <div class="ev-invite-mode">
           <label class="pm-check"><input type="radio" name="mode" value="all" ${mode === 'all' ? 'checked' : ''}> Everyone on the team</label>
           <label class="pm-check"><input type="radio" name="mode" value="link" ${mode === 'link' ? 'checked' : ''}> Anyone on the team with the link</label>
-          <label class="pm-check"><input type="radio" name="mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, positions or people</label>
+          <label class="pm-check"><input type="radio" name="mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, roles or people</label>
         </div>
         ${linkHint(mode, inv)}
         <div class="ev-invite-some" ${mode === 'some' ? '' : 'hidden'}>
@@ -119,7 +119,7 @@ export async function renderEventForm(el, ctx) {
             <div class="ev-org">${divs.map((d) => `<div class="ev-org-div">${check('division', d.id, d.name, (inv.divisions || []).includes(d.id))}
               <div class="ev-org-subs">${b.subsystems.filter((s) => s.division_id === d.id && !s.archived_at).map((s) => check('subsystem', s.id, s.name, (inv.subsystems || []).includes(s.id))).join('')}</div></div>`).join('')}</div></div>`
             : '<p class="hint">No divisions yet (Admin → Divisions &amp; subsystems).</p>'}
-          <div class="field"><span class="label">Positions</span><div class="pm-checks">${b.positions.map((r) => check('role', r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
+          <div class="field"><span class="label">Roles</span><div class="pm-checks">${b.positions.map((r) => check('role', r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
           <div class="field"><span class="label">People</span>${peoplePicker(b, 'person', inv.people || [])}</div>
         </div>
         <label class="pm-check"><input type="checkbox" name="notify" ${draft?.value.notify ? 'checked' : ''}> Email the people invited${editing ? ' (only those newly invited by this change)' : ''}</label>

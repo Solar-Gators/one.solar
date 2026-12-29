@@ -21,7 +21,7 @@ test('a page can make the top button its own; the arrow keeps everything else', 
   await expect(btn).toHaveText('Create');
   await expect(more).toBeHidden();
   await btn.click();
-  await expect(pop).toContainText('Purchase request');
+  await expect(pop).toContainText('New request');
   await page.keyboard.press('Escape');
   await expect(btn).toBeFocused();
 

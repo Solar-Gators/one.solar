@@ -213,7 +213,7 @@ tidiness: each app's database rules decide who sees what, and anyone can type an
 app, the urgent ones first. For people who can accept new members it starts with who wants to join the team, once
 they've confirmed their email (migration 102). People who run the site also get one line for problem reports nobody resolved and
 messages that failed to send in the last two weeks (migration 113). It shows your requests sent back for changes and your drafts, plus the Orders queues your
-role works (to approve, to order, awaiting delivery). It also shows Sponsors follow-ups due on cards you lead or watch,
+role works (to approve, to order, on the way). It also shows Sponsors follow-ups due on cards you lead or watch,
 Solar Evals you're writing, your Workbench work due within a week or overdue, approvals you can decide, and events
 in the next two weeks you haven't answered. What changed on things you follow, @mentions, evaluations shared with you, cancelled events, and orders rejected, cancelled or arrived are in Inbox → Updates
 (`my_updates()`, migration 101); they aren't counted on the bell. Each line opens the thing itself. One database function, `my_inbox()`,

@@ -34,7 +34,7 @@ export async function renderInvScan(el, ctx) {
       ${hasDetector ? `<div class="inv-scan-view"><video data-video playsinline muted aria-label="Camera"></video><div class="inv-scan-frame" aria-hidden="true"></div></div>
         <div class="form-actions"><button type="button" class="btn btn-primary" data-start>Start the camera</button></div>`
         : '<p class="muted">This browser can\'t read QR codes itself. Use the phone\'s camera app on the label (it opens the page), or type the code below.</p>'}
-      <form data-type class="inv-find"><input name="code" placeholder="SKU, location code or label address" aria-label="Code" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Open</button></form>
+      <form data-type class="inv-find"><input name="code" placeholder="Item code, location code or label address" aria-label="Code" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Open</button></form>
       <div data-msg aria-live="polite"></div>
     </section>`;
 

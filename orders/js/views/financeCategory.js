@@ -3,14 +3,14 @@
  * purchases, whose sum is what the budget counts. Its address can be shared: #/finances/budget/Mechanical.
  */
 import { api } from '../api.js';
-import { esc, fmtMoney, moreMenu, setFlash } from '../ui.js';
+import { esc, fmtMoney, moreMenu } from '../ui.js';
 import { pageUrl } from '../appMode.js';
 import { NO_CATEGORY, findCategory, linesIn, moneyOf, splitCategory } from '../ledger.js';
 import { seasonGone } from '../financeMath.js';
 import { settled } from '../seasonMath.js';
 import { pickDialog } from '../pickDialog.js';
 import { at, toAmount } from './financeState.js';
-import { whole, useBar, plural } from './financeParts.js';
+import { whole, useBar } from './financeParts.js';
 import { leftPill } from './financeBudget.js';
 import { noteOf, saveNote, saveBudgets, withAmount, moveMoney } from './financeMoney.js';
 import { moveCategory } from './financeEditBudgets.js';

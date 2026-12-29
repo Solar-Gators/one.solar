@@ -545,7 +545,7 @@ function cancelBox(r, config, facts) {
       <div class="field">
         <label for="c-reason">Why is it cancelled? <span class="req">*</span></label>
         <textarea id="c-reason" data-typing="request:${esc(r.id)}:cancel" name="reason" rows="2" required placeholder="${paid ? 'e.g. Taken back to the shop' : ordered ? 'e.g. The vendor cancelled the order' : 'e.g. Found spares in the shop, or the vendor is out of stock'}"></textarea>
-        <p class="hint">${esc(r.requester || 'The requester')} is told why. It ${paid ? 'leaves Owed to people' : ordered ? 'leaves Awaiting delivery' : 'leaves To order'} and stops counting toward the budget; you can put it back afterwards.</p>
+        <p class="hint">${esc(r.requester || 'The requester')} is told why. It ${paid ? 'leaves Owed to people' : ordered ? 'leaves On the way' : 'leaves To order'} and stops counting toward the budget; you can put it back afterwards.</p>
       </div>
       <button type="submit" class="btn btn-danger btn-block">Cancel this request</button>
     </form>
@@ -1042,13 +1042,13 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       return;
     }
     if (!(await ask({ title: `Cancel ${r.request_number}?`, text: `It won't be ordered, and ${r.requester || 'the requester'} is told why.`, ok: 'Cancel request', cancel: 'Keep it', danger: true }))) return;
-    run(e.target, () => api.cancelRequest(r.id, reason.value), `${r.request_number} cancelled. It's off the ${r.status === STATUS.ORDERED ? 'Awaiting delivery' : 'To order'} list.`);
+    run(e.target, () => api.cancelRequest(r.id, reason.value), `${r.request_number} cancelled. It's off the ${r.status === STATUS.ORDERED ? 'On the way' : 'To order'} list.`);
   });
   el.querySelector('#restore-request')?.addEventListener('click', async (e) => {
-    const where = r.order ? 'Ordered (Awaiting delivery)' : 'Approved (To order)';
+    const where = r.order ? 'Ordered (On the way)' : 'Approved (To order)';
     if (!(await ask({ title: `Put ${r.request_number} back?`, text: `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
     let to = '';
-    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Paid' ? 'to be paid back' : to === 'Ordered' ? 'Ordered, awaiting delivery' : 'in To order'}.`);
+    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Paid' ? 'to be paid back' : to === 'Ordered' ? 'Ordered, on the way' : 'in To order'}.`);
   });
 
   // ---- Treasurer: purchasing step, own notes, deleting (025) ------------------------------------
@@ -1172,7 +1172,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   });
   el.querySelector('#undo-received')?.addEventListener('click', async (e) => {
     const auto = r.items.filter((i) => i.arrived_with_request).length;
-    if (!(await ask({ title: `Undo received for ${r.request_number}?`, ok: 'Undo received', text: `It goes back to Ordered (Awaiting delivery).${
+    if (!(await ask({ title: `Undo received for ${r.request_number}?`, ok: 'Undo received', text: `It goes back to Ordered (On the way).${
       auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}` }))) return;
     let n = 0;
     run(e.target.closest('section'), async () => (n = await api.undoReceived(r.id)),

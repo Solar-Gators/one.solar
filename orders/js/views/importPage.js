@@ -297,8 +297,8 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
           ${sheet.columns.map((c) => `<span class="chip">${esc(c)}</span>`).join(' ')}</p>
         <p class="muted small">Recognised for search and filters: ${Object.entries(detected)
           .filter(([, c]) => c)
-          .map(([k]) => esc(k.replace('_', ' ')))
-          .join(', ')}.${open ? '' : ` Gross cost total: ${fmtMoney(total)}.`}</p>
+          .map(([k]) => esc(k === 'subteam' ? 'subsystem' : k.replace('_', ' ')))
+          .join(', ')}.${open ? '' : ` In total: ${fmtMoney(total)}.`}</p>
         ${questionsHTML(questions)}
         ${dup ? `<div class="alert alert-warning">${esc(state.file.name)} was already imported for ${esc(state.season)}. Importing again will add duplicate rows — delete the old import below first.</div>` : ''}
         <div class="table-wrap flat preview-table"><table class="table">
@@ -385,7 +385,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     box.innerHTML = `
       <section class="card">
         <h2>2. Preview — ${sheet.rows.length} rows → ${requests.length} requests</h2>
-        <p>Rows with the same requester, date, subteam, ticket #, and status become one request.
+        <p>Rows with the same requester, date, subsystem, ticket #, and status become one request.
           ${Object.entries(counts).map(([s, n]) => `${n} ${statusBadge(s)}`).join(' ')}${strange ? ` ${strange} ${UNKNOWN}` : ''}${open ? '' : ` · ${fmtMoney(total)} total`}.</p>
         ${waiting ? `<div class="alert alert-warning" data-import-waits><strong>${waiting === 1 ? '1 order' : `${waiting} orders`} marked Approved, Ordered or Received will wait for approval.</strong>
           Only an Admin can import orders as already approved. What the sheet says about them (status, approver, ticket, where it is) stays on each request.
@@ -397,7 +397,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
           <li>Each request will say that you imported it${asIs ? '. As an Admin, you bring them in with the status in the sheet' : ''}.</li>
           ${asIs ? '<li><strong>CE Approval</strong> becomes the approval, <strong>Order Status</strong> and <strong>Ticket Number</strong> become the order history. The Treasurer can keep marking deliveries.</li>' : ''}
           <li>${pricesNote(built.money)} Quantities like "1 (Pack of 50)" keep their original text in Notes.</li>
-          ${newItemFields.length ? `<li>These columns will be added as item fields (edit them later in Admin → Request form): ${newItemFields.map((f) => `<span class="chip">${esc(f.label)}</span>`).join(' ')}</li>` : ''}
+          ${newItemFields.length ? `<li>These columns will be added as item fields (edit them later in Settings → Request form): ${newItemFields.map((f) => `<span class="chip">${esc(f.label)}</span>`).join(' ')}</li>` : ''}
           <li>Imported requests are linked to people's accounts by the Requester name when it matches someone (leads can fix it on the request's page).</li>
         </ul>
         <div class="field import-target">
@@ -409,7 +409,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
         </div>
         ${
           unknown.length
-            ? `<h3 class="section-title">Subteam names</h3>
+            ? `<h3 class="section-title">Subsystem names</h3>
                <p class="muted small">These names aren't in your ${esc(target.label)} list. Match each one to an option, or keep it as a new option.</p>
                <div class="map-grid">${unknown
                  .map(

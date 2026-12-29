@@ -75,11 +75,11 @@ const FALLBACK: Record<string, Template> = {
   event_invite: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_schedule: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   sgaa_message: {
-    subject: 'Alumni hub: {what}',
-    body: 'Hi {first_name}, {from_name} ({from_kind}) sent you a message on the alumni hub.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.',
+    subject: 'Alumni: {what}',
+    body: 'Hi {first_name}, {from_name} ({from_kind}) sent you a message on the Alumni page.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.',
   },
   test: {
-    subject: 'Test message from the order form',
+    subject: 'Test message from one.solar',
     body: 'Hi {first_name}, notifications are working. You will get messages like this when requests need you or change status.',
   },
 };
@@ -182,17 +182,17 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
       ];
   const facts = all.filter(([, v]) => v);
   return {
-    subject: fill(t.subject || '{request_number}', values).split('\n')[0] || 'Order form',
+    subject: fill(t.subject || '{request_number}', values).split('\n')[0] || 'one.solar',
     lines: fill(t.body || '', values).split('\n').filter(Boolean),
     link: values.link,
-    linkLabel: sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : values.request_number ? `Open ${values.request_number}` : 'Open the order form',
+    linkLabel: sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : values.request_number ? `Open ${values.request_number}` : 'Open one.solar',
     facts: row.event === 'test' ? [] : facts,
     logo: logoUrl(settings?.siteUrl || ''),
     ...(sgaa ? {
       replyTo: values.reply_to || undefined,
       // "Alex Alum via one.solar": recognizable in the inbox; the address is still the team's sender.
       fromName: values.from_name ? `${values.from_name.replace(/["<>\r\n]/g, '').slice(0, 60)} via one.solar` : undefined,
-      footer: 'You get these because you\'re a contact on the Solar Gators alumni hub. Your email address isn\'t shown there; it\'s only revealed if you reply.',
+      footer: 'You get these because you\'re a contact on the Solar Gators Alumni page. Your email address isn\'t shown there; it\'s only revealed if you reply.',
     } : {}),
   };
 }
@@ -217,7 +217,7 @@ ${m.lines.map((l) => `<p style="margin:0 0 10px">${escapeHtml(l)}</p>`).join('\n
 ${facts ? `<table style="border-collapse:collapse;margin:12px 0;font-size:14px">${facts}</table>` : ''}
 ${m.link ? `<p style="margin:18px 0"><a href="${escapeHtml(m.link)}" style="background:#f26b1d;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(m.linkLabel)}</a></p>` : ''}
 ${m.logo ? `<img src="${escapeHtml(m.logo)}" alt="${escapeHtml(teamName)}" width="140" style="display:block;width:140px;height:auto;border:0;margin:28px 0 0">` : ''}
-<p style="margin:${m.logo ? '10px' : '24px'} 0 0;font-size:12px;color:#9ca3af">${escapeHtml(m.footer || `${teamName} order form. You can turn these messages off on your Account page.`)}</p>
+<p style="margin:${m.logo ? '10px' : '24px'} 0 0;font-size:12px;color:#9ca3af">${escapeHtml(m.footer || `${teamName} · one.solar. You can turn these messages off in My account.`)}</p>
 </div>`;
 }
 

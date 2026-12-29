@@ -13,7 +13,7 @@ import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
 import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
-  placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, fileDate, safeName, invalidate, scheduleHref } from './kit.js';
+  placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { lessonCard } from './lessons.js';
@@ -24,7 +24,7 @@ import { relatedPanel } from '../../related.js';
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
 /** The attendance list's columns; sign-in questions are added as q:<id>. */
 const BASE_COLUMNS = [
-  ['name', 'Name'], ['place', 'Division / subsystem'], ['position', 'Position'], ['status', 'Status'], ['rsvp', 'RSVP'], ['rsvp_note', 'RSVP note'],
+  ['name', 'Name'], ['place', 'Division / subsystem'], ['position', 'Role'], ['status', 'Status'], ['rsvp', 'RSVP'], ['rsvp_note', 'RSVP note'],
   ['time', 'Checked in at'], ['how', 'How'], ['walk_in', 'Walk-in'], ['excused_note', 'Excused because'], ['email', 'Email'],
 ];
 const DEFAULT_COLUMNS = ['name', 'place', 'status', 'rsvp', 'time'];

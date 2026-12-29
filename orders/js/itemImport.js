@@ -441,7 +441,7 @@ export async function downloadItemTemplate(config) {
     'One row per part. The orange columns matter most: the part name and its price (each). Leave a price blank if you don\'t know it yet: you fill it in on the form before submitting.',
     'Quantity is 1 when left blank. A "Total" column works too: the price each is worked out from it.',
     "Replace the grey example row with your parts (it's left out if you forget). Extra columns are fine; you pick which is which when importing.",
-    'Then: New Request → Import items… → choose this file. Fill in anything else on the form afterwards.',
+    'Then: New request → Import items… → choose this file. Fill in anything else on the form afterwards.',
   ].forEach((t) => notes.addRow([t]));
   const buffer = await wb.xlsx.writeBuffer();
   const a = document.createElement('a');

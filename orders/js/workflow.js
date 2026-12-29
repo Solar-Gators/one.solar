@@ -22,7 +22,7 @@ export const EVENTS = [
   { key: 'cancelled', label: 'Cancelled', who: 'The requester (says why)' },
   { key: 'ordered', label: 'Ordered', who: 'The requester' },
   { key: 'received', label: 'Received', who: 'The requester' },
-  { key: 'purchase_step', label: 'Purchasing step changed', who: 'The requester and watchers, when the Treasurer moves an approved request to another step (e.g. "Request sent"). Only if Finances → Edit steps shows steps to requesters' },
+  { key: 'purchase_step', label: 'Purchasing step changed', who: 'The requester and watchers, when the Treasurer moves an approved request to another step (e.g. "Request sent"). Only if Finances → ⋯ → Edit purchase steps… shows steps to requesters' },
   { key: 'items_changed', label: 'Items changed', who: 'The requester, when the Treasurer changes the items on an approved / ordered request' },
   { key: 'request_update', label: 'Watched request changed', who: 'People watching the request (not the requester)' },
   { key: 'sponsor_update', app: 'Sponsors', label: 'Sponsor card updated', who: 'People watching the card (Sponsors board)' },
@@ -32,8 +32,8 @@ export const EVENTS = [
     who: 'The people invited to an event, when its host ticks "Email the people invited" while saving it' },
   { key: 'event_schedule', app: 'Events', label: 'Shifts and availability polls', emailOnly: true, emailOnlyWhy: 'Email only: these also show in My schedule', schema: 75,
     who: 'People asked on a poll or shift schedule (when it opens, a reminder before the deadline), people put on, moved off or offered a shift, the next person on a waitlist, and the organizers when someone signs up for approval or cannot make it' },
-  { key: 'sgaa_message', app: 'Alumni hub (SGAA)', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
-    who: 'The contact an alum (or teammate) writes to on the alumni hub. Replying answers the alum directly. Every message is also kept on the hub (Messages)' },
+  { key: 'sgaa_message', app: 'Alumni', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
+    who: 'The contact an alum (or teammate) writes to on the Alumni page. Replying answers the alum directly. Every message is also kept on the hub (Messages)' },
 ];
 export const PLACEHOLDERS = [
   ['request_number', 'e.g. SG26-014'],
@@ -59,9 +59,9 @@ export const PLACEHOLDERS = [
   ['details', 'Solar Evals: the full sentence, e.g. "Elle CE scheduled your eval meeting for …"'],
   ['member', 'Solar Evals: the member being evaluated'],
   ['semester', 'Solar Evals: the semester'],
-  ['from_name', 'Alumni hub: who wrote the message'],
-  ['from_kind', 'Alumni hub: "an alum" or "the team"'],
-  ['need', 'Alumni hub: the need it\'s about (if any)'],
+  ['from_name', 'Alumni: who wrote the message'],
+  ['from_kind', 'Alumni: "an alum" or "the team"'],
+  ['need', 'Alumni: the need it\'s about (if any)'],
 ];
 
 export const workflowSettings = (config) => ({
@@ -128,11 +128,6 @@ export const NEAR = 0.8;
  * tell anyone else.
  */
 export const seesBudgets = () => auth.can('finances.view') || auth.can('finances.edit');
-/** The budget line this request counts toward ('' when it isn't this season's). */
-export const budgetLine = (config, request) => {
-  const { field } = workflowSettings(config).budgets;
-  return !field || (request.season && config.season && request.season !== config.season) ? '' : answer(request, field).trim();
-};
 
 /** The database's totals per budget (api.budgetUse), with what's left and whether it's over or nearly used up. */
 export const budgetRows = (rows) => (rows || []).map((r) => {

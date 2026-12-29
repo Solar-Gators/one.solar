@@ -60,7 +60,7 @@ function landing(el) {
   side.insertAdjacentHTML('beforeend', `<nav class="os-landing-links" aria-label="Public links">
       <a href="https://ufsolargators.org/" rel="noopener">Solar Gators website</a>
       <a href="https://wiki.ufsolargators.org/" rel="noopener">Team wiki</a>
-      <a href="${esc(appUrl('sgaa/'))}">Alumni hub</a>
+      <a href="${esc(appUrl('sgaa/'))}">Alumni</a>
     </nav>`);
 }
 
