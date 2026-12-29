@@ -51,7 +51,7 @@ export async function renderProject(el, ctx) {
   const project = b.projectByKey.get(key.toUpperCase());
   if (!project) {
     el.innerHTML = `<section class="card no-access"><h1>No Space "${esc(key)}"</h1><p>It doesn't exist, or it's private and you haven't been added to it.</p>
-      <div class="form-actions"><a class="btn btn-primary" href="#/projects/all">All Spaces</a></div></section>`;
+      <div class="form-actions"><button type="button" class="btn" data-ask-access="works:${esc(key)}">Ask for access</button><a class="btn btn-primary" href="#/projects/all">All Spaces</a></div></section>`;
     return;
   }
   carsAt(b, project.id);

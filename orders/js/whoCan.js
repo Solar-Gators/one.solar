@@ -128,7 +128,7 @@ export function whoCan(data, ability) {
     // "Battery, Motor: Chief Engineer of the division", not the same reason after every Space
     const said = (list) => [...list.reduce((m, x) => (typeof x === 'string' ? m.set(x, null) : m.set(x[0], [...(m.get(x[0]) || []), x[1]])), new Map())].map(([reason, names]) => (names ? `${names.join(', ')}: ${reason}` : reason));
     people = data.people.filter((p) => why.has(p.id)).map((p) => row(p, said(why.get(p.id))));
-    notes.push('A Space can also give single people a role in it. Those are in the Space\'s own settings.');
+    notes.push('A Space can also have people added by name. They are in its Settings, under People.');
     if (!data.seesAllSpaces) notes.push('Private Spaces you\'re not in aren\'t counted: this page can\'t see them.');
   } else if (ability.custom === 'subsystems') {
     people = data.people.flatMap((p) => {

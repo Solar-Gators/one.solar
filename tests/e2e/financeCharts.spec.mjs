@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { watch, open, signUp } from './helpers.mjs';
 
 test('the pie and the months open what is behind them', async ({ page }) => {
+  test.setTimeout(180_000);   // many pages, one after another
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia3@ufl.edu', password: 'correct-horse-9' }, ['member', 'treasurer']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);

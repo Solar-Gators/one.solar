@@ -3,7 +3,7 @@
  *
  * Kept as plain text with a few marks, so it still reads well in an email, a spreadsheet or the database:
  *   **bold**   *italic*   [text](https://…)   - list   1. numbered list   ## heading   (# bigger heading)
- *   ![what it shows](picture:<id> 320x213)   one of our own stored pictures (Workbench, 159): never an address, so nothing else loads
+ *   ![what it shows](picture:<id> 320x213)   one of our own stored pictures (Workbench, 160): never an address, so nothing else loads
  *
  *   formatText(text)   → safe HTML to show it. Everything is escaped first, so no HTML gets through.
  *   plainText(text)    → the words without the marks, for a table cell, a preview or an export.

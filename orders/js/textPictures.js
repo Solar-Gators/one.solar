@@ -1,5 +1,5 @@
 /**
- * Pictures inside Workbench's texts (159): a description, "done means", a comment, a formatted field, a Space's own texts.
+ * Pictures inside Workbench's texts (160): a description, "done means", a comment, a formatted field, a Space's own texts.
  *
  * The text keeps only a mark with the picture's id (shared/rich-text.js), and the file is one of the item's attachments, in the
  * same private storage as every other. Loading this file switches it on for the page (kit.js does).

@@ -252,6 +252,7 @@ test('A category page, the months, and Funding: numbers open what is behind them
 });
 
 test('Funding, the picture of the money: every part opens its page, by keyboard too, and a source has a page of its own', async ({ page }) => {
+  test.setTimeout(180_000);   // many pages, one after another
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia5@ufl.edu', password }, ['member', 'treasurer']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
@@ -266,6 +267,16 @@ test('Funding, the picture of the money: every part opens its page, by keyboard 
   await expect(page.getByText('There\'s no funding source called "Old name"')).toBeVisible();
   const art = page.locator('.flow-art');
   const names = () => art.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('aria-label')));
+  // the whole season first: what's budgeted next to what's expected, and what that leaves
+  expect(await names()).toEqual(['University: $1,500.00 in, $3,500.00 still to come', 'Sponsors: $2,000.00 still to come', 'Electrical: $500.00 spent of $1,000.00, $500.00 still to spend', 'No category: $40.00 spent',
+    '$5,960.00 left over, once everything expected is in and every budget is spent']);
+  await art.locator('[data-left]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#flow-left')).toContainText(/Expected in all\$7,000\.00Budgeted.\$1,000\.00.*Left over\$5,960\.00/s);
+  // what's on top says the same as the picture's end
+  await expect(page.locator('.fin-say')).toContainText('With all of it in and every budget spent, $5,960 is left over.');
+  await page.locator('[data-plan="0"]').click();
+  await expect(page.locator('[data-plan="0"]')).toBeFocused();
   expect(await names()).toEqual(['University: $1,500.00 in, $3,500.00 still to come', 'Sponsors: $2,000.00 still to come', 'Electrical: $500.00 spent of $1,000.00', 'No category: $40.00 spent', '$960.00 left, $6,460.00 once the rest is in']);
   await page.locator('[data-subs]').check();
   expect(await names()).toContain('Motor: $200.00 spent of $400.00');
@@ -325,7 +336,7 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
 
   // Someone who edits starts on Purchases; the tabs say in words what needs a look
   await open(page, '/finances/', '.fin-tabs');
-  await expect(page.locator('.fin-tabs a')).toHaveCount(3);
+  await expect(page.locator('.fin-tabs a')).toContainText(['Funding', 'Budget', 'Purchases']);
   await expect(current).toHaveText('Purchases 1 to submit');
   await expect(tab('Budget 1 over')).toHaveAttribute('href', '#/finances/budget');
   await expect(tab('Funding 1 late')).toBeVisible();

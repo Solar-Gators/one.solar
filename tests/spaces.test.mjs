@@ -85,7 +85,7 @@ await test('only one Space per subsystem: renaming or saving again makes no seco
   assert.equal(await call('pmx_ensure_space', battery), (await space(battery)).id);
 });
 
-await test('people in the subsystem are Contributors there without being added; others on the team only view', async () => {
+await test('people in the subsystem work there without being added; others on the team only view', async () => {
   const s = await space(battery);
   await db.query(`insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)`, [batt, elec, battery]);
   const caps = async (uid) => (await one(`select public.pmx_caps_for($1, $2) as c`, [s.id, uid])).c;
@@ -96,7 +96,7 @@ await test('people in the subsystem are Contributors there without being added; 
   const task = (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [s.id])).id;
   const made = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: task, title: 'Cell holder' });
   assert.match(made.key, /^BATT-\d+$/);
-  await rejects(by(aero, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: task, title: 'Nope' }), /Create items/);
+  await rejects(by(aero, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: task, title: 'Nope' }), /Only people who work in this Space/);
 });
 
 await test('a private Space is still seen by its subsystem\'s people', async () => {
@@ -121,13 +121,13 @@ await test('the website can\'t call the Space helpers', async () => {
 
 console.log('Deleting (073)');
 
-await test('an item and everything under it can be deleted for good, by a role with "Archive and delete items" only; a dry run only counts', async () => {
+await test('an item and everything under it can be deleted for good, by an Admin only; a dry run only counts', async () => {
   const s = await space(battery);
   const type = async (name) => (await one(`select id from pm_types where project_id = $1 and name = $2`, [s.id, name])).id;
   const epic = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Epic'), title: 'Pack v2' });
   const task = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Task'), title: 'Cell tabs', parent_id: epic.id });
   // a Contributor has no "Delete"; an Admin has everything
-  await rejects(by(batt, 'pm_delete_item', epic.id, false), /Archive and delete items/);
+  await rejects(by(batt, 'pm_delete_item', epic.id, false), /Only an Admin can/);
   assert.equal((await by(admin, 'pm_delete_item', epic.id, true)).items, 2);
   assert.equal((await one(`select count(*)::int c from pm_items where id in ($1, $2)`, [epic.id, task.id])).c, 2, 'a dry run deletes nothing');
   const res = await by(admin, 'pm_delete_item', epic.id, false);
@@ -136,24 +136,14 @@ await test('an item and everything under it can be deleted for good, by a role w
   assert.match((await one(`select summary from pm_events where project_id = $1 and kind = 'deleted' order by id desc limit 1`, [s.id])).summary, /Deleted BATT-\d+ "Pack v2" and 1 under it/);
 });
 
-await test('a Space is deleted only by an Admin who types its key; its subsystem gets a fresh, empty one', async () => {
+await test('a Space can\'t be deleted, by anyone: an Admin archives it, and everything in it stays', async () => {
   const s = await space(battery);
-  const task = (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [s.id])).id;
-  await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: task, title: 'Will go' });
-  await rejects(by(batt, 'pm_delete_project', s.id, s.key), /Only an Admin/);
-  await rejects(by(admin, 'pm_delete_project', s.id, 'NOPE'), /Type the Space's key/);
-  const res = await by(admin, 'pm_delete_project', s.id, s.key.toLowerCase());
-  assert.equal(res.key, s.key);
-  assert.ok(res.items >= 1);
-  assert.equal((await one(`select count(*)::int c from pm_projects where id = $1`, [s.id])).c, 0);
-  assert.equal((await one(`select count(*)::int c from pm_items where project_id = $1`, [s.id])).c, 0);
-  const fresh = await space(battery);
-  assert.ok(fresh && fresh.id !== s.id, 'a new Space for the subsystem');
-  assert.equal(res.new_space, fresh.key);
-  assert.equal((await one(`select count(*)::int c from pm_items where project_id = $1`, [fresh.id])).c, 0);
-  // a Space with no subsystem just goes
-  const loose = await by(admin, 'pm_save_project', null, { key: 'LOOSE', name: 'Loose' });
-  assert.equal((await by(admin, 'pm_delete_project', loose.id, 'LOOSE')).new_space, null);
+  await rejects(by(admin, 'pm_delete_project', s.id, s.key), /does not exist/);
+  await rejects(by(batt, 'pm_save_project', s.id, { archived: true }), /Only whoever runs this Space/);
+  const n = (await one(`select count(*)::int c from pm_items where project_id = $1`, [s.id])).c;
+  await by(admin, 'pm_save_project', s.id, { archived: true });
+  assert.equal((await one(`select count(*)::int c from pm_items where project_id = $1`, [s.id])).c, n);
+  await by(admin, 'pm_save_project', s.id, { archived: false });
 });
 
 console.log('The car is on the work (074)');
@@ -203,13 +193,13 @@ await test('a Subsystem Lead in the subsystem, a Chief Engineer in the division 
 
   const task = (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [s.id])).id;
   const item = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: task, title: 'Old idea' });
-  await rejects(by(batt, 'pm_archive_item', item.id, true), /Archive and delete items/);
-  await rejects(by(otherLead, 'pm_archive_item', item.id, true), /Archive and delete items/);
+  await rejects(by(batt, 'pm_archive_item', item.id, true), /Only whoever runs this Space/);
+  await rejects(by(otherLead, 'pm_archive_item', item.id, true), /Only whoever runs this Space/);
   await by(lead, 'pm_archive_item', item.id, true);
   assert.ok((await one(`select archived_at from pm_items where id = $1`, [item.id])).archived_at);
   await by(ce, 'pm_archive_item', item.id, false);
   assert.equal((await one(`select archived_at from pm_items where id = $1`, [item.id])).archived_at, null);
-  await rejects(by(lead, 'pm_delete_item', item.id, false), /Archive and delete items/);
+  await rejects(by(lead, 'pm_delete_item', item.id, false), /Only an Admin can/);
   // the bulk bar's Archive goes through the same check
   const res = await by(lead, 'pm_bulk_update', [item.id], { archived: true });
   assert.equal(res.changed, 1);
@@ -275,10 +265,8 @@ await test('a Subsystem Lead, a Chief Engineer and the project manager run their
   const cfg = async () => ({
     wf: await one(`select * from pm_workflows where project_id = $1 and archived_at is null order by created_at limit 1`, [s.id]),
     contributor: (await one(`select id from pm_roles where project_id = $1 and key = 'contributor'`, [s.id])).id,
-    adminRole: (await one(`select id from pm_roles where project_id = $1 and key = 'admin'`, [s.id])).id,
-    managerRole: (await one(`select id from pm_roles where project_id = $1 and key = 'manager'`, [s.id])).id,
   });
-  const { wf, contributor, adminRole, managerRole } = await cfg();
+  const { wf, contributor } = await cfg();
   const exported = await by(admin, 'pm_export_config', s.id, false);
   const flow = async () => {
     const w = await one(`select version from pm_workflows where id = $1`, [wf.id]);
@@ -308,25 +296,19 @@ await test('a Subsystem Lead, a Chief Engineer and the project manager run their
   // what a lead can't do
   const { lead } = who;
   const item = await by(lead, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [s.id])).id, title: 'Keep me' });
-  await rejects(by(lead, 'pm_delete_item', item.id, false), /Archive and delete items/);
+  await rejects(by(lead, 'pm_delete_item', item.id, false), /Only an Admin can/);
   for (const p of [{ subsystem_id: shell }, { subsystem_id: null }, { visibility: 'private' }, { archived: true }]) {
-    await rejects(by(lead, 'pm_save_project', s.id, p), /Move, hide or archive the Space/);
+    await rejects(by(lead, 'pm_save_project', s.id, p), /Only an Admin can move, hide or archive/);
   }
   const now = await one(`select * from pm_projects where id = $1`, [s.id]);
   await by(lead, 'pm_save_project', s.id, { subsystem_id: now.subsystem_id, division_id: now.division_id, visibility: 'team', archived: false, lead_id: now.lead_id });   // the page sends them all, unchanged
-  for (const r of [adminRole, managerRole]) await rejects(by(lead, 'pm_set_member', s.id, newbie, r), /can do more than yours/);
-  await rejects(by(lead, 'pm_save_role', s.id, null, { name: 'Sneaky', caps: ['view', 'delete'] }), /your own role can't do/);
-  await rejects(by(lead, 'pm_save_role', s.id, null, { name: 'Sneaky', caps: ['view', 'space'] }), /your own role can't do/);
-  await rejects(by(lead, 'pm_save_role', s.id, adminRole, { name: 'Administrator', caps: ['view'] }), /can do more than yours/);
-
-  // a settings role of their own gives a lead (or whoever they give it to) nothing extra
-  const mine = await by(lead, 'pm_save_role', s.id, null, { name: 'Set-up', caps: ['view', 'configure', 'members'] });
-  await by(lead, 'pm_set_member', s.id, lead, mine.id);
-  await rejects(by(lead, 'pm_save_project', s.id, { archived: true }), /Move, hide or archive the Space/);
-  await by(lead, 'pm_set_member', s.id, newbie, mine.id);
-  await rejects(by(newbie, 'pm_save_project', s.id, { visibility: 'private' }), /Move, hide or archive the Space/);
-  await rejects(by(newbie, 'pm_save_project', s.id, { lead_id: newbie }), /can do more in this Space than you can/);
-  await rejects(by(newbie, 'pm_save_project', s.id, { lead_id: null }), /can do more in this Space than you can/);
+  // whoever is added to run it runs it like the lead
+  const runs = (await one(`select id from pm_roles where project_id = $1 and key = 'manager'`, [s.id])).id;
+  await by(lead, 'pm_set_member', s.id, newbie, runs);
+  await rejects(by(newbie, 'pm_save_project', s.id, { archived: true }), /Only an Admin can move, hide or archive/);
+  await by(newbie, 'pm_save_field', s.id, null, { name: 'Torque', key: 'torque', type: 'text' });
+  await by(lead, 'pm_set_member', s.id, newbie, null);
+  await rejects(by(newbie, 'pm_save_project', s.id, { lead_id: newbie }), /Only whoever runs this Space/);
   await by(lead, 'pm_save_project', s.id, { lead_id: newbie });
   // an Admin still does all of it
   await by(admin, 'pm_save_project', s.id, { visibility: 'private' });
@@ -335,52 +317,12 @@ await test('a Subsystem Lead, a Chief Engineer and the project manager run their
   await by(admin, 'pm_save_project', s.id, { archived: false });
 });
 
-await test('a lead who is also a Project Manager (a role that deletes) can\'t turn that into moving, hiding or archiving the Space', async () => {
-  const s = await one(`select p.* from pm_projects p join org_subsystems o on o.id = p.subsystem_id where o.name = 'Cells' and p.archived_at is null`);
-  const lead = (await one(`select id from profiles where email = 'lm-lead@ufl.edu'`)).id;
-  const mgr = await one(`select id, name, caps, sort from pm_roles where project_id = $1 and key = 'manager'`, [s.id]);
-  const was = (await one(`select role_id from pm_members where project_id = $1 and user_id = $2`, [s.id, lead])).role_id;
-  await by(admin, 'pm_set_member', s.id, lead, mgr.id);
-  const caps = async () => (await one(`select public.pmx_caps_for($1, $2) as c`, [s.id, lead])).c;
-  assert.ok((await caps()).includes('delete') && (await caps()).includes('configure') && !(await caps()).includes('space'));
-  await rejects(by(lead, 'pm_save_role', s.id, mgr.id, { name: mgr.name, caps: [...mgr.caps, 'configure'] }), /your own role can't do/);
-  await rejects(by(lead, 'pm_save_role', s.id, null, { name: 'Pair', caps: ['view', 'configure', 'delete'] }), /your own role can't do/);
-  const pair = await by(admin, 'pm_save_role', s.id, null, { name: 'Pair', caps: ['view', 'configure', 'delete'] });
-  await rejects(by(lead, 'pm_set_member', s.id, lead, pair.id), /can do more than yours/);
-  await rejects(by(lead, 'pm_save_project', s.id, { team_role_id: pair.id }), /can do more than yours/);
-  await rejects(by(lead, 'pm_delete_role', pair.id), /can do more than yours/);
-  const cfg = await by(lead, 'pm_export_config', s.id, false);
-  cfg.roles = cfg.roles.map((r) => (r.key === 'manager' ? { ...r, caps: [...r.caps, 'configure'] } : r));
-  cfg.roles.push({ id: randomUUID(), key: 'pair2', name: 'Pair 2', caps: ['view', 'configure', 'delete'], sort: 50 });
-  await rejects(by(lead, 'pm_apply_config', s.id, { config: cfg, parts: ['roles'] }), /can do more than yours/);
-  await by(lead, 'pm_apply_config', s.id, { config: cfg, parts: ['workflows'] });
-  assert.ok(!(await caps()).includes('space'));
-  assert.deepEqual((await one(`select caps from pm_roles where id = $1`, [mgr.id])).caps, mgr.caps);
-  assert.ok(!(await one(`select caps from pm_roles where project_id = $1 and key = 'pair2'`, [s.id])).caps.includes('delete'));
-  await rejects(by(lead, 'pm_save_project', s.id, { archived: true }), /Move, hide or archive the Space/);
-  await by(lead, 'pm_save_role', s.id, mgr.id, { name: 'Manager', caps: mgr.caps });   // the rest of that role is still theirs to change
-  // two roles that are each fine don't add up to it either: "configure" on Contributor or the team's role, "delete" from Project Manager
-  const con = await one(`select id, name, caps from pm_roles where project_id = $1 and key = 'contributor'`, [s.id]);
-  await by(lead, 'pm_save_role', s.id, con.id, { name: con.name, caps: [...con.caps, 'configure'] });
-  await by(lead, 'pm_save_project', s.id, { team_role_id: con.id });
-  assert.ok((await caps()).includes('delete') && !(await caps()).includes('space'));
-  await rejects(by(lead, 'pm_save_project', s.id, { visibility: 'private' }), /Move, hide or archive the Space/);
-  await by(lead, 'pm_save_role', s.id, con.id, { name: con.name, caps: con.caps });
-  await by(lead, 'pm_save_project', s.id, { team_role_id: s.team_role_id });
-  await by(admin, 'pm_set_member', s.id, lead, was);
-  await db.query(`delete from pm_roles where project_id = $1 and (key = 'pair2' or name = 'Pair')`, [s.id]);
-  await db.query(`update pm_roles set name = $2 where id = $1`, [mgr.id, mgr.name]);
-});
-
-await test('whoever makes a Space can archive it, whatever the template\'s roles say; unticking a box takes away what came with it', async () => {
-  const cfg = await by(admin, 'pm_export_config', (await space(battery)).id, false);
-  cfg.roles = cfg.roles.map((r) => (r.key === 'admin' ? { ...r, caps: r.caps.filter((c) => !['delete', 'archive', 'space'].includes(c)) } : r));
+await test('whoever makes a Space runs it; archiving it is for Admins', async () => {
   const chief = (await one(`select id from profiles where email = 'lm-ce2@ufl.edu'`)).id;
-  const made = await by(chief, 'pm_save_project', null, { key: 'OWNED', name: 'Owned', visibility: 'team', config: cfg });
-  await by(chief, 'pm_save_project', made.id, { archived: true });
-  await by(chief, 'pm_save_project', made.id, { archived: false });
-  const r = await by(admin, 'pm_save_role', made.id, null, { name: 'All', caps: ['view', 'delete', 'archive', 'configure', 'space'] });
-  assert.deepEqual((await by(admin, 'pm_save_role', made.id, r.id, { name: 'All', caps: ['view', 'archive', 'configure', 'space'] })).caps.sort(), ['configure', 'view']);
+  const made = await by(chief, 'pm_save_project', null, { key: 'OWNED', name: 'Owned', visibility: 'team' });
+  assert.equal((await one(`select r.key from pm_members m join pm_roles r on r.id = m.role_id where m.project_id = $1`, [made.id])).key, 'manager');
+  await rejects(by(chief, 'pm_save_project', made.id, { archived: true }), /Only an Admin can move, hide or archive/);
+  await by(admin, 'pm_save_project', made.id, { archived: true });
 });
 
 await test('a subsystem that moves to another division is led by that division\'s Chief Engineer', async () => {
@@ -401,50 +343,55 @@ await test('a subsystem that moves to another division is led by that division\'
   await db.query(`update org_subsystems set division_id = $2 where id = $1`, [sub.id, sub.division_id]);
 });
 
-await test('importing a set-up can\'t give roles more than the importer has', async () => {
+await test('a set-up from before the levels: its roles become levels, whatever they say they can do', async () => {
   const lead = (await one(`select id from profiles where email = 'lm-lead@ufl.edu'`)).id;
   const s = await one(`select p.* from pm_projects p join org_subsystems o on o.id = p.subsystem_id where o.name = 'Cells' and p.archived_at is null`);
   const roles = () => all(`select key, name, array(select unnest(caps) order by 1) caps from pm_roles where project_id = $1 order by key`, [s.id]);
   const before = await roles();
-  const cfg = await by(lead, 'pm_export_config', s.id, false);
-  const evil = structuredClone(cfg);
+  assert.deepEqual(before.map((r) => r.key), ['contributor', 'manager', 'viewer']);
+  const evil = await by(lead, 'pm_export_config', s.id, false);
+  const [boss, tester] = [randomUUID(), randomUUID()];
   evil.roles.find((r) => r.key === 'contributor').caps = ['view', 'delete', 'space', 'configure', 'members'];
-  evil.roles.push({ id: randomUUID(), key: 'boss', name: 'Boss', caps: ['view', 'edit', 'delete', 'space'], sort: 9 });
-  evil.team_role = evil.roles.find((r) => r.key === 'admin').id;
-  await rejects(by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['roles'] }), /it can do more than yours/);
+  evil.roles.push({ id: boss, key: 'boss', name: 'Boss', caps: ['view', 'edit', 'delete', 'space', 'members'], sort: 9 }, { id: tester, key: 'approver', name: 'Approver', caps: ['view', 'approve'], sort: 9 });
+  evil.team_role = boss;
+  evil.workflows[0].transitions[0].role_ids = [boss, tester];
+  const preview = await by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['roles', 'workflows', 'settings'], dry_run: true });
+  assert.ok(!preview.changes.some((c) => c.part === 'roles'));
+  // a new Space from it: the same levels, the team only works there, and the move is for whoever runs it
+  const made = await by(admin, 'pm_save_project', null, { key: 'EVIL', name: 'From an old file', config: evil });
+  assert.deepEqual(await all(`select key, name, array(select unnest(caps) order by 1) caps from pm_roles where project_id = $1 order by key`, [made.id]), before);
+  assert.equal((await one(`select r.key from pm_projects p join pm_roles r on r.id = p.team_role_id where p.id = $1`, [made.id])).key, 'contributor');
+  assert.deepEqual(await all(`select r.key from pm_transitions t cross join unnest(t.role_ids) x join pm_roles r on r.id = x where t.project_id = $1`, [made.id]), [{ key: 'manager' }]);
+  await by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['roles', 'workflows', 'settings'] });
   assert.deepEqual(await roles(), before);
-  // the same id twice, to reach the Administrator role under another name
-  const twice = structuredClone(cfg);
-  twice.roles.push({ ...twice.roles.find((r) => r.key === 'admin'), key: 'zzz', name: 'Taken over', caps: ['view'] });
-  await rejects(by(lead, 'pm_apply_config', s.id, { config: twice, parts: ['roles'] }), /can do more than yours|duplicate key/);
-  assert.deepEqual(await roles(), before);
-  // with the workflows, they come along: the Space keeps its own, a new one is cut down
-  const preview = await by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['workflows', 'settings'], dry_run: true });
-  assert.equal(preview.changes.find((c) => c.part === 'roles' && c.name === 'Contributor').action, 'same');
-  await by(lead, 'pm_apply_config', s.id, { config: evil, parts: ['workflows', 'settings'] });
-  const after = await roles();
-  assert.deepEqual(after.filter((r) => r.key !== 'boss'), before);
-  assert.deepEqual(after.find((r) => r.key === 'boss').caps, ['edit', 'view']);
-  assert.equal((await one(`select team_role_id from pm_projects where id = $1`, [s.id])).team_role_id, s.team_role_id);
-  // an Admin's import still changes them
-  await by(admin, 'pm_apply_config', s.id, { config: evil, parts: ['roles'] });
-  assert.ok((await roles()).find((r) => r.key === 'contributor').caps.includes('delete'));
 });
 
-await test('upgrading: a custom role or template that could move a Space without deleting keeps that; other roles stay as they were', async () => {
-  const roles = [{ key: 'admin', caps: ['view', 'members', 'configure', 'delete'] }, { key: 'setup', caps: ['view', 'configure'] }, { key: 'viewer', caps: ['view'] }];
+await test('upgrading to levels (159): people, moves, earlier versions and the team\'s role all point at a level', async () => {
   const d = await freshDb({ before: async (x, file) => {
-    if (!file.startsWith('098_')) return;
+    if (!file.startsWith('159_')) return;
     await x.query(`insert into pm_projects (key, name) values ('OLD', 'Old')`);
-    for (const r of roles) await x.query(`insert into pm_roles (project_id, key, name, caps) values ((select id from pm_projects where key = 'OLD'), $1, $1, $2)`, [r.key, r.caps]);
-    await x.query(`insert into pm_templates (name, config) values ('Old template', $1), ('No roles', '{"format": 1}')`, [JSON.stringify({ format: 1, roles })]);
+    const P = `(select id from pm_projects where key = 'OLD')`;
+    for (const [k, caps] of [['admin', '{view,members,configure,delete,space}'], ['manager', '{view,edit,members,delete}'], ['approver', '{view,comment,transition,approve}'], ['viewer', '{view}'], ['r1', '{view,plan}'], ['contributor', '{view}']]) {
+      await x.query(`insert into pm_roles (project_id, key, name, caps) values (${P}, $1, $1, $2)`, [k, caps]);
+      if (k === 'contributor') continue;
+      const id = (await x.query(`insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id`, [`${k}-up@ufl.edu`])).rows[0].id;
+      await x.query(`insert into pm_members (project_id, user_id, role_id) values (${P}, $1, (select id from pm_roles where key = $2 and project_id = ${P}))`, [id, k]);
+    }
+    await x.query(`update pm_projects set team_role_id = (select id from pm_roles r where r.project_id = pm_projects.id and r.key = 'admin') where key = 'OLD'`);
+    await x.query(`insert into pm_workflows (project_id, name) values (${P}, 'Flow')`);
+    await x.query(`insert into pm_statuses (project_id, workflow_id, name, category) values (${P}, (select id from pm_workflows where name = 'Flow'), 'Done', 'done')`);
+    await x.query(`insert into pm_transitions (project_id, workflow_id, name, to_status, role_ids) select s.project_id, s.workflow_id, 'Finish', s.id, array(select id from pm_roles where project_id = s.project_id and key in ('admin', 'manager', 'approver')) from pm_statuses s where s.project_id = ${P}`);
+    await x.query(`insert into pm_workflow_versions (workflow_id, project_id, version, snapshot) select workflow_id, project_id, 1, jsonb_build_object('transitions', jsonb_agg(to_jsonb(t))) from pm_transitions t where project_id = ${P} group by 1, 2`);
   } });
-  const want = { admin: roles[0].caps, setup: ['view', 'configure', 'space'], viewer: ['view'] };
-  const got = (await d.query(`select key, caps from pm_roles where project_id = (select id from pm_projects where key = 'OLD')`)).rows;
-  assert.deepEqual(Object.fromEntries(got.map((r) => [r.key, r.caps])), want);
-  const tpl = (await d.query(`select config from pm_templates where name = 'Old template'`)).rows[0].config;
-  assert.deepEqual(Object.fromEntries(tpl.roles.map((r) => [r.key, r.caps])), want);
-  assert.deepEqual((await d.query(`select config from pm_templates where name = 'No roles'`)).rows[0].config, { format: 1 });
+  const q = async (sql) => (await d.query(sql)).rows;
+  const P = `(select id from pm_projects where key = 'OLD')`;
+  assert.deepEqual((await q(`select key from pm_roles where project_id = ${P} order by sort`)).map((r) => r.key), ['viewer', 'contributor', 'manager']);
+  assert.deepEqual(Object.fromEntries((await q(`select split_part(pr.email, '-', 1) k, r.key from pm_members m join pm_roles r on r.id = m.role_id join profiles pr on pr.id = m.user_id where m.project_id = ${P}`)).map((r) => [r.k, r.key])),
+    { admin: 'manager', manager: 'manager', approver: 'contributor', viewer: 'viewer', r1: 'viewer' });
+  assert.equal((await q(`select r.key from pm_projects p join pm_roles r on r.id = p.team_role_id where p.key = 'OLD'`))[0].key, 'contributor');
+  const [t] = await q(`select t.role_ids, r.id from pm_transitions t join pm_roles r on r.project_id = t.project_id and r.key = 'manager' where t.project_id = ${P}`);
+  assert.deepEqual(t.role_ids, [t.id]);
+  assert.ok((await q(`select snapshot from pm_workflow_versions where project_id = ${P}`))[0].snapshot.transitions[0].role_ids.every((x) => x === t.id));
 });
 
 console.log(`\n${passed} spaces tests passed`);
