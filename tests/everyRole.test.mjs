@@ -62,8 +62,8 @@ await test('every table has row level security, and nobody changes one except th
   assert.deepEqual(open.map((r) => r.x), []);
 });
 
-/** Callable without signing in: the alumni page, error reports, the file sync (its own key), and helpers the rules use. */
-const SIGNED_OUT = ['ai_check_request', 'ai_client', 'attachment_kind', 'attachment_owner', 'log_client_error', 'sgaa_hub',
+/** Callable without signing in: the alumni page and its "I can help", error reports, the file sync (its own key), and helpers the rules use. */
+const SIGNED_OUT = ['ai_check_request', 'ai_client', 'attachment_kind', 'attachment_owner', 'log_client_error', 'sgaa_hub', 'sgaa_offer', 'sgaa_offer_link',
   'sharepoint_sync_record', 'sharepoint_sync_record_many', 'sharepoint_sync_sweep'];
 /** Functions that answer people outside the team too, and why that's fine. */
 const FOR_EVERYONE = new Set([

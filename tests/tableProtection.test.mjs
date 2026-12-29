@@ -38,9 +38,9 @@ console.log('Table protection');
 await test('row-level security is on for every table', async () => assert.deepEqual(await unprotected(), []));
 await test('nobody can write to a table directly', async () => assert.deepEqual(await writable(), []));
 await test('no view shows rows past the table\'s own rules (use "with (security_invoker = true)")', async () => assert.deepEqual(await views(), []));
-await test('signed-out visitors can read only the public settings and published alumni hub pages', async () => {
+await test('signed-out visitors can read only the public settings (the alumni page has its own function, 156)', async () => {
   // Adding one here is a decision to make it public: ask first.
-  assert.deepEqual(await readableSignedOut(), ['app_settings', 'sgaa_events', 'sgaa_needs', 'sgaa_update_images', 'sgaa_updates']);
+  assert.deepEqual(await readableSignedOut(), ['app_settings']);
 });
 await test('these checks notice a table made without protection', async () => {
   await db.exec('create table public.forgotten (id int); create view public.peephole as select * from public.profiles; create policy "oops" on public.requests for select to anon using (true);');

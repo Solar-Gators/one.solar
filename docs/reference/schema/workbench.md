@@ -70,7 +70,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 id uuid pk, project_id uuid! → pm_projects, type_id uuid! → pm_types, seq int!, key text!, parent_id uuid → pm_items, title text!, description text!, status_id uuid! → pm_statuses, category text!, priority text!, owner_id uuid → profiles, reporter_id uuid → profiles, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, vehicle text!, start_date date, due_date date, estimate_hours numeric, progress int!, actual_start date, completed_at timestamptz, accepted_at timestamptz, accepted_by uuid → profiles, blocked bool!, blocked_reason text!, acceptance text!, labels text[]!, sprint_id uuid → pm_sprints, rank numeric!, custom jsonb!, version int!, op_id uuid, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, archived_at timestamptz, program_id uuid → pm_programs
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
-Triggers: pmx_item_car, pmx_item_mentions, pmx_tell_builders, sgaa_item_changed
+Triggers: pmx_item_car, pmx_item_mentions, pmx_tell_builders, sgaa_item_away, sgaa_item_changed
 
 ### pm_key_dates
 id uuid pk, day date!, end_day date, name text!, kind text!, note text!, created_by uuid → profiles, updated_at timestamptz!

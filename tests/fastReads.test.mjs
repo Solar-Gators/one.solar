@@ -28,7 +28,7 @@ const SHORT = new Set(`archive_imports deleted_requests eval_assignments eval_ch
   eval_input_notes eval_questionnaires eval_questions eval_questions_archive eval_templates eval_tracks eval_type_history eval_types finance_seasons
   finance_sheets import_batches inventory_categories inventory_counts inventory_import_batches inventory_locations org_divisions org_subsystems
   pm_key_dates removed_people schema_baseline schema_migrations season_answers season_changes season_handovers season_plans
-  sgaa_alumni sgaa_contacts sgaa_events sgaa_messages sgaa_needs sgaa_rsvps sgaa_update_images sgaa_updates sharepoint_channels`.split(/\s+/));
+  sgaa_alumni sgaa_contacts sgaa_messages sgaa_rsvps sharepoint_channels`.split(/\s+/));
 
 /** The rule without its "(select …)" parts that read no table: those are asked once. */
 function withoutOnce(rule) {

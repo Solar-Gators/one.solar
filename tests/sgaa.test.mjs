@@ -142,7 +142,7 @@ await test('editors add contacts (team members only) and needs; members can\'t',
 await test('the public sees open needs (and recently met ones), never drafts; editors see drafts', async () => {
   const titles = (h) => h.needs.map((x) => x.title);
   assert.deepEqual(titles(await hub(null)), ['Battery cells']);
-  assert.deepEqual((await rowsAs(null, `select title from sgaa_needs`)).map((r) => r.title), ['Battery cells']);
+  await as(null, () => rejects(db.query(`select title from sgaa_needs`), /permission denied/));   // 156: signed out, only the page's own function
   assert.deepEqual((await rowsAs(member, `select title from sgaa_needs`)).map((r) => r.title), ['Battery cells']);
   assert.equal((await rowsAs(ce, `select title from sgaa_needs`)).length, 2);
 
@@ -180,12 +180,13 @@ await test('updates: drafts stay with editors; photos must be SGAA uploads; publ
   const img = `updates/${randomUUID()}/pack.jpg`;
   post = await by(coord, 'sgaa_save_update', null, { title: 'Pack is built', body: 'Thanks **everyone**', needId: cells, images: [{ path: img, caption: 'The pack' }] });
   assert.equal((await hub(null)).updates.length, 0);
-  assert.equal((await rowsAs(null, `select * from sgaa_update_images`)).length, 0);
+  assert.equal((await rowsAs(member, `select * from sgaa_update_images`)).length, 0);
   await by(coord, 'sgaa_save_update', post, { published: true });
   const u = (await hub(null)).updates[0];
   assert.equal(u.author, 'Cory Coordinator');
   assert.deepEqual(u.images, [{ path: img, caption: 'The pack' }]);
-  assert.equal((await rowsAs(null, `select * from sgaa_update_images`)).length, 1);
+  assert.equal((await rowsAs(member, `select * from sgaa_update_images`)).length, 1);
+  await as(null, () => rejects(db.query(`select * from sgaa_update_images`), /permission denied/));
   await as(coord, () => rejects(call('sgaa_save_update', post, { images: [{ path: 'https://evil.example/x.jpg' }] }), /wasn't uploaded to SGAA/));
 });
 
@@ -375,7 +376,7 @@ await test('with email off, the message is still logged (not emailed)', async ()
 // ---- Projects --------------------------------------------------------------------------------------
 console.log('Projects');
 
-await test('sharing a work item makes a linked need: open for editors, a draft for anyone else who can edit it', async () => {
+await test('sharing a work item makes a linked need: always a draft (156), and only for people who share with alumni', async () => {
   const proj = await by(admin, 'pm_save_project', null, { key: 'ARR', name: 'Array' });
   const type = (await one(`select id from pm_types where project_id = $1 order by sort limit 1`, [proj.id])).id;
   const item = await by(admin, 'pm_create_item', randomUUID(), { project_id: proj.id, type_id: type, title: 'Encapsulation film', description: 'We need   about 20 m' });
@@ -384,9 +385,10 @@ await test('sharing a work item makes a linked need: open for editors, a draft f
 
   const need = await by(ce, 'sgaa_share_from_projects', null, item.id, true);
   const row = await one(`select * from sgaa_needs where id = $1`, [need]);
-  assert.deepEqual([row.title, row.summary, row.status, row.pm_project_id], ['Encapsulation film', 'We need about 20 m', 'open', proj.id]);
+  assert.deepEqual([row.title, row.summary, row.status, row.pm_project_id], ['Encapsulation film', 'We need about 20 m', 'draft', proj.id]);
   assert.equal(await by(ce, 'sgaa_share_from_projects', null, item.id, true), need, 'sharing again is the same need');
-  assert.deepEqual(await by(ce, 'sgaa_shared_from_projects', proj.id, item.id), { id: need, status: 'open' });
+  assert.deepEqual(await by(ce, 'sgaa_shared_from_projects', proj.id, item.id), { id: need, status: 'draft' });
+  await by(ce, 'sgaa_save_need', need, { status: 'open' });
   assert.equal(await by(senior, 'sgaa_shared_from_projects', proj.id, item.id), null, 'alumni don\'t see Projects');
   assert.equal((await hub(null)).needs.find((x) => x.id === need).project, 'Array');
 
@@ -405,11 +407,12 @@ await test('sharing a work item makes a linked need: open for editors, a draft f
 // ---- the website ----------------------------------------------------------------------------------
 console.log('What the website may call');
 
-await test('signed out, only sgaa_hub() (no other SGAA function) can be called', async () => {
+await test('signed out, only the page and "I can help" (156) can be called', async () => {
   const anon = (await all(`select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and p.proname like 'sgaa%' and has_function_privilege('anon', p.oid, 'execute') order by 1`)).map((r) => r.proname);
-  assert.deepEqual(anon, ['sgaa_hub']);
-  const internal = ['sgaa_text', 'sgaa_require', 'sgaa_require_insider', 'sgaa_make_alum', 'sgaa_shows', 'sgaa_alum_rejoined', 'sgaa_item_changed'];
+  assert.deepEqual(anon, ['sgaa_hub', 'sgaa_offer', 'sgaa_offer_link']);
+  const internal = ['sgaa_text', 'sgaa_require', 'sgaa_require_insider', 'sgaa_make_alum', 'sgaa_shows', 'sgaa_alum_rejoined', 'sgaa_item_changed',
+    'sgaa_shares_from', 'sgaa_require_share', 'sgaa_put_need', 'sgaa_take_down', 'sgaa_item_away', 'sgaa_offers_tidy', 'sgaa_answerers', 'sgaa_may_answer', 'sgaa_require_answer', 'sgaa_arrived', 'sgaa_mail_on'];
   const exposed = (await all(`select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and p.proname = any($1) and has_function_privilege('authenticated', p.oid, 'execute')`, [internal])).map((r) => r.proname);
   assert.deepEqual(exposed, []);

@@ -12,12 +12,12 @@ What the database looks like now, one page per app. Generated from every file in
 | [Events](events.md) | 22 | 102 |
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 17 | 61 |
-| [Alumni hub](alumni.md) | 8 | 35 |
+| [Alumni hub](alumni.md) | 9 | 61 |
 | [Sponsors](sponsors.md) | 4 | 32 |
 | [Finances](finances.md) | 8 | 57 |
 | [People, roles and settings](people.md) | 17 | 128 |
 | [Orders](orders.md) | 21 | 126 |
-| [Shared by every app](shared.md) | 13 | 79 |
+| [Shared by every app](shared.md) | 13 | 81 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.
