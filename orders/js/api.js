@@ -364,10 +364,8 @@ export const api = {
     remember('request', row);
     const r = hydrate(row);
     // History entries (submitted, resubmitted, withdrawn, ordered, received), from migration 013.
-    const ev = await supabase.from('request_events').select('*').eq('request_id', r.id).order('id');
+    const [ev] = await Promise.all([supabase.from('request_events').select('*').eq('request_id', r.id).order('id'), attachSteps([r]), attachStanding([r])]);
     r.events = ev.error ? [] : ev.data;
-    await attachSteps([r]);
-    await attachStanding([r]);
     return r;
   },
 

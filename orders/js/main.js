@@ -24,6 +24,7 @@ import { startRichText } from '../../shared/rich-text.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
 import { ask } from '../../shared/ask.js';
+import { askAhead, dropAhead } from './ahead.js';
 import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './access.js';
@@ -114,7 +115,7 @@ function showRejoinedNotice() {
   let box = document.getElementById('people-flag');
   const ok = auth.signedIn && auth.can('users.manage') && Number(config.schemaVersion) >= 35;
   if (!ok) return box?.remove();
-  rejoined ||= Promise.all([api.listRemovedPeople(), api.listProfiles()])
+  rejoined ||= Promise.all([askAhead('removed', api.listRemovedPeople), askAhead('people', api.listProfiles)])   // People draws the same two lists
     .then(([removed, people]) => people.filter((p) => rejoinedFlag(p, removed)))
     .catch(() => []);
   rejoined.then((list) => {
@@ -439,7 +440,7 @@ async function main() {
   followMainAction(app);   // the page's main button goes in the top bar
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), closeMenus(), updateChrome(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), closeMenus(), updateChrome(), dropAhead(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
 }
 
 main();

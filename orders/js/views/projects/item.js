@@ -41,8 +41,7 @@ const PINS_SHOWN = 3;        // pinned comments before "Show all"
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
-  const b = await loadBase();
-  const item = await pm.itemByKey(params.id.toUpperCase());
+  const [b, item] = await Promise.all([loadBase(), pm.itemByKey(params.id.toUpperCase())]);
   if (!item) {
     el.innerHTML = `<section class="card no-access"><h1>No item "${esc(params.id)}"</h1><p>It doesn't exist, or it's in a Space you can't see.</p>
       <div class="form-actions"><a class="btn btn-primary" href="#/projects">My work</a></div></section>`;
@@ -68,6 +67,11 @@ export async function renderItem(el, { config, params, rerender }) {
   const otherById = new Map(others.map((o) => [o.id, o]));
   const invIds = x.refs.filter((r) => r.kind === 'inventory').map((r) => r.ref_id);
   const load = softReads();
+  // Needed further down; asked now, with the rest.
+  const team = b.subsystemById.get(project.subsystem_id);
+  const askLeads = mayEdit || !team || !b.myOrg ? [] : pm.subsystemLeads(team.id).catch(() => []);
+  const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
+  const askShared = mayShare ? pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
   const [live, linkKinds, stock, reserved, partsUsed, relatedFrom] = await Promise.all([
     describeLinks(x.refs),                    // 068: every linked record as it is now, from its own app
     linkTypes().catch(() => []),
@@ -239,8 +243,7 @@ export async function renderItem(el, { config, params, rerender }) {
             ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-check-del="${esc(c.id)}" aria-label="Remove">✕</button>` : ''}</li>`;
   const checkCount = (list) => (list.length ? `<span class="muted">${list.filter((c) => c.done).length}/${list.length}</span>` : '');
   // Shared with alumni: a card says so (and how to stop); not shared yet: "Share with alumni…" is in the ⋯ menu.
-  const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
-  const shared = mayShare ? await pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
+  const shared = await askShared;
   const alumniCard = shared ? await alumniShareCard({ projectId: project.id, itemId: item.id, mayEdit: may('edit'), what: 'this item' }) : '';
   const iWatch = watchers.includes(b.me);
   const watchTitle = `${iWatch ? 'You\'re watching' : 'Watch'} (${watchers.length ? watchers.map((id) => personName(b, id)).join(', ') : 'nobody yet'})`;
@@ -264,8 +267,7 @@ export async function renderItem(el, { config, params, rerender }) {
     may('plan') && !item.archived_at && !shows.related && ['dependency', 'Dependency'], (mayEdit || (may('create') && !item.archived_at)) && !shows.files && ['files', 'File or link']].filter(Boolean);
 
   // Only looking: say why, and how to change that (118)
-  const team = b.subsystemById.get(project.subsystem_id);
-  const leads = mayEdit || !team || !b.myOrg ? [] : (await pm.subsystemLeads(team.id).catch(() => [])).map((id) => personName(b, id));
+  const leads = (await askLeads).map((id) => personName(b, id));
   const readOnly = mayEdit || may('transition') || item.archived_at || project.archived_at ? '' : `<div class="alert alert-info pm-readonly"><strong>You can look at this, but not change it.</strong> ${
     !b.myOrg ? `You haven't picked your subsystem yet${team ? `, and only people in ${esc(team.name)} change its work` : ''}. <a href="${esc(appUrl('account/'))}">Pick yours in My account</a>.`
       : team ? `Only people in ${esc(team.name)} change its work. Need to? Ask ${leads.length ? esc(leads.join(' or ')) : 'its lead'}${may('comment') ? ', or leave a comment below' : ''}.`
