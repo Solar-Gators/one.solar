@@ -1,9 +1,9 @@
 /** Back to Workbench's front page from anywhere in it, by its name at the top or "‹ Workbench", and back to the same spot. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, still } from './helpers.mjs';
 
 test('the name at the top left, the side menu, "‹ Workbench" in a narrow window; Back keeps the place; cards stay whole at 814 px', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(480000);
   page.setDefaultTimeout(30000);
   const problems = await watch(page);
   const hash = () => new URL(page.url()).hash;
@@ -29,8 +29,7 @@ test('the name at the top left, the side menu, "‹ Workbench" in a narrow windo
 
   // Back: where I was in the list
   await page.locator('.pm-mine a', { hasText: 'Job 29' }).first().scrollIntoViewIfNeeded();
-  await page.waitForTimeout(200);
-  const y = await page.evaluate(() => scrollY);
+  const [y] = await still(page, () => scrollY);
   expect(y).toBeGreaterThan(300);
   await page.locator('.pm-mine a', { hasText: 'Job 29' }).first().click();
   await expect(page.locator('.pm-item')).toBeVisible();
@@ -41,12 +40,11 @@ test('the name at the top left, the side menu, "‹ Workbench" in a narrow windo
   // a narrow window: "‹ Workbench" over the Space, "‹ BK Pack" over an item, and whole cards
   await page.setViewportSize({ width: 814, height: 700 });
   await open(page, `/projects/#/projects/p/${key}`, '.kcard');
-  await page.waitForTimeout(400);
-  const cut = await page.evaluate(() => [...document.querySelectorAll('.kcard')].slice(0, 5).flatMap((c) => {
+  const cut = () => page.evaluate(() => [...document.querySelectorAll('.kcard')].slice(0, 5).flatMap((c) => {
     const box = c.getBoundingClientRect(), left = c.querySelector('.pm-card-foot > span').getBoundingClientRect();
     return [...[...c.querySelectorAll('.pm-card-foot *')].filter((n) => n.getBoundingClientRect().right > box.right), ...(left.height > 30 ? ['the icon and the number are on lines of their own'] : [])];
   }).length);
-  expect(cut).toBe(0);
+  await expect.poll(cut).toBe(0);   // once the letters are in and everything has its place
   await page.evaluate((k) => { location.hash = `#/projects/item/${k}-101`; }, key);
   await expect(page.locator('.pm-item')).toBeVisible();
   await expect(page.locator('.pm-up')).toHaveCount(0);

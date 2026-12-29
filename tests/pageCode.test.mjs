@@ -84,9 +84,12 @@ await test('it says when a newer version is live, and never waits long to find o
   const page = async () => ({ show: () => {} });
   assert.equal(await pageCode(page, async () => 'def456').show.code(), 'def456');
   assert.equal(await pageCode(page, async () => { throw new Error('offline'); }).show.code(), '');
-  const t = Date.now();
-  assert.equal(await pageCode(page, () => new Promise(() => {})).show.code(), '');
-  assert.ok(Date.now() - t < 3000);
+  // how long it means to wait, not how long this computer takes
+  const real = globalThis.setTimeout, waits = [];
+  globalThis.setTimeout = (fn, ms, ...rest) => { waits.push(ms); return real(fn, 0, ...rest); };
+  try { assert.equal(await pageCode(page, () => new Promise(() => {})).show.code(), ''); } finally { globalThis.setTimeout = real; }
+  assert.equal(waits.length, 1);
+  assert.ok(waits[0] < 3000);
 });
 
 await test('a file that did not arrive is told apart from the database being out of reach (Chrome, Firefox, Safari)', () => {

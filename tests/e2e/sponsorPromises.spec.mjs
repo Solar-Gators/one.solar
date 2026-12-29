@@ -3,11 +3,12 @@
  * Promises tab, the Inbox, and the next season's card. People who can't edit Sponsors read it.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, answer } from './helpers.mjs';
+import { watch, open, signUp, sql, answer, undoStays } from './helpers.mjs';
 
 test('promises: add, tick off, undo, see what is late, and take the open ones to the next season', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, { name: 'Bea Coordinator', email: 'bea-promises@ufl.edu', password: 'fake-only-promise-pass-1' }, ['member', 'coordinator']);
   const [{ id }] = await sql(page, `insert into sponsor_cards (name, stage, season) values ('Ford', (select s ->> 'key' from app_settings, jsonb_array_elements(value -> 'stages') s where key = 'sponsors' and s ->> 'kind' = 'received'), current_season()) returning id`);
   await open(page, `/sponsors/#/sponsors/${id}`, '#sp-promised');

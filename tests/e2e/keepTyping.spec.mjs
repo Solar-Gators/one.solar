@@ -101,6 +101,7 @@ test('Sponsors: the next box keeps every letter while the last one saves; a doub
 });
 
 test('Workbench: a description, a comment and a title typed while something else saves keep every letter', async ({ page }) => {
+  test.setTimeout(240_000);   // typed at a person's speed, with a save in between each time
   const problems = await watch(page);
   await item(page);
   const saveOther = async () => {   // "Watch": saves, then draws the page again
