@@ -69,7 +69,7 @@ Read: signed out: `published` or `(published OR sgaa_can('sgaa.edit'::text))`
 - `sgaa_save_update(id uuid, p jsonb)` → uuid · 052:464 · needs `sgaa.edit`
 - `sgaa_send_message(contact uuid, need uuid, subject text, body text)` → uuid · 052:604
 - `sgaa_set_alum(user uuid, on bool)` → void · 052:888 · needs `users.manage`
-- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 142:285 · needs `sgaa.edit` · 052, and 142: they have to see it; a private Space's own people share it, as a draft. Stopping is as before.
+- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 156:364 · needs `sgaa.edit` · 142's: the words alumni get when an item is shared with them
 - `sgaa_shared_from_projects(project uuid, item uuid)` → jsonb · 052:1067
 
 ## Helpers, only used inside the database (7)

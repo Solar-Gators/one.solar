@@ -3,10 +3,14 @@
  *
  * Kept as plain text with a few marks, so it still reads well in an email, a spreadsheet or the database:
  *   **bold**   *italic*   [text](https://…)   - list   1. numbered list   ## heading   (# bigger heading)
+ *   ![what it shows](picture:<id> 320x213)   one of our own stored pictures (Workbench, 156): never an address, so nothing else loads
  *
  *   formatText(text)   → safe HTML to show it. Everything is escaped first, so no HTML gets through.
  *   plainText(text)    → the words without the marks, for a table cell, a preview or an export.
  *   <textarea data-rich> → a box with a small toolbar that shows bold as bold while you type (startRichText, below).
+ *
+ * Pictures: only where the page asks for them, with formatText(text, { pictures: 'item:<id>' }) and <textarea data-pictures="item:<id>">
+ * (or 'space:<id>'); orders/js/textPictures.js does the rest. Anywhere else a picture reads "[picture: what it shows]".
  *
  * The textarea stays in the page and always holds the text, so forms, autosave and `box.value = …` work as usual.
  * formatText and plainText use no page, so Node can test them (tests/richText.test.mjs).
@@ -17,8 +21,15 @@ const BULLET = /^\s*[-*•]\s+(\S.*)$/;
 const NUMBER = /^\s*(\d{1,3})[.)]\s+(\S.*)$/;
 const HEAD = /^\s*(#{1,3})\s+(\S.*)$/;
 
-/** Marks inside one line that is already escaped. */
-function inline(s, { httpsOnly = false } = {}) {
+const PICTURE = /!\[([^[\]"\n]*)\]\(picture:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?: (\d{2,4})x(\d{2,4}))?\)/g;
+const pictureWords = (alt) => (alt.trim() ? `[picture: ${alt.trim()}]` : '[picture]');
+/** A picture's mark. The words lose what would end the mark early. */
+export const pictureMark = ({ id, alt = '', width, height }) => `![${alt.replace(/"/g, "'").replace(/[[\]\s]+/g, ' ').trim().slice(0, 200)}](picture:${id}${width && height ? ` ${width}x${height}` : ''})`;
+/** The picture itself has no address yet: textPictures.js looks it up, as the person who reads. `alt` is escaped already; "@" isn't a mention there. */
+const pictureImg = (of, alt, id, w, h) => `<img data-picture="${id}" data-of="${esc(of)}" alt="${alt.replace(/@/g, '&#64;')}"${w && h ? ` width="${w}" height="${h}"` : ''}>`;
+
+/** Marks inside one line that is already escaped. `editing`: a picture's mark stays as typed in a box that doesn't take pictures. */
+function inline(s, { httpsOnly = false, pictures = '', editing = false } = {}) {
   const links = [];
   const keep = (href, text) => `\u0001${links.push(`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`) - 1}\u0002`;
   const marks = (t) => t
@@ -26,6 +37,11 @@ function inline(s, { httpsOnly = false } = {}) {
     .replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])/g, '$1<em>$2</em>');
   return marks(s
     .replace(/[\u0001\u0002]/g, '')
+    .replace(PICTURE, (all, alt, id, w, h) => {
+      if (!pictures && editing) return all;
+      const img = pictures && pictureImg(pictures, alt, id, w, h);
+      return `\u0001${links.push(!pictures ? pictureWords(alt).replace(/@/g, '&#64;') : editing ? img : `<button type="button" class="rt-pic" aria-label="${alt.trim() ? `${alt.replace(/@/g, '&#64;')}: see` : 'See'} the picture larger">${img}</button>`) - 1}\u0002`;
+    })
     .replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, (all, text, href) => (httpsOnly && href.startsWith('http:') ? all : keep(href, marks(text))))
     .replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, (all, before, url) => {
       if (httpsOnly && url.startsWith('http:')) return all;
@@ -36,7 +52,10 @@ function inline(s, { httpsOnly = false } = {}) {
     .replace(/\u0001(\d+)\u0002/g, (_, n) => links[n]);
 }
 
-/** Text as HTML: paragraphs (a blank line between), line breaks, lists, headings and the marks above. `httpsOnly`: http links stay text. */
+/**
+ * Text as HTML: paragraphs (a blank line between), line breaks, lists, headings and the marks above. `httpsOnly`: http links stay text.
+ * `pictures`: whose text it is ('item:<id>'), to show its pictures; without it they're words.
+ */
 export function formatText(text, options) {
   const out = [];
   let para = [];
@@ -74,6 +93,7 @@ export function plainText(text) {
   return String(text ?? '').split(/\r\n?|\n/).map((line) => line
     .replace(/^\s*#{1,3}\s+/, '')
     .replace(/^\s*[*•]\s+/, '- ')
+    .replace(PICTURE, (all, alt) => pictureWords(alt))
     .replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, '$1')
     .replace(/\*\*(?=\S)(.*?\S)\*\*(?!\*)/g, '$1')
     .replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])/g, '$1$2')).join('\n');
@@ -82,7 +102,8 @@ export function plainText(text) {
 // ---- the box you write in ------------------------------------------------------------------------------------
 
 /** Text as the writing box holds it: one block per line, so what's saved keeps the same lines. */
-export function editorHtml(text) {
+export function editorHtml(text, pictures = '') {
+  const inside = (s) => inline(s, { pictures, editing: true });
   let html = '';
   let open = '';
   const to = (tag, start = 1) => {
@@ -94,10 +115,10 @@ export function editorHtml(text) {
     const bullet = line.match(BULLET);
     const number = line.match(NUMBER);
     const head = line.match(HEAD);
-    if (bullet) (to('ul'), (html += `<li>${inline(bullet[1]) || '<br>'}</li>`));
-    else if (number) (to('ol', Number(number[1])), (html += `<li>${inline(number[2]) || '<br>'}</li>`));
-    else if (head) (to(''), (html += head[1].length === 1 ? `<h2>${inline(head[2])}</h2>` : `<h3>${inline(head[2])}</h3>`));
-    else (to(''), (html += `<div>${inline(line) || '<br>'}</div>`));
+    if (bullet) (to('ul'), (html += `<li>${inside(bullet[1]) || '<br>'}</li>`));
+    else if (number) (to('ol', Number(number[1])), (html += `<li>${inside(number[2]) || '<br>'}</li>`));
+    else if (head) (to(''), (html += head[1].length === 1 ? `<h2>${inside(head[2])}</h2>` : `<h3>${inside(head[2])}</h3>`));
+    else (to(''), (html += `<div>${inside(line) || '<br>'}</div>`));
   }
   to('');
   return html;
@@ -154,8 +175,13 @@ export function editorText(root, { pasted = false } = {}) {
             if (t) line(ctx).runs.push({ ...ctx.look, t });
           });
         }
-      } else if (n.nodeType === 1 && !SKIP.has(n.tagName.toUpperCase())) {
+      } else if (n.nodeType === 1 && (!SKIP.has(n.tagName.toUpperCase()) || n.matches('button.rt-pic'))) {
         const tag = n.tagName;
+        if (tag === 'IMG') {
+          const { picture: id } = n.dataset;
+          if (/^[0-9a-f-]{36}$/.test(id || '')) line(ctx).runs.push({ b: false, i: false, a: '', t: pictureMark({ id, alt: n.alt, width: n.getAttribute('width'), height: n.getAttribute('height') }) });
+          continue;
+        }
         if (tag === 'BR') {
           line(ctx);
           end();
@@ -204,6 +230,9 @@ const TOOLS = [
   ['insertOrderedList', 'Numbered list', icon('<path d="M7 4h7M7 8h7M7 12h7"/><path d="M2 3l1-.6V6M2 10.2c.3-.7 1.8-.7 1.8.2 0 .7-1.8 1.4-1.8 2.2h1.9" stroke-width="1.1"/>')],
   ['link', 'Link', icon('<path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2-2a2.6 2.6 0 0 0-3.7-3.7l-.6.6"/><path d="M9.2 6.8a2.6 2.6 0 0 0-3.7 0l-2 2a2.6 2.6 0 0 0 3.7 3.7l.6-.6"/>')],
 ];
+let pictureKit = null;
+/** The page's way to take pictures in a box with data-pictures (orders/js/textPictures.js): kit(box) → { tool, changed(), take(data) }. */
+export const usePictures = (kit) => (pictureKit = kit);
 const VALUE = () => Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
 let made = 0;
 
@@ -224,6 +253,8 @@ export function enhance(ta) {
   wrap.append(ta);
   const area = wrap.querySelector('.rt-area');
   const bar = wrap.querySelector('.rt-bar');
+  const of = pictureKit && ta.dataset.pictures;
+  if (of) bar.querySelector('.rt-count').insertAdjacentHTML('beforebegin', `<button type="button" data-rt="picture" title="Picture (or paste or drop one)" aria-label="Picture" tabindex="-1">${icon('<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2.5 11.5l3.3-3.3 2.4 2.4 2-2 3.3 3.3"/><path d="M10.8 6h.01" stroke-width="2.2"/>')}</button>`);
   const linkRow = wrap.querySelector('.rt-link');
   const buttons = [...bar.querySelectorAll('button')];
   const count = wrap.querySelector('.rt-count');
@@ -240,15 +271,17 @@ export function enhance(ta) {
   const max = ta.maxLength > 0 ? ta.maxLength : 0;
   const check = () => {
     const n = get.call(ta).length;
-    area.classList.toggle('is-empty', !area.textContent && !area.querySelector('li, h2, h3') && area.children.length < 2);
+    area.classList.toggle('is-empty', !area.textContent && !area.querySelector('li, h2, h3, img') && area.children.length < 2);
     const over = max && n > max;
     count.textContent = max && n > max * 0.9 ? `${n.toLocaleString('en-US')} of ${max.toLocaleString('en-US')}` : '';
     count.classList.toggle('is-over', !!over);
     ta.setCustomValidity(over ? `Too long: ${n - max} characters over.` : '');
   };
+  let pics = null;
   const draw = () => {
-    area.innerHTML = editorHtml(get.call(ta));
+    area.innerHTML = editorHtml(get.call(ta), of || '');
     check();
+    pics?.changed();
   };
   const locked = () => {
     const off = ta.disabled || ta.readOnly;
@@ -264,6 +297,7 @@ export function enhance(ta) {
       ta.dispatchEvent(new Event('input', { bubbles: true }));
     }
     check();
+    pics?.changed();
   };
   // `box.value = 'x'` (a cleared comment, a loaded note) shows in the box too
   Object.defineProperty(ta, 'value', { configurable: true, get: () => get.call(ta), set: (v) => {
@@ -313,6 +347,7 @@ export function enhance(ta) {
     getSelection().addRange(saved);
   };
   const run = (cmd) => {
+    if (cmd === 'picture') return pics.choose();
     focus();
     if (cmd === 'link') {
       const a = at('a');
@@ -388,15 +423,18 @@ export function enhance(ta) {
   const put = (data) => {
     const html = data.getData('text/html');
     const plain = data.getData('text/plain');
-    const text = html ? editorText(new DOMParser().parseFromString(html, 'text/html').body, { pasted: true }) : plain;
+    let text = html ? editorText(new DOMParser().parseFromString(html, 'text/html').body, { pasted: true }) : plain;
+    if (!of) text = text.replace(PICTURE, (all, alt) => pictureWords(alt));   // this box doesn't take pictures
     if (!text) return;
     if (/[\r\n]/.test(text) || /[*#[]|https?:|^\s*([-•]|\d+[.)])\s/.test(text)) {
-      const clean = editorHtml(text.replace(/\r\n?/g, '\n').replace(/\n+$/, ''));
+      const clean = editorHtml(text.replace(/\r\n?/g, '\n').replace(/\n+$/, ''), of || '');
       document.execCommand('insertHTML', false, /^<div>(?:(?!<div>).)*<\/div>$/.test(clean) ? clean.slice(5, -6) : clean);
     } else document.execCommand('insertText', false, text);
     sync();
   };
+  if (of) pics = pictureKit({ ta, wrap, area, of, range, focus, sync });
   area.addEventListener('paste', (e) => {
+    if (pics?.take(e, e.clipboardData)) return;
     if (!e.clipboardData || ![...e.clipboardData.types].some((t) => t.startsWith('text/'))) return;   // a picture: the page's own handling
     e.preventDefault();
     put(e.clipboardData);

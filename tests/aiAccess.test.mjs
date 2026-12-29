@@ -432,6 +432,12 @@ await test('level 2 does what the person could do, as them, and is refused what 
   assert.equal(i.owner_id, mem);
   const move = (await good(mem, 'get_item', { id: made.key })).can_move_to[0];
   await good(mem, 'update_item', { id: made.key, changes: { title: 'Renamed', state: move, due: '' } });
+  // 156: a picture in the text is words for an AI, and stays when the AI writes the text back
+  const pic = '![Left bracket](picture:11111111-2222-4333-8444-555555555555 320x200)';
+  await db.query(`update pm_items set description = $2 where key = $1`, [made.key, `Weld ${pic} here`]);
+  assert.equal((await good(mem, 'get_item', { id: made.key })).description, 'Weld [picture: Left bracket] here');
+  await good(mem, 'update_item', { id: made.key, changes: { description: 'Weld it [picture: Left bracket] here' } });
+  assert.equal((await one(`select description d from pm_items where key = $1`, [made.key])).d, `Weld it ${pic} here`);
   const j = await one(`select i.*, s.name as state from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [i.id]);
   assert.deepEqual([j.title, j.state, j.due_date], ['Renamed', move, null]);
   // All or nothing: a bad state undoes the title too.

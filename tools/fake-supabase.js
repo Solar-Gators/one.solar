@@ -453,7 +453,7 @@ function practiceLink() {
 practiceLink();
 window.addEventListener('hashchange', practiceLink);
 
-// Files: kept in memory for this tab (gone after a reload), enough to try attachments. The Vault's 3D models stay.
+// Files: kept in this browser, like the database.
 const fakeFiles = new Map();
 const kept = (mode, act) => new Promise((ok, bad) => {
   const r = indexedDB.open('sg-fake-files', 1);
@@ -474,17 +474,22 @@ const storageApi = {
       }
       if (fakeFiles.has(path)) return { data: null, error: { message: 'The resource already exists' } };
       fakeFiles.set(path, URL.createObjectURL(file));
+      if (bucket === 'attachments') await kept('readwrite', (s) => s.put(file, `${bucket}/${path}`));
       return { data: { path }, error: null };
     },
     async createSignedUrls(paths) {
-      return { data: paths.map((path) => ({ path, signedUrl: fakeFiles.get(path) || null, error: fakeFiles.has(path) ? null : 'Not found (fake mode forgets files after a reload)' })), error: null };
+      for (const p of paths) {
+        const file = !fakeFiles.has(p) && await kept('readonly', (s) => s.get(`${bucket}/${p}`)).catch(() => null);
+        if (file) fakeFiles.set(p, URL.createObjectURL(file));
+      }
+      return { data: paths.map((path) => ({ path, signedUrl: fakeFiles.get(path) || null, error: fakeFiles.has(path) ? null : 'Not found' })), error: null };
     },
     // Public buckets (SGAA photos): the in-memory file, or nothing after a reload.
     getPublicUrl(path) {
       return { data: { publicUrl: fakeFiles.get(path) || '' } };
     },
     async remove(paths) {
-      for (const p of paths) fakeFiles.delete(p);
+      for (const p of paths) (fakeFiles.delete(p), await kept('readwrite', (s) => s.delete(`${bucket}/${p}`)));
       return { data: paths.map((name) => ({ name })), error: null };
     },
   }),

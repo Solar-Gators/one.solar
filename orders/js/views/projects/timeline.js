@@ -35,6 +35,7 @@ import { pm } from '../../projects/api.js';
 import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '../../projects/schedule.js';
 import { kindIcon, DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
 import { auth } from '../../auth.js';
+import { picturesReady } from '../../textPictures.js';
 import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem } from './kit.js';
 import { bindInline, saveField } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
@@ -1062,7 +1063,7 @@ export async function renderTimeline(el, scope) {
       ${mayEdit ? `<input class="pm-g-panel-title" data-panel-title type="text" maxlength="200" value="${esc(i.title)}" aria-label="Title" title="Click to rename; Enter saves">` : `<h3 class="pm-g-panel-title">${esc(i.title)}</h3>`}
       ${row('Status', ie(b, cfg, i, 'status'))}${row('Kind', ie(b, cfg, i, 'type'))}${row('Dates', dates)}
       ${row('Owner', ie(b, cfg, i, 'owner', 'name'))}${row('Priority', ie(b, cfg, i, 'priority'))}${row('Progress', ie(b, cfg, i, 'progress'))}
-      <label class="field">Notes<textarea data-panel-notes data-rich rows="5" placeholder="Loading…" ${mayEdit ? '' : 'disabled'}></textarea><span class="hint">Saved when you click away.</span></label>
+      <label class="field">Notes<textarea data-panel-notes data-rich data-pictures="item:${esc(i.id)}" rows="5" placeholder="Loading…" ${mayEdit ? '' : 'disabled'}></textarea><span class="hint">Saved when you click away.</span></label>
       <div class="form-actions"><a class="btn btn-sm btn-ghost" href="${itemHref(i.key)}">Open full item</a></div></aside>`;
     const panel = slot.querySelector('.pm-g-panel');
     bindInline(slot, { b, itemOf: (id) => byId.get(id), cfgOf: scope.cfgOf, after: () => again() });
@@ -1073,7 +1074,7 @@ export async function renderTimeline(el, scope) {
       notes.value = d;
       notes.placeholder = 'Anything people should know';
     }).catch(() => (notes.placeholder = ''));
-    notes.addEventListener('blur', () => desc !== null && notes.value !== desc && saveField({ b, item: i, cfg, root: slot }, { description: notes.value }).then((ok) => ok && (desc = notes.value)));
+    notes.addEventListener('blur', async () => desc !== null && notes.value !== desc && (await picturesReady(notes)) && notes.value !== desc && saveField({ b, item: i, cfg, root: slot }, { description: notes.value }).then((ok) => ok && (desc = notes.value)));
     const title = panel.querySelector('[data-panel-title]');
     title?.addEventListener('keydown', (e) => (e.key === 'Enter' ? (e.preventDefault(), title.blur()) : e.key === 'Escape' ? ((title.value = i.title), title.blur()) : null));
     title?.addEventListener('blur', async () => {

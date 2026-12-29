@@ -47,7 +47,7 @@ export async function renderOverview(el, scope) {
     </section>
     ${spendCard(b, project, spend, late, whole)}
     ${alumniCard}
-    ${project.description.includes('\n') || project.description.length > 160 ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description)}</div></section>` : ''}
+    ${project.description.includes('\n') || project.description.length > 160 || project.description.includes('](picture:') ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description, `space:${project.id}`)}</div></section>` : ''}
     <details class="card pm-wide pm-latest"><summary><strong>What changed lately</strong></summary>
       ${latest.length ? `<ul class="pm-activity">${latest.join('')}</ul>` : '<p class="muted">Nothing has happened yet.</p>'}</details></div>`;
 

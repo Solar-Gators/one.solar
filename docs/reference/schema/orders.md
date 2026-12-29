@@ -23,7 +23,7 @@ Read: `( SELECT is_member() AS is_member)`
 Triggers: require_member_write
 
 ### attachments
-id uuid pk, sponsor_card_id uuid → sponsor_cards, request_id uuid → requests, finance_row_id uuid → finance_rows, path text, url text, file_name text!, size bigint, mime text!, label text!, uploaded_by uuid → profiles, uploaded_by_name text!, created_at timestamptz!, finance_purchase_id uuid → finance_purchases, pm_item_id uuid → pm_items, inventory_item_id uuid → inventory_items, ev_event_id uuid → ev_events, folder text, field_key text, width int, place numeric
+id uuid pk, sponsor_card_id uuid → sponsor_cards, request_id uuid → requests, finance_row_id uuid → finance_rows, path text, url text, file_name text!, size bigint, mime text!, label text!, uploaded_by uuid → profiles, uploaded_by_name text!, created_at timestamptz!, finance_purchase_id uuid → finance_purchases, pm_item_id uuid → pm_items, inventory_item_id uuid → inventory_items, ev_event_id uuid → ev_events, folder text, field_key text, width int, place numeric, picture uuid, pm_project_id uuid → pm_projects
 
 Read: `attachment_access(attachment_kind(attachments.*), attachment_owner(attachments.*), false)`
 Triggers: require_member_write
@@ -120,15 +120,16 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 Triggers: season_plan_money
 
-## Functions the website calls (54)
+## Functions the website calls (55)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_season(answer text, user uuid)` → void · 117:425 · needs `seasons.manage`
 - `approver_leaving_problems()` → jsonb · 117:129 · needs `users.manage`
-- `attachment_access(kind text, owner uuid, edit bool)` → bool · 099:39 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · Files: only for people on the team (this also covers the storage bucket's policies).
+- `attachment_access(kind text, owner uuid, edit bool)` → bool · 156:49 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · 099's, with pictures in texts
 - `attachment_counts(kind text)` → jsonb · 018:367
-- `attachment_kind(a attachments)` → text · 080:29 · signed-out too
-- `attachment_owner(a attachments)` → uuid · 080:24 · signed-out too
+- `attachment_kind(a attachments)` → text · 156:40 · signed-out too
+- `attachment_listed(path text)` → bool · 156:91
+- `attachment_owner(a attachments)` → uuid · 156:36 · signed-out too
 - `cancel_facts(id uuid)` → jsonb · 144:59 · needs `request.order` · What to say before cancelling: what was refunded already, and what is here already. refunded is null for who…
 - `cancel_request(id uuid, reason text)` → void · 149:452 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
 - `decide_season_work(project uuid, choice text)` → void · 107:330 · needs `Space role: archive`

@@ -43,7 +43,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, author_id uuid → profiles, body text!, mentions uuid[]!, created_at timestamptz!, edited_at timestamptz, deleted_at timestamptz, pinned_at timestamptz, pinned_by uuid → profiles
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
-Triggers: pmx_comment_mentions
+Triggers: pmx_comment_mentions, pmx_text_pictures
 
 ### pm_deps
 id uuid pk, from_item uuid! → pm_items, to_item uuid! → pm_items, from_project uuid! → pm_projects, to_project uuid! → pm_projects, kind text!, lag_days int!, created_by uuid → profiles, created_at timestamptz!
@@ -70,7 +70,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 id uuid pk, project_id uuid! → pm_projects, type_id uuid! → pm_types, seq int!, key text!, parent_id uuid → pm_items, title text!, description text!, status_id uuid! → pm_statuses, category text!, priority text!, owner_id uuid → profiles, reporter_id uuid → profiles, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, vehicle text!, start_date date, due_date date, estimate_hours numeric, progress int!, actual_start date, completed_at timestamptz, accepted_at timestamptz, accepted_by uuid → profiles, blocked bool!, blocked_reason text!, acceptance text!, labels text[]!, sprint_id uuid → pm_sprints, rank numeric!, custom jsonb!, version int!, op_id uuid, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, archived_at timestamptz, program_id uuid → pm_programs
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
-Triggers: pmx_item_car, pmx_item_mentions, pmx_tell_builders, sgaa_item_changed
+Triggers: pmx_item_car, pmx_item_mentions, pmx_tell_builders, pmx_text_pictures, sgaa_item_changed
 
 ### pm_key_dates
 id uuid pk, day date!, end_day date, name text!, kind text!, note text!, created_by uuid → profiles, updated_at timestamptz!
@@ -127,7 +127,7 @@ Read: `( SELECT pm_can_open() AS pm_can_open)`
 id uuid pk, program_id uuid → pm_programs, key text!, name text!, description text!, lead_id uuid → profiles, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, participants jsonb!, vehicle text!, visibility text!, team_role_id uuid → pm_roles, item_seq int!, settings jsonb!, version int!, archived_at timestamptz, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!
 
 Read: `(id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
-Triggers: pmx_project_kinds, sgaa_space_hidden
+Triggers: pmx_project_kinds, pmx_text_pictures, sgaa_space_hidden
 
 ### pm_refs
 id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, kind text! → os_link_types, ref_id uuid!, label text!, note text!, created_by uuid → profiles, created_at timestamptz!, qty numeric
@@ -163,6 +163,7 @@ Read: `( SELECT pm_can_open() AS pm_can_open)`
 id uuid pk, project_id uuid! → pm_projects, health text!, body text!, author_id uuid → profiles, author_name text!, created_at timestamptz!
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
+Triggers: pmx_text_pictures
 
 ### pm_sprints
 id uuid pk, project_id uuid! → pm_projects, name text!, goal text!, start_date date, end_date date, status text!, summary jsonb, created_at timestamptz!, closed_at timestamptz
@@ -188,7 +189,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 id uuid pk, project_id uuid! → pm_projects, name text!, icon text!, color text!, description text!, level int!, parent_type_ids uuid[]!, workflow_id uuid! → pm_workflows, is_milestone bool!, defaults jsonb!, sort int!, archived_at timestamptz, kind_id uuid → pm_kinds
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
-Triggers: pmx_type_kind
+Triggers: pmx_text_pictures, pmx_type_kind
 
 ### pm_views
 id uuid pk, owner_id uuid → profiles, project_id uuid → pm_projects, kind text!, name text!, sharing text!, shared_with uuid[]!, config jsonb!, is_default bool!, version int!, created_at timestamptz!, updated_at timestamptz!
@@ -205,12 +206,13 @@ id uuid pk, project_id uuid! → pm_projects, name text!, description text!, ver
 
 Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 
-## Functions the website calls (84)
+## Functions the website calls (86)
 
 - `pm_accept(id uuid, accepted bool)` → jsonb · 051:2781 · needs `Space role: approve`
 - `pm_add_check(item uuid, step uuid, text text)` → jsonb · 127:43
 - `pm_add_file(item uuid, field text, path text, file_name text, size bigint, mime text, label text, width int)` → uuid · 148:229
 - `pm_add_path(item uuid, path text, label text)` → uuid · 139:281
+- `pm_add_picture(kind text, owner uuid, picture uuid, path text, file_name text, size bigint, mime text)` → uuid · 156:462
 - `pm_add_process(project uuid, p jsonb)` → jsonb · 148:90 · needs `Space role: configure`
 - `pm_add_ref(item uuid, kind text, ref uuid, note text)` → jsonb · 099:301 · needs `Space role: view` / `Space role: edit`
 - `pm_add_resource(p jsonb)` → jsonb · 051:2936 · needs `Space role: view` / `Space role: create`
@@ -234,7 +236,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_easy_moves(ids uuid[], keys text[])` → jsonb · 151:65
 - `pm_edit_comment(id uuid, body text)` → void · 051:2826 · needs `Space role: comment` / `Space role: delete`
 - `pm_export_config(project uuid, items bool)` → jsonb · 051:1117 · needs `Space role: view`
-- `pm_find_text(q text, project uuid)` → TABLE(item_id uuid, place text, words text) · 139:58
+- `pm_find_text(q text, project uuid)` → TABLE(item_id uuid, place text, words text) · 156:173
 - `pm_hidden_refs(item uuid)` → jsonb · 099:280
 - `pm_kind_usage()` → jsonb · 063:241
 - `pm_latest_updates()` → jsonb · 101:507
@@ -250,6 +252,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_project_spend(project uuid)` → jsonb · 060:27
 - `pm_quick_move(item uuid, to text, p jsonb)` → jsonb · 151:91 · needs `Space role: transition`
 - `pm_remove_check(item uuid, step uuid)` → jsonb · 127:72
+- `pm_remove_picture(id uuid)` → text · 156:575
 - `pm_remove_ref(id uuid)` → void · 099:334 · needs `Space role: edit`
 - `pm_remove_resource_link(id uuid)` → void · 051:2988 · needs `Space role: create`
 - `pm_reschedule(project uuid, changes jsonb, note text, scenario uuid)` → jsonb · 051:3461 · needs `Space role: plan`
@@ -292,13 +295,13 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_watch(item uuid, on bool)` → void · 051:2870 · needs `Space role: view`
 - `pmx_linked_request_total(request uuid, project uuid)` → numeric · 060:15
 
-## Helpers, only used inside the database (69)
+## Helpers, only used inside the database (72)
 
 - `pm_mark_read(ids bigint[])` → void · 051:3591
 - `pm_may_edit_kinds()` → bool · 063:153 · needs `projects.kinds` / `projects.manage`
 - `pmx_all_caps()` → text[] · 098:18
 - `pmx_apply_config(project uuid, config jsonb, parts text[], dry bool, start date)` → jsonb · 051:1133
-- `pmx_around(text text, q text)` → text · 139:42
+- `pmx_around(text text, q text)` → text · 156:163 · 139's: the words around a match, and looking in texts, without a picture's id
 - `pmx_audience(item uuid)` → uuid[] · 051:990
 - `pmx_bool(p jsonb, key text, default bool)` → bool · 051:720
 - `pmx_can(project uuid, cap text)` → bool · 051:577
@@ -324,6 +327,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_has(user uuid, permission text)` → bool · 096:35
 - `pmx_is_process(type uuid)` → bool · 148:34
 - `pmx_keep_move(was pm_items, after bigint, by_itself bool)` → void · 151:81
+- `pmx_keep_pictures(new text, old text, item uuid, project uuid)` → void · 156:511
 - `pmx_kind_into(project uuid, k pm_kinds)` → void · 148:514 · 063's; a making Space doesn't get the team's kinds of work
 - `pmx_lead_caps()` → text[] · 098:24
 - `pmx_leads_space(project uuid, user uuid)` → bool · 115:75
@@ -343,6 +347,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_order_alerts()` → int · 099:222
 - `pmx_part_used(item uuid, part uuid)` → numeric · 122:33
 - `pmx_patch(p jsonb)` → jsonb · 074:43 · the car is one of the parts of an item a person can set
+- `pmx_pictures_in(text text)` → uuid[] · 156:451
 - `pmx_ref_name(kind text, label text)` → text · 099:290
 - `pmx_required(project uuid, type uuid, kind text, transition uuid)` → text[] · 051:2083
 - `pmx_role_caps_in(role jsonb)` → text[] · 098:29
@@ -353,18 +358,19 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_run_scheduled_base()` → jsonb · 051:3309
 - `pmx_set_status(item uuid, tr pm_transitions, comment text, how text)` → pm_items · 148:458 · 051's; the notice says what the comment said
 - `pmx_space_key(name text)` → text · 072:18
+- `pmx_space_uses_picture(project uuid, picture uuid)` → bool · 156:499
 - `pmx_texts(p jsonb)` → text[] · 051:702
 - `pmx_type_workflow(config jsonb, type text, name text, statuses jsonb, gate text)` → jsonb · 070:87
 - `pmx_update(id uuid, version int, p jsonb, internal bool)` → jsonb · 152:154 · needs `Space role: view` / `Space role: edit` / `Space role: assign` / `Space role: plan` · saving an item writes its car too (and its history says when the car changed)
 - `pmx_uuid(p text)` → uuid · 051:683
 - `pmx_uuids(p jsonb)` → uuid[] · 051:694
-- `pmx_where(c jsonb, depth int)` → text · 101:41 · the "program" (car) filter is the item's own car now
+- `pmx_where(c jsonb, depth int)` → text · 156:207 · 101's, the same
 - `pmx_who(item uuid, project uuid, p text)` → uuid · 051:3060
 - `pmx_workflow_json(id uuid)` → jsonb · 051:1393
 - `projects_link_describe(ids uuid[])` → SETOF os_link_row · 069:241
 - `projects_link_search(q text, limit int)` → SETOF os_link_row · 069:251
 
-## Trigger functions (10)
+## Trigger functions (11)
 
 - `pmx_comment_mentions` · 093:84
 - `pmx_item_car` · 074:22
@@ -375,4 +381,5 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_space_for_subsystem` · 072:64
 - `pmx_space_renamed` · 154:76
 - `pmx_tell_builders` · 150:582 · 148's; somebody who left the team doesn't count, so a list with only them on it tells the Space's lead
+- `pmx_text_pictures` · 156:534
 - `pmx_type_kind` · 063:110
