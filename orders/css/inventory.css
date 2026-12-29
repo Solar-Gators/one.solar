@@ -206,6 +206,7 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 16px; background: var(--surface-2); border-top: 1px solid var(--border-soft); }
 .shelf-group:first-child { border-top: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .shelf-group h2 { margin: 0; font-size: 14px; }
+.shelf-group h2 span { margin-left: 6px; color: var(--muted); font-weight: 500; }
 .shelf-level { display: grid; align-content: center; gap: 2px; width: 100%; min-height: 40px; padding: 4px 0; border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .shelf-level:hover .os-level-word, .shelf-level:hover .shelf-set { text-decoration: underline; }
 .shelf-set { color: var(--muted); font-size: 12px; }

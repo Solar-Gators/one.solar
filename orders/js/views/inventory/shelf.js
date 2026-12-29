@@ -5,7 +5,8 @@
  */
 import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
-import { kindTile, levelBar } from '../../../../shared/look.js';
+import { levelBar } from '../../../../shared/look.js';
+import { icon } from '../../../../shared/icons.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
 import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf } from '../../inventory/simple.js';
@@ -106,7 +107,7 @@ export async function renderInvShelf(el, ctx) {
   /** Its photo, over the icon for what it is (which stays when the photo can't be loaded). */
   const pictureHtml = (i) => {
     const photo = /^https:/i.test(i.image_url || '') && safeHref(i.image_url);
-    return `<span class="shelf-pic">${kindTile(pictureOf(i, catName.get(i.category_id)), { size: 'lg', name: '' })}${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
+    return `<span class="shelf-pic"><span class="os-tile is-lg tone-teal" aria-hidden="true">${icon(pictureOf(i, catName.get(i.category_id)), 20)}</span>${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
   };
   /** How much is left against the amount to keep; without that amount, only a word when there is something to say. Whoever manages Inventory presses it to set the amount. */
   const levelHtml = (i, l) => {
@@ -140,6 +141,7 @@ export async function renderInvShelf(el, ctx) {
     const n = { chem: chem.size, low: items.filter(isLow).length, all: items.length };
     el.querySelectorAll('[data-n]').forEach((s) => (s.textContent = n[s.dataset.n]));
     el.querySelectorAll('[data-view]').forEach((t) => t.setAttribute('aria-pressed', String(!q && t.dataset.view === view)));
+    list.querySelectorAll('[data-low-n]').forEach((s) => (s.textContent = shown().filter(isLow).length));
     const all = list.querySelector('[data-order-all]');
     if (all) {
       all.hidden = !toOrder().length;
@@ -148,7 +150,7 @@ export async function renderInvShelf(el, ctx) {
   };
   /** What is low here and not on its way yet. */
   const toOrder = () => shown().filter((i) => isLow(i) && !levelOf(i).coming);
-  const headHtml = (g) => `<li class="shelf-group"><h2>${esc(g)}</h2>${g === LOW ? '<button type="button" class="btn btn-primary" data-order-all></button>' : ''}</li>`;
+  const headHtml = (g) => `<li class="shelf-group"><h2>${esc(g)}${g === LOW ? ' <span data-low-n></span>' : ''}</h2>${g === LOW ? '<button type="button" class="btn btn-primary" data-order-all></button>' : ''}</li>`;
   const draw = () => {
     const rows = shown();
     const names = new Set(rows.map((i) => group.get(i.id)));
