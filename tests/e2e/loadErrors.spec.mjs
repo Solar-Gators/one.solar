@@ -99,21 +99,21 @@ test('Today says what did not load, with Try again', async ({ page }) => {
   await visit('/', '#inbox [data-missed]');
   await expect(page.locator('#inbox')).toContainText("Couldn't load what's waiting on you");
   await expect(page.locator('#lede')).not.toContainText('nothing is waiting');
-  await expect(page.locator('#today-stats')).toBeVisible();
+  await expect(page.locator('#inbox')).not.toContainText('all caught up');
+  await expect(page.locator('#my-requests')).toBeVisible();
   await fail('my_inbox, my_today');
   await visit('/', '#coming [data-missed]');
   await expect(page.locator('#inbox [data-again]')).toBeVisible();
-  await expect(page.locator('#today-stats')).toBeHidden();
   await fail('');
   await page.click('#inbox [data-again]');
   await expect(page.locator('#inbox .inbox-list, #inbox .inbox-clear').first()).toBeVisible();
-  await expect(page.locator('#today-stats')).toBeVisible();
+  await expect(page.locator('#coming [data-missed]')).toHaveCount(0);
   // …and someone on the team is never told they're waiting to be accepted, nor offered to edit a home screen that didn't load.
   await fail('profile_roles, app_settings');
   await visit('/', '#inbox [data-missed]');
   await expect(page.locator('#lede')).not.toContainText('needs to accept you');
   await fail('app_settings');
-  await visit('/', '#today-stats');
+  await visit('/', '#my-requests');
   await expect(page.locator('#edit-open')).toBeHidden();
   await fail('auth_session');
   await visit('/', '#inbox [data-missed]');

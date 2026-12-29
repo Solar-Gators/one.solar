@@ -19,7 +19,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | The same as a thin line, in a row | `track(done, of, { back, name })` |
 | **Ring**, "2 of 4" | `ring(2, 4, { size, inside, what: 'steps' })` |
 | **Bar** of several parts | `bar([{ n: 5, name: 'going', look: 'main' / 'soft' / 'wait' / 'rest' }])` |
-| **How much is left** | `levelBar(have, keep, { unit })`. Says Low or Out, and nothing when there is enough |
+| **How much is left** | `levelBar(have, keep, { unit })`. Says Low or Out, and nothing when there is enough; `state` and `word` where the page has its own rule |
 | **Face** | `face(name, { size: 'sm' / 'md' / 'lg' / 'xl', alone })`. `alone: false` where the name stands beside it |
 | Nobody has it | `noOwner({ may })`, inside the button that chooses someone |
 | **The one thing to do now** | `nextCard({ why, title, href, tileHtml, chipHtml, factsHtml, actionsHtml })` |

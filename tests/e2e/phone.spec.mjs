@@ -147,15 +147,16 @@ test('on a phone: one Filter button opens the filters from the bottom, in all th
   expect(problems).toEqual([]);
 });
 
-test('Today on a phone: what is waiting keeps its whole title and reason, with the app named under it', async ({ page }) => {
+test('Today on a phone: what is waiting keeps its whole title and reason, with its buttons under them', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Tess Today', email: 'tess-today@ufl.edu', password: 'fake-only-phone-pass-4' }, ['admin', 'treasurer']);
   const season = `(select value ->> 'season' from app_settings where key = 'general')`;
   await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-971', 'Fuse holders', 'Approved', ${season}, 'Tess Today')`);
+  await sql(page, `insert into requests (request_number, title, status, season, requester, created_by) select 'SG27-97' || g, 'Draft of a rather long list of small things for the battery box ' || g, 'Draft', ${season}, 'Tess Today', (select id from profiles where email = 'tess-today@ufl.edu') from generate_series(2, 3) g`);
   await open(page, '/', '#inbox .today-wait');
-  const cut = await page.locator('#inbox .today-wait').evaluateAll((rows) => rows.flatMap((r) => ['.today-app', '.today-title', '.today-meta'].map((c) => r.querySelector(c))).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+  const cut = await page.locator('#inbox .today-wait').evaluateAll((rows) => rows.flatMap((r) => ['.today-title', '.today-meta'].map((c) => r.querySelector(c))).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
   expect(cut).toEqual([]);
-  const [title, app] = await Promise.all(['.today-title', '.today-app'].map((c) => page.locator(`#inbox .today-wait ${c}`).first().boundingBox()));
-  expect(app.y).toBeGreaterThanOrEqual(title.y + title.height);
+  const [title, button] = await Promise.all(['.today-title', '.today-acts .btn'].map((c) => page.locator(`#inbox .today-line ${c}`).first().boundingBox()));
+  expect(button.y).toBeGreaterThanOrEqual(title.y + title.height);
   expect(problems).toEqual([]);
 });
