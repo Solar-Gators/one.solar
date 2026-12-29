@@ -241,7 +241,7 @@ export async function renderRequestForm(el, ctx) {
                   </div>${mayBePaid && f === dayField ? paidOn : ''}`
             )
             .join('')}
-          ${mayBePaid ? '<div class="field span-full" data-wrap="paid_file" hidden></div><input type="file" hidden data-paid-file accept=".pdf,image/*" aria-label="A photo of the receipt">' : ''}
+          ${mayBePaid ? '<div class="field span-full" data-wrap="paid_file" hidden></div><input type="file" hidden data-paid-file accept=".pdf,image/png,image/jpeg,image/webp,image/gif" aria-label="A photo of the receipt">' : ''}
         </div>
       </section>
 
@@ -340,11 +340,26 @@ export async function renderRequestForm(el, ctx) {
     }
     form.querySelector('[data-wrap="paid_on"]').hidden = !paid;
     form.querySelector('[data-wrap="paid_file"]').hidden = !paid;
-    form.querySelector('[data-wrap="paid_file"]').innerHTML = `<span class="muted small">Have a photo of the receipt? You can add it, but you don’t have to. ${paidFile
-      ? `📎 <strong>${esc(paidFile.name)}</strong> <button type="button" class="link-btn" data-no-file>Take it off</button>` : '<button type="button" class="link-btn" data-pick-file>📎 Add a file</button>'}</span>`;
+    const wrap = form.querySelector('[data-wrap="paid_file"]');
+    const has = paidFile?.name || receiptOn;
+    wrap.innerHTML = `<label id="paid-file-label">Picture of the receipt${needsReceipt ? ' <span class="req">*</span>' : ''}</label>
+      <div class="paid-file">${has ? `<span>📎 <strong>${esc(has)}</strong></span>` : ''}
+        <button type="button" class="${has ? 'link-btn' : 'btn btn-sm'}" data-pick-file aria-describedby="paid-file-label">${has ? 'Change it' : '📎 Add the receipt'}</button>
+        ${paidFile ? '<button type="button" class="link-btn" data-no-file>Take it off</button>' : ''}
+        ${has ? '' : '<span class="muted small">A photo, a screenshot or a PDF.</span>'}</div>`;
     if (!existing) el.querySelector('.subtitle').innerHTML = subtitle();
   };
+  // 156: it can't be submitted without one, and a draft can
+  const needsReceipt = Number(config.schemaVersion) >= 156;
+  const NO_RECEIPT = 'A picture of the receipt is required.';
   let paidFile = null;   // added to the request once it's saved
+  let receiptOn = '';    // the name of the one that's on it already
+  if (mayBePaid && existing) {
+    api.listAttachments('request', existing.id).then((files) => {
+      const a = (files || []).find((x) => x.path && (/^image\/|^application\/pdf$/.test(x.mime) || /\.(pdf|png|jpe?g|webp|gif)$/i.test(x.file_name)));
+      if (a) (receiptOn = a.file_name || 'The receipt', drawPaid());
+    }).catch(console.error);   // submitting still checks
+  }
   form.addEventListener('click', (e) => {
     const b = e.target.closest('[data-paid], [data-pick-file], [data-no-file]');
     if (!b) return;
@@ -847,7 +862,20 @@ export async function renderRequestForm(el, ctx) {
     const fresh = !existing && !source;
     if (fresh) (sent = true, keep());
     try {
-      const number = await api.saveRequest(existing?.id, { ...payload, clientToken: existing ? undefined : clientToken });
+      const save = (as) => api.saveRequest(existing?.id, { ...payload, action: as, clientToken: existing ? undefined : clientToken });
+      const number = await save(action).catch(async (err) => {
+        // Everything but the receipt is right: it goes on the draft first, then it's submitted (156).
+        if (!paid || !paidFile || !err.details?.includes(NO_RECEIPT)) throw err;
+        err.details = err.details.filter((x) => x !== NO_RECEIPT);
+        if (err.details.length) throw err;
+        const draft = await save('draft');
+        await attachTo(draft, paidFile, '').catch((e) => {
+          throw new Error(`${draft} is saved as a draft, but the receipt couldn't be uploaded. ${e.message} Press Submit to try again.`);
+        });
+        receiptOn = paidFile.name;
+        paidFile = null;
+        return save('submit');
+      });
       let attached = '';
       if (pendingFile) {
         attached = await attachTo(number, pendingFile).then(
@@ -931,6 +959,10 @@ export async function renderRequestForm(el, ctx) {
           if (el && String(el.value ?? '').trim() !== '') continue;
           out.push({ order: 1100 + iFields.indexOf(x), text: `Item 1: ${x.label} is required.`, el });
         }
+        continue;
+      }
+      if (line === NO_RECEIPT) {
+        out.push({ order: rFields.indexOf(dayField) + 0.5, text: line, el: form.querySelector('[data-pick-file]') });
         continue;
       }
       if (/^Paid on /.test(line)) {

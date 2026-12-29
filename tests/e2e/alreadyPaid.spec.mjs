@@ -33,15 +33,19 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await box('unit_price').fill('21.25');
   await page.click('[data-submit="submit"]');
   await expect(page.locator('#form-errors')).toContainText('Paid on is required.');
+  await expect(page.locator('#form-errors')).toContainText('A picture of the receipt is required.');
   await expect(page.locator('#f-paid_on')).toHaveClass(/is-invalid/);
+  await expect(page.locator('[data-pick-file]')).toHaveClass(/is-invalid/);
   const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
   await page.fill('#f-paid_on', today);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/receipt.png`, fullPage: true });
   await page.setInputFiles('[data-paid-file]', { name: 'slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 made up') });
   await expect(page.locator('[data-wrap="paid_file"]')).toContainText('slip.pdf');
   await page.click('[data-submit="submit"]');
 
   await expect(page.locator('[data-paid-already]')).toContainText('Pat Payer already paid for this');
   await expect(page.locator('#request-files')).toContainText('slip.pdf');
+  expect((await sql(page, `select count(*)::int n from requests where title = 'Shop rags'`))[0].n).toBe(1);   // its draft became the request
   await page.click('[data-decision="approve"]');
   await expect(page.locator('#pay-card')).toContainText('Waiting to be paid back');
   await expect(page.locator('#pay-card')).toContainText('$42.50 to Pat Payer');

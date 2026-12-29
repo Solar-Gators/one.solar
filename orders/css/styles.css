@@ -1289,6 +1289,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 [data-theme="dark"] .copy-btn.copied { background: #0f3a26; border-color: #2c7a4d; }
 [data-theme="dark"] .btn.copied { border-color: #2c7a4d; }
 [data-theme="dark"] .sort-btn:hover { background: var(--d-hover); }
+.paid-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 [data-theme="dark"] .is-invalid,
 [data-theme="dark"] .is-invalid:focus { border-color: #ff7373 !important; box-shadow: 0 0 0 3px #ff737333; }
 [data-theme="dark"] .error-text,
