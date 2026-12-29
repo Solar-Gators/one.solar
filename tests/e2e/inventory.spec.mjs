@@ -210,6 +210,59 @@ test.describe('inventory', () => {
     expect(await stockOf(page)).toEqual({ total: 126, byLocation: { 'CAB-A': 98, 'CAB-B': 28 } });
   });
 
+  test('counting: "Same" fills in the expected number for one line, stock stays as it is, and a blind count has no such button', async () => {
+    const start = async (name) => {
+      await open(page, '/inventory/#/inventory/counts', '.os-create.is-split');
+      await page.click('.os-create-btn');
+      await dialog(page).locator('#c-name').fill(name);
+      await dialog(page).getByRole('button', { name: 'Start' }).click();
+      await expect(page.locator('h1')).toContainText(name);
+    };
+    const drop = async () => {
+      await page.click('[data-cancel]');
+      await dialog(page).getByRole('button', { name: 'Cancel the count' }).click();
+      await expect(page.locator('[data-cancel]')).toHaveCount(0);
+    };
+    const lines = () => sql(page, `select l.code, c.counted::float8 n from inventory_count_lines c join inventory_locations l on l.id = c.location_id
+      join inventory_counts k on k.id = c.count_id where k.status = 'open' order by 1`);
+    const before = await stockOf(page);
+    await start('Same check');
+    const row = (code) => page.locator('.inv-count-loc', { hasText: code }).locator('tr[data-line]');
+    const same = (code) => row(code).locator('[data-same]');
+    await expect(page.locator('[data-same][aria-pressed="true"]')).toHaveCount(0);   // nothing is filled in by itself
+    expect(await lines()).toEqual([{ code: 'CAB-A', n: null }, { code: 'CAB-B', n: null }]);
+    await same('CAB-A').click();
+    await expect(row('CAB-A').locator('[data-count]')).toHaveValue('98');
+    await expect(same('CAB-A')).toHaveAttribute('aria-pressed', 'true');
+    await expect(row('CAB-A').locator('[data-diff]')).toHaveText('0');
+    await expect.poll(lines).toEqual([{ code: 'CAB-A', n: 98 }, { code: 'CAB-B', n: null }]);   // only that line
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/18-same-laptop.png` });
+    // typed over: no longer the same; and Same right after typing wins
+    await row('CAB-A').locator('[data-count]').fill('97');
+    await row('CAB-A').locator('[data-count]').press('Enter');
+    await expect(row('CAB-A').locator('[data-diff]')).toContainText('−1');
+    await expect(same('CAB-A')).toHaveAttribute('aria-pressed', 'false');
+    await row('CAB-B').locator('[data-count]').fill('3');
+    await same('CAB-B').click();
+    await expect.poll(lines).toEqual([{ code: 'CAB-A', n: 97 }, { code: 'CAB-B', n: 28 }]);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const at = await same('CAB-A').boundingBox();
+    expect(at.x + at.width).toBeLessThanOrEqual(375);   // reached without scrolling the table sideways
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/18-same-phone.png` });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await drop();
+    expect(await stockOf(page)).toEqual(before);
+
+    await sql(page, `update app_settings set value = value || '{"blindCounts": true}' where key = 'inventory'`);
+    await start('Blind check');
+    await expect(page.locator('[data-count]')).toHaveCount(2);
+    await expect(page.locator('[data-same]')).toHaveCount(0);
+    await drop();
+    await sql(page, `update app_settings set value = value || '{"blindCounts": false}' where key = 'inventory'`);
+  });
+
   test('the main page: one tap uses one, taps share an Undo, All gone empties it, a first count adds things', async () => {
     await open(page, '/inventory/#/inventory/first-count', '#fc-name');
     await page.getByRole('button', { name: 'Cabinet A', exact: true }).click();
