@@ -125,22 +125,27 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   // ---- upd-02: Today
   await open(page, '/', '#inbox .today-do');
   await page.getByRole('button', { name: 'Got it' }).click({ timeout: 2000 }).catch(() => {});
-  const line = (title) => page.locator('#inbox .today-do', { hasText: title });
-  await expect(line('Busbar drawing').locator('.today-acts .btn')).toHaveText(['Done', 'Stuck']);
-  await expect(line('Vent path drawing').locator('.today-acts .btn')).toHaveText(['Start', 'Done', 'Stuck']);
+  const line = (title) => page.locator('#inbox .today-do').filter({ has: page.locator('.today-title, .os-next-title', { hasText: title }) });
+  const more = async (title, what) => { await line(title).locator('summary').click(); await line(title).getByRole('button', { name: what }).click(); };   // under the three dots
+  const seen = (title) => line(title).locator('.btn:not(summary)');
+  const first = page.locator('#inbox .os-next');
+  await expect(first).toContainText('Vent path drawing');   // the late one
+  await expect(seen('Vent path drawing')).toHaveText(['Start', 'Stuck']);
+  await expect(seen('Busbar drawing')).toHaveText(['Done']);
+  await expect(seen('Assemble module 5')).toHaveText(['Open']);   // it waits on the drawing
   const before = Number(await page.locator('.inbox-n').textContent());
   await line('Vent path drawing').getByRole('button', { name: /^Start/ }).click();
-  await expect(line('Vent path drawing').locator('.today-meta')).toContainText(/^Started just now · overdue since/);
-  await expect(line('Vent path drawing').locator('.today-acts .btn')).toHaveText(['Undo', 'Done', 'Stuck']);
+  await expect(line('Vent path drawing').locator('.today-meta')).toHaveText('Started just now');
+  await expect(seen('Vent path drawing')).toHaveText(['Done', 'Undo']);
   await shot(page, 'upd-02', '#inbox');
   await line('Vent path drawing').getByRole('button', { name: /^Undo/ }).click();
-  await expect(line('Vent path drawing').locator('.today-acts .btn')).toHaveText(['Start', 'Done', 'Stuck']);
+  await expect(seen('Vent path drawing')).toHaveText(['Start', 'Stuck']);
   expect(await status('Vent path drawing')).toBe('To Do');
   await line('Busbar drawing').getByRole('button', { name: /^Done/ }).click();
   await expect(line('Busbar drawing')).toContainText('Done just now');
   await expect(page.locator('.inbox-n')).toHaveText(String(before - 1));
   expect(await status('Busbar drawing')).toBe('Done');
-  await line('Assemble module 5').getByRole('button', { name: /^Stuck/ }).click();
+  await more('Assemble module 5', /^Stuck/);
   await expect(page.locator('dialog')).toContainText('What is it waiting on?');
   await shot(page, 'upd-02-stuck');
   await page.locator('#ask-text').fill('the connectors, until Friday');
@@ -153,7 +158,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await line('Vent path drawing').getByRole('button', { name: /^Start/ }).click();
   await expect(page.locator('dialog')).toContainText('This Space asks for a comment');
   await page.locator('[data-ask-cancel]').click();
-  await expect(line('Vent path drawing').locator('.today-acts .btn')).toHaveText(['Start', 'Done', 'Stuck']);
+  await expect(seen('Vent path drawing')).toHaveText(['Start', 'Stuck']);
   expect(await status('Vent path drawing')).toBe('To Do');
 
   // ---- upd-03: ticking a step starts it, unless the move asks for something
