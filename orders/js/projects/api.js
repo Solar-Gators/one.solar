@@ -220,6 +220,21 @@ export const pm = {
   newCar: null,
   createItem: (op, p) => call('pm_create_item', { p_op: op, p: p.program_id === undefined && !p.parent_id && pm.newCar ? { ...p, program_id: pm.newCar } : p }),
   updateItem: (id, version, p) => call('pm_update_item', { p_id: id, p_version: version, p }),
+  /** For Undo after a change to several items: what they have now. `under`: with everything below them. */
+  async asTheyAre(ids, under = false) {
+    const all = new Map();
+    for (let next = [...new Set(ids)], by = 'id'; next.length; by = 'parent_id') {
+      const found = [];
+      for (let n = 0; n < next.length; n += 100) {
+        const part = next.slice(n, n + 100);
+        found.push(...await rows(() => supabase.from('pm_items').select('id, key, version, parent_id, archived_at, priority, owner_id, start_date, due_date, sprint_id, labels').in(by, part).order('id')));
+      }
+      next = found.filter((r) => !all.has(r.id)).map((r) => r.id);
+      found.forEach((r) => all.set(r.id, r));
+      if (!under) break;
+    }
+    return [...all.values()];
+  },
   bulkUpdate: (ids, p) => call('pm_bulk_update', { p_ids: ids, p }),
   archiveItem: (id, archived) => call('pm_archive_item', { p_id: id, p_archived: archived }),
   /** 092: archived items (the ones archived, not those under them), newest first: { total, items } */

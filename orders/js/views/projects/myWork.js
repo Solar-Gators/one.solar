@@ -12,13 +12,15 @@ import { toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn } from './kit.js';
 import { carsAt, carFilter } from './cycles.js';
 import { askText, moreMenu, softReads } from '../../ui.js';
+import { rememberedGroup, rememberGroup } from '../../listBar.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { recentItems } from './command.js';
 import { carPart, bindCar, carAhead } from './car.js';
 
-const view = { picking: false, group: 'when', show: 'open', other: 'watching' };
+const GROUPS = [['when', 'What needs you first'], ['project', 'Space'], ['status', 'Status']];
+const view = { picking: false, show: 'open', other: 'watching' };
 
 export async function renderMyWork(el, { config, rerender }) {
   const missing = needsDatabase(config);
@@ -50,9 +52,10 @@ export async function renderMyWork(el, { config, rerender }) {
   const recent = new Date(Date.now() - 14 * 864e5).toISOString();
   const open = mine.filter((i) => i.category !== 'done');
   const done = mine.filter((i) => i.category === 'done' && (i.completed_at || '') >= recent).sort((a, c) => (a.completed_at < c.completed_at ? 1 : -1));
-  const sections = view.group === 'project'
+  const group = rememberedGroup('my-work', GROUPS, 'when');   // as it was left in this browser
+  const sections = group === 'project'
     ? [...new Set(open.map((i) => i.project_id))].map((id) => [b.projectById.get(id)?.name || 'Space', open.filter((i) => i.project_id === id), ''])
-    : view.group === 'status'
+    : group === 'status'
       ? [['In progress', open.filter((i) => i.category === 'doing'), ''], ['Not started', open.filter((i) => i.category === 'todo'), '']]
       : [
           ['Overdue', open.filter((i) => i.due_date && i.due_date < today), 'is-bad'],
@@ -91,7 +94,7 @@ export async function renderMyWork(el, { config, rerender }) {
   };
 
   el.innerHTML = `${carPart(b, model)}${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
-    `<label class="inline-field">Group by <select id="mw-group"><option value="when" ${view.group === 'when' ? 'selected' : ''}>What needs you first</option><option value="project" ${view.group === 'project' ? 'selected' : ''}>Space</option><option value="status" ${view.group === 'status' ? 'selected' : ''}>Status</option></select></label>${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
+    `<label class="inline-field">Group by <select id="mw-group">${GROUPS.map(([k, l]) => `<option value="${k}" ${group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
      ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All Spaces</a>'])}`)}
     ${load.note()}
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
@@ -116,7 +119,7 @@ export async function renderMyWork(el, { config, rerender }) {
     el.querySelectorAll('[data-mw-pane]').forEach((p) => (p.hidden = p.dataset.mwPane !== view.other));
   }));
   el.querySelector('#mw-group').onchange = (e) => {
-    view.group = e.target.value;
+    rememberGroup('my-work', e.target.value);
     rerender();
   };
   el.querySelector('#mw-summary')?.addEventListener('click', async () => {

@@ -149,6 +149,8 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
 - **Several at once.** Tick the box on rows or cards (Shift-click ticks a range; X ticks the one under the mouse)
   in List, Board, Backlog, Timeline or My work. A bar at the bottom changes their status, owner, due date, priority,
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
+  **Undo** on the notice gives each item back what it had, and leaves (and names) any that someone changed since; status changes
+  can't be undone together. The rule is in `orders/js/projects/bulkUndo.js`.
 - **Ctrl+K** (⌘K on a Mac) jumps to any project, item (by name or `BAT-12`) or page, or starts a new item. Items you
   opened lately are listed first.
 - **Keyboard shortcuts** (press **?** for the list): **C** new item, **/** search, **J / K** next / previous row,

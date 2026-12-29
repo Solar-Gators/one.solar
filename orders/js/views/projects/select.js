@@ -3,12 +3,13 @@
  * a row or card (Shift picks everything between; X ticks the one under the mouse; Escape clears), and the same bar
  * appears at the bottom: status, owner, due date, priority, more, archive. Changes go through the same rules as
  * one at a time; anything that can't change is listed, not skipped silently. A change to 5 or more items shows
- * what will change first (each item, now and after), and only happens after "Change them".
+ * what will change first (each item, now and after), and only happens after "Change them". Undo on the notice puts back what each item had (status moves can't be undone together).
  */
 import { esc, fmtDate } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { moveTo, moveNeeds, PRIORITIES } from '../../projects/core.js';
+import { planUndo, planUnarchive } from '../../projects/bulkUndo.js';
 import { toast, friendly, refused, formDialog, personName } from './kit.js';
 
 const REVIEW_AT = 5;
@@ -16,7 +17,7 @@ const REVIEW_AT = 5;
  * Before a change to many items: what changes, item by item. rows: [{ i, now, after, skip }] (skip: why that one
  * won't change). Resolves true to go ahead. Fewer than REVIEW_AT items go ahead without asking.
  */
-export function reviewBulk(change, rows) {
+export function reviewBulk(change, rows, { undo = false } = {}) {
   if (rows.length < REVIEW_AT) return Promise.resolve(true);
   const go = rows.filter((r) => !r.skip);
   if (!go.length) return toast(`None of them can change: ${rows[0].skip}.`, 'bad'), Promise.resolve(false);
@@ -24,7 +25,7 @@ export function reviewBulk(change, rows) {
     body: `<p><strong>${esc(change)}</strong></p>
       <div class="pm-changes"><table class="table pm-table"><thead><tr><th>Item</th><th>Now</th><th>After</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.skip ? 'is-skip' : ''}">
         <td><span class="pm-key">${esc(r.i.key)}</span> ${esc(r.i.title)}</td><td>${esc(r.now ?? '')}</td><td>${r.skip ? `<span class="muted">Won't change: ${esc(r.skip)}</span>` : `<strong>${esc(r.after ?? '')}</strong>`}</td></tr>`).join('')}</tbody></table></div>
-      <p class="hint">Nothing has changed yet. Each item is changed with the same rules as one at a time, and Undo isn't available for a change to many items.</p>`,
+      <p class="hint">Nothing has changed yet. Each item is changed with the same rules as one at a time, and ${undo ? 'you can undo it afterwards' : 'Undo isn\'t available for this'}.</p>`,
     onSubmit: () => true }).then((ok) => ok === true);
 }
 import { pickPerson, pickDate, pickPriority, openPicker } from './pick.js';
@@ -109,10 +110,45 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
   if (picked.size) sync();
 
   const chosen = () => items().filter((i) => picked.has(i.id));
-  const report = (n, failed) => {
-    toast(`Changed ${n} item${n === 1 ? '' : 's'}.${failed.length ? ` ${failed.length} couldn't be changed: ${failed.slice(0, 3).map((f) => `${f.key || 'an item'} (${f.error})`).join('; ')}${failed.length > 3 ? '…' : ''}` : ''}`, failed.length ? 'bad' : 'ok');
+  const report = (n, failed, undo = null) => {
+    toast(`Changed ${n} item${n === 1 ? '' : 's'}.${failed.length ? ` ${failed.length} couldn't be changed: ${failed.slice(0, 3).map((f) => `${f.key || 'an item'} (${f.error})`).join('; ')}${failed.length > 3 ? '…' : ''}` : ''}`, failed.length ? 'bad' : 'ok', n && undo ? { undo } : {});
     clear();
     done();
+  };
+  /** Undo: each item gets what it had, unless someone changed it since. */
+  const putBack = async (ids, patch, before, after) => {
+    const failed = [];
+    let skipped, n = 0;
+    const each = async (list, act) => {
+      for (const one of list) await act(one).then(() => (n += 1), (err) => failed.push(`${before.find((r) => r.id === (one.id || one)).key} (${friendly(err)})`));
+    };
+    try {
+      const now = await pm.asTheyAre(before.map((r) => r.id));
+      if (patch.archived) {
+        const plan = planUnarchive(ids, before, after, now);
+        skipped = plan.skipped;
+        await each(plan.restore, (id) => pm.archiveItem(id, false));
+        const back = n;
+        await each(plan.archive, (id) => pm.archiveItem(id, true));
+        n = back;
+      } else {
+        const plan = planUndo(Object.keys(patch).map((k) => (k === 'add_labels' ? 'labels' : k)), before, after, now);
+        skipped = plan.skipped;
+        const done1 = new Set();
+        for (const l of plan.labels) await pm.updateItem(l.id, l.version, { labels: l.labels }).then(() => done1.add(l.id), (err) => failed.push(`${before.find((r) => r.id === l.id).key} (${friendly(err)})`));
+        for (const g of plan.groups) {
+          const res = await pm.bulkUpdate(g.ids, g.patch), not = new Set(res.failed.map((f) => f.id));
+          g.ids.forEach((id) => !not.has(id) && done1.add(id));
+          failed.push(...res.failed.map((f) => `${f.key || 'an item'} (${f.error})`));
+        }
+        n = done1.size;
+      }
+      const some = (list) => `${list.slice(0, 5).join(', ')}${list.length > 5 ? '…' : ''}`;
+      toast(`Put back ${n} item${n === 1 ? '' : 's'}.${skipped.length ? ` Changed by someone since, so left as ${skipped.length === 1 ? 'it is' : 'they are'}: ${some(skipped)}.` : ''}${failed.length ? ` Couldn't be put back: ${some(failed)}.` : ''}`, skipped.length || failed.length ? 'bad' : 'ok');
+    } catch (err) {
+      toast(friendly(err), 'bad');
+    }
+    if (location.hash === here) done();
   };
   const prio = (k) => PRIORITIES.find(([x]) => x === k)?.[1] || k || '';
   const bulk = async (patch) => {
@@ -123,10 +159,12 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
           : patch.due_date && Object.keys(patch).length === 1 ? ['Due date', (i) => (i.due_date ? fmtDate(i.due_date) : 'No date'), () => fmtDate(patch.due_date)]
             : ['Several fields', () => '', () => [patch.start_date && `start ${fmtDate(patch.start_date)}`, patch.due_date && `due ${fmtDate(patch.due_date)}`,
               patch.add_labels && `+ ${patch.add_labels.join(', ')}`, patch.sprint_id !== undefined && (patch.sprint_id ? 'new sprint' : 'backlog')].filter(Boolean).join(', ')];
-    if (!(await reviewBulk(change, list.map((i) => ({ i, now: now(i), after: after(i) }))))) return;
+    if (!(await reviewBulk(change, list.map((i) => ({ i, now: now(i), after: after(i) })), { undo: true }))) return;
     try {
-      const res = await pm.bulkUpdate([...picked], patch);
-      report(res.changed, res.failed);
+      const ids = [...picked], before = await pm.asTheyAre(ids, patch.archived);
+      const res = await pm.bulkUpdate(ids, patch);
+      const now = await pm.asTheyAre(before.map((r) => r.id)).catch(() => null);   // no second look, no Undo
+      report(res.changed, res.failed, now && (() => putBack(ids, patch, before, now)));
     } catch (err) {
       refused(err);
     }
