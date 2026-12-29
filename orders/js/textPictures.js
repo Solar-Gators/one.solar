@@ -313,6 +313,7 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
     if (String(was.width) === width) return;
     Object.assign(picked, was);
     swap(picked, { width, height });
+    if (picked && picked.getAttribute('width') !== width) (Object.assign(picked, { width, height }), sync());   // the text box was closed for typing already: keep the size all the same
   };
   grip.addEventListener('pointerdown', (e) => {
     if (e.button || !picked) return;
@@ -341,6 +342,7 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
     e.preventDefault();
     before ||= { width: picked.width, height: picked.height };
     size(picked.width + step);
+    sync();   // sent before the edit below is made: the new size goes with it
     clearTimeout(later);
     later = setTimeout(settleKeys, 500);
   });
