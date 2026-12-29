@@ -1425,7 +1425,7 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 /* The site's one palette for groups of things: divisions, the CE Scope Map, budget categories, event stats. Never green or
    red, which mean something. 4 and 5 are UF's blue and orange; 1 is faint on white, so its marks have an edge. The light ones are also in TONES (shared/look.js) and update 165; tests/look.test.mjs compares. */
 :root { --tone-1: #f5c400; --tone-2: #2a9db5; --tone-3: #7b3b5e; --tone-4: #0021a5; --tone-5: #fa4616; --tone-6: #9a4fd6; --tone-0: #9aa5b4; }
-[data-theme="dark"] { --tone-1: #ffd21f; --tone-2: #6fd3e6; --tone-3: #a14f7d; --tone-4: #4d6bff; --tone-5: #ff6a3d; --tone-6: #c58af0; --tone-0: #6b7c93; }
+[data-theme="dark"] { --tone-1: #ffd21f; --tone-2: #6fd3e6; --tone-3: #a14f7d; --tone-4: #4d6bff; --tone-5: #fa4616; --tone-6: #c58af0; --tone-0: #6b7c93; }
 
 /* The named tones people pick from (COLOR_TONES in orders/js/ui.js) */
 .tone-gray   { background: #eef1f4; color: #4b5563; border-color: #dfe3e8; }
