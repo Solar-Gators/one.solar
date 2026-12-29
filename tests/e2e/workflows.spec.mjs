@@ -186,7 +186,9 @@ test.describe('workflows', () => {
   });
 
   test('Workbench: draw an arrow, move its end, delete it, take it back, save and open it again', async () => {
-    const [{ id, key }] = await sql(page, `select id, key from pm_projects where archived_at is null order by name limit 1`);
+    await sql(page, `insert into org_divisions (name) values ('Drawn')`);
+    await sql(page, `insert into org_subsystems (division_id, name) select id, 'Arrows' from org_divisions where name = 'Drawn'`);   // it gets a Space
+    const [{ id, key }] = await sql(page, `select p.id, p.key from pm_projects p join org_subsystems o on o.id = p.subsystem_id where o.name = 'Arrows'`);
     await open(page, `/projects/#/projects/p/${key}/settings/workflows/new`, '[data-start]');
     await page.locator('[data-start=checked]').click();
     const pane = page.locator('[data-wf-panel]'), arrows = page.locator('.pm-wf-arrow'), toast = page.locator('.os-toast');

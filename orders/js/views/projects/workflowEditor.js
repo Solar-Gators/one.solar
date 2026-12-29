@@ -229,7 +229,7 @@ export async function renderWorkflows(el, scope) {
       <section class="card pm-wf-draw"><div class="pm-wf-how"><strong id="wf-how">How items move</strong><div class="pm-seg" role="radiogroup" aria-labelledby="wf-how">${MODES.map(([k, l]) => `<button type="button" role="radio" data-mode="${k}">${esc(l)}</button>`).join('')}</div><span class="muted small" data-mode-hint></span></div>
         <div class="pm-wf-canvas" data-wf-draw tabindex="-1"></div><p class="hint" data-wf-help></p><div data-wf-warn aria-live="polite"></div></section>
       <section class="card" data-wf-panel tabindex="-1" aria-label="What is picked in the drawing"></section>
-      <details class="card pm-wf-more" data-help="pm-wf-more"${helpOpen('pm-wf-more') || !wf ? ' open' : ''}><summary>Name${versions.length ? ' and earlier versions' : ''}</summary>
+      <details class="card pm-wf-more" data-help="pm-wf-more"${helpOpen('pm-wf-more') || !wf ? ' open' : ''}><summary>Name${versions.length ? ', description and earlier versions' : ' and description'}</summary>
         <div class="form-grid"><div class="field span-2"><label for="wf-name">Name</label><input id="wf-name" type="text" maxlength="80" value="${esc(m.name)}"></div>
           <div class="field span-2"><label for="wf-desc">What it's for</label><input id="wf-desc" type="text" maxlength="300" value="${esc(m.description)}"></div></div>
         ${versions.length ? `<h3>Earlier versions (${versions.length})</h3><ul class="pm-mini">${versions.map((v) => `<li>Version ${v.version} <span class="muted small">${esc(fmtDateTime(v.created_at))} · ${esc(personName(b, v.created_by) || 'one.solar')}${v.note ? ` · ${esc(v.note)}` : ''}</span>
@@ -264,6 +264,7 @@ export async function renderWorkflows(el, scope) {
         : `Click a step${mode === 'free' ? '' : ' or an arrow'} to change it below. Drag a step to move it. Drag the orange dot on a step to another step to draw an arrow${mode === 'free' ? '.' : '; the Delete key removes the arrow you picked.'}`;
       el.querySelector('[data-wf-try]').textContent = trying ? 'Stop trying' : 'Try it';
       const held = panel.contains(document.activeElement) && document.activeElement.dataset.f;
+      acts = null;
       panel.innerHTML = trying ? tryPanel() : step(sel) ? stepPanel(step(sel)) : arrow(sel) ? arrowPanel(arrow(sel)) : '<p class="muted">Pick a step or an arrow in the drawing to see and change it here.</p>';
       acts?.bind(panel);
       if (held) (panel.querySelector(`[data-f="${CSS.escape(held)}"]`) || panel).focus({ preventScroll: true });
@@ -356,7 +357,6 @@ export async function renderWorkflows(el, scope) {
     const x = (f, what) => `<button type="button" class="btn btn-sm btn-ghost" data-f="${f}" data-drop="${f}" aria-label="Remove: ${esc(what)}">✕</button>`;
     const adder = (f, label, list) => (list.length ? `<select class="pm-wf-adder" data-f="${f}" aria-label="${esc(label)}"><option value="">+ ${esc(label)}</option>${options(list)}</select>` : '');
     function stepPanel(s) {
-      acts = null;
       const n = stepIx(m, s.id), any = arrowBetween(m, null, s.id), out = m.transitions.filter((t) => t.from_status === s.id);
       const left = m.statuses.filter((q) => q !== s && (mode === 'free' || !out.some((t) => t.to_status === q.id))).map((q) => [q.id, q.name]);
       const anyRow = (words) => `<div class="pm-wf-rule"><span>${words}</span><button type="button" class="btn btn-sm" data-f="any-rules" data-go="${esc(any.id)}">Rules</button>${mode === 'custom' ? x('any', 'moving here from any step') : ''}</div>`;
@@ -459,7 +459,6 @@ export async function renderWorkflows(el, scope) {
     const asks = (t) => [...(t.require_fields || []).map((k) => `fill in ${fieldLabel(k, cfg.fields)}`), t.require_comment && 'write a comment',
       t.require_approval && `wait for approval by whoever runs this Space${t.no_self_approval ? ', if they aren\'t the item\'s owner' : ''}`, t.conditions && `be an item where ${filterText(t.conditions)}`].filter(Boolean);
     function tryPanel() {
-      acts = null;
       const all = m.transitions.filter(from), ok = all.filter(pressable), p = arrow(trying.ask);
       return `<div class="pm-wf-cols"><div><h2>A pretend item</h2><p>It's in <strong>${esc(stepName(m, trying.at))}</strong>.</p><div class="field"><label for="wf-as">See it as</label><select id="wf-as" data-f="as">${options(levels.map((r) => [r.key, AS[r.key]]), trying.as)}</select></div></div>
         <div><h2>${p ? esc(p.name) : 'Buttons they would see'}</h2>${p ? `<p class="small">Before it moves, it has to:</p><ul>${asks(p).map((q) => `<li>${esc(q)}</li>`).join('')}</ul><div class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-f="pretend">Pretend that's done</button><button type="button" class="btn btn-sm" data-f="not-now">Cancel</button></div>`
