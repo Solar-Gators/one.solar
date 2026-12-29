@@ -12,7 +12,7 @@
 import { esc } from './ui.js';
 import { openPalette, PALETTE_KEY } from '../../shared/command-palette.js';
 
-const ROWS = '#app tr[data-href], #app table.table tbody tr.clickable, #app .task-list a, #app .recent-list a, #app .kcard, #app [data-row-link]';
+const ROWS = '#app tr[data-href], #app table.table tbody tr.clickable, #app .task-list a, #app .os-next-title a, #app .oj-link, #app .kcard, #app [data-row-link]';
 const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]');
 const busy = () => !!document.querySelector('dialog[open], .os-pal:not([hidden]), .pm-pick, .pm-cmd, .os-switch-pop:not([hidden])');
 const visible = (el) => !!el && el.offsetParent !== null && !el.hidden;

@@ -71,6 +71,7 @@ async function loadProfile() {
     perms = (await supabase.from('role_permissions').select('permission').in('role', theirs)).data || [];
   }
   state.permissions = new Set(perms.map((p) => p.permission));
+  state.grants = everyRole.data || [];
 }
 
 export const auth = {
@@ -113,6 +114,10 @@ export const auth = {
   },
   get roles() {
     return state.roles;
+  },
+  /** The keys of the roles that have this permission, for saying who to ask. Not a check: the database does those. */
+  rolesWith(permission) {
+    return (state.grants || []).filter((g) => g.permission === permission).map((g) => g.role);
   },
   /** 043: only accounts with a confirmed email address can be accepted. */
   get emailConfirmed() {

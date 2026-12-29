@@ -14,10 +14,12 @@ import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { typed } from '../keepTyping.js';
-import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, stateBadge, isPaidAlready, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText, plainText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, todayISO, isPaidAlready, selfApprovedTag, priorityTag, showPriorityInLists, seasonTag, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText, plainText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { nextWaiting } from '../nextWaiting.js';
+import { team, steps, nextWords } from '../journey.js';
+import { dateChip, daysTo, stepPath, vendorTile } from '../../../shared/look.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
@@ -308,8 +310,8 @@ function wordingEditor(r, config) {
 /** Request fields except the title/priority (shown in the header). Long text goes full width. */
 /**
  * The request's fields, in the record layout: long text (and the section headings around it) reads down the main
- * column; the short fields are the Properties list on the side, with the vendor, the ticket and dates once ordered,
- * and the total. Fields and order from Admin → Request page; fields whose "show only when…" rule doesn't apply to this
+ * column; the short fields are the Properties list on the side, with the ticket and where it is once ordered. The vendor,
+ * the total and the dates of each step are in the header (journeyHead). Fields and order from Admin → Request page; fields whose "show only when…" rule doesn't apply to this
  * request are left out.
  */
 const isLong = (f) => f.type === 'textarea' || f.type === 'section';
@@ -338,18 +340,14 @@ function propsList(r, config) {
       // 079: the Treasurer can move the request to another budget line, at any time
       const change = f.type === 'budget' && canChangeBudgetLine(config)
         ? ` <button type="button" class="link-btn os-prop-edit" data-budget-line="${esc(value)}" title="Count this request against another budget category">Change</button>` : '';
-      return row(`${esc(f.label)}${leadOnly}`, `<span class="copy-wrap">${shown}${f.type === 'budget' ? '' : copyFor(f, value)}</span>${change}`, f.key === 'needed_by' && isOverdue(r) ? 'overdue' : '');
+      return row(`${esc(f.label)}${leadOnly}`, `<span class="copy-wrap">${shown}${f.type === 'budget' ? '' : copyFor(f, value)}</span>${change}`);
     }),
-    row('Vendor', esc(r.vendors.join(', ') || '—')),
     r.already_paid && row('Paid by', r.paid_by_name ? personChip(r.paid_by_name) : '—'),   // 149
     r.already_paid && row('Paid on', r.paid_on ? fmtDate(r.paid_on) : '—'),
     isPaidAlready(r) && row('Paid back', r.paid_back_on ? fmtDate(r.paid_back_on) : 'Not yet'),
     o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
-    o.order_date && !r.already_paid && row('Ordered', fmtDate(o.order_date)),
     o.received_date && row('Received', fmtDate(o.received_date)),
     o.received_notes && row('Where', esc(o.received_notes)),
-    row('Total', `<span class="copy-wrap mono">${totalText(r)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>`),
-    r.season && row('Season', esc(r.season)),
     imported && row('Imported', `By ${esc(imported.actor_name || 'unknown')}, ${fmtDate(imported.created_at)}${imported.note ? `<div class="muted small">${esc(imported.note)}</div>` : ''}`),
     imported?.changes?.length && row('In the sheet', imported.changes.map((c) => `<div>${esc(c)}</div>`).join('')),
   ].filter(Boolean).join('')}</dl>`;
@@ -496,6 +494,25 @@ function historyEntries(r) {
   return events;
 }
 
+/**
+ * The top of the page: the vendor, the amount and when it's needed, then the way it goes with who did what and when, and one
+ * sentence that says what happens next (journey.js).
+ */
+function journeyHead(r, who, owed) {
+  const over = [STATUS.RECEIVED, STATUS.REJECTED, STATUS.CANCELLED].includes(r.status);
+  const unsent = [STATUS.DRAFT, STATUS.CHANGES_REQUESTED].includes(r.status);
+  const chip = over || r.already_paid ? '' : dateChip(r.needed_by, { what: 'Needed by', done: unsent && daysTo(r.needed_by) < 0 });
+  const way = steps(r, who);
+  const next = nextWords(r, who, { owed });
+  return `<div class="oj-what">
+      ${vendorTile(r.vendors[0])}<strong class="oj-vendor">${esc(r.vendors.join(', ') || 'No vendor yet')}</strong>
+      <span class="copy-wrap oj-amount mono" data-total>${totalText(r)}${showCopy() ? copyButton(r.total.toFixed(2), 'request total', { keep: true }) : ''}</span>
+      ${chip ? `<span class="oj-needed"><span class="muted small">Needed</span> ${chip}</span>` : ''}
+    </div>
+    <div class="oj-way${way.back ? ' is-back' : ''}" data-way style="--n:${way.steps.length}">${stepPath(way.steps, way.now, { label: 'Where it is' })}</div>
+    ${next ? `<div class="oj-next${next.tone ? ` is-${next.tone}` : ''}" data-next-words>${next.icon}<p>${next.html}</p></div>` : ''}`;
+}
+
 /** CE or Treasurer: sees every queue, so explain which role can act. */
 const isLead = () => auth.can('request.review') || auth.can('request.order');
 
@@ -578,12 +595,9 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
 
   if (config.editableStatuses.includes(r.status)) {
     const heading = r.status === STATUS.DRAFT ? 'Draft' : 'Changes requested';
-    const sentBack = r.status === STATUS.CHANGES_REQUESTED && r.latest_approval?.decision === 'request_changes' ? r.latest_approval : null;
-    const quote = sentBack ? `<blockquote class="ce-comment"><strong>${esc(sentBack.approver)}:</strong> ${esc(sentBack.comment)}</blockquote>` : '';
-    if (!isOwner) return `<section class="card action-card"><h2>${heading}</h2>${quote}<p class="muted">Waiting on ${esc(r.requester || 'the requester')} to finish and submit.</p></section>`;
+    if (!isOwner) return `<section class="card action-card"><h2>${heading}</h2><p class="muted">Waiting on ${esc(r.requester || 'the requester')} to finish and submit.</p></section>`;
     return `<section class="card action-card">
       <h2>${heading}</h2>
-      ${quote}
       <p class="muted">${r.status === STATUS.DRAFT ? 'This request has not been submitted yet.' : 'Update the request and resubmit it for approval.'}</p>
       <a class="btn btn-primary" href="#/requests/${esc(r.request_number)}/edit">Edit request</a>
       <div id="action-errors"></div>
@@ -690,7 +704,6 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
     return `<section class="card action-card">
       <h2>Cancelled</h2>
       <p class="muted">${wasOrdered ? 'Ordered' : 'Approved'}, then cancelled${ev ? ` by ${esc(ev.actor_name || 'the Treasurer')} on ${fmtDate(ev.created_at)}` : ''}${wasOrdered || r.already_paid ? '' : ' before it was ordered'}.</p>
-      ${ev?.note ? `<blockquote class="ce-comment">${esc(ev.note)}</blockquote>` : ''}
       ${auth.can('request.order') ? `<div id="action-errors"></div>
         <button type="button" class="btn btn-block" id="restore-request">${r.already_paid ? 'Put it back (to be paid back)' : wasOrdered ? 'Put it back (Ordered)' : 'Put it back in To order'}</button>` : ''}
     </section>`;
@@ -843,8 +856,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // People (approvers' names, whose request it is) and the budget, for the side panel.
   const showWatchers = r.status !== STATUS.DRAFT;
   const load = softReads();
-  const [people, summary, purchase, facts, owed] = await Promise.all([
-    isLead() || showWatchers || (r.status === STATUS.SUBMITTED && approvalState(r).type === 'people') ? api.listProfiles().catch(() => []) : [],
+  const [who, summary, purchase, facts, owed] = await Promise.all([
+    team({ fresh: isLead() }),   // whoever can change whose request it is picks from everyone who is here now
     isLead() && seesBudgets() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
       ? api.budgetUse().catch((err) => (console.error(err), null))
       : [],
@@ -853,10 +866,9 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     isPaidAlready(r) && !r.paid_back_on ? load(api.owedBack(r.id), null, 'how much is owed') : null,
   ]);
   const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
-  const names = Object.fromEntries(people.map((p) => [p.id, p.full_name || p.email]));
+  const { people, names } = who;
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
   const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;
-  const updated = r.updated_at || r.created_at;
 
   el.innerHTML = `
     ${takeFlash()}
@@ -864,9 +876,10 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     ${refused ? changedNotice(refused.err) : ''}
     <div class="os-record">
       <header class="os-record-head">
-        <div class="os-record-meta">${stateBadge(r)}${stepTag(r)}${selfApprovedTag(r)} ${r.already_paid ? '' : priorityTag(r.priority)}${updated ? `<span class="muted small">Updated ${esc(fmtDateTime(updated))}</span>` : ''}</div>
+        <div class="os-record-meta"><span class="os-record-id muted small copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span>${
+          r.already_paid || !showPriorityInLists(r.priority) ? '' : priorityTag(r.priority)}${selfApprovedTag(r)}${seasonTag(r)}</div>
         <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
-        <div class="os-record-id muted small"><span class="copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span> · <span class="mono">${totalText(r)}</span>${r.season ? ` · ${esc(r.season)} season` : ''}</div>
+        ${journeyHead(r, who, owed)}
       </header>
       <div class="os-record-main">
         ${layout.itemsFirst ? '' : detailsCard}

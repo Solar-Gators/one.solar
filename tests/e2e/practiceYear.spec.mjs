@@ -65,15 +65,16 @@ test('Queue: approving in the side panel updates the list and the counts behind 
   for (const [n, t] of [['SG27-941', 'Live A'], ['SG27-942', 'Live B'], ['SG27-943', 'Live C']]) {
     await sql(page, `insert into requests (request_number, title, status, season, requester) values ($1, $2, 'Submitted', (select value ->> 'season' from app_settings where key = 'general'), 'Someone Else')`, [n, t]);
   }
-  await open(page, '/orders/#/approvals', 'tr[data-href]');
-  await expect(page.locator('tr[data-href]')).toHaveCount(3);
-  await page.locator('tr[data-href]').first().click();
+  await open(page, '/orders/#/approvals', '#queue [data-next]');
+  const waiting = page.locator('#queue :is([data-next], .oj-row) .btn');
+  await expect(waiting).toHaveCount(3);
+  await waiting.first().click();
   const peek = page.locator('aside.peek');
   await peek.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.locator('#app tr[data-href]')).toHaveCount(2);   // with the panel still open
+  await expect(waiting).toHaveCount(2);   // with the panel still open
   await expect(peek).toBeVisible();
   await expect(page.locator('[data-tab-count="approvals"]')).toHaveText('2');
-  const next = await page.locator('#app tr[data-href]').first().getAttribute('data-href');
+  const next = await waiting.first().getAttribute('href');
   await peek.locator('[data-peek-next]').click();
   await expect(peek.locator('[data-peek-full]')).toHaveAttribute('href', next);
   expect(problems).toEqual([]);

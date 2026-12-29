@@ -1,22 +1,27 @@
 /**
  * Treasurer: approved requests to order, and ordered requests awaiting delivery.
- * Both lists are sortable; their columns and default sorts come from Admin → Orders → Lists, layout & Excel.
+ * They read like a shopping list: the one needed soonest is the highlighted card, the others are rows with what to buy, the
+ * purchasing step, the date and the amount. "Show as a table" has every column (Admin → Orders → Lists, layout & Excel), the notes
+ * to write in, and what is late or needed soon on its own; the sort is the same in both.
  * Budgets live on Finances → Budget; this page only warns when one is over.
  * The Treasurer's working columns (025) always show for them: the purchasing step (a dropdown
  * in To order), how many items arrived, and their own notes (editable right in the list).
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, requestTable, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, COLUMNS, requestTable, sortRows, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
 import { dateChip, SOON_DAYS } from '../../../shared/look.js';
+import { icon } from '../../../shared/icons.js';
 import { fromEarlier } from '../../../shared/open-requests.js';
 import { stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
 import { listColumns, listSort } from '../listColumns.js';
 import { requestFields } from '../formFields.js';
 import { rememberedSort } from './listSortState.js';
-import { bindPeek } from '../peek.js';
-import { withReceive, bindReceive } from './receiveButtons.js';
+import { bindPeek, bindPeekLinks } from '../peek.js';
+import { withReceive, bindReceive, canMark, receivedButton } from './receiveButtons.js';
+import { ago, daysOnTheWay, isSlow, whatIs } from '../journey.js';
+import { row, rows as rowList, requestCard, mostUrgent, money, date, person, act, openButton, neededStill, whatFrom, viewOf, viewBar, bindView } from '../requestRows.js';
 
 // Only what's late or needed within three days. Kept while the page redraws (marking one received), like each list's sort.
 let soonOnly = false;
@@ -36,10 +41,11 @@ export async function renderTreasurer(el, { config, rerender, params }) {
   const sum = (rows) => fmtMoney(rows.reduce((s, r) => s + r.total, 0));
   // Every season's: an order from last season is still on its way. Finances and Requests show one season, so say how many are older.
   const older = (rows) => { const n = fromEarlier(rows.filter((r) => r.season && r.season !== config.season).length); return n ? `, ${n}` : ''; };
-  const late = inTransit.filter((r) => r.order?.order_date && Date.now() - new Date(`${String(r.order.order_date).slice(0, 10)}T12:00:00`) > LATE_DELIVERY_DAYS * 86400000);
+  const late = inTransit.filter(isSlow);
+  const view = viewOf('treasurer');
   const asksDate = requestFields(config).some((f) => f.key === 'needed_by' && !f.hidden);
   const soon = asksDate ? all.filter(neededSoon) : [];
-  soonOnly = soonOnly && soon.length > 0;
+  soonOnly = soonOnly && soon.length > 0 && view === 'table';
   const ledgerOn = (auth.can('finances.view') || auth.can('finances.edit')) && Number(config.schemaVersion) >= 18;
   const load = softReads();
   const [purchases, budgets, deleted] = await Promise.all([
@@ -55,13 +61,16 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     for (const r of all) Object.assign(r, { purchase: byRequest.get(r.id) || null, editable });
   }
 
+  // "3, $217.20 · 1 from earlier seasons"
+  const tally = (rows) => (rows.length && view === 'list' ? `<span class="muted">${rows.length}, ${sum(rows)}${older(rows).replace(/^, /, ' · ')}</span>` : '');
+
   el.innerHTML = `
     ${takeFlash()}
     <div class="page-header">
       <div>
         <h1>To order &amp; deliveries</h1>
         ${introText('treasurer', '') ? `<p class="page-intro">${introText('treasurer', '')}</p>` : ''}
-        <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} on the way (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>
+        ${view === 'table' ? `<p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} on the way (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>` : ''}
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
@@ -78,11 +87,12 @@ export async function renderTreasurer(el, { config, rerender, params }) {
       ? `<p class="hint">Nearly used up: ${budgets.filter((b) => b.near).map((b) => `<strong>${esc(b.value)}</strong> ${Math.round((b.used / b.amount) * 100)}%, ${fmtMoney(b.remaining)} left`).join(' · ')}</p>`
       : ''}
 
-    <h2 class="section-title">To order <span class="muted small" data-shown="treasurerToOrder"></span></h2>
+    <div class="oj-head"><h2>${icon('cart', 18)} To buy ${tally(toOrder)}<span class="muted" data-shown="treasurerToOrder"></span></h2>
+      <div class="oj-bar">${auth.can('request.order') && toOrder.length > 1 ? '<button type="button" class="link-btn small" id="batch-open" aria-expanded="false" aria-controls="batch">Bought several in one checkout?</button>' : ''}${all.length ? viewBar('treasurer', view) : ''}</div></div>
     ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}
     <div id="to-order"></div>
 
-    <h2 class="section-title" id="awaiting">On the way <span class="muted small" data-shown="treasurerOrdered"></span></h2>
+    <div class="oj-head" id="awaiting"><h2>${icon('orders', 18)} On the way ${tally(inTransit)}<span class="muted" data-shown="treasurerOrdered"></span></h2></div>
     <div id="in-transit"></div>
     ${deleted?.length ? deletedCard(deleted) : ''}`;
 
@@ -101,15 +111,21 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     }
     const sort = rememberedSort(name, listSort(name, config), columns);
     const shownColumns = withReceive(withDates(columns), rows, config);
-    const draw = () => {
+    const drawList = () => {
+      box.innerHTML = !rows.length ? `<div class="empty">${esc(empty)}</div>`
+        : (name === 'treasurerToOrder' ? toBuyList : onTheWayList)(sortRows(rows, columns, sort), config);
+    };
+    const drawTable = () => {
       const shown = soonOnly ? rows.filter(neededSoon) : rows;
       el.querySelector(`[data-shown="${name}"]`).textContent = soonOnly ? `${shown.length} of ${rows.length}` : '';
       box.innerHTML = requestTable(shown, shownColumns, rows.length && !shown.length ? `Nothing here is late or needed within ${SOON_DAYS} days.` : empty, sort);
     };
+    const draw = view === 'table' ? drawTable : drawList;
     draws.push(draw);
     bindReceive(box, rerender);
     bindSorting(box, sort, columns, draw);
     bindPeek(box, { ctx: { config, rerender, live: true } });   // a click opens the request beside the list
+    bindPeekLinks(box, { ctx: { config, rerender, live: true } });
     draw();
   }
   const soonBtn = el.querySelector('#soon-only');
@@ -130,8 +146,37 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     setTimeout(() => el.querySelector('#awaiting')?.scrollIntoView({ block: 'start' }));
   }
   bindRowLinks(el);
+  bindView(el, rerender);
   bindBatch(el, toOrder, rerender);
   if (editable) bindLedgerEdits(el, all);
+}
+
+/** Rows that have a Treasurer's note say so; the note is on the request (and in the table). */
+const noteMark = (r) => (r.purchase?.notes ? `<span class="oj-note oj-over" role="img" aria-label="${esc(`Note: ${r.purchase.notes}`)}" title="${esc(r.purchase.notes)}">${icon('comment', 14)}</span>` : '');
+const needed = (r) => date(neededStill(r));
+
+/** To buy: the one needed soonest first, with the step to change right there. */
+function toBuyList(rows) {
+  const buys = auth.can('request.order');
+  const first = buys ? mostUrgent(rows) : null;
+  const step = (r) => (r.editable || r.purchaseStep || r.purchase !== undefined ? COLUMNS.step.cell(r) : '');
+  const rest = rows.filter((r) => r !== first);
+  return `${first ? requestCard(first, {
+    why: 'Buy first', chip: neededStill(first), actions: openButton(first, 'Open to order', { primary: true }),
+    facts: [whatFrom(first), `${person(first)}${step(first)}${noteMark(first)}`],
+  }) : ''}${rest.length ? rowList(rest.map((r) => row(r, {
+    more: noteMark(r), cells: [person(r, { name: false }), `<span class="oj-step">${step(r)}</span>`, needed(r), money(r), act(openButton(r, 'Open'))],
+  })), 'buy', first ? 'Then buy' : 'To buy') : ''}`;
+}
+
+/** On the way: from whom, the ticket, how long ago; red once it takes longer than a delivery should. */
+function onTheWayList(rows, config) {
+  return rowList(rows.map((r) => {
+    const here = r.items.filter((i) => i.arrived_on).length, n = daysOnTheWay(r);
+    const line = [esc(r.vendors.join(', ')), r.order?.department_order_number && `<span class="mono">${esc(r.order.department_order_number)}</span>`,
+      n !== null && `<span${isSlow(r) ? ' class="late-text"' : ''}>ordered ${ago(n)}</span>`, here && `${here} of ${r.items.length} here`].filter(Boolean).join(' · ');
+    return row(r, { line, more: noteMark(r), cells: [person(r, { name: false }), needed(r), money(r), act(canMark(r, config) ? receivedButton(r, config) : openButton(r, 'Open'))] });
+  }), 'way', 'On the way');
 }
 
 /** Step dropdowns and note editing right in the lists; both save to the request's Finances line. */
@@ -142,7 +187,7 @@ function bindLedgerEdits(el, rows) {
       r.purchase = { ...(r.purchase || { id }), ...fields };
       return true;
     } catch (err) {
-      node.closest('td').insertAdjacentHTML('beforeend', errorBox(err));
+      node.closest('td, .oj-main, .os-next-main, .oj-row').insertAdjacentHTML('beforeend', errorBox(err));
       return false;
     }
   };
@@ -209,8 +254,7 @@ function batchCard(toOrder, config) {
     byVendor.get(v).push(r);
   }
   const required = config.requireOrderNumber !== false;
-  return `<details class="card batch-order" id="batch">
-    <summary><strong>Order several at once</strong> <span class="muted small">Bought a few of these in one checkout? Mark them ordered together.</span></summary>
+  return `<section class="card batch-order" id="batch" aria-label="Bought several in one checkout" hidden>
     <form id="batch-form" novalidate>
       <div class="batch-groups">${[...byVendor.entries()]
         .sort((a, b) => b[1].length - a[1].length)
@@ -230,12 +274,18 @@ function batchCard(toOrder, config) {
       <div class="batch-go"><button type="submit" class="btn btn-primary" id="batch-go" disabled>Mark selected as ordered</button>
         <span id="batch-total" role="status"></span></div>
     </form>
-  </details>`;
+  </section>`;
 }
 
 function bindBatch(el, toOrder, rerender) {
   const form = el.querySelector('#batch-form');
   if (!form) return;
+  const opener = el.querySelector('#batch-open'), box = el.querySelector('#batch');
+  opener.addEventListener('click', () => {
+    box.hidden = !box.hidden;
+    opener.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) form.querySelector('input').focus();
+  });
   const go = form.querySelector('#batch-go');
   const picked = () => [...form.querySelectorAll('[name=pick]:checked')];
   const totals = new Map(toOrder.map((r) => [r.id, r.total]));
