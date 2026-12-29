@@ -265,6 +265,8 @@ export const pm = {
   /** 151: my own To Do item starts when I tick a step or add a file ('step' | 'file'): the item, or null when nothing moved; my last one-press move taken back. */
   startByItself: (itemId, why) => call('pm_start_by_itself', { p_item: itemId, p_why: why }),
   undoMove: (itemId) => call('pm_undo_move', { p_item: itemId }),
+  /** The checklist steps still to do of a few items, each item's in order: [{ item_id, text }]. */
+  stepsLeft: async (ids) => (ids.length ? unwrap(await supabase.from('pm_checklist').select('item_id, text').in('item_id', ids).eq('done', false).order('sort').order('id')) : []),
   rpc: (fn, args) => call(fn, args),   // for easyMoves.js, which the home screen uses with its own connection
   watch: (itemId, on) => call('pm_watch', { p_item: itemId, p_on: on }),
   link: (p) => call('pm_link', { p }),

@@ -1,15 +1,19 @@
 /**
  * Projects → My work: the 3D car and the Spaces (car.js), then what's on my plate, without needing to know how any project is set up. Overdue and due
  * soon first, what's blocked and why, what's waiting for my approval, and a quick way to move each item along.
- * Every list has the same columns, so titles, dates and statuses line up down the whole page. Select shows tick boxes.
+ * It starts with one thing: the item to do next (firstUp in shared/look.js, the same order as Today and the Inbox), who waits for it, its next
+ * step, and Start, Done or Stuck. Then the rest, what can go on before what can't. Select shows tick boxes, and that item among the others.
  * Under an item, who is waiting for it; and someone with nothing of their own is offered three jobs nobody has (151).
  * At the bottom: what I've worked on lately (changed in the last 30 days) and what I've opened lately on this device.
  */
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { relDay, firstNames, isProcess } from '../../projects/core.js';
-import { toDay, toISO, todayISO } from '../../projects/schedule.js';
-import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, can, toast, attempt, personName, waitingOn } from './kit.js';
+import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, ieInner, can, mayMoveItem, toast, attempt, personName, waitingOn } from './kit.js';
+import { daysTo, divisionDot, face, firstUp, kindTile, loadDivisionColors, nextCard, ring, workKind } from '../../../../shared/look.js';
+import { icon } from '../../../../shared/icons.js';
+import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../../easyMoves.js';
+import { supabase } from '../../supabase.js';
 import { carsAt, carFilter } from './cycles.js';
 import { askText, moreMenu, softReads } from '../../ui.js';
 import { rememberedGroup, rememberGroup } from '../../listBar.js';
@@ -41,48 +45,81 @@ export async function renderMyWork(el, { config, rerender }) {
   ]);
   const viewed = viewedRaw.sort((a, c) => viewedKeys.indexOf(a.key) - viewedKeys.indexOf(c.key));
   const projectIds = [...new Set([...mine, ...watching, ...workedOn, ...viewed].map((i) => i.project_id).concat(approvals.map((a) => a.project_id)))];
+  const open = mine.filter((i) => i.category !== 'done');
+  // Everything the first card needs is asked together with the rest: the page doesn't open later for it.
+  const around = load(aroundMine(b, open), { waiters: new Map(), after: new Map() }, 'who is waiting for your work');
+  const could = canBeNext(open);
+  const moves = could.length ? easyMoves(pm.rpc, { ids: could.map((i) => i.id) }).catch(() => new Map()) : new Map();
+  const steps = pm.stepsLeft(could.filter((i) => Number(i.steps) > Number(i.steps_done)).map((i) => i.id)).catch(() => []);
+  loadDivisionColors(supabase);
   const { cfgOf, per } = await shapesFor(b, projectIds);
   const toApprove = approvals.filter((a) => can(b, a.project_id, 'approve') && a.requested_by !== b.me);
   const asked = approvals.filter((a) => a.requested_by === b.me);
   const approvalItems = await pm.itemsByIds([...new Set([...toApprove, ...asked].map((a) => a.item_id))]);
   const itemById = new Map(approvalItems.map((i) => [i.id, i]));
 
-  const today = todayISO();
-  const soon = toISO(toDay(today) + 7);
   const recent = new Date(Date.now() - 14 * 864e5).toISOString();
-  const open = mine.filter((i) => i.category !== 'done');
   const done = mine.filter((i) => i.category === 'done' && (i.completed_at || '') >= recent).sort((a, c) => (a.completed_at < c.completed_at ? 1 : -1));
   const group = rememberedGroup('my-work', GROUPS, 'when');   // as it was left in this browser
+  const [{ waiters, after }, jobs, canMove, left] = await Promise.all([around, open.length ? [] : load(freeJobs(b), [], 'jobs nobody has'), moves, steps]);
+  const stopped = (i) => i.blocked || Number(i.open_deps) > 0;
+  open.sort(firstUp((i) => ({ due: i.due_date, holds: waiters.has(i.id), blocked: stopped(i) })));
+  const next = open.find((i) => !stopped(i) && isWork(i, cfgOf(i)?.typeById.get(i.type_id))) || null;
+  const nextMove = !next ? null : canMove.get(next.key) || (could.includes(next) ? null : (await easyMoves(pm.rpc, { ids: [next.id] }).catch(() => new Map())).get(next.key));
+  const divOf = (i) => i.division_id || b.subsystemById.get(i.subsystem_id)?.division_id || spaceDiv(b.projectById.get(i.project_id));
+  const spaceDiv = (p) => p?.division_id || b.subsystemById.get(p?.subsystem_id)?.division_id || '';
+  const [going, waiting] = [open.filter((i) => !stopped(i)), open.filter(stopped)];
   const sections = group === 'project'
-    ? [...new Set(open.map((i) => i.project_id))].map((id) => [b.projectById.get(id)?.name || 'Space', open.filter((i) => i.project_id === id), ''])
-    : group === 'status'
-      ? [['In progress', open.filter((i) => i.category === 'doing'), ''], ['Not started', open.filter((i) => i.category === 'todo'), '']]
-      : [
-          ['Overdue', open.filter((i) => i.due_date && i.due_date < today), 'is-bad'],
-          ['Blocked', open.filter((i) => i.blocked || Number(i.open_deps) > 0), 'is-warn'],
-          ['Due in the next 7 days', open.filter((i) => i.due_date && i.due_date >= today && i.due_date <= soon), ''],
-          ['In progress', open.filter((i) => i.category === 'doing' && !(i.due_date && i.due_date <= soon)), ''],
-          ['Up next', open.filter((i) => i.category === 'todo' && !(i.due_date && i.due_date <= soon)), ''],
-        ];
+    ? [...new Set(open.map((i) => i.project_id))].map((id) => [`${divisionDot(spaceDiv(b.projectById.get(id)))} ${esc(b.projectById.get(id)?.name || 'Space')}`, open.filter((i) => i.project_id === id)])
+    : group === 'status' ? [['In progress', open.filter((i) => i.category === 'doing')], ['Not started', open.filter((i) => i.category === 'todo')]]
+      : [[`${icon('bolt', 14)} Keep going`, going], [`${icon('hourglass', 14)} ${waiting.some((i) => i.category === 'doing') ? 'Can\'t go on yet' : 'Can\'t start yet'}`, waiting]];
 
-  const [waiters, jobs] = await Promise.all([load(waitingForMe(b, open), new Map(), 'who is waiting for your work'), open.length ? [] : load(freeJobs(b), [], 'jobs nobody has')]);
-  const row = (i, mainList = false) => {
+  /** One of my items: its status as a shape, what it is, what it waits on, and its date. */
+  const line = (i) => {
+    const c = cfgOf(i);
+    const first = (after.get(i.id) || [])[0];
+    const more = Number(i.open_deps) - 1;
+    const facts = [group === 'project' ? '' : `<span class="pm-line-space">${divisionDot(divOf(i))} <a href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${esc(b.projectById.get(i.project_id)?.name || '')}</a></span>`,
+      `<span${mayMoveItem(b, i) ? ` data-ie="status" data-ie-id="${esc(i.id)}" data-ie-look="word"` : ''}>${ieInner(b, c, i, 'status', 'word')}</span>`,
+      ['high', 'urgent'].includes(i.priority) ? ie(b, c, i, 'priority', 'word') : '', i.owner_id && i.owner_id !== b.me ? `<span>${esc(personName(b, i.owner_id))}</span>` : '',
+      waiters.has(i.id) ? `<span class="pm-waiters" title="${esc(waiters.get(i.id).title)}">${waiters.get(i.id).html}</span>` : ''].filter(Boolean);
+    return `<li class="pm-line${i === next ? ' is-next' : ''}" data-item="${esc(i.id)}" tabindex="-1">${pickBox(i)}${ie(b, c, i, 'status', 'shape')}
+      <div class="pm-line-main"><a class="pm-line-title" href="${itemHref(i.key)}" title="${esc(i.key)}">${esc(i.title)}</a><div class="pm-line-facts">${facts.join('')}</div></div>
+      <div class="pm-line-end">${Number(i.steps) ? `<span class="pm-with-ico pm-line-steps">${ring(Number(i.steps_done), Number(i.steps), { what: 'steps done' })}<span aria-hidden="true">${Number(i.steps_done)} of ${Number(i.steps)}</span></span>` : ''}${
+        i.blocked ? `<span class="chip-tone tone-red pm-with-ico pm-line-wait" title="${esc(i.blocked_reason || 'Blocked')}">${icon('stop', 13)}<span><span class="sr-only">Blocked: </span>${esc(i.blocked_reason || 'Blocked')}</span></span>` : ''}${
+        more >= 0 ? `<span class="chip-tone tone-amber pm-with-ico pm-line-wait" title="It can't go on until ${more ? 'they are' : 'that is'} finished">${icon('hourglass', 13)}<span>${first ? `After ${esc(first.title)}${more ? ` and ${more} more` : ''}` : `After ${more + 1} other item${more ? 's' : ''}`}</span></span>` : ''}</div>
+      <span class="pm-line-due">${ie(b, c, i, 'due', 'short')}</span></li>`;
+  };
+  const lines = ([title, list]) => (list.length ? `<section class="pm-lines-part"><h2>${title}</h2><ul>${list.map(line).join('')}</ul></section>` : '');
+
+  /** The one thing to do next, with the same buttons as Today (151). A request in a making Space has its own page for that. */
+  const nextUp = () => {
+    if (!next) return '';
+    const type = cfgOf(next)?.typeById.get(next.type_id);
+    const m = nextMove;
+    const step = left.find((s) => s.item_id === next.id);
+    const who = waiters.get(next.id);
+    const act = !m || m.process ? '' : m.start ? ['doing', 'Start'] : m.done ? ['done', 'Done'] : '';
+    return nextCard({
+      why: 'Next up for you', title: next.title, href: itemHref(next.key), tileHtml: kindTile(workKind(type), { size: 'lg', name: type?.name || '' }),
+      factsHtml: [next.due_date ? ie(b, cfgOf(next), next, 'due', 'short') : '', ['high', 'urgent'].includes(next.priority) ? ie(b, cfgOf(next), next, 'priority', 'word') : '', who ? `<span class="pm-next-who" title="${esc(who.title)}"><span class="pm-faces" aria-hidden="true">${who.ids.slice(0, 2).map((u) => face(personName(b, u), { alone: false })).join('')}</span><span>${who.html}</span></span>` : '',
+        step ? `<span class="pm-with-ico pm-next-step">${ring(Number(next.steps_done), Number(next.steps), { what: 'steps done' })}<span>${Number(next.steps_done) ? 'Next' : 'First'} step: ${esc(step.text)}</span></span>` : ''].join(''),
+      actionsHtml: `${m?.edit && !m.process ? '<button type="button" class="btn" data-next-do="stuck">Stuck</button>' : ''}${act ? `<button type="button" class="btn btn-primary" data-next-do="${act[0]}">${act[1]}</button>` : `<a class="btn btn-primary" href="${itemHref(next.key)}">Open it</a>`}`,
+    });
+  };
+
+  // the other work, further down: a table, so titles, dates and statuses line up
+  const row = (i) => {
     const c = cfgOf(i);
     const p = b.projectById.get(i.project_id);
     return `<tr data-item="${esc(i.id)}" tabindex="-1"><td class="pm-sel-cell">${pickBox(i)}</td>
       <td class="pm-mine-title">${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}" title="${esc(i.title)}">${esc(i.title)}</a> <a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>${
-        ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}${(mainList && waiters.get(i.id)) || ''}</td>
+        ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}</td>
       <td class="pm-mine-space"><a href="${projectHref(p?.key || '')}">${esc(p?.name || '')}</a></td>
       <td class="pm-mine-wait">${waitingOn(i)}</td><td class="pm-mine-due">${ie(b, c, i, 'due', 'days')}</td><td class="pm-mine-status">${ie(b, c, i, 'status')}</td></tr>`;
   };
   const HEAD = '<thead><tr><th class="pm-sel-cell"><span class="sr-only">Select</span></th><th>Title</th><th class="pm-mine-space">Space</th><th class="pm-mine-wait">Waiting on</th><th class="pm-mine-due">Due</th><th class="pm-mine-status">Status</th></tr></thead>';
   const table = (body) => `<div class="table-wrap"><table class="table pm-table pm-mine">${HEAD}${body}</table></div>`;
-  // an item can be both overdue and blocked: it shows once, under the first that fits
-  const placed = new Set();
-  const block = ([title, list, tone]) => {
-    const rows = list.filter((i) => !placed.has(i.id) && placed.add(i.id));
-    return rows.length ? `<tbody class="${tone}"><tr class="pm-mine-group"><td class="pm-sel-cell"></td><th colspan="5" scope="rowgroup">${esc(title)} <span class="muted">${rows.length}</span></th></tr>${rows.map((i) => row(i, true)).join('')}</tbody>` : '';
-  };
   const approvalRow = (a, mineToDecide) => {
     const it = itemById.get(a.item_id);
     if (!it) return '';
@@ -93,16 +130,22 @@ export async function renderMyWork(el, { config, rerender }) {
       <div class="pm-work-act">${mineToDecide ? `<button type="button" class="btn btn-sm btn-primary" data-approve="${esc(a.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(a.id)}">Send back</button>` : '<span class="chip-tone tone-amber">Waiting for approval</span>'}</div></li>`;
   };
 
-  el.innerHTML = `${carPart(b, model)}${header('My work', `${open.length} open item${open.length === 1 ? '' : 's'} where you're the owner or a collaborator.`,
+  const lateN = open.filter((i) => daysTo(i.due_date) < 0).length;
+  const spaces = carPart(b, model);
+  const drawn = spaces.includes('pm-car-stage');
+  // On a phone the list of Spaces is under the work. Under the 3D car is a strip of the page: the card sits in it.
+  const below = !drawn && matchMedia('(max-width: 760px)').matches;
+  el.innerHTML = `${below ? '' : spaces}${drawn ? nextUp() : ''}${header('My work', open.length ? `${open.length} open${lateN ? `, ${lateN === open.length ? (lateN === 1 ? 'and it is' : 'all') : `${lateN} of them`} late` : ''}` : '',
     `<label class="inline-field">Group by <select id="mw-group">${GROUPS.map(([k, l]) => `<option value="${k}" ${group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
      ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All Spaces</a>'])}`)}
     ${load.note()}
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
+    ${drawn ? '' : nextUp()}
     ${toApprove.length ? `<section class="card pm-work-group is-warn"><h2>Waiting for your approval <span class="muted">${toApprove.length}</span></h2><ul class="pm-work-list">${toApprove.map((a) => approvalRow(a, true)).join('')}</ul></section>` : ''}
-    ${open.length ? table(sections.map(block).join('')) : jobs.length ? freeCard(jobs) : emptyState(b)}
+    ${open.length ? `<div class="card pm-lines${next && open.length === 1 ? ' is-one' : ''}">${sections.map(lines).join('')}</div>` : jobs.length ? freeCard(jobs) : emptyState(b)}
     ${asked.length ? `<section class="card pm-work-group"><h2>You asked for approval <span class="muted">${asked.length}</span></h2><ul class="pm-work-list">${asked.map((a) => approvalRow(a, false)).join('')}</ul></section>` : ''}
     ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
-      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map((i) => row(i)).join('')}</tbody>`))}`;
+      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}${below ? spaces : ''}`;
   bindCar(el, b, model);
   el.classList.toggle('is-picking', view.picking);
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
@@ -133,6 +176,8 @@ export async function renderMyWork(el, { config, rerender }) {
   bindSelection(el, { b, items: () => all, cfgOf, done: rerender });
   bindQuickAdd(el, { b, done: rerender });
   el.addEventListener('click', async (e) => {
+    const go = e.target.closest('[data-next-do]');
+    if (go) return void doNext(go, nextMove, rerender);
     const take = e.target.closest('[data-take]');
     if (take) {
       const job = jobs.find((j) => j.item.id === take.dataset.take).item;
@@ -151,28 +196,67 @@ export async function renderMyWork(el, { config, rerender }) {
   });
 }
 
+/** Start, Done or Stuck on the first card; then the page is drawn again, with what comes next. */
+async function doNext(btn, m, rerender) {
+  const all = [...btn.parentElement.children];
+  const say = (text, back) => toast(text, 'ok', { undo: async () => { if (await attempt(back, 'Put back.')) rerender(); } });
+  all.forEach((x) => (x.disabled = true));
+  try {
+    if (btn.dataset.nextDo === 'stuck') {
+      const why = await stuck(pm.rpc, m);
+      if (why === null) return;
+      say(`"${m.title}" is waiting now.`, () => unstick(pm.rpc, m));
+    } else {
+      const r = await press(pm.rpc, m, btn.dataset.nextDo);
+      if (!r) return;
+      if (r.open) return void (location.hash = itemHref(m.key));
+      if (r.pending) toast('Sent for approval.');
+      else say(`"${m.title}" is ${btn.dataset.nextDo === 'done' ? 'done' : 'started'}.`, () => undoMove(pm.rpc, m));
+    }
+    await rerender();
+    document.querySelector('[data-next] .btn-primary')?.focus({ preventScroll: true });
+  } catch (err) {
+    toast(notSaved(err), 'bad');
+  } finally {
+    all.forEach((x) => (x.disabled = false));
+  }
+}
+
+/** Something to sit down and do: not a heading with work under it (epic), and not a milestone. */
+const isWork = (i, type) => !Number(i.children) && type?.level !== 0 && !type?.is_milestone;
+/** The items one of which comes first (firstUp): what is late, else what is due soonest. Never what can't go on. */
+function canBeNext(open) {
+  const free = open.filter((i) => !i.blocked && !Number(i.open_deps) && isWork(i)).sort(firstUp((i) => ({ due: i.due_date })));
+  const late = free.filter((i) => daysTo(i.due_date) < 0);
+  return (late.length ? late : free.filter((i) => (i.due_date || '') === (free[0].due_date || ''))).slice(0, 100);
+}
 /**
- * 151: who is waiting for my open items: Map(item id → the line under it). The owners of up to two unfinished items that wait on it, then
- * how many more. Items in Spaces I can't open don't come back from the database, so they are neither named nor counted.
+ * What my open items hang together with, in one question: { waiters, after }.
+ *   waiters: who waits for them (151): Map(item id → { ids, html: "X and Y are waiting for this", title }): the owners of unfinished items that
+ *            wait on it, two by name, then how many more. after: Map(item id → the unfinished items that come first).
+ * Items in Spaces I can't open don't come back from the database, so they are neither named nor counted.
  */
-async function waitingForMe(b, open) {
-  const mine = new Map(open.filter((i) => i.owner_id === b.me).map((i) => [i.id, i]));
-  if (!mine.size) return new Map();
-  const deps = (await pm.deps([...new Set([...mine.values()].map((i) => i.project_id))])).filter((d) => mine.has(d.from_item));
-  const ids = [...new Set(deps.map((d) => d.to_item))];
-  const next = new Map();
-  for (let n = 0; n < ids.length; n += 100) (await pm.itemsByIds(ids.slice(n, n + 100))).forEach((i) => next.set(i.id, i));
+async function aroundMine(b, open) {
+  const [waiters, after] = [new Map(), new Map()];
+  const mine = new Set(open.filter((i) => i.owner_id === b.me).map((i) => i.id));
+  const held = new Set(open.filter((i) => Number(i.open_deps)).map((i) => i.id));
+  const spaces = [...new Set(open.filter((i) => mine.has(i.id) || held.has(i.id)).map((i) => i.project_id))];
+  if (!spaces.length) return { waiters, after };
+  const deps = (await pm.deps(spaces)).filter((d) => mine.has(d.from_item) || held.has(d.to_item));
+  const ids = [...new Set(deps.flatMap((d) => [mine.has(d.from_item) && d.to_item, held.has(d.to_item) && d.from_item]).filter(Boolean))];
+  const others = new Map();
+  await Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, (_, n) => pm.itemsByIds(ids.slice(n * 100, n * 100 + 100)).then((l) => l.forEach((i) => i.category !== 'done' && others.set(i.id, i)))));
   const nameOf = firstNames(b.people);
-  const lines = new Map();
-  for (const id of mine.keys()) {
-    const items = deps.filter((d) => d.from_item === id).map((d) => next.get(d.to_item)).filter((i) => i && i.category !== 'done' && i.owner_id && i.owner_id !== b.me);
+  for (const id of held) after.set(id, deps.filter((d) => d.to_item === id).map((d) => others.get(d.from_item)).filter(Boolean));
+  for (const id of mine) {
+    const items = deps.filter((d) => d.from_item === id).map((d) => others.get(d.to_item)).filter((i) => i && i.owner_id && i.owner_id !== b.me);
     const who = [...new Set(items.map((i) => i.owner_id))];
     if (!who.length) continue;
     const names = who.slice(0, 2).map((u) => `<b>${esc(nameOf(u))}</b>`);
     const more = who.length - names.length;
-    lines.set(id, `<span class="pm-waiters" title="${esc(items.map((i) => `${personName(b, i.owner_id)}: ${i.title}`).join('\n'))}">${more ? `${names.join(', ')} and ${more} more` : names.join(' and ')} ${who.length === 1 ? 'is' : 'are'} waiting for this</span>`);
+    waiters.set(id, { ids: who, title: items.map((i) => `${personName(b, i.owner_id)}: ${i.title}`).join('\n'), html: `${more ? `${names.join(', ')} and ${more} more` : names.join(' and ')} ${who.length === 1 ? 'is' : 'are'} waiting for this` });
   }
-  return lines;
+  return { waiters, after };
 }
 
 /**

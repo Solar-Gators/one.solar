@@ -13,8 +13,8 @@ can set up a completely new kind of project without a developer.
 
 | Page | What it's for |
 | --- | --- |
-| **My work** | The 3D car, with every Space you can see listed beside it: click a subsystem on the car, or its name, to open its Space (see The car below). Then what's on your plate: overdue, blocked (and why), due soon, in progress, up next; what's waiting for your approval; every list has the same columns (title, Space, what it's waiting on, due, status). **Select** shows tick boxes to change several. "Copy what I finished" gives a plain list for a self-evaluation or report. |
-| **Projects** | Every project you can see, by car cycle, with how each is doing. **New project** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
+| **My work** | The 3D car, with every Space you can see listed beside it: click a subsystem on the car, or its name, to open its Space (see The car below). Then **Next up for you**: the one thing to do now, who is waiting for it, its next step, and Start, Done or Stuck. It is what is late and holds someone up, then what is late, then what is due soonest; never something that is blocked or waits for other work, an epic or a milestone. Under it the rest: *Keep going*, then *Can't start yet* with what each one waits for. What's waiting for your approval is above them. **Select** shows tick boxes to change several. On a phone the list of Spaces is under your work. "Copy what I finished" gives a plain list for a self-evaluation or report. |
+| **Spaces** | Every Space you can see, by division, in the division's color (chosen on the CE Scope Map) and with its subsystem's icon. A card says what is open, late, blocked and free to take (work without an owner), when the next milestone is, its lead, and its newest update. **New Space** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
 | **A Space** | Its tabs, in this order on every screen: Board (where a Space always opens), Timeline, Calendar, List, Files, Overview, and the gear for Settings. Old addresses (`…/summary`, `…/backlog`, `…/docs`, `settings/details`) still open the right page. |
 | **Overview** | How it stands, in sentences that open the items they count: done, late, blocked, no owner, due in 7 days. Then what's coming up, what's finished under each epic or subsystem, people, orders and budget, and what changed lately. |
 | **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. ⋯ → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
@@ -102,7 +102,7 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 - **Under each title:** its Orders requests with where they are now, and how many files are linked. Orders you can't open
   aren't shown.
 - **Space updates:** On track, At risk or Off track with a few words, at the top of a Space's Overview and on its card in
-  Spaces. Everyone who can see the Space reads them; people who can change its settings post them. Older ones are kept.
+  Spaces (point at it to see when it's from). Everyone who can see the Space reads them; people who can change its settings post them. Older ones are kept.
   After 14 days without one the card says "Update missing"; nobody gets a message about it.
 
 ### An item
@@ -307,6 +307,10 @@ and key start as Build and MAKE.
   goes to a builder of its process or somebody who manages the Space; handing over the list too makes the next person one.
 - The steps: Requested → Reviewing → In progress → Ready to pickup → Done, or Not made. Whoever reviews or starts a request owns it.
   Going back and *Can't make it* need a reason; *Ready to pickup* needs the good pieces and where they are. Both are in the requester's notice.
+- A request's page opens with one card (`request.js`): its picture, the steps, one line that says who is making it or where it is, and the moves
+  this person may make. The next step is orange only for the person it waits for: the requester when it's ready, else its builder. What was asked is
+  in chips there; a priority, "Done means", a checklist and the rest are under *Show everything*. The place is the words of *Ready to pickup*.
+- The Build board has no *+ Add an item* under its columns: a request needs its form (*New request*). Its cards are the board's own (`card.js`).
 - *What we ask for* holds a process's questions: their order, required / optional / not asked, and the hint under each, with the real form
   beside it. A **file** question takes the file types ticked for it (STL, 3MF, STEP, DXF, PDF, pictures, other). Requests already sent keep
   their answers: a question that has some can be taken off the form, not deleted.

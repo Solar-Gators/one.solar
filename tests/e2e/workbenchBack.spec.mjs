@@ -28,10 +28,10 @@ test('the name at the top left, the side menu, "‹ Workbench" in a narrow windo
   }
 
   // Back: where I was in the list
-  await page.locator('.pm-mine a', { hasText: 'Job 29' }).first().scrollIntoViewIfNeeded();
+  await page.locator('.pm-lines a', { hasText: 'Job 29' }).first().scrollIntoViewIfNeeded();
   const [y] = await still(page, () => scrollY);
   expect(y).toBeGreaterThan(300);
-  await page.locator('.pm-mine a', { hasText: 'Job 29' }).first().click();
+  await page.locator('.pm-lines a', { hasText: 'Job 29' }).first().click();
   await expect(page.locator('.pm-item')).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await page.goBack();

@@ -215,9 +215,11 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   expect((await sql(page, `select 1 from attachments where pm_item_id = $1 and picture is not null`, [kept[0].id])).length).toBe(2);
   // the requester is offered only their own move
   await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
-  await expect(page.locator('#app')).toContainText('Requester');
-  // on its page: the pictures in the text, no Pictures question and nothing in Files & links
-  const shown = page.locator('[data-desc-card] img');
+  await expect(page.locator('.pm-make-people')).toContainText(`Asked by ${RAE.name}`);
+  await expect(page.locator('[data-make-move]')).toHaveText(['Withdraw']);
+  // on its page: the first picture at the top, the others in the text, no Pictures question and nothing in Files & links
+  await expect(page.locator('[data-desc-card] img')).toHaveCount(1);
+  const shown = page.locator('[data-request] .pm-make-pic img, [data-desc-card] img');
   await expect(shown).toHaveCount(2);
   await expect.poll(() => shown.first().evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await expect(answer('pictures')).toHaveCount(0);
@@ -250,13 +252,10 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   }
   await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
   const step = async (now, name) => {
-    await expect(page.locator('.pm-top .os-step.is-now')).toContainText(now);
-    await expect(async () => {   // the page may still be drawing itself again after the last move
-      if (!(await page.locator('.pm-pick-opt').count())) await page.locator('.pm-top [data-ie="status"]').first().click({ timeout: 3000 });
-      await page.locator('.pm-pick-opt', { hasText: name }).first().click({ timeout: 3000 });
-    }).toPass({ timeout: 40_000 });
+    await expect(page.locator('[data-request] .os-step.is-now')).toContainText(now);
+    await page.locator('[data-request] [data-make-move]', { hasText: name }).click();
   };
-  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('Requested');
+  await expect(page.locator('[data-request] .os-step.is-now')).toContainText('Requested');
   // its card on the board says what is asked for and by whom, and has the button to take it
   await page.goto('about:blank');
   await open(page, '/projects/#/projects/p/MAKE/board', '.pm-card');
@@ -284,6 +283,8 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   // ---- picked up
   await signIn(page, RAE);
   await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
+  await expect(page.locator('[data-request] [data-next]')).toContainText('Ready for you to pick up');
+  await expect(page.locator('[data-request] [data-next]')).toContainText('On the example shelf. 4 good pieces.');
   await step('Ready to pickup', 'Got it');
   await expect.poll(async () => (await sql(page, `select s.name from pm_items i join pm_statuses s on s.id = i.status_id where i.key = 'MAKE-1'`))[0].name).toBe('Done');
   expect(problems).toEqual([]);

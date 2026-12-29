@@ -31,7 +31,7 @@ function groups(b) {
 const spaceOf = (b, sub) => b.projects.filter((p) => !p.archived_at && p.subsystem_id === sub).sort((x, y) => (x.created_at < y.created_at ? -1 : 1))[0];
 const SMALL = 4;   // the most small bays; with more Spaces than that, the last one holds the names of the rest
 /** The Space where parts are made (Build), by its key: a key is given once and can't change, so it may be called anything. */
-const MAKE = 'MAKE';
+export const MAKE = 'MAKE';
 const smallKind = (b, p) => (p.key === MAKE ? 'printing' : kindOf(b.subsystemById.get(p.subsystem_id)?.name || p.name));
 
 /**

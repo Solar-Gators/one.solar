@@ -14,7 +14,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | A Workbench kind of work | `kindTile(workKind(type), { name: type.name })` |
 | **Vendor**: two letters on white | `vendorTile('Digi-Key')` |
 | **Status in a list** | `statusPill({ name, color, category, fill })`. In Workbench: `statusChip(status)`, which knows the fill |
-| The shape alone, and how full each step is | `statusShape(fill, { size, name })`; `stepFills(steps)` |
+| The shape alone, and how full each step is | `statusShape(fill, { size, name })`, or `statusMark(status)` for a Workbench status; `stepFills(steps)` |
 | **The way something goes**, on its page | `stepPath(steps, nowId, { look: 'under' / 'line', label })`. A step: `{ id, name, category, subHtml, press, stopped }` |
 | The same as a thin line, in a row | `track(done, of, { back, name })` |
 | **Ring**, "2 of 4" | `ring(2, 4, { size, inside, what: 'steps' })` |

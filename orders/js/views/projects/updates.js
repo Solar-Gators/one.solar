@@ -7,22 +7,26 @@ import { pm } from '../../projects/api.js';
 import { relDay, standupText, firstNames } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { can, formDialog, rich, toast } from './kit.js';
+import { icon } from '../../../../shared/icons.js';
 
-export const HEALTH = { on_track: ['On track', 'green'], at_risk: ['At risk', 'amber'], off_track: ['Off track', 'red'] };
+export const HEALTH = { on_track: ['On track', 'green', 'check'], at_risk: ['At risk', 'amber', 'clock'], off_track: ['Off track', 'red', 'stop'] };
 const STALE_DAYS = 14;
 const chip = (health) => `<span class="chip-tone tone-${HEALTH[health][1]}">● ${HEALTH[health][0]}</span>`;
 const when = (u) => `<span class="muted small" title="${esc(fmtDateTime(u.created_at))}">${esc(relDay(localDay(u.created_at)))}</span>`;
 const localDay = (at) => { const d = new Date(at); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
 const old = (at) => Date.now() - Date.parse(at) > STALE_DAYS * 864e5;
 
-/** The line on a Space's card: its newest update, or "Update missing" after two weeks without one. */
-export function updateLine(space, u) {
+/** On a Space's card: how it's going, from its newest update; "Update missing" after two weeks without one. */
+export function updateChip(space, u) {
   if (space.archived_at) return '';
-  if (!u || old(u.created_at)) {
-    return u || old(space.created_at) ? `<div class="pm-upd-line"><span class="chip-tone tone-gray">○ Update missing</span> <span class="muted small">${u ? `last one ${esc(relDay(localDay(u.created_at)))}` : 'none yet'}</span></div>` : '';
-  }
+  if (u && !old(u.created_at)) return `<span class="chip-tone tone-${HEALTH[u.health][1]} pm-with-ico" title="${esc(`Update from ${relDay(localDay(u.created_at))}`)}">${icon(HEALTH[u.health][2], 13)}${HEALTH[u.health][0]}</span>`;
+  return u || old(space.created_at) ? `<span class="chip pm-with-ico" title="${esc(u ? `The last one was ${relDay(localDay(u.created_at))}` : 'None yet')}">${icon('clock', 13)}Update missing</span>` : '';
+}
+/** … and its words. */
+export function updateWords(space, u) {
+  if (space.archived_at || !u || old(u.created_at)) return '';
   const text = plainText(u.body);
-  return `<div class="pm-upd-line">${chip(u.health)} ${when(u)}<div class="pm-upd-text">${esc(text.length > 140 ? `${text.slice(0, 140).trimEnd()}…` : text)}</div></div>`;
+  return text && `<p class="pm-upd-text">${esc(text.length > 140 ? `${text.slice(0, 140).trimEnd()}…` : text)}</p>`;
 }
 
 /** The card at the top of a Space's Overview ('' when there's nothing to read and nothing you could post). */

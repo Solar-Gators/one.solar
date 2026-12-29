@@ -72,6 +72,8 @@ await test('a status fills in its workflow\'s order: empty before the start, a t
   assert.match(look.statusPill(Object.assign(a[1], { name: 'Doing', color: 'blue' })), /data-category="doing" style="--step:33%">Doing/);
   assert.match(look.statusPill(Object.assign(b[1], { name: 'Doing', color: 'blue' })), /--step:50%/);
   assert.equal(look.statusPill(null), '');
+  assert.match(look.statusMark(b[1], { size: 20 }), /is-on" style="--step:50%;--size:20px" role="img" aria-label="Doing"/);
+  assert.equal(look.statusMark(null), '');
 });
 
 await test('a path: what is past, where it is, what may be pressed, and a long one shows three steps', () => {

@@ -16,7 +16,7 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
 import { bindInline, saveField, redrawItem, makeMove } from './inline.js';
-import { itemTop, dependsPicture, whereItStands, around, stepsFact } from './itemTop.js';
+import { itemTop, dependsPicture, whereItStands, around, holdLines, stepsFact } from './itemTop.js';
 import { changeRow, commentRow, foldOlder } from '../../activity.js';
 import { icon } from '../../../../shared/icons.js';
 import { kindTile, workKind, ring } from '../../../../shared/look.js';
@@ -24,7 +24,7 @@ import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
 import { itemFiles, addBox } from './itemFiles.js';
 import { filesIn } from '../../attachments.js';
-import { forText } from '../../textPictures.js';
+import { forText, choosePictures } from '../../textPictures.js';
 import { answerHtml, answerBox, answersOf, giveFiles, isAnswer } from '../../answers.js';
 import { renderItemFiles, isSpDoc } from './spFiles.js';
 import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems } from '../../related.js';
@@ -33,6 +33,7 @@ import { recentItems } from './command.js';
 import { closeAfter } from '../../peek.js';
 import { api } from '../../api.js';
 import { enterPosts, enterHint, touchKeyboard } from '../../enterPosts.js';
+import { requestCard, requestTile, fileChips, quietField, besidesPicture } from './request.js';
 import { itemAlumni, showAlumniHref } from './alumni.js';
 import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
@@ -171,17 +172,20 @@ export async function renderItem(el, { config, params, rerender }) {
     return col ? item[col] === null || item[col] === undefined || item[col] === '' : !read(k);
   };
   const prefs = itemPrefs();
-  const sections = viewLayout.map((s) => ({ title: s.title, rows: s.fields.map((f) => [f.key, INLINE[f.key] && !item.archived_at ? ie(b, cfg, item, INLINE[f.key], f.key === 'owner' ? 'name' : '') : read(f.key)]).filter(([, v]) => v !== null) }));
+  const process = isProcess(cfg, type);   // 148: a request has a requester and a builder; its card (request.js) says who, when and what is next
+  const sections = viewLayout.map((s) => ({ title: s.title, rows: s.fields.map((f) => [f.key, INLINE[f.key] && !item.archived_at ? ie(b, cfg, item, INLINE[f.key], f.key === 'owner' ? 'name' : f.key === 'due_date' && process ? 'date' : '') : read(f.key)]).filter(([, v]) => v !== null) }));
   const allRows = sections.flatMap((s) => s.rows);
+  const all = !process || opened.has(`${item.id}:all`);
+  if (!all) sections.splice(0, sections.length, { title: '', rows: allRows.filter(([k]) => !quietField(cfg, item, k)) });
   // who, when and how urgent are in the card under the title (itemTop.js), so not here too; nor a progress of 0% beside a checklist's own count
-  const facts = ['owner', 'due_date', ...(item.priority === 'medium' ? [] : ['priority'])].map((k) => allRows.find(([q]) => q === k)).filter(Boolean);
+  const about = process ? besidesPicture(item.description) : item.description;
+  const facts = process ? [] : ['owner', 'due_date', ...(item.priority === 'medium' ? [] : ['priority'])].map((k) => allRows.find(([q]) => q === k)).filter(Boolean);
   if (checks.steps().length && !Number(item.progress)) sections.forEach((s) => (s.rows = s.rows.filter(([k]) => k !== 'progress')));
   sections.forEach((s) => (s.rows = s.rows.filter((q) => !facts.includes(q))));
   const pinned = prefs.pinned.map((k) => allRows.find(([r]) => r === k)).filter((q) => q && !facts.includes(q));
   // C2: empty fields are folded away (unless you choose to see them), except ones you can fill in right here
   const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && (!(INLINE[k] && mayEdit) || k === 'estimate_hours' || k === 'progress');
   const emptyCount = allRows.filter((q) => !facts.includes(q) && foldable(q[0])).length;
-  const process = isProcess(cfg, cfg.typeById.get(item.type_id));   // 148: a request has a requester and a builder
   const askedAs = process ? layoutFor(cfg, item.type_id, 'create').flatMap((s) => s.fields) : [];
   const labelOf = (k) => (process && k === 'owner' ? 'Builder' : askedAs.find((q) => q.key === k)?.label || fieldLabel(k, cfg.fields));
   const dlRow = ([k, v]) => {
@@ -198,7 +202,7 @@ export async function renderItem(el, { config, params, rerender }) {
       const rows = s.rows.filter(([k]) => !prefs.pinned.includes(k) && !(prefs.hideEmpty && foldable(k)));
       return rows.length ? `<h3>${esc(s.title || 'Details')}</h3><dl class="pm-dl">${rows.map(dlRow).join('')}</dl>` : '';
     }).join('')
-    + (emptyCount ? `<p class="pm-side-tools"><button type="button" class="btn btn-sm btn-ghost" data-hide-empty>${prefs.hideEmpty ? `Show ${emptyCount} empty field${emptyCount === 1 ? '' : 's'}` : 'Hide empty fields'}</button></p>` : '');
+    + (emptyCount && all ? `<p class="pm-side-tools"><button type="button" class="btn btn-sm btn-ghost" data-hide-empty>${prefs.hideEmpty ? `Show ${emptyCount} empty field${emptyCount === 1 ? '' : 's'}` : 'Hide empty fields'}</button></p>` : '');
 
   // What comes first and what comes after, as a picture (itemTop.js). How they're linked is said only when it isn't the usual "starts after the first one finishes"
   const depWords = (d) => `${d.kind === 'FS' ? '' : DEP_KINDS[d.kind]}${d.lag_days ? `${d.kind === 'FS' ? '' : ', '}${d.lag_days > 0 ? '+' : ''}${d.lag_days} working day${Math.abs(d.lag_days) === 1 ? '' : 's'}` : ''}`;
@@ -248,7 +252,11 @@ export async function renderItem(el, { config, params, rerender }) {
   const alumni = await askAlumni;
   const iWatch = watchers.includes(b.me);
   const watchTitle = `${iWatch ? 'You\'re watching' : 'Watch'} (${watchers.length ? watchers.map((id) => personName(b, id)).join(', ') : 'nobody yet'})`;
+  const [mayWait, mayAccept] = [mayEdit && !item.blocked && item.category !== 'done', item.category === 'done' && !item.accepted_at && may('approve')];
   const menu = [
+    process ? '<button type="button" data-view-steps>How it works</button>' : '',
+    process && mayWait ? '<button type="button" data-block="1">Waiting on…</button>' : '',
+    process && mayAccept ? '<button type="button" data-accept="1">Review and accept</button>' : '',
     '<button type="button" data-copy-link>Copy link</button>',
     may('create') && !project.archived_at ? '<button type="button" data-copy-item>Copy this item</button>' : '',
     may('edit') && !item.archived_at ? '<button type="button" data-move-project>Move to another Space</button>' : '',
@@ -264,7 +272,7 @@ export async function renderItem(el, { config, params, rerender }) {
     related: x.children.length + x.depsIn.length + x.depsOut.length > 0 || cardOpen('related'),
     files: x.refs.length + x.hiddenRefs.length + relatedFrom.length + x.links.length > 0 || cardOpen('files'),
   };
-  const adds = [mayEdit && !shows.checklist && ['checklist', 'Checklist'], may('create') && !item.archived_at && !shows.related && ['related', 'Sub-item'],
+  const adds = !all ? [] : [mayEdit && !shows.checklist && ['checklist', 'Checklist'], may('create') && !item.archived_at && !shows.related && ['related', 'Sub-item'],
     may('plan') && !item.archived_at && !shows.related && ['dependency', 'Dependency'], (mayEdit || (may('create') && !item.archived_at)) && !shows.files && ['files', 'File or link']].filter(Boolean);
 
   // with dependencies and nothing under it yet, adding something under it is one button beside "+ Dependency"
@@ -278,14 +286,14 @@ export async function renderItem(el, { config, params, rerender }) {
         : 'Only people who work in this Space change its work.'} <button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button></div>`;
 
   el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${esc(lastAt(projectHref(project.key)))}" data-up>‹ ${esc(project.name)}</a>
-    ${header(`${type ? kindTile(workKind(type), { name: type.name }) : ''} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
+    ${header(`${process ? requestTile(type) : type ? kindTile(workKind(type), { name: type.name }) : ''} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
       `<button type="button" class="pm-key pm-key-copy" data-copy-link title="Copy a link to ${esc(item.key)}">${esc(item.key)}</button> · ${esc(type?.name || '')}${item.program_id && b.programs.find((g) => g.id === item.program_id) ? ` · <span class="pm-item-car" title="The car cycle this is for">${esc(b.programs.find((g) => g.id === item.program_id).name)}</span>` : ''}
         ${item.archived_at ? '<span class="chip-tone tone-gray">Archived</span>' : ''}`,
-      `${mayEdit && !item.blocked && item.category !== 'done' ? '<button type="button" class="btn btn-ghost pm-wait-btn" data-block="1" title="Say who or what this is waiting on">Waiting on…</button>' : ''}
+      `${mayWait && !process ? '<button type="button" class="btn btn-ghost pm-wait-btn" data-block="1" title="Say who or what this is waiting on">Waiting on…</button>' : ''}
        <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
-    ${itemTop(b, cfg, item, { rows: facts.map(([k]) => k), ownerWord: labelOf('owner'), steps: checks.steps(), x, otherById, pending: !!pending })}
+    ${process ? requestCard(b, cfg, item, { events: x.events, mayEdit, pending: !!pending, holdHtml: holdLines(b, item, around(x, otherById)) }) : itemTop(b, cfg, item, { rows: facts.map(([k]) => k), ownerWord: labelOf('owner'), steps: checks.steps(), x, otherById, pending: !!pending })}
     ${readOnly}
     ${pending ? `<div class="alert alert-info pm-approval"><strong>Waiting for approval:</strong> ${esc(personName(b, pending.requested_by))} asked for "${esc(cfg.transitions.find((t) => t.id === pending.transition_id)?.name || 'a move')}" ${esc(relDay(pending.requested_at))}.
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
@@ -293,19 +301,19 @@ export async function renderItem(el, { config, params, rerender }) {
     ${item.blocked ? `<div class="alert alert-error"><strong>⛔ Blocked.</strong> ${esc(item.blocked_reason ? waitWords(item) : 'No reason given.')}${mayEdit ? ` <span class="pm-wait-acts"><button type="button" class="btn btn-sm btn-ghost" data-block="1">${item.blocked_reason ? 'Change' : 'Say why'}</button><button type="button" class="btn btn-sm btn-ghost" data-block="0">Not blocked any more</button></span>` : ''}</div>` : ''}
     ${lost.map((d) => `<div class="alert alert-error"><strong>This part isn't coming:</strong> <a href="${esc(appUrl(d.path))}">${esc(d.code)}</a>${d.title ? ` (${esc(d.title)})` : ''} was ${esc(d.status.toLowerCase())}. ${esc(d.detail || '')}
         ${mayEdit ? '<div class="small">Order it again and link the new order, then remove the old one under Files &amp; links.</div>' : ''}</div>`).join('')}
-    ${item.category === 'done' ? `<div class="alert ${item.accepted_at ? 'alert-success' : 'alert-info'} pm-accept">${item.accepted_at
+    ${item.category === 'done' && (!process || item.accepted_at) ? `<div class="alert ${item.accepted_at ? 'alert-success' : 'alert-info'} pm-accept">${item.accepted_at
       ? `<strong>Finished and accepted.</strong> Reviewed by ${esc(personName(b, item.accepted_by))} on ${esc(fmtDate(item.accepted_at))}.${may('approve') ? ' <button type="button" class="btn btn-sm btn-ghost" data-accept="0">Withdraw</button>' : ''}`
       : `<strong>Finished${item.completed_at ? ` on ${esc(fmtDate(item.completed_at))}` : ''}.</strong> Not formally reviewed yet.${may('approve') ? ' <button type="button" class="btn btn-sm btn-primary" data-accept="1">Review and accept</button>' : ''}`}</div>` : ''}
 
     <div class="pm-item">
       <div class="pm-item-main">
         <section class="card" data-desc-card><h2>${process ? esc(labelOf('description')) : 'What\'s expected'} ${mayEdit && item.description ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
-          <div data-desc>${item.description ? `<div class="pm-rich rt-text">${rich(item.description, texts)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
-          ${item.acceptance || mayEdit ? `<div class="pm-target${item.acceptance ? '' : ' is-empty'}" data-row="acceptance">${item.acceptance ? `<h3>${icon('target', 18)} Done means</h3>` : ''}${mayEdit
+          <div data-desc>${about ? `<div class="pm-rich rt-text">${rich(about, texts)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
+          ${item.acceptance || (mayEdit && all) ? `<div class="pm-target${item.acceptance ? '' : ' is-empty'}" data-row="acceptance">${item.acceptance ? `<h3>${icon('target', 18)} Done means</h3>` : ''}${mayEdit
             ? `<div class="pm-fv pm-fv-block" data-edit-field="acceptance" role="button" tabindex="0" title="Click to change" aria-label="Change what done means">${item.acceptance ? `<div class="pm-rich rt-text">${rich(item.acceptance, texts)}</div>` : '<span class="pm-fv-add">+ Say what has to be true for this to count as done</span>'}</div>`
             : `<div class="pm-rich rt-text">${rich(item.acceptance, texts)}</div>`}</div>` : ''}</section>
 
-        <section class="card pm-answers" data-answers hidden></section>
+        <section class="card pm-answers${process ? ' is-quiet' : ''}" data-answers hidden></section>
 
         ${pins.length ? `<section class="card pm-pins"><h2>${icon('tack', 18)}Pinned</h2><ul>${pins.map(pinRow).join('')}</ul>
           ${pins.length > PINS_SHOWN ? `<button type="button" class="btn btn-sm btn-ghost" data-pin-all>Show all ${pins.length}</button>` : ''}</section>` : ''}
@@ -348,8 +356,9 @@ export async function renderItem(el, { config, params, rerender }) {
           <ul class="pm-feed os-line" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
-        <h3>People</h3><dl class="pm-dl"><div><dt>${process ? 'Requester' : 'Reporter'}</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
-        <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p></section>
+        ${all ? `<h3>People</h3><dl class="pm-dl"><div><dt>${process ? 'Requester' : 'Reporter'}</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
+        <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p>` : `<dl class="pm-dl"><div><dt>Asked</dt><dd>${esc(fmtDate(item.created_at))}</dd></div></dl>`}
+        ${process ? `<p class="pm-side-tools"><button type="button" class="btn btn-sm btn-ghost" data-show-all aria-expanded="${all}">${all ? 'Show less' : 'Show everything'}</button></p>` : ''}</section>
         <div class="card pm-side-card" data-watch-panel></div>${alumni.card}</aside>
     </div>`;
   // 081: the Watching panel every record page has; the 👁 count in the header follows it
@@ -370,9 +379,10 @@ export async function renderItem(el, { config, params, rerender }) {
   let boxes = [];
   const attached = api.listAttachments('item', item.id).then((list) => {
     questions = answersOf(cfg, item, layoutFor(cfg, item.type_id, 'create'), list || []).map((q) => ({ ...q, saved: (list || []).filter((a) => a.field_key === q.f.key) }));
-    const shown = questions.filter((q) => q.saved.length || (mayEdit && q.asked));
+    const shown = questions.filter((q) => (q.saved.length ? all || q.f.type === 'pictures' : mayEdit && q.asked));   // a request's files are in its card; "Show everything" has the boxes to change them
     const card = el.querySelector('[data-answers]');
     card.hidden = !shown.length;
+    if (process) el.querySelector('[data-request-files]').innerHTML = fileChips(questions.filter(({ f }) => f.type === 'files').flatMap((q) => q.saved));
     card.innerHTML = shown.map(({ f }) => `<h2>${esc(f.name)}</h2>${answerHtml(f, `pm-answer-${f.key}`)}`).join('');
     // the pictures of a request from before 164 stay; new ones go in the description
     boxes = shown.map((q, i) => answerBox(card.querySelectorAll('[data-answer]')[i], q.f, { item, saved: q.saved, mayEdit, mayAdd: mayEdit && q.f.type !== 'pictures' })).filter((x) => x.f.type !== 'pictures');
@@ -445,6 +455,7 @@ export async function renderItem(el, { config, params, rerender }) {
     });
     el.querySelector('[data-check-count]').innerHTML = checkHead(list);
     const top = el.querySelector('[data-top-steps]');
+    if (!top) return;   // a request's card doesn't count steps
     top.innerHTML = stepsFact(list);
     top.hidden = !list.length;
   };
@@ -465,7 +476,7 @@ export async function renderItem(el, { config, params, rerender }) {
     if (list && now?.dataset.ieLook === list.dataset.ieLook) now.replaceWith(list);
   };
   let shownAt = item.status_id;
-  el.addEventListener('item-shown', () => item.status_id !== shownAt && ((shownAt = item.status_id), drawPath()));
+  el.addEventListener('item-shown', () => !process && item.status_id !== shownAt && ((shownAt = item.status_id), drawPath()));
   el.addEventListener('click', (e) => {
     const to = e.target.closest('[data-top-path] [data-step], [data-move-to]');
     if (to) makeMove(to, { b, item, cfg, root: el, after: () => again() }, moveTo(cfg, item, to.dataset.step || to.dataset.moveTo, cfg.who));
@@ -639,7 +650,7 @@ export async function renderItem(el, { config, params, rerender }) {
       const area = el.querySelector('[data-comment] textarea');
       area.scrollIntoView({ block: 'center' });
       area.focus();
-    } else if (k === 's') { const s = el.querySelector('[data-top-path] [data-ie="status"]'); if (s) (e.preventDefault(), s.click()); }
+    } else if (k === 's') { const s = el.querySelector('[data-top-path] [data-ie="status"]'); if (s) (e.preventDefault(), s.click()); else if (process) (e.preventDefault(), el.querySelector('[data-make-move]')?.focus()); }
     else if (k === 'e') { const t = el.querySelector('[data-rename-title]'); if (t) (e.preventDefault(), renameTitle(t)); }
     else if (e.key === '.') (e.preventDefault(), openCommandBar());
   };
@@ -697,6 +708,10 @@ export async function renderItem(el, { config, params, rerender }) {
       if (made) toast(`Made ${made.key}, a copy of ${item.key}.`, 'ok', { undoLabel: 'Open it', undo: () => (location.hash = itemHref(made.key)) });
       return;
     }
+    if (d.showAll !== undefined) return void (opened[all ? 'delete' : 'add'](`${item.id}:all`), again());
+    if (d.viewSteps !== undefined) return void import('./workflowEditor.js').then((m) => m.showWorkflow(b, cfg, item));
+    if (d.addPicture !== undefined) return void (editDescription(), choosePictures(el.querySelector('[data-desc] textarea')));
+    if (d.makeMove) return void makeMove(t, { b, item, cfg, root: el, after: () => again() }, cfg.transitions.find((q) => q.id === d.makeMove));
     if (d.editDesc !== undefined) editDescription();
     else if (d.watch !== undefined) fresh(() => pm.watch(item.id, !watchers.includes(b.me)));
     else if (d.deleteItem !== undefined) {
@@ -862,7 +877,7 @@ function backTo(place) {
   if (!place || document.activeElement !== document.body || document.querySelector('dialog[open], .pm-pick')) return;
   if (place.startsWith('[data-comment]') && !matchMedia('(pointer: fine)').matches) return;   // don't bring up a phone's keyboard
   const seen = (where) => [...itemRoot().querySelectorAll(where)].find((n) => n.offsetParent !== null);
-  (seen(place) || (/data-(move-to|step)=/.test(place) && seen('.pm-top-do button')))?.focus?.({ preventScroll: true });   // moved: on to the next move
+  (seen(place) || (/data-(move-to|step|make-move)=/.test(place) && (seen('.pm-top-do button, [data-request] .btn-primary') || seen('[data-request] [data-make-move]'))))?.focus?.({ preventScroll: true });   // moved: on to the next move
 }
 
 /** Find another item (any project I can see) and say which way the dependency goes. */

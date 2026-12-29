@@ -26,6 +26,7 @@ const PEOPLE = [
 ];
 const SWITCH = [['mel', 'Member'], ['nia', 'New member'], ['lee', 'Lead'], ['ada', 'Admin'], ['gus', 'Guest']];
 const mail = (k) => `practice-${k}@ufl.edu`;
+const ON_MAP = { Aerostructures: 'aero', Electrical: 'electrical', Powertrain: 'powertrain', 'Vehicle Dynamics': 'vd' };   // its place on the CE Scope Map, which has its color
 const TEAM = {
   Aerostructures: ['Aerobody', 'Structures'],
   Electrical: ['Battery Systems', 'Telemetry', 'Vehicle Controls', 'Firmware', 'Strategy'],
@@ -78,9 +79,66 @@ const WORK = {
   VDR: { about: 'The papers inspectors read before the race, one for each part of the car.', key: 'VDR', lead: 'vic', health: 'on_track', say: ['vic', 'Three of eight papers are written.'], items: [
     ['Papers for inspection', 'doing', 'vic', 35, { big: 1, start: -15 }], ['Battery paper', 'doing', 'lee', 7, { under: 'Papers for inspection', after: ['Vent path drawing'], steps: ['x Cell data sheet', 'Fuse sizes', 'Vent path picture'] }], ['Roll cage paper', 'todo', 'sam', 9, { under: 'Papers for inspection', after: ['Roll cage sums'] }],
     ['Lights paper', 'todo', '', 12, { under: 'Papers for inspection' }], ['Brakes paper', 'done', 'sue', -3, { under: 'Papers for inspection' }], ['Send everything', 'todo', 'vic', 35, { day: 1 }]] },
-  Build: { about: 'Parts made for the team: 3D prints first.', key: 'MAKE', lead: 'sam', items: [
-    ['Print a duct for the battery fan', 'doing', 'sam', 3, { start: -1 }], ['Print two spare cell holders', 'todo', '', 6, {}], ['Print the mirror brackets', 'done', 'sam', -4, {}]] },
 };
+
+// ---- Build, a making Space (148), from its template. Lee and Sam print, Sam cuts. [process, title, who asks, days, pieces, material, color, words, drawing, steps]
+const holder = (x) => {
+  x.fillStyle = '#eef2f7'; x.fillRect(0, 0, 900, 600);
+  x.fillStyle = '#3f6fb5'; x.beginPath(); x.roundRect(120, 150, 660, 320, 40); x.fill();
+  x.fillStyle = '#eef2f7';
+  for (let n = 0; n < 8; n++) { x.beginPath(); x.arc(215 + (n % 4) * 157, n < 4 ? 235 : 385, 58, 0, 7); x.fill(); }
+};
+const duct = (x) => {
+  x.fillStyle = '#eef2f7'; x.fillRect(0, 0, 900, 600);
+  x.fillStyle = '#7c8896'; x.beginPath(); [[140, 180], [420, 230], [760, 120], [760, 480], [420, 400], [140, 430]].forEach(([a, b], n) => x[n ? 'lineTo' : 'moveTo'](a, b)); x.fill();
+  x.fillStyle = '#39424e'; x.fillRect(735, 120, 40, 360); x.fillRect(120, 180, 30, 250);
+};
+const plate = (x) => {
+  x.fillStyle = '#eef2f7'; x.fillRect(0, 0, 900, 600);
+  x.fillStyle = '#9aa7b4'; x.beginPath(); x.moveTo(200, 480); x.lineTo(200, 130); x.lineTo(330, 130); x.lineTo(700, 400); x.lineTo(700, 480); x.fill();
+  x.fillStyle = '#eef2f7'; for (const [a, b] of [[265, 200], [265, 415], [620, 435]]) { x.beginPath(); x.arc(a, b, 24, 0, 7); x.fill(); }
+};
+const REQUESTS = [
+  ['3D print', 'Two spare cell holders', 'mel', 1, 2, 'PETG', 'any color', 'Two of ours cracked. Same holes as before.', holder, [['sam', 'Review'], ['sam', 'Start'], ['sam', 'Ready to pickup', 'Shelf B in the shop, in the bag with your name', 2]]],
+  ['3D print', 'Duct for the battery fan', 'lee', 3, 1, 'PLA', 'black', 'It goes between the fan and the box, so the air doesn\'t leak.', duct, [['sam', 'Review'], ['sam', 'Start']]],
+  ['3D print', 'Clips for the wiring', 'mel', 6, 12, 'Not sure', '', 'They hold the wires along the frame.', null, []],
+  ['3D print', 'Mirror brackets', 'erin', -2, 2, 'PETG', '', 'For both sides.', duct, [['sam', 'Review']]],
+  ['Water jet', 'Seat mount plate', 'cass', 5, 1, 'Not sure', '', 'The three holes take M8 bolts.', plate, []],
+  ['Water jet', 'Brake pedal plate', 'mel', 8, 2, 'Not sure', '', 'From the drawing of last week.', plate, [['sam', 'Review'], ['sam', 'Start']]],
+  ['3D print', 'Knob for the radio', 'tess', -4, 1, 'PLA', 'red', 'Any knob that turns.', null, [['sam', 'Review'], ['sam', 'Start'], ['sam', 'Ready to pickup', 'On your desk', 1], ['tess', 'Got it']]],
+];
+/** Call one of the site's functions as somebody. */
+async function as(k, fn, ...args) {
+  const [row] = await sql(`with me as materialized (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = $1), true) as id)
+    select to_jsonb(${fn}(${args.map((_, n) => `$${n + 2}`).join(', ')})) as r from me where me.id <> ''`, [mail(k), ...args.map((x) => (x && typeof x === 'object' ? JSON.stringify(x) : x))]);
+  return row.r;
+}
+async function setUpBuild() {
+  const id = Object.fromEntries((await sql(`select id, replace(split_part(email, '@', 1), 'practice-', '') as k from profiles where email like 'practice-%'`)).map((p) => [p.k, p.id]));
+  const [template] = await sql(`select id from pm_templates where name = 'Build (3D prints)' and archived_at is null`);
+  const { id: space } = await as('ada', 'pm_save_project', null, { name: 'Build', key: 'MAKE', template_id: template.id });
+  await sql(`update pm_projects set description = 'Parts made for the team: ask here, and a builder makes it.', lead_id = $2 where id = $1`, [space, id.sam]);
+  const [print] = await sql('select id from pm_types where project_id = $1', [space]);
+  await as('ada', 'pm_add_process', space, { name: 'Water jet', icon: '✂', color: 'teal', copy_from: print.id });
+  const types = Object.fromEntries((await sql('select id, name from pm_types where project_id = $1', [space])).map((t) => [t.name, t.id]));
+  for (const [type, who] of [['3D print', 'sam'], ['3D print', 'lee'], ['Water jet', 'sam']]) await as('ada', 'pm_set_builder', types[type], id[who], true);
+  const fields = await sql('select key, type_ids from pm_fields where project_id = $1', [space]);
+  for (const [type, title, who, days, n, material, color, words, draw, moves] of REQUESTS) {
+    const key = (name) => fields.find((f) => f.type_ids.includes(types[type]) && f.key.replace(/_\d+$/, '') === name)?.key;
+    const custom = Object.fromEntries([[key('how_many'), n], [key('material'), material], [key('color'), color]].filter(([k, v]) => k && v));
+    const { id: item } = await as(who, 'pm_create_item', crypto.randomUUID(), { project_id: space, type_id: types[type], title, description: words, custom, due_date: new Date().toLocaleDateString('en-CA') });
+    await sql(`update pm_items set due_date = current_date + $2::int where id = $1`, [item, days]);
+    const file = new File(['made up'], `${title.toLowerCase().replaceAll(' ', '-')}.stl`, { type: 'model/stl' }), path = `item/${item}/${crypto.randomUUID()}.stl`;
+    await supabase.storage.from('attachments').upload(path, file);
+    await as(who, 'pm_add_file', item, key('model'), path, file.name, 1_840_000, 'model/stl', '', null);
+    if (draw) await putPicture(item, who, draw, 900, 600, 420, title).then((mark) => sql('update pm_items set description = $2 where id = $1', [item, `${words}\n\n${mark}`]));
+    for (const [by, name, comment, good] of moves) {
+      const [t] = await sql(`select t.id from pm_transitions t join pm_items i on i.status_id = t.from_status where i.id = $1 and t.name = $2`, [item, name]);
+      await as(by, 'pm_transition', item, t.id, { comment: comment || '', ...(good ? { fields: { custom: { good_pieces: good } } } : {}) });
+    }
+  }
+  await sql('update pm_notifications set read_at = now()');
+}
 
 /** All of it in one go, by the same functions the site calls, each as the person it's from. */
 const SEED = `create or replace function public.practice_seed(p jsonb) returns void language plpgsql as $f$
@@ -139,6 +197,7 @@ async function setUp() {
   let d = 0;
   for (const [division, subs] of Object.entries(TEAM)) {
     await sql(`insert into org_divisions (name, sort) select $1, $2 where not exists (select 1 from org_divisions where name = $1)`, [division, ++d]);
+    await sql(`update scope_records r set body = r.body || jsonb_build_object('division', d.id) from org_divisions d where r.kind = 'division' and r.id = $2 and d.name = $1`, [division, ON_MAP[division]]);
     for (const [i, name] of subs.entries()) await sql(`insert into org_subsystems (division_id, name, sort) select id, $2, $3 from org_divisions where name = $1 and not exists (select 1 from org_subsystems where name = $2)`, [division, name, i + 1]);
   }
   for (const [k, name, roles, sub, leads] of PEOPLE) {
@@ -150,6 +209,7 @@ async function setUp() {
   await sql(SEED);
   await sql('select practice_seed($1::jsonb)', [JSON.stringify(WORK)]);
   await putPictures();
+  await setUpBuild();
 }
 
 /** Example pictures in texts (161), drawn here: [item, 'description' | 'acceptance' | who comments, words before, what it shows, width, draw, height, words after]. */
@@ -186,20 +246,25 @@ const PICTURES = [
   ['Weld test strips', 'lee', 'Strip 4 tore at the weld. Which setting was it?', 'Five test strips, the fourth one torn', 380, strips, [900, 600], ''],
   ['Isolation test', 'acceptance', 'A reading like this one, or higher:', 'A meter that reads 612 ohms per volt', 300, gauge, [700, 420], ''],
 ];
+/** Draws a picture, keeps it as one of an item's own, and gives its mark for a text. */
+async function putPicture(item, by, draw, w, h, width, alt) {
+  const [who] = await sql('select id, full_name from profiles where email = $1', [mail(by)]);
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  draw(c.getContext('2d'));
+  const file = await new Promise((done) => c.toBlob(done, 'image/png'));
+  const id = crypto.randomUUID(), path = `picture/${item}/${id}.png`;
+  await supabase.storage.from('attachments').upload(path, file);
+  await sql(`insert into attachments (pm_item_id, picture, path, file_name, size, mime, uploaded_by, uploaded_by_name) values ($1, $2, $3, 'Example.png', $4, 'image/png', $5, $6)`, [item, id, path, file.size, who.id, who.full_name]);
+  return `![${alt}](picture:${id} ${width}x${Math.round((width * h) / w)})`;
+}
 async function putPictures() {
   for (const [title, where, words, alt, width, draw, [w, h], after] of PICTURES) {
     const [item] = await sql('select id, project_id, description from pm_items where title = $1', [title]);
-    const [who] = await sql('select id, full_name from profiles where email = $1', [mail(PEOPLE.some(([k]) => k === where) ? where : 'mel')]);
-    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    draw(c.getContext('2d'));
-    const file = await new Promise((done) => c.toBlob(done, 'image/png'));
-    const id = crypto.randomUUID(), path = `picture/${item.id}/${id}.png`;
-    await supabase.storage.from('attachments').upload(path, file);
-    await sql(`insert into attachments (pm_item_id, picture, path, file_name, size, mime, uploaded_by, uploaded_by_name) values ($1, $2, $3, 'Example.png', $4, 'image/png', $5, $6)`, [item.id, id, path, file.size, who.id, who.full_name]);
-    const text = [words, `![${alt}](picture:${id} ${width}x${Math.round((width * h) / w)})`, after].filter(Boolean).join('\n');
+    const by = PEOPLE.some(([k]) => k === where) ? where : 'mel';
+    const text = [words, await putPicture(item.id, by, draw, w, h, width, alt), after].filter(Boolean).join('\n');
     if (where === 'description') await sql(`update pm_items set description = $2 where id = $1`, [item.id, `${item.description}\n\n${text}`]);
     else if (where === 'acceptance') await sql(`update pm_items set acceptance = $2 where id = $1`, [item.id, text]);
-    else await sql(`insert into pm_comments (item_id, project_id, author_id, body) values ($1, $2, $3, $4)`, [item.id, item.project_id, who.id, text]);
+    else await sql(`insert into pm_comments (item_id, project_id, author_id, body) select $1, $2, id, $4 from profiles where email = $3`, [item.id, item.project_id, mail(by), text]);
   }
 }
 

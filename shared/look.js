@@ -133,6 +133,8 @@ const stepStyle = (fill) => `--step:${Math.round(fill * 100)}%`;
 /** The circle alone. fill 0 … 1; 1 has a tick. name: only where no words stand beside it. */
 export const statusShape = (fill, { size = 16, name = '' } = {}) =>
   `<span class="os-shape${fill >= 1 ? ' is-done' : fill > 0 ? ' is-on' : ''}" style="${stepStyle(fill)};--size:${Number(size)}px"${name ? ` role="img" aria-label="${esc(name)}" title="${esc(name)}"` : ' aria-hidden="true"'}></span>`;
+/** The shape of one status, with its name: where the word stands somewhere else. */
+export const statusMark = (s, { size = 18 } = {}) => (s ? statusShape(fillOf(s), { size, name: s.name }) : '');
 /** The status in a list: shape and word, in the color the team chose. s: { name, color, category, fill? } */
 export const statusPill = (s) => (s
   ? `<span class="chip-tone tone-${esc(s.color || 'gray')} pm-status" data-category="${esc(s.category || (fillOf(s) >= 1 ? 'done' : 'doing'))}" style="${stepStyle(fillOf(s))}">${esc(s.name)}</span>` : '');

@@ -12,7 +12,7 @@ import { esc, askText } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { touched } from '../../../../shared/half-filled.js';
 import { pm } from '../../projects/api.js';
-import { holdsValue, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
+import { holdsValue, isProcess, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
 import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, personName, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField } from './kit.js';
 import { refDialog } from './item.js';
@@ -95,12 +95,13 @@ export async function renderBoard(el, scope) {
     }).join('');
     return itemCard(i, { b, c, waits: about.waits.get(i.id), picture: about.pictures.get(i.id), parent: showParent && i.parent_id ? parentById.get(i.parent_id) : null, extraHtml: extra, dim: !!su && (i.owner_id || '') !== suWho });
   };
+  const making = cfg?.types.some((t) => isProcess(cfg, t));   // a request needs its form (New request), so no line for a quick one under a column
   const column = (c, ci, laneId) => {
     const list = items.filter((i) => colOf(i) === ci && (!lane || laneKey(i) === laneId));
     const all = items.filter((i) => colOf(i) === ci).length;
     const over = c.wip && all > c.wip;
     const kind = c.status_ids.map((id) => scope.statuses.find((s) => s.id === id)?.category).every((x) => x === 'done') ? 'done' : 'open';
-    const addable = project && can(b, project.id, 'create') && !project.archived_at && kind !== 'done';
+    const addable = project && can(b, project.id, 'create') && !project.archived_at && kind !== 'done' && !making;
     return `<section class="kanban-col kind-${kind}${list.length ? '' : ' is-empty'}${over ? ' is-over-wip' : ''}" aria-label="${esc(c.name)}">
       ${laneId === lanes[0] ? `<header><h2>${statusShape(shapes[ci])}${esc(c.name)}</h2><span class="muted small" title="${c.wip ? `Limit: ${c.wip} at a time` : 'Cards in this column'}">${all}${c.wip ? ` / ${c.wip}` : ''}</span></header>
         ${over ? `<p class="pm-wip-warn" role="status">Over the limit of ${c.wip}: finish something before starting more.</p>` : ''}` : ''}
