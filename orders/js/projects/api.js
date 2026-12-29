@@ -31,6 +31,8 @@ function unwrap({ data, error }) {
   return data;
 }
 const rows = async (build) => unwrap(await allPages(build));
+/** The rows for a long list of ids, asked for 150 at a time (an address can only be so long), side by side. */
+const inParts = async (ids, build) => (await Promise.all(Array.from({ length: Math.ceil(ids.length / 150) }, (_, n) => rows(() => build(ids.slice(n * 150, (n + 1) * 150)).order('id'))))).flat();
 const call = async (fn, args) => unwrap(await supabase.rpc(fn, args));
 const sayWhat = (page, q) => (page.items.forEach((i) => i.found && (i.found.q = q.trim())), page);
 /** 074: { cars: filter } (the car cycles chosen at the top, cycles.js carFilter) added to the search's filter. */
@@ -93,6 +95,29 @@ export const pm = {
     return alias ? unwrap(await supabase.from('pm_items').select('*').eq('id', alias.item_id).maybeSingle()) : null;
   },
   itemsByIds: async (ids) => (ids.length ? unwrap(await supabase.from('pm_items').select('id, key, title, project_id, status_id, category, owner_id, start_date, due_date, type_id, completed_at, actual_start, estimate_hours').in('id', ids)) : []),
+  /** What these items wait on, for a board: Map(item → titles of the unfinished ones, '' for one I can't see). known: items the page has already. */
+  async waitsOn(ids, known = []) {
+    const [deps, titles] = [await inParts(ids, (some) => supabase.from('pm_deps').select('from_item, to_item').in('to_item', some).order('created_at')), new Map(known.map((i) => [i.id, i]))];
+    for (const i of await inParts([...new Set(deps.map((d) => d.from_item))].filter((id) => !titles.has(id)), (some) => supabase.from('pm_items').select('id, title, category, archived_at').in('id', some))) titles.set(i.id, i);
+    const waits = new Map();
+    for (const d of deps) {
+      const from = titles.get(d.from_item);
+      if (!from || (from.category !== 'done' && !from.archived_at)) waits.set(d.to_item, [...(waits.get(d.to_item) || []), from?.title || '']);
+    }
+    return waits;
+  },
+  /** The first picture of each of these items that says what it is: Map(item → path). Not one from a comment or from "Done means". */
+  async firstPictures(ids, max) {
+    const all = (await inParts(ids, (some) => supabase.from('attachments').select('pm_item_id, path, picture, size').in('pm_item_id', some).ilike('mime', 'image/%').not('path', 'is', null).order('created_at')))
+      .filter((a) => !(a.size > max));
+    const texts = new Map((await inParts([...new Set(all.filter((a) => a.picture).map((a) => a.pm_item_id))], (some) => supabase.from('pm_items').select('id, description').in('id', some))).map((i) => [i.id, i.description || '']));
+    const first = new Map();
+    for (const a of all) {
+      const at = a.picture ? (texts.get(a.pm_item_id) || '').indexOf(a.picture) : 1e9;   // the text's own pictures first, in the text's order
+      if (at >= 0 && !(first.get(a.pm_item_id)?.at <= at)) first.set(a.pm_item_id, { at, path: a.path });
+    }
+    return new Map([...first].map(([id, x]) => [id, x.path]));
+  },
   /** Everything shown on an item's page. */
   async itemExtras(id) {
     const by = (t, order = 'id', asc = true) => supabase.from(t).select('*').eq('item_id', id).order(order, { ascending: asc });

@@ -168,19 +168,19 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await open(page, weld, '[data-check]');
   await page.locator('[data-check]').check();
   await expect(page.locator('.os-toast')).toContainText('Moved to In Progress, because you ticked a step.');
-  await expect(page.locator('.pm-status-btn')).toContainText('In Progress');
+  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('In Progress');
   await shot(page, 'upd-03');
   await expect(async () => {
     if (!(await page.locator('.os-toast-undo').isVisible())) return expect(await status('Weld test strips')).toBe('To Do');
     await page.locator('.os-toast-undo').click();
   }).toPass();
-  await expect(page.locator('.pm-status-btn')).toContainText('To Do');
+  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('To Do');
   // a file does the same, on another item
-  await open(page, `/projects/#/projects/item/${keys['Print the cell holders'].key}`, '.pm-status-btn');
+  await open(page, `/projects/#/projects/item/${keys['Print the cell holders'].key}`, '.pm-top');
   await page.reload();   // the page kept the workflow from when its moves asked for a comment (changed behind its back above)
   const options = page.locator('.pm-pick-opt');
-  await expect(page.locator('.pm-status-btn')).toContainText('To Do');
-  await page.locator('.pm-status-btn [data-ie="status"]').click();
+  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('To Do');
+  await page.locator('.pm-top [data-ie="status"]').click();
   await expect(options.filter({ hasText: 'In Progress' })).toHaveCount(1);   // open while the file starts the item: see below
   await page.locator('[data-file-pick]').setInputFiles({ name: 'holder.txt', mimeType: 'text/plain', buffer: Buffer.from('made up') });
   await expect(page.locator('.os-toast')).toContainText('Moved to In Progress, because you added a file.');
@@ -195,21 +195,21 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
     const real = pm.transition;
     pm.transition = async (...a) => { pm.transition = real; await new Promise((r) => (window.letItMove = r)); return real(...a); };
   });
-  await page.locator('.pm-status-btn [data-ie="status"]').click();
+  await page.locator('.pm-top [data-ie="status"]').click();
   await options.filter({ hasText: 'To Do' }).click();
   await page.waitForFunction(() => window.letItMove);
   const here = await page.evaluate(() => location.hash);
   await page.evaluate(() => (location.hash = '#/projects/all'));
-  await expect(page.locator('.pm-status-btn')).toHaveCount(0);
+  await expect(page.locator('.pm-top')).toHaveCount(0);
   await page.evaluate((h) => (location.hash = h), here);
-  await expect(page.locator('.pm-status-btn')).toContainText('In Progress');
-  await page.locator('.pm-status-btn [data-ie="status"]').click();
+  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('In Progress');
+  await page.locator('.pm-top [data-ie="status"]').click();
   await page.waitForTimeout(500);
   await expect(options).toHaveCount(0);
   await page.evaluate(() => window.letItMove());
   await expect(options.filter({ hasText: 'In Progress' })).toHaveCount(1);
   await expect(options.filter({ hasText: 'To Do' })).toHaveCount(0);
-  await expect(page.locator('.pm-status-btn')).toContainText('To Do');
+  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('To Do');
   await options.filter({ hasText: 'In Progress' }).click();   // back to where the rest of this test wants it
   await expect(page.locator('.os-toast')).toContainText('is now "In Progress"');
   expect(await status('Print the cell holders')).toBe('In Progress');
@@ -243,8 +243,8 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
     }).toPass({ timeout: 60_000 });
   };
   await open(page, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
-  await standup();
-  await expect(page.locator('.os-toast')).toContainText('Stand-up done.');
+  const said = expect(page.locator('.os-toast', { hasText: 'Stand-up done.' })).toBeVisible({ timeout: 90_000 });   // it may be gone by the time a slow board is back
+  await Promise.all([standup(), said]);
   await expect(page.locator('dialog')).toHaveCount(0);
   await become(LEE, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
   await standup();
