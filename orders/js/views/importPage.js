@@ -14,6 +14,9 @@ import { ask } from '../../../shared/ask.js';
 
 // Kept between re-renders of this page.
 const state = { file: null, sheets: null, sheetName: '', mode: 'archive', season: '', subsystemMap: {}, target: '', picked: {}, answers: {}, unfinished: null };
+// The file being read (a big one takes seconds), and the page to show it on: the page can be drawn again meanwhile, e.g. when
+// someone looks at another page and comes back.
+let reading = null, shown = null;
 
 const DECIDED = ['Approved', 'Ordered', 'Received'];   // 142: only an Admin brings these in as they are (the database decides)
 const nameKey = (s) => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
@@ -136,7 +139,7 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     <section class="card">
       <h2>1. Choose a spreadsheet</h2>
       <input type="file" id="file" accept=".xlsx" aria-label="Excel file">
-      ${state.file ? `<p class="muted small">Loaded <strong>${esc(state.file.name)}</strong>.</p>` : '<p class="muted small">.xlsx files only. The file is read in your browser.</p>'}
+      <p class="muted small" data-loaded>${state.file ? `Loaded <strong>${esc(state.file.name)}</strong>.` : '.xlsx files only. The file is read in your browser.'}</p>
       <div id="setup"></div>
     </section>
     <div id="preview"></div>
@@ -181,10 +184,14 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     const file = e.target.files[0];
     if (!file) return;
     errors.innerHTML = '';
-    el.querySelector('#setup').innerHTML = '<p class="muted">Reading…</p>';
+    reading = file;
+    showReading();
     try {
+      const sheets = await readWorkbook(file);
+      if (reading !== file) return;   // another one was chosen since
+      reading = null;
       state.file = file;
-      state.sheets = await readWorkbook(file);
+      state.sheets = sheets;
       state.sheetName = pickSheet(state.sheets)?.name || '';
       state.season = guessSeason(file.name);
       state.mode = state.season && state.season === config.season ? 'requests' : 'archive';
@@ -192,10 +199,11 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
       state.picked = {};
       state.answers = {};
       state.existing = null;
-      drawSetup();
+      shown.ready();
     } catch (err) {
-      el.querySelector('#setup').innerHTML = '';
-      showError(new Error(`Couldn't read that file: ${err.message}`));
+      if (reading && reading !== file) return;
+      reading = null;
+      shown.failed(new Error(`Couldn't read that file: ${err.message}`));
     }
   });
 
@@ -529,5 +537,19 @@ export async function renderImport(el, { config, rerender, reloadConfig, embedde
     });
   }
 
+  function showReading() {
+    el.querySelector('#setup').innerHTML = `<p class="muted">Reading ${esc(reading.name)}…</p>`;
+  }
+  shown = {
+    ready() {
+      el.querySelector('[data-loaded]').innerHTML = `Loaded <strong>${esc(state.file.name)}</strong>.`;
+      drawSetup();
+    },
+    failed(err) {
+      el.querySelector('#setup').innerHTML = '';
+      showError(err);
+    },
+  };
   if (state.sheets) drawSetup();
+  if (reading) showReading();
 }
