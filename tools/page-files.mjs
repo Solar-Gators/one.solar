@@ -158,7 +158,9 @@ setTimeout(function(){L.forEach(function(f){var l=document.createElement('link')
   const head = html.search(/<(?:script|link)\b/);
   const end = html.indexOf('</head>');
   if (head < 0 || end < 0 || html.indexOf('http-equiv="Content-Security-Policy"') > head) throw new Error(`page-files: ${page} has no place for its list`);
-  return html.slice(0, head) + (script && script + NL) + html.slice(head, end) + lines.join(NL) + NL + html.slice(end);
+  // The page's own style sheets before all that: the first paint waits for them.
+  const own = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u)).map((u) => `<link rel="preload" as="style" href="${u}">${NL}`).join('');
+  return html.slice(0, head) + (script && script + NL + own) + html.slice(head, end) + lines.join(NL) + NL + html.slice(end);
 }
 
 if (process.argv.includes('--libraries')) {

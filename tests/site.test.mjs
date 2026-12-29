@@ -233,7 +233,7 @@ test('the lists change nothing else on a page: the policy stays first, and the r
   for (const page of files.filter((f) => f.endsWith('.html'))) {
     const mine = repo(page), html = readFileSync(join(out, page), 'utf8');
     assert.doesNotMatch(mine.startsWith('<!doctype') && !page.startsWith('gatorwire/') ? mine : '', /<link rel="modulepreload"/, `${page}: the list belongs in the published copy only`);
-    const without = html.replace(/<script>\/\* what this address needs[\s\S]*?<\/script>\n/, '').replace(/^<link rel="(?:modulepreload" crossorigin|preload" as="style"|preconnect") href="[^"]+"(?: crossorigin)?>\n/gm, (l) => (mine.includes(l.trim()) ? l : ''));
+    const without = html.replace(/<script>\/\* what this address needs[\s\S]*?<\/script>\n(?:<link rel="preload" as="style" href="[^":]+">\n)*/, '').replace(/^<link rel="(?:modulepreload" crossorigin|preload" as="style"|preconnect") href="[^"]+"(?: crossorigin)?>\n/gm, (l) => (mine.includes(l.trim()) ? l : ''));
     if (html !== mine) assert.equal(without, mine, page);
     if (html !== mine) assert.ok(html.indexOf('http-equiv="Content-Security-Policy"') < html.search(/<(script|link)\b/), page);
   }
