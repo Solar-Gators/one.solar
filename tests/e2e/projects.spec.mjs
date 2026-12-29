@@ -895,13 +895,13 @@ test.describe('projects', () => {
     await dialog(page).locator('#pm-new-title').fill('Confidential offer');
     await save(page, 'Create');
     await open(page, '/projects/#/projects/dashboards', '.pm-dash');
-    const projects = page.locator('.pm-widget', { hasText: 'Spaces: progress' });
+    const projects = page.locator('.pm-widget', { hasText: 'Who needs help' });
     await expect(projects).toContainText('Sponsor talks');
     await expect(projects).toContainText('Battery Engineering');
-    await expect(page.locator('.pm-widget', { hasText: 'Progress by CE division' })).toContainText('Battery');
     await expect(page.locator('.pm-widget', { hasText: 'Schedule slippage' })).toContainText('Battery Engineering');
     await shot(page, 'dashboard');
-    const adminOpen = Number(await page.locator('.pm-big a').first().locator('strong').textContent());
+    const openItems = () => page.evaluate(async () => (await import('/orders/js/projects/api.js')).pm.counts({ filters: { n: { all: [{ f: 'category', op: 'ne', v: 'done' }] } } }).then((r) => r.n));
+    const adminOpen = await openItems();
     await open(page, '/projects/#/projects/dashboards/review', '.pm-review');
     await expect(page.locator('.pm-review')).toContainText('Dates that moved');
     expect(await page.locator('.pm-review').evaluate((n) => n.scrollHeight - n.clientHeight), 'the whole page shows, no box to scroll').toBeLessThanOrEqual(1);
@@ -914,9 +914,9 @@ test.describe('projects', () => {
 
     await signIn(page, MEMBER);
     await open(page, '/projects/#/projects/dashboards', '.pm-dash');
-    await expect(page.locator('.pm-widget', { hasText: 'Spaces: progress' })).toContainText('Battery Engineering');
+    await expect(page.locator('.pm-widget', { hasText: 'Who needs help' })).toContainText('Battery Engineering');
     await expect(page.locator('#app')).not.toContainText('Sponsor talks');
-    expect(Number(await page.locator('.pm-big a').first().locator('strong').textContent())).toBe(adminOpen - 1);
+    expect(await openItems()).toBe(adminOpen - 1);
     await open(page, '/projects/#/projects/all', '.pm-project');
     await expect(page.locator('#app')).not.toContainText('Sponsor talks');
     await page.goto('/projects/#/projects/p/SEC');

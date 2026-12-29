@@ -92,3 +92,33 @@ test('All work: kind, key, face, late days, and what is stuck at the right; "+ O
   await expect(page.locator('.pm-rows')).not.toContainText('DEAL');
   expect(problems).toEqual([]);
 });
+
+test('Dashboards: which Space needs help; every number opens its list, a private Space stays private', async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  const problems = await watch(page);
+  await team(page, 'mel');
+  await open(page, '/projects/#/projects/dashboards', '.pm-help');
+  const facts = page.locator('.pm-facts a');
+  await expect(facts).toHaveText([/^\d+late$/, /^\d+blocked$/, /^\d+free to take$/, /^\d+being worked on$/, /^\d+done$/]);
+  await expect(page.locator('.pm-help-div')).toHaveText([/Power/, /Shell/]);
+  const names = await page.locator('.pm-help-name').allTextContents();
+  expect(names).not.toContain('Secret deal');
+  expect(names.indexOf('Aero'), 'the latest first in its division').toBeLessThan(names.indexOf('Chassis'));
+  const pack = page.locator('.pm-help tr', { has: page.getByRole('link', { name: 'Battery Pack', exact: true }) });
+  await expect(pack.locator('.pm-help-lead [role="img"]')).toHaveAttribute('aria-label', 'Mel Member');
+  await expect(pack.locator('.pm-help-done')).toContainText('13%');
+  // the rows add up to the numbers above, and each opens the list it counts
+  const count = async (loc) => (await loc.locator('b').allTextContents()).reduce((s, n) => s + Number(n), 0);
+  for (const [n, k] of [[0, 'overdue'], [1, 'blocked'], [2, 'noowner']]) {
+    expect(await count(page.locator(`.pm-help a[href*="show=${k}"]`)), k).toBe(Number(await facts.nth(n).locator('strong').textContent()));
+  }
+  await shots(page, 'wb-13', { full: true });
+  await pack.getByRole('link', { name: /late in Battery Pack/ }).click();
+  await expect(page.locator('.pm-rows tr[data-item]')).toHaveCount(1);
+  await expect(page.locator('.pm-rows')).toContainText('Busbar drawing');
+  await page.locator('[data-way-back]').click();
+
+  await page.goto('/projects/#/projects/dashboards/schedule');
+  await expect(page.locator('.pm-sched th', { hasText: 'Milestones' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
