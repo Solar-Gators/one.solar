@@ -65,6 +65,8 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, ai 
     };
     return;
   }
+  // Drawn again while it's open (the page is still loading): it stays open.
+  const was = host.querySelector('.account-pop:not([hidden])'), held = host.contains(document.activeElement);
   host.innerHTML = `<div class="account-menu">
       <button type="button" class="account-link" aria-expanded="false" aria-haspopup="true" title="${esc(user.email || '')}">
         <span class="account-name">${esc(name || user.email || '')}</span>
@@ -88,6 +90,8 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, ai 
     pop.hidden = !on;
     btn.setAttribute('aria-expanded', String(on));
   };
+  if (was) open(true);
+  if (was && held) btn.focus();
   btn.onclick = (e) => {
     e.stopPropagation();
     open(pop.hidden);
