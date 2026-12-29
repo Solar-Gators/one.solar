@@ -86,7 +86,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `take_off_receipts(ids uuid[])` → text · 137:449 · Takes them off again together. Returns the file's path when nothing lists it any more, so the page can delete…
 - `undo_paid_back(id uuid)` → void · 149:100 · needs `finances.edit`
 
-## Helpers, only used inside the database (18)
+## Helpers, only used inside the database (19)
 
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
@@ -96,6 +96,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `budget_over_by(line text, total numeric, season text, except uuid, waiting bool)` → jsonb · 125:161
 - `budget_problem(request_id uuid)` → text · 136:11 · 097's check for approving, adding up with budget_counted. It says only by how much: the message reaches appro…
 - `budgets_named_now(budgets jsonb, season text)` → jsonb · 138:394
+- `has_receipt(id uuid, except uuid)` → bool · 156:10
 - `ledger_step_kind(key text)` → text · 025:35
 - `org_budget_line_of(name text)` → text · 146:164
 - `org_budget_line_renamed(old text, new text, both bool, kept jsonb)` → text · 146:191

@@ -8,7 +8,7 @@ const WORKBENCH = ['projects.view', 'projects.create', 'projects.manage'];
 
 /** [id, title, address, other words, icon, any of these permissions] (no permissions: everyone on the team). */
 const LIST = [
-  ['new-request', 'New request', 'orders/#/new', 'order buy purchase part', '＋'],
+  ['new-request', 'New request', 'orders/#/new', 'order buy purchase part paid back reimburse refund receipt', '＋'],
   ['my-requests', 'My requests', 'orders/#/requests?owner=mine', 'orders list', '→'],
   ['approvals', 'Requests to approve', 'orders/#/approvals', 'queue review approve', '→', ['request.review']],
   ['to-order', 'Requests to order', 'orders/#/treasurer', 'queue treasurer buy', '→', ['request.order']],
