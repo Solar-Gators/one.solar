@@ -69,7 +69,7 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
 
   // the Inbox has the late one, the board says so, the Promises tab lists both and ticks one
   await open(page, '/inbox/', '.os-inbox-row');
-  await expect(page.locator('.os-inbox-row', { hasText: 'Promised to Ford: Logo on the car' })).toContainText('was due Jan 15');
+  await expect(page.locator('.os-inbox-row', { hasText: 'Promised to Ford: Logo on the car' })).toContainText(/\d+ days late/);
   await open(page, '/sponsors/', '.kcard');
   await expect(page.locator('.kcard', { hasText: 'Ford' })).toContainText('1 promise late');
   await page.getByRole('tab', { name: 'Promises' }).click();

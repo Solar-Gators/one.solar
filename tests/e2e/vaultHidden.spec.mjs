@@ -6,7 +6,7 @@ test('the Vault is hidden for Admins too', async ({ page }) => {
   test.setTimeout(120000);
   await watch(page);
   await signUp(page, { name: 'Ada Admin', email: 'ada.admin@ufl.edu', password: 'fake-only-hidden-pass-1' }, ['admin']);
-  await open(page, '/', '[data-card="projects"]');
+  await open(page, '/', '#apps .app-chip');
   await expect(page.locator('body')).toContainText('Workbench');
   await expect(page.locator('body')).not.toContainText('PLM Vault');
   await open(page, '/orders/#/home', '.home-head');
