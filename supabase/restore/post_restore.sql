@@ -8,7 +8,7 @@
 --   * the trigger that copies a changed sign-in email to the profile (052), so notices follow it.
 --   * the private "attachments" bucket and who may read, upload and delete files in it (017, read rule
 --     from 025). Without them, attachments can't be opened or added.
---   * the public "sgaa" bucket (SGAA photos) and who may upload and delete in it (052).
+--   * the public "sgaa" bucket (SGAA photos) and who may upload and delete in it (052, 156).
 --   * the rules that keep a person's connected AI away from files, and the check that runs before each request
 --     (130). Without them, AI access stays off.
 -- The FILES in the buckets aren't in a dump either: copy them separately (docs/RECOVERY.md, step 5).
@@ -87,13 +87,18 @@ begin
   on conflict (id) do nothing;
   execute 'drop policy if exists "sgaa: upload" on storage.objects';
   execute 'drop policy if exists "sgaa: delete" on storage.objects';
+  execute 'drop policy if exists "sgaa: find" on storage.objects';
   execute $p$
-    create policy "sgaa: upload" on storage.objects for insert to authenticated with check (
-      bucket_id = 'sgaa' and split_part(name, '/', 1) in ('needs', 'updates') and public.sgaa_can('sgaa.edit'))
+    create policy "sgaa: upload" on storage.objects for insert to authenticated with check (bucket_id = 'sgaa' and (
+      (split_part(name, '/', 1) in ('needs', 'updates') and (select public.sgaa_can('sgaa.edit')))
+      or (split_part(name, '/', 1) = 'needs' and (select public.sgaa_shares()))))
   $p$;
   execute $p$
-    create policy "sgaa: delete" on storage.objects for delete to authenticated using (
-      bucket_id = 'sgaa' and public.sgaa_can('sgaa.edit'))
+    create policy "sgaa: delete" on storage.objects for delete to authenticated using (bucket_id = 'sgaa' and (
+      (select public.sgaa_can('sgaa.edit')) or ((select public.sgaa_shares()) and not public.sgaa_photo_used(name))))
+  $p$;
+  execute $p$
+    create policy "sgaa: find" on storage.objects for select to authenticated using (bucket_id = 'sgaa' and (select public.sgaa_shares()))
   $p$;
 end
 $storage$;
@@ -129,4 +134,4 @@ select
   exists (select 1 from pg_trigger where tgname = 'sync_profile_email' and tgrelid = 'auth.users'::regclass) as email_sync_trigger,
   (select count(*) from pg_policies where schemaname = 'storage' and policyname like 'attachments:%') as attachment_rules,
   (select count(*) from pg_policies where schemaname = 'storage' and policyname like 'sgaa:%') as sgaa_rules;
--- Expect: signup_trigger = true, email_sync_trigger = true, attachment_rules = 3, sgaa_rules = 2.
+-- Expect: signup_trigger = true, email_sync_trigger = true, attachment_rules = 3, sgaa_rules = 3.

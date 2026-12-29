@@ -234,7 +234,7 @@ await test('its attachment rules are the latest ones in the migrations', () => {
   const sg = (sql) => Object.fromEntries([...sql.matchAll(/create policy "sgaa: (\w+)"([\s\S]*?)\$p\$/g)].map((m) => [m[1], squash(m[2])]));
   const sgLatest = Object.assign({}, ...files.map((f) => sg(sqlOf(f))));
   assert.deepEqual(sg(POST_RESTORE), sgLatest, 'copy the sgaa storage rules into post_restore.sql');
-  assert.deepEqual(Object.keys(sgLatest).sort(), ['delete', 'upload']);
+  assert.deepEqual(Object.keys(sgLatest).sort(), ['delete', 'find', 'upload']);
 });
 
 await test('the joined 041+ file (tools/bundle-migrations.mjs) takes a database at 040 to the latest, all or nothing', async () => {

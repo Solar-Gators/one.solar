@@ -931,7 +931,7 @@ test.describe('projects', () => {
     await signIn(page, MANAGER);
     await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-item');
     await page.locator('.pm-more > summary').click();
-    await expect(page.locator('[data-copy-link]')).toBeVisible();
+    await expect(page.locator('.pm-more [data-copy-link]')).toBeVisible();
     await expect(page.locator('[data-share-alumni], [data-alumni-card]')).toHaveCount(0);
     expect((await rpc(page, 'sgaa_share_from_projects', { p_project: null, p_item: itemId, p_on: true })).error).toMatch(/can't share this/);
 

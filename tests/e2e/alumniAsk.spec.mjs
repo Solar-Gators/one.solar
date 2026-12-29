@@ -46,8 +46,8 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
       const subs = {};
       for (const [name, email] of [['Ask Array', lead], ['Ask Brakes', other]]) {
         [subs[name]] = await q('insert into org_subsystems (division_id, name) values ($1, $2) returning id', [div.id, name]);
-        await q(`insert into person_org (user_id, division_id, subsystem_id, leads) select id, $2, $3, true from profiles where email = $1
-          on conflict (user_id) do update set division_id = excluded.division_id, subsystem_id = excluded.subsystem_id, leads = true`, [email, div.id, subs[name].id]);
+        await q('delete from person_org where user_id = (select id from profiles where email = $1)', [email]);
+        await q('insert into person_org (user_id, division_id, subsystem_id, leads) select id, $2, $3, true from profiles where email = $1', [email, div.id, subs[name].id]);
       }
       const space = await call('pm_save_project', { p_id: null, p: { key: 'ASK', name: 'Array work' } });
       await q(`update pm_projects set visibility = 'team', subsystem_id = $2 where id = $1`, [space.id, subs['Ask Array'].id]);
@@ -62,7 +62,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
       await signIn(page, who);
       await open(page, `/projects/#/projects/item/${key}`, '.pm-item');
       await page.locator('.pm-more > summary').click();
-      await expect(page.locator('[data-copy-link]')).toBeVisible();
+      await expect(page.locator('.pm-more [data-copy-link]')).toBeVisible();
       await expect(page.locator('[data-share-alumni]')).toHaveCount(0);
       await open(page, `/sgaa/?fake#/show/${id}`, '.empty');
       await expect(page.locator('main')).toContainText('for the leads of its Space');
@@ -212,16 +212,18 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
 
 test('on a phone: "I can help" stays in reach, and nothing is wider than the screen', async ({ page }) => {
   const problems = await watch(page);
-  await page.setViewportSize({ width: 375, height: 740 });
   await signUp(page, ADMIN, ['member', 'admin']);
-  const [{ id }] = await sql(page, `insert into sgaa_needs (title, summary, missing, cost, status, body, why) values ('A very light wheel mount', 'It weighs half as much.', 'One bar', 400, 'open', '', 'Less to push.') returning id`);
+  const [{ id }] = await sql(page, `insert into sgaa_needs (title, summary, missing, cost_estimate, status, body, why) values ('A very light wheel mount', 'It weighs half as much.', 'One bar', 400, 'open', '', 'Less to push.') returning id`);
   await signOut(page);
+  await page.setViewportSize({ width: 375, height: 740 });
   for (const at of ['', `#/need/${id}`, `#/offer/${id}`]) {
     await open(page, `/sgaa/?fake${at}`, 'main h1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), at).toBeLessThanOrEqual(0);
     if (at.includes('need')) await expect(page.locator('.help-bar .btn')).toBeInViewport();
   }
+  await page.setViewportSize({ width: 1280, height: 800 });   // the account menu is somewhere else on a phone
   await signIn(page, ADMIN);
+  await page.setViewportSize({ width: 375, height: 740 });
   await open(page, `/sgaa/?fake#/offers/${id}`, 'main h1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect(problems).toEqual([]);
