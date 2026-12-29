@@ -8,6 +8,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [People's own AI](ai.md) | 3 | 55 |
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 36 |
+| [CE Scope Map](scope.md) | 2 | 21 |
 | [Workbench](workbench.md) | 39 | 163 |
 | [Events](events.md) | 22 | 102 |
 | [Solar Evals](evals.md) | 14 | 79 |
@@ -17,7 +18,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [Finances](finances.md) | 8 | 57 |
 | [People, roles and settings](people.md) | 17 | 128 |
 | [Orders](orders.md) | 21 | 126 |
-| [Shared by every app](shared.md) | 13 | 79 |
+| [Shared by every app](shared.md) | 13 | 80 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.

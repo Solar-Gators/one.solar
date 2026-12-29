@@ -1254,6 +1254,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_notice_updates_150": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_positions": {
   "args": "",
   "returns": "jsonb",
@@ -2052,6 +2057,46 @@
  "save_sponsor_settings": {
   "args": "p_value jsonb",
   "returns": "void",
+  "anon": false
+ },
+ "scope_add": {
+  "args": "p_body jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_changes": {
+  "args": "p_before bigint, p_topic text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_check": {
+  "args": "p_id text, p_on boolean, p_version integer",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_home": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_places": {
+  "args": "p_places jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_remove": {
+  "args": "p_id text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_save": {
+  "args": "p_kind text, p_id text, p_set jsonb, p_was jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_undo": {
+  "args": "p_change bigint, p_later boolean",
+  "returns": "jsonb",
   "anon": false
  },
  "search_events_extra": {
