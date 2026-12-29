@@ -92,7 +92,7 @@ export async function renderRequestForm(el, ctx) {
   const clientToken = kept?.token || crypto.randomUUID();
   let sent = !!kept?.token;   // it was sent, and may have arrived
   let unsure = sent;          // it was sent and no answer came
-  // 149: bought already, with somebody's own money. Asked first, because it changes what else is asked.
+  // 149: bought already, with somebody's own money. It changes what else is asked.
   const mayBePaid = Number(config.schemaVersion) >= 149;
   let paid = mayBePaid && !!(existing || kept?.request)?.already_paid;
   /** Not asked when it's bought already: how soon it's needed, and a link or part number (a shop has neither). */
@@ -201,11 +201,13 @@ export async function renderRequestForm(el, ctx) {
 
   const subtitle = () => (paid ? 'Say what you bought. Once it’s approved, the Treasurer gets the department to pay you back.'
     : introText('new', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.'));
-  const whoPays = `<div class="field span-full" data-wrap="who_pays"><label id="who-pays">Who is paying?</label>
-      <div class="segmented who-pays" role="group" aria-labelledby="who-pays">${[['', 'The team, please order it'], ['1', 'I already paid for it']].map(([v, l]) =>
-        `<button type="button" data-paid="${v}" aria-pressed="${!!v === paid}" aria-selected="${!!v === paid}">${l}</button>`).join('')}</div></div>`;
+  // It's rare, so it isn't a question at the top: one quiet line under the details turns the form into the paid-back one, and back.
+  const paidNote = `<div class="alert alert-info paid-note" data-paid-note${paid ? '' : ' hidden'}><span id="paid-note">You’re asking to be paid back for something you already bought.</span>
+      <button type="button" class="link-btn" data-paid="">Not a refund? Go back to a normal request</button></div>`;
+  const askPaid = `<p class="ask-paid muted small span-full" data-ask-paid${paid ? ' hidden' : ''}>Already bought it yourself?
+      <button type="button" class="link-btn" data-paid="1">Ask to be paid back</button></p>`;
   const paidOn = `<div class="field" data-wrap="paid_on" hidden><label for="f-paid_on">Paid on <span class="req">*</span></label>
-      <input id="f-paid_on" type="date" max="${todayISO()}" value="${esc((existing || kept?.request)?.paid_on || '')}"></div>`;
+      <input id="f-paid_on" type="date" aria-describedby="paid-note" max="${todayISO()}" value="${esc((existing || kept?.request)?.paid_on || '')}"></div>`;
   const dayField = rFields.find((f) => f.key === 'needed_by') || rFields.find((f) => f.key === 'subsystem') || rFields.find((f) => f.key === 'title');
 
   el.innerHTML = `
@@ -224,10 +226,10 @@ export async function renderRequestForm(el, ctx) {
     ${kept ? `<div class="alert alert-info" data-kept>${kept.token ? `Here's the request you sent ${esc(fmtDateTime(kept.at))}, when no answer came. It may be saved already; sending it again still makes only one.`
       : `Here's the request you started ${esc(fmtDateTime(kept.at))}. It's only on this device until you save or submit it.`} <button type="button" class="link-btn" data-start-over>Start over</button></div>` : ''}
     <form id="request-form" novalidate>
+      ${mayBePaid ? paidNote : ''}
       <section class="card">
-        <h2>Request details</h2>
+        <h2 id="details-head" tabindex="-1">Request details</h2>
         <div class="form-grid">
-          ${mayBePaid ? whoPays : ''}
           ${rFields
             .map((f) =>
               f.type === 'section'
@@ -242,6 +244,7 @@ export async function renderRequestForm(el, ctx) {
             )
             .join('')}
           ${mayBePaid ? '<div class="field span-full" data-wrap="paid_file" hidden></div><input type="file" hidden data-paid-file accept=".pdf,image/png,image/jpeg,image/webp,image/gif" aria-label="A photo of the receipt">' : ''}
+          ${mayBePaid ? askPaid : ''}
         </div>
       </section>
 
@@ -325,14 +328,11 @@ export async function renderRequestForm(el, ctx) {
       }
     });
   };
-  // ---- 149: "Who is paying?" ----
+  // ---- 149: bought already, to be paid back ----
   const drawPaid = () => {
     if (!mayBePaid) return;
-    form.querySelectorAll('[data-paid]').forEach((b) => {
-      const on = !!b.dataset.paid === paid;
-      b.setAttribute('aria-pressed', on);
-      b.setAttribute('aria-selected', on);
-    });
+    form.querySelector('[data-paid-note]').hidden = !paid;
+    form.querySelector('[data-ask-paid]').hidden = paid;
     for (const key of NOT_WHEN_PAID) {
       const f = rFields.find((x) => x.key === key);
       const wrap = form.querySelector(`[data-wrap="${key}"]`);
@@ -370,6 +370,11 @@ export async function renderRequestForm(el, ctx) {
       applyConditions();
       drawShared();
       renderRows();
+      // The button that was pressed is gone now: go on where the form changed, with the notice in view when both fit.
+      const next = form.querySelector(paid ? '#f-paid_on' : '#details-head');
+      if (paid) form.querySelector('[data-paid-note]').scrollIntoView({ block: 'nearest' });
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'nearest' });
       return;
     }
     if ('pickFile' in b.dataset) return form.querySelector('[data-paid-file]').click();
