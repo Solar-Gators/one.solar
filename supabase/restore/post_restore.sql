@@ -8,7 +8,7 @@
 --   * the trigger that copies a changed sign-in email to the profile (052), so notices follow it.
 --   * the private "attachments" bucket and who may read, upload and delete files in it (017, read rule
 --     from 025). Without them, attachments can't be opened or added.
---   * the public "sgaa" bucket (SGAA photos) and who may upload and delete in it (052, 156).
+--   * the public "sgaa" bucket (SGAA photos) and who may upload and delete in it (052, 159).
 --   * the rules that keep a person's connected AI away from files, and the check that runs before each request
 --     (130). Without them, AI access stays off.
 -- The FILES in the buckets aren't in a dump either: copy them separately (docs/RECOVERY.md, step 5).

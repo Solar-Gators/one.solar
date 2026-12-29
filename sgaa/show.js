@@ -1,5 +1,5 @@
 /**
- * "Show alumni" (#/show/<work item>, 156): a lead turns a Workbench item into an idea on the public page. It starts from the item's own
+ * "Show alumni" (#/show/<work item>, 159): a lead turns a Workbench item into an idea on the public page. It starts from the item's own
  * title, words and pictures, always shows exactly what a stranger will see, and points out what usually shouldn't be public.
  * Nothing is public until they press the button. The database checks who may (sgaa_ask_of, sgaa_save_ask).
  */

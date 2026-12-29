@@ -1,5 +1,5 @@
 /**
- * Every picture for the Alumni page is drawn again before it is uploaded (156), whatever its size or type: only what can be seen in it
+ * Every picture for the Alumni page is drawn again before it is uploaded (159), whatever its size or type: only what can be seen in it
  * is kept, not where or with what it was taken. The file is always called photo.jpg. A picture this browser can't read isn't uploaded.
  */
 const LONGEST = 1600;

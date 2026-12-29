@@ -1,5 +1,5 @@
 /**
- * "I can help" (156): the public form, the link that confirms an address, and the team's page with the offers on one need.
+ * "I can help" (159): the public form, the link that confirms an address, and the team's page with the offers on one need.
  * The database keeps the rules: what a stranger may send and how often (sgaa_offer), and who reads and answers (sgaa_offers_of).
  */
 import { esc, money, ago } from './lib.js';

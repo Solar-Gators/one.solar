@@ -38,7 +38,7 @@ console.log('Table protection');
 await test('row-level security is on for every table', async () => assert.deepEqual(await unprotected(), []));
 await test('nobody can write to a table directly', async () => assert.deepEqual(await writable(), []));
 await test('no view shows rows past the table\'s own rules (use "with (security_invoker = true)")', async () => assert.deepEqual(await views(), []));
-await test('signed-out visitors can read only the public settings (the alumni page has its own function, 156)', async () => {
+await test('signed-out visitors can read only the public settings (the alumni page has its own function, 159)', async () => {
   // Adding one here is a decision to make it public: ask first.
   assert.deepEqual(await readableSignedOut(), ['app_settings']);
 });

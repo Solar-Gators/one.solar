@@ -121,7 +121,7 @@ test('with the one.solar address (…/one.solar/orders/), Solar Evals links go t
   assert.equal(sp.link, 'https://solar-gators.github.io/one.solar/sponsors/#/sponsors/abc');
 });
 
-test('156: emails to someone who offered help: their own words and button, no list of facts, replies to the lead', () => {
+test('159: emails to someone who offered help: their own words and button, no list of facts, replies to the lead', () => {
   const at = { siteUrl: 'https://one.ufsolargators.org/orders/' };
   const c = render({ event: 'sgaa_confirm', payload: { what: 'Folding hinge', app_path: 'sgaa/#/confirm/abc' } }, at);
   assert.equal(c.link, 'https://one.ufsolargators.org/sgaa/#/confirm/abc');

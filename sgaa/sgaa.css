@@ -184,7 +184,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
   .profile-row + .profile-row { border-top: 1px solid var(--border); padding-top: 12px; }
 }
 
-/* ---- An idea (156): the public page, and the preview of it beside a form ---- */
+/* ---- An idea (159): the public page, and the preview of it beside a form ---- */
 .idea-story .prose { max-width: 68ch; }
 .idea-story h2, .idea-story h4 { margin: 22px 0 6px; font-size: 18px; }
 .idea-story h3 { margin: 6px 0 8px; font-size: 24px; }

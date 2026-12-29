@@ -1,5 +1,5 @@
 /**
- * Workbench → the Alumni page (052, 156). A lead of the Space, a Chief Engineer, an Admin or someone who edits the Alumni page can show a
+ * Workbench → the Alumni page (052, 159). A lead of the Space, a Chief Engineer, an Admin or someone who edits the Alumni page can show a
  * work item to alumni: "Share with alumni…" in the item's ⋯ menu opens the "Show alumni" page (sgaa/show.js), which starts from the item's
  * words and always shows a preview first. Nobody else sees it, and the database checks it too (sgaa_ask_of). Once there is a draft or
  * a public idea, the item has a small card with where it stands and who offered to help. A whole Space that was shared earlier keeps its card.

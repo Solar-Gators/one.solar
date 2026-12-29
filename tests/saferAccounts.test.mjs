@@ -138,7 +138,7 @@ await test('someone who used everything is deleted: every table that points at a
   await db.exec('set constraints all immediate');
   const after = await everything();
   const changed = Object.keys(before).filter((t) => JSON.stringify(before[t]) !== JSON.stringify(after[t]));
-  assert.deepEqual(changed, [...ONLY_THEIRS, 'eval_assignments', 'pm_people', 'profiles', 'removed_people', 'role_changes', 'sgaa_offers'].sort());   // (156: the line stays, without their address)
+  assert.deepEqual(changed, [...ONLY_THEIRS, 'eval_assignments', 'pm_people', 'profiles', 'removed_people', 'role_changes', 'sgaa_offers'].sort());   // (159: the line stays, without their address)
   assert.equal((await one(`select email from sgaa_offers`)).email, '');
   for (const t of ONLY_THEIRS.filter((x) => x !== 'pm_views')) {
     assert.deepEqual(after[t], before[t].filter((r) => !r.includes(dante)), `${t}: only their own rows go`);
@@ -313,7 +313,7 @@ await test('a Space made private later: its name is gone from the page, also as 
   const { space, it } = await item({ space: 'Secret Array' });
   await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space.id]);
   const [whole, one1] = [await by(admin, 'sgaa_share_from_projects', space.id, null, true), await by(admin, 'sgaa_share_from_projects', null, it.id, true)];
-  for (const id of [whole, one1]) await by(admin, 'sgaa_save_need', id, { status: 'open' });   // 156: sharing makes a draft
+  for (const id of [whole, one1]) await by(admin, 'sgaa_save_need', id, { status: 'open' });   // 159: sharing makes a draft
   const seen = async () => [JSON.stringify(await by(null, 'sgaa_hub')), JSON.stringify(await as(lead, () => all(`select * from sgaa_needs where status in ('open', 'met')`)))];
   for (const page of await seen()) assert.ok(page.includes('Secret Array'));
   await db.query(`update pm_projects set visibility = 'private' where id = $1`, [space.id]);
@@ -330,7 +330,7 @@ await test('open Spaces work as before', async () => {
   const id = await by(coord, 'sgaa_share_from_projects', null, it.id, true);
   await by(coord, 'sgaa_save_need', id, { status: 'open' });
   const out = (await by(null, 'sgaa_hub')).needs.find((x) => x.id === id);
-  assert.ok(out && !JSON.stringify(out).includes('Aero open'), 'public, and 156: not even an open Space is named');
+  assert.ok(out && !JSON.stringify(out).includes('Aero open'), 'public, and 159: not even an open Space is named');
   await refused(dante, /can't share this/, 'sgaa_share_from_projects', space.id, null, true);
   await refused(null, /signed in|permission denied/, 'sgaa_share_from_projects', null, it.id, false);
 });
@@ -471,7 +471,7 @@ await test('Finances and a finished season: waiting imports aren\'t money spent,
 console.log('Personal details go after a year');
 const MAY = new Set(['notification_outbox.email', 'notification_outbox.payload', 'notification_outbox.error', 'notification_outbox.details_cleared_at', 'removed_people.email', 'role_changes.target_email',
   'evals.member_email', 'eval_deletions.snapshot', 'sgaa_messages.from_email', 'client_errors.ua',   // 155
-  'sgaa_offers.name', 'sgaa_offers.email', 'sgaa_offers.detail', 'sgaa_offers.note', 'sgaa_offers.answer']);   // 156
+  'sgaa_offers.name', 'sgaa_offers.email', 'sgaa_offers.detail', 'sgaa_offers.note', 'sgaa_offers.answer']);   // 159
 const expire = () => db.query(`select person_details_expire()`);
 /** Every row of every table as { table: [row, …] }, to see exactly which values changed. */
 async function rowsOfAll() {

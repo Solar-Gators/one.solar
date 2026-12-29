@@ -1,11 +1,12 @@
 /**
  * one.solar Inbox (inbox/, the bell), for every app, with the selected one beside the list, Linear-style. Two tabs (101):
  * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these) and "Updates"
- * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), cancelled events, and orders and sponsors (113), kept after you read them). Opening one goes to its page in its own app.
+ * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), events moved or cancelled (158), and orders and sponsors (113), kept after you read them). Opening one goes to its page in its own app.
  * What you're told about is chosen in My account.
  */
 import { api } from '../api.js';
-import { esc, fmtDate, fmtDateTime, plainText, errorBox } from '../ui.js';
+import { esc, fmtDate, fmtDateTime, plainText, errorBox, askText } from '../ui.js';
+import { ev } from '../events/api.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
 import { whereTo, lineWords } from '../../../shared/open-requests.js';
@@ -13,9 +14,14 @@ import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
 
 const APP_NAMES = { sgaa: 'Alumni', orders: 'Orders', projects: 'Workbench', events: 'Events', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
-const KIND_ACTION = { offer: 'Read the offers', offer_end: 'Say how it ended', offer_card: 'Open the offers', alumni: 'Open it on the Alumni page', join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events',
+const KIND_ACTION = { offer: 'Read the offers', offer_end: 'Say how it ended', offer_card: 'Open the offers', alumni: 'Open it on the Alumni page', join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events', moved: 'Open in Events', asked: 'Answer the invitation',
   season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse', wiring_access: 'See who can edit', wiring: 'Open GatorWire' };
 const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r.kind === 'assigned' && 'Open My work') || KIND_ACTION[r.kind] || (r.app === 'projects' ? 'Open in Workbench' : 'Open'));
+
+/** "Are you coming?" can be answered here (158): the event's id, from the line's link. */
+const eventOf = (r) => (r.kind === 'rsvp' && /#\/events\/e\/([0-9a-f-]{36})/.exec(r.href)?.[1]) || '';
+const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
+const rsvpHtml = (r, cls = '') => (eventOf(r) ? `<span class="os-inbox-rsvp${cls}" role="group" aria-label="Your answer">${RSVP.map(([k, label]) => `<button type="button" class="btn btn-sm" data-rsvp="${k}">${label}</button>`).join('')}</span>` : '');
 
 let filter = 'all';
 let picked = 0;
@@ -58,18 +64,20 @@ export async function renderOsInbox(el, { params }) {
                 <span class="os-inbox-meta"><span>${esc(APP_NAMES[r.app] || r.app)}</span>${r.when ? `<span class="os-inbox-when">${esc(r.when)}</span>` : ''}</span>
                 <span class="os-inbox-title">${esc(r.title)}</span>
                 <span class="os-inbox-note">${esc(r.note || '')}</span>
+                ${rsvpHtml(r, ' is-on-line')}
               </span>
               ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
             </li>`).join('')}</ul>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
-              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event is cancelled, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
+              : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event moves or is cancelled, when a host asks again if you\'re coming, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
           <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
           <h2>${esc(sel.title)}</h2>
           ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : `<p>${esc(sel.note || '')}</p>`}
           ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
-          <div class="form-actions">${sel.ask ? '<button type="button" class="btn" data-answer="no">Not now</button> <button type="button" class="btn" data-answer="yes">Allow</button> ' : ''}<a class="btn" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
+          ${rsvpHtml(sel)}
+          <div class="form-actions">${sel.ask ? '<button type="button" class="btn" data-answer="no">Not now</button> <button type="button" class="btn" data-answer="yes">Allow</button> ' : ''}<a class="btn" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(eventOf(sel) ? 'Open the event' : actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
           <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
@@ -80,6 +88,40 @@ export async function renderOsInbox(el, { params }) {
     if (!now.length) return;
     now.forEach((r) => (r.urgent = false));
     await api.readUpdates(ids);
+  };
+  /** Going / Maybe / Can't make it: the line goes, and Undo takes the answer back and puts the line where it was. */
+  const rsvp = async (r, btn) => {
+    const id = eventOf(r), answer = btn.dataset.rsvp;
+    const note = answer !== 'no' ? '' : await askText({ title: 'Can\'t make it', label: 'Why? (optional, shown to the hosts)', required: false, ok: 'Send' });
+    if (note === null) return;
+    const all = btn.closest('.os-inbox-rsvp').querySelectorAll('button');
+    all.forEach((x) => (x.disabled = true));
+    const show = () => {
+      if (!el.contains(list)) return;   // they went to another page
+      setInboxCount(todo.length);
+      draw();
+      list = el.querySelector('.os-inbox');
+    };
+    let list = el.querySelector('.os-inbox');
+    try {
+      await ev.rsvp(id, answer, note);
+    } catch (err) {
+      all.forEach((x) => (x.disabled = false));
+      return void toast(err.message, 'bad');
+    }
+    const was = [rows, todo].map((from) => [from, from.findIndex((x) => x.href === r.href)]);
+    const kept = was.map(([from, i]) => (i < 0 ? null : from.splice(i, 1)[0]));
+    show();
+    toast(answer === 'yes' ? 'See you there' : 'Thanks for letting them know', 'ok', { undo: async () => {
+      try {
+        await ev.rsvp(id, null);
+      } catch (err) {
+        return void toast(err.message, 'bad');
+      }
+      was.forEach(([from, i], k) => kept[k] && from.splice(i, 0, kept[k]));
+      show();
+      toast('Answer taken back');
+    } });
   };
   el.addEventListener('click', async (e) => {
     const sel = () => rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter))[picked];
@@ -111,6 +153,12 @@ export async function renderOsInbox(el, { params }) {
       }
       return;
     }
+    const going = e.target.closest('[data-rsvp]');
+    if (going) {
+      const line = going.closest('[data-i]');   // on a phone the buttons are on the line itself
+      const shown = rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter));
+      return void rsvp(line ? shown[Number(line.dataset.i)] : sel(), going);
+    }
     const f = e.target.closest('[data-filter]');
     if (f) { filter = f.dataset.filter; picked = 0; draw(); return; }
     const row = e.target.closest('[data-i]');
@@ -123,7 +171,7 @@ export async function renderOsInbox(el, { params }) {
     }
   });
   el.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, textarea, select')) return;
+    if (e.target.closest('input, textarea, select') || (e.key === 'Enter' && e.target.closest('[data-rsvp]'))) return;
     const n = el.querySelectorAll('[data-i]').length;
     if (!n) return;
     if (['j', 'ArrowDown'].includes(e.key)) picked = Math.min(picked + 1, n - 1);

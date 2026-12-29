@@ -14,11 +14,24 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await signUp(page, LEAD, ['admin', 'ce', 'treasurer']);
   await open(page, '/orders/#/new', '#f-title');
 
-  // the usual form comes first, and changes back
+  // the usual form comes first and doesn't ask who pays: one quiet line after its last question does
+  await expect(page.locator('[data-paid-note]')).toBeHidden();
+  await expect(page.locator('#request-form')).not.toContainText('Who is paying');
+  const ask = page.getByRole('button', { name: 'Ask to be paid back' });
+  await expect(ask).toHaveCount(1);
+  expect(await ask.evaluate((b) => [...document.querySelectorAll('#request-form [data-rfield]')].filter((x) => x.offsetParent)
+    .every((x) => x.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await expect(page.locator('[data-wrap="paid_on"]')).toBeHidden();
-  await page.click('[data-paid="1"]');
+  await ask.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#f-paid_on')).toBeFocused();
+  await expect(page.locator('[data-paid-note]')).toContainText('asking to be paid back for something you already bought');
+  await expect(ask).toBeHidden();
   for (const key of ['needed_by', 'priority']) await expect(page.locator(`[data-wrap="${key}"]`)).toBeHidden();
-  await page.click('[data-paid=""]');
+  await page.getByRole('button', { name: 'Go back to a normal request' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#details-head')).toBeFocused();
+  await expect(page.locator('[data-paid-note]')).toBeHidden();
   await expect(page.locator('[data-wrap="needed_by"]')).toBeVisible();
   await expect(page.locator('[data-wrap="paid_on"]')).toBeHidden();
   await page.click('[data-paid="1"]');
@@ -33,15 +46,19 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await box('unit_price').fill('21.25');
   await page.click('[data-submit="submit"]');
   await expect(page.locator('#form-errors')).toContainText('Paid on is required.');
+  await expect(page.locator('#form-errors')).toContainText('A picture of the receipt is required.');
   await expect(page.locator('#f-paid_on')).toHaveClass(/is-invalid/);
+  await expect(page.locator('[data-pick-file]')).toHaveClass(/is-invalid/);
   const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
   await page.fill('#f-paid_on', today);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/receipt.png`, fullPage: true });
   await page.setInputFiles('[data-paid-file]', { name: 'slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 made up') });
   await expect(page.locator('[data-wrap="paid_file"]')).toContainText('slip.pdf');
   await page.click('[data-submit="submit"]');
 
   await expect(page.locator('[data-paid-already]')).toContainText('Pat Payer already paid for this');
   await expect(page.locator('#request-files')).toContainText('slip.pdf');
+  expect((await sql(page, `select count(*)::int n from requests where title = 'Shop rags'`))[0].n).toBe(1);   // its draft became the request
   await page.click('[data-decision="approve"]');
   await expect(page.locator('#pay-card')).toContainText('Waiting to be paid back');
   await expect(page.locator('#pay-card')).toContainText('$42.50 to Pat Payer');
@@ -67,12 +84,23 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await page.click('[data-pay-back]');
   await expect(page.locator('#ledger-panel')).toContainText('The department paid Pat Payer back on');
 
-  // on the request itself, and Order again starts as a usual one
+  // on the request itself
   const number = (await sql(page, `select request_number n from requests where title = 'Shop rags'`))[0].n;
   await open(page, `/orders/#/requests/${number}`, '#pay-card');
   await expect(page.locator('#pay-card')).toContainText('You were paid back');
+
+  // a draft of one opens as one
+  await sql(page, `insert into requests (request_number, title, status, season, requester, created_by, paid_by, paid_by_name, already_paid, paid_on)
+    select 'PAY-9', 'Zip ties', 'Draft', current_season(), full_name, id, id, full_name, true, current_date - 2 from profiles where email = 'pat-payer@ufl.edu'`);
+  await open(page, '/orders/#/requests/PAY-9/edit', '#f-title');
+  await expect(page.locator('[data-paid-note]')).toBeVisible();
+  await expect(page.locator('#f-paid_on')).toBeVisible();
+  await expect(page.locator('[data-paid="1"]')).toBeHidden();
+
+  // Order again starts as a usual one
   await open(page, `/orders/#/requests/${number}/again`, '#f-title');
-  await expect(page.locator('[data-paid=""]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-paid-note]')).toBeHidden();
+  await expect(page.locator('[data-paid="1"]')).toBeVisible();
   expect(problems).toEqual([]);
 });
 

@@ -925,7 +925,7 @@ test.describe('projects', () => {
     })).toBe(0);
   });
 
-  test('share with alumni (156): only leads or above have it, in the ⋯ menu; a Space on the page can be taken off', async () => {
+  test('share with alumni (159): only leads or above have it, in the ⋯ menu; a Space on the page can be taken off', async () => {
     // The project manager can edit the item, but isn't a lead: nothing about alumni.
     const itemId = (await one(page, 'select id from pm_items where key = $1', [itemKey])).id;
     await signIn(page, MANAGER);

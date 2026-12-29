@@ -25,7 +25,7 @@ id uuid pk, schedule_id uuid! → ev_schedules, event_id uuid! → ev_events, ro
 Read: `(ev_runs_schedule(schedule_id) OR ((status <> 'proposed'::text) AND ((user_id = auth.uid()) OR ( SELECT ev_sees_all() AS ev_sees_all) OR ev_sees(event_id))))`
 
 ### ev_events
-id uuid pk, title text!, category_id uuid → ev_categories, starts_at timestamptz!, ends_at timestamptz, location text!, notes text!, invite jsonb!, ask_rsvp bool!, allow_walkins bool!, questions jsonb!, late_after_min int, host_id uuid → profiles, cohosts uuid[]!, checkin_open bool!, checkin_opened_at timestamptz, cancelled_at timestamptz, cancel_note text!, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, kind text!, schedule_id uuid → ev_schedules, series_id uuid → ev_series, series_date date, series_slot int, detached bool!, shift_label text!, reminded_at timestamptz, lesson text, lesson_by_name text, lesson_at timestamptz, teams_link text!, remind_hour bool!
+id uuid pk, title text!, category_id uuid → ev_categories, starts_at timestamptz!, ends_at timestamptz, location text!, notes text!, invite jsonb!, ask_rsvp bool!, allow_walkins bool!, questions jsonb!, late_after_min int, host_id uuid → profiles, cohosts uuid[]!, checkin_open bool!, checkin_opened_at timestamptz, cancelled_at timestamptz, cancel_note text!, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, kind text!, schedule_id uuid → ev_schedules, series_id uuid → ev_series, series_date date, series_slot int, detached bool!, shift_label text!, reminded_at timestamptz, lesson text, lesson_by_name text, lesson_at timestamptz, teams_link text!, remind_hour bool!, rsvp_asked_at timestamptz
 
 Read: `ev_sees(id)`
 Triggers: os_comments_cleanup, os_notice_event
@@ -115,10 +115,11 @@ id uuid pk, name text!, questions jsonb!, created_by uuid → profiles, created_
 
 Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.create'::text) AS has_permission) OR ( SELECT ev_sees_all() AS ev_sees_all)))`
 
-## Functions the website calls (56)
+## Functions the website calls (60)
 
 - `ev_answer_assignment(id uuid, yes bool, note text)` → jsonb · 075:1537
 - `ev_answer_swap(swap uuid, yes bool)` → jsonb · 075:1682
+- `ev_ask_again(event uuid)` → int · 158:105
 - `ev_assign(role uuid, user uuid, proposed bool)` → jsonb · 075:1418
 - `ev_cancel_commitment(id uuid, reason text)` → jsonb · 075:1372
 - `ev_check_in(event uuid, code text, answers jsonb)` → jsonb · 064:569
@@ -133,7 +134,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_delete_schedule(schedule uuid)` → void · 075:849
 - `ev_delete_series(series uuid)` → void · 075:1209
 - `ev_delete_shift(event uuid)` → void · 075:1006
-- `ev_host_check_in(event uuid, user uuid, late bool, answers jsonb)` → jsonb · 064:604
+- `ev_host_check_in(event uuid, user uuid, late bool, answers jsonb)` → jsonb · 158:185 · 064's; new: with p_late said once the event is over, the time is the start: nobody knows the real one, and it…
 - `ev_invite_link(kind text, id uuid, new bool)` → text · 076:213
 - `ev_join_link(token text)` → jsonb · 076:253
 - `ev_move_commitment(id uuid, role uuid)` → jsonb · 075:1596
@@ -151,10 +152,11 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_runs_schedule(schedule uuid)` → bool · 075:248
 - `ev_save_availability(poll uuid, marks jsonb, note text)` → jsonb · 075:642
 - `ev_save_category(id uuid, p jsonb)` → jsonb · 064:686 · needs `events.create`
-- `ev_save_event(id uuid, p jsonb)` → jsonb · 076:180
+- `ev_save_event(id uuid, p jsonb)` → jsonb · 158:82 · 076's; new: "tell_moved" (true: tell the people invited if the day, time or place changed), and "told": how m…
 - `ev_save_lesson(event uuid, text text, was text)` → jsonb · 121:18
 - `ev_save_list(id uuid, p jsonb)` → jsonb · 075:1830
 - `ev_save_poll(id uuid, p jsonb)` → jsonb · 076:190
+- `ev_save_repeat(p jsonb, times jsonb)` → jsonb · 158:214
 - `ev_save_roles(event uuid, roles jsonb)` → jsonb · 075:989
 - `ev_save_schedule(id uuid, p jsonb)` → jsonb · 076:199
 - `ev_save_series(id uuid, p jsonb, from date)` → jsonb · 141:123
@@ -167,14 +169,16 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_sees_schedule(schedule uuid)` → bool · 075:254
 - `ev_set_checkin(event uuid, open bool)` → jsonb · 064:517
 - `ev_set_excused(event uuid, user uuid, excused bool, note text)` → void · 064:670
+- `ev_set_excused_many(event uuid, users uuid[], excused bool, note text)` → uuid[] · 157:7 · 157: excuse everyone on an event's list at once. The same as ev_set_excused (064), for several people: who ma…
 - `ev_set_late(event uuid, user uuid, late bool)` → void · 064:630
 - `ev_set_poll_open(poll uuid, open bool)` → jsonb · 075:617
 - `ev_sign_up(role uuid, note text)` → jsonb · 075:1324
 - `ev_sync()` → int · 075:1916
 - `ev_withdraw_swap(swap uuid)` → void · 075:1728
+- `evx_when_where(e ev_events)` → text · 158:22
 - `search_events_extra(q text, limit int)` → jsonb · 075:2002 · Search: events (not each shift), schedules and polls.
 
-## Helpers, only used inside the database (46)
+## Helpers, only used inside the database (48)
 
 - `ev_invite_people(invite jsonb)` → SETOF uuid · 076:30
 - `ev_run_scheduled(force bool)` → int · 153:306 · 075's timed work; new: the hour reminders, and the shift reminder goes through evx_remind (with the Teams lin…
@@ -192,6 +196,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_delete_event_075(id uuid)` → void · 075:1956
 - `evx_eligible(eligible jsonb, user uuid)` → bool · 075:403
 - `evx_generate_series(series uuid, from date, was jsonb)` → int · 141:27
+- `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 158:32
 - `evx_is_teams_link(p text)` → bool · 153:23
 - `evx_keep_joined(p jsonb, old jsonb)` → jsonb · 076:71
 - `evx_log(event uuid, action text, user uuid, details jsonb)` → void · 064:224
@@ -217,6 +222,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_sync_schedule_invitees(schedule uuid)` → uuid[] · 075:474
 - `evx_teams_link(p text)` → text · 153:32
 - `evx_tell_invited(event uuid, cancelled bool)` → void · 103:17
+- `evx_tell_moved(old ev_events, before uuid[])` → int · 158:51
 - `evx_wants_reminder(event uuid, user uuid)` → bool · 153:230
 - `evx_when(at timestamptz, tz text)` → text · 075:437
 - `evx_where(e ev_events)` → text · 153:239

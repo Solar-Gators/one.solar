@@ -61,7 +61,7 @@ export async function drawCompare(box, s) {
   const cut = c.day ? sameDay(s.today, season, other) : '';
   const [inNow, inThen, inAll] = [cash(s, payments, ''), cut ? cash(then, payments, cut) : 0, cash(then, payments, '')];
   card.innerHTML = `${top(`${whole(now.spent)} spent${by ? ` by ${by}` : ''}`, by ? `In ${esc(other)} it was ${whole(was.byDay)} by the same day, and ${whole(was.spent)} in all.` : `In ${esc(other)} it was ${whole(was.spent)}.`)}
-    <p class="fin-key muted small"><span class="is-money">${esc(season)}</span><span class="is-then">${esc(other)}</span></p>
+    <p class="fin-key muted small"><span class="is-out">${esc(season)}</span><span class="is-then">${esc(other)}</span></p>
     <table class="fc-table${c.day ? '' : ' is-whole'}"><thead>
       <tr><th rowspan="2">Category</th><th colspan="${c.day ? 3 : 2}" class="fc-over">${by ? `Spent by ${by}` : `Spent in ${esc(season)}`}</th><th class="num fc-over">${by ? `All of ${esc(other)}` : `Spent in ${esc(other)}`}</th><th colspan="2" class="fc-over">Budget</th></tr>
       <tr><th><span class="sr-only">Side by side</span></th><th class="num">${esc(season)}</th>${c.day ? `<th class="num">${esc(other)}</th>` : ''}<th class="num">Spent</th><th class="num">${esc(season)}</th><th class="num">${esc(other)}</th></tr></thead>

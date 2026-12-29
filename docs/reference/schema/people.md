@@ -176,7 +176,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_settings_hash()` → text · 146:224
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
-- `person_details_expire()` → void · 156:804
+- `person_details_expire()` → void · 159:804
 - `person_email_expired(account uuid, email text, before timestamptz)` → bool · 155:23
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
 - `person_org_fill_all_internal()` → int · 057:62
@@ -226,7 +226,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_names_now` · 146:424
 - `org_subsystem_orders` · 154:24 · 146's; new: a Chief Engineer's rename.
 - `org_subsystem_renamed` · 099:573
-- `person_account_deleted` · 156:851
+- `person_account_deleted` · 159:851
 - `person_lead_settle` · 128:21
 - `record_settings_version` · 008:228
 - `require_member_write` · 044:80 · Writes by someone not on the team: say which of the two they are.

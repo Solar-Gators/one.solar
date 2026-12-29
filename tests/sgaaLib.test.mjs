@@ -80,7 +80,7 @@ test('spots left: blank without a limit, never below zero', () => {
   assert.equal(spotsLeft({ capacity: 2, going: 5 }), 0);
 });
 
-test('156: what usually shouldn\'t be public is pointed out, with the word and why', () => {
+test('159: what usually shouldn\'t be public is pointed out, with the word and why', () => {
   const names = nameRule(['Robin Example', 'Sam Li', 'lead@example.org', '']);
   const of = (text) => flagsIn({ body: text }, names).map((f) => f.word);
   assert.deepEqual(of('It costs $1,250.50 or 300 dollars.'), ['$1,250.50', '300 dollars']);
@@ -91,7 +91,7 @@ test('156: what usually shouldn\'t be public is pointed out, with the word and w
   assert.equal(nameRule([]), null);
 });
 
-test('156: a draft starts from the item\'s clean sentences, and says which it left out', () => {
+test('159: a draft starts from the item\'s clean sentences, and says which it left out', () => {
   const s = startFrom('The hinge folds flat in eight seconds. Robin has the drawing.\nIt weighs half as much. It is $90 a pair.', nameRule(['Robin Example']));
   assert.equal(s.summary, 'The hinge folds flat in eight seconds.');
   assert.equal(s.body, 'It weighs half as much.');
@@ -101,7 +101,7 @@ test('156: a draft starts from the item\'s clean sentences, and says which it le
   assert.equal(takeOut('One. Two $5. Three.', '$5'), 'One. Three.');
 });
 
-test('156: the idea page: escaped, a thank-you only when an alum helped, and nothing at zero', () => {
+test('159: the idea page: escaped, a thank-you only when an alum helped, and nothing at zero', () => {
   const n = { title: '<b>Hinge</b>', summary: 'Folds flat', why: 'Lighter', missing: 'One bar', cost: 400, neededBy: '2027-03-01', status: 'open', kind: 'parts', arrivedMoney: 0, arrivedOther: 0 };
   const html = ideaHtml(n, { action: helpAction(n, { href: '#/offer/1' }) });
   assert.ok(!html.includes('<b>Hinge') && html.includes('&lt;b&gt;Hinge'));
