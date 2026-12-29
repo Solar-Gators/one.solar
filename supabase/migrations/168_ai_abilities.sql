@@ -265,6 +265,7 @@ as $catalog$ select $json$[
  {"name":"inventory_find","app":"inventory","level":"read","title":"Find parts","description":"Parts in the inventory by name, SKU or maker's number, with how many there are and where.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
  {"name":"people_find","app":"people","level":"read","title":"Find people","description":"People on the team by name, subsystem or role (give at least one), with who leads what.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Name or email"},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"role":{"type":"string","maxLength":100,"description":"Like Treasurer"},"limit":{"type":"integer","min":1,"max":50}}},
  {"name":"team_files_find","app":"files","level":"read","title":"Find team files","description":"Files in the team's SharePoint by name, with links. Not what is in them.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
+ {"name":"scope_map","app":"","level":"read","title":"CE Scope Map","description":"Whose job is this? Which Chief Engineer owns a topic on the car, who helps, who does what, and the rule where two meet. Preliminary: say so.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Words in a topic. All topics, in short, if left out"}}},
  {"name":"comment","app":"","level":"act","title":"Comment","description":"Add a comment as this person.","props":{"kind":{"type":"string","enum":["item","order","part","event"]},"id":{"type":"string","maxLength":60,"description":"An item's key, an order's number, or an id"},"text":{"type":"string","minLength":1,"maxLength":5000}},"required":["kind","id","text"]},
  {"name":"create_item","app":"projects","level":"act","title":"Create a Workbench item","description":"Add an item to a Space, as this person. Also sends a request to Build, like a 3D print. Say what still has to be added on the site.","props":{"title":{"type":"string","minLength":1,"maxLength":300},"space":{"type":"string","maxLength":200,"description":"Key or name. The Space of their main subsystem if left out"},"type":{"type":"string","maxLength":100,"description":"Kind of work, like 3D print"},"answers":{"type":"object","free":true,"description":"The form's questions and answers. If one is missing, you are told what the form asks"},"description":{"type":"string","maxLength":20000},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]},
  {"name":"update_item","app":"projects","level":"act","title":"Update a Workbench item","description":"Change an item, as this person. Only what you give changes; an empty due or assignee clears it.","props":{"id":{"type":"string","maxLength":60,"description":"Its key"},"version":{"type":"integer","description":"The one get_item gave you. Needed for description and answers"},"changes":{"type":"object","props":{"title":{"type":"string","minLength":1,"maxLength":300},"description":{"type":"string","maxLength":20000,"description":"The whole new text"},"answers":{"type":"object","free":true,"description":"By question"},"state":{"type":"string","minLength":1,"maxLength":100,"description":"Where it moves to"},"reason":{"type":"string","maxLength":5000,"description":"For a move that asks for one"},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"},"tick":{"type":"array","maxItems":50,"description":"Steps that are done, by their text or number"},"untick":{"type":"array","maxItems":50}}}},"required":["id","changes"]},
@@ -349,6 +350,33 @@ as $$
       from jsonb_array_elements(my_inbox()) with ordinality y(x, n) where x ->> 'kind' in ('approval', 'poll', 'shift', 'swap', 'approve', 'join', 'offer', 'offer_end', 'space_access', 'wiring_access')
         and not (p_off ? (x ->> 'app'))), '[]');
 $$;
+
+--[K
+/** The CE Scope Map as its page shows it, for whoever may open that page: the team. Only reading; 162's own functions stay closed to AIs. */
+create or replace function public.ai_scope_map(p_q text)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  w     text[] := ai_words(p_q);
+  v     jsonb;
+  v_ces jsonb;   -- { aero: "Aero / Structures" }
+begin
+  if auth.uid() is null or not is_member(auth.uid()) then raise exception 'The CE Scope Map is only for people on the team.' using errcode = 'OS403'; end if;
+  select jsonb_object_agg(id, body ->> 'name') || '{"shared": "Shared"}' into v_ces from scope_records where kind = 'division';
+  select jsonb_agg(case when w = '{}' then jsonb_build_object('topic', t.b -> 'name', 'owner', v_ces -> (t.b ->> 'owner'), 'helps', (select string_agg(v_ces ->> h, ', ') from jsonb_array_elements_text(t.b -> 'helps') h), 'of', t.n)
+      else ai_lean(jsonb_build_object('topic', t.b -> 'name', 'owner', v_ces -> (t.b ->> 'owner'), 'about', t.b -> 'about', 'notes', t.b -> 'notes', 'still_to_confirm', t.b -> 'confirm', 'links', t.b -> 'links',
+        'who_does_what', (select jsonb_object_agg(v_ces ->> substr(k, 6), x) from jsonb_each(t.b) y(k, x) where k like 'does.%' and x <> '[]'),
+        'subsystems', (select jsonb_agg(s.name order by s.name) from org_subsystems s where t.b -> 'subs' ? s.id::text),
+        'where_they_meet', (select r.body ->> 'rule' from scope_records r where r.kind = 'rule' and r.id = t.b ->> 'region'),
+        'checked', scopex_part(t.b, 'checked') <> 'null')) || jsonb_build_object('of', t.n) end order by t.b ->> 'name') into v
+  from (select r.body as b, count(*) over () as n from scope_records r where r.kind = 'topic' and scopex_part(r.body, 'removed') = 'false'
+      and (w = '{}' or ai_has(concat_ws(' ', r.body ->> 'name', r.body ->> 'short', r.body ->> 'about', r.body ->> 'notes', (select string_agg(x::text, ' ') from jsonb_each(r.body) y(k, x) where k like 'does.%')), w))
+    order by (w <> '{}' and ai_has(r.body ->> 'name', w)) desc, r.body ->> 'name' limit case when w = '{}' then 200 else 8 end) t;
+  return jsonb_build_object('topics', coalesce((select jsonb_agg(e - 'of' order by o) from jsonb_array_elements(v) with ordinality x(e, o)), '[]'), 'total', coalesce((v -> 0 ->> 'of')::int, 0), 'page', ai_url('scope-map/'), 'say_this',
+    case when exists (select 1 from scope_records where kind = 'topic' and scopex_part(body, 'removed') = 'false' and scopex_part(body, 'checked') = 'null') then 'Preliminary: the Chief Engineers have not checked all of this yet. A topic they did check says "checked".' end);
+end;
+$$;
+--K]
 
 /** 149's: see the top. Not "security definer" on purpose: the person's own read rules decide what comes back. */
 create or replace function public.ai_read(p_tool text, a jsonb)
@@ -494,6 +522,8 @@ begin
         'comments_in_all', (select nullif(count(*), 0) from pm_comments c where c.item_id = it.id and c.deleted_at is null having count(*) > case when v_many then 10 else 20 end),
         'page', case when not v_many then ai_url('projects/#/projects/item/' || it.key) end))
       from pm_statuses s, pm_projects p, pm_types t left join profiles o on o.id = it.owner_id where s.id = it.status_id and p.id = it.project_id and t.id = it.type_id);
+
+  elsif p_tool = 'scope_map' then return ai_scope_map(a ->> 'q');   --K
 
   elsif p_tool in ('vault_list', 'vault_find') then
     v_id := (a ->> 'parent')::uuid;
@@ -1006,7 +1036,7 @@ $$;
 do $$
 declare f text;
 begin
-  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_cut', 'ai_when', 'ai_lean', 'ai_list', 'ai_url', 'ai_not_shown', 'ai_shows', 'ai_not_shown_says', 'ai_line_field', 'ai_order_category', 'ai_order_subsystem', 'ai_order_within', 'ai_around', 'ai_only_start', 'ai_moves', 'ai_questions', 'ai_form_says', 'ai_answers', 'ai_answered', 'ai_space', 'ai_spending', 'ai_waiting', 'ai_read', 'ai_since', 'ai_steps', 'ai_own_space', 'ai_create_item', 'ai_update_item', 'ai_answer_event', 'ai_order_answers', 'ai_draft_needs', 'ai_order_draft', 'ai_act', 'ai_run', 'ai_end']) loop
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_scope_map', 'ai_cut', 'ai_when', 'ai_lean', 'ai_list', 'ai_url', 'ai_not_shown', 'ai_shows', 'ai_not_shown_says', 'ai_line_field', 'ai_order_category', 'ai_order_subsystem', 'ai_order_within', 'ai_around', 'ai_only_start', 'ai_moves', 'ai_questions', 'ai_form_says', 'ai_answers', 'ai_answered', 'ai_space', 'ai_spending', 'ai_waiting', 'ai_read', 'ai_since', 'ai_steps', 'ai_own_space', 'ai_create_item', 'ai_update_item', 'ai_answer_event', 'ai_order_answers', 'ai_draft_needs', 'ai_order_draft', 'ai_act', 'ai_run', 'ai_end']) loop
     execute 'revoke execute on function ' || f || ' from public, anon';
     execute 'grant execute on function ' || f || ' to authenticated';
   end loop;

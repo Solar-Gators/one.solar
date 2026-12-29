@@ -38,6 +38,7 @@ const DID = {
   vault_list: ['Looked in the Vault', 'look in the Vault'], vault_find: ['Searched the Vault', 'search the Vault'], list_events: ['Listed events', 'list events'],
   list_orders: ['Listed orders', 'list orders'], get_order: ['Opened an order', 'open an order'], budget_summary: ['Looked at the budget', 'look at the budget'],
   inventory_find: ['Looked for parts', 'look for parts'], people_find: ['Looked for people', 'look for people'], team_files_find: ['Looked for team files', 'look for team files'],
+  scope_map: ['Looked at the CE Scope Map', 'look at the CE Scope Map'],
   comment: ['Wrote a comment', 'write a comment'], create_item: ['Added a Workbench item', 'add a Workbench item'], update_item: ['Changed a Workbench item', 'change a Workbench item'],
   answer_event: ['Answered an invitation', 'answer an invitation'], create_order_draft: ['Saved an order as a draft', 'save an order as a draft'],
   vault_add_folder: ['Added a Vault folder', 'add a Vault folder'], vault_add_file: ['Added a Vault file', 'add a Vault file'],

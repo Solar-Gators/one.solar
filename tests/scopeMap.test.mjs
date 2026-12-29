@@ -138,10 +138,13 @@ await test('the team looks, only Chief Engineers and Admins change it, and nobod
   await by(admin, 'scope_remove', x.id);
 });
 
-await test('it isn\'t in the search or in what an AI can ask', async () => {
+await test('it isn\'t in the search, and an AI only reads it, through one function (168)', async () => {
   const src = (await rows(`select proname, prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname !~ '^scopex?_' and prosrc ~ 'scope_(records|history|home|changes)'`)).map((r) => r.proname);
-  assert.deepEqual(src, ['division_colors'], 'only the divisions\' colors (165), which give an AI nothing');
-  assert.deepEqual(await rows(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(ai|search)_' and prosrc ~ 'scopex?_'`), []);
+  assert.deepEqual(src.sort(), ['ai_scope_map', 'division_colors'], 'one reader for AIs, and the divisions\' colors (165)');
+  const [reader] = await rows(`select provolatile v, prosrc from pg_proc where proname = 'ai_scope_map'`);
+  assert.equal(reader.v, 's', 'stable: the database lets it change nothing');
+  assert.match(reader.prosrc, /is_member\(auth\.uid\(\)\)/);
+  assert.deepEqual(await rows(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(ai|search)_' and proname <> 'ai_scope_map' and replace(replace(prosrc, 'ai_scope_map', ''), '"scope_map"', '') ~ 'scope(x_|_[a-ln-z])'`), []);
 });
 
 await test('every change is in the history with who, when, before and after, and can be taken back', async () => {

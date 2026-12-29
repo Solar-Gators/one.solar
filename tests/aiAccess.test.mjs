@@ -197,15 +197,15 @@ await test('a person connects their own AI, never above the ceiling; guests and 
 await test('level 1 reads only, level 2 can not ask for admin things, and ai_tools lists exactly what works', async () => {
   await team();
   const read = await tools(mem);
-  assert.ok(read.includes('search') && read.length === 14 && !read.includes('vault_list'));
+  assert.ok(read.includes('search') && read.length === 15 && !read.includes('vault_list'));
   assert.ok(!read.some((t) => /^(comment|create|update|vault_add|request)/.test(t)));
   await refused('level', null, mem, 'create_item', { title: 'x', space: 'opn' });
   await refused('level', null, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await by(mem, 'ai_set_level', CLAUDE, 'act');
-  assert.equal((await tools(mem)).length, 19);
+  assert.equal((await tools(mem)).length, 20);
   await refused('level', null, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
   await by(mem, 'ai_set_level', CLAUDE, 'admin');
-  assert.equal((await tools(mem)).length, 22);
+  assert.equal((await tools(mem)).length, 23);
   // The steps behind ai_run ask again, so going around it gains nothing.
   await by(mem, 'ai_set_level', CLAUDE, 'read');
   await assert.rejects(as(mem, () => call('ai_act', 'create_item', { title: 'x', space: 'opn' }), CLAUDE), /isn't allowed/);

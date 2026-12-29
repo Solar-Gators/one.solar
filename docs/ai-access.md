@@ -42,6 +42,7 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 - **An app left out** in Admin → AI access is left out of every answer, not only of its own tools.
 - **Moves:** `get_item` lists only those this person can make, and what a move asks for. Moves that need an approval are named, never made.
 - **Events:** an answer to an invitation goes through `ev_rsvp`, like the buttons on the event's page. Only somebody invited, not after it is over or cancelled.
+- **CE Scope Map:** `scope_map` reads it for anyone on the team, as its page does (`ai_scope_map`), and says it is preliminary. 162's own functions, which also change it, stay closed to AIs.
 - **Orders:** `create_order_draft` only ever saves a draft (new, or from an earlier order like "Order again"). The person opens the link, adds what is missing (a
   receipt for a refund) and submits it. The same draft asked for twice in a day is saved once.
 - **Build requests:** `create_item` answers with the form's questions if one is missing. An AI can't add files or pictures: it is told to say so, with the link.

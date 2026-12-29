@@ -20,7 +20,7 @@ export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
 /** The third is put away for now: the pages offer what the database says is the highest there is (home.highest, 133). */
 export const LEVELS = [
   { key: 'read', label: 'Read only', short: 'Looks things up. Changes nothing.',
-    can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, and which evals there are'],
+    can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, the CE Scope Map, and which evals there are'],
     cannot: ['Change or add anything', "See anything you can't"] },
   { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work.',
     can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations', 'Save an order as a draft. You check it and submit it yourself'],

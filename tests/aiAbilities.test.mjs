@@ -296,5 +296,22 @@ await test('J: a Build request asks its form\'s questions, takes the answers, an
   await onlyFor('projects', 'create_item', { title: 'x' });
 });
 
+await test('K: the CE Scope Map is read by the team, says it is preliminary, and is never changed by an AI', async () => {
+  const all = await good(mem, 'scope_map');
+  const on = (await one(`select count(*)::int c from scope_records where kind = 'topic'`)).c;
+  assert.deepEqual([all.total, all.topics.length], [on, on], 'every topic, in short');
+  assert.match(all.say_this, /Preliminary/);
+  const r = await good(reader, 'scope_map', { q: 'aero body' });
+  assert.equal(r.topics[0].topic, 'Aero Body');
+  assert.equal(r.topics[0].owner, 'Aero / Structures');
+  assert.ok(r.topics[0].who_does_what['Aero / Structures'].length);
+  assert.equal(r.topics[0].checked, undefined);
+  await db.query(`update scope_records set body = body || '{"removed": true}' where kind = 'topic' and id = 'aero-body'`);
+  assert.ok(!(await good(mem, 'scope_map')).topics.some((t) => t.topic === 'Aero Body'), 'a removed topic is gone here too');
+  await people('scope_map', {});
+  // the page's own functions stay closed to an AI's sign-in, reading and changing
+  for (const [fn, ...x] of [['scope_home'], ['scope_changes', null, null], ['scope_remove', 'displays'], ['scope_check', 'displays', true, 1]]) await assert.rejects(as(admin, () => call(fn, ...x), AI), /only for people on the team/);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(process.exitCode || 0);
