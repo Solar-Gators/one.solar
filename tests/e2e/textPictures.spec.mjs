@@ -233,7 +233,7 @@ test('still uploading: Enter and Save wait, leaving asks, a failed one can be tr
   expect(problems).toEqual([]);
 });
 
-test('Enter right after pasting a big photo takes it along; and a save has every picture that was in the box, whatever was saved meanwhile', async ({ page }) => {
+test('Enter right after pasting a big photo takes it along; someone else saving meanwhile loses nobody\'s picture', async ({ page }) => {
   test.setTimeout(240_000);
   const { problems, it } = await setUp(page);
   await page.locator('[data-comment] .rt-area').click();
@@ -271,6 +271,11 @@ test('Enter right after pasting a big photo takes it along; and a save has every
   await expect(page.locator('[data-desc] .rt-pic-note')).toContainText('It saves by itself');
   expect(await saved(page, it.id)).toBe('Theirs');
   await uploads(page, 'go');
+  expect(await answer(page, false)).toContain('It now says: "Theirs"');
+  await expect(page.locator('[data-desc] .rt-area img')).toHaveCount(2);   // mine is still in the box, not over theirs
+  expect(await saved(page, it.id)).toBe('Theirs');
+  await page.locator('[data-desc] [type=submit]').click();
+  await answer(page, true);
   await expect(page.locator('[data-desc] .pm-rich img')).toHaveCount(2);
   expect(await inText()).toEqual(inBox);
   expect(await sql(page, `select 1 from attachments where pm_item_id = $1 and picture = any($2::uuid[])`, [it.id, inBox])).toHaveLength(2);

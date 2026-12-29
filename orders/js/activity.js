@@ -100,7 +100,9 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
   for (const [key, f] of feeds) if (!f.box.isConnected) feeds.delete(key);   // pages they've left don't stay in memory
   feeds.set(name, feed);
   onceOpen(name);
-  const latest = () => feeds.get(name) || feed;
+  // After posting or deleting: this feed, and the newest one, as the page may have been drawn again meanwhile. Not only the newest:
+  // a panel left before it had loaded can finish after the page did, and nobody sees that one.
+  const refreshAll = () => Promise.all([...new Set([feed, feeds.get(name) || feed])].map((f) => f.refresh()));
   const draw = () => {
     const fresh = document.createElement('div');
     fresh.innerHTML = activityHtml(history, feed.comments, { title, canComment, isAdmin });
@@ -137,12 +139,12 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
       if (draftOwner() !== me) return;   // someone else has signed in on this page: their box is theirs
       posted = true;
       clearSent(name, sent);   // what was typed after it stays
-      await latest().refresh();   // (the page may have been drawn again meanwhile)
+      await refreshAll();
       const on = document.activeElement, now = liveBox(name);
       if (now && (on === document.body || now.form.contains(on))) now.focus();
     } catch (err) {
       if (draftOwner() !== me) return;
-      if (err.firstTry) await latest().refresh().catch(() => {});   // an earlier try is posted: show it, and keep what's in the box now
+      if (err.firstTry) await refreshAll().catch(() => {});   // an earlier try is posted: show it, and keep what's in the box now
       const says = posted ? 'Your comment is posted, but the list could not be read again. Reload the page to see it.' : friendlyMessage(err);
       const now = liveBox(name)?.form;
       if (now) now.querySelector('.os-comment-error').textContent = says;
@@ -165,7 +167,7 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
     del.disabled = true;
     try {
       await deleteComment(del.dataset.delComment);
-      await latest().refresh();
+      await refreshAll();
     } catch (err) {
       del.disabled = false;
       toast(err.message, 'bad');

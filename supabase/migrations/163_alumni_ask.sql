@@ -407,7 +407,6 @@ as $$ begin new.photo_path := ''; return new; end; $$;
 drop trigger if exists sgaa_archived_photo on public.sgaa_needs;
 create trigger sgaa_archived_photo before update on public.sgaa_needs for each row when (new.status = 'archived' and new.photo_path <> '')
   execute function public.sgaa_archived_photo();
-update public.sgaa_needs set photo_path = '' where status = 'archived' and photo_path <> '';
 
 create or replace function public.sgaa_photo_used(p_path text)
 returns boolean

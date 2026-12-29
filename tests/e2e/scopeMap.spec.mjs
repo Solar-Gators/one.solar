@@ -113,7 +113,7 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await expect.poll(async () => { const t = await topic(page, 'bms'); return t.x !== bms.x || t.y !== bms.y; }).toBe(true);
   await page.locator('.sm-note [data-do="move"]').click();
 
-  // a new topic, and away again
+  // a new topic, and away again (also when the label's move is still being saved: Save waits for its turn)
   await page.locator('[data-main="New topic"]').first().evaluate((b) => b.click());
   await panel(page).locator('[name="name"]').fill('Horn');
   await panel(page).locator('[name="links"]').fill('javascript:alert(1)');

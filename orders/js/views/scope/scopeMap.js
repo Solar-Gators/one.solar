@@ -234,15 +234,24 @@ export async function renderScope(el, ctx) {
     toast(text, 'ok', change ? { undo: () => undo(change) } : {});
   }
   const went = (err) => toast(friendlyMessage(err), 'bad');
-  let busy = false;
-  /** One change at a time: a second click while the first is on its way does nothing. */
-  async function once(fn) {
-    if (busy) return;
-    busy = true;
+  let busy = null;
+  const next = new Set();
+  /**
+   * One change at a time: a second click while the first is on its way does nothing. With a name (a form's Save, a moved label) it
+   * waits for its turn; the same name waits only once.
+   */
+  async function once(fn, name = '') {
+    if (busy && (!name || next.has(name))) return;
+    next.add(name);
+    while (busy) await busy.done;
+    next.delete(name);
+    if (!el.isConnected) return;
+    let end;
+    busy = { done: new Promise((r) => (end = r)) };
     try { await fn(); } catch (err) {
       if (err.conflict) { await load(true).catch(() => {}); if (view === 'changes') await readLog().catch(() => {}); if (el.isConnected && !S.form) draw(); }
       went(err);
-    } finally { busy = false; }
+    } finally { busy = null; end(); }
   }
   const undo = (change) => once(async () => {
     let r;
@@ -297,7 +306,9 @@ export async function renderScope(el, ctx) {
     }
   }
 
-  const drop = (t, x, y) => once(async () => {
+  const drop = ({ id }, x, y) => once(async () => {
+    const t = M.topic(id);   // as it is by now
+    if (!t) return;
     const region = regionAt(x, y);
     if (!region || !M.regions().includes(region)) {
       refresh();
@@ -313,7 +324,7 @@ export async function renderScope(el, ctx) {
     say(text);
     await saved(r.change, text);
     $(`[data-chips] [data-topic="${CSS.escape(t.id)}"]`)?.focus({ preventScroll: true });
-  });
+  }, `move ${id}`);
 
   async function readLog(older = false) {
     const got = await scopeApi.changes(older ? log.at(-1).id : null, of);
@@ -330,7 +341,7 @@ export async function renderScope(el, ctx) {
     new: () => show('topic', 'new', newForm()),
     edit: () => { S.form = { id: open.id, kind: open.kind, base: M[open.kind === 'division' ? 'ce' : open.kind](open.id), set: {} }; drawPanel({ focus: true }); },
     async cancel() { if (!(await mayLeave())) return; if (!S.form.id || open.kind === 'rule') return close(true); S.form = null; drawPanel({ focus: true }); },
-    save: () => once(save),
+    save: () => once(async () => S.form && save(), 'save'),
     move: () => { if (view !== 'map') { S.move = true; location.hash = href('map'); return; } S.move = !S.move; draw(); if (S.move) $('.sm-scroll').scrollIntoView({ block: 'nearest' }); },
     tidy: () => once(async () => { const r = await scopeApi.places(tidy(data.topics)); await saved(r.change, r.change ? 'All labels tidied up' : 'They are tidy already'); }),
     remove: () => once(async () => {
