@@ -2038,6 +2038,22 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .is-months .fin-strip { margin-top: 12px; }
 
 /* Finances: lists of purchases (Purchases, a category's page) and funding sources */
+/* The money moving through three steps; a step is a button for its list */
+.fp-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 14px; padding: 0; overflow: hidden; }
+.fp-step { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 72px; padding: 10px 16px 10px 30px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.fp-step:first-child { padding-left: 16px; }
+.fp-step:hover { background: var(--row-hover); }
+.fp-step[aria-pressed="true"] { background: var(--row-selected); }
+.fp-step:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; }
+.fp-step:not(:last-child)::after { content: ""; position: absolute; z-index: 1; top: 50%; right: -13px; width: 26px; height: 26px; border: solid var(--border); border-width: 1px 1px 0 0; background: linear-gradient(45deg, transparent 50%, var(--surface) 50%); transform: translateY(-50%) rotate(45deg); pointer-events: none; }
+.fp-step[aria-pressed="true"]:not(:last-child)::after { background: linear-gradient(45deg, transparent 50%, var(--row-selected) 50%); }
+.fp-step-sum { flex: 1; min-width: 0; }
+.fp-step-sum strong { display: block; font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.fp-step-sum span { color: var(--muted); font-size: 13.5px; }
+.fp-name.has-tile { position: relative; padding-left: 52px; }
+.fp-tile { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); }
+.fp-name > .fp-tile { display: block; overflow: visible; line-height: 0; }
+.fin-tools .list-views:empty { display: none; }
 .fin-tools { display: flex; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
 .fin-tools .list-views { flex: none; margin: 0; }
 .fin-tools .list-views button { white-space: nowrap; }
@@ -2190,6 +2206,12 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .flow-says { flex-basis: 100%; }
   .fin-cat .fin-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* a purchase, a source or a category: two lines, no heads */
+  .fp-steps { grid-template-columns: minmax(0, 1fr); }
+  .fp-step, .fp-step:first-child { min-height: 56px; padding: 8px 12px; }
+  .fp-step + .fp-step { border-top: 1px solid var(--border-soft); }
+  .fp-step::after { display: none; }
+  .fp-table .fp-name.has-tile { padding-left: 42px; }
+  .fp-tile { left: 0; }
   :is(.fp-table, .fin-budgets) thead { display: none; }
   .fp-table, .fp-table :is(tbody, tfoot), .fin-budgets, .fin-budgets tbody { display: block; }
   .fp-table td, .fin-budgets td { display: block; width: auto; height: auto; padding: 0; border: 0; }

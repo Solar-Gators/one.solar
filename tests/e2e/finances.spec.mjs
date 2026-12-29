@@ -340,18 +340,18 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
   await expect(tab('Funding 1 late')).toBeVisible();
   await expect(page).toHaveURL(/#\/finances\/purchases$/);
 
-  // Quick lists: one click, and everything else off
+  // The three steps are the quick lists: one click, and everything else off
   await page.fill('#ledger-q', 'nothing like it');
   await expect(rows).toHaveCount(0);
-  const quick = page.getByRole('group', { name: 'Quick lists' });
-  await quick.getByRole('button', { name: 'On the way 1' }).click();
+  const quick = page.getByRole('group', { name: 'Steps' });
+  await quick.getByRole('button', { name: '1 on the way' }).click();
   await expect(rows).toHaveCount(1);
   await expect(page.locator('main')).not.toContainText(/receipt/i);   // the team doesn't track receipts
   await expect(page.locator('#ledger-q')).toHaveValue('');
-  await quick.getByRole('button', { name: 'To submit 1' }).click();
+  await quick.getByRole('button', { name: '1 to submit' }).click();
   await expect(rows).toHaveCount(1);
-  await expect(quick.getByRole('button', { name: 'To submit 1' })).toHaveAttribute('aria-pressed', 'true');
-  await quick.getByRole('button', { name: 'All 3' }).click();
+  await expect(quick.getByRole('button', { name: '1 to submit' })).toHaveAttribute('aria-pressed', 'true');
+  await quick.getByRole('button', { name: '1 to submit' }).click();   // again: all of them
   await expect(rows).toHaveCount(2);   // what's received is folded under Done
   await page.locator('[data-fold="done"]').click();
   await expect(rows).toHaveCount(3);
