@@ -94,7 +94,7 @@ test.describe('Teams meetings', () => {
     await expect(page.locator('.ev-join')).toHaveCount(0);
     await sql(page, `update ev_events set cancelled_at = now()`);
     await page.reload();   // the same address: opening it again wouldn't load it again
-    await expect(page.locator('.ev-info')).toBeVisible();
+    await expect(page.locator('.ev-facts')).toBeVisible();
     await expect(page.locator('[data-join]')).toHaveCount(0);
     await expect(page.locator('[data-join-place]')).toHaveText('NEB 100');
     await sql(page, `update ev_events set cancelled_at = null`);

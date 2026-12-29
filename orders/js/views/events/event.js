@@ -131,7 +131,8 @@ export async function renderEvent(el, ctx) {
   const others = hosts.filter((x) => x !== me).map((x) => esc(personName(b, x))).join(', ');
   const hosting = hosts.includes(me) ? `You're hosting${others ? ` with ${others}` : ''}` : others && `Hosted by ${others}`;
   const farOff = Math.abs(new Date(e.starts_at) - Date.now()) > 300 * 864e5;   // the day alone could be another year's
-  const about = [`${shift ? 'On it' : 'Invited'}: ${shift ? peopleWords(invitees.length) : esc(inviteWords(b, e))}${lead && !shift ? ` (${invitees.length})` : ''}`,
+  const invited = esc(inviteWords(b, e));
+  const about = [`${shift ? 'On it' : 'Invited'}: ${shift ? peopleWords(invitees.length) : invited}${lead && !shift && !/^\d+ people$/.test(invited) ? ` (${invitees.length})` : ''}`,
     e.late_after_min !== null && e.late_after_min !== undefined ? `late after ${e.late_after_min} min` : ''].filter(Boolean).join(' · ');
   el.innerHTML = `${takeFlash()}<div class="page-header ev-head ev-head-event">${eventTile(e, 'lg')}
     <div class="ev-facts"><h1>${esc(e.title)}</h1>

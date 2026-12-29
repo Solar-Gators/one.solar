@@ -336,6 +336,8 @@ optionally runs them every 15 minutes from the database.
 - [`tests/e2e/runningEvents.spec.mjs`](../tests/e2e/runningEvents.spec.mjs): the end that follows the start, one button for check-in and
   its screen, check-in left open, Copy link, several people on a shift at once, Approve all, and poll and schedule forms coming back.
 - [`tests/whosGoing.test.mjs`](../tests/whosGoing.test.mjs): who sees the names of the people going, and that nothing else comes along.
+- [`tests/e2e/lookEvents.spec.mjs`](../tests/e2e/lookEvents.spec.mjs): the card that asks, the host's page before the event, All events by week, and
+  what a member and someone who isn't invited see of the answers.
 - [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
   what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,
