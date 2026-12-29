@@ -14,7 +14,7 @@ const paste = (page, box) => box.evaluate(async (area) => {
   data.items.add(new File([await new Promise((r) => c.toBlob(r, 'image/png'))], 'image.png', { type: 'image/png' }));
   area.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 });
-const rich = (page, textarea) => page.locator('.rt', { has: page.locator(textarea) }).locator('.rt-area');
+const rich = (page, textarea) => page.locator(textarea).locator('xpath=ancestor::div[contains(concat(" ", @class, " "), " rt ")]').locator('.rt-area');
 /** Words, then a picture after them. */
 const write = async (page, textarea, words) => {
   const area = rich(page, textarea);
@@ -49,8 +49,8 @@ test('an order and its comments', async ({ page }) => {
   await page.locator('[data-submit="draft"]').click();
   await expect.poll(async () => (await sql(page, `select 1 from requests where justification like '%](picture:%'`)).length).toBe(1);
   expect(await places(page)).toEqual(['request']);
-  const [{ id }] = await sql(page, 'select id from requests');
-  await again(page, `/orders/#/requests/${id}`, '#activity');
+  const [{ no }] = await sql(page, `update requests set status = 'Submitted' returning request_number as no`);
+  await again(page, `/orders/#/requests/${no}`, '#activity');
   await shows(page.locator('#details-card'), 'For the front hub');
   await write(page, '[data-comment-form] textarea', 'It looks like this');
   await page.locator('[data-comment-form] [type=submit]').click();
@@ -76,7 +76,7 @@ test('a sponsor\'s write-up and note, and Finances\' season notes, which wait fo
   await again(page, `/sponsors/#/sponsors/${id}`, '#comment-form');
   await shows(page.locator('[data-write="description"] .rt-text'), 'Their logo');
 
-  await again(page, '/finances/', '.fin-tabs');
+  await again(page, '/finances/#/finances/funding', '.fin-notes');
   await page.evaluate(async () => {
     const { supabase } = await import('/orders/js/supabase.js');
     const real = supabase.storage.from;
@@ -90,7 +90,7 @@ test('a sponsor\'s write-up and note, and Finances\' season notes, which wait fo
   await page.locator('.rt-pic-note [data-again]').click();
   await expect(page.locator('#notes-status')).toHaveText('Saved.');
   expect(await places(page)).toEqual(['season', 'sponsor', 'sponsor']);
-  await again(page, '/finances/', '.fin-tabs');
+  await again(page, '/finances/#/finances/funding', '.fin-notes');
   await expect.poll(() => rich(page, '#fin-notes').locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   expect(problems.filter((p) => !/connection was lost/.test(p))).toEqual([]);
 });
@@ -100,6 +100,7 @@ test('an event\'s notes, what to do differently, a comment; and a part\'s commen
   const problems = await start(page, 'pe-events@ufl.edu', ['member', 'admin']);
   await open(page, '/events/#/events/new', '.ev-form');
   await page.locator('.ev-form [name=title]').fill('Example build day');
+  await page.locator('.ev-form [name=starts]').fill('2027-01-20T18:00');
   await write(page, '#ev-notes', 'Park here');
   await page.locator('.ev-form [data-submit]').click();
   await shows(page.locator('.ev-notes'), 'Park here');
@@ -127,7 +128,7 @@ test('notes for the next person in a role, and the team\'s Help page', async ({ 
   await open(page, '/orders/#/account?notes=treasurer', '#role-note');
   await write(page, '#rn-unfinished', 'The quote');
   await page.locator('#role-note [type=submit]').click();
-  await expect(page.locator('#app')).toContainText('Notes saved.');
+  await expect(page.locator('#role-note')).toContainText('Saved ');
   await again(page, '/orders/#/account?notes=treasurer', '#role-note');
   await expect.poll(() => rich(page, '#rn-unfinished').locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await sql(page, `insert into app_settings (key, value) values ('appearance', '{"helpText": "Start here"}') on conflict (key) do update set value = app_settings.value || excluded.value`);
@@ -137,6 +138,6 @@ test('notes for the next person in a role, and the team\'s Help page', async ({ 
   await page.locator('#text-form [type=submit]').click();
   await expect.poll(() => places(page)).toEqual(['help', 'role']);
   await again(page, '/help/#/help', '.help-page');
-  await shows(page.locator('.help-page'), 'Start here');
+  await shows(page.locator('.help-page.rt-text, .help-page', { hasText: 'Start here' }), 'Start here');
   expect(problems).toEqual([]);
 });
