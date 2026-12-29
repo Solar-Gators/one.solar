@@ -1,15 +1,20 @@
 /**
  * one.solar Inbox (inbox/, the bell), for every app, with the selected one beside the list, Linear-style. Two tabs (101):
- * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these) and "Updates"
+ * "Waiting on you" (my_inbox: it stays until you've done it; the number on the bell counts only these), in three groups: Late, Needs your answer,
+ * Coming up (shared/waiting.js, the same order as Today), with what you need to decide beside it for requests and work items; and "Updates"
  * (my_updates: Workbench notices, @mentions, evals you can now read, roles handed over to you (110), events moved or cancelled (158), and orders and sponsors (113), kept after you read them). Opening one goes to its page in its own app.
  * What you're told about is chosen in My account.
  */
 import { api } from '../api.js';
-import { esc, fmtDate, fmtDateTime, plainText, errorBox, askText } from '../ui.js';
+import { auth } from '../auth.js';
+import { supabase } from '../supabase.js';
+import { esc, fmtDate, fmtDateTime, fmtMoney, plainText, errorBox, askText } from '../ui.js';
+import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../easyMoves.js';
 import { ev } from '../events/api.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
-import { whereTo, lineWords } from '../../../shared/open-requests.js';
+import { GROUPS, heldWords, isStopped, lineOf, readNear, sentBack, tileKind, tileOf, waitingRows, wayHtml } from '../../../shared/waiting.js';
+import { dateChip, daysTo, face, kindTile, ring } from '../../../shared/look.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
 
@@ -23,6 +28,49 @@ const eventOf = (r) => (r.kind === 'rsvp' && /#\/events\/e\/([0-9a-f-]{36})/.exe
 const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
 const rsvpHtml = (r, cls = '') => (eventOf(r) ? `<span class="os-inbox-rsvp${cls}" role="group" aria-label="Your answer">${RSVP.map(([k, label]) => `<button type="button" class="btn btn-sm" data-rsvp="${k}">${label}</button>`).join('')}</span>` : '');
 
+const rpc = async (fn, args) => {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw error;
+  return data;
+};
+const VISITS = 'onesolar:inbox-visits';
+/** The tip about the keys: only on the first three visits. */
+function tipDue() {
+  try {
+    const n = Number(localStorage.getItem(VISITS)) || 0;
+    if (n < 3) localStorage.setItem(VISITS, n + 1);
+    return n < 3;
+  } catch { return true; }
+}
+const daysAgo = (date) => { const n = -daysTo(date); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
+const link = (href, words, cls = 'btn', open = false) => `<a class="${cls}"${open ? ' data-open-sel' : ''} href="${esc(appUrl(href))}">${esc(words)}</a>`;
+const head = (tile, over, title, end = '') => `<div class="os-inbox-top">${tile}<div>${over ? `<div class="os-inbox-over">${over}</div>` : ''}<h2>${esc(title)}</h2></div>${end}</div>`;
+const chipOf = (r) => dateChip(r.due, { what: r.what });
+const fact = (ico, words, cls = '') => `<li${cls ? ` class="${cls}"` : ''}>${icon(ico, 16)}<span>${esc(words)}</span></li>`;
+const said = (name, did, words) => `<div class="os-inbox-said">${face(name || '?', { size: 'lg', alone: false })}<div><p><strong>${esc(name || 'A reviewer')}</strong> <span class="muted">${esc(did)}</span></p>${words ? `<blockquote>${esc(plainText(words))}</blockquote>` : ''}</div></div>`;
+
+/** A request: how far it is, what was said about it, and what to press. */
+function requestPanel(r) {
+  const q = r.request, items = [...(q.request_items || [])].sort((a, b) => a.position - b.position), back = r.back && sentBack(q);
+  const total = items.reduce((n, i) => n + (Number(i.quantity) || 0) * (Number(i.unit_price) || 0) + (Number(i.shipping_cost) || 0), 0);
+  const [one, ...more] = items.filter((i) => i.item_name);
+  return `${head(tileOf(r, 'lg'), esc(q.request_number), r.title, total ? `<strong class="os-inbox-total">${fmtMoney(total)}</strong>` : '')}
+    <div class="os-inbox-way">${wayHtml(q.way, auth.displayName)}${chipOf(r)}</div>
+    ${back ? said(back.approver, `asked for changes ${daysAgo(back.created_at)}`, back.comment) : r.toMe ? said(q.requester, 'asks for your approval', q.justification) : ''}
+    ${!r.back && one ? `<p class="os-inbox-what">${esc(`${Number(one.quantity) > 1 ? `${Number(one.quantity)} × ` : ''}${one.item_name}${more.length ? ` and ${more.length} more item${more.length === 1 ? '' : 's'}` : ''}${one.vendor ? `, from ${one.vendor}` : ''}`)}</p>` : ''}
+    <div class="form-actions">${r.toMe ? link(r.href, 'Open and decide', 'btn btn-primary', true) : `${link(`${r.href}/edit`, r.back ? 'Fix and send again' : 'Finish it', 'btn btn-primary')} ${link(r.href, 'Open', 'btn', true)}`}</div>`;
+}
+/** A work item: whose work waits for it, what it waits for, its next step, and Start, Done or Stuck. */
+function itemPanel(r) {
+  const m = r.move, left = r.steps.filter((s) => !s.done), done = r.steps.length - left.length;
+  const can = !m || m.process ? [] : [m.start && ['doing', 'Start'], m.done && ['done', 'Done'], m.edit && ['stuck', 'Stuck']].filter(Boolean);
+  const main = r.blocked ? null : can.find(([k]) => k !== 'stuck');
+  return `${head(tileOf(r, 'lg'), [r.key, m?.status].filter(Boolean).map(esc).join(' · '), r.title, chipOf(r))}
+    <ul class="os-inbox-facts">${[r.holding.length && fact('people', heldWords(r)), m?.blocked && fact('stop', m.blocked_reason ? `Waiting on: ${m.blocked_reason}` : 'Blocked', 'is-stopped'), m?.waits_on && fact('hourglass', `It can't go on until this is done: ${m.waits_on}`, 'is-stopped'),
+      left.length && `<li>${ring(done, r.steps.length, { size: 16, what: 'steps done' })}<span>${done ? 'Next' : 'First'} step: ${esc(left[0].text)} <span class="muted">(${done} of ${r.steps.length} done)</span></span></li>`].filter(Boolean).join('')}</ul>
+    <div class="form-actions">${main ? `<button type="button" class="btn btn-primary" data-press="${main[0]}">${main[1]}</button> ` : ''}${can.filter((x) => x !== main).map(([k, l]) => `<button type="button" class="btn" data-press="${k}">${l}</button> `).join('')}${link(r.href, 'Open', main ? 'btn' : 'btn btn-primary', true)}</div>`;
+}
+
 let filter = 'all';
 let picked = 0;
 let shownTab = '';
@@ -32,53 +80,63 @@ export async function renderOsInbox(el, { params }) {
   if (tab !== shownTab) ((filter = 'all'), (picked = 0), (shownTab = tab));
   let failed = null;       // the updates didn't load
   let failedWait = null;   // what's waiting didn't load: never "all caught up"
-  const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
-  const todo = waiting.filter((r) => safeHref(r.href)).map((r) => ({ ...r, href: whereTo(r), title: lineWords(r.title), note: lineWords(r.note) }));
-  setInboxCount(todo.length);
   const updates = tab === 'updates';
+  const near = updates ? null : readNear(supabase, auth.user.id);
+  const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
+  const lines = waiting.filter((r) => safeHref(r.href));
+  const todo = updates ? lines : (await waitingRows(supabase, auth.user.id, lines, near, { moves: (keys) => easyMoves(rpc, { keys }), steps: true })).rows;
+  const tip = tipDue();
+  setInboxCount(todo.length);
   // an update: the dot marks one you haven't read; its time is when it happened
   const rows = updates ? news.items.filter((r) => safeHref(r.href)).map((r) => ({ ...r, notes: safeHref(r.notes), note: plainText(r.note), urgent: r.unread, when: fmtDateTime(r.at) }))
-    : todo.map((r) => ({ ...r, when: r.due ? fmtDate(r.due) : '' }));
+    : [...todo];
   const unread = () => rows.filter((r) => r.urgent).length;
+  const visible = () => rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter));
   const tabs = () => [['waiting', 'Waiting on you', todo.length || '', '#/inbox'], ['updates', 'Updates', (updates ? unread() : news.unread) ? `${updates ? unread() : news.unread} new` : '', '#/inbox/updates']]
     .map(([k, label, n, href]) => `<a href="${href}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${label}${n ? ` <span class="os-tab-n">${n}</span>` : ''}</a>`).join('');
   const apps = [...new Set(rows.map((r) => r.app))];
+  const line = (r, i) => `<li role="option" aria-selected="${i === picked}" data-i="${i}" tabindex="${i === picked ? 0 : -1}" class="os-inbox-row${updates && r.urgent ? ' is-urgent' : ''}">
+              ${updates ? kindTile(tileKind(r), { name: '' }) : tileOf(r)}
+              <span class="os-inbox-main">
+                <span><span class="os-inbox-title">${esc(r.title)}</span>${updates && r.urgent ? '<span class="os-inbox-dot"><span class="sr-only">, new</span></span>' : ''}</span>
+                ${(updates ? r.note : r.line) ? `<span class="os-inbox-note">${esc(updates ? r.note : r.line)}</span>` : ''}
+                ${rsvpHtml(r, ' is-on-line')}
+              </span>
+              ${updates ? `<span class="os-inbox-when">${esc(r.when)}</span>${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}` : chipOf(r)}
+            </li>`;
+  /** The right side for the kinds without their own. */
+  const plainPanel = (sel) => {
+    const main = updates ? 'btn' : 'btn btn-primary';
+    const note = updates ? sel.note : sel.line;
+    return `${head(updates ? kindTile(tileKind(sel), { size: 'lg', name: '' }) : tileOf(sel, 'lg'), '', sel.title, updates ? '' : chipOf(sel))}
+          ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : note ? `<p>${esc(note)}</p>` : ''}
+          ${updates ? `<p class="muted small">${esc(sel.when)}</p>` : sel.since ? `<p class="muted small">${sel.kind === 'eval' ? 'Last changed' : 'Since'} ${esc(fmtDate(sel.since))}</p>` : ''}
+          ${rsvpHtml(sel)}
+          <div class="form-actions">${sel.ask ? '<button type="button" class="btn btn-primary" data-answer="yes">Allow</button> <button type="button" class="btn" data-answer="no">Not now</button> ' : ''}<a class="${sel.ask || eventOf(sel) ? 'btn' : main}" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(eventOf(sel) ? 'Open the event' : actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>`;
+  };
   const draw = () => {
-    const shown = rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter));
+    const shown = visible();
     picked = Math.min(picked, Math.max(shown.length - 1, 0));
     const sel = shown[picked];
     const chip = (key, label, n) => `<button type="button" class="os-chip" data-filter="${esc(key)}" aria-pressed="${filter === key}">${esc(label)}${n ? ` <span class="os-chip-n">${n}</span>` : ''}</button>`;
     el.innerHTML = `
-      <div class="page-header"><div><h1>Inbox</h1><p class="subtitle">What needs you, and what changed on things you follow, from every app.</p></div></div>
+      <div class="page-header"><div><h1>Inbox</h1></div></div>
       <nav class="page-tabs" aria-label="Inbox">${tabs()}</nav>
       <div class="os-inbox">
         <section class="os-inbox-list" aria-label="${updates ? 'Updates' : 'Waiting on you'}">
           ${updates && unread() ? '<div class="os-inbox-head"><button type="button" class="btn btn-sm" data-read-all>Mark all as read</button></div>' : ''}
           <div class="os-inbox-filters" role="group" aria-label="Show">
-            ${chip('all', 'All', rows.length)}${chip('urgent', updates ? 'Unread' : 'Needs action', unread())}
+            ${chip('all', 'All', rows.length)}${updates ? chip('urgent', 'Unread', unread()) : ''}
             ${apps.map((a) => chip(a, APP_NAMES[a] || a, rows.filter((r) => r.app === a).length)).join('')}
           </div>
-          ${shown.length ? `<ul role="listbox" aria-label="Items">${shown.map((r, i) => `<li role="option" aria-selected="${i === picked}" data-i="${i}" tabindex="${i === picked ? 0 : -1}" class="os-inbox-row${r.urgent ? ' is-urgent' : ''}">
-              <span class="os-inbox-dot" aria-hidden="true"></span>
-              <span class="os-inbox-main">
-                <span class="os-inbox-meta"><span>${esc(APP_NAMES[r.app] || r.app)}</span>${r.when ? `<span class="os-inbox-when">${esc(r.when)}</span>` : ''}</span>
-                <span class="os-inbox-title">${esc(r.title)}</span>
-                <span class="os-inbox-note">${esc(r.note || '')}</span>
-                ${rsvpHtml(r, ' is-on-line')}
-              </span>
-              ${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}
-            </li>`).join('')}</ul>`
+          ${shown.length ? `<div role="listbox" aria-label="Items">${(updates ? [['', '', shown]] : GROUPS.map(([k, name]) => [k, name, shown.filter((r) => r.group === k)])).filter(([, , list]) => list.length)
+              .map(([k, name, list]) => `${name ? `<div class="os-inbox-group${k === 'late' ? ' is-late' : ''}" aria-hidden="true">${k === 'late' ? icon('clock', 15) : ''}${name} <span>${list.length}</span></div>` : ''}<ul${name ? ` role="group" aria-label="${name}"` : ' role="none"'}>${list.map((r) => line(r, shown.indexOf(r))).join('')}</ul>`).join('')}</div>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
               : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event moves or is cancelled, when a host asks again if you\'re coming, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite">${sel ? `
-          <p class="eyebrow">${esc(APP_NAMES[sel.app] || sel.app)}${sel.urgent && !updates ? ' · <strong class="os-urgent">Needs action</strong>' : ''}</p>
-          <h2>${esc(sel.title)}</h2>
-          ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : `<p>${esc(sel.note || '')}</p>`}
-          ${sel.when ? `<p class="muted small">${updates ? '' : sel.urgent ? 'Since: ' : 'Date: '}${esc(sel.when)}</p>` : ''}
-          ${rsvpHtml(sel)}
-          <div class="form-actions">${sel.ask ? '<button type="button" class="btn" data-answer="no">Not now</button> <button type="button" class="btn" data-answer="yes">Allow</button> ' : ''}<a class="btn" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(eventOf(sel) ? 'Open the event' : actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}${updates && sel.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>
-          <p class="muted small">Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens.${updates ? ' <a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : '<p class="muted">Pick something on the left.</p>'}
+          ${sel.request?.way ? requestPanel(sel) : sel.kind === 'item' && !updates ? itemPanel(sel) : plainPanel(sel)}
+          ${tip || updates ? `<p class="muted small os-inbox-tip">${tip ? 'Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens. ' : ''}${updates ? '<a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : ''}` : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
   };
@@ -123,8 +181,49 @@ export async function renderOsInbox(el, { params }) {
       toast('Answer taken back');
     } });
   };
+  /** Start, Done or Stuck: the line says how it is now, or goes when it's done; Undo puts it back. */
+  const doItem = async (r, btn) => {
+    const what = btn.dataset.press, was = r.move;
+    const buttons = btn.closest('.form-actions').querySelectorAll('button');
+    buttons.forEach((x) => (x.disabled = true));
+    const show = () => { if (el.contains(btn) || el.querySelector('.os-inbox')) (setInboxCount(todo.length), draw()); };
+    const again = async () => {
+      r.move = (await easyMoves(rpc, { keys: [r.key] })).get(r.key) || null;
+      r.blocked = isStopped(r);
+      r.line = lineOf(r);
+    };
+    try {
+      if (what === 'stuck') {
+        const why = await stuck(rpc, was);
+        if (why === null) return void buttons.forEach((x) => (x.disabled = false));
+        toast(`"${r.title}" is waiting now.`, 'ok', { undo: async () => { try { await unstick(rpc, was); await again(); show(); } catch (err) { toast(notSaved(err), 'bad'); } } });
+      } else {
+        const did = await press(rpc, was, what);
+        if (did?.open) return void location.assign(appUrl(r.href));
+        if (!did) return void buttons.forEach((x) => (x.disabled = false));
+        if (did.pending) toast('Sent for approval.');
+        else {
+          const places = what === 'done' ? [rows, todo].map((from) => [from, from.indexOf(r)]) : [];
+          places.forEach(([from, i]) => i >= 0 && from.splice(i, 1));
+          toast(`"${r.title}" is ${what === 'done' ? 'done' : 'started'}.`, 'ok', { undo: async () => {
+            try { await undoMove(rpc, was); await again(); } catch (err) { return void toast(notSaved(err), 'bad'); }
+            places.forEach(([from, i]) => i >= 0 && from.splice(i, 0, r));
+            show();
+          } });
+        }
+      }
+      if (rows.includes(r)) await again();
+      show();
+      el.querySelector('.os-inbox-preview .btn-primary')?.focus({ preventScroll: true });
+    } catch (err) {
+      buttons.forEach((x) => (x.disabled = false));
+      toast(notSaved(err), 'bad');
+    }
+  };
   el.addEventListener('click', async (e) => {
-    const sel = () => rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter))[picked];
+    const sel = () => visible()[picked];
+    const go = e.target.closest('[data-press]');
+    if (go) return void doItem(sel(), go);
     if (updates && e.target.closest('[data-open-sel]')) return void read([sel().id]).catch(() => {});   // it opens; reading it is marked on the way
     if (e.target.closest('[data-read-all], [data-read-one]')) {
       const all = e.target.closest('[data-read-all]');
@@ -156,8 +255,7 @@ export async function renderOsInbox(el, { params }) {
     const going = e.target.closest('[data-rsvp]');
     if (going) {
       const line = going.closest('[data-i]');   // on a phone the buttons are on the line itself
-      const shown = rows.filter((r) => filter === 'all' || (filter === 'urgent' ? r.urgent : r.app === filter));
-      return void rsvp(line ? shown[Number(line.dataset.i)] : sel(), going);
+      return void rsvp(line ? visible()[Number(line.dataset.i)] : sel(), going);
     }
     const f = e.target.closest('[data-filter]');
     if (f) { filter = f.dataset.filter; picked = 0; draw(); return; }

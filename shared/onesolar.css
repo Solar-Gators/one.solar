@@ -950,16 +950,18 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-chip[aria-pressed="true"] .os-chip-n, .list-view > [aria-pressed="true"] .list-view-n { color: inherit; }
 .os-inbox-head { display: flex; justify-content: flex-end; padding: 10px 12px 0; }
 .os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
-.os-inbox-row { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border-soft); cursor: pointer; }
+.os-inbox-group { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); color: var(--navy); font-size: 13px; font-weight: 600; }
+.os-inbox-group.is-late { color: var(--st-danger-fg); }
+.os-inbox-group > span:last-child { color: var(--muted); font-weight: 500; }
+.os-inbox-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--border-soft); cursor: pointer; }
+.os-inbox-list [role="listbox"] > ul:last-child > li:last-child { border-bottom: 0; }
 .os-inbox-row:hover { background: var(--row-hover); }
 .os-inbox-row[aria-selected="true"] { background: var(--row-selected); box-shadow: inset 3px 0 0 var(--blue); }
 .os-inbox-row:focus { outline: none; }
 .os-inbox-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
-.os-inbox-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: transparent; }
-.os-inbox-row.is-urgent .os-inbox-dot { background: var(--orange-strong); }
+.os-inbox-dot { display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: var(--blue); vertical-align: 1px; }
 .os-inbox-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.os-inbox-meta { display: flex; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.os-inbox-when { margin-left: auto; font-weight: 400; }
+.os-inbox-when { flex: none; align-self: flex-start; max-width: 96px; color: var(--muted); font-size: 12px; text-align: right; }
 .os-inbox-title { font-weight: 600; font-size: 13.5px; }
 .os-inbox-note { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* How far a request is and who has it now (wayHtml, shared/waiting.js): Today and the Inbox */
@@ -974,8 +976,23 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-many li { padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .os-inbox-clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 16px; color: var(--green); }
 .os-inbox-preview { position: sticky; top: 68px; }
-.os-inbox-preview h2 { font-size: 20px; color: var(--navy); margin: 0 0 8px; }
-.os-urgent { color: var(--orange-strong); }
+.os-inbox-preview h2 { font-size: 20px; line-height: 1.25; color: var(--navy); margin: 0; overflow-wrap: anywhere; }
+.os-inbox-top { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; }
+.os-inbox-top > div { flex: 1; min-width: 0; }
+.os-inbox-over { color: var(--muted); font: 12.5px var(--font-mono); }
+.os-inbox-total { flex: none; font: 700 17px var(--font-mono); color: var(--navy); }
+.os-inbox-way { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; }
+.os-inbox-way .os-way { flex: 1; }
+.os-inbox-said { display: flex; gap: 12px; margin: 0 0 16px; }
+.os-inbox-said > div { flex: 1; min-width: 0; }
+.os-inbox-said p { margin: 0 0 4px; }
+.os-inbox-said blockquote { margin: 0; padding: 10px 14px; border-radius: var(--r-lg); background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-line; }
+.os-inbox-facts { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.os-inbox-facts:empty { display: none; }
+.os-inbox-facts li { display: flex; align-items: flex-start; gap: 9px; }
+.os-inbox-facts li > :first-child { flex: none; margin-top: 3px; color: var(--muted); }
+.os-inbox-facts .is-stopped > :first-child { color: var(--red); }
+.os-inbox-tip { margin: 14px 0 0; }
 @media (max-width: 760px) {
   .os-inbox { grid-template-columns: 1fr; }
   .os-inbox-preview { display: none; }
