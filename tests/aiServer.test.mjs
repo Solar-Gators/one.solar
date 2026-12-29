@@ -314,18 +314,18 @@ await test('an Admin\'s AI asks; nothing changes until the Admin approves on the
   const { requests } = (await website('admin', 'ai_home')).body;
   const r = requests.find((x) => x.state === 'waiting');
   assert.match(r.summary, /Mel Member[\s\S]*From: Member[\s\S]*Treasurer/);
-  const byAi = await http('/rest/ai_request_decide', 'practice-admin-admin', { p_id: r.id, p_yes: true });
+  const byAi = await http('/rest/ai_request_confirm', 'practice-admin-admin', { p_id: r.id, p_seen: r.facts.seen });
   assert.equal(byAi.status, 403);
-  assert.notEqual((await website('lead', 'ai_request_decide', { p_id: r.id, p_yes: true })).status, 200, 'not someone else either');
+  assert.notEqual((await website('lead', 'ai_request_confirm', { p_id: r.id, p_seen: r.facts.seen })).status, 200, 'not someone else either');
   assert.deepEqual(await rolesOf(people.member), ['member']);
-  assert.equal((await website('admin', 'ai_request_decide', { p_id: r.id, p_yes: true })).body.state, 'done');
+  assert.equal((await website('admin', 'ai_request_confirm', { p_id: r.id, p_seen: r.facts.seen })).body.state, 'done');
   assert.deepEqual(await rolesOf(people.member), ['member', 'treasurer']);
   await website('admin', 'set_user_roles', { p_user_id: people.member, p_roles: ['member'] });
 });
 await test('settings and order decisions wait the same way, and no is no', async () => {
   const decide = async (yes) => {
     const r = (await website('admin', 'ai_home')).body.requests.find((x) => x.state === 'waiting');
-    return (await website('admin', 'ai_request_decide', { p_id: r.id, p_yes: yes })).body;
+    return (await (yes ? website('admin', 'ai_request_confirm', { p_id: r.id, p_seen: r.facts.seen }) : website('admin', 'ai_request_decide', { p_id: r.id, p_yes: false }))).body;
   };
   const status = async () => (await sql('select status from requests where id = $1', [orders.waiting]))[0].status;
   const name = async () => (await sql(`select value ->> 'teamName' n from app_settings where key = 'general'`))[0].n;

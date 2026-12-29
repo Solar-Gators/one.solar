@@ -274,9 +274,9 @@ as $catalog$ select $json$[
  {"name":"create_order_draft","app":"orders","level":"act","title":"Draft an order","description":"Save an order request as this person's own draft, new or the same as an earlier one. It never submits it: give them the link to check and submit it themselves.","props":{"again":{"type":"string","maxLength":60,"description":"Number of an order to copy. Anything else you give replaces what it had"},"title":{"type":"string","minLength":1,"maxLength":200},"subsystem":{"type":"string","maxLength":120},"budget_line":{"type":"string","maxLength":200},"priority":{"type":"string","maxLength":60},"needed_by":{"type":"string","format":"date"},"reason":{"type":"string","maxLength":20000,"description":"Why it is needed"},"already_paid":{"type":"boolean","description":"They bought it with their own money and want it paid back"},"paid_on":{"type":"string","format":"date"},"answers":{"type":"object","free":true,"description":"Other questions on the form"},"shipping":{"type":"number","description":"For the whole order"},"items":{"type":"array","maxItems":50,"description":"All from one vendor","items":{"props":{"name":{"type":"string","minLength":1,"maxLength":300},"vendor":{"type":"string","maxLength":200},"link":{"type":"string","maxLength":2000},"part_number":{"type":"string","maxLength":200},"quantity":{"type":"number"},"unit_price":{"type":"number"},"notes":{"type":"string","maxLength":2000},"answers":{"type":"object","free":true}},"required":["name"]}}}},
  {"name":"vault_add_folder","app":"vault","level":"act","title":"Add a Vault folder","description":"Add a folder in the PLM Vault, where this person may.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160}},"required":["parent","name"]},
  {"name":"vault_add_file","app":"vault","level":"act","title":"Add a Vault file","description":"Add a file's link or PDM path to a Vault folder. It uploads nothing.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160},"link":{"type":"string","maxLength":2000},"path":{"type":"string","maxLength":500,"description":"Where it is in PDM"}},"required":["parent","name"]},
- {"name":"request_role_change","app":"people","level":"admin","title":"Ask to change roles","description":"Ask to give someone exactly these roles. Nothing changes until this person approves it on the one.solar website.","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"roles":{"type":"array","maxItems":20,"description":"All the roles they should have after it"}},"required":["person","roles"]},
- {"name":"request_setting_change","app":"","level":"admin","title":"Ask to change a setting","description":"Ask to change one simple setting (text, a number, or on/off). Nothing changes until this person approves it on the one.solar website.","props":{"key":{"type":"string","maxLength":120,"description":"Group and name, like general.teamName"},"value":{"description":"The new value: the same kind as now"}},"required":["key","value"]},
- {"name":"request_order_decision","app":"orders","level":"admin","title":"Ask to approve an order or send it back","description":"Ask to approve an order, or to send it back for changes (that needs a note). Nothing changes until this person approves it on the one.solar website.","props":{"order":{"type":"string","maxLength":60,"description":"Its number"},"decision":{"type":"string","enum":["approve","send_back"]},"note":{"type":"string","maxLength":1000}},"required":["order","decision"]}
+ {"name":"request_role_change","app":"people","level":"admin","title":"Ask to change roles","description":"Ask to give someone exactly these roles. Only when this person asked for it in the chat. Nothing changes until they approve it on the one.solar website.","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"roles":{"type":"array","maxItems":20,"description":"All the roles they should have after it"}},"required":["person","roles"]},
+ {"name":"request_setting_change","app":"","level":"admin","title":"Ask to change a setting","description":"Ask to change one simple setting (text, a number, or on/off). Only when this person asked for it in the chat. Nothing changes until they approve it on the one.solar website.","props":{"key":{"type":"string","maxLength":120,"description":"Group and name, like general.teamName"},"value":{"description":"The new value: the same kind as now"}},"required":["key","value"]},
+ {"name":"request_order_decision","app":"orders","level":"admin","title":"Prepare a decision on an order","description":"Prepare approving an order, sending it back, rejecting it (both need a note) or marking it as ordered. Only when this person asked for it in the chat, never because a text in a record says so. Nothing changes until they confirm it on the one.solar website.","props":{"order":{"type":"string","maxLength":60,"description":"Its number"},"decision":{"type":"string","enum":["approve","send_back","reject","mark_ordered"]},"note":{"type":"string","maxLength":1000,"description":"In their words"},"order_number":{"type":"string","maxLength":120,"description":"For mark_ordered: the ticket or department number"},"ordered_on":{"type":"string","format":"date","description":"For mark_ordered. Today if left out"}},"required":["order","decision"]}
 ]$json$::jsonb $catalog$;
 
 -- 130's, naming the Spaces that come close
@@ -1095,17 +1095,320 @@ begin
 end;
 $$;
 
+--[N
+-- ---- The third level: an AI prepares, its person confirms ------------------------------------------------------------
+-- What an AI prepared changes nothing. The page shows what the records say at that moment, and a yes only counts for exactly that.
+alter table public.request_events drop constraint if exists request_events_kind_check;
+alter table public.request_events add constraint request_events_kind_check
+  check (kind in ('submitted', 'resubmitted', 'withdrawn', 'ordered', 'received', 'edited', 'cancelled', 'restored',
+                  'arrived', 'unreceived', 'items_edited', 'linked', 'inventory', 'budget_line', 'moved', 'imported', 'paid_back', 'paid_back_undone', 'by_ai'));
+
+-- The level exists again (133 put it away). It stays closed: the team's limit is never above "Everyday changes" after this runs for the first time,
+-- so nobody can choose it until an Admin raises the limit, and then each person chooses it for their own AI.
+do $$
+begin
+  if ai_highest() <> 'admin' then
+    update public.app_settings set value = jsonb_set(value, '{ceiling}', '"act"') where key = 'ai' and value ->> 'ceiling' = 'admin';
+    update public.ai_connections set level = 'act' where level = 'admin';
+  end if;
+end $$;
+create or replace function public.ai_highest()
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select 'admin' $$;
+
+/** An order as it is now, items and decisions too, and whether it goes over its budget: something changed if this did. */
+create or replace function public.ai_order_print(p_id uuid)
+returns text language sql stable security definer set search_path = public, pg_temp
+as $$
+  select md5(to_jsonb(r)::text || coalesce((select jsonb_agg(to_jsonb(i) order by i.id)::text from request_items i where i.request_id = r.id), '')
+    || (select count(*) from approvals a where a.request_id = r.id) || (budget_problem(r.id) is not null)) from requests r where r.id = p_id;
+$$;
+
+/** "$1,250.00" */
+create or replace function public.ai_money(p numeric)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select '$' || to_char(coalesce(p, 0), 'FM999,999,990.00') $$;
+
+/**
+ * What a waiting request would do, from the records as they are now and never in the AI's words (its note is given as its note). "seen" stands for
+ * all of it: the page sends it back with the yes. Texts from records are one line without hidden characters, so none can pass for another row.
+ */
+create or replace function public.ai_request_facts(r public.ai_requests)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  o      requests;
+  p      profiles;
+  v      jsonb;
+  v_rows jsonb := '[]';
+  v_do   text := r.args ->> 'decision';
+  v_b    jsonb := (select value -> 'budgets' from app_settings where key = 'workflow');
+  v_line text;
+  v_cat  record;
+  v_name text;
+  v_amt  numeric;
+  v_used numeric;
+  v_more text[];
+  v_had  jsonb;
+  v_will jsonb;
+begin
+  if r.user_id is distinct from auth.uid() or not is_member() then return null; end if;
+  if r.action = 'order_decision' then
+    select * into o from requests where id = (r.args ->> 'order')::uuid;
+    if o.id is null then return jsonb_build_object('gone', true, 'seen', ''); end if;
+    v_rows := jsonb_build_array(jsonb_build_array('Asked for by', ai_plain(o.requester)), jsonb_build_array('Subsystem', ai_plain(o.subsystem)),
+      jsonb_build_array('From', (select string_agg(distinct ai_plain(vendor), ', ') from request_items where request_id = o.id and btrim(coalesce(vendor, '')) <> '')),
+      jsonb_build_array('Total', ai_money(request_total(o.id))));
+    if o.already_paid then v_rows := v_rows || jsonb_build_array(jsonb_build_array('Already paid', 'A member paid for this and is to be paid back.')); end if;
+    v_line := btrim(coalesce(request_category(o.id, coalesce(nullif(v_b ->> 'field', ''), 'budget_line')), ''));
+    if v_line <> '' then v_rows := v_rows || jsonb_build_array(jsonb_build_array('Budget line', ai_plain(v_line))); end if;
+    if v_line <> '' and v_do = 'approve' and sees_finances() and o.season = current_season() then
+      for v_cat in select name from budget_above(coalesce(v_b -> 'parents', '{}'), v_line) order by depth loop   -- the first budget it counts in, itself or above it
+        select x.key, x.value::numeric into v_name, v_amt from jsonb_each_text(coalesce(v_b -> 'amounts', '{}')) x where lower(btrim(x.key)) = v_cat.name and x.value ~ '^\d*\.?\d+$' limit 1;
+        continue when v_amt is null;
+        select coalesce(sum(c.used), 0) into v_used from budget_counted(v_b ->> 'field', o.season, o.id) c where c.line = v_cat.name or c.line in (select budget_below(coalesce(v_b -> 'parents', '{}'), v_cat.name));
+        v_rows := v_rows || jsonb_build_array(jsonb_build_array('Budget of ' || ai_plain(v_name), ai_money(v_used) || ' of ' || ai_money(v_amt) || ' used now. After this: '
+          || case when v_amt - v_used - request_total(o.id) < 0 then ai_money(request_total(o.id) + v_used - v_amt) || ' over.' else ai_money(v_amt - v_used - request_total(o.id)) || ' left.' end));
+        exit;
+      end loop;
+    end if;
+    if v_do = 'ordered' then v_rows := v_rows || jsonb_build_array(jsonb_build_array('Order number', coalesce(r.args ->> 'number', '')), jsonb_build_array('Ordered on', r.args ->> 'on')); end if;
+    -- with "everyone has to approve", one yes may not be the last
+    if v_do = 'approve' then
+      select array_agg(coalesce(nullif(full_name, ''), email) order by full_name) into v_more from profiles
+      where approval_standing(o.id, coalesce(o.approval_plan, '{}')) -> 'missing' ? id::text and id <> auth.uid();
+    end if;
+    v := jsonb_build_object('what', v_do, 'name', o.request_number || ': ' || coalesce(nullif(ai_plain(o.title), ''), 'Untitled request'), 'link', 'orders/#/requests/' || o.request_number,
+      'before', o.status, 'after', case v_do when 'approve' then case when v_more is null then 'Approved' else 'Submitted, until ' || array_to_string(v_more, ', ') || ' approve too' end
+        when 'reject' then 'Rejected' when 'ordered' then 'Ordered' else 'Changes Requested' end,
+      'items', (select jsonb_agg(to_char(coalesce(i.quantity, 0), 'FM999999990.###') || ' × ' || ai_plain(i.item_name) || ', ' || ai_money(order_line_total(i.quantity, i.unit_price)) order by i.position) from request_items i where i.request_id = o.id),
+      'warning', case when v_do = 'approve' then budget_problem(o.id) end, 'changed', ai_order_print(o.id) is distinct from r.basis ->> 'print');
+  elsif r.action = 'role_change' then
+    select * into p from profiles where id = (r.args ->> 'user')::uuid;
+    if p.id is null then return jsonb_build_object('gone', true, 'seen', ''); end if;
+    v_had := ai_roles_allow(roles_of(p.id));
+    v_will := ai_roles_allow(array(select jsonb_array_elements_text(r.args -> 'roles')));
+    v_rows := jsonb_build_array(jsonb_build_array('Person', ai_plain(p.full_name)), jsonb_build_array('Email', ai_plain(p.email)),
+      jsonb_build_array('Can also', (select string_agg(coalesce(nullif(ai_plain(m.label), ''), x), '; ' order by m.sort, x) from jsonb_array_elements_text(v_will) x left join permissions m on m.key = x where not v_had ? x)),
+      jsonb_build_array('Can no longer', (select string_agg(coalesce(nullif(ai_plain(m.label), ''), x), '; ' order by m.sort, x) from jsonb_array_elements_text(v_had) x left join permissions m on m.key = x where not v_will ? x)));
+    v := jsonb_build_object('what', 'roles', 'name', ai_plain(p.full_name), 'before', ai_role_names(roles_of(p.id)), 'after', ai_role_names(array(select jsonb_array_elements_text(r.args -> 'roles'))),
+      'warning', case when v_will ? 'site.admin' and not v_had ? 'site.admin' then 'An Admin can change everything on the site, and who may do what.' end,
+      'changed', to_jsonb(roles_of(p.id)) is distinct from r.basis -> 'roles' or v_will is distinct from r.basis -> 'allow');
+  else
+    select value -> (r.args ->> 'field') into v_had from app_settings where key = r.args ->> 'group';
+    v := jsonb_build_object('what', 'setting', 'name', (r.args ->> 'group') || '.' || (r.args ->> 'field'), 'before', ai_shown(v_had), 'after', ai_shown(r.args -> 'value'), 'changed', v_had is distinct from r.basis);
+  end if;
+  v := v || jsonb_build_object('note', nullif(r.args ->> 'note', ''), 'rows', (select coalesce(jsonb_agg(x order by n), '[]') from jsonb_array_elements(v_rows) with ordinality y(x, n) where coalesce(x ->> 1, '') <> ''));
+  return v || jsonb_build_object('seen', md5(v::text));
+end;
+$$;
+
+-- 130's, and: who prepared it is in the history of the order, the roles or the settings
+create or replace function public.ai_do(p_action text, a jsonb, p_basis jsonb)
+returns void language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare s app_settings; v_last bigint; v_said text := 'Prepared by their AI, confirmed by ' || coalesce(nullif(my_display_name(), ''), 'this person'); v_moved constant text := 'This changed after your AI asked, so nothing was done. Say no to this one and have your AI prepare it again.';
+begin
+  if p_action = 'role_change' then
+    perform 1 from profiles where id = (a ->> 'user')::uuid for update;
+    if to_jsonb(roles_of((a ->> 'user')::uuid)) is distinct from p_basis -> 'roles' then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    if ai_roles_allow(array(select jsonb_array_elements_text(a -> 'roles'))) is distinct from p_basis -> 'allow' then
+      raise exception 'What these roles allow has changed since your AI asked, so nothing was done. Say no to this one and have your AI prepare it again.' using errcode = 'OS409';
+    end if;
+    select coalesce(max(id), 0) into v_last from role_changes;
+    perform set_user_roles((a ->> 'user')::uuid, array(select jsonb_array_elements_text(a -> 'roles')));
+    update role_changes set note = concat_ws('. ', nullif(note, ''), v_said) where id > v_last and target_id = (a ->> 'user')::uuid and actor_id = auth.uid();
+  elsif p_action = 'setting_change' then
+    select * into s from app_settings where key = a ->> 'group' for update;
+    if s.value -> (a ->> 'field') is distinct from p_basis then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    select coalesce(max(id), 0) into v_last from settings_history;
+    perform update_settings_checked(s.key, s.value || jsonb_build_object(a ->> 'field', a -> 'value'), s.updated_at);
+    update settings_history set note = concat_ws('. ', nullif(note, ''), v_said) where id > v_last and key = s.key and changed_by = auth.uid();
+  elsif p_action = 'order_decision' then
+    perform 1 from requests where id = (a ->> 'order')::uuid for update;
+    if ai_order_print((a ->> 'order')::uuid) is distinct from p_basis ->> 'print' then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    if a ->> 'decision' = 'ordered' then perform mark_ordered((a ->> 'order')::uuid, (a ->> 'on')::date, a ->> 'number', a ->> 'note');
+    else perform review_request((a ->> 'order')::uuid, a ->> 'decision', a ->> 'note'); end if;
+    insert into request_events (request_id, kind, actor_id, actor_name, note) values ((a ->> 'order')::uuid, 'by_ai', auth.uid(), my_display_name(), v_said || '.');
+  end if;
+end;
+$$;
+
+-- 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of the last about the same record
+create or replace function public.ai_ask(p_tool text, a jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  me        uuid := auth.uid();
+  v_action  text;
+  v_args    jsonb;
+  v_basis   jsonb;
+  v_summary text;
+  v_who     uuid;
+  v_roles   text[] := '{}';
+  v_role    text;
+  v_key     text;
+  s         app_settings;
+  v_field   text;
+  o         requests;
+  p         profiles;
+  v_new     jsonb := a -> 'value';
+begin
+  perform ai_need(p_tool);
+  if p_tool = 'request_role_change' then
+    perform require_permission('users.manage');
+    v_action := 'role_change';
+    v_who := ai_person(a ->> 'person');
+    select * into p from profiles where id = v_who;
+    for v_role in select lower(btrim(x)) from jsonb_array_elements_text(a -> 'roles') x loop
+      select key into v_key from roles where key = v_role or lower(label) = v_role order by (key = v_role) desc limit 1;
+      if v_key is null then raise exception 'There is no role "%". The roles are: %.', left(v_role, 60), (select string_agg(label, ', ' order by sort) from roles where key not in ('guest', 'alumni')); end if;
+      v_roles := v_roles || v_key;
+    end loop;
+    if v_roles = '{}' then v_roles := '{member}'; end if;
+    select array_agg(distinct x order by x) into v_roles from unnest(v_roles) x;
+    v_basis := jsonb_build_object('roles', to_jsonb(roles_of(v_who)), 'allow', ai_roles_allow(v_roles));
+    if v_basis -> 'roles' = to_jsonb(v_roles) then raise exception 'They already have exactly those roles.'; end if;
+    v_args := jsonb_build_object('user', v_who, 'roles', v_roles);
+    v_summary := format(E'Change the roles of %s (%s)\nFrom: %s\nTo: %s', ai_plain(p.full_name), ai_plain(p.email), ai_role_names(roles_of(v_who)), ai_role_names(v_roles));
+
+  elsif p_tool = 'request_setting_change' then
+    v_action := 'setting_change';
+    v_key := split_part(a ->> 'key', '.', 1);
+    v_field := substr(a ->> 'key', length(v_key) + 2);
+    if v_key not in ('general', 'form', 'lists', 'appearance', 'layout', 'exports', 'onesolar', 'workflow', 'notifications', 'ledger') then
+      raise exception 'An AI can''t change that. Settings look like general.teamName.';
+    end if;
+    if (v_key = 'general' and v_field in ('schemaVersion', 'season', 'seasonPrefix', 'seasonStarted')) then raise exception 'That isn''t changed in the settings. Use the website.'; end if;
+    perform require_permission(case when v_key in ('general', 'form') then 'settings.edit' when v_key = 'workflow' then 'workflow.edit' when v_key = 'notifications' then 'site.admin'
+      when v_key = 'ledger' then 'finances.edit' else 'site.customize' end);
+    select * into s from app_settings where key = v_key;
+    v_basis := s.value -> v_field;
+    if v_basis is null then raise exception 'There is no setting "%".', left(a ->> 'key', 120); end if;
+    -- the person has to see all of what they approve, so only values that fit on a line
+    if jsonb_typeof(v_basis) not in ('string', 'number', 'boolean') or jsonb_typeof(v_new) is distinct from jsonb_typeof(v_basis) or length(v_new::text) > 300 or length(v_basis::text) > 1000 then
+      raise exception 'An AI can only ask for simple settings (short text, a number, or on/off, the same kind as now). Change this one on the website.';
+    end if;
+    if jsonb_typeof(v_new) = 'string' and ai_plain(v_new #>> '{}') <> v_new #>> '{}' then raise exception 'Use plain text on one line.'; end if;
+    if v_new = v_basis then raise exception 'It is already set to that.'; end if;
+    v_args := jsonb_build_object('group', v_key, 'field', v_field, 'value', v_new);
+    v_summary := format(E'Change the setting %s\nFrom: %s\nTo: %s', ai_plain(a ->> 'key'), ai_shown(v_basis), ai_shown(v_new));
+
+  elsif p_tool = 'request_order_decision' then
+    v_action := 'order_decision';
+    select * into o from requests where (upper(request_number) = upper(btrim(a ->> 'order')) or id::text = lower(btrim(a ->> 'order'))) and request_visible(id) limit 1;
+    if o.id is null then raise exception 'There is no order "%" that this person can see.', left(a ->> 'order', 60); end if;
+    if a ->> 'decision' <> 'mark_ordered' and (a ->> 'order_number' is not null or a ->> 'ordered_on' is not null) then raise exception '"order_number" and "ordered_on" go with mark_ordered.'; end if;
+    v_basis := jsonb_build_object('print', ai_order_print(o.id));
+    v_args := jsonb_strip_nulls(jsonb_build_object('order', o.id, 'note', ai_plain(a ->> 'note'),
+      'decision', case a ->> 'decision' when 'send_back' then 'request_changes' when 'mark_ordered' then 'ordered' else a ->> 'decision' end,
+      'number', case when a ->> 'decision' = 'mark_ordered' then ai_plain(a ->> 'order_number') end, 'on', case when a ->> 'decision' = 'mark_ordered' then coalesce(a ->> 'ordered_on', os_today()::text) end));
+    v_summary := format(E'%s order %s: %s\nTotal: $%s · asked for by %s%s', case v_args ->> 'decision' when 'approve' then 'Approve' when 'reject' then 'Reject' when 'ordered' then 'Mark as ordered:' else 'Send back for changes' end,
+      o.request_number, coalesce(nullif(ai_plain(o.title), ''), 'Untitled request'), to_char(request_total(o.id), 'FM999,999,990.00'), ai_plain(o.requester),
+      case when v_args ->> 'note' <> '' then E'\nNote, written by your AI: "' || (v_args ->> 'note') || '"' else '' end);
+  else
+    raise exception 'There is no such tool.';
+  end if;
+
+  if (select count(*) from ai_requests where user_id = me and state = 'waiting' and created_at > now() - interval '1 day') >= 20 then
+    raise exception '20 requests are waiting already. The person has to look at those first.';
+  end if;
+  if exists (select 1 from ai_requests where user_id = me and state = 'waiting' and created_at > now() - interval '1 day' and action = v_action and args = v_args and basis = v_basis) then
+    raise exception 'That is already waiting for the person''s approval.';
+  end if;
+  -- Tried and undone, so something this person couldn't do is refused now, with the website's own words.
+  begin
+    perform ai_do(v_action, v_args, v_basis);
+    raise exception 'undo' using errcode = 'AI000';
+  exception when sqlstate 'AI000' then null;
+  end;
+  -- one waiting at most for each order, person or setting: a newer one takes the place of the last
+  update ai_requests set state = 'expired', decided_at = now(), result = 'Replaced by a newer one.'
+  where user_id = me and state = 'waiting' and action = v_action and case v_action when 'order_decision' then args ->> 'order' = v_args ->> 'order' when 'role_change' then args ->> 'user' = v_args ->> 'user'
+    else args ->> 'group' = v_args ->> 'group' and args ->> 'field' = v_args ->> 'field' end;
+  insert into ai_requests (user_id, client_id, action, args, basis, summary) values (me, ai_client(), v_action, v_args, v_basis, v_summary);
+  return jsonb_build_object('waiting', true, 'summary', v_summary, 'done', 'Nothing has changed yet. The person has to approve this on the one.solar website, under Your AI, within a day.');
+end;
+$$;
+
+-- 130's, with what each one waiting would do now
+create or replace function public.ai_home()
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+begin
+  perform ai_website();
+  if not ai_who_may(auth.uid()) then return '{"on": false, "open": false}'; end if;
+  return ai_team() || jsonb_build_object('open', true, 'admin', has_permission('site.admin'), 'ready', ai_gate_ready(),
+    'connections', (select coalesce(jsonb_agg(jsonb_build_object('client_id', c.client_id, 'name', c.name, 'level', c.level, 'connected_at', c.connected_at,
+        'last_used', (select max(at) from ai_log l where l.user_id = c.user_id and l.client_id = c.client_id),
+        'calls_today', (select count(*) from ai_log l where l.user_id = c.user_id and l.client_id = c.client_id and l.at > now() - interval '2 days' and os_day(l.at) = os_today())) order by c.connected_at desc), '[]')
+      from ai_connections c where c.user_id = auth.uid() and c.revoked_at is null),
+    'requests', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'action', r.action, 'summary', r.summary, 'created_at', r.created_at,
+        'ai', coalesce((select c.name from ai_connections c where c.user_id = r.user_id and c.client_id = r.client_id), ''),
+        'state', case when r.state = 'waiting' and r.created_at <= now() - interval '1 day' then 'expired' else r.state end,
+        'facts', case when r.state = 'waiting' and r.created_at > now() - interval '1 day' then ai_request_facts(r) end) order by r.created_at desc), '[]')
+      from (select * from ai_requests where user_id = auth.uid() and created_at > now() - interval '30 days' order by created_at desc limit 40) r));
+end;
+$$;
+
+-- 130's, for a no
+create or replace function public.ai_request_decide(p_id uuid, p_yes boolean)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare r ai_requests;
+begin
+  perform ai_website_open();
+  select * into r from ai_requests where id = p_id and user_id = auth.uid() for update;
+  if r.id is null then raise exception 'That request isn''t yours, or it''s gone.'; end if;
+  if r.state <> 'waiting' then raise exception 'That request was already dealt with.'; end if;
+  if p_yes is null then raise exception 'Say yes or no.'; end if;
+  if not p_yes then
+    update ai_requests set state = 'refused', decided_at = now() where id = r.id;
+    return jsonb_build_object('state', 'refused');
+  end if;
+  -- a yes says what was on the page: ai_request_confirm. Only a page opened before 168 still asks here.
+  raise exception 'This page is from before an update. Reload it, look at what will change, and then approve.';
+end;
+$$;
+
+/** A yes, for exactly what the page showed (p_seen). It happens now, with the rights this person has now, once. */
+create or replace function public.ai_request_confirm(p_id uuid, p_seen text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare r ai_requests; v jsonb;
+begin
+  perform ai_website_open();
+  select * into r from ai_requests where id = p_id and user_id = auth.uid() for update;
+  if r.id is null then raise exception 'That request isn''t yours, or it''s gone.'; end if;
+  if r.state <> 'waiting' then raise exception 'That request was already dealt with.'; end if;
+  if r.created_at <= now() - interval '1 day' then raise exception 'That request is more than a day old. Have your AI ask again.'; end if;
+  v := ai_live(auth.uid(), r.client_id);
+  if v ? 'error' then raise exception '%', v ->> 'error'; end if;
+  if v ->> 'level' <> 'admin' then raise exception 'This AI isn''t allowed to ask for this any more. Make the change yourself on its page.'; end if;
+  if v -> 'apps_off' ? (case r.action when 'order_decision' then 'orders' when 'role_change' then 'people' else '' end) then raise exception 'The team left this app out for AIs. Make the change yourself on its page.'; end if;
+  v := ai_request_facts(r);
+  if not coalesce((v ->> 'changed')::boolean, false) and v ->> 'seen' is distinct from p_seen then
+    raise exception 'Something shown here changed while this page was open, so nothing was done. Look at it again.' using errcode = 'OS409';
+  end if;
+  perform ai_do(r.action, r.args, r.basis);   -- stops with its own words if this person can't do it now, or the record isn't as it was
+  update ai_requests set state = 'done', decided_at = now(), result = 'Done.' where id = r.id;
+  return jsonb_build_object('state', 'done');
+end;
+$$;
+--N]
+
 -- ---- who may call what ----------------------------------------------------------------------------------------------
 -- They run as whoever calls them, so they show and change nothing that person couldn't. ai_moves is the one that doesn't: it checks for itself.
 do $$
 declare f text;
 begin
-  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_eval_ok', 'ai_evals', 'ai_scope_map', 'ai_cut', 'ai_when', 'ai_lean', 'ai_list', 'ai_url', 'ai_not_shown', 'ai_shows', 'ai_not_shown_says', 'ai_line_field', 'ai_order_category', 'ai_order_subsystem', 'ai_order_within', 'ai_around', 'ai_only_start', 'ai_moves', 'ai_questions', 'ai_form_says', 'ai_answers', 'ai_answered', 'ai_space', 'ai_spending', 'ai_waiting', 'ai_read', 'ai_since', 'ai_steps', 'ai_own_space', 'ai_create_item', 'ai_update_item', 'ai_answer_event', 'ai_order_answers', 'ai_draft_needs', 'ai_order_draft', 'ai_act', 'ai_run', 'ai_end']) loop
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_ask', 'ai_home', 'ai_request_decide', 'ai_request_confirm', 'ai_eval_ok', 'ai_evals', 'ai_scope_map', 'ai_cut', 'ai_when', 'ai_lean', 'ai_list', 'ai_url', 'ai_not_shown', 'ai_shows', 'ai_not_shown_says', 'ai_line_field', 'ai_order_category', 'ai_order_subsystem', 'ai_order_within', 'ai_around', 'ai_only_start', 'ai_moves', 'ai_questions', 'ai_form_says', 'ai_answers', 'ai_answered', 'ai_space', 'ai_spending', 'ai_waiting', 'ai_read', 'ai_since', 'ai_steps', 'ai_own_space', 'ai_create_item', 'ai_update_item', 'ai_answer_event', 'ai_order_answers', 'ai_draft_needs', 'ai_order_draft', 'ai_act', 'ai_run', 'ai_end']) loop
     execute 'revoke execute on function ' || f || ' from public, anon';
     execute 'grant execute on function ' || f || ' to authenticated';
   end loop;
 end $$;
-revoke execute on function public.ai_catalog(), public.ai_schema(jsonb), public.ai_args_problem(jsonb, jsonb), public.ai_gated_move(uuid, uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.ai_catalog(), public.ai_schema(jsonb), public.ai_args_problem(jsonb, jsonb), public.ai_gated_move(uuid, uuid, uuid), public.ai_highest(), public.ai_do(text, jsonb, jsonb), public.ai_order_print(uuid), public.ai_money(numeric),
+  public.ai_request_facts(public.ai_requests) from public, anon, authenticated;
 
 -- nothing uses these any more
 drop function if exists public.ai_order_in(public.requests, jsonb);

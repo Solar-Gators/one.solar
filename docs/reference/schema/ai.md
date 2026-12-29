@@ -19,14 +19,14 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (64)
+## Functions the website calls (65)
 
 - `ai_act(tool text, a jsonb)` → jsonb · 168:1007 · 130's, with the parts above
 - `ai_answer_event(a jsonb)` → jsonb · 168:855
 - `ai_answered(i pm_items, max int)` → jsonb · 168:169
 - `ai_answers(type uuid, answers jsonb, new bool)` → jsonb · 168:143
 - `ai_around(p text, words text[])` → text · 168:82
-- `ai_ask(tool text, a jsonb)` → jsonb · 130:663 · needs `users.manage`
+- `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
 - `ai_begin(tool text, args jsonb)` → jsonb · 130:265
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
@@ -41,7 +41,7 @@ Read: only through functions
 - `ai_form_says(type uuid, all bool)` → text · 168:132
 - `ai_funding(season text, sponsors bool)` → jsonb · 143:130 · The sources as Finances shows them (fundAmounts and seasonFunding in orders/js): the sponsor cards that count…
 - `ai_has(p text, words text[])` → bool · 132:14
-- `ai_home()` → jsonb · 130:810 · needs `site.admin`
+- `ai_home()` → jsonb · 168:1335 · needs `site.admin` · 130's, with what each one waiting would do now
 - `ai_inbox()` → jsonb · 130:926
 - `ai_item(id text)` → uuid · 130:330
 - `ai_lean(p jsonb)` → jsonb · 168:18
@@ -67,7 +67,8 @@ Read: only through functions
 - `ai_plain_key(p text)` → text · 132:19
 - `ai_questions(type uuid)` → TABLE(n int, key text, name text, type text, choices js… · 168:117
 - `ai_read(tool text, a jsonb)` → jsonb · 168:445 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
-- `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
+- `ai_request_confirm(id uuid, seen text)` → jsonb · 168:1375
+- `ai_request_decide(id uuid, yes bool)` → jsonb · 168:1355 · 130's, for a no
 - `ai_run(tool text, args jsonb)` → jsonb · 168:1047 · 161's, with the new tools
 - `ai_same_vendor(p text, asked text)` → bool · 137:122
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
@@ -86,17 +87,20 @@ Read: only through functions
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
 
-## Helpers, only used inside the database (17)
+## Helpers, only used inside the database (20)
 
 - `ai_args_problem(p jsonb, args jsonb)` → text · 168:195 · 130's, and: numbers, lists of records ("items"), and objects whose names aren't known here ("free")
 - `ai_catalog()` → jsonb · 168:249 · 132's, in fewer words, and what is new. "mine" still works for an app that remembers the old list; it isn't s…
-- `ai_do(action text, a jsonb, basis jsonb)` → void · 130:640
+- `ai_do(action text, a jsonb, basis jsonb)` → void · 168:1207 · 130's, and: who prepared it is in the history of the order, the roles or the settings
 - `ai_gate_ready()` → bool · 130:96
 - `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:517
-- `ai_highest()` → text · 133:11
+- `ai_highest()` → text · 168:1115
 - `ai_live(user uuid, client text)` → jsonb · 130:229
+- `ai_money(p numeric)` → text · 168:1128
+- `ai_order_print(id uuid)` → text · 168:1120
 - `ai_plain(p text)` → text · 130:621
 - `ai_rank(level text)` → int · 130:125
+- `ai_request_facts(r ai_requests)` → jsonb · 168:1136
 - `ai_role_names(roles text[])` → text · 130:625
 - `ai_roles_allow(roles text[])` → jsonb · 130:630
 - `ai_schema(p jsonb)` → jsonb · 168:181 · 130's, without the length limits: they're checked here anyway, and an AI reads this list in every chat

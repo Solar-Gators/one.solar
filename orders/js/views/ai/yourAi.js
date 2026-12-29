@@ -10,13 +10,13 @@ import { setInboxCount } from '../../../../shared/frame.js';
 import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
 import { connectSteps, bindGuides } from './guides.js';
-import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, levelsUpTo, level, within, aiName } from './core.js';
+import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, levelsUpTo, level, within, aiName, offered } from './core.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Roles and settings reach other people, so approving one is asked twice. */
 const ASK_TWICE = /role|setting|permission/;
 const stateOf = (r) => (r.state === 'waiting' && Date.now() - new Date(r.created_at) >= DAY ? 'expired' : r.state);
-const OUTCOME = { done: ['Approved', 'tone-green'], refused: ['Refused', 'tone-gray'], expired: ['Expired', 'tone-amber'] };
+const OUTCOME = { done: ['Confirmed', 'tone-green'], refused: ['Not done', 'tone-gray'], expired: ['Expired', 'tone-amber'] };
 /** What the database wrote about a request, from the real records: what it is, then "From:" and "To:" (now, and after), then the rest. */
 function readSummary(summary) {
   const [first = 'Request', ...lines] = String(summary || '').split('\n').filter((l) => l.trim());
@@ -28,7 +28,22 @@ function readSummary(summary) {
 }
 /** Which AI asked (an older request may not say). */
 const asker = (r) => (r.ai ? `Asked by <bdi>${esc(aiName(r.ai))}</bdi>` : 'Asked');
-const summaryHtml = (s) => `${s.change ? `<dl class="ai-change"><div><dt>Now</dt><dd>${esc(s.from || 'Nothing')}</dd></div><div><dt>If you approve</dt><dd>${esc(s.to || 'Nothing')}</dd></div></dl>` : ''}${s.rest.map((l) => `<p>${esc(l)}</p>`).join('')}`;
+/**
+ * What a waiting request would do, as the database reads the records now (ai_request_facts, 168). The AI's own words are only ever its
+ * note, and marked as such. The button says what pressing it does.
+ */
+const WHAT = {
+  approve: ['Approve this order?', 'Approve the order'], request_changes: ['Send this order back for changes?', 'Send it back'], reject: ['Reject this order?', 'Reject the order'],
+  ordered: ['Mark this order as ordered?', 'Mark as ordered'], roles: ['Change what this person may do?', 'Change the roles'], setting: ['Change this setting?', 'Change the setting'],
+};
+const words = (f) => { const [title, yes] = WHAT[f?.what] || ['This record is gone', 'Approve']; return { title, yes }; };
+const factsHtml = (f) => (f.gone ? '<p>The record this was about isn\'t there any more, so there is nothing to approve.</p>' : `
+  <p class="ai-about">${f.link ? `<a href="../${esc(f.link)}" target="_blank" rel="noopener"><bdi>${esc(f.name)}</bdi></a>` : `<bdi>${esc(f.what === 'setting' ? settingName(f.name) : f.name)}</bdi>`}</p>
+  <dl class="ai-change"><div><dt>Now</dt><dd>${esc(f.before || 'Nothing')}</dd></div><div><dt>After</dt><dd>${esc(f.after || 'Nothing')}</dd></div></dl>
+  ${f.warning ? `<p class="hint hint-warn">${esc(f.warning)}</p>` : ''}
+  ${f.rows?.length ? `<dl class="ai-facts">${f.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+  ${f.items?.length ? `<details class="ai-items"${f.items.length <= 5 ? ' open' : ''}><summary>${f.items.length === 1 ? '1 item' : `${f.items.length} items`}</summary><ul>${f.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
+  ${f.note ? `<div class="ai-note"><span>${f.what === 'approve' || f.what === 'ordered' ? 'Note' : 'Reason'} your AI wrote. It is saved under your name:</span><q>${esc(f.note)}</q></div>` : ''}`);
 
 /** What a tool did, and what it tried to do when it was turned down. Which record it was isn't written down. */
 const DID = {
@@ -43,7 +58,7 @@ const DID = {
   answer_event: ['Answered an invitation', 'answer an invitation'], create_order_draft: ['Saved an order as a draft', 'save an order as a draft'],
   vault_add_folder: ['Added a Vault folder', 'add a Vault folder'], vault_add_file: ['Added a Vault file', 'add a Vault file'],
   request_role_change: ['Asked you to change roles', 'ask for a role change'], request_setting_change: ['Asked you to change a setting', 'ask for a setting change'],
-  request_order_decision: ['Asked you to decide on an order', 'ask for a decision on an order'],
+  request_order_decision: ['Prepared a decision on an order', 'prepare a decision on an order'],
 };
 const didText = (r) => { const [did, tried] = DID[r.tool] || ['Used a tool', 'use a tool']; return r.ok ? did : `Tried to ${tried}`; };
 const LOG_STEP = 5;
@@ -80,15 +95,18 @@ export async function renderYourAi(el) {
 
   function requestCard(r, i) {
     const on = home.on && home.ready;
-    const s = readSummary(r.summary);
+    const f = r.facts || { gone: true };
+    const w = words(f);
+    const can = on && !f.gone && !f.changed;
     return `<article class="ai-request" data-request="${esc(r.id)}" aria-labelledby="ai-r-${i}">
-      <h3 id="ai-r-${i}">${esc(s.title)}</h3>
-      <p class="muted small">${asker(r)}, ${esc(fmtDateTime(r.created_at))}. Waits until ${esc(fmtDateTime(new Date(new Date(r.created_at).getTime() + DAY).toISOString()))}.</p>
-      <div class="ai-summary">${summaryHtml(s)}</div>
+      <h3 id="ai-r-${i}">${esc(w.title)}</h3>
+      <p class="muted small">${asker(r).replace('Asked by', 'Prepared by').replace(/^Asked$/, 'Prepared')}, ${esc(fmtDateTime(r.created_at))}. Waits until ${esc(fmtDateTime(new Date(new Date(r.created_at).getTime() + DAY).toISOString()))}.</p>
+      <div class="ai-summary">${factsHtml(f)}</div>
+      ${f.changed ? '<p class="hint hint-warn">This changed after your AI prepared it, so it can\'t be approved any more. Have your AI prepare it again.</p>' : ''}
       <div data-errors></div>
-      <div class="ai-buttons"><button type="button" class="btn btn-primary" data-yes ${on ? '' : 'disabled'} aria-describedby="ai-r-${i}${on ? '' : ` ai-off-${i}`}">Approve</button>
-        <button type="button" class="btn" data-no aria-describedby="ai-r-${i}">Refuse</button></div>
-      ${on ? '' : `<p class="muted small ai-off" id="ai-off-${i}">Turned off: nothing can be approved while AI access is off. You can still refuse it.</p>`}</article>`;
+      <div class="ai-buttons"><button type="button" class="btn btn-primary" data-yes ${can ? '' : 'disabled'} aria-describedby="ai-r-${i}${on ? '' : ` ai-off-${i}`}">${esc(w.yes)}</button>
+        <button type="button" class="btn" data-no aria-describedby="ai-r-${i}">Don't do this</button></div>
+      ${on ? '' : `<p class="muted small ai-off" id="ai-off-${i}">Turned off: nothing can be approved while AI access is off. You can still say no.</p>`}</article>`;
   }
 
   function connectionRow(c, i) {
@@ -99,7 +117,7 @@ export async function renderYourAi(el) {
         <div class="muted small">Connected ${esc(fmtDateTime(c.connected_at))} · ${c.last_used ? `Last used ${esc(fmtDateTime(c.last_used))}` : 'Not used yet'}${today ? ` · Used ${today} time${today === 1 ? '' : 's'} today` : ''}</div>
         ${over ? `<div class="hint hint-warn">Works as "${esc(level(home.ceiling).label)}" for now, because of the team's limit.</div>` : ''}</div>
       <div class="ai-row-do"><label class="sr-only" for="ai-l-${i}">What ${esc(aiName(c.name))} may do</label>
-        <select id="ai-l-${i}" data-level>${levelsUpTo(home.highest).map((l) => `<option value="${l.key}" ${l.key === c.level ? 'selected' : ''} ${within(l.key, home.ceiling) || l.key === c.level ? '' : 'disabled'}>${esc(l.label)}</option>`).join('')}</select>
+        <select id="ai-l-${i}" data-level>${levelsUpTo(offered(home)).map((l) => `<option value="${l.key}" ${l.key === c.level ? 'selected' : ''} ${within(l.key, home.ceiling) || l.key === c.level ? '' : 'disabled'}>${esc(l.label)}</option>`).join('')}</select>
         <button type="button" class="btn" data-disconnect aria-label="Disconnect ${esc(aiName(c.name))}">Disconnect</button></div></div>`;
   }
 
@@ -114,12 +132,12 @@ export async function renderYourAi(el) {
       <div class="account-page ai-page">
         <p class="ai-lead">Connect the AI you already use, like ChatGPT, Claude or Gemini, and ask it about your work on one.solar. It signs in as you, so it never sees or does more than you can.</p>
         ${waiting.length ? `<section class="card ai-waiting"><h2 id="ai-waiting" tabindex="-1">Waiting for your OK</h2>
-          <p class="muted">Your AI asked for ${waiting.length === 1 ? 'this' : 'these'}. Nothing happens until you approve.</p>
+          <p class="muted">Your AI prepared ${waiting.length === 1 ? 'this' : 'these. Each one needs its own answer'}. Nothing happens until you confirm. What you see is read from the records now.</p>
           ${waiting.map(requestCard).join('')}</section>` : ''}
         ${on ? `<section class="card"><h2>Connect an AI</h2>
           ${connectSteps(`<div class="ai-address"><input id="ai-address" type="text" readonly value="${esc(AI_ADDRESS)}" aria-label="one.solar's address for an AI">
             <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`)}
-          ${within(home.highest, ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
+          ${within(offered(home), ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
           ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
             <p>Changes it makes show your name. one.solar counts how often it's used but doesn't keep what you asked, except the requests that need your OK.</p>
             <p>Disconnect it here at any time and it's cut off at once.</p>`)}</section>`
@@ -151,14 +169,22 @@ export async function renderYourAi(el) {
       const r = waiting.find((x) => x.id === card.dataset.request);
       const buttons = card.querySelectorAll('button');
       const decide = async (yes) => {
-        if (yes && ASK_TWICE.test(r.action) && !(await ask({ title: `${readSummary(r.summary).title}?`, text: `${(({ change, from, to, rest }) => [...(change ? [`From: ${from}`, `To: ${to}`] : []), ...rest])(readSummary(r.summary)).join('\n\n')}\n\nIt happens right away.`, ok: 'Approve the change' }))) return;
+        const f = r.facts || {};
+        if (yes && ASK_TWICE.test(r.action) && !(await ask({ title: words(f).title, text: `${f.what === 'setting' ? settingName(f.name) : f.name}\n\nNow: ${f.before || 'Nothing'}\n\nAfter: ${f.after || 'Nothing'}\n\nIt happens right away.`, ok: words(f).yes }))) return;
         buttons.forEach((b) => (b.disabled = true));
         try {
-          await ai.decide(r.id, yes);
+          await (yes ? ai.confirm(r.id, f.seen) : ai.refuse(r.id));
           recount();
-          toast(yes ? 'Approved and done.' : 'Refused. Nothing changed.');
+          toast(yes ? 'Done. The history says your AI prepared it and you confirmed it.' : 'Nothing changed.');
           await redraw(waiting.length > 1 ? '#ai-waiting' : '#ai-past');
         } catch (err) {
+          // the records moved while the page was open: show them as they are now
+          if (err.code === 'OS409') {
+            const at = card.dataset.request;
+            await redraw('#ai-waiting').catch(() => {});
+            const now = el.querySelector(`[data-request="${CSS.escape(at)}"] [data-errors]`);
+            if (now) { now.innerHTML = errorBox(err); return; }
+          }
           card.querySelector('[data-errors]').innerHTML = errorBox(err);
           buttons.forEach((b) => (b.disabled = 'yes' in b.dataset && !(home.on && home.ready)));
         }
