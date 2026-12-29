@@ -36,6 +36,7 @@ await test('a date: late in red, amber from 3 days before, words up to a week, t
   assert.deepEqual([say(null), say(''), say('soon')], ['|', '|', '|']);
   assert.equal(look.dateChip(null), '');
   assert.match(look.dateChip('2026-12-27', { today }), /class="os-date is-late" title="Due Dec 27, 2026".*2 days late/);
+  assert.match(look.dateChip('2027-01-20', { today }), /Jan 20<span class="yr">, 2027</, 'a narrow list can leave the year out');
 });
 
 await test('days are Florida\'s: an evening there is still today, a moment counts as its day there, and clocks changing takes no day away', () => {

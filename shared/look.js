@@ -42,7 +42,7 @@ export function dateWords(date, { done = false, today = teamToday() } = {}) {
 /** The date chip. what: what the date is, for its title: "Due Dec 27, 2026". */
 export function dateChip(date, { done = false, what = 'Due', today = teamToday() } = {}) {
   const { text, tone } = dateWords(date, { done, today });
-  return text && `<span class="os-date${tone ? ` is-${tone}` : ''}" title="${esc(`${what} ${written(date, today, true)}`.trim())}">${icon('events', 13)}${esc(text)}</span>`;
+  return text && `<span class="os-date${tone ? ` is-${tone}` : ''}" title="${esc(`${what} ${written(date, today, true)}`.trim())}">${icon('events', 13)}<span>${esc(text).replace(/, \d{4}$/, '<span class="yr">$&</span>')}</span></span>`;
 }
 
 /**

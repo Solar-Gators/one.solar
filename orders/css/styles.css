@@ -1641,7 +1641,7 @@ a.sp-funnel-row:hover .sp-funnel-name { color: var(--blue); text-decoration: und
   #results.two-line td[data-col="total"] { order: 2; display: block; flex: 0 0 100px; text-align: right; font-weight: 600; white-space: nowrap; overflow: hidden; }
   #results.two-line td[data-col="status"] { order: 3; display: flex; }
   #results.two-line td[data-col="needed_by"] { order: 5; display: block; color: var(--muted); }
-  #results.two-line td[data-col="needed_by"]::before { content: 'by '; display: inline; font: inherit; color: inherit; text-transform: none; letter-spacing: 0; }
+  #results.two-line td[data-col="needed_by"]::before { content: none; }
   #results.two-line td[data-col="needed_by"] .yr { display: none; }
   #results.two-line td[data-col="requester"] { order: 6; display: block; flex: 1 1 60px; min-width: 0; text-align: right; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #results.two-line td[data-col="requester"] .os-avatar { display: none; }
