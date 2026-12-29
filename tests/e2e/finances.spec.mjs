@@ -114,7 +114,6 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   // A request's category is its budget line: changing it here moves it (it did nothing before)
   await q(`insert into requests (request_number, title, status, season, requester, data) values ('SG27-991', 'Tape', 'Approved', $1, 'x', '{"budget_line": "Aero"}')`, [season]);
   await page.reload();
-  await page.getByRole('button', { name: /^All / }).click();
   await page.locator('#ledger-body tr', { hasText: 'SG27-991' }).locator('[data-open]').click();
   const cat = page.locator('#ledger-panel [data-f="category"]');
   await cat.fill('Electrical');
@@ -514,8 +513,6 @@ test('144: an order that was partly refunded and is then cancelled gives the mon
   await q(`insert into request_items (request_id, position, item_name, quantity, unit_price, arrived_on) select id, 0, 'Foam sheet', 1, 210, os_today() from requests where request_number = 'SG27-992'`);
   await q(`insert into order_information (request_id, order_date) select id, os_today() from requests where request_number = 'SG27-992'`);
   await open(page, '/finances/#/finances/purchases', '[data-tab="purchases"]');
-  const everything = () => page.getByRole('button', { name: /^All / }).first().click();
-  await everything();
   await page.locator('#ledger-body tr', { hasText: 'SG27-992' }).locator('[data-open]').click();
   await page.locator('#ledger-panel [data-refund]').click();
   await page.fill('#rf-amount', '50');
