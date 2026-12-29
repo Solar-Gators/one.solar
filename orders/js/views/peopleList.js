@@ -17,6 +17,8 @@ import { filterSheet } from '../../../shared/filter-sheet.js';
 import { ceRole, editableFor, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
 import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel } from './personEdit.js';
 import { rejoinedFlag } from '../access.js';
+import { face, kindTile, loadDivisionColors, subsystemIcon } from '../../../shared/look.js';
+import { icon } from '../../../shared/icons.js';
 import { takeAhead } from '../ahead.js';
 import { friendlyMessage } from '../messages.js';
 import { openPicker } from './projects/pick.js';
@@ -59,6 +61,7 @@ export async function renderPeople(el, ctx) {
   ]);
   const lead = leadRole();
   const ce = ceRole();
+  loadDivisionColors(supabase);   // not waited for: a division is slate until they're here
   const places = (p) => org.byUser.get(p.id) || [];
   const led = (p) => places(p).filter((r) => r.leads);
   const placeOf = (r) => ({ division: org.divById.get(r.division_id), subsystem: org.subById.get(r.subsystem_id) });
@@ -133,12 +136,14 @@ export async function renderPeople(el, ctx) {
   // ---- Rows ----
   const tag = (label, blue = false) => `<span class="os-tag${blue ? ' os-tag-blue' : ''}">${esc(label)}</span>`;
   /** Only roles that say something: no "Member"; "Lead" stands for Subsystem Lead where they lead. */
-  const tags = (p, leadsHere) => {
+  const tags = (p) => {
     if (isFormer(p)) return tag(alums[p.id] === 'alum' ? 'Alum' : 'Former member');
     if (asked(p)) return `${tag('Asked to join as an alum')} <a class="ppl-above" href="${esc(appUrl('sgaa/#/manage/alumni'))}">Review</a>`;
     const mine = roles.filter((r) => p.roles.includes(r.key) && !(r.key === lead && led(p).length));
-    return `${leadsHere ? tag('Lead', true) : ''}${mine.sort((a, b) => (b.key === ce) - (a.key === ce)).map((r) => tag(r.label, r.key === ce)).join('')}`;
+    return `${mine.sort((a, b) => (b.key === ce) - (a.key === ce)).map((r) => tag(r.label, r.key === ce)).join('')}`;
   };
+  /** The same in words, for under a name. */
+  const rolesOf = (p) => roles.filter((r) => p.roles.includes(r.key) && !(r.key === lead && led(p).length)).sort((a, b) => (b.key === ce) - (a.key === ce)).map((r) => r.label);
   const elsewhere = (p, here) => places(p).filter((r) => r !== here).map((r) => {
     const { division, subsystem } = placeOf(r);
     return `also ${r.leads ? 'leads ' : ''}${subsystem?.name || division?.name || 'a removed subsystem'}`;
@@ -160,16 +165,25 @@ export async function renderPeople(el, ctx) {
     }
     return mayEdit(org, p) ? `<button type="button" class="btn btn-sm" data-edit="${esc(p.id)}" aria-haspopup="dialog" aria-label="Edit ${esc(nameOf(p))}">Edit</button>` : '';
   };
-  /** One person. here: the subsystem they're listed under (its name is the heading, so the row doesn't repeat it). */
-  const row = (p, here = null, grouped = false) => {
-    const where = grouped ? esc(elsewhere(p, here)) : places(p).map(placeHTML).join(', ');
+  /** One person in A to Z, and in the lists of who needs attention. */
+  const row = (p) => {
+    const where = places(p).map(placeHTML).join(', ');
     return `<li class="os-people-row${rejoinedFlag(p, removed) ? ' is-flagged' : ''}" data-user="${esc(p.id)}">
       ${S.show === 'waiting' && canTick?.has(p.id) && anyToTick() ? `<label class="ppl-tick">${tickHTML(p, canTick.get(p.id), ticked.has(p.id))}</label>` : `<span class="os-avatar os-avatar-lg" aria-hidden="true">${esc(initials(nameOf(p)))}</span>`}
       <div class="ppl-name"><a class="os-people-name" href="#/people/${esc(p.id)}" title="${esc(p.email)}">${esc(nameOf(p))}</a>${p.id === auth.user.id ? ' <span class="muted small">(you)</span>' : ''}${isGuest(p) ? `<span class="ppl-mail muted small">${esc(p.email)}</span>` : ''}</div>
       <div class="os-people-org">${where}</div>
-      <div class="os-people-roles">${tags(p, grouped && here?.leads)}</div>
+      <div class="os-people-roles">${tags(p)}</div>
       <div class="ppl-joined">${isGuest(p) ? `Asked <span>${esc(askedWhen(p.created_at))}</span>` : esc(monthYear(p.accepted_at || p.created_at))}</div>
       <div class="ppl-act">${actionsHTML(p)}</div>${flagHTML(p)}</li>`;
+  };
+  /** One person by subsystem: a face and a name, what else they do under it. A lead's is large, with a ring in the division's color. */
+  const person = (p, here) => {
+    const leads = !!here?.leads, more = isFormer(p) || asked(p) ? tags(p) : esc([...rolesOf(p), elsewhere(p, here)].filter(Boolean).join(', '));
+    return `<li class="ppl-one${leads ? ' is-lead' : ''}${rejoinedFlag(p, removed) ? ' is-flagged' : ''}" data-user="${esc(p.id)}">
+      <span class="ppl-face-ring">${face(nameOf(p), { size: leads ? 'lg' : 'md', alone: false })}</span>
+      <div class="ppl-who-is"><a class="os-people-name" href="#/people/${esc(p.id)}" title="${esc(p.email)}">${esc(nameOf(p))}</a>${p.id === auth.user.id ? ' <span class="muted small">(you)</span>' : ''}
+        ${leads || more ? `<span class="ppl-does">${leads ? `${icon('sponsors', 13)} Lead${more ? ', ' : ''}` : ''}${more}</span>` : ''}</div>
+      ${mayEdit(org, p) ? `<button type="button" class="ppl-pencil" data-edit="${esc(p.id)}" aria-haspopup="dialog" aria-label="Edit ${esc(nameOf(p))}" title="Edit">${icon('pencil', 15)}</button>` : ''}${flagHTML(p)}</li>`;
   };
   const head = `<div class="ppl-head" aria-hidden="true"><span></span><span>Name</span><span>Subsystem</span><span>Roles</span><span>Joined</span><span></span></div>`;
   const list = (rows) => `<ul class="ppl-ul">${rows.join('')}</ul>`;
@@ -185,11 +199,20 @@ export async function renderPeople(el, ctx) {
       const chiefs = id ? team.filter((p) => p.roles.includes(ce) && places(p).some((r) => r.division_id === id)) : [];
       const subs = new Map();
       for (const p of group) subs.set(at.get(p)?.subsystem_id || '', [...(subs.get(at.get(p)?.subsystem_id || '') || []), p]);
-      return `<section class="os-people-group" aria-label="${esc(name)}">
-        <h2 class="ppl-div">${esc(name)} <span class="os-count-n">${group.length}</span>${chiefs.length ? ` <span class="ppl-ce">Chief Engineer${chiefs.length === 1 ? '' : 's'}: ${chiefs.map((p) => esc(nameOf(p))).join(', ')}</span>` : ''}</h2>
-        <div class="os-people-rows">${[...subs].sort(([a], [b]) => (a ? 1 : 0) - (b ? 1 : 0) || order(a, org.subs) - order(b, org.subs)).map(([sub, l]) => `
-          ${sub || (id && subs.size > 1) ? `<h3 class="os-people-sub">${sub ? esc(org.subById.get(sub)?.name || 'A removed subsystem') : 'Whole division'} <span class="os-count-n">${l.length}</span></h3>` : ''}
-          ${list(l.sort((a, b) => !!at.get(b)?.leads - !!at.get(a)?.leads || b.roles.includes(ce) - a.roles.includes(ce) || byName(a, b)).map((p) => row(p, at.get(p), true)))}`).join('')}</div></section>`;
+      const bands = [...subs].sort(([a], [b]) => (a ? 1 : 0) - (b ? 1 : 0) || order(a, org.subs) - order(b, org.subs)).map(([sub, l]) => {
+        const all = l.sort((a, b) => b.roles.includes(ce) - a.roles.includes(ce) || byName(a, b));
+        const [first, rest] = [true, false].map((x) => all.filter((p) => !!at.get(p)?.leads === x));
+        const heading = sub || (id && subs.size > 1);
+        return `<div class="ppl-band${heading ? '' : ' is-plain'}">
+          ${heading ? `<h3 class="os-people-sub">${sub ? esc(org.subById.get(sub)?.name || 'A removed subsystem') : 'Whole division'} <span class="os-count-n">${l.length}</span></h3>` : ''}
+          ${first.length ? `<ul class="ppl-ul ppl-leads" aria-label="${first.length === 1 ? 'Lead' : 'Leads'}">${first.map((p) => person(p, at.get(p))).join('')}</ul>` : ''}
+          ${rest.length ? `<ul class="ppl-ul ppl-rest">${rest.map((p) => person(p, at.get(p))).join('')}</ul>` : ''}</div>`;
+      }).join('');
+      return `<section class="os-people-group ppl-block${id ? ' os-division-edge' : ''}"${id ? ` data-division="${esc(id)}"` : ''} aria-label="${esc(name)}">
+        <div class="ppl-top">${kindTile(id ? subsystemIcon({ name }) : 'people', { size: 'md', name: '', division: id })}
+          <h2 class="ppl-div">${esc(name)}</h2> <span class="ppl-n">${many(group.length)}</span>
+          ${chiefs.length ? `<p class="ppl-ce">Chief Engineer${chiefs.length === 1 ? '' : 's'} ${chiefs.map((p) => `<a href="#/people/${esc(p.id)}">${face(nameOf(p), { size: 'md', alone: false })} ${esc(nameOf(p))}</a>`).join(' ')}</p>` : ''}</div>
+        ${bands}</section>`;
     }).join('');
   };
   const letterOf = (p) => { const c = nameOf(p).trim().normalize('NFD')[0]?.toUpperCase() || '#'; return /[A-Z]/.test(c) ? c : '#'; };

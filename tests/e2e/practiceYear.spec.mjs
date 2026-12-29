@@ -85,9 +85,9 @@ test('Searches: "Search all of one.solar" looks straight away; People finds a po
   await sql(page, `with d as (insert into org_divisions (name) values ('Mechanical') returning id),
     s as (insert into org_subsystems (division_id, name) select id, 'Chassis' from d returning id, division_id)
     insert into person_org (user_id, division_id, subsystem_id, main) select p.id, s.division_id, s.id, true from s, profiles p where p.email = 'sam-chassis@ufl.edu'`);
-  await open(page, '/people/#/people', '[data-people-list] .os-people-row');
+  await open(page, '/people/#/people', '[data-people-list] [data-user]');
   await page.locator('#app input[type="search"]').first().fill('chassis lead');
-  await expect(page.locator('.os-people-row')).toHaveCount(1);
+  await expect(page.locator('[data-user]')).toHaveCount(1);
   await page.evaluate(async () => (await import('/shared/command-palette.js')).openPalette('sam'));
   await expect(page.locator('.os-pal-list')).toContainText('Sam Chassis');
   expect(problems).toEqual([]);
