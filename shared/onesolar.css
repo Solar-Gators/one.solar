@@ -1473,6 +1473,7 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .os-tile.is-vendor { background: var(--surface); border-color: var(--border); color: var(--text); }
 [data-division] { --ink: var(--division, var(--slate)); }
 .os-tile.is-division { background: color-mix(in srgb, var(--ink) 15%, var(--surface)); color: color-mix(in srgb, var(--ink) 60%, var(--text)); }
+[data-theme="dark"] .os-tile.is-division { color: color-mix(in srgb, var(--ink) 45%, var(--text)); }   /* lighter: plum and violet are dark, and the lines are thin */
 .os-division-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--ink); }
 .os-division-edge { border-top: 3px solid var(--ink); }
 

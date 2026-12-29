@@ -161,6 +161,24 @@ await test('one palette: the page, the styles and the database have the same six
   for (const hex of light) await color('vd', hex);
   await color('vd', '#5531f0');
 });
+await test('an icon in its division\'s color is easy to see on its tile in light and dark: well over the 3 to 1 an icon needs', () => {
+  const css = readFileSync(new URL('../shared/onesolar.css', import.meta.url), 'utf8');
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const mix = (a, part, b) => a.map((v, i) => v * part + b[i] * (1 - part));
+  const lum = (c) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const part = (re) => Number(css.match(re)[1]) / 100;
+  const back = part(/\n\.os-tile\.is-division \{ background: color-mix\(in srgb, var\(--ink\) (\d+)%/);
+  for (const [dark, tones, ink] of [['', /\n:root \{ (--tone-1:.*?) \}/, /\n\.os-tile\.is-division \{.*?; color: color-mix\(in srgb, var\(--ink\) (\d+)%/],
+    ['dark', /\[data-theme="dark"\] \{ (--tone-1:.*?) \}/, /dark"\] \.os-tile\.is-division \{ color: color-mix\(in srgb, var\(--ink\) (\d+)%/]]) {
+    // the last one said wins: the page's white (or night blue) and its ink
+    const last = (name) => rgb([...css.matchAll(/(:root(?:\[data-theme="dark"\])?) \{([^}]*)\}/g)].filter((m) => m[1].includes('dark') === !!dark).flatMap((m) => [...m[2].matchAll(new RegExp(`${name}: (#[0-9a-f]{6})`, 'gi'))].map((x) => x[1])).pop());
+    for (const [, n, hex] of css.match(tones)[1].matchAll(/--tone-([1-6]): (#[0-9a-f]{6})/g)) {
+      const is = ratio(mix(rgb(hex), part(ink), last('--text')), mix(rgb(hex), back, last('--surface')));
+      assert.ok(is >= 4.4, `tone ${n} ${dark || 'light'}: ${is.toFixed(2)}`);
+    }
+  }
+});
 await test('the four divisions moved to the palette once, the change list says so without a name, and no other color comes in, not even by Undo', async () => {
   const colors = async () => Object.fromEntries((await db.query(`select id, body ->> 'color' as c from scope_records where kind = 'division' order by id`)).rows.map((r) => [r.id, r.c]));
   assert.deepEqual(await colors(), { aero: '#a191f2', electrical: '#257de0', powertrain: '#891579', vd: '#5531f0' });
