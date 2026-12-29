@@ -374,7 +374,8 @@ export async function renderItem(el, { config, params, rerender }) {
     const card = el.querySelector('[data-answers]');
     card.hidden = !shown.length;
     card.innerHTML = shown.map(({ f }) => `<h2>${esc(f.name)}</h2>${answerHtml(f, `pm-answer-${f.key}`)}`).join('');
-    boxes = shown.map((q, i) => answerBox(card.querySelectorAll('[data-answer]')[i], q.f, { item, saved: q.saved, mayEdit }));
+    // the pictures of a request from before 164 stay; new ones go in the description
+    boxes = shown.map((q, i) => answerBox(card.querySelectorAll('[data-answer]')[i], q.f, { item, saved: q.saved, mayEdit, mayAdd: mayEdit && q.f.type !== 'pictures' })).filter((x) => x.f.type !== 'pictures');
     return list;
   });
   const files = itemFiles(filesCard, { project, item, x, docs: otherDocs, mayEdit, mayName: (may('create') || may('edit')) && !project.archived_at, siteUrl: config.siteUrl, again: () => again(), onCount: someFiles, onUpload: () => startsItself.get(item.id).run('file'), first: attached, elsewhere: (a) => questions.some(({ f }) => f.key === a.field_key) });

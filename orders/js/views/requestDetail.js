@@ -14,7 +14,7 @@ import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { typed } from '../keepTyping.js';
-import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, stateBadge, isPaidAlready, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, fmtDateTime, todayISO, stateBadge, isPaidAlready, selfApprovedTag, stepTag, priorityTag, isOverdue, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText, plainText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
 import { nextWaiting } from '../nextWaiting.js';
@@ -32,6 +32,7 @@ import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
 import { askHints, hintItem, hintLine } from '../requestHints.js';
+import '../textPictures.js';   // pictures in its texts
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
 let changedSince = null; // 119: { id, err, comment } while a decision was refused because the request changed
@@ -44,7 +45,7 @@ function copyText(field, value) {
   if (value === null || value === undefined || value === '') return '';
   if (field.key === 'unit_price') return Number(value).toFixed(4).replace(/(\.\d\d\d*?)0+$/, '$1'); // 0.012 stays 0.012, 9.8 → 9.80
   if (MONEY_FIELDS.has(field.key)) return Number(value).toFixed(2);
-  return String(value);
+  return String(value).includes('](picture:') ? plainText(value) : String(value);
 }
 // On phones only the ones people paste into purchasing forms stay (see .copy-keep).
 const KEEP_COPY = ['part_number', 'product_link'];
@@ -277,7 +278,7 @@ function wordingEditor(r, config) {
     const max = f.maxLength ? ` maxlength="${Number(f.maxLength)}"` : '';
     return `<div class="field"><label for="w-${esc(f.key)}">${esc(f.label)}</label>${
       f.type === 'textarea'
-        ? `<textarea id="w-${esc(f.key)}" data-wkey="${esc(f.key)}" data-rich rows="3"${max}>${v}</textarea>`
+        ? `<textarea id="w-${esc(f.key)}" data-wkey="${esc(f.key)}" data-rich data-pictures="text" rows="3"${max}>${v}</textarea>`
         : `<input id="w-${esc(f.key)}" data-wkey="${esc(f.key)}" type="text" value="${v}"${max}>`
     }</div>`;
   };
@@ -321,7 +322,7 @@ function longFields(r, config) {
     if (f.type === 'section') return `<div class="os-record-section-title"><h3>${esc(f.label)}</h3>${f.help ? `<p class="muted small">${esc(f.help)}</p>` : ''}</div>`;
     const value = getValue(r, f);
     const leadOnly = layout.leadOnly.has(`request:${f.key}`) ? ' <span class="field-tag" title="Only Chief Engineers and Treasurers see this">Leads</span>' : '';
-    return `<section class="os-record-text"><h2 class="os-label">${esc(f.label)}${leadOnly}</h2><div class="copy-wrap rt-text">${value ? renderRichText(value) : '<span class="muted">—</span>'}${value ? copyFor(f, value) : ''}</div></section>`;
+    return `<section class="os-record-text"><h2 class="os-label">${esc(f.label)}${leadOnly}</h2><div class="copy-wrap rt-text">${value ? renderRichText(value, { pictures: 'text' }) : '<span class="muted">—</span>'}${value ? copyFor(f, value) : ''}</div></section>`;
   }).join('');
 }
 function propsList(r, config) {

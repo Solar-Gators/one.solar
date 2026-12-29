@@ -129,7 +129,7 @@ test('Build: a request with only a picture asks, a sent one doesn\'t; a new proc
   await add.click();
   await expect(box).toBeVisible();
   await drop('sketch.png', 'image/png');
-  const pics = box.locator('[data-answer="pictures"] .pm-pic');
+  const pics = box.locator('.rt-area img');
   await expect(pics).toHaveCount(1);
   await asksEachWay(page, box, () => expect(pics).toHaveCount(1));
 
@@ -149,8 +149,6 @@ test('Build: a request with only a picture asks, a sent one doesn\'t; a new proc
   });
   await box.locator('[data-submit]').click();
   await expect(box.locator('.pm-dialog-error')).toContainText('MAKE-1 is sent');
-  await pics.locator('[data-caption]').fill('Where it goes');
-  await pics.locator('[data-caption]').blur();
   await page.evaluate(async () => ((await import('/orders/js/projects/api.js')).pm.addFile = window.addFile));
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);

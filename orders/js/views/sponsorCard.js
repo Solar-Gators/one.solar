@@ -24,6 +24,7 @@ import { watchPanel } from '../watch.js';
 import { openPicker, pickPerson, pickDate } from './projects/pick.js';
 import { followDate } from '../followDate.js';
 import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, promiseDue, setPromiseDone, canTick } from './sponsors.js';
+import '../textPictures.js';   // pictures in its texts
 
 const WRITE_UPS = {
   description: { title: 'About this sponsor', placeholder: 'Who they are, what they gave or offered, deadlines and paperwork.' },
@@ -190,11 +191,11 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const w = WRITE_UPS[key];
     if (editable && key in draft.text) {
       return `<section class="card" data-write="${key}"><h2>${w.title}</h2>${w.hint ? `<p class="muted small">${w.hint}</p>` : ''}
-        <form novalidate><textarea name="${key}" data-typing="${box(key)}" data-rich rows="7" aria-label="${w.title}" placeholder="${esc(w.placeholder)}">${esc(draft.was[key])}</textarea>
+        <form novalidate><textarea name="${key}" data-typing="${box(key)}" data-rich data-pictures="text" rows="7" aria-label="${w.title}" placeholder="${esc(w.placeholder)}">${esc(draft.was[key])}</textarea>
           <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>Cancel</button><button type="submit" class="btn btn-primary" ${draft.text[key] === draft.was[key] ? 'disabled' : ''}>Save</button></div></form></section>`;
     }
     return `<section class="card" data-write="${key}"><div class="card-head"><h2>${w.title}</h2>${editable ? `<button type="button" class="link-btn" data-write-edit aria-label="Edit ${w.title}">Edit</button>` : ''}</div>
-      <div class="rich rt-text">${card[key] ? renderRichText(card[key]) : '<p class="muted">Nothing written yet.</p>'}</div></section>`;
+      <div class="rich rt-text">${card[key] ? renderRichText(card[key], { pictures: 'text' }) : '<p class="muted">Nothing written yet.</p>'}</div></section>`;
   };
 
   const mayLog = editable || isLead;
@@ -249,7 +250,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         <section class="card">
           <h2>Notes and history</h2>
           <form id="comment-form" class="comment-form" novalidate>
-            <textarea id="comment" data-typing="${box('comment')}" data-rich rows="2" placeholder="Add a note: a call, an email, what they said…" aria-label="Add a note"></textarea>
+            <textarea id="comment" data-typing="${box('comment')}" data-rich data-pictures="text" rows="2" placeholder="Add a note: a call, an email, what they said…" aria-label="Add a note"></textarea>
             ${enterHint()}
             <button type="submit" class="btn btn-sm">Add note</button>
           </form>
@@ -262,7 +263,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
             }[a.kind] ?? esc(a.body);
             return `<li class="tl-${esc(a.kind)}">
               <div><strong>${esc(a.actor_name || 'Someone')}</strong> ${what} <span class="muted small" title="${esc(fmtDateTime(a.created_at))}">· ${esc(shortDate(a.created_at))}</span></div>
-              ${a.kind === 'comment' ? `<div class="rt-text">${renderRichText(a.body)}</div>` : ''}</li>`;
+              ${a.kind === 'comment' ? `<div class="rt-text">${renderRichText(a.body, { pictures: 'text' })}</div>` : ''}</li>`;
           }).join('')}</ol>
         </section>
         ${writeUp('description')}

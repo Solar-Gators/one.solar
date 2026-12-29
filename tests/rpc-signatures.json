@@ -1409,6 +1409,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "os_add_picture": {
+  "args": "p_picture uuid, p_path text, p_file_name text, p_size bigint, p_mime text",
+  "returns": "void",
+  "anon": false
+ },
  "os_day": {
   "args": "p_at timestamp with time zone",
   "returns": "date",
@@ -1432,6 +1437,16 @@
  "os_mentions_seen": {
   "args": "p_kind text, p_id uuid",
   "returns": "void",
+  "anon": false
+ },
+ "os_picture_file_open": {
+  "args": "p_path text",
+  "returns": "boolean",
+  "anon": false
+ },
+ "os_picture_paths": {
+  "args": "p_pictures uuid[]",
+  "returns": "TABLE(picture uuid, path text)",
   "anon": false
  },
  "os_picture_words": {
@@ -1462,6 +1477,11 @@
  "os_save_once": {
   "args": "p_once uuid, p_what text, p jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "os_unused_pictures": {
+  "args": "",
+  "returns": "text[]",
   "anon": false
  },
  "os_watch": {

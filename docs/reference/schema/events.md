@@ -28,7 +28,7 @@ Read: `(ev_runs_schedule(schedule_id) OR ((status <> 'proposed'::text) AND ((use
 id uuid pk, title text!, category_id uuid → ev_categories, starts_at timestamptz!, ends_at timestamptz, location text!, notes text!, invite jsonb!, ask_rsvp bool!, allow_walkins bool!, questions jsonb!, late_after_min int, host_id uuid → profiles, cohosts uuid[]!, checkin_open bool!, checkin_opened_at timestamptz, cancelled_at timestamptz, cancel_note text!, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, kind text!, schedule_id uuid → ev_schedules, series_id uuid → ev_series, series_date date, series_slot int, detached bool!, shift_label text!, reminded_at timestamptz, lesson text, lesson_by_name text, lesson_at timestamptz, teams_link text!, remind_hour bool!, rsvp_asked_at timestamptz
 
 Read: `ev_sees(id)`
-Triggers: os_comments_cleanup, os_notice_event
+Triggers: os_comments_cleanup, os_notice_event, os_texts_saved
 
 ### ev_invitees
 event_id uuid pk → ev_events, user_id uuid pk → profiles, excused bool!, excused_note text!, excused_by text!, added_at timestamptz!
@@ -64,6 +64,7 @@ Read: `((user_id = auth.uid()) OR ( SELECT ev_sees_all() AS ev_sees_all) OR ev_r
 id uuid pk, title text!, notes text!, host_id uuid → profiles, cohosts uuid[]!, invite jsonb!, grid text!, dates date[]!, day_start int!, day_end int!, slot_min int!, tz text!, length_min int!, required uuid[]!, allow_maybe bool!, names_visible bool!, deadline timestamptz, closed_at timestamptz, reminded_at timestamptz, event_id uuid → ev_events, schedule_id uuid → ev_schedules, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!
 
 Read: `ev_sees_poll(id)`
+Triggers: os_texts_saved
 
 ### ev_reminders
 event_id uuid pk → ev_events, user_id uuid pk → profiles, starts_at timestamptz pk, created_at timestamptz!
@@ -89,6 +90,7 @@ Read: only through functions
 id uuid pk, title text!, notes text!, category_id uuid → ev_categories, location text!, host_id uuid → profiles, cohosts uuid[]!, invite jsonb!, event_id uuid → ev_events, mode text!, approve_signups bool!, confirm_assignments bool!, waitlist bool!, allow_swaps bool!, no_double_booking bool!, signup_opens_at timestamptz, signup_closes_at timestamptz, cancel_cutoff_h int!, per_member_min int, per_member_max int, questions jsonb!, late_after_min int, tz text!, status text!, is_template bool!, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!
 
 Read: `ev_sees_schedule(id)`
+Triggers: os_texts_saved
 
 ### ev_secrets
 event_id uuid pk → ev_events, secret text!

@@ -16,6 +16,7 @@ import { ask } from '../../shared/ask.js';
 import { draftOwner, keepDraft } from '../../shared/drafts.js';
 import { toast } from '../../shared/toast.js';
 import { onceOpen, postOnce } from './once.js';
+import './textPictures.js';   // pictures in comments
 import { friendlyMessage } from './messages.js';
 
 function unwrap({ data, error }) {
@@ -63,7 +64,7 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
       <div class="os-comment-box${c.deleted_at ? ' is-deleted' : ''}">
         <div class="os-comment-head"><strong>${esc(name)}</strong> <span class="muted small">· ${esc(fmtDateTime(c.created_at))}</span>
           ${mayDelete ? `<button type="button" class="link-btn os-comment-del" data-del-comment="${esc(c.id)}" aria-label="Delete this comment">Delete</button>` : ''}</div>
-        <div class="os-comment-body rt-text">${c.deleted_at ? '<span class="muted">This comment was deleted.</span>' : renderRichText(c.body)}</div>
+        <div class="os-comment-body rt-text">${c.deleted_at ? '<span class="muted">This comment was deleted.</span>' : renderRichText(c.body, { pictures: 'text' })}</div>
       </div>
     </li>`;
   };
@@ -74,7 +75,7 @@ export function activityHtml(history, comments, { title = 'Activity', canComment
     ${canComment && comments ? `<form class="os-comment-form" data-comment-form>
       <span class="os-avatar os-comment-face is-me" aria-hidden="true">${esc(initials(meName))}</span>
       <div class="os-comment-write">
-        <textarea rows="2" placeholder="Leave a comment… use @ to mention someone" aria-label="Comment" data-rich required maxlength="5000"></textarea>
+        <textarea rows="2" placeholder="Leave a comment… use @ to mention someone" aria-label="Comment" data-rich data-pictures="text" required maxlength="5000"></textarea>
         <div class="os-comment-actions">${enterHint()}<button type="submit" class="btn btn-sm btn-primary">Comment</button></div>
         <div class="os-comment-error" role="alert"></div>
       </div>

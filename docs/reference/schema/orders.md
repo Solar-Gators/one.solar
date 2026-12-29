@@ -63,7 +63,7 @@ Read: only through functions
 id bigint pk, request_id uuid! → requests, kind text!, actor_id uuid → profiles, actor_name text!, changes text[]!, note text!, snapshot jsonb, created_at timestamptz!
 
 Read: `(( SELECT is_member() AS is_member) AND (EXISTS ( SELECT 1 FROM requests r WHERE (r.id = request_events.request_id))))`
-Triggers: require_member_write
+Triggers: os_pictures_said, require_member_write
 
 ### request_items
 id uuid pk, request_id uuid! → requests, position int!, item_name text!, vendor text!, product_link text!, part_number text!, quantity numeric, unit_price numeric, notes text!, data jsonb!, shipping_cost numeric, arrived_on date, arrived_note text!, arrived_by uuid → profiles, arrived_with_request bool!, arrived_via_inventory bool!
@@ -81,7 +81,7 @@ Triggers: deleted_person_stays, require_member_write
 id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!, already_paid bool!, paid_on date, paid_by uuid → profiles, paid_by_name text!, paid_back_on date, paid_back_amount numeric, paid_back_by uuid → profiles
 
 Read: `(( SELECT is_member() AS is_member) AND ((status <> 'Draft'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR ( SELECT has_permission('request.review'::t…`
-Triggers: already_paid_is_here, link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
+Triggers: already_paid_is_here, link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, os_request_saved, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
 
 ### season_answers
 season text pk, user_id uuid pk → profiles, answer text!, answered_at timestamptz!, by_name text!, by_user uuid → profiles
@@ -125,10 +125,10 @@ Triggers: season_plan_money
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_season(answer text, user uuid)` → void · 117:425 · needs `seasons.manage`
 - `approver_leaving_problems()` → jsonb · 117:129 · needs `users.manage`
-- `attachment_access(kind text, owner uuid, edit bool)` → bool · 161:49 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · 099's, with pictures in texts
+- `attachment_access(kind text, owner uuid, edit bool)` → bool · 164:130 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · 161's, with a picture that waits for its text
 - `attachment_counts(kind text)` → jsonb · 018:367
 - `attachment_kind(a attachments)` → text · 161:40 · signed-out too
-- `attachment_listed(path text)` → bool · 161:91
+- `attachment_listed(path text)` → bool · 164:172
 - `attachment_owner(a attachments)` → uuid · 161:36 · signed-out too
 - `cancel_facts(id uuid)` → jsonb · 144:59 · needs `request.order` · What to say before cancelling: what was refunded already, and what is here already. refunded is null for who…
 - `cancel_request(id uuid, reason text)` → void · 149:452 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
@@ -178,7 +178,7 @@ Triggers: season_plan_money
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 149:551 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (60)
+## Helpers, only used inside the database (61)
 
 - `approval_fallback()` → uuid[] · 117:27
 - `approval_standing(request uuid, plan jsonb)` → jsonb · 117:41
@@ -187,7 +187,7 @@ Triggers: season_plan_money
 - `clean_custom_fields(fields jsonb, data jsonb, prefix text, submit bool, request jsonb, item jsonb, OUT o_data jsonb, OUT o_errors text[])` → record · 009:174 · Custom field answers: same as 002, plus conditions (hidden → not required, not saved), sections (skipped), an…
 - `compute_approval_plan(request_id uuid)` → jsonb · 142:732 · Same as 010, 053, 048 and 027, except: a deleted account is nobody to pick or to match by name.
 - `current_season()` → text · 006:15
-- `describe_request_changes(old jsonb, new jsonb, form jsonb)` → text[] · 149:392 · What changed between two snapshots, in words: "Needed by: 2026-10-30 → 2026-11-05", "Item 2 Unit price: 5 → 7…
+- `describe_request_changes(old jsonb, new jsonb, form jsonb)` → text[] · 164:361 · the same, in what changed on a request (before it's cut to 60 letters)
 - `field_visible(field jsonb, request jsonb, item jsonb)` → bool · 009:29 · Is a field shown, given its showIf condition? Item fields look at their own item first, then the request.
 - `fix_refs(row jsonb)` → jsonb · 047:161 · Putting it back A copied row with links to things that are gone since (a person who left, a deleted request o…
 - `fix_refs_all(rows jsonb)` → jsonb · 047:181 · The same, for each row of a jsonb array.
@@ -199,6 +199,7 @@ Triggers: season_plan_money
 - `on_request_submitted(request_id uuid)` → void · 010:259 · Called by save_request after a submission (items are saved by then).
 - `orders_link_describe(ids uuid[])` → SETOF os_link_row · 149:803 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
 - `orders_link_search(q text, limit int)` → SETOF os_link_row · 099:190
+- `os_request_text(r requests, leave_out jsonb)` → text · 164:50
 - `plan_approvers(plan jsonb)` → uuid[] · 117:140
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
@@ -241,13 +242,14 @@ Triggers: season_plan_money
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
 
-## Trigger functions (12)
+## Trigger functions (13)
 
 - `approver_stays` · 117:112
 - `delay_approval_messages` · 124:90 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
 - `os_notice_request` · 152:22
+- `os_request_saved` · 164:267
 - `request_item_link` · 142:663
 - `requests_fill_subsystem` · 146:459
 - `season_closed_guard` · 138:218

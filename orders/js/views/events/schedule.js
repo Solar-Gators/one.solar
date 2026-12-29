@@ -27,6 +27,7 @@ import { linkBox, bindLinkBox } from './linkbox.js';
 import { teamsField, bindTeamsField } from './join.js';
 import { TEAMS_SINCE } from '../../events/teams.js';
 import { addToCalendar, calendarItem } from './calendar.js';
+import '../../textPictures.js';   // pictures in its texts
 
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
 const TZ = 'America/New_York';
@@ -77,7 +78,7 @@ export async function renderScheduleForm(el, ctx) {
         <div class="field span-4"><label for="sc-title">Title</label><input id="sc-title" name="title" maxlength="120" required value="${esc(s.title)}" placeholder="e.g. Car 6 manufacturing, winter"></div>
         <div class="field span-2"><label for="sc-cat">Category</label><select id="sc-cat" name="category">${opt('', 'None', !s.category_id)}${cats.map((c) => opt(c.id, c.name, c.id === s.category_id)).join('')}</select></div>
         <div class="field span-2"><label for="sc-loc">Where <span class="muted">(each shift can change it)</span></label><input id="sc-loc" name="location" maxlength="200" value="${esc(s.location || '')}" placeholder="e.g. The shop"></div>
-        <div class="field span-4"><label for="sc-notes">Notes <span class="muted">(what to wear, what to bring…)</span></label><textarea id="sc-notes" data-rich name="notes" rows="3" maxlength="5000">${esc(s.notes || '')}</textarea></div>
+        <div class="field span-4"><label for="sc-notes">Notes <span class="muted">(what to wear, what to bring…)</span></label><textarea id="sc-notes" data-rich data-pictures="text" name="notes" rows="3" maxlength="5000">${esc(s.notes || '')}</textarea></div>
         ${mine.length || s.event_id ? `<div class="field span-4"><label for="sc-event">Part of an event <span class="muted">(optional)</span></label><select id="sc-event" name="event_id">${opt('', 'No', !s.event_id)}${mine.map((e) => opt(e.id, e.title, e.id === s.event_id)).join('')}</select></div>` : ''}
       </div></fieldset>
       <fieldset><legend>Who's asked</legend>${inviteFields(b, s.invite)}</fieldset>
@@ -270,7 +271,7 @@ function shiftDialog(b, lists, s, shift = null) {
       <div class="form-grid"><div class="field span-2"><label for="sh-label">Label <span class="muted">(optional)</span></label><input id="sh-label" name="label" maxlength="80" value="${esc(shift?.shift_label || '')}" placeholder="e.g. Molds"></div>
       <div class="field span-2"><label for="sh-loc">Where</label><input id="sh-loc" name="location" maxlength="200" value="${esc(shift?.location ?? s.location ?? '')}"></div>
       ${teamsToo ? teamsField(shift?.teams_link, { id: 'sh-teams' }) : ''}
-      <div class="field span-4"><label for="sh-notes">Notes</label><textarea id="sh-notes" data-rich name="notes" rows="2" maxlength="5000">${esc(shift?.notes || '')}</textarea></div></div>
+      <div class="field span-4"><label for="sh-notes">Notes</label><textarea id="sh-notes" data-rich data-pictures="text" name="notes" rows="2" maxlength="5000">${esc(shift?.notes || '')}</textarea></div></div>
       ${shift ? '' : rolesEditor(b, lists)}`,
     onOpen: (f) => {
       teamsWrong = bindTeamsField(f, 'shift');
@@ -405,7 +406,7 @@ export async function renderSchedule(el, ctx) {
   el.innerHTML = `${takeFlash()}${header(esc(s.title), `${categoryChip(b, s.category_id)} ${stateChip} <span>${esc(MODE_WORDS[s.mode])}${s.signup_closes_at ? ` · sign-up closes ${esc(fmtDateTime(s.signup_closes_at))}` : ''} · organized by ${esc(personName(b, s.host_id))}</span>`, actions)}
     ${s.status === 'draft' && runs && !s.is_template ? '<div class="alert alert-info" role="status">A draft: only organizers can see it. Add the shifts, then <strong>Publish</strong> so the people asked can see them.</div>' : ''}
     ${runs && s.invite?.link && !s.is_template && s.status !== 'closed' ? linkBox('schedule', id, s.status === 'draft' ? 'The link works once the schedule is published.' : '') : ''}
-    ${s.notes ? `<section class="card ev-notes-card rt-text">${renderRichText(s.notes)}</section>` : ''}
+    ${s.notes ? `<section class="card ev-notes-card rt-text">${renderRichText(s.notes, { pictures: 'text' })}</section>` : ''}
     ${tabs.length ? `<nav class="page-tabs" aria-label="This schedule">${tabs.map(([k, l]) => `<a href="${scheduleHref(id, k === 'coverage' ? '' : k)}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</nav>` : ''}
     <div data-body></div>`;
   const body = el.querySelector('[data-body]');

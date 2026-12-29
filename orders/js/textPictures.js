@@ -1,12 +1,12 @@
 /**
- * Pictures inside Workbench's texts (161): a description, "done means", a comment, a formatted field, a Space's own texts.
+ * Pictures inside texts: Workbench's (161) and every other app's (164).
  *
- * The text keeps only a mark with the picture's id (shared/rich-text.js), and the file is one of the item's attachments, in the
- * same private storage as every other. Loading this file switches it on for the page (kit.js does).
+ * The text keeps only a mark with the picture's id (shared/rich-text.js); the file is in the same private storage as every attachment
+ * (pictureStore.js). A page that has such texts imports this file, which switches it on.
  *
  *   rich(text, 'item:<id>')                    shows the pictures; a click opens one big
  *   <textarea data-rich data-pictures="item:<id>">   takes them: pasted, dropped where the cursor goes, or chosen. 'space:<id>': the
- *                                              item isn't made yet, or it's the Space's own text
+ *                                              item isn't made yet, or it's the Space's own text; 'text': any other app's text
  *
  * A picture is in the text at once and uploads behind it. It has its id from the start, so nothing in the text changes when it arrives:
  *   - Save, or Enter in a comment, waits for it, then goes on by itself (a box that saves another way asks picturesReady first);
@@ -14,7 +14,7 @@
  *   - one that didn't make it says so under the box, with "Try again".
  */
 import { esc } from './ui.js';
-import { pm } from './projects/api.js';
+import { addPicture, pictureLinks } from './pictureStore.js';
 import { filesIn, readyFile } from './attachments.js';
 import { usePictures, pictureMark } from '../../shared/rich-text.js';
 
@@ -46,7 +46,7 @@ function show() {
     let found = new Map();
     let lost = false;
     try {
-      found = await pm.pictureLinks([...wait.keys()].map((k) => k.split(' ')));
+      found = await pictureLinks([...wait.keys()].map((k) => k.split(' ')));
     } catch {
       lost = true;
     }
@@ -122,7 +122,7 @@ async function smaller(ready) {
 function send(id) {
   const p = mine.get(id);
   p.state = 'waiting';
-  p.promise = (async () => pm.addPicture(p.of, id, (p.small ||= await smaller(p.file))))().then(() => ((p.state = 'done'), delete p.file, delete p.small), (err) => ((p.state = 'failed'), (p.why = err.message)));
+  p.promise = (async () => addPicture(p.of, id, (p.small ||= await smaller(p.file))))().then(() => ((p.state = 'done'), delete p.file, delete p.small), (err) => ((p.state = 'failed'), (p.why = err.message)));
   tell();
   p.promise.then(tell);
 }
@@ -167,11 +167,16 @@ const ours = (data) => /<img[^>]+data-picture=/.test(data?.getData?.('text/html'
 const picturesIn = (data) => {
   if (ours(data)) return [];
   const files = filesIn(data);
-  return files.length && files.every((f) => /^image\/(?!svg)/.test(f.type) || /\.hei[cf]$/i.test(f.name)) ? files : [];
+  return files.length && files.every(isPicture) ? files : [];
 };
-/** For a page that takes files pasted or dropped anywhere on it: is this one for the text it's over?
- *  own: the form asks for pictures itself (a Build request), so they go there; the button over a text still puts one in the text. */
-export const forText = (target, data, own = false) => ours(data) || !!(!own && target?.closest?.('.rt-area[data-takes]') && picturesIn(data).length);
+/** For a page that takes files pasted or dropped anywhere on it: is this one for the text it's over? */
+export const forText = (target, data) => ours(data) || !!(target?.closest?.('.rt-area[data-takes]') && picturesIn(data).length);
+export const isPicture = (file) => /^image\/(?!svg)/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+const boxOf = (ta) => [...boxes].find((b) => b.area === ta?.richEditor?.area);
+/** Puts pictures in this text, where the cursor is, else at its end. */
+export const givePictures = (ta, files) => boxOf(ta)?.give(files);
+/** Opens the file picker for this text's pictures. */
+export const choosePictures = (ta) => boxOf(ta)?.choose();
 
 usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
   area.dataset.takes = '';
@@ -283,7 +288,7 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
   });
   // chosen with the keyboard: Shift and an arrow over it, then Tab goes to its size
   document.addEventListener('selectionchange', function look() {
-    if (!area.isConnected) return document.removeEventListener('selectionchange', look);
+    if (!area.isConnected) return boxes.delete(box), document.removeEventListener('selectionchange', look);   // its page is gone: let it go
     const r = range();
     if (!r) return;
     const inside = r.collapsed ? null : r.cloneContents();
@@ -382,7 +387,7 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
   });
 
   const box = {
-    area, changed,
+    area, changed, give: add,
     choose: () => ((saved = range()?.cloneRange() || saved), file.click()),
     /** Takes a pasted or dropped picture. False: it's something else. */
     take(e, data) {
