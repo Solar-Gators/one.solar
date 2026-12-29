@@ -5,11 +5,11 @@
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
-import { phase, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
+import { phase, whenText, isOver, hasMoved, stillExpected, peopleWords, EASIER_SINCE, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
 import { keepDraft, readDraft, dropDraft } from '../../../../shared/drafts.js';
-import { daysLater } from '../../events/slots.js';
+import { daysLater, teamDay, weeklyTimes, REPEAT_MAX } from '../../events/slots.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
-import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, invalidate, toast, attempt } from './kit.js';
+import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, dayText, invalidate, toast, attempt } from './kit.js';
 import { inviteMode, linkHint, bindInviteMode } from './pickers.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { teamsField, bindTeamsField } from './join.js';
@@ -92,6 +92,15 @@ export async function renderEventForm(el, ctx) {
   const cats = b.categories.filter((c) => !c.archived_at || c.id === e.category_id);
   const divs = b.divisions.filter((d) => !d.archived_at);
   const teams = Number(ctx.config.schemaVersion) >= TEAMS_SINCE;
+  const easier = Number(ctx.config.schemaVersion) >= EASIER_SINCE;
+  const repeats = easier && !editing && !poll;
+  // Who hears that it moved (157): everyone still expected.
+  let expected = 0;
+  if (easier && editing && ['upcoming', 'now'].includes(phase(source))) {
+    const [invitees, rsvps] = await Promise.all([ev.invitees(editing), ev.rsvps(editing)]);
+    const team = new Set(b.people.map((x) => x.id));
+    expected = stillExpected(invitees, rsvps, auth.user?.id).filter((x) => team.has(x)).length;
+  }
 
   el.innerHTML = `${header(editing ? `Edit ${esc(source.title)}` : copyOf ? `Duplicate ${esc(source.title)}` : 'New event',
     copyOf ? 'Same set-up, a week later. Change anything before saving.' : poll ? `From the poll "${esc(poll.title)}": the time you picked and the same people. Saving it closes the poll and tells them.` : '')}
@@ -107,6 +116,13 @@ export async function renderEventForm(el, ctx) {
         <div class="field span-2"><label for="ev-loc">Where</label><input id="ev-loc" name="location" maxlength="200" value="${esc(e.location || '')}" placeholder="e.g. NEB 100"></div>
         <div class="field span-2"><label for="ev-start">Starts</label><input id="ev-start" name="starts" type="datetime-local" required value="${esc(toLocalInput(e.starts_at))}"></div>
         <div class="field span-2"><label for="ev-end">Ends <span class="muted">(optional)</span></label><input id="ev-end" name="ends" type="datetime-local" value="${esc(toLocalInput(e.ends_at))}"></div>
+        ${repeats ? `<div class="field span-2"><label for="ev-repeat">Repeat</label><select id="ev-repeat" name="repeat">${opt('', 'Doesn\'t repeat', !e.repeat)}${opt('week', 'Every week', !!e.repeat)}</select></div>
+        <div class="field span-2" data-repeat hidden><label for="ev-until">Until</label><input id="ev-until" name="until" type="date" value="${esc(e.repeat?.until || '')}"></div>
+        <div class="field span-4" data-repeat hidden><span class="label" id="ev-dates-label">Dates <span class="muted">(untick the ones to skip)</span></span>
+          <div class="ev-dates" data-dates role="group" aria-labelledby="ev-dates-label"></div>
+          <p class="hint">Each date is its own event: changing one later doesn't change the others. If you email the people invited, they get one email with all the dates. At most ${REPEAT_MAX} dates.</p></div>` : ''}
+        ${expected ? `<label class="pm-check ev-tell span-4" data-tell hidden><input type="checkbox" name="tell_moved" ${draft?.value.tell_moved === false ? '' : 'checked'}>
+          <span><strong>Tell the ${peopleWords(expected)} invited</strong><br><span class="muted small">It was ${esc(whenText(source))}${source.location ? ` at ${esc(source.location)}` : ''}. They get a line in their Inbox, and one email if they take invitation emails.</span></span></label>` : ''}
         ${teams ? teamsField(e.teams_link, { id: 'ev-teams' }) : ''}
         <div class="field span-4"><label for="ev-notes">Notes <span class="muted">(what to bring, the agenda…)</span></label><textarea id="ev-notes" data-rich name="notes" rows="3" maxlength="5000">${esc(e.notes || '')}</textarea></div>
       </div></fieldset>
@@ -165,8 +181,37 @@ export async function renderEventForm(el, ctx) {
   let dirty = !!draft;
   const changed = () => {
     dirty = true;
-    keepDraft(draftKey, typed(), source?.updated_at || null);
+    look();
+    keepDraft(draftKey, { ...typed(), ...(repeats ? { repeat: form.elements.repeat.value ? { until: form.elements.until.value, skip: [...skipped] } : null } : {}) }, source?.updated_at || null);
   };
+  // What depends on the day and time: telling people it moved, and the dates of a weekly event (157).
+  const skipped = new Set(e.repeat?.skip || []);
+  let dates = [];
+  let saving = false;
+  function look() {
+    const f = form.elements;
+    const go = form.querySelector('[data-submit]');
+    const now = typed();
+    const tell = form.querySelector('[data-tell]');
+    if (tell) {
+      tell.hidden = !now.starts_at || !hasMoved(source, now) || isOver(now);
+      go.textContent = !tell.hidden && f.tell_moved.checked ? 'Save and tell them' : 'Save changes';
+    }
+    if (!repeats) return;
+    const weekly = !!f.repeat.value;
+    form.querySelectorAll('[data-repeat]').forEach((x) => (x.hidden = !weekly));
+    if (weekly && !f.until.value && now.starts_at) f.until.value = teamDay(daysLater(now.starts_at, 49));
+    dates = weekly ? weeklyTimes(now, f.until.value) : [];
+    const box = form.querySelector('[data-dates]');
+    const html = dates.map((d) => `<label class="pm-check"><input type="checkbox" data-day="${d.day}" ${skipped.has(d.day) ? '' : 'checked'}> ${esc(dayText(d.starts_at))}</label>`).join('')
+      || `<p class="muted">${now.starts_at ? 'Pick a last day after the start.' : 'Pick when it starts first.'}</p>`;
+    const shown = `${!!now.starts_at} ${dates.map((d) => d.day)}`;   // the same days: left alone, so the tick keeps the keyboard's place
+    if (box.dataset.shown !== shown) ((box.innerHTML = html), (box.dataset.shown = shown));
+    dates = dates.filter((d) => !skipped.has(d.day));
+    go.textContent = !weekly || dates.length === 1 ? 'Create event' : `Create ${dates.length} events`;
+    go.disabled = saving || (weekly && !dates.length);
+  }
+  form.querySelector('[data-dates]')?.addEventListener('change', (x) => skipped[x.target.checked ? 'delete' : 'add'](x.target.dataset.day));
   guardLeaving(el, () => dirty, { kept: true });
   bindQuestions(form, changed);
   const teamsWrong = bindTeamsField(form);
@@ -207,9 +252,11 @@ export async function renderEventForm(el, ctx) {
       host_id: f.host.value, cohosts: picked('cohost'),
       ask_rsvp: f.ask_rsvp.checked, allow_walkins: f.walkins.checked, late_after_min: f.late.value === '' ? '' : String(Math.round(Number(f.late.value))),
       questions: readQuestions(form), notify: f.notify.checked,
+      ...(expected && !form.querySelector('[data-tell]').hidden ? { tell_moved: f.tell_moved.checked } : {}),
       ...(teams ? { teams_link: f.teams_link.value.trim(), remind_hour: f.remind_hour.checked } : {}),
     };
   }
+  look();
   form.addEventListener('submit', async (x) => {
     x.preventDefault();
     const btn = form.querySelector('[data-submit]');
@@ -221,19 +268,22 @@ export async function renderEventForm(el, ctx) {
       err.innerHTML = errorBox(new Error('The end is before the start.'));
       return;
     }
+    look();
     const p = typed();
-    btn.disabled = true;
+    if (repeats && form.elements.repeat.value && !dates.length) return;
+    btn.disabled = saving = true;
     err.innerHTML = '';
     try {
-      const saved = await ev.save(editing || null, p);
+      const many = dates.length > 1 ? await ev.saveRepeat(p, dates) : null;
+      const saved = many ? { ...many[0], title: p.title } : await ev.save(editing || null, dates.length ? { ...p, ...dates[0] } : p);
       invalidate();
       releaseGuard();
       dropDraft(draftKey);
       const pollOpen = poll && await ev.decidePoll(poll.id, saved.id).then(() => false, (e3) => (console.error(e3), true));
-      setFlash((editing ? 'Saved.' : `Created "${saved.title}".`) + (pollOpen ? ' Its poll couldn\'t be closed: close it from the poll\'s page.' : ''));
-      location.hash = eventHref(saved.id);
+      setFlash((many ? `Created ${many.length} events called "${saved.title}".` : editing ? `Saved.${saved.told ? ` ${peopleWords(saved.told)} ${saved.told === 1 ? 'was' : 'were'} told it moved.` : ''}` : `Created "${saved.title}".`) + (pollOpen ? ' Its poll couldn\'t be closed: close it from the poll\'s page.' : ''));
+      location.hash = many ? '#/events/all' : eventHref(saved.id);
     } catch (e2) {
-      btn.disabled = false;
+      btn.disabled = saving = false;
       err.innerHTML = errorBox(e2);
       err.scrollIntoView({ block: 'center' });
     }
