@@ -88,17 +88,18 @@ test.describe('events', () => {
   test('a member sees it, says they\'re going, and can\'t see the stats or make events', async () => {
     await signIn(page, MIA);
     await open(page, '/events/#/events', '.ev-head');
-    const card = page.locator('.ev-card').filter({ hasText: 'Battery testing day' });
-    await expect(card).toBeVisible();
+    const card = page.locator('.ev-row').filter({ hasText: 'Battery testing day' });
+    await expect(page.locator('.ev-needs')).toContainText('Battery testing day');
     await card.locator('[data-rsvp="yes"]').click();
-    await expect(card.locator('[data-rsvp="yes"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(card.locator('[data-answer]')).toHaveText('Going');
+    await expect(page.locator('.ev-needs')).toHaveCount(0);   // nothing waits any more
     await expect(page.locator('[data-nav="ev-stats"]')).toBeHidden();
     await expect(page.locator('[data-nav="ev-new"]')).toBeHidden();
     await open(page, '/events/#/events/stats', '#app .no-access');
     // Zoe (Mechanical) isn't invited: she doesn't see it at all
     await signIn(page, ZOE);
     await open(page, '/events/#/events', '.ev-head');
-    await expect(page.locator('.ev-card')).toHaveCount(0);
+    await expect(page.locator('.ev-row')).toHaveCount(0);
   });
 
   let code;

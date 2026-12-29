@@ -8,6 +8,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | --- | --- |
 | **Date**: "5 days late", "Today", "In 3 days" (amber), "In 6 days", "Jan 14" | `dateChip(date, { done, what: 'Due' })`. `done`: finished, so only the date |
 | The same without the chip | `dateWords(date, { done })` → `{ text, tone: 'late' / 'soon' / '' }`; `daysTo(date)`; `teamToday()` |
+| **A day as a page of a calendar**, before an event | `calendarTile(date, { size: 'sm' / 'md' / 'lg' })`. Screen readers hear the whole date |
 | **What comes first** (Home, My work, Inbox) | `rows.sort(firstUp((r) => ({ due, holds, blocked })))` |
 | **Kind**: an icon in a tinted square | `kindTile('request', { size: 'sm' / 'md' / 'lg', name })`. `name: ''` where the words stand beside it |
 | A Workbench kind of work | `kindTile(workKind(type), { name: type.name })` |

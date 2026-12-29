@@ -117,7 +117,7 @@ id uuid pk, name text!, questions jsonb!, created_by uuid → profiles, created_
 
 Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.create'::text) AS has_permission) OR ( SELECT ev_sees_all() AS ev_sees_all)))`
 
-## Functions the website calls (60)
+## Functions the website calls (61)
 
 - `ev_answer_assignment(id uuid, yes bool, note text)` → jsonb · 075:1537
 - `ev_answer_swap(swap uuid, yes bool)` → jsonb · 075:1682
@@ -136,6 +136,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_delete_schedule(schedule uuid)` → void · 075:849
 - `ev_delete_series(series uuid)` → void · 075:1209
 - `ev_delete_shift(event uuid)` → void · 075:1006
+- `ev_going(event uuid)` → jsonb · 166:8
 - `ev_host_check_in(event uuid, user uuid, late bool, answers jsonb)` → jsonb · 158:185 · 064's; new: with p_late said once the event is over, the time is the start: nobody knows the real one, and it…
 - `ev_invite_link(kind text, id uuid, new bool)` → text · 076:213
 - `ev_join_link(token text)` → jsonb · 076:253

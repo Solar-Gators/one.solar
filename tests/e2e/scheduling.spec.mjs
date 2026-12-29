@@ -203,7 +203,7 @@ test.describe('scheduling', () => {
     await expect(page.locator('.ev-sheet-card.is-mine')).toContainText('Offered to anyone');
     // It's on their schedule
     await open(page, '/events/#/events', '.ev-head');
-    await expect(page.locator('.ev-card-shift')).toContainText('Shop nights');
+    await expect(page.locator('.ev-row-shift')).toContainText('Shop nights');
   });
 
   test('another member takes it from My schedule; the lead sees them on Coverage', async () => {
