@@ -4,7 +4,8 @@
  */
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
-import { esc, todayISO } from '../../ui.js';
+import { esc, todayISO, COLOR_TONES } from '../../ui.js';
+import { pct } from '../../events/stats.js';
 import { ev } from '../../events/api.js';
 import { phase, inviteText, STANDING_LABELS, STANDING_TONES } from '../../events/core.js';
 import { friendly } from '../projects/kit.js';
@@ -94,11 +95,19 @@ export async function oneByOne(list, act, nameOf, before = () => {}) {
   }
   return { done, failed, said: failed.length ? `Not done: ${failed.map((f) => `${nameOf(f.x)} (${f.why})`).join(', ')}` : '' };
 }
+/** How much of what they could have come to: a quiet bar, "9 of 15", 60%. */
+export const share = (n, of, rate, words = `${n} of ${of}`) => (rate === null ? '<span class="muted">—</span>'
+  : `<span class="ev-share"><span class="ev-share-bar" aria-hidden="true"><span style="width:${Math.min(100, Math.round(rate * 100))}%"></span></span>${words ? `<span>${esc(words)}</span>` : ''} <span class="muted">${pct(rate)}</span></span>`);
+
 /** A tone chip. */
 export const tone = (t, text, attrs = '') => `<span class="chip-tone tone-${esc(t)}"${attrs ? ` ${attrs}` : ''}>${esc(text)}</span>`;
+/** Colors that say how something is going (fine, soon, press here, late): no kind of event has one. A kind that got one before is gray. */
+const MEANS = /^(green|amber|orange|red)/;
+export const CATEGORY_TONES = COLOR_TONES.filter((t) => !t.key.endsWith('-strong') && !MEANS.test(t.key));
+export const categoryTone = (c) => (MEANS.test(c.color) ? 'gray' : c.color);
 export const categoryChip = (b, id) => {
   const c = b.categoryById.get(id);
-  return c ? `<span class="chip-tone tone-${esc(c.color)} ev-cat">${esc(c.name)}</span>` : '';
+  return c ? `<span class="chip-tone tone-${esc(categoryTone(c))} ev-cat">${esc(c.name)}</span>` : '';
 };
 const PHASES = { upcoming: ['', 'blue'], now: ['Happening now', 'green'], over: ['Over', 'gray'], cancelled: ['Cancelled', 'red'] };
 /** Where it is in its life, and whether check-in is open. Still to come is nothing to say: ''. */

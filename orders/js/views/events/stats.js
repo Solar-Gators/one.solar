@@ -13,7 +13,7 @@ import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
 import { peopleStats, eventsTable, groupStats, byMonth, personHistory, countedEvents, pct } from '../../events/stats.js';
 import { from } from '../../wayBack.js';
-import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
+import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, share, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
 
 let closeBound = false;
 const TABS = [['people', 'People'], ['events', 'Events'], ['groups', 'Divisions & subsystems']];
@@ -101,10 +101,6 @@ function readFilters(form, f) {
     groupBy: e.groupBy?.value ?? f.groupBy, threshold: e.threshold ? Number(e.threshold.value) || 0 : f.threshold,
   });
 }
-
-/** How much of what they could have come to: a quiet bar, "9 of 15", 60%. */
-const share = (n, of, rate, words = `${n} of ${of}`) => (rate === null ? '<span class="muted">—</span>'
-  : `<span class="ev-share"><span class="ev-share-bar" aria-hidden="true"><span style="width:${Math.min(100, Math.round(rate * 100))}%"></span></span>${words ? `<span>${esc(words)}</span>` : ''} <span class="muted">${pct(rate)}</span></span>`);
 
 /** The ones behind "Columns ▾", by name: a kind of event is one choice for all of them. Kept in this browser, per tab. */
 const extrasOf = (cols) => [...new Set(cols.filter((c) => c.extra).map((c) => c.extra))];
