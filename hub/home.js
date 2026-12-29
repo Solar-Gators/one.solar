@@ -371,7 +371,7 @@ function drawInbox() {
   if (box.hidden) return;
   const week = myWeek(), lines = inbox && linesHere(week);
   const asked = inbox ? inbox.length - lines.length : 0, events = `${asked} event${asked === 1 ? '' : 's'}`;   // answered in the week beside it
-  const head = `<h2 class="today-card-head">Waiting on you${inbox?.length ? ` <span class="inbox-n">${[lines.length && waitingCount(lines), asked && events].filter((x) => x || x === 0).join(', and ')}</span>` : ''}<a class="today-head-link" href="${esc(appUrl('inbox/'))}">Open Inbox</a></h2>`;
+  const head = `<h2 class="today-card-head">Waiting on you${inbox?.length ? ` <span class="inbox-n">${[lines.length ? String(waitingCount(lines)) : '', asked ? events : ''].filter(Boolean).join(', and ')}</span>` : ''}<a class="today-head-link" href="${esc(appUrl('inbox/'))}">Open Inbox</a></h2>`;
   if (!inbox) {
     box.innerHTML = `${head}<div class="today-card">${againHTML(me.failed ? "Couldn't load your account, so some apps and what's waiting on you are missing." : "Couldn't load what's waiting on you.")}</div>`;
     return bindAgain(box);
