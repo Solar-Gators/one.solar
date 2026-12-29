@@ -77,9 +77,9 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await expect(page.locator('[data-quick="noowner"]')).toHaveText(/No owner\s*0/);
   // the tick box comes up in place of the kind's icon, and can be pressed there
   await card.hover();
-  await card.locator('.pm-pickbox').click({ timeout: 10_000 });
+  await card.locator('.pm-pickbox').click();
   await expect(page.locator('.pm-bulkbar')).toBeVisible();
-  await card.locator('.pm-pickbox').click({ timeout: 10_000 });
+  await card.locator('.pm-pickbox').click();
   await card.locator('[data-card-move]').click();
   const to = page.locator('.pm-float-menu button').first();
   const name = (await to.textContent()).replace(/^Move to /, '').trim();

@@ -9,7 +9,7 @@
  * in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
 const LEAD = { name: 'Flow Lead', email: 'flow-lead@ufl.edu', password: 'fake-only-flow-pass-1' };
 
@@ -22,6 +22,7 @@ test.describe('workflows', () => {
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
     problems = await watch(page);
+    await undoStays(page);
     await signUp(page, LEAD, ['admin', 'ce', 'treasurer']);
   });
   test.afterAll(async () => page?.close());

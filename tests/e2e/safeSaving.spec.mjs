@@ -275,7 +275,7 @@ test('an evaluation: words that were not saved come back after a reload or an en
   await signIn(mo);
   await expect(area).toHaveValue('Alpha Bravo');
   await net(page, {});
-  await expect.poll(() => inDatabase('Bravo'), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => inDatabase('Bravo')).toBe(true);
   await expect.poll(kept).toBe(0);
 
   // changed elsewhere, then shared, before the words were saved: nothing is replaced, and they're shown to copy

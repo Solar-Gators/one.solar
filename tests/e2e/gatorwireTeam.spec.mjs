@@ -4,7 +4,7 @@
  * Three people take turns in one browser: switching is changing who the fake backend thinks is signed in.
  */
 import { test, expect } from '@playwright/test';
-import { open, signUp, sql, watch } from './helpers.mjs';
+import { open, signUp, sql, watch, atOnce } from './helpers.mjs';
 import { colorProject, demoProject } from '../support/gatorwire-demo.mjs';
 
 test.describe.configure({ timeout: 240_000 });   // several people signing in one after another, each a fresh page
@@ -131,7 +131,7 @@ test('a lead allows it from the Inbox; then the change saves by itself, and says
   await side(page, 'Maker').fill('Deutsch');
   await side(page, 'Maker').press('Enter');
   await expect(state(page)).toHaveText(/Saving/);
-  await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value, { timeout: 20_000 }).toBe('Deutsch');
+  await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value).toBe('Deutsch');
   await expect(page.locator('.gwt-state')).toContainText('Saved by you');
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith(':draft')))).toEqual([]);
 
@@ -182,7 +182,7 @@ test('two people at once: both changes are kept, and the same thing changed twic
   await shape(page, 'J-001').click();
   await side(page, 'Maker').fill('Deutsch');
   await side(page, 'Maker').press('Enter');
-  await expect.poll(async () => { const c = (await stored(page)).connectors; return [c.find((x) => x.id === 'J-001').overrides?.manufacturer?.value, c.find((x) => x.id === 'J-001').notes]; }, { timeout: 20_000 }).toEqual(['Deutsch', 'Gia was here']);
+  await expect.poll(async () => { const c = (await stored(page)).connectors; return [c.find((x) => x.id === 'J-001').overrides?.manufacturer?.value, c.find((x) => x.id === 'J-001').notes]; }).toEqual(['Deutsch', 'Gia was here']);
   await page.locator('.gw-close').click();
 
   const { version, text: now } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);
@@ -193,10 +193,10 @@ test('two people at once: both changes are kept, and the same thing changed twic
   await side(page, 'Notes').fill('Eli: for the fan');
   await side(page, 'Notes').blur();
   await page.locator('.gw-close').click();
-  await expect(page.getByRole('dialog', { name: 'Changes that clash' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('dialog', { name: 'Changes that clash' })).toBeVisible();
   await page.getByText('Take theirs').first().click();
   await page.locator('.share-actions .primary').click();
-  await expect(state(page)).toHaveText('Saved', { timeout: 20_000 });
+  await expect(state(page)).toHaveText('Saved');
   expect((await stored(page)).connectors.find((c) => c.id === 'J-004').notes).toBe('Gia: for the horn');
 });
 
@@ -238,7 +238,7 @@ test('the legend belongs to the car: a viewer only reads it, and two people chan
   await page.keyboard.press('Escape');
   // …and a double click opens the wires, to look at.
   const [x, y] = await shape(page, 'L-0001').locator('.diagram-hit').evaluate((el) => { const p = el.getPointAtLength(el.getTotalLength() * 0.6).matrixTransform(el.getScreenCTM()); return [p.x, p.y]; });
-  await page.mouse.dblclick(x, y);
+  await atOnce(page, () => page.mouse.dblclick(x, y));
   await expect(page.locator('.ce-head-hint')).toHaveText('Click a wire to see where it goes.');
   await expect(page.locator('.gw-reading')).toBeVisible();
   await expect(page.locator('.gw-side').locator('input, select, textarea')).toHaveCount(0);
@@ -255,7 +255,7 @@ test('a save that fails is said, kept in this browser, and sent later, even afte
   await shape(page, 'J-001').click();
   await side(page, 'Maker').fill('Deutsch');
   await side(page, 'Maker').press('Enter');
-  await expect(state(page)).toHaveText('Not saved', { timeout: 20_000 });
+  await expect(state(page)).toHaveText('Not saved');
   await expect(page.locator('.gwt-state')).toContainText('Kept in this browser');
   await page.goto('about:blank');
   await open(page, '/gatorwire/', '.studio-shell');
@@ -274,7 +274,7 @@ test('access that ends, or a car that gets locked, while someone is editing: the
   await shape(page, 'J-001').click();
   await side(page, 'Maker').fill('Deutsch');
   await side(page, 'Maker').press('Enter');
-  await expect(state(page)).toHaveText('Not saved', { timeout: 20_000 });
+  await expect(state(page)).toHaveText('Not saved');
   await page.locator('.gw-close').click();
   await page.locator('.gwt-state').click();
   await expect(box(page)).toContainText('You have changes that weren\'t saved');
@@ -282,7 +282,7 @@ test('access that ends, or a car that gets locked, while someone is editing: the
   expect(file.suggestedFilename()).toMatch(/^demo-car-5-my-changes-.*\.json$/);
   await box(page).getByRole('button', { name: 'Throw my changes away' }).click();
   await page.locator('.ask-dialog [data-ask-ok]').click();
-  await expect(state(page)).toHaveText('View only', { timeout: 20_000 });
+  await expect(state(page)).toHaveText('View only');
 });
 
 test('locking, unlocking, naming and bringing back an older version', async ({ page }) => {
@@ -301,9 +301,9 @@ test('locking, unlocking, naming and bringing back an older version', async ({ p
   await side(page, 'Maker').fill('Deutsch');
   await side(page, 'Maker').press('Enter');
   // in the database, not only "Saved" on screen: on a slow computer that can still be about the version before
-  await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value, { timeout: 20_000 }).toBe('Deutsch');
-  await expect(page.locator('.gwt-state')).toContainText('Saved by you', { timeout: 20_000 });
-  await expect(state(page)).toHaveText('Saved', { timeout: 20_000 });
+  await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value).toBe('Deutsch');
+  await expect(page.locator('.gwt-state')).toContainText('Saved by you');
+  await expect(state(page)).toHaveText('Saved');
   await page.locator('.gw-close').click();
   await menu(page, 'Older versions');
   await expect(box(page).locator('li').first()).toContainText('1 connector changed');

@@ -14,12 +14,19 @@ const [C1, C2, N1, N2, E1] = [1, 2, 3, 4, 5].map(id);   // two shared with me, t
 /** Database calls that wait (ms, one per call) or fail: slow(page, 'fn', [1500, 0]) / fail(page, 'fn', true). */
 const slow = (page, fn, waits) => page.evaluate(([f, w]) => (window.__net.waits[f] = w), [fn, waits]);
 const fail = (page, fn, on) => page.evaluate(([f, o]) => (window.__net.fails[f] = o), [fn, on]);
+/** Do something that saves, and wait until that save is on the way. */
+async function sends(page, fn, act) {
+  const count = () => page.evaluate((f) => window.__net.sent[f] || 0, fn), was = await count();
+  await act();
+  await expect.poll(count).toBeGreaterThan(was);
+}
 async function control(page) {
   await page.evaluate(async () => {
     const { supabase } = await import('/orders/js/supabase.js');
-    window.__net = { waits: {}, fails: {} };
+    window.__net = { waits: {}, fails: {}, sent: {} };
     const rpc = supabase.rpc.bind(supabase);
     supabase.rpc = async (fn, args) => {
+      window.__net.sent[fn] = (window.__net.sent[fn] || 0) + 1;
       const wait = window.__net.waits[fn]?.shift();
       if (wait) await new Promise((r) => setTimeout(r, wait));
       return window.__net.fails[fn] ? { data: null, error: { message: 'No connection.' } } : rpc(fn, args);
@@ -107,16 +114,15 @@ test.describe('evaluations: typing is saved where it was typed', () => {
   test('slow answers: the words typed last win, also when the first save is the slowest', async () => {
     await goTo(page, `#/evals/${C1}`);
     await slow(page, 'eval_member_comment', [2500, 0]);
-    await box(page).fill('First');
-    await page.waitForTimeout(1100);   // its save is on the way
+    await sends(page, 'eval_member_comment', () => box(page).fill('First'));
     await box(page).fill('First, then more');
-    await expect(page.locator('#mcState').first()).toHaveText('Saved', { timeout: 8000 });
-    await page.waitForTimeout(800);
+    await expect(page.locator('#mcState').first()).toHaveText('Saved');
+    await expect.poll(async () => (await comments(page))[C1]).toBe('First, then more');
+    await page.waitForTimeout(800);   // …and nothing lands later
     expect((await comments(page))[C1]).toBe('First, then more');
     // leaving while an older save is still on the way
     await slow(page, 'eval_member_comment', [1500, 0]);
-    await box(page).fill('Older');
-    await page.waitForTimeout(1000);
+    await sends(page, 'eval_member_comment', () => box(page).fill('Older'));
     await box(page).fill('Newest');
     await goTo(page, `#/evals/${C2}`);
     await expect(box(page)).toHaveValue('');

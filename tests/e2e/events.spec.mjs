@@ -9,7 +9,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut, createFromMenu } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut, createFromMenu, undoStays } from './helpers.mjs';
 
 const TEST_PASS = ['ev', 'fake', 'mode', 'only', '2208'].join('-');
 const LEAD = { name: 'Eve Lead', email: 'ev-lead@ufl.edu', password: TEST_PASS };
@@ -41,6 +41,7 @@ test.describe('events', () => {
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
     problems = await watch(page);
+    await undoStays(page);
     for (const [who, role] of [[MIA, 'member'], [MAX, 'member'], [ZOE, 'member']]) {
       await signUp(page, who, [role]);
       await signOut(page);
