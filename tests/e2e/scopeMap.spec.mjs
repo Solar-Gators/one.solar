@@ -159,10 +159,11 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('sg-respmap-data-v2'))).toBeNull();
 
   // print: the map and every topic in words
-  await page.evaluate(() => { window.print = () => { window.printed = document.querySelector('.sm-print')?.innerText; }; });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; window.print = () => { window.printedIn = document.documentElement.dataset.theme; window.printed = document.querySelector('.sm-print')?.innerText; }; });
   await menu(page, 'print');
   const printed = await page.evaluate(() => { const t = window.printed; dispatchEvent(new Event('afterprint')); return t; });
   expect(printed).toContain('Decide together, in writing.');
+  expect(await page.evaluate(() => [window.printedIn, document.documentElement.dataset.theme])).toEqual(['light', 'dark']);
   await expect(page.locator('.sm-print')).toHaveCount(0);
 
   // a phone: the list first, nothing sticks out sideways, a topic over the whole width

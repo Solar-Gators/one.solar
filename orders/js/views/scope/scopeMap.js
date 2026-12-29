@@ -352,7 +352,9 @@ export async function renderScope(el, ctx) {
         <h2>Where they meet</h2>${data.rules.map((r) => `<section><h3>${esc(r.name)}</h3><p>${esc(r.about)}</p><p><b>The rule:</b> ${esc(r.rule)}</p>${r.notes ? `<p>${esc(r.notes)}</p>` : ''}</section>`).join('')}`;
       el.append(box);
       el.classList.add('is-printing');
-      const done = () => { box.remove(); el.classList.remove('is-printing'); };
+      const root = document.documentElement, theme = root.dataset.theme;
+      root.dataset.theme = 'light';   // on paper, also when the screen is dark
+      const done = () => { box.remove(); el.classList.remove('is-printing'); if (theme) root.dataset.theme = theme; else delete root.dataset.theme; };
       addEventListener('afterprint', done, { once: true });
       window.print();
     },

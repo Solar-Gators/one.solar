@@ -22,6 +22,7 @@ main.container:has(> .scope-page) { max-width: 1360px; }
 .sm-hits [role="option"]:hover, .sm-hits [aria-selected="true"] { background: var(--surface-2); }
 .sm-hits small { grid-column: 2; color: var(--muted); font-size: 12.5px; }
 .sm-hits p { margin: 8px; }
+.sm-hits mark { padding: 0 1px; border-radius: 2px; background: var(--st-warning-bg); color: var(--st-warning-fg); }
 .sm-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .sm-quick button { display: inline-flex; align-items: center; gap: 6px; height: 34px; min-height: 0; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .sm-quick button:hover { background: var(--surface-2); }
@@ -155,6 +156,9 @@ a.sm-link:hover { border-color: var(--control-border, var(--muted)); background:
   .sm-peek, .scope-page .page-tabs, .scope-page .sm-bar, .scope-page .card-actions { display: none !important; }
   .scope-page.is-printing > :not(.sm-print, style) { display: none; }
   .scope-page.is-printing > .sm-print { display: block; }
+  body:has(.is-printing) .topbar { display: none !important; }
+  body:has(.is-printing) { background: none; }
+  .sm-print .sm-dot { margin-right: 7px; }
   .sm-stage { min-width: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .sm-print section { break-inside: avoid; }
   .sm-print h1 { font-size: 20px; } .sm-print h2 { margin: 18px 0 4px; font-size: 16px; } .sm-print h3 { margin: 8px 0 2px; font-size: 13px; } .sm-print p { margin: 0 0 3px; font-size: 12px; }
