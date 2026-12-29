@@ -112,15 +112,18 @@ function drawNotes(box, s) {
     ? `<textarea id="fin-notes" data-rich data-pictures="text" rows="4" aria-label="Notes for this season" placeholder="Plans and reminders for this season, e.g. $13,970 minimum for competition; could get $5,400 from ECE…">${esc(seasonInfo.notes || '')}</textarea>
        <p class="muted small" id="notes-status">Saves when you click away.</p>`
     : `<div class="rich rt-text">${seasonInfo.notes ? renderRichText(seasonInfo.notes, { pictures: 'text' }) : `<p class="muted">No notes${s.over ? '' : ' yet'}.</p>`}</div>`;
-  box.querySelector('#fin-notes')?.addEventListener('change', async (e) => {
+  const text = box.querySelector('#fin-notes');
+  const save = async () => {
     // a picture still on its way: saved right after it
-    if (!(await picturesReady(e.target))) return;
+    if (!(await picturesReady(text))) return void (box.querySelector('#notes-status').textContent = 'Not saved yet: a picture didn\'t upload. Try again, or take it out.');
     try {
-      seasonInfo.notes = e.target.value;   // first: the page may be drawn again meanwhile
-      await api.saveFinanceSeason(season, { notes: e.target.value });
+      seasonInfo.notes = text.value;   // first: the page may be drawn again meanwhile
+      await api.saveFinanceSeason(season, { notes: text.value });
       box.querySelector('#notes-status').textContent = 'Saved.';
     } catch (err) {
       showError(err);
     }
-  });
+  };
+  text?.addEventListener('change', save);
+  box.onclick = (e) => text && e.target.closest('.rt-pic-note [data-again]') && setTimeout(save);
 }

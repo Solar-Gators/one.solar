@@ -127,6 +127,7 @@ const CALLABLE_ANYWAY = {
   sgaa_shares: 'read by the storage rules for the Alumni page\'s photos (163)',
   sgaa_photo_used: 'read by the storage rules for the Alumni page\'s photos (163)',
   attachment_listed: 'read by the storage rules for files (161): is a file listed anywhere, also where the person can\'t look',
+  os_picture_file_open: 'read by the storage rule for files (164): may the person read a text this picture is in',
   add_finance_rows: OLD_SHEETS,
   delete_finance_rows: OLD_SHEETS,
   delete_finance_sheet: OLD_SHEETS,

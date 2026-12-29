@@ -287,9 +287,14 @@ and key start as Build and MAKE.
 - *What we ask for* holds a process's questions: their order, required / optional / not asked, and the hint under each, with the real form
   beside it. A **file** question takes the file types ticked for it (STL, 3MF, STEP, DXF, PDF, pictures, other). Requests already sent keep
   their answers: a question that has some can be taken off the form, not deleted.
-- **Pictures** are pasted (Ctrl+V), dropped or chosen, on the form or later on the request's page. Each has a caption, a place in the row and
-  a corner to size it by. Files and pictures are the item's attachments, with the same storage, 10 MB limit and access; `field_key` says
-  which question they answer. They upload once the request exists, so a closed form leaves nothing behind; one that fails keeps *Try again*.
+- **Pictures** go in the description (164): pasted or dropped anywhere on the form, one lands there, where the cursor was. Under the
+  description a line says *Paste a picture of the part here*, and shows a tick once there is one. *What we ask for* has one choice for it, *A
+  picture in it*: required, optional or not asked. Required means the request can't be sent without one; the database checks it too
+  (`pmx_picture_need`, kept as `picture` on the description in the form's layout).
+- Requests from before 164 had a *Pictures* question of their own. They keep every picture, caption, size and order on their page; it only
+  takes no new ones. A form's choice started as what its Pictures question said.
+- **Files** are the item's attachments, with the same storage, 10 MB limit and access; `field_key` says which question they answer. They
+  upload once the request exists, so a closed form leaves nothing behind; one that fails keeps *Try again*.
 - *Add a process* makes a kind of work on the same workflow, with a copy of another's questions. Changing one never changes the other.
 - How it works: the Space has a role with the key `builder` (`pm_roles.key`). That is what makes it a making Space, whatever it's called: only
   the template gives that key, and the role can't be deleted. A move limited to it asks `pm_builders` for the item's kind of work instead
@@ -492,9 +497,9 @@ original in Microsoft 365.
     comment may add one. A new item's pictures wait with its Space (`pm_project_id`) and move to the item when it's made. A copied item or
     a template keeps its pictures if the person copying could open them (`pmx_keep_pictures`). An SVG isn't taken; a photo over 1,600
     pixels, or a screenshot over 2,000, is made smaller first (`orders/js/textPictures.js`).
-  - On a Build request's form a pasted or dropped picture goes under its Pictures question, also over a text; the button over a text puts one in it.
   - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
     the item, to remove for good (`pm_remove_picture`).
+  - The other apps' texts take pictures too, kept another way: [docs/orders.md](orders.md#pictures-in-texts).
 - **Waiting on…** next to the status is "blocked" with its reason; the reason shows on the card and in lists.
 - **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
 - On a phone, owner, due date and priority are right under the title instead of at the bottom.

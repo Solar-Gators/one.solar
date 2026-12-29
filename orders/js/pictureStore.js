@@ -19,9 +19,8 @@ export async function addPicture(of, id, file) {
   const path = `${{ item: 'picture', space: 'space', text: 'mine' }[kind]}/${owner}/${id}.${ending(file)}`;
   const up = await files().upload(path, file, { contentType: file.type, upsert: false });
   if (up.error && !/exists/i.test(up.error.message)) throw new Error(/security|unauthorized/i.test(up.error.message) ? 'You can\'t add pictures here.' : up.error.message);
-  const about = { p_picture: id, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type };
-  if (kind !== 'text') return unwrap(await supabase.rpc('pm_add_picture', { p_kind: kind, p_owner: owner, ...about }));
-  unwrap(await supabase.rpc('os_add_picture', about));
+  if (kind !== 'text') return unwrap(await supabase.rpc('pm_add_picture', { p_kind: kind, p_owner: owner, p_picture: id, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type }));
+  unwrap(await supabase.rpc('os_add_picture', { p_picture: id, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type }));
   tidy();
 }
 

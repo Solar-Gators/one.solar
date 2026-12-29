@@ -69,12 +69,22 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   await expect(q('Drawing').locator('[data-need]')).toHaveValue('off');
   const preview = page.locator('[data-preview]');
   for (const hint of await preview.locator('.hint').allTextContents()) expect(await page.locator('.pm-q-hint').evaluateAll((n) => n.map((x) => x.value))).toContain(hint);
-  await expect(preview).toContainText('Pictures');
+  // a picture goes in the description: one choice says how it's asked for
+  await expect(page.locator('[data-questions] [data-name]', { hasText: 'Pictures' })).toHaveCount(0);
+  const picture = q('What is it for\\?').locator('[data-picture]');
+  await expect(picture).toHaveValue('optional');
+  await expect(preview.locator('[data-pic-ask]')).toContainText('Paste a picture of the part here');
+  await picture.selectOption('off');
+  await expect(preview.locator('[data-pic-ask]')).toHaveCount(0);
+  await picture.selectOption('required');
+  await expect(preview.locator('[data-pic-ask="required"]')).toBeVisible();
+  await expect(q('What is it for\\?').locator('[data-about]')).toContainText('picture required');
   await shot(page, '6-what-we-ask-for');
   await q('Model').locator('.pm-q-hint').fill('One part per request, please.');
   await expect(preview).toContainText('One part per request, please.');
   await page.locator('[data-save]').click();
   await expect(page.locator('.os-toast')).toContainText('Saved');
+  await expect(picture).toHaveValue('required');
   await page.goto('/projects/#/projects/p/MAKE/settings/making');
 
   // another process: same steps, questions of its own, no builders
@@ -141,15 +151,25 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   });
   await copyPicture();
   await page.locator('#pm-new-title').focus();
+  const [area, hint] = [page.locator('dialog .rt-area'), page.locator('dialog [data-pic-ask]')];
+  const pics = area.locator('img');
+  // it can't be sent without one
+  await send(page);
+  await expect(hint.locator('.field-error')).toContainText('This needs a picture');
+  expect((await sql(page, 'select 1 from pm_items')).length).toBe(0);
+  await shot(page, '10-needs-a-picture');
+  await page.locator('#pm-new-title').focus();
   await page.keyboard.press('Control+V');
-  const pics = answer('pictures').locator('.pm-pic');
   await expect(pics).toHaveCount(1);
+  await expect(hint).toContainText('Picture added');
+  await expect(hint.locator('.field-error')).toBeHidden();
   await expect(page.locator('#pm-new-title')).toHaveValue('Example bracket');
   // words stay words, also in the big text box
   await page.evaluate(() => navigator.clipboard.writeText('For the example mount'));
-  await page.locator('dialog .rt-area').last().click();
+  await area.click();
+  await page.keyboard.press('Control+End');
   await page.keyboard.press('Control+V');
-  await expect(page.locator('dialog .rt-area').last()).toContainText('For the example mount');
+  await expect(area).toContainText('For the example mount');
   await expect(pics).toHaveCount(1);
   await copyPicture();
   await page.keyboard.press('Control+V');
@@ -161,74 +181,54 @@ test('set up a making Space, then a request goes from sent to picked up', async 
     document.querySelector('dialog #pm-new-title').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
   });
   await expect(pics).toHaveCount(3);
-  await pics.nth(2).locator('[data-off]').click();
+  // taken out again, the hint asks again only when none is left
+  await pics.nth(2).click();
+  await page.locator('dialog .rt-pic-tools [data-off]').click();
   await expect(pics).toHaveCount(2);
-  await pics.nth(0).locator('[data-caption]').fill('Where it goes');
-  // the corner sits on the picture, also before anyone sized it
-  for (const p of await pics.all()) {
-    const [img, grip] = [await p.locator('img').boundingBox(), await p.locator('.pm-pic-size').boundingBox()];
-    expect(Math.abs(img.x + img.width - (grip.x + grip.width / 2))).toBeLessThan(15);
-  }
-  // sized by its corner, its shape kept, never wider than the form
-  const frame = pics.nth(0).locator('.pm-pic-frame');
-  const drag = async (dx) => {
-    const grip = pics.nth(0).locator('.pm-pic-size');
-    await grip.scrollIntoViewIfNeeded();
-    const at = await grip.boundingBox();
-    await page.mouse.move(at.x + 14, at.y + 14);
-    await page.mouse.down();
-    await page.mouse.move(at.x + 14 + dx, at.y + 20, { steps: 5 });
-    await page.mouse.up();
-  };
-  const was = (await frame.boundingBox()).width;
-  await drag(-100);
-  const now = await frame.locator('img').boundingBox();
-  expect(Math.abs(was - 100 - now.width)).toBeLessThan(3);
-  expect(Math.abs(now.width / now.height - 2)).toBeLessThan(0.05);
-  await drag(3000);
-  expect((await frame.boundingBox()).width).toBeLessThanOrEqual((await answer('pictures').boundingBox()).width + 1);
-  await pics.nth(0).locator('.pm-pic-size').press('Home');
-  await expect(pics.nth(0).locator('.pm-pic-size')).toHaveAttribute('aria-valuenow', '80');
-  for (let i = 0; i < 8; i++) await pics.nth(0).locator('.pm-pic-size').press('ArrowRight');
-  await expect(pics.nth(0).locator('.pm-pic-size')).toHaveAttribute('aria-valuenow', '240');
+  await expect(hint).toHaveClass(/is-done/);
+  // sized by its corner
+  await pics.nth(0).click();
+  await page.locator('dialog .rt-pic-size').press('Home');
+  await page.locator('dialog .rt-pic-size').press('ArrowRight');
+  await expect(pics.nth(0)).toHaveAttribute('width', '60');
   await shot(page, '1-request-form');
 
   // one upload fails: the request is sent once, and that picture waits with Try again
-  await sql(page, `create or replace function add_attachment(p_kind text, p_owner uuid, p_path text, p_url text, p_file_name text, p_size bigint, p_mime text, p_label text) returns uuid language plpgsql as $$ begin if p_label = 'Where it goes' then raise exception 'The example network is down.'; end if;
+  await sql(page, `create or replace function add_attachment(p_kind text, p_owner uuid, p_path text, p_url text, p_file_name text, p_size bigint, p_mime text, p_label text) returns uuid language plpgsql as $$ begin if p_mime = 'model/stl' then raise exception 'The example network is down.'; end if;
     insert into attachments (pm_item_id, path, file_name, size, mime, label, uploaded_by) values (p_owner, p_path, p_file_name, p_size, p_mime, p_label, auth.uid()) returning id into p_owner; return p_owner; end $$`);
   await send(page);
   await expect(page.locator('.pm-dialog-error')).toContainText('MAKE-1 is sent, but one file isn\'t with it yet');
-  await expect(pics.nth(0)).toContainText('The example network is down');
-  await expect(pics.nth(0).locator('[data-caption]')).toHaveValue('Where it goes');
+  await expect(answer('model')).toContainText('The example network is down');
   await shot(page, '9-an-upload-failed');
   await sql(page, `create or replace function add_attachment(p_kind text, p_owner uuid, p_path text, p_url text, p_file_name text, p_size bigint, p_mime text, p_label text) returns uuid language plpgsql as $$ begin
     insert into attachments (pm_item_id, path, file_name, size, mime, label, uploaded_by) values (p_owner, p_path, p_file_name, p_size, p_mime, p_label, auth.uid()) returning id into p_owner; return p_owner; end $$`);
-  await pics.nth(0).locator('[data-retry]').click();
-  await expect(pics.nth(0).locator('[data-retry]')).toHaveCount(0);
+  await answer('model').locator('[data-retry]').click();
+  await expect(answer('model').locator('[data-retry]')).toHaveCount(0);
   await page.locator('dialog [data-cancel]').click();
   await expect(page.locator('.pm-card', { hasText: 'Example bracket' })).toBeVisible();
-  const kept = await sql(page, `select i.key, i.owner_id, i.description, a.field_key, a.label, a.width, a.mime from pm_items i join attachments a on a.pm_item_id = i.id order by a.field_key, a.width nulls last`);
-  expect(kept.map((x) => [x.key, x.owner_id, x.field_key, x.label, x.width, x.mime])).toEqual([['MAKE-1', null, 'model', '', null, 'model/stl'], ['MAKE-1', null, 'pictures', 'Where it goes', 240, 'image/png'], ['MAKE-1', null, 'pictures', '', null, 'image/png']]);
+  const kept = await sql(page, `select i.id, i.key, i.owner_id, i.description, a.field_key, a.mime from pm_items i join attachments a on a.pm_item_id = i.id and a.picture is null`);
+  expect(kept.map((x) => [x.key, x.owner_id, x.field_key, x.mime])).toEqual([['MAKE-1', null, 'model', 'model/stl']]);
+  expect(kept[0].description).toMatch(/!\[\]\(picture:[0-9a-f-]{36} 60x30\)/);
+  expect((await sql(page, `select 1 from attachments where pm_item_id = $1 and picture is not null`, [kept[0].id])).length).toBe(2);
   // the requester is offered only their own move
   await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
   await expect(page.locator('#app')).toContainText('Requester');
-  // on its page: the same pictures at the size they were given, and more can be pasted, sized and removed
-  const [mine, sized] = [answer('pictures').locator('.pm-pic'), async (label) => (await sql(page, `select width from attachments where label = $1`, [label]))[0]?.width];
-  await expect(mine).toHaveCount(2);
+  // on its page: the pictures in the text, no Pictures question and nothing in Files & links
+  const shown = page.locator('[data-desc-card] img');
+  await expect(shown).toHaveCount(2);
+  await expect.poll(() => shown.first().evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(answer('pictures')).toHaveCount(0);
   await expect(page.locator('[data-card="files"]')).toBeHidden();
-  await mine.first().locator('.pm-pic-size').press('ArrowRight');
-  await expect.poll(() => sized('Where it goes')).toBe(260);
-  await copyPicture();
-  await page.locator('h1').first().click({ position: { x: 1, y: 1 } }).catch(() => {});
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => document.activeElement?.blur());
-  await page.keyboard.press('Control+V');
-  await expect(mine).toHaveCount(3);
-  await expect.poll(async () => (await sql(page, `select 1 from attachments where field_key = 'pictures'`)).length).toBe(3);
-  await mine.last().locator('[data-off]').click();
-  await page.locator('dialog .btn-danger').click();
-  await expect(mine).toHaveCount(2);
-  await expect(mine.first().locator('[data-caption]')).toHaveValue('Where it goes');   // the retried one kept its place
+  // a request from before: its Pictures answer is still there, with its caption and size, and asks for no more
+  await sql(page, `insert into pm_fields (project_id, key, name, type, type_ids, sort) select project_id, 'pictures', 'Pictures', 'pictures', array[type_id], 99 from pm_items where key = 'MAKE-1'`);
+  await sql(page, `insert into attachments (pm_item_id, path, file_name, size, mime, label, field_key, width, uploaded_by) select id, 'item/' || id || '/old.png', 'old.png', 10, 'image/png', 'From before', 'pictures', 240, reporter_id from pm_items where key = 'MAKE-1'`);
+  await page.reload();
+  await expect(answer('pictures').locator('.pm-pic')).toHaveCount(1);
+  await expect(answer('pictures').locator('[data-caption]')).toHaveValue('From before');
+  await expect(answer('pictures').locator('.pm-answer-add')).toBeHidden();
+  await sql(page, `delete from attachments where label = 'From before'`);
+  await page.reload();
+  await expect(page.locator('[data-feed]')).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await shot(page, '3-one-job');
   await signOut(page);
