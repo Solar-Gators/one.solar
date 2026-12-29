@@ -41,7 +41,7 @@ export async function showPage(ctx, itemId) {
     ? `<textarea id="s-${k}" name="${k}" rows="${n}" maxlength="${max}" placeholder="${esc(place)}">${esc(start[k] || '')}</textarea>`
     : `<input id="s-${k}" name="${k}" maxlength="${max}" value="${esc(start[k] || '')}" placeholder="${esc(place)}">`}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
 
-  const html = `${back}<div class="page-head"><div><h1>Show alumni</h1></div>${live ? '<span class="tag tag-s-open">Public</span>' : met ? '<span class="tag tag-s-met">Met</span>' : '<span class="tag tag-s-draft">Draft</span>'}</div>
+  const html = `${back}<div class="page-head"><div><h1>Show alumni</h1></div>${live ? '<span class="tag tag-s-open">Public</span>' : met ? '<span class="tag tag-s-met">Met</span>' : `<span class="tag tag-s-draft">${first ? 'Not shared yet' : 'Draft'}</span>`}</div>
   <div class="alert alert-info"><strong>The Alumni page is open to everyone on the internet.</strong> Only what is in the preview goes there, and only once you press the button.</div>
   ${item.archived_at ? '<div class="alert alert-warning">This item is archived, so it can only be a draft.</div>' : ''}
   <div class="show-cols">

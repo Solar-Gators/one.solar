@@ -96,6 +96,7 @@ test('156: a draft starts from the item\'s clean sentences, and says which it le
   assert.equal(s.summary, 'The hinge folds flat in eight seconds.');
   assert.equal(s.body, 'It weighs half as much.');
   assert.deepEqual(s.left, ['Robin has the drawing.', 'It is $90 a pair.']);
+  assert.deepEqual(startFrom('- One\n- Call 352-555-0101\nIt works.\n- Two', null), { summary: 'It works.', body: '- One\n- Two', left: ['- Call 352-555-0101'] });
   assert.deepEqual(startFrom('', null), { summary: '', body: '', left: [] });
   assert.equal(takeOut('One. Two $5. Three.', '$5'), 'One. Three.');
 });

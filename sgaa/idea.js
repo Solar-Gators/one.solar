@@ -91,15 +91,20 @@ export function flagsIn(texts, names = null) {
   return out;
 }
 
-const sentences = (text) => String(text || '').replace(/\s*\n+\s*/g, '\n').split(/(?<=[.!?])\s+|\n/).map((s) => s.trim()).filter(Boolean);
+const sentences = (line) => line.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+/** Every line without the sentences that `out` picks; lines with nothing left go. */
+const without = (text, out) => String(text || '').split('\n').map((line) => sentences(line).filter((s) => !out(s)).join(' ')).filter((l) => /[\p{L}\d]/u.test(l)).join('\n');
 
 /** The text without the sentences that have this word. */
-export const takeOut = (text, word) => sentences(text).filter((s) => !s.includes(word)).join(' ');
+export const takeOut = (text, word) => without(text, (s) => s.includes(word));
 
-/** An item's words as a first draft: the first clean sentence, the other clean ones, and the ones left out. */
+/** An item's words as a first draft: its first clean sentence, the other clean ones, and the ones left out. */
 export function startFrom(description, names = null) {
-  const clean = [], left = [];
-  for (const s of sentences(description)) (flagsIn({ s }, names).length ? left : clean).push(s);
-  const first = clean[0]?.length <= 300 ? clean.shift() : '';
-  return { summary: first || '', body: clean.join(' '), left };
+  const left = [];
+  let summary = '';
+  const body = without(description, (s) => {
+    if (flagsIn({ s }, names).length) return left.push(s);
+    return !summary && s.length <= 300 && /^[\p{L}\d]/u.test(s) && (summary = s);
+  });
+  return { summary, body, left };
 }

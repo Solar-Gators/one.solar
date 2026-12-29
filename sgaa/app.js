@@ -45,6 +45,8 @@ let user = null;      // the signed-in Supabase user, or null
 let myName = '';
 let hub = null;       // sgaa_hub(): { viewer, canEdit, settings, needs, contacts, updates, events }
 let flash = null;     // { kind, text } shown once at the top of the next page
+let swept = false;       // files left behind were looked for once
+let teamNames = null;    // for the flags beside a need
 let after = null;     // what a page still does once it is on screen: (main) => { changed() } for the leave question
 const touched = new Set();   // photos this page uploaded or showed in a form: the ones nothing uses in the end are deleted
 
@@ -313,7 +315,7 @@ async function renderHome() {
     <h1>What we're building this year</h1>
     ${s.intro ? `<p class="lead">${esc(s.intro)}</p>` : ''}
   </section>
-  ${first ? featureCard(first) : '<p class="lead">There is nothing we need right now. <a href="#/help">Other ways to help</a></p>'}
+  ${first ? featureCard(first) : '<p class="lead">There is nothing we need right now.</p>'}
   ${more.length ? block('More ideas', '<a href="#/needs">All of them →</a>', `<div class="need-grid">${more.slice(0, 6).map(needCard).join('')}</div>`) : ''}
   ${helped.length ? block('Thanks to you', '', `<div class="need-grid">${helped.slice(0, 3).map(needCard).join('')}</div>`) : ''}
   ${main_ && side ? `<div class="two-col">${main_}<aside>${side}</aside></div>` : main_ || side}
@@ -352,7 +354,9 @@ async function renderNeed([id]) {
 }
 
 /** The first need the page opens with: one with a photo if there is one. */
-const featured = (open) => open.find((n) => n.photo) || open[0];
+function featured(open) {
+  return open.find((n) => n.photo) || open[0];
+}
 
 function featureCard(n) {
   const photo = photoUrl(n.photo);
@@ -363,13 +367,17 @@ function featureCard(n) {
 }
 
 // ---- "I can help" (offers.js) -----------------------------------------------------------------------------------------
-const offerCtx = () => ({ rpc, user, name: myName, hub, signIn: signInUrl(location.pathname + location.hash) });
+function offerCtx() {
+  return { rpc, user, name: myName, hub, signIn: signInUrl(location.pathname + location.hash) };
+}
 
 async function renderOffer([id]) {
   const n = hub.needs.find((x) => x.id === id && x.status === 'open');
   return n ? offerPage(offerCtx(), n) : '<a class="back-link" href="#/needs">← What we need</a><div class="empty">This isn\'t looking for help anymore. <a href="#/needs">See what we need now</a>.</div>';
 }
-const renderConfirm = ([token]) => confirmPage(offerCtx(), token);
+async function renderConfirm([token]) {
+  return confirmPage(offerCtx(), token);
+}
 
 /** The offers on one need: its leads, and people who see alumni messages. */
 async function renderOffers([id]) {
@@ -822,7 +830,6 @@ const MANAGE_TABS = [
 ];
 const mayTab = (who) => (who === 'edit' ? hub.canEdit : hub.canAlumni);
 
-let swept = false;
 async function renderManage([tab, id]) {
   if (!canManage()) return '<div class="empty">Managing the Alumni page needs "Edit the Alumni page" or "Approve alumni" (Admin → Roles &amp; permissions).</div>';
   if (hub.canEdit && !swept) (swept = true, sweep([]));   // files left behind earlier
@@ -910,7 +917,6 @@ function needPreview(form) {
   form.addEventListener('photo', draw);
   draw();
 }
-let teamNames = null;   // for the flags beside a need
 
 function needForm(n, subsystems = [], fromProjects = '') {
   if (n?.photo_path) touched.add(n.photo_path);
