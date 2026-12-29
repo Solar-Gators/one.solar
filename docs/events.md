@@ -88,7 +88,9 @@ see. Cancelled events and shifts aren't asked. Writing one is in the event's log
 
 ### Checking in
 
-1. The host opens **Check-in screen** → **Open check-in**, and puts it on a screen.
+1. The host presses **Open check-in and show the code**, and puts it on a screen. (More than two hours before the start it asks
+   first.) If it's still open once the event is over, the event and My schedule say so to the host, with **Close it**; it never closes
+   by itself, and the event is no longer under **Check in now**.
 2. Members scan the QR code with their phone's camera. It opens one.solar's check-in page for that event (they sign
    in first if they aren't). They answer the questions and tap **I'm here**.
 3. No phone camera? In one.solar → Events, the event shows **I'm here** while check-in is open; it asks for the code

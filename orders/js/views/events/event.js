@@ -64,7 +64,7 @@ export async function renderEvent(el, ctx) {
   const hostNames = [e.host_id, ...(e.cohosts || [])].filter(Boolean).map((x) => esc(personName(b, x)));
 
   const shift = e.kind === 'shift';
-  const actions = host ? `${!e.cancelled_at ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : ''}
+  const actions = host ? `${!e.cancelled_at ? (e.checkin_open ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>` : '<button type="button" class="btn btn-primary" data-open-screen>Open check-in and show the code</button>') : ''}
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
         ${shift ? `<a class="btn btn-ghost" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn btn-ghost" href="${eventHref(id, 'edit')}">Edit</a>`}
         ${!shift && mayCreate() ? `<a class="btn btn-ghost" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
@@ -82,6 +82,7 @@ export async function renderEvent(el, ctx) {
 
   el.innerHTML = `${takeFlash()}${header(esc(e.title), `${shift ? '<span class="chip-tone tone-purple">Shift</span> ' : ''}${categoryChip(b, e.category_id)} ${phaseChip(e)}${shift ? ` <a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}`, actions)}
     ${e.cancelled_at ? `<div class="alert alert-error" role="status"><strong>Cancelled.</strong> ${esc(e.cancel_note || '')}</div>` : ''}
+    ${host && e.checkin_open && p === 'over' ? '<div class="alert alert-info" role="status" data-left-open>This event is over and check-in is still open. <button type="button" class="link-btn" data-close-checkin>Close it</button></div>' : ''}
     <div data-join-panel></div>
     <section class="card ev-info">
       <dl class="ev-facts">
@@ -121,6 +122,17 @@ export async function renderEvent(el, ctx) {
 }
 
 function bindHostActions(el, e, ctx) {
+  el.querySelector('[data-open-screen]')?.addEventListener('click', async (x) => {
+    const btn = x.currentTarget;
+    // Hours before it starts it's more likely a look at the screen than the real thing.
+    if (new Date(e.starts_at) - Date.now() > 2 * 36e5 && !await ask({ title: 'Open check-in now?', text: `It starts ${whenText(e)}. People can check in as soon as it's open.`, ok: 'Open check-in' })) return;
+    btn.disabled = true;
+    if (await attempt(() => ev.setCheckin(e.id, true))) location.hash = eventHref(e.id, 'screen');
+    else btn.disabled = false;
+  });
+  el.querySelector('[data-close-checkin]')?.addEventListener('click', async () => {
+    if (await attempt(() => ev.setCheckin(e.id, false), 'Check-in closed')) ctx.rerender();
+  });
   el.querySelector('[data-checkin-toggle]')?.addEventListener('click', async () => {
     if (await attempt(() => ev.setCheckin(e.id, !e.checkin_open), e.checkin_open ? 'Check-in closed' : 'Check-in is open')) ctx.rerender();
   });
