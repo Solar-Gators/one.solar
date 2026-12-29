@@ -252,10 +252,11 @@ test('left from the panel ("Open full page", another item, a request): the addre
   await stillOn(it.key);
   await comment('Written on its own page');
   await stillOn(it.key);
-  const was = await app.locator('[data-ie="status"]').first().textContent();
+  const now = app.locator('.pm-top .os-step.is-now');
+  const was = await now.textContent();
   await app.locator('[data-ie="status"]').first().click();
   await page.locator('.pm-pick-opt:not(.is-current):not([aria-disabled])').first().click();
-  await expect(app.locator('[data-ie="status"]').first()).not.toHaveText(was);
+  await expect(now).not.toHaveText(was);
   await stillOn(it.key);
   if (await app.locator('[data-open-card="checklist"]:visible').count()) await app.locator('[data-open-card="checklist"]').click();
   await app.locator('[data-check-add] input').fill('Measure twice');

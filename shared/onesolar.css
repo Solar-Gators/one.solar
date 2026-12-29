@@ -1281,14 +1281,38 @@ a.os-person:hover > span:last-child { text-decoration: underline; }
 [data-watch-panel]:empty, #watch-panel:empty, #card-watch:empty { display: none; }
 
 /* ---- Activity feed comments (082): boxed, with the writer's face, in the timeline; the box to write one ---- */
-.timeline > li.os-comment { display: flex; gap: 10px; align-items: flex-start; }
-.timeline > li.os-comment::before { display: none; }
-.os-comment-face { width: 24px; height: 24px; font-size: 12px; margin-left: -18px; position: relative; z-index: 1; box-shadow: 0 0 0 2px var(--surface); }
-.os-comment-face.is-me { margin-left: 0; box-shadow: none; }
-.os-comment-box { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; line-height: 1.5; }
-.os-comment-box.is-deleted { background: transparent; border-style: dashed; }
-.os-comment-head { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
-.os-comment-del { margin-left: auto; font-size: 12px; color: var(--muted); }
+.os-line.os-line { list-style: none; margin: 0; padding: 0; }
+.os-line.os-line > li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; margin: 0; padding: 0 0 14px; border: 0; }
+.os-line.os-line > li[hidden] { display: none; }
+.os-line.os-line > li::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; height: auto; border: 0; border-radius: 0; background: var(--border); }
+.os-line.os-line > li:first-child::before { top: 14px; }
+.os-line.os-line > li:last-child { padding-bottom: 0; }
+.os-line.os-line > li:last-child::before { bottom: auto; height: 14px; }
+.os-line.os-line > li:only-child::before { display: none; }
+.os-line-mark { position: relative; z-index: 1; height: 28px; }
+.os-line.os-line > .os-line-none { display: block; color: var(--muted); }
+.os-line-mark .os-avatar { width: 28px; height: 28px; box-shadow: 0 0 0 2px var(--surface); }
+.os-line-dot { display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--muted); }
+.os-line .tl-approve .os-line-dot, .os-line .tl-received .os-line-dot, .os-line .tl-accepted .os-line-dot { border-color: var(--st-success-bd); background: var(--st-success-bg); color: var(--st-success-fg); }
+.os-line .tl-reject .os-line-dot { border-color: var(--st-danger-bd); background: var(--st-danger-bg); color: var(--st-danger-fg); }
+.os-line .tl-request_changes .os-line-dot { border-color: var(--st-warning-bd); background: var(--st-warning-bg); color: var(--st-warning-fg); }
+.os-line-in { min-width: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.os-line-did { padding-top: 4px; color: var(--muted); }
+.os-line-did strong { color: var(--text); }
+.os-line-when { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.os-line-said > .os-line-in { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.os-line-said.is-pinned > .os-line-in { border-color: var(--navy); }
+.os-line-said.is-gone > .os-line-in { border-style: dashed; background: transparent; }
+.os-line-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.os-line-tools { display: inline-flex; gap: 12px; margin-left: auto; }
+.os-line-tools button { padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.os-line-tools button:hover { color: var(--text); text-decoration: underline; }
+@media (hover: hover) { .os-line-said:not(:hover, :focus-within) .os-line-tools { opacity: 0; } }
+.os-line-pinned { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--st-info-bd); border-radius: 6px; background: var(--st-info-bg); color: var(--st-info-fg); font-size: 12px; font-weight: 600; }
+.os-line-pinned { margin-left: auto; }
+.os-line-tools ~ .os-line-pinned { margin-left: 0; }
+.os-line.os-line > .os-line-more { display: block; padding-left: 38px; }
+.os-comment-face { width: 28px; height: 28px; font-size: 12px; }
 .os-comment-body { overflow-wrap: anywhere; }
 .os-comment-form { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; }
 .os-comment-write { flex: 1; min-width: 0; display: grid; gap: 6px; }
@@ -1425,7 +1449,7 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 /* The site's one palette for groups of things: divisions, the CE Scope Map, budget categories, event stats. Never green or
    red, which mean something. 4 and 5 are UF's blue and orange; 1 is faint on white, so its marks have an edge. The light ones are also in TONES (shared/look.js) and update 165; tests/look.test.mjs compares. */
 :root { --tone-1: #f5c400; --tone-2: #2a9db5; --tone-3: #7b3b5e; --tone-4: #0021a5; --tone-5: #fa4616; --tone-6: #9a4fd6; --tone-0: #9aa5b4; }
-[data-theme="dark"] { --tone-1: #ffd21f; --tone-2: #6fd3e6; --tone-3: #a14f7d; --tone-4: #4d6bff; --tone-5: #ff6a3d; --tone-6: #c58af0; --tone-0: #6b7c93; }
+[data-theme="dark"] { --tone-1: #ffd21f; --tone-2: #6fd3e6; --tone-3: #a14f7d; --tone-4: #4d6bff; --tone-5: #fa4616; --tone-6: #c58af0; --tone-0: #6b7c93; }
 
 /* The named tones people pick from (COLOR_TONES in orders/js/ui.js) */
 .tone-gray   { background: #eef1f4; color: #4b5563; border-color: #dfe3e8; }
@@ -1510,7 +1534,8 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 /* … or beside them, on one line */
 .os-path.is-line .os-step { align-items: center; gap: 6px; }
 .os-path.is-line .os-step + .os-step::before { content: ""; flex: none; width: 28px; height: 2px; margin: 0 8px; background: var(--border); }
-.os-path.is-line .os-step:is(.is-past, .is-now, .is-stopped) + .os-step:is(.is-past, .is-now, .is-stopped)::before { background: var(--navy); }
+.os-path.is-line .os-step:is(.is-past, .is-now, .is-stopped) + .os-step:is(.is-past, .is-now, .is-stopped)::before { background: var(--green); }
+.os-path.is-line .os-step.is-past .os-shape { color: var(--green); }
 .os-path.is-line .os-step.is-now .os-step-go { padding: 4px 10px; border-radius: 999px; background: var(--st-info-bg); color: var(--st-info-fg); }
 .os-path.is-line.is-finished .os-step.is-now .os-step-go { background: var(--st-success-bg); color: var(--st-success-fg); }
 @media (max-width: 640px) {
@@ -1552,7 +1577,7 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 .os-level.is-low b { color: var(--st-warning-fg); }
 .os-level.is-out b { color: var(--st-danger-fg); }
 
-/* The one highlighted card. While it has an orange button, every other one on the page is white (the top bar's: see "Frame"). */
+/* The one highlighted card ([data-next]; an item's top card has it too). While it has an orange button, every other one on the page is white (the top bar's: see "Frame"). */
 .os-next { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--orange) 45%, var(--border)); border-left: 4px solid var(--orange); border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--orange) 4%, var(--surface)); }
 .os-next-tile { flex: none; }
@@ -1568,8 +1593,8 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
   .os-next-do { flex: 1 0 100%; }
   .os-next-do > * { flex: 1; justify-content: center; }
 }
-main:has(.os-next .btn-primary:not([hidden], [hidden] *)) .btn-primary:not(.os-next *, dialog *, .accent-sample) { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
-main:has(.os-next .btn-primary:not([hidden], [hidden] *)) .btn-primary:not(.os-next *, dialog *, .accent-sample):hover { background: var(--btn-hover); }
+:is(main, .peek):has([data-next] .btn-primary:not([hidden], [hidden] *)) .btn-primary:not([data-next] *, dialog *, .accent-sample) { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
+:is(main, .peek):has([data-next] .btn-primary:not([hidden], [hidden] *)) .btn-primary:not([data-next] *, dialog *, .accent-sample):hover { background: var(--btn-hover); }
 
 /* Nothing here yet */
 .os-empty { display: grid; justify-items: center; gap: 6px; padding: 36px 20px; text-align: center; }
