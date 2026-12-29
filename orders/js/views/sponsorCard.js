@@ -184,7 +184,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   const owedCard = owed ? nextCard({
     title: `We still owe them: ${owed.what}`, tileHtml: kindTile('promise', { name: '' }), chipHtml: dateChip(owed.due_on, { what: 'Promised by', today: today() }),
     factsHtml: [owed.owner_id ? person(nameOf(owed.owner_id)) : '', lateOnes.length > 1 ? `<span class="muted">${lateOnes.length - 1} more ${lateOnes.length === 2 ? 'is' : 'are'} late</span>` : ''].filter(Boolean).join(''),
-    actionsHtml: [canTick(owed) ? `<button type="button" class="btn btn-primary" data-keep="${esc(owed.id)}">Mark it done</button>` : '', editable ? `<button type="button" class="btn" data-promise-edit="${esc(owed.id)}" aria-label="Edit ${esc(owed.what)}">Edit</button>` : ''].join(''),
+    actionsHtml: canTick(owed) ? `<button type="button" class="btn btn-primary" data-keep="${esc(owed.id)}">Mark it done</button>` : '',
   }) : '';
   const followCard = () => {
     if (!working) return '';
@@ -274,6 +274,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         ${mayLog ? '<button type="button" class="btn btn-primary" id="log-contact">Log contact</button>' : ''}
         ${moreMenu([
           editable && '<button type="button" id="change-stage">Change stage…</button>',
+          editable && owed && `<button type="button" data-promise-edit="${esc(owed.id)}">Change the late promise…</button>`,
           editable && '<button type="button" id="rename-card">Rename</button>',
           isLead && working && '<button type="button" id="unclaim">Stop reaching out</button>',
           editable && '<button type="button" class="danger-link" id="delete-card">Delete</button>',
@@ -651,7 +652,11 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         btn.disabled = true;
         return await setPromiseDone(owed, true, rerender).catch((err) => { btn.disabled = false; throw err; });
       }
-      if (btn.closest('.sp-next') && btn.dataset.promiseEdit) return await promiseClick(btn);
+      if (btn.dataset.promiseEdit) {   // in ⋯ (the list has its own)
+        const more = btn.closest('details');
+        if (more) more.open = false;
+        return await promiseClick(btn);
+      }
       if (btn.dataset.f) return await change(FIELDS.find((f) => f.key === btn.dataset.f), btn);
       if (btn.closest('#sp-promised')) return await promiseClick(btn);
       if (btn.hasAttribute('data-next-date')) return await change(FIELDS.find((f) => f.key === 'follow_up'), btn);

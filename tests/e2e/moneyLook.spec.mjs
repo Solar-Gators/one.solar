@@ -150,6 +150,10 @@ test('a sponsor\'s page: the stages as a way, what we still owe them on top, and
   expect(await oranges(page)).toEqual(['Mark it done']);
   await expect(page.getByRole('img', { name: '1 of 4 promises kept' })).toBeVisible();
   await expect(page.locator('.sp-promises > li')).toHaveCount(3);
+  await page.locator('.head-more summary').click();   // changing it: in ⋯, the card has one button
+  await page.locator('.head-more').getByRole('button', { name: 'Change the late promise' }).click();
+  await expect(page.locator('.sp-promises input[value="Instagram post"], .sp-page form input:visible').first()).toHaveValue('Instagram post');
+  await page.locator('[data-promise-cancel]').click();
   await card.getByRole('button', { name: 'Mark it done' }).click();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('img', { name: '2 of 4 promises kept' })).toBeVisible();

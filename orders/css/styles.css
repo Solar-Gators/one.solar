@@ -1726,7 +1726,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-promises > li:first-child { border-top: 0; padding-top: 0; }
 .sp-promises > li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sp-promises input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
-.sp-promises .is-done .sp-promise-what { color: var(--muted); text-decoration: line-through; }
+.sp-promises .is-done .sp-promise-what { color: var(--muted); }
 .sp-promise-tick { display: flex; align-items: flex-start; gap: 10px; font: inherit; margin: 0; }
 .sp-promise-tick input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
 .sp-promise-form { flex: 1; min-width: 0; display: grid; gap: 8px; }
