@@ -4,7 +4,7 @@
  * on each space and across Workbench picks which car's work shows. "New space" starts from a template (the whole
  * configuration: types, workflow, fields, forms, boards, rules, starter items).
  */
-import { esc, fmtDate, setFlash, takeFlash, moreMenu } from '../../ui.js';
+import { esc, fmtDate, setFlash, takeFlash, moreMenu, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { progressOf, attention } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
