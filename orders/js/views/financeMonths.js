@@ -125,5 +125,5 @@ function drawNotes(box, s) {
     }
   };
   text?.addEventListener('change', save);
-  box.onclick = (e) => text && e.composedPath().some((n) => n.matches?.('.rt-pic-note [data-again]')) && setTimeout(save);
+  box.onclick = (e) => text && e.composedPath().some((n) => n.matches?.('[data-again]')) && setTimeout(save);
 }
