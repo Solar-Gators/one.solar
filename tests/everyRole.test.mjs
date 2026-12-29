@@ -72,6 +72,7 @@ const FOR_EVERYONE = new Set([
   'eval_default_questions', 'eval_questions_for', 'old_pages_still_open',     // standard texts, nothing about anyone
   'ai_begin', 'ai_run', 'ai_end', 'ai_spending',                              // "not connected", or an empty table
   'order_line_total',                                                         // a quantity times a price, rounded
+  'ai_around', 'ai_cut', 'ai_line_field', 'ai_shows', 'ai_url',               // the same: a text, a yes or no, the site's address
   'ai_has', 'ai_link', 'ai_plain_key', 'ai_words', 'ai_same_vendor', 'ai_vendor_key', 'os_plain_text', 'os_picture_words', 'os_pictures_back', 'attachment_kind',   // only change the text they are given
 ]);
 

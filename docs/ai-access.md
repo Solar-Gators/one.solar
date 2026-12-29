@@ -11,7 +11,7 @@ see and nothing more. Guests and former members can't connect one.
 | Level | Your AI can |
 | --- | --- |
 | Read only (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
-| Everyday changes (`act`) | Also comment, make and change Workbench items, and add Vault folders and file links, where you may |
+| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), and add Vault folders and file links, where you may |
 | Changes and admin requests (`admin`): **put away for now**, see [Who may](#who-may-and-the-third-level) | Also *ask* for role, setting and order decisions. Nothing happens until you press Approve on the website, within 24 hours. A waiting request is in your Inbox and on Today |
 
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
@@ -27,7 +27,21 @@ An AI reads every earlier answer again with each new question, so many small loo
 - **Search by separate words**, also in what an order contains: "M5 bolts" finds "Bolt, M5x20".
 - **Tables:** lists of three or more go out as `columns` and `rows` (`compact` in `ai-mcp.js`), and Amazon links without their tracking.
 
+- **Since 168:** lists give 15 rows and the total (`limit` up to 50), what is the same in every row is said once (`same`), and empty things are left out.
+  An app may keep the tool list for five minutes; a tool that was turned off since is still refused.
+
 When adding a tool, ask first whether a filter on one that's there would do: every tool's description is read in every chat.
+
+### The same as you, and never more (migration 168)
+
+- **Long texts.** One item or order opened by itself comes whole. Several at once are cut, say so, and leave out the version that a new
+  description needs. A text that is only the beginning of what is there is refused.
+- **Two people at once.** A change to a description or to answers needs the version the AI read. If somebody changed the item since, nothing is saved and the AI hears
+  who changed what. For one value (a date, a name, a move) the version is optional, and the answer says what it was before.
+- **Fields the team shows to leads only** (Admin → Request page) are left out for the same people as on the page, also in search, filters and sums.
+- **An app left out** in Admin → AI access is left out of every answer, not only of its own tools.
+- **Moves:** `get_item` lists only those this person can make, and what a move asks for. Moves that need an approval are named, never made.
+- **Build requests:** `create_item` answers with the form's questions if one is missing. An AI can't add files or pictures: it is told to say so, with the link.
 
 ## How it holds
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to

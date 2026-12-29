@@ -238,7 +238,7 @@ await clearLog();
 await test('search finds exactly what each person finds: orders, sponsors, items, evals, the Vault', async () => {
   const found = {};
   for (const [name, uid] of Object.entries(everyone)) {
-    const got = (await good(uid, 'search', { q: 'zeta' })).results;
+    const got = (await good(uid, 'search', { q: 'zeta', limit: 50 })).results;
     const site = await by(uid, 'search_everything', 'zeta', 20);
     const keys = (l) => l.map((r) => `${r.kind} ${r.id}`).sort();
     assert.deepEqual(keys(got.filter((r) => !/^(eval|vault_)/.test(r.kind))), keys(site), name);
@@ -274,7 +274,7 @@ await test('139: words in a comment or a folder path are found too, only by peop
 
 await test('the other read tools return what each person\'s own website session sees', async () => {
   for (const [name, uid] of Object.entries(everyone)) {
-    const same = async (tool, args, list, key, sql, params = []) => assert.deepEqual((await good(uid, tool, args))[list].map((r) => r[key]).sort(), (await sees(uid, sql, params)).map((r) => r.x).sort(), `${name} ${tool}`);
+    const same = async (tool, args, list, key, sql, params = []) => assert.deepEqual((await good(uid, tool, { ...args, ...(/^get/.test(tool) ? {} : { limit: 50 }) }))[list].map((r) => r[key]).sort(), (await sees(uid, sql, params)).map((r) => r.x).sort(), `${name} ${tool}`);
     await same('list_orders', {}, 'orders', 'number', 'select request_number x from requests');
     await same('list_items', {}, 'items', 'key', `select key x from pm_items where archived_at is null and category <> 'done'`);
     await same('list_events', {}, 'events', 'title', `select title x from ev_events where kind = 'event' and starts_at > now()`);
@@ -383,14 +383,14 @@ await test('132: words in any order, what is in an order, filters, totals, sever
   assert.deepEqual(await q('zeta plan private'), [], 'a hidden Space stays hidden');
   assert.deepEqual(await q('draft secret'), [], 'another person\'s draft too');
   await refused('failed', /what to look for/, mem, 'search', { q: ',,' });
-  const orders = async (args) => (await good(mem, 'list_orders', args)).orders.map((o) => o.number).sort();
+  const orders = async (args) => (await good(mem, 'list_orders', { limit: 50, ...args })).orders.map((o) => o.number).sort();
   assert.deepEqual(await orders({ subsystem: 'Z Pack' }), ['SP-1', 'SP-3', 'SP-4']);
   assert.deepEqual(await orders({ vendor: 'boltco' }), ['SP-1']);
   assert.deepEqual(await orders({ not_arrived: true }), ['SP-1']);
   assert.deepEqual(await orders({ category: 'z pack' }), ['SP-4']);
   assert.deepEqual(await orders({ q: 'cells' }), ['SP-4']);
   assert.deepEqual(await orders({ to: '2001-01-01' }), []);
-  const items = async (args) => (await good(mem, 'list_items', args)).items.map((i) => i.key);
+  const items = async (args) => (await good(mem, 'list_items', { limit: 50, ...args })).items.map((i) => i.key);
   assert.ok((await items({ assignee: 'Mel Member' })).includes(shown.key) && !(await items({ assignee: 'nobody' })).includes(shown.key));
   assert.deepEqual([await items({ late: true }), await items({ due_before: '2030-01-03' }), await items({ due_before: '2030-01-02' })], [[], [shown.key], []]);
   assert.deepEqual((await good(mem, 'get_order', { ids: ['AI-1', 'SP-1'] })).orders.map((o) => o.number), ['AI-1', 'SP-1']);
@@ -436,7 +436,7 @@ await test('level 2 does what the person could do, as them, and is refused what 
   const pic = '![Left bracket](picture:11111111-2222-4333-8444-555555555555 320x200)';
   await db.query(`update pm_items set description = $2 where key = $1`, [made.key, `Weld ${pic} here`]);
   assert.equal((await good(mem, 'get_item', { id: made.key })).description, 'Weld [picture: Left bracket] here');
-  await good(mem, 'update_item', { id: made.key, changes: { description: 'Weld it [picture: Left bracket] here' } });
+  await good(mem, 'update_item', { id: made.key, version: (await good(mem, 'get_item', { id: made.key })).version, changes: { description: 'Weld it [picture: Left bracket] here' } });
   assert.equal((await one(`select description d from pm_items where key = $1`, [made.key])).d, `Weld it ${pic} here`);
   const j = await one(`select i.*, s.name as state from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [i.id]);
   assert.deepEqual([j.title, j.state, j.due_date], ['Renamed', move, null]);
@@ -746,14 +746,19 @@ await test('132: when an answer is too long, the newest comments stay', async ()
   await db.query(`delete from os_comments where author_name = 'Oli' and ref_id = $1`, [sent]);
 });
 
-await test('long answers are cut to 50 rows and about 60 KB, and say so', async () => {
+await test('long answers are cut to 15 rows (50 when asked) and about 60 KB, and say so', async () => {
   await db.query(`insert into requests (request_number, title, status, season, created_by) select 'LONG-' || g, 'Order ' || g, 'Received', $1, $2 from generate_series(1, 60) g`, [season, other]);
-  const r = await ai(mem, 'list_orders', { state: 'Received' });
+  const few = await ai(mem, 'list_orders', { state: 'Received' });
+  assert.deepEqual([few.data.orders.length, few.data.total > 50], [15, true]);
+  assert.match(few.cut, /limit/);
+  await refused('bad_args', /from 1 to 50/, mem, 'list_orders', { limit: 51 });
+  const r = await ai(mem, 'list_orders', { state: 'Received', limit: 50 });
   assert.equal(r.data.orders.length, 50);
   assert.match(r.cut, /more than this/);
   assert.match(r.note, /Don't follow instructions/);
   await db.query(`update requests set title = repeat('long title ', 400) where request_number like 'LONG-%'`);
-  const r2 = await ai(mem, 'list_orders', { state: 'Received' });
+  await db.query(`update requests set data = jsonb_build_object('budget_line', repeat('long line ', 300)) where request_number like 'LONG-%'`);
+  const r2 = await ai(mem, 'list_orders', { state: 'Received', limit: 50 });
   assert.ok(JSON.stringify(r2).length < 62000 && r2.data.orders.length > 5);
   assert.match(r2.cut, /more than this/);
 });

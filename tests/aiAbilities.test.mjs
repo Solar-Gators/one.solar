@@ -1,0 +1,254 @@
+/**
+ * What a person's own AI can do since migration 168: the same as its person, and never more. Each new thing is tried as a member,
+ * a lead, a guest, a former member, with a Read only connection, with its app left out, and on someone else's record.
+ *
+ *   node tests/aiAbilities.test.mjs
+ */
+import assert from 'node:assert/strict';
+import { freshDb } from './support/supabase-stub.mjs';
+
+const db = await freshDb();
+let passed = 0;
+async function test(name, fn) {
+  try { await fn(); passed++; console.log(`  ✓ ${name}`); } catch (err) {
+    console.error(`  ✗ ${name}\n    ${String(err.message).split('\n').slice(0, 25).join('\n    ')}`);
+    process.exitCode = 1;
+  }
+}
+const one = async (sql, p = []) => (await db.query(sql, p)).rows[0];
+const all = async (sql, p = []) => (await db.query(sql, p)).rows;
+/** As someone on the website, or with `client` through their AI. */
+async function as(uid, fn, client = null) {
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`,
+    [uid || '', JSON.stringify({ role: uid ? 'authenticated' : 'anon', ...(uid ? { sub: uid } : {}), ...(client ? { client_id: client } : {}) })]);
+  await db.exec(uid ? 'set role authenticated' : 'set role anon');
+  try { return await fn(); } finally { await db.exec('reset role'); await db.query(`select set_config('request.jwt.claims', '', false)`); }
+}
+const call = async (fn, ...args) => (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r;
+const by = (uid, fn, ...args) => as(uid, () => call(fn, ...args));
+const AI = 'client-ai';
+const ai = async (uid, tool, args = {}, client = AI) => { await db.query('delete from ai_log'); return as(uid, () => call('ai_run', tool, JSON.stringify(args)), client); };
+const good = async (...x) => { const r = await ai(...x); assert.equal(r.error, undefined, `${x[1]}: ${r.error}`); return r.data; };
+const no = async (re, ...x) => { const r = await ai(...x); assert.ok(r.error, `${x[1]} was not refused: ${JSON.stringify(r).slice(0, 200)}`); assert.match(r.error, re); return r; };
+let n = 0;
+async function person(name, roles) {
+  const id = `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
+  await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id, `b-${n}@ufl.edu`, { full_name: name }]);
+  await db.query('delete from profile_roles where user_id = $1', [id]);
+  for (const r of roles) await db.query('insert into profile_roles (user_id, role) values ($1, $2)', [id, r]);
+  return id;
+}
+const admin = await person('Ada Admin', ['admin']);
+const mem = await person('Mel Member', ['member']);
+const other = await person('Oli Other', ['member']);
+const lead = await person('Lia Lead', ['subsystem_lead', 'member']);
+const treas = await person('Tia Treasurer', ['treasurer', 'member']);
+const reader = await person('Rae Reader', ['member']);
+const guest = await person('Gus Guest', ['member']);
+const gone = await person('Gia Gone', ['member']);
+const team = (off = []) => by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling: 'act', apps_off: off }));
+await team();
+for (const u of [admin, mem, other, lead, treas, guest, gone]) await by(u, 'ai_connect', AI, 'Claude', 'act');
+await by(reader, 'ai_connect', AI, 'Claude', 'read');
+for (const [u, role] of [[guest, 'guest'], [gone, 'alumni']]) {
+  await db.query('delete from profile_roles where user_id = $1', [u]);
+  await db.query('insert into profile_roles (user_id, role) values ($1, $2)', [u, role]);
+}
+const season = (await one(`select value ->> 'season' s from app_settings where key = 'general'`)).s;
+const setting = (key, patch) => db.query(`insert into app_settings (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = app_settings.value || excluded.value`, [key, JSON.stringify(patch)]);
+
+// A division with a subsystem and its Space, and one hidden Space
+const div = (await one(`insert into org_divisions (name) values ('Q Electrical') returning id`)).id;
+const sub = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Q Pack') returning id`, [div])).id;
+await db.query('insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true)', [mem, div, sub]);
+const space = async (key, name, more = {}) => {
+  // a subsystem gets its Space by itself (072)
+  const p = more.sub ? await one('update pm_projects set name = $2 where subsystem_id = $1 returning id, key', [more.sub, name]) : await by(admin, 'pm_save_project', null, { key, name });
+  await db.query(`update pm_projects set visibility = $2, subsystem_id = $3, team_role_id = (select id from pm_roles where project_id = $1 and key = 'contributor') where id = $1`, [p.id, more.visibility || 'team', more.sub || null]);
+  return p;
+};
+const pack = await space('QP', 'Pack space', { sub });
+const hidden = await space('QH', 'Hidden space', { visibility: 'private' });
+const typeOf = async (p) => (await one('select id from pm_types where project_id = $1 and level = 1 order by sort limit 1', [p])).id;
+const make = async (p, title, more = {}) => by(admin, 'pm_create_item', null, { project_id: p, type_id: await typeOf(p), title, ...more });
+const row = (id) => one('select * from pm_items where id = $1', [id]);
+
+const people = async (tool, args) => {   // who gets nothing at all, whatever the tool
+  await no(/./, guest, tool, args);
+  await no(/./, gone, tool, args);
+  assert.ok((await ai(null, tool, args).catch(() => ({ error: 'no' }))).error, 'signed out');
+};
+/** A tool that changes something: not for guests, former members, Read only connections, or while its app is left out. */
+const onlyFor = async (app, tool, args) => {
+  await people(tool, args);
+  await no(/isn't allowed/, reader, tool, args);
+  assert.ok(!(await as(reader, () => call('ai_tools'), AI)).some((t) => t.name === tool));
+  await team([app]);
+  await no(/left this app out/, mem, tool, args);
+  await team();
+};
+
+console.log('What an AI can do (168)');
+
+await test('A: a long description is read whole when opened alone; a cut one says so and can never be saved over the whole', async () => {
+  const long = `Start. ${'The middle goes on. '.repeat(700)}The end.`;
+  const i = await make(pack.id, 'Long one', { description: long });
+  const j = await make(pack.id, 'Second');
+  const alone = await good(mem, 'get_item', { id: i.key });
+  assert.equal(alone.description, long);
+  const several = (await good(mem, 'get_item', { ids: [i.key, j.key] })).items[0];
+  assert.match(several.description, /cut here: \d+ characters in all/);
+  assert.equal(several.version, undefined, 'and without the version an edit needs');
+  await no(/only the beginning/, mem, 'update_item', { id: i.key, version: alone.version, changes: { description: several.description } });
+  await no(/only the beginning/, mem, 'update_item', { id: i.key, version: alone.version, changes: { description: long.slice(0, 1000) } });
+  assert.equal((await row(i.id)).description, long);
+  await good(mem, 'update_item', { id: i.key, version: alone.version, changes: { description: long.replace('Start.', 'Begin.') } });
+  await good(mem, 'update_item', { id: i.key, version: alone.version + 1, changes: { description: 'Short on purpose' } });
+  assert.equal((await row(i.id)).description, 'Short on purpose');
+});
+
+await test('B: an edit from an old copy is refused, saying who changed what, and nobody\'s words are lost', async () => {
+  const i = await make(pack.id, 'Two people', { description: 'First words' });
+  const read = await good(mem, 'get_item', { id: i.key });
+  await by(other, 'pm_update_item', i.id, read.version, { description: 'Words from Oli' });
+  const r = await no(/was changed since you read it, so nothing was saved/, mem, 'update_item', { id: i.key, version: read.version, changes: { description: 'Words from an AI', title: 'New name' } });
+  assert.match(r.error, /Oli Other/);
+  assert.deepEqual([(await row(i.id)).description, (await row(i.id)).title], ['Words from Oli', 'Two people']);
+  await no(/open QP-\d+ with get_item first/, mem, 'update_item', { id: i.key, changes: { description: 'No version' } });
+  const done = await good(mem, 'update_item', { id: i.key, changes: { title: 'New name', due: '2031-05-06' } });
+  assert.deepEqual([done.was.title, done.was.due, done.version], ['Two people', 'none', read.version + 2]);
+  await no(/no item/, mem, 'update_item', { id: (await make(hidden.id, 'Not yours')).key, version: 1, changes: { title: 'x' } });
+});
+
+// An order with answers the team shows to leads only
+const order = async (num, uid, status = 'Submitted') => {
+  const id = (await one(`insert into requests (request_number, title, status, season, requester, subsystem, needed_by, justification, data, created_by) values ($1, 'Copper bars', $2, $3, 'Someone', 'Battery', '2031-02-03', 'Because of the quokka test', '{"budget_line": "Lineword"}', $4) returning id`, [num, status, season, uid])).id;
+  await db.query(`insert into request_items (request_id, position, item_name, quantity, unit_price, vendor, shipping_cost) values ($1, 1, 'Bar', 2, 10, 'Vendorword', 5)`, [id]);
+  return id;
+};
+const theirs = await order('QO-1', other);
+await order('QO-2', other, 'Draft');
+const LEADS = ['request:needed_by', 'request:justification', 'request:subsystem', 'request:budget_line', 'item:vendor'];
+
+await test('C: fields the pages leave out for someone are left out for their AI: records, filters, search and sums', async () => {
+  await setting('layout', { leadOnly: LEADS });
+  const said = async (uid) => JSON.stringify([await good(uid, 'get_order', { id: 'QO-1' }), await good(uid, 'list_orders'), await good(uid, 'spending', { by: 'vendor' }), await good(uid, 'spending', { by: 'subsystem' }),
+    await good(uid, 'spending', { by: 'category' }), await good(uid, 'search', { q: 'quokka' }), await good(uid, 'my_work')]);
+  const member = await said(mem);
+  assert.doesNotMatch(member, /Vendorword|quokka|2031-02-03|"Battery"|Lineword/);
+  assert.match(member, /leads only/);
+  assert.equal((await good(mem, 'list_orders', { vendor: 'Vendorword' })).orders.length, 0, 'a filter can\'t tell either');
+  assert.doesNotMatch(JSON.stringify(await good(mem, 'spending', { vendor: 'Vendorword' })), /"purchases":1/);
+  for (const uid of [treas, other]) assert.match(await said(uid), /Vendorword/, 'who approves or orders, and whose order it is');
+  await setting('layout', { leadOnly: [] });
+  assert.match(await said(mem), /Vendorword/, 'nothing is left out when the team shows it to everyone');
+});
+
+await test('D: an app the team leaves out is left out everywhere, not only its own tools', async () => {
+  const p = (await one(`insert into inventory_items (sku, name) values ('QX-1', 'Quokka tape') returning id`)).id;
+  const item = await make(pack.id, 'Quokka plan', { owner_id: mem });
+  assert.ok((await good(mem, 'search', { q: 'quokka' })).results.length >= 3);
+  for (const [off, kind] of [['orders', 'request'], ['inventory', 'part'], ['projects', 'item']]) {
+    await team([off]);
+    assert.ok(!(await good(mem, 'search', { q: 'quokka' })).results.some((r) => r.kind === kind), off);
+  }
+  await team(['orders']);
+  const w = await good(mem, 'my_work');
+  assert.ok(!('orders' in w) && 'items' in w);
+  await team(['projects', 'orders', 'inventory', 'events', 'files']);
+  assert.doesNotMatch(JSON.stringify([await good(mem, 'my_work'), await good(mem, 'subsystem_overview', { name: 'Q Pack' })]), /Quokka|Copper/);
+  for (const [kind, id] of [['item', item.key], ['order', 'QO-1'], ['part', p]]) await no(/left this app out/, mem, 'comment', { kind, id, text: 'x' });
+  await team();
+});
+
+await test('F: an item says only the moves this person may make, and has its goal, steps, answers, files, links and pinned comment', async () => {
+  const i = await make(pack.id, 'Full item', { owner_id: mem, description: 'x' });
+  await db.query(`update pm_items set acceptance = 'It holds 50 A' where id = $1`, [i.id]);
+  for (const t of ['Cut the bar', 'Bend it']) await by(mem, 'pm_add_check', i.id, crypto.randomUUID(), t);
+  for (let k = 0; k < 30; k++) await by(mem, 'pm_comment', i.id, `Comment number ${k}`, []);
+  await by(admin, 'pm_pin_comment', (await one(`select id from pm_comments where item_id = $1 and body = 'Comment number 3'`, [i.id])).id, true);
+  const link = (await one(`insert into pm_resources (project_id, url, title) values ($1, 'https://example.com/spec', 'The spec') returning id`, [pack.id])).id;
+  await db.query('insert into pm_resource_links (project_id, resource_id, item_id) values ($1, $2, $3)', [pack.id, link, i.id]);
+  const got = await good(mem, 'get_item', { id: i.key });
+  assert.equal(got.done_means, 'It holds 50 A');
+  assert.deepEqual(got.steps.map((s) => s.step), ['Cut the bar', 'Bend it']);
+  assert.deepEqual(got.files.map((f) => [f.name, f.at]), [['The spec', 'https://example.com/spec']]);
+  assert.equal(got.pinned[0].text, 'Comment number 3', 'pinned stays, though it is older than the comments shown');
+  assert.deepEqual([got.comments.length, got.comments.at(-1).text, got.comments_in_all], [20, 'Comment number 29', 30]);
+  // the same moves the page offers: a person who may only look gets none
+  await db.query(`update pm_projects set team_role_id = (select id from pm_roles where project_id = $1 and key = 'viewer') where id = $1`, [pack.id]);
+  const looker = await good(other, 'get_item', { id: i.key });
+  assert.equal(looker.can_move_to, undefined);
+  await no(/can't make that move/, other, 'update_item', { id: i.key, changes: { state: got.can_move_to[0] } });
+  await db.query(`update pm_projects set team_role_id = (select id from pm_roles where project_id = $1 and key = 'contributor') where id = $1`, [pack.id]);
+  await people('get_item', { id: i.key });
+});
+
+await test('G: search looks in order comments the person may read; steps can be ticked by their words or number', async () => {
+  await by(treas, 'os_add_comment', 'request', theirs, 'Waiting for the narwhal quote');
+  assert.ok((await good(mem, 'search', { q: 'narwhal' })).results.some((r) => r.id === 'QO-1'));
+  const draft = (await one(`select id from requests where request_number = 'QO-2'`)).id;
+  await by(other, 'os_add_comment', 'request', draft, 'My narwhal draft');
+  assert.ok(!(await good(mem, 'search', { q: 'narwhal' })).results.some((r) => r.id === 'QO-2'), 'someone else\'s draft');
+  const i = await make(pack.id, 'Steps', { owner_id: mem });
+  for (const t of ['Drill', 'Sand', 'Sand']) await by(mem, 'pm_add_check', i.id, crypto.randomUUID(), t);
+  const done = async () => (await all('select done from pm_checklist where item_id = $1 order by sort, id', [i.id])).map((r) => r.done);
+  const r = await good(mem, 'update_item', { id: i.key, changes: { tick: ['drill'] } });
+  assert.match(r.done, /because a step was ticked/, 'as on the page, the work starts');
+  assert.deepEqual(await done(), [true, false, false]);
+  await no(/More than one step/, mem, 'update_item', { id: i.key, changes: { tick: ['Sand'] } });
+  await good(mem, 'update_item', { id: i.key, changes: { tick: ['3'], untick: ['Drill'] } });
+  assert.deepEqual(await done(), [false, false, true]);
+  await no(/no step "Paint"/, mem, 'update_item', { id: i.key, changes: { tick: ['Paint'], title: 'Half done' } });
+  assert.equal((await row(i.id)).title, 'Steps', 'one part refused: nothing of it happened');
+  const waits = async (uid) => (await good(uid, 'my_work')).waiting_for_you.filter((x) => x.kind === 'order to approve').map((x) => x.id);
+  assert.deepEqual(await waits(admin), ['QO-1']);
+  assert.deepEqual(await waits(mem), [], 'a member approves nothing');
+});
+
+await test('E: short answers: 15 rows and the total, 50 at most, and the tool list says nothing twice', async () => {
+  for (let k = 0; k < 20; k++) await order(`QL-${k}`, admin, 'Ordered');
+  const r = await good(mem, 'list_orders', { state: 'Ordered' });
+  assert.deepEqual([r.orders.length, r.total, r.more], [15, 20, true]);
+  assert.equal((await good(mem, 'list_orders', { state: 'Ordered', limit: 50 })).orders.length, 20);
+  await no(/from 1 to 50/, mem, 'list_orders', { limit: 51 });
+  const list = await as(mem, () => call('ai_tools'), AI);
+  for (const t of list) assert.equal(t.inputSchema.description, undefined, t.name);
+  assert.ok(JSON.stringify(list.filter((t) => t.level === 'read')).length < 6500);
+});
+
+const event = async (title, invited, more = {}) => {
+  const id = (await one(`insert into ev_events (title, starts_at, created_by, kind) values ($1, now() + interval '3 days', $2, 'event') returning id`, [title, admin])).id;
+  for (const u of invited) await db.query('insert into ev_invitees (event_id, user_id) values ($1, $2)', [id, u]);
+  for (const [k, v] of Object.entries(more)) await db.query(`update ev_events set ${k} = $2 where id = $1`, [id, v]);
+  return id;
+};
+const said = (id, uid) => one('select answer, note from ev_rsvps where event_id = $1 and user_id = $2', [id, uid]);
+
+
+const orders = () => all('select request_number, status, created_by, requester, title, already_paid from requests order by created_at, request_number');
+
+// The Build Space with its forms
+const build = await by(admin, 'pm_save_project', null, { key: 'QB', name: 'Quick build', template_id: (await one(`select id from pm_templates where name like 'Build%'`)).id });
+await db.query(`update pm_projects set visibility = 'team' where id = $1`, [build.id]);
+await test('J: a Build request asks its form\'s questions, takes the answers, and says a file is still to be added', async () => {
+  const r0 = await no(/Material \(needed: PLA/, mem, 'create_item', { title: 'Duct', space: 'Quick build' });
+  assert.match(r0.error, /Nothing was created/);
+  await no(/isn't one of the choices/, mem, 'create_item', { title: 'Duct', space: 'Quick build', due: '2031-01-01', answers: { Material: 'Steel' } });
+  await no(/no question "Colour"/, mem, 'create_item', { title: 'Duct', space: 'Quick build', answers: { Colour: 'Red' } });
+  assert.equal((await one('select count(*)::int c from pm_items where project_id = $1', [build.id])).c, 0);
+  const r = await good(mem, 'create_item', { title: 'Duct', space: 'Quick build', due: '2031-01-01', answers: { material: 'PLA', 'How many': 3 } });
+  assert.match(r.still_to_add, /Model \(needed\)/);
+  assert.match(r.tell_them, /can't add files or pictures.*projects\/item\/QB-1/);
+  const got = await good(mem, 'get_item', { id: r.key });
+  assert.deepEqual([got.answers.Material, got.answers['How many'], got.due], ['PLA', 3, '2031-01-01']);
+  const mine = await good(mem, 'create_item', { title: 'In my own Space' });
+  assert.match(mine.done, /in Pack space/, 'without a Space: their subsystem\'s, and it says so');
+  await no(/Say which Space/, other, 'create_item', { title: 'Where?' });
+  await no(/no Space "Hidden space"/, mem, 'create_item', { title: 'x', space: 'Hidden space' });
+  assert.doesNotMatch((await ai(mem, 'create_item', { title: 'x', space: 'Nope' })).error, /Hidden/);
+  await onlyFor('projects', 'create_item', { title: 'x' });
+});
+
+console.log(`\n${passed} passed`);
+process.exit(process.exitCode || 0);
