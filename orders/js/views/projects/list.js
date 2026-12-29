@@ -13,6 +13,8 @@ import { bindInline } from './inline.js';
 import { bindSelection } from './select.js';
 import { describeLinks } from '../../related.js';
 import { appUrl } from '../../../../shared/onesolar.js';
+import { loadDivisionColors } from '../../../../shared/look.js';
+import { supabase } from '../../supabase.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
 import { quickAdd, addUnderButton, bindAddUnder } from './quick.js';
 import { quickOf, quickFilter, quickCounts, recount, quickBar, quickEmpty, bindQuick, setQuick } from './quickFilters.js';
@@ -95,6 +97,7 @@ export function fromAddress(query, b) {
 }
 export async function renderList(el, scope) {
   const { b, project, cfg } = scope;
+  if (!project) loadDivisionColors(supabase);   // each row's Space has its division's color
   const st = stateOf(project?.id || '');
   const on = quickOf(scope);   // first: it tidies ?quick= out of the address
   const query = scope.params?.query;
@@ -130,7 +133,7 @@ export async function renderList(el, scope) {
   const views = [...readySearches(recentItems().map((r) => r.key)), ...viewsFor(await loadViews(), 'list', project?.id)];
   if (st.view === undefined) applyView(st, pickView(views.filter((v) => !v.ready), null, b.me));
   const current = views.find((v) => v.id === st.view) || null;
-  const defaults = project ? ['key', 'title', 'status', 'owner', 'priority', 'due_date'] : ['key', 'title', 'project', 'status', 'owner', 'due_date'];
+  const defaults = project ? ['title', 'status', 'owner', 'priority', 'due_date'] : ['title', 'project', 'status', 'owner', 'due_date'];
   const columns = st.columns || defaults;
   const custom = (cfg?.fields || []).filter((f) => !f.archived_at).map((f) => [`cf.${f.key}`, f.name]);
 
@@ -199,7 +202,7 @@ export async function renderList(el, scope) {
     e.target.setAttribute('aria-pressed', String(st.picking));
     if (!st.picking) document.querySelector('.pm-bulkbar [data-b="clear"]')?.click();
   });
-  bindViewPicker(el, { b, kind: 'list', projectId: project?.id, views, current, getConfig: () => ({ filter_state: st.f, sort: st.sort, dir: st.dir, columns, tree: st.tree }),
+  bindViewPicker(el, { b, kind: 'list', projectId: project?.id, views, current, getConfig: () => ({ filter_state: st.f, sort: st.sort, dir: st.dir, columns: st.columns, tree: st.tree }),
     onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });
   el.querySelector('[data-sort]').onchange = (e) => (([st.sort, st.dir] = e.target.value.split(':')), changed());
   el.querySelectorAll('[data-page]').forEach((n) => (n.onclick = () => ((st.page = Number(n.dataset.page)), scope.rerender())));

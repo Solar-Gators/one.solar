@@ -13,8 +13,8 @@ export const QUICKS = [
   ['mine', 'Mine', 'Items you own', 'Nothing here is yours.', 'yours', 'me'],
   ['week', 'Due this week', 'Due today or in the next 7 days', 'Nothing is due in the next 7 days.', 'due in the next 7 days', 'events'],
   ['late', 'Late', 'Past their due date and not finished', 'Nothing is late.', 'late', 'clock'],
-  ['blocked', 'Blocked', 'Flagged as blocked', 'Nothing is blocked.', 'blocked', 'stop'],
-  ['noowner', 'No owner', 'Nobody has taken these yet', 'Everything has an owner.', 'without an owner', 'plus'],
+  ['blocked', 'Blocked', 'Flagged as blocked', 'Nothing is blocked.', 'blocked', 'hourglass'],
+  ['noowner', 'No owner', 'Nobody has taken these yet', 'Everything has an owner.', 'without an owner', 'hand'],
 ];
 const known = (k) => QUICKS.some(([x]) => x === k);
 const slot = (scope) => scope.project?.id || 'all';

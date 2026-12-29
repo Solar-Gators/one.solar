@@ -150,25 +150,22 @@
   .pm-rows tr[data-item]:not([hidden]) { display: flex; flex-wrap: wrap; gap: 5px 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); }
   .pm-rows tr[data-item]:last-child { border-bottom: 0; }
   .pm-rows td { display: none; padding: 0; border: 0; height: auto; font-size: 13px; }
-  .pm-rows td:is([data-col="title"], [data-col="status"], [data-col="due_date"], [data-col="project"], [data-col="owner"]) { display: block; }
+  .pm-rows td:is([data-col="title"], [data-col="status"], [data-col="due_date"], [data-col="owner"]) { display: block; }
   .pm-rows td:is([data-col="status"], [data-col="due_date"], [data-col="owner"]) { white-space: nowrap; }
   .pm-rows td[data-col="title"] { flex: 1 0 100%; width: 100%; }
   .pm-rows .pm-tree-row.pm-tree-row td[data-col="title"] { padding-left: calc(var(--depth, 0) * 16px); }
   .is-picking .pm-rows td.pm-sel-cell { display: block; width: 24px; }
   .is-picking .pm-rows td[data-col="title"] { flex: 1 1 calc(100% - 40px); width: auto; }
-  .pm-rows .pm-t { align-items: center; gap: 2px 6px; }
-  .pm-rows .pm-t-lead > :not(button) { display: none; }
-  .pm-rows .pm-t-lead:not(:has(button)) { display: none; }
-  .pm-rows .pm-t-main { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .pm-rows .pm-t { flex-wrap: wrap; gap: 4px 10px; }
+  .pm-rows .pm-t .pm-t-stuck { flex: 1 0 100%; max-width: none; margin: 0; padding-left: 34px; justify-content: flex-start; }
+  .pm-rows .pm-t-main { flex: 1 1 60%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   .pm-rows .pm-t-main > a { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--text); }
   .pm-rows .pm-t-under { flex: 1 0 100%; margin-top: 1px; }
   .pm-rows .pm-add-under { display: none; }
-  .pm-rows td[data-col="due_date"] { order: 2; }
+  .pm-rows td[data-col="due_date"] { order: 3; }
   .pm-rows td[data-col="due_date"] .muted { font-size: 0; }
   .pm-rows td[data-col="due_date"] .muted::after { content: 'No date'; font-size: 13px; }
-  .pm-rows td[data-col="project"] { order: 3; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pm-rows td[data-col="owner"] { order: 4; margin-left: auto; }
-  .pm-rows td[data-col="owner"] :is(.pm-ie, .pm-ie-ro):has(.pm-avatar:not(.is-none)) { font-size: 0; }
+  .pm-rows td[data-col="owner"] { order: 2; margin-left: auto; }
 }
 .pm-table tr.is-done td:not(:first-child) a { color: var(--muted); }
 .pm-table progress { width: 70px; }
@@ -1246,11 +1243,28 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-mine-more .table-wrap { margin: 8px 0 0; }
 
 /* 101: titles that line up, with what's linked under them; filters with counts above a List; Space updates */
-.pm-t { display: flex; gap: 8px; align-items: flex-start; }
+.pm-t { display: flex; gap: 10px; align-items: center; }
 .pm-t-lead { flex: none; display: inline-flex; align-items: center; min-height: 20px; }
 .pm-t-main { min-width: 0; overflow-wrap: anywhere; }
-.pm-t-main > a { text-decoration: none; }
-.pm-t-under { display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: center; margin-top: 3px; font-size: 12.5px; }
+.pm-t-main > a { color: var(--text); font-weight: 600; text-decoration: none; }
+.pm-t-main > a:hover { text-decoration: underline; }
+.pm-t-stuck { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; flex: 0 1 auto; max-width: 45%; margin-left: auto; }
+.pm-t-stuck > span { max-width: 100%; padding: 1px 8px; border-radius: 6px; }
+.pm-t-key { color: var(--muted); font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pm-t-stuck > .tone-red { border-color: var(--st-danger-bd); }
+.pm-t-stuck > .tone-amber { border-color: var(--st-warning-bd); }
+.pm-t-stuck > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-list-space { display: inline-flex; align-items: center; gap: 7px; color: var(--text); white-space: nowrap; }
+.pm-table td > .pm-list-space:hover { text-decoration: underline; }
+/* whose it is: the name beside the pointer, or while the button has the keyboard */
+[data-col="owner"] :is(.pm-ie, .pm-ie-ro) { position: relative; overflow: visible; }
+.pm-who { position: absolute; z-index: 5; right: calc(100% + 4px); top: 50%; transform: translateY(-50%); padding: 4px 9px; border-radius: var(--r); background: var(--text); color: var(--surface); font-size: 12.5px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; }
+:is(.pm-ie, .pm-ie-ro):is(:hover, :focus-visible) > .pm-who { opacity: 1; }
+@media (min-width: 761px) and (hover: hover) {   /* nothing set: silent until you come to that row */
+  .pm-rows :is([data-col="due_date"], [data-col="priority"]) .muted { opacity: 0; }
+  .pm-rows tr:is(:hover, :focus-within) :is([data-col="due_date"], [data-col="priority"]) .muted { opacity: 1; }
+}
+.pm-t-under { display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: center; margin-top: 1px; font-size: 12.5px; }
 .pm-t-under a { color: var(--muted); text-decoration: none; white-space: nowrap; }
 .pm-t-under a:hover { text-decoration: underline; }
 .pm-t-under .is-blue { color: var(--st-info-fg); }
@@ -1262,7 +1276,6 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-quick button:hover { background: var(--surface-2); }
 .pm-quick button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: var(--surface); }
 .pm-quick button[aria-pressed="true"] b { color: inherit; }
-.pm-quick .is-late:not([aria-pressed="true"]) .os-ico { color: var(--red); }
 .pm-quick-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 16px; }
 .pm-quick-row > p { margin: 6px 0 10px; }
 .pm-quick-row > .pm-subtabs { margin-bottom: 10px; }
