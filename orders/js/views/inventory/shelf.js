@@ -5,8 +5,10 @@
  */
 import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
+import { kindTile, levelBar } from '../../../../shared/look.js';
+import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
-import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot } from '../../inventory/simple.js';
+import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf } from '../../inventory/simple.js';
 import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
 import { matches } from './items.js';
 import { askPlace } from './place.js';
@@ -19,8 +21,7 @@ import { downloadWorkbook, catalogSheet, stockSheet, lowStockSheet, fileDate } f
 const VIEW = 'onesolar:inv-view';
 const GENERAL = { use_for: 'general', division_id: null, subsystem_id: null };
 const isoDay = (d) => d.toLocaleDateString('en-CA');
-const TONE = { ok: 'green', low: 'amber', out: 'red' };
-const toneOf = (l) => (l.label === 'Last one' ? 'gray' : TONE[l.key]);
+const LOW = 'Running low or out';
 const RANK = { out: 0, low: 1, ok: 2 };
 
 export async function renderInvShelf(el, ctx) {
@@ -41,7 +42,7 @@ export async function renderInvShelf(el, ctx) {
   const items = b.items.filter((i) => i.status !== 'archived')
     .sort((x, y) => RANK[levelOf(x).key] - RANK[levelOf(y).key] || x.name.localeCompare(y.name));   // kept while they tap: rows don't jump
   const chem = new Set(items.filter((i) => isChemical(i, catName.get(i.category_id))).map((i) => i.id));
-  const group = new Map(items.map((i) => [i.id, levelOf(i).key === 'ok' ? catName.get(i.category_id) || 'Everything else' : 'Running low or out']));   // also kept while they tap
+  const group = new Map(items.map((i) => [i.id, levelOf(i).key === 'ok' ? catName.get(i.category_id) || 'Everything else' : LOW]));   // also kept while they tap
   const isLow = (i) => levelOf(i).key !== 'ok';
 
   // On the way, and what Orders says arrived but nobody put into inventory (so nothing slips past).
@@ -73,7 +74,7 @@ export async function renderInvShelf(el, ctx) {
   if (!['chem', 'low', 'all'].includes(view) || (view === 'chem' && !chem.size)) view = chem.size ? 'chem' : 'all';
   let q = ctx.params.query?.get('q') || '';
 
-  el.innerHTML = `${takeFlash()}<div data-made></div>${header('Inventory', 'Used one up? Tap "Used 1". That\'s all it takes.',
+  el.innerHTML = `${takeFlash()}<div data-made></div>${header('Inventory', '',
     `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
     ${load.note()}
     ${orders.size ? `<div class="shelf-orders">${arrivedBox()}${comingBox()}</div>` : ''}
@@ -86,7 +87,6 @@ export async function renderInvShelf(el, ctx) {
         ${[['chem', 'Chemicals'], ['low', 'Running low'], ['all', 'Everything']].map(([k, l]) => `<button type="button" data-view="${k}">${l} <span data-n="${k}"></span></button>`).join('')}
       </div>
     </div>
-    <div data-low-bar></div>
     <ul class="shelf" data-shelf></ul>`;
   const list = el.querySelector('[data-shelf]');
 
@@ -103,18 +103,30 @@ export async function renderInvShelf(el, ctx) {
     if (days < 0) return `<span class="shelf-warn">expired ${esc(fmtDate(left))}</span>`;
     return days <= Number(b.settings.expiryWarnDays || 30) ? `<span class="shelf-warn">expires ${esc(fmtDate(left))}</span>` : `expires ${esc(fmtDate(left))}`;
   };
+  /** Its photo, over the icon for what it is (which stays when the photo can't be loaded). */
+  const pictureHtml = (i) => {
+    const photo = /^https:/i.test(i.image_url || '') && safeHref(i.image_url);
+    return `<span class="shelf-pic">${kindTile(pictureOf(i, catName.get(i.category_id)), { size: 'lg', name: '' })}${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
+  };
+  /** How much is left against the amount to keep; without that amount, only a word when there is something to say. Whoever manages Inventory presses it to set the amount. */
+  const levelHtml = (i, l) => {
+    const keep = Number(i.reorder_point) || 0, word = l.label === 'Good' ? '' : l.label;
+    const html = levelBar(Number(i.available) || 0, keep, { state: l.key, word }) || (word ? `<span class="os-level is-${l.key}"><span class="os-level-word"><b>${esc(word)}</b></span></span>` : '');
+    if (!can.manage()) return html;
+    const says = `${i.name}: ${[word, keep ? `keep ${plainQty(keep, i.unit)}` : 'no low level yet'].filter(Boolean).join(', ')}. ${keep ? 'Change' : 'Set'} when this counts as low`;
+    return `<button type="button" class="shelf-level" data-level="${esc(i.id)}" title="${keep ? 'Change' : 'Set'} when this counts as low" aria-label="${esc(says)}">${html}${keep ? '' : '<span class="shelf-set">Set a low level</span>'}</button>`;
+  };
   const row = (i) => {
     const l = levelOf(i);
     const have = Number(i.available) || 0;
     const r = runs.get(i.id);
-    const bits = [i.description ? `<span class="shelf-note">${esc(i.description)}</span>` : '', esc(whereOf(i)), expiryOf(i), r && have > 0 ? `${esc(roughly(r.days))} left` : '', Number(i.unusable) ? `${esc(plainQty(i.unusable, i.unit))} can't be used` : ''].filter(Boolean);
+    const bits = [i.description ? `<span class="shelf-note">${esc(i.description)}</span>` : '', esc(whereOf(i)), expiryOf(i), r && have > 0 ? `${esc(roughly(r.days))} left` : '', Number(i.unusable) ? `${esc(plainQty(i.unusable, i.unit))} can't be used` : '',
+      l.coming ? 'more on the way' : l.key !== 'ok' ? `<button type="button" class="link-btn" data-order="${esc(i.id)}" aria-label="Order ${esc(i.name)}">Order</button>` : ''].filter(Boolean);
     return `<li class="shelf-row is-${l.key}" data-id="${esc(i.id)}">
+      ${pictureHtml(i)}
       <div class="shelf-what"><a href="${itemHref(i.id)}">${esc(i.name)}</a>${i.hazardous ? ' <span class="inv-hazard-dot" title="Hazardous" aria-label="Hazardous">⚠</span>' : ''}
         <div class="muted small">${bits.join(' · ')}</div></div>
-      <div class="shelf-state">${can.manage()
-        ? `<button type="button" class="chip chip-tone tone-${toneOf(l)} shelf-level" data-level="${esc(i.id)}" title="Change when this counts as low">${esc(l.label)}</button>`
-        : `<span class="chip chip-tone tone-${toneOf(l)}">${esc(l.label)}</span>`}${l.coming ? '<span class="muted small">more on the way</span>'
-        : l.key !== 'ok' ? `<button type="button" class="link-btn small" data-order="${esc(i.id)}">Order more</button>` : ''}</div>
+      <div class="shelf-state">${levelHtml(i, l)}</div>
       <div class="shelf-count">
         ${can.use() ? `<button type="button" class="shelf-btn shelf-minus" data-take="${esc(i.id)}" ${have > 0 ? '' : 'disabled'} aria-label="Used one ${esc(i.name)}"><b>−</b> Used 1</button>` : ''}
         <strong aria-live="polite">${esc(plainQty(have, i.unit))}</strong>
@@ -128,17 +140,23 @@ export async function renderInvShelf(el, ctx) {
     const n = { chem: chem.size, low: items.filter(isLow).length, all: items.length };
     el.querySelectorAll('[data-n]').forEach((s) => (s.textContent = n[s.dataset.n]));
     el.querySelectorAll('[data-view]').forEach((t) => t.setAttribute('aria-pressed', String(!q && t.dataset.view === view)));
-    const toOrder = items.filter((i) => isLow(i) && !levelOf(i).coming);
-    el.querySelector('[data-low-bar]').innerHTML = view === 'low' && !q && toOrder.length
-      ? `<div class="shelf-low-bar"><span>${toOrder.length} thing${toOrder.length === 1 ? '' : 's'} to order</span><button type="button" class="btn" data-order-all>Start the order</button></div>` : '';
+    const all = list.querySelector('[data-order-all]');
+    if (all) {
+      all.hidden = !toOrder().length;
+      all.textContent = toOrder().length === 1 ? 'Order it' : `Order all ${toOrder().length}`;
+    }
   };
+  /** What is low here and not on its way yet. */
+  const toOrder = () => shown().filter((i) => isLow(i) && !levelOf(i).coming);
+  const headHtml = (g) => `<li class="shelf-group"><h2>${esc(g)}</h2>${g === LOW ? '<button type="button" class="btn btn-primary" data-order-all></button>' : ''}</li>`;
   const draw = () => {
     const rows = shown();
-    const plainList = q || view === 'low' || new Set(rows.map((i) => group.get(i.id))).size < 2;
-    const heads = ['Running low or out', ...[...new Set(rows.map((i) => group.get(i.id)))].filter((g) => !['Running low or out', 'Everything else'].includes(g)).sort(), 'Everything else'];
-    list.innerHTML = rows.length ? (plainList ? rows.map(row).join('') : heads.map((g) => {
+    const names = new Set(rows.map((i) => group.get(i.id)));
+    const plainList = q || (view !== 'low' && names.size < 2 && !names.has(LOW));
+    const heads = [LOW, ...[...new Set(rows.map((i) => group.get(i.id)))].filter((g) => ![LOW, 'Everything else'].includes(g)).sort(), 'Everything else'];
+    list.innerHTML = rows.length ? (plainList ? rows.map(row).join('') : view === 'low' ? headHtml(LOW) + rows.map(row).join('') : heads.map((g) => {
       const mine = rows.filter((i) => group.get(i.id) === g);
-      return mine.length ? `<li class="shelf-group"><h2>${esc(g)}</h2></li>${mine.map(row).join('')}` : '';
+      return mine.length ? headHtml(g) + mine.map(row).join('') : '';
     }).join(''))
       : `<li class="empty">${q ? `Nothing called "${esc(q)}".` : view === 'low' ? 'Nothing is running low.' : `Nothing here yet.${can.receive() ? ' <a href="#/inventory/first-count">Count a shelf</a> or use + Add item.' : ''}`}</li>`;
     counts();
@@ -147,7 +165,7 @@ export async function renderInvShelf(el, ctx) {
   const redraw = (i) => {
     const li = list.querySelector(`[data-id="${CSS.escape(i.id)}"]`);
     if (!li) return counts();
-    const focus = li.contains(document.activeElement) ? ['take', 'add', 'gone'].find((k) => document.activeElement.dataset[k]) : '';
+    const focus = li.contains(document.activeElement) ? ['take', 'add', 'gone', 'level'].find((k) => document.activeElement.dataset[k]) : '';
     li.outerHTML = row(i);
     if (focus) list.querySelector(`[data-${focus}="${CSS.escape(i.id)}"]:not(:disabled)`)?.focus();
     counts();
@@ -296,7 +314,9 @@ export async function renderInvShelf(el, ctx) {
     draw();
   });
   const byId = (id) => items.find((i) => i.id === id);
+  list.addEventListener('error', (e) => e.target.closest?.('.shelf-pic') && e.target.remove(), true);   // a photo that can't be loaded: its icon is under it
   list.addEventListener('click', (e) => {
+    if (e.target.closest('[data-order-all]')) return order(toOrder());
     const t = e.target.closest('[data-take], [data-add], [data-gone], [data-order], [data-level], [data-edit]');
     if (!t) return;
     const { take: one, add: more, gone, order: buy, level: lvl } = t.dataset;
@@ -307,7 +327,6 @@ export async function renderInvShelf(el, ctx) {
     else if (gone) take(byId(gone), Infinity);
     else order([byId(buy)]);
   });
-  el.querySelector('[data-low-bar]').addEventListener('click', (e) => e.target.closest('[data-order-all]') && order(items.filter((i) => isLow(i) && !levelOf(i).coming)));
   shortListClicks(el);
   el.querySelector('.shelf-orders')?.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-arrived]');
