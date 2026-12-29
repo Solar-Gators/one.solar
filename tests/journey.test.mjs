@@ -2,9 +2,20 @@
  * The words and the steps for where a request is (orders/js/journey.js), in every state it can be in.
  *   node --test tests/journey.test.mjs
  */
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+
+let passed = 0;
+async function test(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}\n    ${String(err.message).split('\n').slice(0, 14).join('\n    ')}`);
+    process.exitCode = 1;
+  }
+}
 
 const storage = { getItem: () => null, setItem() {}, removeItem() {} };
 Object.assign(globalThis, { sessionStorage: storage, localStorage: storage, location: { search: '', hash: '#/x', origin: 'http://x', pathname: '/' } });
@@ -22,7 +33,7 @@ const WHO = { people: [], names: { lee: 'Lee Lead', kim: 'Kim Chief' }, buyer: '
 const names = (r, who = WHO) => steps(r, who).steps.map((s) => s.name);
 const text = (html) => html.replace(/<[^>]*>/g, '');
 
-test('one approver is named, several are the role', () => {
+await test('one approver is named, several are the role', () => {
   const one = make({ status: 'Submitted', standing: { anyone: true, can: ['lee'] } });
   assert.deepEqual(approver(one, WHO), { name: 'Lee Lead' });
   assert.equal(whereNow(one, WHO).text, 'Lee is approving it');
@@ -35,7 +46,7 @@ test('one approver is named, several are the role', () => {
   assert.match(nextWords(one, undefined).html, /a Chief Engineer approves it, or asks for a fix\. Then the Treasurer buys it\./);
 });
 
-test('two who both have to approve are two steps; who said yes comes first', () => {
+await test('two who both have to approve are two steps; who said yes comes first', () => {
   const plan = { type: 'people', needAll: true, people: ['kim', 'lee'], submitted_at: '2026-01-01T00:00:00Z' };
   const r = make({ status: 'Submitted', approval_plan: plan, approvals: [said('Lee Lead', 'approve', '', 'lee')] });
   const s = steps(r, WHO);
@@ -48,7 +59,7 @@ test('two who both have to approve are two steps; who said yes comes first', () 
   assert.match(nextWords(three, WHO).html, /2 people have to approve it/);
 });
 
-test('on the way: how long, how much of it came, and slow after two weeks', () => {
+await test('on the way: how long, how much of it came, and slow after two weeks', () => {
   const r = make({ status: 'Ordered', order: { order_date: day(-5) }, approvals: [said('Lee Lead', 'approve')] });
   assert.equal(daysOnTheWay(r), 5);
   assert.deepEqual([whereNow(r).text, whereNow(r).done, whereNow(r).of, whereNow(r).slow], ['On the way, 5 days so far', 3, 4, false]);
@@ -60,7 +71,7 @@ test('on the way: how long, how much of it came, and slow after two weeks', () =
   assert.match(nextWords(part).html, /the rest comes to the receiving room/);
 });
 
-test('sent back, rejected and cancelled: where it stopped, and the words said about it', () => {
+await test('sent back, rejected and cancelled: where it stopped, and the words said about it', () => {
   const back = make({ status: 'Changes Requested', approvals: [said('Lee Lead', 'request_changes', 'Use <3 mm>')] });
   assert.equal(steps(back).back, true);
   assert.equal(whereNow(back).back, true);
@@ -77,7 +88,7 @@ test('sent back, rejected and cancelled: where it stopped, and the words said ab
   assert.match(nextWords(late).html, /Sold out/);
 });
 
-test('somebody paid for it themself: it ends at "Paid back" and is never on the way', () => {
+await test('somebody paid for it themself: it ends at "Paid back" and is never on the way', () => {
   const r = make({ status: 'Received', already_paid: true, approvals: [said('Lee Lead', 'approve')], order: { order_date: day(-2) } });
   assert.deepEqual(names(r), ['Sent', 'Approved', 'Paid back']);
   assert.deepEqual([whereNow(r).text, whereNow(r).done, whereNow(r).of], ['To be paid back', 2, 3]);
@@ -89,7 +100,7 @@ test('somebody paid for it themself: it ends at "Paid back" and is never on the 
   assert.deepEqual(names(make({ status: 'Submitted', already_paid: true })), ['Sent', 'Approval', 'Paid back']);
 });
 
-test('the rest: what is bought, a draft, and what is here', () => {
+await test('the rest: what is bought, a draft, and what is here', () => {
   assert.equal(whatIs(base), '4 × Hall sensor and 1 more item');
   assert.equal(whatIs({ items: [{ item_name: 'Kit', quantity: 1 }] }), 'Kit');
   assert.equal(whatIs({ items: [{}] }), '');
@@ -102,3 +113,5 @@ test('the rest: what is bought, a draft, and what is here', () => {
   assert.equal(nextWords(here), null);
   assert.equal(text(steps(here).steps[3].name), 'Arrived');
 });
+
+console.log(`${passed} passed`);
