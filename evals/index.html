@@ -940,14 +940,14 @@ const placesOfUser = uid => personOrg.filter(r => r.user_id === uid).sort((a, b)
 const mainSubsystem = uid => { const r = placesOfUser(uid).find(x => x.subsystem_id); return r ? orgSubNames.get(r.subsystem_id) || "" : ""; };
 const mainDivision = uid => { const r = placesOfUser(uid)[0]; return r ? orgDivNames.get(r.division_id) || "" : ""; };
 /** Their main subsystem as the evals' Subsystem list spells it ("" if it isn't on that list). */
-const subsystemFor = uid => { if (orgSubs.length) return mainSubsystem(uid); const m = lc(mainSubsystem(uid)).trim(); return !m ? "" : subsystemList.length ? (subsystemList.find(x => lc(x).trim() === m) || "") : mainSubsystem(uid); };
+const subsystemFor = uid => { if (orgSubs.length) return mainSubsystem(uid); const m = low(mainSubsystem(uid)).trim(); return !m ? "" : subsystemList.length ? (subsystemList.find(x => low(x).trim() === m) || "") : mainSubsystem(uid); };
 const shareSubsystem = (a, b) => { const mine = new Set(placesOfUser(a).map(r => r.subsystem_id).filter(Boolean)); return placesOfUser(b).some(r => r.subsystem_id && mine.has(r.subsystem_id)); };
 /** The form variant named after someone's main division ("Electrical" → "Electrical CE"), if there is one. */
 function variantForDivision(kids, uid){
-  const d = lc(mainDivision(uid)).trim();
+  const d = low(mainDivision(uid)).trim();
   if (!d) return null;
-  const bare = t => lc(t.name).replace(/\s*\bce\b\s*$/, "").trim();
-  return kids.find(t => bare(t) === d) || kids.find(t => lc(t.name).includes(d) || d.includes(bare(t))) || null;
+  const bare = t => low(t.name).replace(/\s*\bce\b\s*$/, "").trim();
+  return kids.find(t => bare(t) === d) || kids.find(t => low(t.name).includes(d) || d.includes(bare(t))) || null;
 }
 /** A Subsystem dropdown from that list. A saved value that isn't on the list (older evals) stays as a choice. */
 function subsystemControl(attrs, value, label = "Subsystem", required = false){
@@ -990,7 +990,7 @@ const S = e => e?.type_settings || typeById(e?.type_id)?.settings || DEFAULT_SET
 const OTHER = "__other__";
 const typeUsesDivisions = s => !!s && !(s.form?.variants && variantsOf(s.form.track).length && !/division/i.test(L(s, "variant")));
 const usesOrg = s => orgDivs.length > 0 && typeUsesDivisions(s);
-const sameName = (a, b) => lc(a || "").trim().replace(/\s+/g, " ") === lc(b || "").trim().replace(/\s+/g, " ");
+const sameName = (a, b) => low(a || "").trim().replace(/\s+/g, " ") === low(b || "").trim().replace(/\s+/g, " ");
 function orgSubOptions(divId, value, other){
   const ss = orgSubs.filter(x => x.division_id === divId);
   return `<option value="">${!divId ? "Pick your division first" : ss.length ? "Pick your subsystem" : "None in this division"}</option>`
@@ -1038,7 +1038,9 @@ function orgPickChange(t){
   return true;
 }
 const L = (s, k) => s?.labels?.[k] || DEFAULT_SETTINGS.labels[k];
-/** Lower case for the middle of a sentence; words in capitals (CE) stay. */
+/** Lower case for comparing names ("BMS" is "bms"). For words people read: lc. */
+const low = s => String(s || "").toLowerCase();
+/** Lower case for the middle of a sentence; words in capitals (CE) stay. Never for comparing: low. */
 const lc = s => String(s || "").replace(/[^\s]+/g, w => /^[A-Z]{2,}('s)?$/.test(w) ? w : w.toLowerCase());
 const typeName = e => typeById(e?.type_id)?.name || "Member eval";
 const stageOk = (status, need) => need === "draft" ? true : need === "final" ? status === "final" || status === "shared" : need === "shared" ? status === "shared" : false;
@@ -1688,7 +1690,7 @@ async function loadSummary(force=false){
     place there), so it matches Admin. Someone not listed there keeps what their eval says, read loosely: spelling
     and punctuation don't matter ("Aero-Structures" = "Aero / Structures"), and a division's name typed as the
     subsystem ("Electrical") counts as that division. `admin` / `placed` let the page say which. */
-const orgKey = s => lc(s || "").replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
+const orgKey = s => low(s || "").replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
 function placeEval(e){
   if (!orgDivs.length || !typeUsesDivisions(typeById(e.type_id || "member")?.settings)) return e;
   const who = e.subject_id || e.member_id || (e.kind === "self" ? e.evaluator_id : null);
