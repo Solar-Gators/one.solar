@@ -20,5 +20,7 @@ export const fromEarlier = (n) => (n > 0 ? n === 1 ? '1 from an earlier season' 
 const waitsForDelivery = (r) => r.kind === 'queue' && r.href === 'orders/#/treasurer' && /Awaiting delivery$/.test(r.note || '');
 /** Where a line of "Waiting on you" goes: the Queue has two lists on one page, so what waits for delivery opens at that one. */
 export const whereTo = (r) => (waitsForDelivery(r) ? `${r.href}?show=delivery` : r.href);
+/** Its title or note in the words of the pages: the database says "awaiting delivery", the list is called "On the way". */
+export const lineWords = (text) => String(text ?? '').replace(/^(\d+ orders?) awaiting delivery$/, '$1 on the way').replace(/Awaiting delivery$/, 'On the way');
 /** The same line's note, saying how many of them are older. ordered: this season's (null: not known). */
-export const noteOf = (r, ordered = null) => [r.note, waitsForDelivery(r) && ordered !== null ? fromEarlier(r.count - ordered) : ''].filter(Boolean).join(' · ');
+export const noteOf = (r, ordered = null) => [lineWords(r.note), waitsForDelivery(r) && ordered !== null ? fromEarlier(r.count - ordered) : ''].filter(Boolean).join(' · ');

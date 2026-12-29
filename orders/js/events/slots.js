@@ -91,8 +91,6 @@ export function otherZone(tz = TEAM_TZ) {
   } catch { return ''; }
 }
 
-/** An empty answer for a poll: every slot '0'. */
-export const emptyMarks = (p) => Object.fromEntries(p.dates.map((d) => [d, NOT.repeat(slotCount(p))]));
 /** A saved answer brought in line with the poll (missing days filled with '0', other days dropped). */
 export function normalizeMarks(p, marks = {}) {
   const n = slotCount(p);

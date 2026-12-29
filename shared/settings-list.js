@@ -181,9 +181,9 @@ export const SETTINGS = [
     words: ['template', 'project template', 'space template', 'workflow template', 'starting columns', 'board columns'] },
   { id: 'spaces', name: 'Spaces', line: 'A new Space, or the settings of one', group: 'apps', app: 'Workbench', href: 'projects/#/projects/all', need: ['projects.create', 'projects.manage'],
     words: ['new space', 'project settings', 'add a project', 'space settings', 'who is in a space', 'workbench'] },
-  { id: 'sgaa', name: 'Alumni hub pages', line: 'What the team needs, updates, events, contacts', group: 'apps', app: 'Alumni hub', href: 'sgaa/#/manage', need: ['sgaa.edit'],
+  { id: 'sgaa', name: 'Alumni pages', line: 'What the team needs, updates, events, contacts', group: 'apps', app: 'Alumni', href: 'sgaa/#/manage', need: ['sgaa.edit'],
     words: ['alumni', 'alumni page', 'sgaa', 'alumni needs', 'alumni news', 'alumni contacts'] },
-  { id: 'sgaa-alumni', name: 'Approve alumni', line: 'People who signed up as an alum', group: 'apps', app: 'Alumni hub', href: 'sgaa/#/manage/alumni', need: ['sgaa.alumni'],
+  { id: 'sgaa-alumni', name: 'Approve alumni', line: 'People who signed up as an alum', group: 'apps', app: 'Alumni', href: 'sgaa/#/manage/alumni', need: ['sgaa.alumni'],
     words: ['alumni', 'accept an alum', 'alumni waiting', 'graduates'] },
 
   // ---- Behind the scenes ----

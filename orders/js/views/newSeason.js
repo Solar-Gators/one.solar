@@ -10,7 +10,7 @@ import { esc, fmtDate, fmtMoney, errorBox, setFlash, takeFlash } from '../ui.js'
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openPicker } from './projects/pick.js';
 import { ask } from '../../../shared/ask.js';
-import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
+import { groupSponsors } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
 import { leftOver, loadSeason } from './financeSeason.js';
 import { unfinished } from '../seasonMath.js';
@@ -75,7 +75,7 @@ export async function renderNewSeason(el, ctx) {
   const SUB = [
     started ? (leavers.length ? `${many(leavers.length, 'person', 'people')} still to change` : 'Done when the season started') : leavers.length || people.some((p) => p.answer) ? `${people.filter((p) => p.answer).length} of ${people.length} answered` : `${many(people.length, 'person', 'people')} to ask`,
     started ? 'Done when the season started' : plan.requests.length + open.purchases.length + open.funds.length ? `${many(plan.requests.length + open.purchases.length + open.funds.length, 'thing')} to choose` : 'Nothing left to choose',
-    positions.some((p) => !p.to) ? `${many(positions.filter((p) => !p.to).length, 'position')} empty` : 'Everyone has someone',
+    positions.some((p) => !p.to) ? `${many(positions.filter((p) => !p.to).length, 'role')} empty` : 'Everyone has someone',
     `${many(plan.spaces.reduce((n, s) => n + s.open, 0), 'open item')}`,
     started ? `Started ${fmtDate(started.at)}` : 'One button, with undo',
     "Budgets, sponsors, what's left",

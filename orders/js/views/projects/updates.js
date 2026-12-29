@@ -32,14 +32,14 @@ export function updateCard(b, project, updates) {
   if (!u && !may) return '';
   const entry = (x) => `${chip(x.health)} <span class="muted small">${esc(x.author_name || 'Someone')} ·</span> ${when(x)}<div class="rt-text">${renderRichText(x.body)}</div>`;
   return `<section class="card pm-wide pm-upd" aria-label="Space update"><div class="pm-upd-main">
-      ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this space is doing, so nobody has to ask.</p>'}
+      ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this Space is doing, so nobody has to ask.</p>'}
       ${earlier.length ? `<details><summary>Earlier updates (${earlier.length})</summary><ul>${earlier.map((x) => `<li>${entry(x)}</li>`).join('')}</ul></details>` : ''}</div>
     ${may ? '<button type="button" class="btn" data-post-update>Post an update</button>' : ''}</section>`;
 }
 
 export function bindUpdateCard(el, project, updates, done) {
   el.querySelector('[data-post-update]')?.addEventListener('click', async () => {
-    if (await askUpdate(project, updates[0], { title: `Update for ${esc(project.name)}`, label: 'What changed, and what do you need?', hint: 'Everyone who can see this space can read it.' })) done();
+    if (await askUpdate(project, updates[0], { title: `Update for ${esc(project.name)}`, label: 'What changed, and what do you need?', hint: 'Everyone who can see this Space can read it.' })) done();
   });
 }
 
@@ -81,5 +81,5 @@ export async function updateAfterStandup(b, scope) {
     return over();
   }
   await askUpdate(project, last, { title: 'Stand-up done. Post this as the update?', cancel: 'Don\'t post', text: text.slice(0, 4000),
-    label: last ? 'What changed since the last update' : 'What changed in the last two weeks', hint: 'Written from the board. Change anything. Everyone who can see this space can read it.' });
+    label: last ? 'What changed since the last update' : 'What changed in the last two weeks', hint: 'Written from the board. Change anything. Everyone who can see this Space can read it.' });
 }

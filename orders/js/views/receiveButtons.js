@@ -62,7 +62,7 @@ export function onTheWaySection(rows, config) {
   const mine = rows.filter((r) => canMark(r, config)).sort((a, b) => String(a.order?.order_date || '').localeCompare(String(b.order?.order_date || '')));
   if (!mine.length) return '';
   const vendors = (r) => [...new Set((r.items || []).map((i) => i.vendor).filter(Boolean))].join(', ');
-  return `<section class="home-block on-the-way"><h2>Waiting to arrive <span class="muted">${mine.length}</span></h2>
+  return `<section class="home-block on-the-way"><h2>On the way <span class="muted">${mine.length}</span></h2>
     <div class="table-wrap"><table class="table home-table">
       <thead><tr><th>Request</th><th>Vendor</th><th>Ordered</th><th><span class="sr-only">Arrived</span></th></tr></thead>
       <tbody>${mine.map((r, i) => `<tr${i >= SHOWN ? ' hidden data-later' : ''}><td class="home-title"><a href="#/requests/${esc(r.request_number)}" title="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</a></td>

@@ -190,7 +190,7 @@ async function importTab(box, ctx, b) {
   box.innerHTML = `<section class="card"><h2>Import a spreadsheet</h2>
       <ol class="inv-steps"><li>Pick the file (Excel or CSV). The sheet with the most rows is read; the first row with titles is the header.</li>
         <li>Check which column is which.</li><li>Fix anything flagged; nothing is saved until every row is fine.</li>
-        <li>Import. It all goes in, or none of it. Rows with a SKU already in the catalog add stock to that item.</li></ol>
+        <li>Import. It all goes in, or none of it. Rows with a code already in Inventory add stock to that item.</li></ol>
       <p><a class="btn btn-sm btn-ghost" download="inventory-template.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(template)}">Download a template</a></p>
       <div class="field"><label for="im-file">File</label><input id="im-file" type="file" accept=".xlsx,.csv,.txt" data-file></div>
       <div data-map></div><div data-check></div></section>
@@ -216,7 +216,7 @@ async function importTab(box, ctx, b) {
     const bad = rows.filter((r) => r.errors.length);
     const warn = rows.filter((r) => !r.errors.length && r.warnings.length);
     const fresh = rows.filter((r) => r.match.kind === 'new').length;
-    checkBox.innerHTML = `<div class="alert ${bad.length ? 'alert-error' : 'alert-success'}">${rows.length} rows: ${fresh} new item${fresh === 1 ? '' : 's'}, ${rows.length - fresh} matched by SKU.
+    checkBox.innerHTML = `<div class="alert ${bad.length ? 'alert-error' : 'alert-success'}">${rows.length} rows: ${fresh} new item${fresh === 1 ? '' : 's'}, ${rows.length - fresh} matched by code.
         ${bad.length ? `<strong>${bad.length} row${bad.length === 1 ? ' has' : 's have'} problems</strong>: fix the file and pick it again.` : 'Everything checks out.'}${warn.length ? ` ${warn.length} with warnings.` : ''}</div>
       <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Row</th><th>Item</th><th class="num">Qty</th><th>Location</th><th>Notes</th></tr></thead><tbody>
       ${[...bad, ...warn, ...rows.filter((r) => !r.errors.length && !r.warnings.length)].slice(0, 300).map((r) => `<tr class="${r.errors.length ? 'is-bad' : ''}"><td data-label="Row">${r.row}</td>
@@ -246,7 +246,7 @@ async function importTab(box, ctx, b) {
   });
   box.addEventListener('click', async (e) => {
     if (e.target.closest('[data-run-check]')) {
-      if (!state.mapping.name && !state.mapping.sku) return run(() => Promise.reject(new Error('Pick the column with the item names (or SKUs).')));
+      if (!state.mapping.name && !state.mapping.sku) return run(() => Promise.reject(new Error('Pick the column with the item names (or codes).')));
       state.checked = checkRows(state.sheet, state.mapping, { items: b.items, supplierParts: parts, locations: b.locations, units: b.units, categories: b.categories,
         createLocations: box.querySelector('[data-mklocs]').checked, createCategories: box.querySelector('[data-mkcats]').checked });
       drawCheck();

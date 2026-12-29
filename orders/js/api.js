@@ -8,6 +8,7 @@
 import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
 import { budgetRows } from './workflow.js';
+import { shownPermission } from '../../shared/shown-words.js';
 import { saveOnce, postOnce } from './once.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
@@ -624,11 +625,6 @@ export const api = {
 
   // ---- Request watchers (migration 016) ---------------------------------------------
 
-  /** Who watches a request (user ids), or null before migration 016. */
-  async listRequestWatchers(requestId) {
-    const { data, error } = await supabase.from('request_watchers').select('user_id').eq('request_id', requestId);
-    return error ? null : data.map((w) => w.user_id);
-  },
   /** Ids of the requests you watch (for the "Requests I watch" filter). */
   async listMyWatchedRequestIds(userId) {
     return unwrapOr([], await supabase.from('request_watchers').select('request_id').eq('user_id', userId)).map((w) => w.request_id);
@@ -942,7 +938,7 @@ export const api = {
 
   /** The list of abilities, e.g. { key: "request.review", label: "Approve requests", description }. */
   async listPermissions() {
-    return unwrap(await supabase.from('permissions').select('*').order('sort'));
+    return unwrap(await supabase.from('permissions').select('*').order('sort')).map(shownPermission);
   },
 
   async listRolePermissions() {
@@ -1158,7 +1154,7 @@ export const api = {
     const result = typeof data === 'string' ? JSON.parse(data || '{}') : data;
     if (typeof result?.sent !== 'number') {
       throw new Error(
-        `The send-notifications function answered, but not with the order form's code (it said: ${JSON.stringify(result).slice(0, 120)}). ` +
+        `The send-notifications function answered, but not with one.solar's code (it said: ${JSON.stringify(result).slice(0, 120)}). ` +
           'In Supabase → Edge Functions → send-notifications → Code, replace everything with supabase/functions/send-notifications/index.ts and deploy again.'
       );
     }

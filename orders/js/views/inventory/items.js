@@ -37,13 +37,13 @@ export async function renderInvItems(el, ctx) {
   const filters = [
     { key: 'category', label: 'Category', all: 'All categories', options: b.categories.filter((c) => !c.archived_at).map((c) => [c.id, c.name]) },
     { key: 'location', label: 'Location', all: 'All locations', options: b.tree.map((l) => [l.id, `${' '.repeat(l.depth)}${l.code}${l.name && l.name !== l.code ? ` · ${l.name}` : ''}`]) },
-    { key: 'show', label: 'Show', all: 'Current items', options: [['low', 'Low or out'], ['aside', 'Has set-aside stock'], ['lots', 'Lots to check'], ['hazard', 'Hazardous'], ['due', 'Due for a count'], ['all', 'Everything, with archived']] },
+    { key: 'show', label: 'Show', all: 'Current items', options: [['low', 'Low or out'], ['aside', 'Has set-aside stock'], ['lots', 'Batches to check'], ['hazard', 'Hazardous'], ['due', 'Due for a count'], ['all', 'Everything, with archived']] },
   ];
   const values = { category: state.category, location: state.location, show: state.show === 'active' ? '' : state.show };
   el.innerHTML = `${takeFlash()}${header('Items', 'Everything the shop keeps, and how much of it there is.',
     `${can.receive() ? '<a class="btn" href="#/inventory/items/new" data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">Add an item</a>' : ''}
      ${moreMenu(['<button type="button" data-download>Download Excel</button>', '<button type="button" data-labels>Print labels</button>'])}`)}
-    ${listBar({ q: state.q, placeholder: 'Search name, SKU, part number…', filters, values })}
+    ${listBar({ q: state.q, placeholder: 'Search name, code, part number…', filters, values })}
     <div data-list></div>`;
 
   const lotItems = new Set((b.overview.lots || []).map((l) => l.item_id));
@@ -66,11 +66,11 @@ export async function renderInvItems(el, ctx) {
     setListCount(el, rows.length, b.items.filter((i) => state.show === 'all' || i.status !== 'archived').length, 'items');
     el.querySelector('[data-list]').innerHTML = rows.length
       ? `<div class="table-wrap"><table class="table inv-items" data-fit>
-        <thead><tr><th>Item</th><th>SKU</th><th>Category</th><th class="num">Available</th><th class="num">On hand</th><th class="num">Places</th><th>State</th></tr></thead>
+        <thead><tr><th>Item</th><th>Code</th><th>Category</th><th class="num">Available</th><th class="num">On hand</th><th class="num">Places</th><th>State</th></tr></thead>
         <tbody>${rows.map((i) => `<tr data-href="${itemHref(i.id)}">
           <td data-label="Item"><a href="${itemHref(i.id)}">${esc(i.name)}</a>${i.status !== 'active' ? ` <span class="chip chip-tone tone-gray">${esc(i.status)}</span>` : ''}${i.hazardous ? ' <span class="inv-hazard-dot" title="Hazardous">⚠</span>' : ''}
             ${i.mpn ? `<div class="muted small">${esc(i.manufacturer)} ${esc(i.mpn)}</div>` : ''}</td>
-          <td data-label="SKU" class="mono">${esc(i.sku)}</td>
+          <td data-label="Code" class="mono">${esc(i.sku)}</td>
           <td data-label="Category">${esc(b.categories.find((c) => c.id === i.category_id)?.name || '')}</td>
           <td class="num" data-label="Available">${esc(qty(i.available, i))}</td>
           <td class="num" data-label="On hand">${esc(qty(i.on_hand, i))}${Number(i.quarantined) ? `<div class="muted small">${esc(qty(i.quarantined, i))} set aside</div>` : ''}</td>

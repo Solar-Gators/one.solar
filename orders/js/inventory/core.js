@@ -32,14 +32,6 @@ export function fmtNum(n, decimals = 4) {
 /** "12.5 m", "3 ea". */
 export const fmtQty = (n, unit = '', decimals = 4) => `${fmtNum(n, decimals) || '0'}${unit ? ` ${unit}` : ''}`;
 
-/** Convert between units of the same kind (the units list from the database). null if they don't mix. */
-export function convert(qty, from, to, units) {
-  const f = units.find((u) => u.code === from);
-  const t = units.find((u) => u.code === to);
-  if (!f || !t || f.dimension !== t.dimension) return null;
-  return (Number(qty) * Number(f.factor)) / Number(t.factor);
-}
-
 /** Units an amount of this item can be entered in: its own, then the others of the same kind. */
 export const unitsFor = (item, units) => {
   const own = units.find((u) => u.code === item.unit);

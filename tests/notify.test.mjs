@@ -125,13 +125,13 @@ test('alumni hub messages: replies go to the alum, the sender name says who, the
   const row = { event: 'sgaa_message', payload: { recipient_name: 'Cory Coordinator', from_name: 'Alex Alum', from_kind: 'an alum',
     reply_to: 'alex.alum@gmail.com', what: 'Carbon fiber prepreg', need: 'Carbon fiber prepreg', details: 'I can help.\nCall me.', app_path: 'sgaa/#/messages' } };
   const m = render(row, { siteUrl: 'https://one.ufsolargators.org/orders/' });
-  assert.equal(m.subject, 'Alumni hub: Carbon fiber prepreg');
-  assert.deepEqual(m.lines, ['Hi Cory, Alex Alum (an alum) sent you a message on the alumni hub.', 'About: Carbon fiber prepreg', 'I can help.', 'Call me.',
+  assert.equal(m.subject, 'Alumni: Carbon fiber prepreg');
+  assert.deepEqual(m.lines, ['Hi Cory, Alex Alum (an alum) sent you a message on the Alumni page.', 'About: Carbon fiber prepreg', 'I can help.', 'Call me.',
     'Reply to this email to answer Alex Alum directly.']);
   assert.equal(m.link, 'https://one.ufsolargators.org/sgaa/#/messages');
   assert.equal(m.replyTo, 'alex.alum@gmail.com');
   assert.equal(m.fromName, 'Alex Alum via one.solar');
-  assert.match(emailHtml(m), /contact on the Solar Gators alumni hub/);
+  assert.match(emailHtml(m), /contact on the Solar Gators Alumni page/);
   assert.equal(flowPayload({ email: 'x@ufl.edu', channel: 'email' }, m).replyTo, 'alex.alum@gmail.com');
   // No need: the "About" line drops out. Other events get no Reply-To.
   const general = render({ event: 'sgaa_message', payload: { ...row.payload, need: '' } }, {});

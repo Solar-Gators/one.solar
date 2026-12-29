@@ -60,7 +60,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
       <div>
         <h1>To order &amp; deliveries</h1>
         ${introText('treasurer', '') ? `<p class="page-intro">${introText('treasurer', '')}</p>` : ''}
-        <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} awaiting delivery (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>
+        <p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} on the way (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
@@ -81,7 +81,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}
     <div id="to-order"></div>
 
-    <h2 class="section-title" id="awaiting">Awaiting delivery <span class="muted small" data-shown="treasurerOrdered"></span></h2>
+    <h2 class="section-title" id="awaiting">On the way <span class="muted small" data-shown="treasurerOrdered"></span></h2>
     <div id="in-transit"></div>
     ${deleted?.length ? deletedCard(deleted) : ''}`;
 

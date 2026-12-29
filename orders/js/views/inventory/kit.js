@@ -364,7 +364,7 @@ export async function stockDialog(kind, b, ctx) {
       body: () => `${pickFrom('available', 'From')}${amountField(b, item, { label: 'How many are you taking?' })}
         ${WORK_PERMS.some((p) => auth.can(p)) ? workField : ''}
         <div data-for><p class="sub-label">What's it for?</p>${attributionFields(b, ctx.prefs || {})}</div>
-        <div class="field"><label for="a-project">Project, car or purpose <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
+        <div class="field"><label for="a-project">What it's for <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
       open: (f) => {
         readAttr = bindAttribution(f, b, ctx.prefs || {});
         f.from?.addEventListener('change', () => suggest(f, work?.still));
@@ -405,7 +405,7 @@ export async function stockDialog(kind, b, ctx) {
           <div class="field span-2"><label for="a-source">Where it came from</label><input id="a-source" name="source" maxlength="200" placeholder="e.g. donation, leftover from the old car"></div>
           <div class="field span-2"><label for="a-cost">Cost per ${esc(item.unit)} <span class="muted">(optional)</span></label><input id="a-cost" name="unit_cost" type="number" min="0" step="any" inputmode="decimal"></div>
         </div>
-        <p class="hint">Bought through Orders? Receive it from the order instead (Receive → From Orders), so Orders knows it arrived.</p>
+        <p class="hint">Bought through Orders? Receive it from the order instead (More tools → Receive part of an order), so Orders knows it arrived.</p>
         <label class="inline-check"><input type="checkbox" name="quarantine"> Set it aside on arrival (to be checked before anyone uses it)</label>
         ${dateField}${note}`,
       open: toggleNewLot,

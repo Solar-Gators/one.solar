@@ -16,8 +16,8 @@ import { claimPaletteKey, openPalette } from '../../../../shared/command-palette
 
 
 const PAGES = [
-  ['My work', '#/projects', 'm'], ['All spaces', '#/projects/all', 'p'], ['Inbox', '#/projects/inbox', 'i'], ['Boards', '#/projects/boards', 'b'],
-  ['Timeline (every space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
+  ['My work', '#/projects', 'm'], ['All Spaces', '#/projects/all', 'p'], ['Inbox', '#/projects/inbox', 'i'], ['Boards', '#/projects/boards', 'b'],
+  ['Timeline (every Space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
 ];
 const TABS = [['Board', 'board'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['List', 'list'], ['Backlog', 'backlog'], ['Files', 'files'], ['Links (documents)', 'docs'], ['Overview (summary)', 'overview']];
 const RECENT = 'pm.recentItems';
@@ -110,13 +110,13 @@ export async function mainButton() {
   const b = await loadBase().catch(() => null);
   if (!b || at !== location.hash) return;
   const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
-  if (/^#\/projects\/all\b/.test(at) && canCreateProjects()) return setMainAction({ label: 'New space', where: 'Workbench', act: newSpace, without: mine.length ? [] : [WORK_ITEM] });
+  if (/^#\/projects\/all\b/.test(at) && canCreateProjects()) return setMainAction({ label: 'New Space', where: 'Workbench', act: newSpace, without: mine.length ? [] : [WORK_ITEM] });
   const here = currentProjectKey() ? b.projectByKey.get(currentProjectKey().toUpperCase()) : null;
   if (here && !mine.includes(here)) {
-    return setMainAction({ note: here.archived_at ? `${here.name} is archived, so nothing can be added to it.` : `You can't add items to ${here.name}. Ask its space lead. You can still create:`, without: mine.length ? [] : [WORK_ITEM] });
+    return setMainAction({ note: here.archived_at ? `${here.name} is archived, so nothing can be added to it.` : `You can't add items to ${here.name}. Ask its Space lead. You can still create:`, without: mine.length ? [] : [WORK_ITEM] });
   }
-  if (!mine.length) return setMainAction({ note: "You can't add items to any space yet. Ask a lead to add you to one. You can still create:", without: [WORK_ITEM] });
-  setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its space next', act: newItem, without: [WORK_ITEM] });
+  if (!mine.length) return setMainAction({ note: "You can't add items to any Space yet. Ask a lead to add you to one. You can still create:", without: [WORK_ITEM] });
+  setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its Space next', act: newItem, without: [WORK_ITEM] });
   // 148: in a making Space people send requests
   const cfg = here && await loadConfig(b, here.id).catch(() => null);
   if (cfg && builderRole(cfg) && at === location.hash) setMainAction({ label: 'New request', where: `In ${here.name}`, act: newItem, without: [WORK_ITEM] });
@@ -128,7 +128,7 @@ async function newSpace() {
   const p = await createProjectDialog(await loadBase());
   if (!p) return;
   invalidate();
-  setFlash(`${p.name} is ready. You're its Project Administrator: set it up in Settings, or just start adding items.`);
+  setFlash(`${p.name} is ready. You're its admin: set it up in Settings, or just start adding items.`);
   location.hash = projectHref(p.key);
 }
 
@@ -147,7 +147,7 @@ export async function newItem() {
     if (!mine.length) return void toast('You can\'t add items to any Space yet. Ask a lead or an Admin to add you to one.', 'bad');
     if (mine.length === 1) project = mine[0];
     else {
-      const id = await openCommandBar({ mode: 'project', title: 'New item in which space?' });
+      const id = await openCommandBar({ mode: 'project', title: 'New item in which Space?' });
       project = id && b.projectById.get(id);
     }
   }
@@ -167,7 +167,7 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
     const dialog = document.createElement('dialog');
     dialog.className = 'pm-cmd';
     dialog.setAttribute('aria-label', title);
-    dialog.innerHTML = `<input type="search" class="pm-cmd-q" placeholder="${esc(mode === 'project' ? 'Find a space' : 'Type a space, an item (BAT-12 or words), or a page…')}" aria-label="${esc(title)}" autocomplete="off">
+    dialog.innerHTML = `<input type="search" class="pm-cmd-q" placeholder="${esc(mode === 'project' ? 'Find a Space' : 'Type a Space, an item (BAT-12 or words), or a page…')}" aria-label="${esc(title)}" autocomplete="off">
       <div class="pm-cmd-list" role="listbox"></div>
       <div class="pm-cmd-foot"><span>↑↓ to choose · Enter to open · Esc to close</span>${mode === 'all' ? '<button type="button" class="pm-cmd-help" data-help>Shortcuts (?)</button>' : ''}</div>`;
     document.body.append(dialog);

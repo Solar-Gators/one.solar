@@ -162,13 +162,13 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
 
 Two layers:
 
-1. **one.solar permissions** (Admin → Roles & permissions): `projects.view` *See projects* (every team role),
-   `projects.create` *Create projects* (Chief Engineers, E-board, Admins), `projects.kinds` *Edit kinds of work
-   (whole team)* (Subsystem Leads, Chief Engineers, E-board, Admins; 063), `projects.manage` *Manage all projects*
-   (Admins: everything in every project, including private ones). Without *See projects* a person sees nothing,
+1. **one.solar permissions** (Admin → Roles & permissions): `projects.view` *See Workbench* (every team role),
+   `projects.create` *Create Spaces* (Chief Engineers, E-board, Admins), `projects.kinds` *Edit kinds of work
+   (whole team)* (Subsystem Leads, Chief Engineers, E-board, Admins; 063), `projects.manage` *Manage all Spaces*
+   (Admins: everything in every project, including private ones). Without *See Workbench* a person sees nothing,
    whatever project role they have.
-2. **A role in each project** (Settings → People). A new project has Project Administrator, Project
-   Manager, Contributor, Approver and Viewer; each is a list of what it may do (see the project, comment, create
+2. **A role in each project** (Settings → People). A new project has Space admin, Space
+   manager, Contributor, Approver and Viewer; each is a list of what it may do (see the project, comment, create
    items, edit items, assign people, move items between statuses, approve, archive, plan and schedule, shared
    boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
    them or make your own.
@@ -178,8 +178,8 @@ Chief Engineer in its division (People) can do everything in it without being gi
 archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
 - deleting items for good, which needs *Archive and delete items*;
 - moving the Space to another subsystem, making it private, or archiving it. That takes a role with both *Space
-  settings* and *Archive and delete items* (Project Administrator), or an Admin;
-- handing out a role that does more than they can, so not Project Administrator or Project Manager;
+  settings* and *Archive and delete items* (Space admin), or an Admin;
+- handing out a role that does more than they can, so not Space admin or Space manager;
 - a private Space they weren't added to.
 
 Because of this, Subsystem Leads and Chief Engineers can't add themselves to another division or subsystem: an Admin or
@@ -194,7 +194,7 @@ narrows as you keep typing the name (↑ ↓, then Enter or Tab; Esc leaves the 
 
 A project the whole team can see gives everyone a role without being added (Viewer to start with; change it in
 Settings → Who may do what). A **private** project is only for the people added to it. Nobody can hand out, or put on a role,
-something their own role can't do; whoever creates a project is its Project Administrator.
+something their own role can't do; whoever creates a project is its Space admin.
 
 The database checks every change and every read: hiding a button is never the protection.
 
@@ -244,7 +244,7 @@ live preview. A type without its own form uses the project's; without that, the 
 
 **Boards and views**: on any List, Board or Dashboard, "Save as…" keeps the current filter, columns and layout:
 just for you, for everyone in the project (needs *Shared boards and views*), for the whole team (cross-project;
-needs *Create projects*), or for people you pick. A shared view never shows anyone an item they couldn't otherwise
+needs *Create Spaces*), or for people you pick. A shared view never shows anyone an item they couldn't otherwise
 see.
 
 **Filters** are built from conditions (field, comparison, value) joined by *all of* / *any of*, with groups. They are
@@ -610,7 +610,7 @@ app says what matches a search and what each record is now. Adding an app needs 
    editor if the integration is off. It's one transaction: all or nothing.
 3. Check: the yellow "database needs an update" banner is gone for Admins; `/projects/` opens; the home screen shows
    the Projects card.
-4. First use (anyone with *Create projects*): Projects → **New project**, pick a template, add people in Settings →
+4. First use (anyone with *Create Spaces*): Projects → **New project**, pick a template, add people in Settings →
    People & roles. CE divisions and subsystems come from Admin → Divisions & subsystems.
 5. Optional: **email / Teams** for Projects: Admin → Notifications → turn *Project updates* on.
 6. Optional: run [`supabase/ops/cron_projects.sql`](../supabase/ops/cron_projects.sql) once, so reminders and timed

@@ -87,6 +87,12 @@ const item = async (title, owner, order) => {
 const news = async (who) => (await by(who, 'my_updates')).items.filter((x) => ['orders', 'sponsors'].includes(x.app) || x.kind === 'item');
 const said = async (who) => (await news(who)).map((x) => `${x.title} | ${x.note}`);
 const clear = () => db.query(`delete from os_notices`);
+/** Someone moves a request to another status (the pages do it through several functions). */
+const status = async (r, to, who = tess) => {
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [who]);
+  await db.query(`update requests set status = $2 where id = $1`, [r.id, to]);
+  await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+};
 const cancel = (r, why, who = tess) => by(who, 'cancel_request', r.id, why);
 
 console.log('Nothing silent (113)');
@@ -184,11 +190,73 @@ await test('many changed in one go are one line that lists them; reading it read
   await clear();
 });
 
-await test('imports, and orders that only move along, say nothing', async () => {
-  const r = await request('Quiet', 'Submitted', mia, [wes]);
-  await request('Old one', 'Received');
-  await by(admin, 'review_request', r.id, 'approve', '');
+await test('152: approved, then ordered: the requester is told each time, on one line; nobody else is', async () => {
+  const r = await request('Solder', 'Submitted', mia, [wes, admin]);
+  await item('Solder the pack', sam, r.id);
+  await by(admin, 'review_request', r.id, 'approve', 'Get two');
+  assert.deepEqual(await said(mia), [`Your request ${r.request_number} was approved | Solder · Ada Admin: Get two`]);
+  assert.deepEqual([(await news(mia))[0].href, (await news(mia))[0].unread], [`orders/#/requests/${r.request_number}`, true]);
+  await by(mia, 'my_updates_read', null);
+  await status(r, 'Ordered');
+  assert.deepEqual(await said(mia), [`Your request ${r.request_number} was ordered | Solder · Tess Treasurer`]);
+  assert.equal((await by(mia, 'my_updates')).unread, 1);
+  for (const p of [wes, admin, sam, tess]) assert.deepEqual(await said(p), []);
+  await clear();
+});
+
+await test('152: not for what you did yourself, an import, or a request from before; undoing takes it away, or says so', async () => {
+  const own = await request('My own', 'Submitted', admin);
+  await status(own, 'Approved', admin);
+  await request('Old one', 'Ordered');
   assert.equal((await one('select count(*)::int n from os_notices')).n, 0);
+  const r = await request('Wrong button', 'Approved');
+  await status(r, 'Ordered');
+  await status(r, 'Approved');
+  assert.deepEqual(await said(mia), [], 'never saw it, and it is not a new approval');
+  await status(r, 'Ordered');
+  await by(mia, 'my_updates_read', null);
+  await status(r, 'Approved');
+  assert.deepEqual(await said(mia), [`Your request ${r.request_number} was put back: it's Approved | Wrong button · Tess Treasurer`]);
+  await status(r, 'Changes Requested');
+  assert.deepEqual(await said(mia), [], 'sent back: Waiting on you says it');
+  await clear();
+});
+
+await test('152: something you already paid for (149) was approved, it did not arrive; being paid back is its own line', async () => {
+  const r = await request('Tape', 'Submitted', mia, [wes]);
+  await db.query('update requests set already_paid = true, paid_on = os_today(), paid_by = created_by where id = $1', [r.id]);
+  await db.query(`insert into request_items (request_id, item_name, quantity, unit_price) values ($1, 'Tape', 2, 5)`, [r.id]);
+  await by(admin, 'review_request', r.id, 'approve', 'Fine');
+  assert.equal((await one('select status from requests where id = $1', [r.id])).status, 'Received');
+  assert.deepEqual(await said(mia), [`Your request ${r.request_number} was approved | Tape · Ada Admin: Fine`]);
+  assert.deepEqual(await said(wes), []);
+  await by(tess, 'mark_paid_back', r.id, null, null);
+  const now = await said(mia);
+  assert.equal(now.length, 2);
+  assert.ok(now.some((x) => x.startsWith('You were paid back $')), now.join());
+  await clear();
+});
+
+await test('152: each of the two can be turned off', async () => {
+  await by(mia, 'update_my_notification_events', { approved: { inbox: false } });
+  const r = await request('Half quiet');
+  await by(admin, 'review_request', r.id, 'approve', '');
+  assert.deepEqual(await said(mia), []);
+  await status(r, 'Ordered');
+  assert.equal((await said(mia)).length, 1);
+  await by(mia, 'update_my_notification_events', {});
+  await clear();
+});
+
+await test('152: blocking an item says so, with the reason', async () => {
+  const mine = await by(admin, 'pm_create_item', randomUUID(), { project_id: space.id, type_id: type, title: 'Weld' });
+  const says = async (p) => {
+    await by(admin, 'pm_update_item', mine.id, null, p);
+    return (await one(`select summary from pm_events where item_id = $1 order by id desc limit 1`, [mine.id])).summary;
+  };
+  assert.equal(await says({ blocked: true, blocked_reason: 'Waiting for cells.' }), 'Marked it blocked: Waiting for cells');
+  assert.equal(await says({ blocked: false, due_date: '2027-03-01' }), 'Marked it not blocked any more, and changed Due Date');
+  assert.equal(await says({ title: 'Weld it' }), 'Changed Title');
 });
 
 await test('My account: each one can be turned off on its own, and every choice there is kept', async () => {

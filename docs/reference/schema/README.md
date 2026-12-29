@@ -8,7 +8,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [People's own AI](ai.md) | 3 | 55 |
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 36 |
-| [Workbench](workbench.md) | 39 | 161 |
+| [Workbench](workbench.md) | 39 | 162 |
 | [Events](events.md) | 21 | 96 |
 | [Solar Evals](evals.md) | 14 | 79 |
 | [Inventory](inventory.md) | 17 | 61 |

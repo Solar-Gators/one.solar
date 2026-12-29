@@ -64,7 +64,7 @@ export const icon = (name, size = 16) =>
  * The app you're in goes first.
  */
 export const CREATE = [
-  { app: 'orders', label: 'Purchase request', where: 'Orders', href: 'orders/#/new' },
+  { app: 'orders', label: 'New request', where: 'Orders', href: 'orders/#/new' },
   { app: 'projects', label: 'Work item', where: 'Workbench', href: 'projects/#/projects?create=1', perm: ['projects.view', 'projects.create', 'projects.manage'] },
   { app: 'events', label: 'Event', where: 'Events', href: 'events/#/events/new', perm: ['events.create'] },
   { app: 'events', label: '"Find a time" poll', where: 'Events', href: 'events/#/events/poll/new', perm: ['events.create'] },

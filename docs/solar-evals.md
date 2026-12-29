@@ -12,7 +12,7 @@ People with **Set up Solar Evals** (`evals.types`, Admin and E-board by default)
 
 - **What to call people:** e.g. Officer / President / Lead / Position. Buttons, messages and emails use these words.
 - **Who evaluates whom:** who is evaluated, who evaluates, and who gives input. Each one is anyone, a permission ("Fill out evals"), a one.solar position, a **group**, or one person. Groups (Setup → Groups) are named lists of people, so nobody needs a new position just for evals.
-- **From the evaluation chart** (a choice for who is evaluated and who evaluates): the **Chart** tab (below) decides. **Assigned** (on or off) keeps the type's own rules but uses the chart page's exceptions.
+- **From the evaluation chart** (a choice for who is evaluated and who evaluates): the **Who evaluates whom** tab (below) decides. **Assigned** (on or off) keeps the type's own rules but uses the chart page's exceptions.
 - **Input from:** on or off; up to how many people; whether the person evaluated, the evaluator or either picks them; and whether they can leave **private notes** for the evaluator while it's a draft. The person evaluated never sees the notes.
 - **The form:** which form it uses, and whether people pick a variant of it (a division or a position). **Other forms they can pick** lists more forms: whoever starts an eval then picks any of them (or their variants) instead.
 - **Self-eval questionnaire:** on or off. The questions come from each evaluator's own list, or from a shared questionnaire.
@@ -34,7 +34,7 @@ Example, **the President evaluates the CEs with feedback from their leads**:
 
 ## The evaluation chart: who evaluates whom (053, 054)
 
-People with **Assign evaluators** (`evals.assign`, Admin and the **President** position by default) see the **Chart** tab: one org chart for the whole team, drawn from the chart's settings (on a phone, as an indented outline). It starts as the team's "Evaluation Flow" drawing:
+People with **Assign evaluators** (`evals.assign`, Admin and the **President** position by default) see the **Who evaluates whom** tab: one org chart for the whole team, drawn from the chart's settings (on a phone, as an indented outline). It starts as the team's "Evaluation Flow" drawing:
 
 - **President** at the top, evaluated by the **VP**, with feedback from the rest of the E-board and the Chief Engineers.
 - Under the President: **Chief Engineer** (feedback from the other CEs), **Vice President**, **Treasurer** (feedback from the CEs), **Secretary**, **Business Coordinator**, each evaluated by the President.

@@ -2,7 +2,7 @@
  * What stands in the garages (pit.js), at its real size, from pit-build.js's shapes. FILL[kind](k, room): room is { w, d, small }, x from
  * -w / 2 to w / 2, the doors at z = 0 and the back wall at z = -d. Only decoration: nothing here is the team's real equipment.
  */
-import { M, P } from './pit-build.js';
+import { M } from './pit-build.js';
 
 const { PI } = Math;
 /** The same mess every time. */

@@ -96,12 +96,6 @@ export const inv = {
     if (!ids.length) return {};
     return unwrap(await supabase.rpc('inventory_reserved', { p_items: ids })) || {};
   },
-  async receipts({ requestId, itemId } = {}) {
-    let q = supabase.from('inventory_receipts').select('*');
-    if (requestId) q = q.eq('request_id', requestId);
-    if (itemId) q = q.eq('item_id', itemId);
-    return unwrap(await q.order('created_at', { ascending: false }).limit(200));
-  },
   async audit(recordId) {
     return unwrap(await supabase.from('inventory_audit').select('*').eq('record_id', recordId).order('id', { ascending: false }).limit(100));
   },

@@ -145,6 +145,8 @@ await test('what waits for delivery opens its own list on the Queue; every other
   assert.equal(row('Orders › Queue › To order'), 'orders/#/treasurer');
   assert.equal(row('Orders › Queue › To approve', 'orders/#/approvals'), 'orders/#/approvals');
   assert.equal(rules.whereTo({ kind: 'item', note: 'Awaiting delivery', href: 'projects/#/x' }), 'projects/#/x');
+  assert.deepEqual(['8 orders awaiting delivery', '1 order awaiting delivery', 'Orders › Queue › Awaiting delivery', 'Ship 8 orders awaiting delivery now', null].map(rules.lineWords),
+    ['8 orders on the way', '1 order on the way', 'Orders › Queue › On the way', 'Ship 8 orders awaiting delivery now', '']);
 });
 
 await test('Today: events I am invited to in the next two weeks, with my answer; not cancelled ones, not later ones', async () => {
