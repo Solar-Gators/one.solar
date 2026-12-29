@@ -6,7 +6,7 @@
  */
 import { esc, fmtDate, fmtDateTime, about } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { progressOf, attention, workload, PRIORITIES, relDay } from '../../projects/core.js';
+import { progressOf, workload, PRIORITIES, relDay } from '../../projects/core.js';
 import { schedule, toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, personName, avatar, formDialog, toast, dueChip, statusChip, filterOf } from './kit.js';
 import { progressBar } from './projects.js';
@@ -14,14 +14,18 @@ import { fromAddress } from './list.js';
 import { from } from '../../wayBack.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { judgeSpaces, scheduleHtml } from './onSchedule.js';
+import { factsHtml, needsHelpHtml } from './needsHelp.js';
+import { squaresHtml } from './squares.js';
+import { loadDivisionColors } from '../../../../shared/look.js';
+import { supabase } from '../../supabase.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, cyclesOf, carsAt, otherCarNote } from './cycles.js';
 
 const WIDGETS = {
-  numbers: 'Open, overdue, blocked, unassigned', projects: 'Spaces: progress and who needs help', subsystems: 'Progress by CE division and subsystem', status: 'Items by status',
+  numbers: 'Late, blocked, free to take, being worked on, done', projects: 'Who needs help', subsystems: 'Progress by CE division and subsystem', status: 'Items by status',
   priority: 'Open items by priority', milestones: 'Upcoming milestones', overdue: 'Overdue items', blocked: 'Blocked items and cross-subsystem blockers', schedule: 'Schedule slippage and critical path',
   workload: 'Workload by member', trend: 'Finished per week', risks: 'Open risks', activity: 'Recent activity', filter: 'Results of a saved list view',
 };
-const DEFAULT = ['numbers', 'projects', 'subsystems', 'milestones', 'overdue', 'blocked', 'schedule', 'trend', 'workload', 'activity'].map((type) => ({ type }));
+const DEFAULT = ['numbers', 'projects', 'milestones', 'overdue', 'blocked', 'schedule', 'trend', 'workload', 'activity'].map((type) => ({ type }));
 const st = { tab: 'board', view: undefined, config: { scope: {}, widgets: DEFAULT }, dirty: false, edit: false, days: 7 };
 
 export async function renderDashboards(el, { config, params, rerender }) {
@@ -41,7 +45,8 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const projectIds = projects.map((p) => p.id);
   const inScope = (x) => projectIds.includes(x.project_id) && (!sc.division || x.division_id === sc.division);
   const scopeFilter = { all: [{ f: 'project', op: 'in', v: projectIds.length ? projectIds : ['00000000-0000-0000-0000-000000000000'] }, ...(sc.division ? [{ f: 'division', v: sc.division }] : []), ...(cars ? [cars] : [])] };
-  const [rollup, open, shapes, prefs] = await Promise.all([pm.rollup(), pm.searchAll({ filter: { all: [scopeFilter, { f: 'category', op: 'ne', v: 'done' }] }, sort: 'due' }, 3000), shapesFor(b, projectIds), pm.prefs().catch(() => [])]);
+  const [rollup, open, shapes, prefs, org] = await Promise.all([pm.rollup(), pm.searchAll({ filter: { all: [scopeFilter, { f: 'category', op: 'ne', v: 'done' }] }, sort: 'due' }, 3000), shapesFor(b, projectIds), pm.prefs().catch(() => []),
+    ['board', 'workload'].includes(tab) ? pm.peopleOrg().catch(() => []) : []]);   // whose subsystem is which, and who leads it
   const groups = rollup.groups.filter(inScope);
   const items = open.items;
   const today = todayISO();
@@ -49,7 +54,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const li = (i, extra = '') => `<li><a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> ${dueChip(i)} ${avatar(b, i.owner_id)} ${extra}</li>`;
   // a number opens the list it counts: the same scope (and car, when this dashboard has its own) in the address
   const listHref = (q) => `#/projects/list?${new URLSearchParams({ ...q, ...(sc.project ? { space: b.projectById.get(sc.project)?.key || '' } : {}), ...(sc.division && !q.division ? { division: sc.division } : {}), ...(sc.program && !q.car ? { car: sc.program } : {}) })}`;
-  const to = (q, label, cls = '') => `<a class="${cls}" href="${esc(listHref(q))}"${from('Dashboards')}>${label}</a>`;
+  const to = (q, label, cls = '', how = '') => `<a class="${cls}" href="${esc(listHref(q))}"${from('Dashboards')}${how ? ` title="${esc(how)}"` : ''}>${label}</a>`;
   const ownerOf = (i) => (b.people.some((p) => p.id === i.owner_id) ? i.owner_id : '');   // someone who left counts as no owner, like in the list
   const none = (text) => `<p class="muted">${esc(text)}</p>`;
   const scopeBar = `<div class="pm-filters"><select data-scope="program" aria-label="Car cycle"><option value="">${cyclesOf(b).length > 1 ? 'The car chosen above' : 'Every car cycle'}</option>${cyclesOf(b).map((g) => `<option value="${esc(g.id)}" ${sc.program === g.id ? 'selected' : ''}>${esc(g.name)}${g.vehicle ? ` (${esc(g.vehicle)})` : ''}</option>`).join('')}</select>
@@ -61,11 +66,12 @@ export async function renderDashboards(el, { config, params, rerender }) {
   if (tab === 'schedule') {
     const updates = await pm.latestUpdates().catch(() => ({}));
     const answer = judgeSpaces(projects.map((p) => ({ space: p, items: items.filter((i) => i.project_id === p.id), milestones: items.filter((i) => i.project_id === p.id && isMs(i)), update: updates[p.id] })), today);
-    el.innerHTML = `${header('Dashboards', 'Is the car on schedule? Worked out from the milestones in each Space.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${scheduleHtml(b, answer)}`;
+    el.innerHTML = `${header('Dashboards', 'Is the car on schedule? Worked out from the milestones in each Space.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${scheduleHtml(b, { ...answer, reached: new Map(projects.map((p) => [p.id, progressOf(groups.filter((g) => g.project_id === p.id)).byMilestones])) })}`;
     return bindScope();
   }
 
   if (tab === 'workload') {
+    const estimated = items.some((i) => Number(i.estimate_hours) > 0);   // the hours only say something where people estimate
     const w = workload(items.map((i) => ({ ...i, owner_id: ownerOf(i) })), b.people.filter((p) => items.some((i) => i.owner_id === p.id)), prefs);
     const cell = (r, wk) => {
       const h = r.byWeek[wk];
@@ -74,16 +80,16 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const bySub = new Map();
     for (const i of items) bySub.set(i.subsystem_id || i.division_id || '', (bySub.get(i.subsystem_id || i.division_id || '') || 0) + (Number(i.estimate_hours) || 0));
     const most = Math.max(1, ...bySub.values());
-    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this uses the estimates on open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}
-      <section class="card"><h2>Open work by person and week due</h2>
+    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this counts open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${squaresHtml(b, { items, ownerOf, org, to, today })}
+      ${estimated ? `<details class="card pm-hours"><summary>Hours by person and week, from the estimates</summary><h2>Open work by person and week due</h2>
         <div class="table-wrap"><table class="table pm-table pm-load"><thead><tr><th>Person</th><th>Items</th><th>Overdue</th>${w.weeks.map((x) => `<th>Week of ${esc(fmtDate(x))}</th>`).join('')}<th>No date</th><th>Total</th><th>Has (h/week)</th></tr></thead><tbody>
           ${w.rows.filter((r) => r.items).map((r) => `<tr class="${r.id ? '' : 'pm-unassigned'}"><td>${r.id ? `${avatar(b, r.id)} ${esc(personName(b, r.id))}` : '<strong>No owner</strong>'}</td><td>${to({ owner: r.id || 'none' }, r.items)}${r.unestimated ? ` <span class="muted small">(${r.unestimated} not estimated)</span>` : ''}</td>
             <td class="${r.late ? 'is-late' : ''}">${r.late ? `${r.late} h` : ''}</td>${w.weeks.map((wk) => cell(r, wk)).join('')}<td>${r.undated ? `${r.undated} h` : ''}</td><td><strong>${Math.round(r.total * 10) / 10} h</strong></td><td>${r.hours ?? '<span class="muted">—</span>'}</td></tr>`).join('')
             || '<tr><td colspan="12" class="muted">No open items in scope.</td></tr>'}</tbody></table></div>
         <p class="hint">A red week means more estimated hours are due that week than the person says they have.</p>
-        ${about('<p>Each person sets their hours a week on <a href="../account/">My account</a>. Items without an estimate count as 0 hours and are listed as "not estimated".</p>', 'How this works', 'projects-workload')}</section>
-      <section class="card"><h2>Estimated open work by subsystem</h2>${bySub.size ? `<ul class="pm-hbars">${[...bySub].sort((x, y) => y[1] - x[1]).map(([id, h]) => `<li><span>${esc(b.subsystemById.get(id)?.name || b.divisionById.get(id)?.name || 'No subsystem')}</span>
-        <span class="pm-hbar" style="--w:${Math.round((h / most) * 100)}%"></span><span>${Math.round(h)} h</span></li>`).join('')}</ul>` : none('Nothing open.')}</section>`;
+        ${about('<p>Each person sets their hours a week on <a href="../account/">My account</a>. Items without an estimate count as 0 hours and are listed as "not estimated".</p>', 'How this works', 'projects-workload')}
+        <h2>Estimated open work by subsystem</h2>${bySub.size ? `<ul class="pm-hbars">${[...bySub].sort((x, y) => y[1] - x[1]).map(([id, h]) => `<li><span>${esc(b.subsystemById.get(id)?.name || b.divisionById.get(id)?.name || 'No subsystem')}</span>
+        <span class="pm-hbar" style="--w:${Math.round((h / most) * 100)}%"></span><span>${Math.round(h)} h</span></li>`).join('')}</ul>` : none('Nothing open.')}</details>` : ''}`;
     return bindScope();
   }
 
@@ -126,16 +132,16 @@ export async function renderDashboards(el, { config, params, rerender }) {
   }
 
   // ---- the widget board ----
-  const total = progressOf(groups);
   const widgets = st.config.widgets?.length ? st.config.widgets : DEFAULT;
   const need = (t) => widgets.some((w) => w.type === t);
   // counted with the very filters the links use (progress below still covers every car)
-  const NUMBERS = ['open', 'doing', 'overdue', 'blocked', 'noowner', 'done'];
+  const NUMBERS = ['overdue', 'blocked', 'noowner', 'doing', 'done'];
+  loadDivisionColors(supabase);
   const [events, deps, allItems, allViews, counts, late] = await Promise.all([
     need('activity') && projectIds.length ? pm.events({ projectIds, limit: 15 }) : [], need('blocked') || need('schedule') ? pm.deps(projectIds) : [],
     need('schedule') ? pm.searchAll({ filter: scopeFilter, sort: 'rank' }, 3000).then((r) => r.items) : [], need('filter') ? loadViews() : [],
     need('numbers') || need('status') ? pm.counts({ filters: Object.fromEntries(NUMBERS.map((k) => [k, { all: [scopeFilter, ...(filterOf(fromAddress(new URLSearchParams({ show: k }), b).f)?.all || [])] }])) }) : {},
-    need('overdue') || need('subsystems') ? pm.searchAll({ filter: { all: [scopeFilter, { f: 'overdue' }] }, sort: 'due' }, 3000).then((r) => r.items) : [],   // late by the database's date, like the list
+    need('overdue') || need('subsystems') || need('projects') ? pm.searchAll({ filter: { all: [scopeFilter, { f: 'overdue' }] }, sort: 'due' }, 3000).then((r) => r.items) : [],   // late by the database's date, like the list
   ]);
   const evItems = new Map((await pm.itemsByIds([...new Set(events.map((e) => e.item_id).filter(Boolean))])).map((i) => [i.id, i]));
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -164,16 +170,8 @@ export async function renderDashboards(el, { config, params, rerender }) {
   };
   const body = (w) => {
     switch (w.type) {
-      case 'numbers': return `<div class="pm-nums pm-big">${[['open', 'open'], ['doing', 'in progress'], ['overdue', 'overdue', 1], ['blocked', 'blocked', 1], ['noowner', 'without an owner'], ['done', 'done']]
-        .map(([k, l, bad]) => to({ show: k }, `<strong>${counts[k] ?? 0}</strong> ${l}`, bad && counts[k] ? 'is-late' : '')).join('')}</div>${progressBar(total)}
-        <div class="pm-metrics">${[['by items', total.byCount], ['by effort', total.byEffort], ['by milestones', total.byMilestones]].map(([l, m]) => `<div class="pm-metric" title="${esc(m.how)}"><strong>${m.value === null ? '—' : `${m.value}%`}</strong><span>${l}</span><small>${esc(m.how)}</small></div>`).join('')}</div>`;
-      case 'projects': return projects.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Space</th><th>Progress</th><th title="Items finished ÷ all items">Items</th><th title="Estimated hours finished ÷ all estimated hours">Effort</th><th title="Milestones reached ÷ all milestones">Milestones</th><th>Next milestone</th><th>Needs attention</th></tr></thead><tbody>${projects.map((p) => {
-        const pr = progressOf(groups.filter((g) => g.project_id === p.id));
-        const why = attention(pr);
-        const pct = (m) => (m.value === null ? '<span class="muted">—</span>' : `${m.value}%`);
-        return `<tr><td><a href="${projectHref(p.key)}"><strong>${esc(p.name)}</strong></a></td><td class="pm-bar-cell">${progressBar(pr)}</td><td>${pct(pr.byCount)}</td><td>${pct(pr.byEffort)}</td><td>${pct(pr.byMilestones)}</td>
-          <td>${pr.nextMs ? `<span class="${pr.nextMs < today ? 'is-late' : ''}">${esc(fmtDate(pr.nextMs))}</span>` : '<span class="muted">—</span>'}</td><td>${why.length ? `<span class="is-late">⚠ ${esc(why.join('; '))}</span>` : '<span class="muted">No</span>'}</td></tr>`;
-      }).join('')}</tbody></table></div>` : none('No Spaces in scope.');
+      case 'numbers': return factsHtml(counts, to);
+      case 'projects': return projects.length ? needsHelpHtml(b, { spaces: sc.division ? projects.filter((p) => groups.some((g) => g.project_id === p.id)) : projects, groups, items, late: new Set(late.map((i) => i.id)), free: (i) => !ownerOf(i), org, to }) : none('No Spaces in scope.');
       case 'subsystems': {
         const keys = [...new Set(groups.map((g) => `${g.division_id || ''}|${g.subsystem_id || ''}`))];
         return keys.length ? `<div class="table-wrap"><table class="table pm-table os-tree"><thead><tr><th>Division and subsystem</th><th>Progress</th><th class="num">Open</th><th class="num">Overdue</th><th class="num">Blocked</th></tr></thead><tbody>${subsystemRows(keys)}</tbody></table></div>` : none('No items in scope.');
@@ -256,7 +254,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   el.innerHTML = `${header('Dashboards', 'Progress across the Spaces you can see. Hover a number to see how it was worked out.', cycleSwitch(b))}${otherCarNote(b)}${tabs}
     <div class="pm-toolbar">${viewPicker(b, views, current, { noun: 'dashboard', dirty: st.dirty })}<div class="card-actions"><button type="button" class="btn btn-sm${st.edit ? ' is-on' : ''}" data-edit-widgets>${st.edit ? 'Done editing' : 'Edit widgets'}</button></div></div>
     ${scopeBar}
-    <div class="pm-dash">${widgets.map((w, n) => `<section class="card pm-widget${wide.has(w.type) ? ' pm-wide' : ''}" data-widget="${n}"><div class="pm-widget-head"><h2>${esc(w.title || WIDGETS[w.type] || w.type)}</h2>
+    <div class="pm-dash">${widgets.map((w, n) => `<section class="card pm-widget${wide.has(w.type) ? ' pm-wide' : ''}" data-widget="${n}"><div class="pm-widget-head${w.type === 'numbers' && !w.title && !st.edit ? ' sr-only' : ''}"><h2>${esc(w.title || WIDGETS[w.type] || w.type)}</h2>
       ${st.edit ? `<span><button type="button" class="btn btn-sm btn-ghost" data-w-up ${n ? '' : 'disabled'} aria-label="Move earlier">↑</button><button type="button" class="btn btn-sm btn-ghost" data-w-down ${n < widgets.length - 1 ? '' : 'disabled'} aria-label="Move later">↓</button>
         <button type="button" class="btn btn-sm btn-ghost" data-w-edit>Rename</button><button type="button" class="btn btn-sm btn-ghost" data-w-del>Remove</button></span>` : ''}</div>${body(w)}</section>`).join('')}</div>
     ${st.edit ? `<div class="pm-filters"><select data-add-widget aria-label="Add a widget"><option value="">+ Add a widget…</option>${Object.entries(WIDGETS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>

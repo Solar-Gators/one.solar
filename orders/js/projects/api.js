@@ -46,6 +46,8 @@ export const pm = {
   myCaps: () => call('pm_my_caps'),
   /** Where I am on the team (056): my divisions and subsystems, my main one first. Empty before 056 or for guests. */
   myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', userId).order('main', { ascending: false })) : []),
+  /** Who is in which division and subsystem, and who leads it (056, 115). Everybody on the team can read it. */
+  peopleOrg: () => rows(() => supabase.from('person_org').select('user_id, division_id, subsystem_id, main, leads').order('user_id').order('division_id')),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, suggest:config->suggest, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),

@@ -11,7 +11,7 @@ import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { icon } from '../../../../shared/icons.js';
-import { dateChip, initials, rememberSteps, statusMark, statusPill } from '../../../../shared/look.js';
+import { dateChip, face, initials, kindTile, noOwner, rememberSteps, statusMark, statusPill, subsystemTile, workKind } from '../../../../shared/look.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
@@ -227,7 +227,9 @@ export function ieInner(b, cfg, i, field, look = '', more = {}) {
       if (look === 'arrow') return '<span class="pm-caret" aria-hidden="true">▾</span>';
       if (look === 'moves') return 'Change status <span class="pm-caret" aria-hidden="true">▾</span>';
       return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
-    case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
+    // a face; the name shows on pointing at it or tabbing to it, and is what a screen reader says
+    case 'owner': if (look === 'face') return i.owner_id ? `${face(personName(b, i.owner_id), { alone: false })}<span class="pm-who">${esc(personName(b, i.owner_id))}</span>` : noOwner({ may: more.may !== false });
+      return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
     case 'due': if (look === 'date' && i.due_date) return esc(new Date(`${i.due_date.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }));
       return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
@@ -240,10 +242,10 @@ export function ieInner(b, cfg, i, field, look = '', more = {}) {
 }
 /** A field you can click to change (or just its value, when I can't change it). */
 export function ie(b, cfg, i, field, look = '', more = {}) {
-  const inner = ieInner(b, cfg, i, field, look, more);
-  const said = (label) => (look === 'fact' ? '' : ` aria-label="${esc(label)}"`);   // a fact says its value; the title, what a click does
+  const said = (label) => (look === 'fact' || look === 'face' ? '' : ` aria-label="${esc(label)}"`);   // a fact or a face says its value; the title, what a click does
   const may = !cfg ? false : field === 'status' ? mayMoveItem(b, i) : field === 'due' || field === 'start' ? mayDateItem(b, i)
     : field === 'owner' ? mayEditItem(b, i) || (!i.archived_at && can(b, i.project_id, 'assign')) : mayEditItem(b, i);
+  const inner = ieInner(b, cfg, i, field, look, { ...more, may });
   if (!may) return cfg && !i.archived_at && !cfg.project?.archived_at && !can(b, i.project_id, 'edit')
     ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask."${said(`${i.key}: ask to change ${IE_LABELS[field]}`)}>${inner}</button>`
     : `<span class="pm-ie-ro">${inner}</span>`;
@@ -878,6 +880,18 @@ export function foundLine(i) {
 export const waitingOn = (i) => [i.blocked && i.category !== 'done' ? `<span class="pm-wait is-bad" title="${esc(i.blocked_reason || 'Blocked')}">Blocked${i.blocked_reason ? `: ${esc(i.blocked_reason)}` : ''}</span>` : '',
   Number(i.open_deps) ? `<span class="pm-wait" title="Can't finish until ${i.open_deps === 1 ? 'it does' : 'they do'}">${Number(i.open_deps)} item${Number(i.open_deps) === 1 ? '' : 's'}</span>` : ''].filter(Boolean).join(' ');
 
+/** What a row can't go on without, at the right of its title: why it's blocked, then how many others come first. */
+function stuckOn(i) {
+  if (i.category === 'done') return '';
+  const [why, n] = [i.blocked_reason || '', Number(i.open_deps) || 0];
+  const chips = `${i.blocked ? `<span class="chip-tone tone-red pm-with-ico" title="${esc(waitWords(i))}">${icon('hourglass', 13)}<span>${why ? `<span class="sr-only">Blocked: </span>${esc(why[0].toUpperCase() + why.slice(1))}` : 'Blocked'}</span></span>` : ''}${
+    n ? `<span class="chip-tone tone-amber pm-with-ico" title="It can't be finished until ${n === 1 ? 'that is' : 'they are'}">${icon('hourglass', 13)}<span>After ${n} other item${n === 1 ? '' : 's'}</span></span>` : ''}`;
+  return chips && `<div class="pm-t-stuck">${chips}</div>`;
+}
+const kindOf = (t) => (t ? kindTile(workKind(t), { size: 'sm', name: t.name }) : '');
+/** A Space's own icon in its division's color; one without a subsystem has the icon its name asks for. Call loadDivisionColors on the page. */
+export const spaceTile = (b, p, size = 'sm') => (p ? subsystemTile(b.subsystemById.get(p.subsystem_id) || { name: p.name, division_id: p.division_id }, { size }) : '');
+
 /** Rows of items as a table. columns: keys from COLS. `cfgOf(item)` gives the item's project configuration (or null). */
 export { treeOrder };
 
@@ -886,19 +900,19 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
   const E = (field, look) => (i, c) => (inline ? ie(b, c, i, field, look) : ieInner(b, c, i, field, look));
   const COLS = {
     key: ['Key', (i) => `<a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>`],
-    // the icons on the left, the title beside them, and under it what's in its way and what's linked (`under`: 101)
-    title: ['Title', (i, c) => {
-      const extra = `${i.blocked && i.category !== 'done' ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${under?.(i) || ''}`;
-      return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${typeBadge(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
-        Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}${foundLine(i)}</div></div>`;
+    // the kind's icon, the title with its key and what's linked under it (`under`: 101), and what it is stuck on at the right (wb-11)
+    title: ['Item', (i, c) => {
+      const extra = `${columns.includes('key') ? '' : `<span class="pm-t-key">${esc(i.key)}</span>`}${under?.(i) || ''}`;
+      return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${kindOf(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
+        Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}${foundLine(i)}</div>${stuckOn(i)}</div>`;
     }],
     waiting: ['Waiting on', (i) => waitingOn(i)],
     status: ['Status', E('status')],
-    owner: ['Owner', E('owner', 'name')],
-    priority: ['Priority', E('priority')],
+    owner: ['Owner', E('owner', 'face')],
+    priority: ['Priority', E('priority', 'quiet')],
     due_date: ['Due', E('due', due)],
     start_date: ['Start', E('start', 'short')],
-    project: ['Space', (i) => `<a href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${esc(b.projectById.get(i.project_id)?.name || '')}</a>`],
+    project: ['Space', (i) => `<a class="pm-list-space" href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${spaceTile(b, b.projectById.get(i.project_id))}${esc(b.projectById.get(i.project_id)?.name || '')}</a>`],
     subsystem: ['Subsystem', (i) => esc(b.subsystemById.get(i.subsystem_id)?.name || b.divisionById.get(i.division_id)?.name || '—')],
     estimate_hours: ['Estimate', E('estimate')],
     progress: ['Progress', E('progress')],
@@ -927,7 +941,7 @@ const treeToggle = (i, tree) => (tree.kids.has(i.id)
   ? `<button type="button" class="pm-tree-tog" data-tree-tog="${esc(i.id)}" aria-expanded="${!tree.closed.has(i.id)}" aria-label="${tree.closed.has(i.id) ? 'Show' : 'Hide'} the items under ${esc(i.key)}">${tree.closed.has(i.id) ? '▸' : '▾'}</button>`
   : '<span class="pm-tree-tog is-leaf" aria-hidden="true"></span>');
 
-export const TABLE_COLUMNS = [['key', 'Key'], ['title', 'Title'], ['waiting', 'Waiting on'], ['status', 'Status'], ['owner', 'Owner'], ['priority', 'Priority'], ['due_date', 'Due'], ['start_date', 'Start'],
+export const TABLE_COLUMNS = [['key', 'Key'], ['title', 'Item'], ['waiting', 'Waiting on'], ['status', 'Status'], ['owner', 'Owner'], ['priority', 'Priority'], ['due_date', 'Due'], ['start_date', 'Start'],
   ['project', 'Space'], ['subsystem', 'Subsystem'], ['estimate_hours', 'Estimate'], ['progress', 'Progress'], ['labels', 'Labels'], ['updated', 'Changed']];
 
 /** A configuration for items of several projects at once (cross-project pages): each item finds its own project's parts. */

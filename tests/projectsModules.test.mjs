@@ -10,7 +10,7 @@ import { recognise, resourceIcon, guessCategory, readPasted } from '../orders/js
 import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/formula.js';
 import { onSchedule } from '../orders/js/projects/onSchedule.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
-import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, attention, workload, findMentions, filterText, fieldLabel, unreachableStatuses, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
+import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, workload, findMentions, filterText, fieldLabel, unreachableStatuses, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -353,7 +353,7 @@ test('board columns: saved mappings (minus deleted statuses), or statuses of the
   assert.equal(rankBetween(3000, null), 4000);
 });
 
-test('progress is shown three ways, each saying how it\'s worked out; "needs attention" has reasons', () => {
+test('progress is shown three ways, each saying how it\'s worked out', () => {
   const rows = [
     { total: 10, done: 4, doing: 3, todo: 3, overdue: 3, blocked: 1, unassigned: 4, est_total: 100, est_done: 10, est_missing: 2, ms_total: 4, ms_done: 1, ms_late: 1, next_ms: '2027-02-01' },
     { total: 10, done: 6, doing: 2, todo: 2, overdue: 2, blocked: 2, unassigned: 0, est_total: 0, est_done: 0, est_missing: 0, ms_total: 0, ms_done: 0, ms_late: 0, next_ms: '2027-01-20' },
@@ -362,9 +362,6 @@ test('progress is shown three ways, each saying how it\'s worked out; "needs att
   assert.deepEqual([p.byCount.value, p.byEffort.value, p.byMilestones.value], [50, 10, 25]);
   assert.match(p.byEffort.how, /2 items have no estimate/);
   assert.equal(p.nextMs, '2027-01-20');
-  assert.deepEqual(attention(p), ['1 milestone late', '5 of 10 open items overdue', '3 items blocked', '4 open items have no owner']);
-  assert.deepEqual(attention(progressOf([{ total: 5, done: 5 }])), []);
-  assert.deepEqual(attention(progressOf([{ total: 100, done: 80, overdue: 13 }])), ['13 of 20 open items overdue'], 'a season of finished work doesn\'t hide what\'s late');
   assert.equal(progressOf([]).byCount.value, null, 'nothing to measure isn\'t 0%');
 });
 
