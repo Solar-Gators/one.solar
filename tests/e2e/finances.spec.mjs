@@ -325,7 +325,7 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
 
   // Someone who edits starts on Purchases; the tabs say in words what needs a look
   await open(page, '/finances/', '.fin-tabs');
-  await expect(page.locator('.fin-tabs a')).toHaveCount(3);
+  await expect(page.locator('.fin-tabs a')).toContainText(['Funding', 'Budget', 'Purchases']);
   await expect(current).toHaveText('Purchases 1 to submit');
   await expect(tab('Budget 1 over')).toHaveAttribute('href', '#/finances/budget');
   await expect(tab('Funding 1 late')).toBeVisible();
