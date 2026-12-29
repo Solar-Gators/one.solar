@@ -86,6 +86,7 @@ export function fromAddress(query, b) {
     all.push({ f: 'completed', op: 'gt', v: day(-1) }, { f: 'completed', op: 'lt', v: day(7) });
     words.push(`Finished in the week of ${fmtDate(get('week'))}`);
   }
+  if (/^\d{4}-\d\d-\d\d$/.test(get('before'))) (all.push({ f: 'due', op: 'lt', v: get('before') }), words.push(`Due before ${fmtDate(get('before'))}`));   // the Calendar's late line
   const priority = PRIORITIES.find(([k]) => k === get('priority'));
   if (priority) words.push(`${priority[1]} priority`);
   const car = get('car') === 'all' ? 'all' : b.programs.some((p) => p.id === get('car')) ? get('car') : '';

@@ -11,8 +11,9 @@ import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { icon } from '../../../../shared/icons.js';
-import { dateChip, face, initials, kindTile, noOwner, rememberSteps, statusMark, statusPill, subsystemTile, workKind } from '../../../../shared/look.js';
+import { dateChip, face, initials, kindTile, loadDivisionColors, noOwner, rememberSteps, statusMark, statusPill, subsystemTile, workKind } from '../../../../shared/look.js';
 import { pm } from '../../projects/api.js';
+import { supabase } from '../../supabase.js';
 import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
@@ -23,6 +24,7 @@ import { filesIn } from '../../attachments.js';
 import { forText, givePictures, isPicture } from '../../textPictures.js';   // 161: also switches pictures in texts on
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 import { pictureAsk, bindPictureAsk } from './pictureAsk.js';
+import { kindTiles, bindKindTiles, soonButtons } from './kindTiles.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -161,12 +163,14 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const settings = ['configure', 'workflows', 'members', 'automations'].some((c) => can(b, project.id, c));
   const hidden = project.settings?.hidden_tabs || [];
   noteRecentProject(project.key);
+  loadDivisionColors(supabase);
+  const tile = subsystemTile(b.subsystemById.get(project.subsystem_id) || { name: project.name, division_id: project.division_id });   // as on its card in Spaces
   // W9: the name opens a short list of other projects (recent first); picking one keeps the tab
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at).length;
   const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(page)}" aria-haspopup="menu" title="Switch to another Space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
-  return `${header(`${name} <span class="pm-key">${esc(project.key)}</span>`,
+  return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
     `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
 }
@@ -220,6 +224,7 @@ const IE_KEYS = { status: 'S', owner: 'A', due: 'D', priority: 'P', estimate: 'E
 const IE_LABELS = { status: 'status', owner: 'owner', due: 'due date', start: 'start date', priority: 'priority', type: 'kind', estimate: 'estimate', progress: 'progress' };
 /** How a field looks (the inside of its button). look: 'name' (owner with name), 'avatar', 'short', 'badge' (kind icon only). */
 export function ieInner(b, cfg, i, field, look = '', more = {}) {
+  if (look === 'face' && field === 'owner') return i.owner_id ? face(personName(b, i.owner_id)) : noOwner({ may: more.may !== false });
   if (look === 'fact') return factInner(b, i, field, more);   // the card at the top of an item's page (itemTop.js)
   switch (field) {
     case 'status': if (look === 'shape') return statusMark(cfg?.statusById.get(i.status_id));
@@ -342,14 +347,14 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${pics} ${req}>${esc(item.description || '')}</textarea>${pictureAsk(picture)}`, 'Type @ to mention someone.', true);
     case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${pics} ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
     case 'priority': return wrap(`<select id="${id}" name="${name}">${PRIORITIES.map(([k, l]) => opt(k, l, (item.priority || 'medium') === k)).join('')}</select>`);
-    case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required }), 'The one person accountable.');
+    case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required, faces: !!ctx.quick }), 'The one person accountable.');
     case 'collaborators': return wrap(peopleField(name, id, b, ctx.collaborators || [], { multi: true }));
     case 'division': return wrap(`<select id="${id}" name="${name}" data-division ${req}>${opt('', '—', !item.division_id)}${b.divisions.filter((d) => !d.archived_at || d.id === item.division_id).map((d) => opt(d.id, d.name, d.id === item.division_id)).join('')}</select>`);
     case 'subsystem': return wrap(`<select id="${id}" name="${name}" data-subsystem ${req}>${opt('', '—', !item.subsystem_id)}${b.subsystems.filter((s) => !s.archived_at || s.id === item.subsystem_id)
       .map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}" ${s.id === item.subsystem_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`,
       b.subsystems.length ? '' : 'No subsystems yet: an Admin adds them in Admin → Divisions & subsystems.');
     case 'vehicle': return wrap(`<input id="${id}" name="${name}" type="text" maxlength="80" value="${esc(item.vehicle || '')}" ${req}>`);
-    case 'start_date': case 'due_date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(item[key] || '')}" ${req}>`);
+    case 'start_date': case 'due_date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(item[key] || '')}" ${req}>${ctx.quick && key === 'due_date' ? soonButtons() : ''}`);
     case 'estimate_hours': return wrap(`<input id="${id}" name="${name}" type="number" min="0" step="any" value="${esc(item.estimate_hours ?? '')}" ${req}>`, 'Optional. Used for workload and effort-weighted progress.');
     case 'progress': return wrap(`<input id="${id}" name="${name}" type="number" min="0" max="100" step="5" value="${esc(item.progress ?? 0)}">`, 'Percent');
     case 'labels': return wrap(`<input id="${id}" name="${name}" type="text" value="${esc((item.labels || []).join(', '))}" data-list ${req}>`, 'Separate with commas');
@@ -366,18 +371,19 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
 }
 
 // ---- choosing people: one searchable picker everywhere (pick.js → pickPerson), never a list of every name ----------
-const personLabel = (b, id) => esc(b.personById.get(id)?.full_name || b.personById.get(id)?.email || 'Someone');
+const personLabel = (b, id, faced = false) => (faced ? `${face(personName(b, id), { alone: false })} ` : '') + esc(b.personById.get(id)?.full_name || b.personById.get(id)?.email || 'Someone');
 const personChip = (b, name, id) => `<span class="pm-person-chip">${personLabel(b, id)}<button type="button" data-person-off aria-label="Remove ${personLabel(b, id)}">×</button><input type="checkbox" name="${esc(name)}" value="${esc(id)}" checked hidden></span>`;
 /**
  * A person (or several) as a form field: the chosen names, and a button that opens the same "Find a person"
  * picker as the owner on a card. Single: an input named `name` holds the id (so form.elements[name].value works,
- * and `required` is checked). Several: one ticked hidden box per person, named `name`. `among`: only these ids.
+ * and `required` is checked). Several: one ticked hidden box per person, named `name`. `among`: only these ids. `faces`: a face
+ * before the name.
  */
-export function peopleField(name, id, b, picked, { multi = false, blank = 'Nobody', required = false, among = null } = {}) {
+export function peopleField(name, id, b, picked, { multi = false, blank = 'Nobody', required = false, among = null, faces = false } = {}) {
   const ids = [].concat(picked || []).filter(Boolean);
-  const attrs = `data-people="${esc(name)}" data-multi="${multi ? 1 : 0}" data-blank="${esc(blank)}"${among ? ` data-among="${esc(among.join(','))}"` : ''}`;
+  const attrs = `data-people="${esc(name)}" data-multi="${multi ? 1 : 0}" data-blank="${esc(blank)}"${among ? ` data-among="${esc(among.join(','))}"` : ''}${faces ? ' data-faces' : ''}`;
   if (multi) return `<div class="pm-people" ${attrs}>${ids.map((p) => personChip(b, name, p)).join('')}<button type="button" class="btn btn-sm pm-person-add" id="${esc(id)}">+ Add a person</button></div>`;
-  return `<div class="pm-people" ${attrs}><span class="pm-person-one">${ids[0] ? personLabel(b, ids[0]) : `<span class="muted">${esc(blank)}</span>`}</span>
+  return `<div class="pm-people" ${attrs}><span class="pm-person-one">${ids[0] ? personLabel(b, ids[0], faces) : `<span class="muted">${esc(blank)}</span>`}</span>
     <button type="button" class="btn btn-sm pm-person-add" id="${esc(id)}">${ids[0] ? 'Change' : 'Choose…'}</button><input class="pm-person-value" name="${esc(name)}" value="${esc(ids[0] || '')}" ${required ? 'required' : ''} tabindex="-1" aria-label="${esc(blank)}"></div>`;
 }
 if (typeof document !== 'undefined') {
@@ -401,7 +407,7 @@ if (typeof document !== 'undefined') {
     } else {
       value.value = v;
       value.setCustomValidity('');
-      box.querySelector('.pm-person-one').innerHTML = v ? personLabel(b, v) : `<span class="muted">${esc(box.dataset.blank)}</span>`;
+      box.querySelector('.pm-person-one').innerHTML = v ? personLabel(b, v, box.dataset.faces !== undefined) : `<span class="muted">${esc(box.dataset.blank)}</span>`;
       add.textContent = v ? 'Change' : 'Choose…';
     }
     changed();
@@ -497,7 +503,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       const pt = cfg.typeById.get(p.type_id);
       return pt && (type.parent_type_ids?.length ? type.parent_type_ids.includes(pt.id) : pt.level < type.level);
     });
-    const ctx = { b, cfg, item: { ...type.defaults, ...defaults, ...unclaimed(cfg, typeId, given), custom: defaults.custom || {} }, parents: allowed, collaborators: [] };
+    const ctx = { b, cfg, item: { ...type.defaults, ...defaults, ...unclaimed(cfg, typeId, given), custom: defaults.custom || {} }, parents: allowed, collaborators: [], quick: !isProcess(cfg, type) };
     const all = layoutFor(cfg, typeId, 'create').flatMap((s) => s.fields);
     const input = (f) => fieldInput(f.key, ctx, { required: !!f.required });
     // 148: a process's request form shows just what its lead chose, in that order
@@ -519,7 +525,7 @@ export async function createItemDialog(b, cfg, given = {}) {
   let op = newId();   // sent again after a lost connection, it's still one item
   const res = await formDialog({
     title: `New ${request ? 'request' : 'item'} in ${esc(cfg.project.name)}`, submit: request ? 'Send request' : 'Create', wide: true,
-    body: `<div class="pm-create-head"><label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>
+    body: `${request ? '' : kindTiles(types, typeId)}<div class="pm-create-head">${request ? `<label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>` : ''}
         <label class="sr-only" for="pm-new-title">Title</label><input id="pm-new-title" class="pm-create-title" name="title" type="text" maxlength="200" required placeholder="${request ? 'What do you need made?' : 'Title'}" value="${esc(defaults.title || '')}"></div>
       <div data-fields>${fields()}</div>
       <label class="pm-check pm-create-again"><input type="checkbox" name="again"> Create another <span class="muted small">(keeps the kind and parent)</span></label>`,
@@ -534,7 +540,15 @@ export async function createItemDialog(b, cfg, given = {}) {
         grow();
       };
       drawFields();
-      form.querySelector('#pm-new-type').onchange = (e) => ((typeId = e.target.value), drawFields());
+      const choose = (id) => ((typeId = id), drawFields());
+      form.querySelector('#pm-new-type')?.addEventListener('change', (e) => choose(e.target.value));
+      bindKindTiles(form, choose);
+      form.addEventListener('click', (e) => {   // "Friday", "In a week"
+        const when = e.target.closest('[data-when]');
+        if (!when) return;
+        form.elements['f:due_date'].value = when.dataset.when;
+        touched(form.closest('dialog'));
+      });
       form.querySelector('#pm-new-title').focus();
       if (request) bindPictureAsk(form);
       // pasted or dropped anywhere on the form, a picture goes in the description (dropped on a question that takes it: there), a file under
@@ -574,7 +588,7 @@ export async function createItemDialog(b, cfg, given = {}) {
         kept(form.closest('dialog'));
         form.querySelector('[data-submit]').hidden = true;
         form.querySelector('[data-cancel]').textContent = 'Close';
-        form.querySelectorAll('.pm-create-head, .pm-create-again, .field:not(:has([data-answer]))').forEach((n) => (n.inert = true));
+        form.querySelectorAll('.pm-kind-tiles, .pm-create-head, .pm-create-again, .field:not(:has([data-answer]))').forEach((n) => (n.inert = true));
         setTimeout(() => form.querySelector('.pm-dialog-error').scrollIntoView({ block: 'center' }));
         throw new Error(`${made.key} is sent, but ${left === 1 ? 'one file isn\'t' : `${left} files aren't`} with it yet. Press Try again below, or add ${left === 1 ? 'it' : 'them'} later on the page of ${made.key}.`);
       }

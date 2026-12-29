@@ -30,6 +30,10 @@ export const ICONS = {
   collapse: 'M4 4h16v16H4zM9 4v16M15 10l-2 2l2 2',
   // things
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  bug: 'M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM8 11H4M20 11h-4M8 15H4.5M19.5 15H16M9 6L7 4M15 6l2-2M12 9v9',
+  under: 'M6 4v10h10M13 11l3 3l-3 3',
+  cross: 'M6 6l12 12M18 6L6 18',
+  alert: 'M12 5v8M12 18h.01',
   clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3.5 2',
   hourglass: 'M7 4h10M7 20h10M8 4c0 5 8 6 8 8s-8 3-8 8M16 4c0 5-8 6-8 8s8 3 8 8',
   stop: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM7 12h10',
