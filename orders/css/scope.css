@@ -158,7 +158,7 @@ a.sm-link:hover { border-color: var(--control-border, var(--muted)); background:
   .scope-page.is-printing > .sm-print { display: block; }
   body:has(.is-printing) .topbar { display: none !important; }
   body:has(.is-printing) { background: none; }
-  .sm-print .sm-dot { margin-right: 7px; }
+  .sm-print h2 .sm-dot { margin-right: 7px; }
   .sm-stage { min-width: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .sm-print section { break-inside: avoid; }
   .sm-print h1 { font-size: 20px; } .sm-print h2 { margin: 18px 0 4px; font-size: 16px; } .sm-print h3 { margin: 8px 0 2px; font-size: 13px; } .sm-print p { margin: 0 0 3px; font-size: 12px; }
