@@ -10,6 +10,7 @@ import { renderAttachments } from '../../attachments.js';
 import { activityFeed } from '../../activity.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
@@ -68,6 +69,7 @@ export async function renderEvent(el, ctx) {
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
         ${shift ? `<a class="btn btn-ghost" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn btn-ghost" href="${eventHref(id, 'edit')}">Edit</a>`}
         ${!shift && mayCreate() ? `<a class="btn btn-ghost" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
+        ${e.invite?.link ? '' : '<button type="button" class="btn btn-ghost" data-copy-link title="Only people who can already see the event can open it">Copy link</button>'}
         ${!e.cancelled_at ? `<button type="button" class="btn btn-ghost" data-checkin-toggle>${e.checkin_open ? 'Close check-in' : 'Open check-in (no screen)'}</button>` : ''}
         <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : shift ? 'Cancel this shift' : 'Cancel the event'}</button>
         ${shift ? '' : '<button type="button" class="btn btn-ghost text-danger" data-delete-event>Delete</button>'}</div></details>` : '';
@@ -129,6 +131,18 @@ function bindHostActions(el, e, ctx) {
     btn.disabled = true;
     if (await attempt(() => ev.setCheckin(e.id, true))) location.hash = eventHref(e.id, 'screen');
     else btn.disabled = false;
+  });
+  // The plain address: it lets nobody in who isn't invited. (Events with an invite link have their own box.)
+  el.querySelector('[data-copy-link]')?.addEventListener('click', async () => {
+    const url = `${appUrl('events/')}${eventHref(e.id)}`;
+    el.querySelector('.ev-more').open = false;
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: e.title, url }).catch(() => {});   // closed without sharing: fine
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Link copied. Only people who can already see the event can open it.');
+    } catch {
+      askText({ title: 'Copy this link', label: 'Only people who can already see the event can open it', value: url, readonly: true, ok: 'Close' });
+    }
   });
   el.querySelector('[data-close-checkin]')?.addEventListener('click', async () => {
     if (await attempt(() => ev.setCheckin(e.id, false), 'Check-in closed')) ctx.rerender();

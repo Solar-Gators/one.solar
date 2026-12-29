@@ -58,6 +58,9 @@ stay as they are.
 becomes an ordinary event, all of them or none. **Email the people invited** sends each person one email with all the dates.
 Changing one later doesn't change the others.
 
+**Copy link** (⋯ menu; on a phone, the phone's own share window) gives the event's address. Only people who can already see the
+event can open it; to let others in, use [Anyone with the link](#anyone-with-the-link-076).
+
 **Duplicate** (on an event) opens the form with the same set-up a week later. **Cancel the event** (⋯ menu) keeps
 it and its attendance but marks it cancelled for everyone; **Bring it back** undoes that. **Delete** removes it and
 everything about it.
