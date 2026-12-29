@@ -1,9 +1,9 @@
 /**
  * Events: picking people, the same way as everywhere else in one.solar (Workbench's picker, projects/pick.js): a box
  * that looks like a dropdown; tapping it opens a list you can type into to filter, with arrow keys and Enter.
- *   peoplePicker: several people. Those picked show as chips with ×; the form reads them as ticked boxes named
+ *   peoplePicker: several people (also checking in by hand). Those picked show as chips with ×; the form reads them as ticked boxes named
  *     `name` (hidden), so readers use [name=…]:checked as before.
- *   personSelect: one person (host, organizer, check in by hand). The value is a hidden input named `name`.
+ *   personSelect: one person (host, organizer). The value is a hidden input named `name`.
  * Both fire "change" on their box when the choice changes.
  */
 import { esc } from '../../ui.js';
@@ -17,11 +17,11 @@ const chip = (b, name, id) => `<span class="ev-chip" data-id="${esc(id)}"><input
   <span class="ev-chip-name">${esc(nameOf(b, id))}</span><button type="button" class="ev-chip-x" data-remove aria-label="Remove ${esc(nameOf(b, id))}">×</button></span>`;
 
 /** Several people. label: the box's words ("Add people", "Add a co-host"). */
-export function peoplePicker(b, name, picked = [], { label = 'Add people' } = {}) {
+export function peoplePicker(b, name, picked = [], { label = 'Add people', id = '' } = {}) {
   const ids = [...new Set(picked || [])].filter((id) => b.people.some((p) => p.id === id));
   return `<div class="ev-people" data-people="${esc(name)}" data-label="${esc(label)}">
     <div class="ev-chips" data-chips>${ids.map((id) => chip(b, name, id)).join('')}</div>
-    <button type="button" class="ev-select" data-people-add aria-haspopup="listbox" aria-expanded="false">
+    <button type="button" class="ev-select" ${id ? `id="${esc(id)}"` : ''} data-people-add aria-haspopup="listbox" aria-expanded="false">
       <span class="ev-select-text">${esc(label)}…</span><span class="ev-select-caret" aria-hidden="true">▾</span></button>
   </div>`;
 }

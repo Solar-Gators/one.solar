@@ -166,7 +166,7 @@ test.describe('events', () => {
     await page.click('#ev-add-person');
     await page.fill('.pm-pick-q', 'max');
     await page.locator('.pm-pick-opt').filter({ hasText: 'Max Member' }).click();
-    await expect(page.locator('#ev-add-person')).toContainText('Max Member');
+    await expect(page.locator('[data-add] .ev-chip')).toContainText('Max Member');
     await page.click('[data-add] button[type=submit]');
     await expect(row('Max Member')).toContainText('Came');
     await row('Max Member').locator('[data-act=undo]').click();
