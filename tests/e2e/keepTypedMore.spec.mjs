@@ -234,7 +234,7 @@ test('"I already paid for it": the receipt\'s file asks before leaving; without 
   await expect(question).toHaveCount(0);
   await go('#/new');
   await expect(form).toHaveValue('Shop rags');
-  await expect(page.locator('[data-paid="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-paid-note]')).toBeVisible();
 
   await page.setInputFiles('[data-paid-file]', { name: 'slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 made up') });
   await expect(page.locator('[data-wrap="paid_file"]')).toContainText('slip.pdf');

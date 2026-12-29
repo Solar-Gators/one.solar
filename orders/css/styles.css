@@ -1289,6 +1289,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 [data-theme="dark"] .copy-btn.copied { background: #0f3a26; border-color: #2c7a4d; }
 [data-theme="dark"] .btn.copied { border-color: #2c7a4d; }
 [data-theme="dark"] .sort-btn:hover { background: var(--d-hover); }
+.paid-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 [data-theme="dark"] .is-invalid,
 [data-theme="dark"] .is-invalid:focus { border-color: #ff7373 !important; box-shadow: 0 0 0 3px #ff737333; }
 [data-theme="dark"] .error-text,
@@ -2052,7 +2053,12 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-pay { justify-content: flex-start; align-items: end !important; }
 .fin-pay .field { display: grid; gap: 4px; margin: 0; flex: 0 1 auto; }
 .fin-pay input { width: 150px; }
-.segmented.who-pays { align-self: start; margin: 0; }
+.paid-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.paid-note[hidden] { display: none; }
+.paid-note, #f-paid_on, #details-head { scroll-margin: 84px 0 96px; }
+#details-head:focus { outline: none; }
+.ask-paid { margin: 0; }
+@media (max-width: 640px) { .paid-note .link-btn, .ask-paid .link-btn { min-height: 44px; text-align: left; } }
 .fp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 11px 10px; background: var(--surface-2); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .fp-head h2 { margin: 0; font-size: 15px; }
 .fp-card > .fin-none { margin: 0; padding: 12px 10px; }
