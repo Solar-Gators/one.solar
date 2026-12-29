@@ -29,7 +29,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | **Subsystem**: its icon in its division's color | `subsystemTile(subsystem, { size })`; `subsystemIcon(subsystem)` for the name alone |
 
 ## Rules
-- **One orange button on a page.** `nextCard` holds it, at most once and only while there is something to do. Put `.btn-primary` in it: the
+- **One orange button on a page.** Whatever has `data-next` holds it (`nextCard`, the top card of a Workbench item), at most once and only while there is something to do. Put `.btn-primary` in it: the
   top bar's button, Comment and every other orange button on the page turn white by themselves, and back when the card is gone.
 - **Silent when fine.** No "Good", "Medium", "Upcoming" or "0%". Red is late, blocked or out; amber is soon, waiting or low; green is finished.
 - **Never color alone:** the word, icon or shape says it too.

@@ -10,6 +10,7 @@ import { touched, kept } from '../../../../shared/half-filled.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
+import { icon } from '../../../../shared/icons.js';
 import { dateChip, initials, rememberSteps, statusPill } from '../../../../shared/look.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
@@ -17,6 +18,7 @@ import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLa
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
+import { factInner } from './itemTop.js';
 import { filesIn } from '../../attachments.js';
 import { forText, givePictures, isPicture } from '../../textPictures.js';   // 161: also switches pictures in texts on
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
@@ -124,6 +126,11 @@ export const priorityChip = (p) => {
   const hit = PRIORITIES.find(([k]) => k === p);
   return hit && p !== 'medium' ? `<span class="chip-tone tone-${hit[2]} pm-priority">${hit[1]}</span>` : '';
 };
+/** The same among quiet words, with an arrow: up for high and urgent, down for low; "" for medium. */
+export const priorityWord = (p) => {
+  const hit = PRIORITIES.find(([k]) => k === p);
+  return hit && p !== 'medium' ? `<span class="pm-pri is-${esc(p)}">${icon('up', 13)}${hit[1]}</span>` : '';
+};
 /** When it's due: the date chip (shared/look.js); a finished one shows only the date. */
 export const dueChip = (item) => dateChip(item.due_date, { done: item.category === 'done' });
 /** `crumb`: what the top bar calls this page, e.g. { name: 'Battery' } or { name: 'BATT-3', up: 'Battery', href: '#/projects/p/BATT' }. */
@@ -212,13 +219,16 @@ export const mayMoveItem = (b, i) => !!i && !i.archived_at && can(b, i.project_i
 const IE_KEYS = { status: 'S', owner: 'A', due: 'D', priority: 'P', estimate: 'E' };
 const IE_LABELS = { status: 'status', owner: 'owner', due: 'due date', start: 'start date', priority: 'priority', type: 'kind', estimate: 'estimate', progress: 'progress' };
 /** How a field looks (the inside of its button). look: 'name' (owner with name), 'avatar', 'short', 'badge' (kind icon only). */
-export function ieInner(b, cfg, i, field, look = '') {
+export function ieInner(b, cfg, i, field, look = '', more = {}) {
+  if (look === 'fact') return factInner(b, i, field, more);   // the card at the top of an item's page (itemTop.js)
   switch (field) {
-    case 'status': return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
+    case 'status': if (look === 'arrow') return '<span class="pm-caret" aria-hidden="true">▾</span>';
+      if (look === 'moves') return 'Change status <span class="pm-caret" aria-hidden="true">▾</span>';
+      return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
     case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
     case 'due': return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
-    case 'priority': return priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
+    case 'priority': return (look === 'word' && priorityWord(i.priority)) || priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
     case 'type': return typeBadge(cfg?.typeById.get(i.type_id), look !== 'badge') || '<span class="muted">—</span>';
     case 'estimate': return i.estimate_hours === null || i.estimate_hours === undefined || i.estimate_hours === '' ? '<span class="muted">—</span>' : `${Number(i.estimate_hours)} h`;
     case 'progress': return `<progress max="100" value="${Number(i.progress) || 0}"></progress> ${Number(i.progress) || 0}%`;
@@ -226,15 +236,16 @@ export function ieInner(b, cfg, i, field, look = '') {
   }
 }
 /** A field you can click to change (or just its value, when I can't change it). */
-export function ie(b, cfg, i, field, look = '') {
-  const inner = ieInner(b, cfg, i, field, look);
+export function ie(b, cfg, i, field, look = '', more = {}) {
+  const inner = ieInner(b, cfg, i, field, look, more);
+  const said = (label) => (look === 'fact' ? '' : ` aria-label="${esc(label)}"`);   // a fact says its value; the title, what a click does
   const may = !cfg ? false : field === 'status' ? mayMoveItem(b, i) : field === 'due' || field === 'start' ? mayDateItem(b, i)
     : field === 'owner' ? mayEditItem(b, i) || (!i.archived_at && can(b, i.project_id, 'assign')) : mayEditItem(b, i);
   if (!may) return cfg && !i.archived_at && !cfg.project?.archived_at && !can(b, i.project_id, 'edit')
-    ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask." aria-label="${esc(`${i.key}: ask to change ${IE_LABELS[field]}`)}">${inner}</button>`
+    ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask."${said(`${i.key}: ask to change ${IE_LABELS[field]}`)}>${inner}</button>`
     : `<span class="pm-ie-ro">${inner}</span>`;
   const key = IE_KEYS[field];
-  return `<button type="button" class="pm-ie" data-ie="${esc(field)}" data-ie-id="${esc(i.id)}"${look ? ` data-ie-look="${esc(look)}"` : ''} aria-haspopup="listbox" title="Change ${IE_LABELS[field]}${key ? ` (${key})` : ''}" aria-label="${esc(`${i.key}: change ${IE_LABELS[field]}`)}">${inner}</button>`;
+  return `<button type="button" class="pm-ie" data-ie="${esc(field)}" data-ie-id="${esc(i.id)}"${look ? ` data-ie-look="${esc(look)}"` : ''} aria-haspopup="listbox" title="Change ${IE_LABELS[field]}${key ? ` (${key})` : ''}"${more.ownerWord ? ` data-ie-word="${esc(more.ownerWord)}"` : ''}${said(`${i.key}: change ${IE_LABELS[field]}`)}>${inner}</button>`;
 }
 
 /** A one.solar dialog with a form. onSubmit(form) does the work; its errors show in the dialog. Resolves with its result, or null. */

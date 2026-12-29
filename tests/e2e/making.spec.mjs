@@ -4,6 +4,7 @@
 //   PW_PORT=5305 npx playwright test making        (SHOTS=<folder> also saves pictures)
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, signOut, sql } from './helpers.mjs';
+import { shots } from './workbenchSpace.mjs';
 
 const pw = ['mk', 'fake', 'e2e', '148'].join('-');
 const LEA = { name: 'Lea Example', email: 'mk-lea@ufl.edu', password: pw };
@@ -247,13 +248,24 @@ test('set up a making Space, then a request goes from sent to picked up', async 
   }
   await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
   const step = async (now, name) => {
-    await expect(page.locator('.pm-status-btn')).toContainText(now);
+    await expect(page.locator('.pm-top .os-step.is-now')).toContainText(now);
     await expect(async () => {   // the page may still be drawing itself again after the last move
-      if (!(await page.locator('.pm-pick-opt').count())) await page.locator('.pm-status-btn [data-ie="status"]').first().click({ timeout: 3000 });
+      if (!(await page.locator('.pm-pick-opt').count())) await page.locator('.pm-top [data-ie="status"]').first().click({ timeout: 3000 });
       await page.locator('.pm-pick-opt', { hasText: name }).first().click({ timeout: 3000 });
     }).toPass({ timeout: 40_000 });
   };
-  await step('Requested', 'Review');
+  await expect(page.locator('.pm-top .os-step.is-now')).toContainText('Requested');
+  // its card on the board says what is asked for and by whom, and has the button to take it
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/p/MAKE/board', '.pm-card');
+  const asked = page.locator('.pm-card', { hasText: 'Example bracket' });
+  await expect(asked.locator('.pm-card-asked')).toHaveText(/^4 pieces/);
+  await expect(asked.locator('.pm-card-end').getByRole('img', { name: RAE.name })).toBeVisible();
+  await expect.poll(() => asked.locator('.pm-card-cover').evaluate((i) => i.naturalWidth)).toBeGreaterThan(0);
+  await shots(page, 'wb-05-card');
+  await asked.getByRole('button', { name: 'Review it' }).click();
+  await expect(asked.getByRole('button', { name: 'Review it' })).toHaveCount(0);
+  await open(page, '/projects/#/projects/item/MAKE-1', '[data-feed]');
   await expect(page.locator('#app')).toContainText('Reviewing');
   await step('Reviewing', 'Start');
   await expect(page.locator('#app')).toContainText('In progress');

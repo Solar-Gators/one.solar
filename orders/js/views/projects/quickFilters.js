@@ -5,15 +5,16 @@
  */
 import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
+import { icon } from '../../../../shared/icons.js';
 
 const OPEN = { f: 'category', op: 'ne', v: 'done' };
-/** key, label, what's in it (the tooltip), "Nothing …" when it finds none, and how it reads in a sentence. */
+/** key, label, what's in it (the tooltip), "Nothing …" when it finds none, how it reads in a sentence, and its icon. */
 export const QUICKS = [
-  ['mine', 'Mine', 'Items you own', 'Nothing here is yours.', 'yours'],
-  ['week', 'Due this week', 'Due today or in the next 7 days', 'Nothing is due in the next 7 days.', 'due in the next 7 days'],
-  ['late', 'Late', 'Past their due date and not finished', 'Nothing is late.', 'late'],
-  ['blocked', 'Blocked', 'Flagged as blocked', 'Nothing is blocked.', 'blocked'],
-  ['noowner', 'No owner', 'Nobody has taken these yet', 'Everything has an owner.', 'without an owner'],
+  ['mine', 'Mine', 'Items you own', 'Nothing here is yours.', 'yours', 'me'],
+  ['week', 'Due this week', 'Due today or in the next 7 days', 'Nothing is due in the next 7 days.', 'due in the next 7 days', 'events'],
+  ['late', 'Late', 'Past their due date and not finished', 'Nothing is late.', 'late', 'clock'],
+  ['blocked', 'Blocked', 'Flagged as blocked', 'Nothing is blocked.', 'blocked', 'stop'],
+  ['noowner', 'No owner', 'Nobody has taken these yet', 'Everything has an owner.', 'without an owner', 'plus'],
 ];
 const known = (k) => QUICKS.some(([x]) => x === k);
 const slot = (scope) => scope.project?.id || 'all';
@@ -49,7 +50,7 @@ export function quickFilter(k, types = []) {
 export const quickCounts = (scope) => pm.counts({ project: scope.project?.id || null, cars: scope.only,
   filters: Object.fromEntries(QUICKS.map(([k]) => [k, { all: [OPEN, quickFilter(k, scope.types)] }])) }).catch(() => ({}));
 
-export const quickBar = (on, counts) => `<div class="pm-quick" role="group" aria-label="Quick filters">${QUICKS.map(([k, label, about]) => `<button type="button" data-quick="${k}" class="${k === 'late' || k === 'blocked' ? 'is-late' : ''}" aria-pressed="${on === k}" title="${esc(about)}">${label}${
+export const quickBar = (on, counts) => `<div class="pm-quick" role="group" aria-label="Quick filters">${QUICKS.map(([k, label, about, , , ico]) => `<button type="button" data-quick="${k}" class="${k === 'late' || k === 'blocked' ? 'is-late' : ''}" aria-pressed="${on === k}" title="${esc(about)}">${icon(ico, 15)}${label}${
   counts[k] === undefined ? '' : ` <b class="${counts[k] ? '' : 'is-zero'}">${counts[k]}</b>`}</button>`).join('')}${on ? '<button type="button" class="pm-quick-clear" data-quick-clear>✕ Show everything</button>' : ''}</div>`;
 /** New numbers on the buttons after something changed in place, without redrawing the rows under the reader. */
 export async function recount(el, scope) {
