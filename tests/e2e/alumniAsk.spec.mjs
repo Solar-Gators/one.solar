@@ -222,7 +222,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
     await expect.poll(async () => (await sql(page, 'select status from sgaa_needs'))[0].status).toBe('draft');
     await signIn(page, LEAD);
     await open(page, '/inbox/#/inbox/updates', '[role=option]');
-    await expect(page.locator('[role=listbox]')).toContainText('"Folding array hinge" is off the Alumni page');
+    await expect(page.getByRole('listbox', { name: 'Items' })).toContainText('"Folding array hinge" is off the Alumni page');
   });
   expect(problems).toEqual([]);
 });
