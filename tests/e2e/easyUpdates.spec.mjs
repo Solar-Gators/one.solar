@@ -258,6 +258,11 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   expect(text).toMatch(/Nobody has: .*Label the pack box/);
   await dialog.getByText('At risk').click();
   await shot(page, 'upd-04');
+  // Esc asks before the answer is lost; Don't post is an answer itself, so it closes at once
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ask-dialog')).toContainText('Close without saving?');
+  await page.locator('.ask-dialog').getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Don\'t post' }).click();
   await expect(dialog).toHaveCount(0);
   expect(await sql(page, `select 1 from pm_space_updates where project_id = $1`, [space])).toEqual([]);

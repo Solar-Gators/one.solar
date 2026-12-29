@@ -12,6 +12,7 @@
  * reportProblem(text) sends a "Report a problem" message (the account menu offers it).
  */
 import { VERSION } from './version.js';
+import { kept } from './half-filled.js';   // (loaded by every page, so every pop-up asks before losing what's in it)
 
 const MAX_PER_PAGE = 5;
 let client = null;
@@ -130,6 +131,7 @@ export function openReportDialog() {
     msg.hidden = false;
     msg.textContent = ok ? 'Thanks, an Admin will see this.' : "That didn't send. Check your connection and try again.";
     if (ok) {
+      kept(dialog);
       text.disabled = true;
       button.hidden = true;
       dialog.querySelector('[data-report-cancel]').textContent = 'Close';

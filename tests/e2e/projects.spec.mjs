@@ -441,6 +441,7 @@ test.describe('projects', () => {
     await save(page, 'Add');
     await expect(dialog(page).locator('.alert-error')).toContainText('would make a loop');
     await dialog(page).locator('[data-cancel]').click();
+    await answer(page);   // it's filled in: it asks first
 
     await open(page, '/projects/#/projects/p/BAT/timeline', '.pm-gantt');
     await expect(page.locator('.pm-g-bar')).toHaveCount(4);

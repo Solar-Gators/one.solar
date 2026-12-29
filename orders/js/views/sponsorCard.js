@@ -14,6 +14,7 @@ import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, personChip, askText, moreMenu } from '../ui.js';
 import { typingOn, typed, liveBox, saved, clearSent } from '../keepTyping.js';
 import { onceOpen } from '../once.js';
+import { enterPosts, enterHint } from '../enterPosts.js';
 import { keepDraft, readDraft, dropDraft, dropDraftsOf } from '../../../shared/drafts.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { renderAttachments } from '../attachments.js';
@@ -234,6 +235,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
           <h2>Notes and history</h2>
           <form id="comment-form" class="comment-form" novalidate>
             <textarea id="comment" data-typing="${box('comment')}" data-rich rows="2" placeholder="Add a note: a call, an email, what they said…" aria-label="Add a note"></textarea>
+            ${enterHint()}
             <button type="submit" class="btn btn-sm">Add note</button>
           </form>
           <ol class="timeline sponsor-timeline">${card.activity.map((a) => {
@@ -512,6 +514,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   });
   el.querySelector('#comment-form').addEventListener('input', (e) => e.target.id === 'comment' && (draft.text.comment = e.target.value));
   sendOnce(el.querySelector('#comment-form'), 'comment', async (text) => text.trim() && (await api.addSponsorComment(card.id, text), true));
+
+  enterPosts(el.querySelector('#comment-form'), '#comment', (note) => note.form.requestSubmit());
 
   const contactForm = el.querySelector('#contact-form');
   contactForm?.addEventListener('input', (e) => e.target.id === 'contact-note' && (draft.text.contact = e.target.value));

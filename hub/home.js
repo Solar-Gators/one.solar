@@ -30,6 +30,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBr
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { ask, askText } from '../shared/ask.js';
+import { touched } from '../shared/half-filled.js';
 import { shownStatus } from '../shared/shown-words.js';
 import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
 import { setAccess } from '../shared/command-palette.js';
@@ -966,7 +967,7 @@ function openCardDialog(id) {
   f('#cd-show').onchange = () => (f('.cd-roles').hidden = f('#cd-show').value !== 'roles');
   dlg.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-icon]');
-    if (pick) f('#cd-icon').value = pick.dataset.icon;
+    if (pick) (f('#cd-icon').value = pick.dataset.icon, touched(dlg));
   });
   f('#cd-cancel').onclick = close;
   dlg.addEventListener('cancel', () => setTimeout(() => dlg.remove()));

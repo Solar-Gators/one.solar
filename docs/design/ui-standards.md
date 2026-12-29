@@ -35,7 +35,7 @@ app's stylesheet: dark mode only follows the variables.
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
 - Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
-- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Opened with Enter, the panel takes the
+- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
   keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few
   things people scan for; the rest is on the item itself. Their toolbar opens from one Filter button: `filterSheet()` in
@@ -59,7 +59,7 @@ app's stylesheet: dark mode only follows the variables.
   - Deleting, throwing away or ending something: `danger: true` (red button, and the cursor starts on Cancel). With a box for
     an optional reason, Enter in the box does nothing; the button or Ctrl+Enter goes ahead.
   - Keep it for what can't be undone or surprises someone else. For the rest, do it and offer Undo.
-- **Comments:** Enter posts, Shift+Enter starts a new line, with a short line by the box saying so (`orders/js/enterPosts.js`). On a
+- **Comments and sponsor notes:** Enter posts, Shift+Enter starts a new line, with a short line by the box saying so (`orders/js/enterPosts.js`). On a
   touch keyboard Enter is a new line. Every other long text box keeps Enter as a new line.
   - A wrong value isn't a pop-up: say it next to the box. After the `await`, `event.currentTarget` is gone.
   - Only "close or reload this tab with unsaved changes?" stays the browser's: browsers allow nothing else there.
@@ -82,6 +82,8 @@ open sections, filters and half-typed text. It closes or moves on only when they
   list. Don't scroll to the top after a save: the message is a toast, seen from anywhere.
 - A box that can be half filled in gets a `data-typing` name with the record's id in it
   ([`keepTyping.js`](../../orders/js/keepTyping.js)); after saving it, `typed(name)`.
+- Esc, Cancel or Back on a half-filled pop-up asks first; an untouched one closes at once. Every `<dialog>` does this by itself
+  ([`half-filled.js`](../../shared/half-filled.js)) when its Cancel button has `data-cancel`.
 - Filters, a search and "Show more" live in the address or in the module, not in a variable inside the view.
 
 ## Record pages (a request, a part, an event, an item)

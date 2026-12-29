@@ -10,6 +10,7 @@
  */
 import { esc, askText } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
+import { touched } from '../../../../shared/half-filled.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
@@ -356,6 +357,7 @@ function boardSettings(scope, columns, config) {
         else if (t.dataset.up !== undefined) model.splice(ci - 1, 0, model.splice(ci, 1)[0]);
         else if (t.dataset.down !== undefined) model.splice(ci + 1, 0, model.splice(ci, 1)[0]);
         else return;
+        touched(form.closest('dialog'));
         draw(form);
       });
     },

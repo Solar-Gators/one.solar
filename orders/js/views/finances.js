@@ -21,6 +21,7 @@ import { esc, fmtMoney, fmtDate, errorBox, softReads, setFlash, takeFlash, statu
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { setMainAction } from '../../../shared/frame.js';
 import { ask } from '../../../shared/ask.js';
+import { touched } from '../../../shared/half-filled.js';
 import { fieldOptions } from '../formFields.js';
 import { loadExcelJS } from '../excel.js';
 import { setLedgerSettings, STEPS, STANDARD_STEPS, STEP_TONES, NO_CATEGORY, stepOf, isStandardStep, ledgerLines, budgetTable, findCategory, fundAmounts, dayOf } from '../ledger.js';
@@ -533,6 +534,7 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
     const b = e.target.closest('button');
     if (!b) return;
     const swap = (i, j) => ([steps[i], steps[j]] = [steps[j], steps[i]]);
+    if (b.dataset.up || b.dataset.down || b.dataset.remove || b.id === 'step-add') touched(dialog);
     if (b.dataset.up) swap(Number(b.dataset.up), Number(b.dataset.up) - 1), draw();
     else if (b.dataset.down) swap(Number(b.dataset.down), Number(b.dataset.down) + 1), draw();
     else if (b.dataset.remove) {

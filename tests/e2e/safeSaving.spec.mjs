@@ -4,7 +4,7 @@
  * evaluation comes back after a reload or an ended sign-in, only for the person who typed it.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, answer } from './helpers.mjs';
 
 const password = 'fake-only-safe-saving-1';
 /** These saves arrive but their answer doesn't ('lost'), or they never arrive ('drop'). {} is a good connection. */
@@ -113,6 +113,7 @@ test('a purchase, a comment and a sponsor note tried again are saved once', asyn
   await dialog.locator('[type="submit"]').click();
   await expect(dialog.locator('.alert-error')).toBeVisible();
   await dialog.locator('[data-pick-cancel]').click();
+  await answer(page);   // it's filled in: it asks first
   await net(page, {});
   await buy('Tape', '7');
   await lost(page, 'save_purchase_checked');   // its own first try is lost too: still not the first window's purchase

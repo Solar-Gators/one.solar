@@ -177,6 +177,13 @@ test('alumni accounts: join with any email, approval, Graduated, switching email
   await page.fill('#p-linkedin', 'https://www.linkedin.com/in/alex-alum');
   await page.click('form[data-form="profile"] [type=submit]');
   await expect(page.locator('.alert-success')).toContainText('Your card is saved');
+  await expect(page).toHaveURL(/#\/profile$/);   // still on the card, with everything in it
+  await expect(page.locator('#p-city')).toHaveValue('Denver, CO');
+  await page.fill('#p-city', 'Boulder, CO');
+  await expect(page.locator('.alert-success')).toBeHidden();   // that isn't saved yet
+  await page.fill('#p-city', 'Denver, CO');
+  await page.click('form[data-form="profile"] [type=submit]');
+  await page.click('text=See it in the directory');
   const alex = page.locator('.person', { hasText: ALUM.name });
   await expect(alex).toContainText('Strategy consultant at Acme Motors');
   await expect(alex).toContainText('Denver, CO');   // your own card shows everything
