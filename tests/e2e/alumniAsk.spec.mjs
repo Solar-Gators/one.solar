@@ -167,7 +167,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
     await signIn(page, LEAD);
     await open(page, `/projects/#/projects/item/${key}`, '[data-alumni-card]');
     await expect(page.locator('[data-alumni-card]')).toContainText('1 offer to help, 1 to answer');
-    await open(page, '/#/inbox', '[role=option]');
+    await open(page, '/inbox/#/inbox', '[role=option]');
     await page.locator('[role=option]', { hasText: 'Folding array hinge' }).click();
     await page.locator('.os-inbox-preview a', { hasText: 'Read the offers' }).click();
     await expect(page.locator('.offer')).toHaveCount(1);
@@ -213,7 +213,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
     await page.evaluate(async (i) => { const { supabase } = await import('/orders/js/supabase.js'); await supabase.rpc('pm_archive_item', { p_id: i, p_on: true }); }, id);
     await expect.poll(async () => (await sql(page, 'select status from sgaa_needs'))[0].status).toBe('draft');
     await signIn(page, LEAD);
-    await open(page, '/#/inbox/updates', '[role=option]');
+    await open(page, '/inbox/#/inbox/updates', '[role=option]');
     await expect(page.locator('[role=listbox]')).toContainText('Folding array hinge');
   });
   expect(problems).toEqual([]);
