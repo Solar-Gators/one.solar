@@ -578,8 +578,9 @@ folders and links, never the files. With it:
   Medium) and owner. There's no status chip, since the column already shows it. Move a card by dragging it or with
   its **Move** button. Top-level items (epics) aren't cards unless ⋯ → *Show the epics as cards too* is on; they show
   as the parent name on each card under them.
-- **New item** is a short form: kind and title, a description, then owner / priority / dates / parent in one
-  row. Required fields come next, and optional ones go under *More fields*. *Create another* keeps the dialog open
+- **New item** is a short form: the kinds as tiles (five, the rest under *More*; the kinds every Space starts with say what they
+  mean), the title, a description, then owner / priority / dates / parent in one row. *Friday* and *In a week* fill in the due date.
+  Required fields come next, and optional ones go under *More fields*. *Create another* keeps the dialog open
   with the same kind and parent.
 - **List as a tree** (in Backlog order): items sit indented under their parent when both are on the page. ▸ / ▾
   folds them, and this device remembers it. ⋯ → *Show as a flat list* turns it off; any other sort is flat.

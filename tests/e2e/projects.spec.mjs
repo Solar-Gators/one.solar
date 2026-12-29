@@ -20,6 +20,12 @@ const MEMBER = { name: 'Mia Member', email: 'pm-member@ufl.edu', password: TEST_
 const GUEST = { name: 'Gus Guest', email: 'pm-guest@ufl.edu', password: TEST_PASS };
 
 const dialog = (page) => page.locator('dialog[open]');
+/** New item: the kind's tile, which may be under "More". */
+const pickKind = async (page, name) => {
+  const more = dialog(page).locator('[data-more-kinds]');
+  if (await more.count()) await more.click();
+  await dialog(page).locator('.pm-kind-tile', { has: page.getByText(name, { exact: true }) }).locator('input').check();
+};
 /** On an item's page: open the status dropdown and pick a move (by the move's name, shown beside the status). */
 const move = async (page, name) => {
   await page.reload();   // the page refreshes itself after a change; start from the fresh one
@@ -285,7 +291,7 @@ test.describe('projects', () => {
     await open(page, '/projects/#/projects/p/BAT/board', '.os-create-btn:has-text("New item")');
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toHaveCount(0);
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
+    await pickKind(page, 'Design Task');
     await dialog(page).locator('#pm-new-title').fill('Pack layout');
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toContainText('*');
     await expect(dialog(page).locator('[data-field="priority"]')).toHaveCount(0); // taken off this type's form
@@ -422,7 +428,7 @@ test.describe('projects', () => {
     const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const make = async (title, start, due) => {
       await tap(page, '.os-create-btn:has-text("New item")');
-      await dialog(page).locator('#pm-new-type').selectOption({ label: '■ Design Review' });
+      await pickKind(page, 'Design Review');
       await dialog(page).locator('#pm-new-title').fill(title);
       await dialog(page).locator('[name="f:due_date"]').fill(due);
       await save(page, 'Create');
@@ -799,7 +805,7 @@ test.describe('projects', () => {
     await page.getByRole('button', { name: 'Set up the board first' }).click();
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board came too, on its own statuses
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
+    await pickKind(page, 'Design Task');
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toContainText('*');
     await dialog(page).locator('[data-cancel]').click();
 
@@ -815,7 +821,7 @@ test.describe('projects', () => {
     await page.getByRole('button', { name: 'Set up the board first' }).click();
     await expect(page.locator('.kanban-col h2')).toHaveText(['Planned', 'Material Ready', 'In Manufacturing', 'Inspection', 'Complete']);
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '⚙ Manufacturing Job' });
+    await pickKind(page, 'Manufacturing Job');
     await dialog(page).locator('#pm-new-title').fill('Top shell mold');
     await expect(dialog(page).locator('.pm-create-more > summary')).toContainText('More fields');
     await dialog(page).locator('.pm-create-more > summary').click();
@@ -1104,7 +1110,7 @@ test.describe('projects', () => {
     await expect(page.locator('main')).not.toContainText('Before cars');
     // new work here is for Car 8
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '◆ Epic' });
+    await pickKind(page, 'Epic');
     await dialog(page).locator('#pm-new-title').fill('Pack for Car 8');
     await save(page, 'Create');
     expect((await one(page, `select g.name from pm_items i join pm_programs g on g.id = i.program_id where i.title = 'Pack for Car 8'`)).name).toBe('Car 8');

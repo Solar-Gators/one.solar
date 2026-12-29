@@ -118,3 +118,38 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
   await expect(page.locator('.pm-here a')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('wb-16: New item: pick the kind by its picture, with your face as the owner and "In a week" as the date', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  const { space, key } = await team(page);
+  // Admins' own kinds: they show their name, and what is past the first five is under "More"
+  const all = await page.evaluate(async (s) => { const { pm } = await import('/orders/js/projects/api.js'); return (await pm.config(s)).types.filter((t) => !t.archived_at).map((t) => t.name); }, space);
+  await open(page, `/projects/#/projects/p/${key}/list`, '.os-create-btn:has-text("New item")');
+  const start = async () => { await page.locator('.os-create-btn:has-text("New item")').click(); await page.locator('dialog.pm-create').waitFor(); };
+  await start();
+  const box = page.locator('dialog.pm-create'), tiles = box.locator('.pm-kind-tile');
+  await expect(box.locator('#pm-new-title')).toBeFocused();
+  await expect(tiles).toHaveCount(all.length);
+  await expect(tiles.locator('visible=true')).toHaveCount(Math.min(5, all.length));
+  await expect(tiles.locator('input:checked')).toHaveCount(1);
+  if (all.length > 5) {
+    await box.getByRole('button', { name: `More (${all.length - 5})` }).click();
+    await expect(tiles.locator('visible=true')).toHaveCount(all.length);
+  }
+  await expect(tiles.filter({ hasText: 'Milestone' })).toContainText('A date that matters');
+  await shot(page, 'new-item');
+  await box.getByRole('radio', { name: /^Milestone/ }).check();
+  await expect(box.locator('.pm-person-one .os-avatar')).toHaveText('LE');
+  await expect(box.locator('.pm-person-one')).toContainText('Lee Example');
+  await box.getByRole('button', { name: 'Friday' }).click();
+  expect(new Date(`${await box.locator('[name="f:due_date"]').inputValue()}T12:00:00Z`).getUTCDay()).toBe(5);
+  await box.getByRole('button', { name: 'In a week' }).click();
+  await expect(box.locator('[name="f:due_date"]')).toHaveValue(day(7));
+  await box.locator('#pm-new-title').fill('Example first drive');
+  await box.locator('[data-submit]').click();
+  await expect(box).toHaveCount(0);
+  const [made] = await sql(page, `select t.name, i.due_date::text due, p.full_name who from pm_items i join pm_types t on t.id = i.type_id join profiles p on p.id = i.owner_id where i.title = 'Example first drive'`);
+  expect(made).toEqual({ name: 'Milestone', due: day(7), who: 'Lee Example' });
+  expect(problems).toEqual([]);
+});
