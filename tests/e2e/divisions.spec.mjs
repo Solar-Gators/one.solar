@@ -72,7 +72,7 @@ test.describe.serial('divisions and subsystems', () => {
     await sql(page, `update scope_records set body = body || jsonb_build_object('division', (select id from org_divisions where name = 'Powertrain')) where kind = 'division' and id = 'powertrain'`);
     await page.goto('about:blank');   // read afresh
     await open(page, '/admin/#/admin/org', '.orgl-row');
-    await expect(page.locator('.orgl-title .os-division-dot').first()).toHaveCSS('background-color', 'rgb(137, 21, 121)');
+    await expect(page.locator('.orgl-title .os-division-dot').first()).toHaveCSS('background-color', 'rgb(154, 79, 214)');
   });
 
   test('a rename shows in Orders at once; an old choice is linked by hand, and taken back', async () => {
