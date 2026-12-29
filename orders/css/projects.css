@@ -115,7 +115,7 @@
   .pm-line { flex-wrap: wrap; padding: 10px 12px; }
   .pm-line-due { min-width: 0; }
   .pm-line .pm-ie:has(.os-shape) { min-width: 38px; min-height: 38px; margin: 0 -10px; justify-content: center; }
-  .pm-line-end { order: 1; flex: 1 0 100%; max-width: 100%; justify-content: flex-start; padding-left: 38px; }
+  .pm-line-end { order: 1; flex: 1 0 100%; max-width: 100%; justify-content: flex-start; padding-left: 30px; }
   .pm-line-end:empty { display: none; }
 }
 .pm-free h2 { margin: 0; font-size: 16px; }

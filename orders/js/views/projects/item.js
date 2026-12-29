@@ -379,7 +379,7 @@ export async function renderItem(el, { config, params, rerender }) {
   let boxes = [];
   const attached = api.listAttachments('item', item.id).then((list) => {
     questions = answersOf(cfg, item, layoutFor(cfg, item.type_id, 'create'), list || []).map((q) => ({ ...q, saved: (list || []).filter((a) => a.field_key === q.f.key) }));
-    const shown = questions.filter((q) => q.saved.length || (mayEdit && q.asked));
+    const shown = questions.filter((q) => (q.saved.length && (mayEdit || !process || q.f.type === 'pictures')) || (mayEdit && q.asked));   // a request's files are in its card already
     const card = el.querySelector('[data-answers]');
     card.hidden = !shown.length;
     if (process) el.querySelector('[data-request-files]').innerHTML = fileChips(questions.filter(({ f }) => f.type === 'files').flatMap((q) => q.saved));
@@ -877,7 +877,7 @@ function backTo(place) {
   if (!place || document.activeElement !== document.body || document.querySelector('dialog[open], .pm-pick')) return;
   if (place.startsWith('[data-comment]') && !matchMedia('(pointer: fine)').matches) return;   // don't bring up a phone's keyboard
   const seen = (where) => [...itemRoot().querySelectorAll(where)].find((n) => n.offsetParent !== null);
-  (seen(place) || (/data-(move-to|step|make-move)=/.test(place) && seen('.pm-top-do button, [data-request] [data-make-move]')))?.focus?.({ preventScroll: true });   // moved: on to the next move
+  (seen(place) || (/data-(move-to|step|make-move)=/.test(place) && (seen('.pm-top-do button, [data-request] .btn-primary') || seen('[data-request] [data-make-move]'))))?.focus?.({ preventScroll: true });   // moved: on to the next move
 }
 
 /** Find another item (any project I can see) and say which way the dependency goes. */
