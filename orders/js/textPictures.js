@@ -91,36 +91,45 @@ function openBig(img) {
 
 // ---- making them smaller, and sending them ----------------------------------------------------------------------------
 const readBitmap = (file) => createImageBitmap(file).catch(() => null);
-/** A big photo at a size that still fills a screen; small ones, and moving ones (GIF), as they are. → { file, width, height } or { problem } */
-export async function pictureFile(picked) {
+/** A picked file, if it can be a picture in a text: { file, width, height } or { problem }. */
+async function pictureFile(picked) {
   const { file: ready, problem } = await readyFile(picked, { size: false });
   if (problem) return { problem };
   const bitmap = SHOWN.test(ready.type) && await readBitmap(ready);
   if (!bitmap) return { problem: `"${picked.name}" isn't a picture this can show (PNG, JPEG, GIF or WebP).` };
   const { width, height } = bitmap;
-  const scale = Math.min(1, MAX / Math.max(width, height));
+  bitmap.close();
+  return { file: ready, width, height };
+}
+/** A big photo at a size that still fills a screen; small ones, and moving ones (GIF), as they are. */
+async function smaller(ready) {
+  const bitmap = await readBitmap(ready);
+  const { width, height } = bitmap;
+  const scale = Math.min(1, (ready.type === 'image/jpeg' ? 1600 : 2000) / Math.max(width, height));   // a photo; a screenshot has small words in it
   let file = ready;
   if (ready.type !== 'image/gif' && (scale < 1 || ready.size > 600 * 1024)) {
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(width * scale), height: Math.round(height * scale) });
     canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const type = ready.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';   // (a browser that can't write WebP makes a PNG)
-    const blob = await new Promise((done) => canvas.toBlob(done, type, 0.85));
+    const blob = await new Promise((done) => canvas.toBlob(done, type, 0.82));
     if (blob && blob.size < ready.size) file = new File([blob], ready.name, { type: blob.type });
   }
   bitmap.close();
-  return file.size > 10 * 1024 * 1024 ? { problem: `"${picked.name}" is over 10 MB.` } : { file, width, height };
+  if (file.size > 10 * 1024 * 1024) throw new Error(`"${ready.name}" is over 10 MB.`);
+  return file;
 }
 
 function send(id) {
   const p = mine.get(id);
   p.state = 'waiting';
-  p.promise = pm.addPicture(p.of, id, p.file).then(() => (p.state = 'done'), (err) => ((p.state = 'failed'), (p.why = err.message)));
+  p.promise = (async () => pm.addPicture(p.of, id, (p.small ||= await smaller(p.file))))().then(() => ((p.state = 'done'), delete p.file, delete p.small), (err) => ((p.state = 'failed'), (p.why = err.message)));
   tell();
   p.promise.then(tell);
 }
 const boxes = new Set();   // what redraws a box's note and faded pictures
 const tell = () => boxes.forEach((box) => (box.area.isConnected ? box.changed() : boxes.delete(box)));
-const within = (area) => [...new Set([...area.querySelectorAll('img[data-picture]')].map((i) => i.dataset.picture))].map((id) => mine.get(id)).filter((p) => p && p.state !== 'done');
+const reading = new Map();   // box → a picture just given to it, for the moment before it's in the text
+const within = (area) => [reading.get(area), ...[...new Set([...area.querySelectorAll('img[data-picture]')].map((i) => i.dataset.picture))].map((id) => mine.get(id))].filter((p) => p && p.state !== 'done');
 
 /** Waits for the pictures in these boxes. True: they're all there. */
 async function arrived(areas) {
@@ -149,7 +158,7 @@ window.addEventListener('submit', async (e) => {
   else form.querySelector('.rt-pic-note [data-again]')?.focus();
 }, true);
 window.addEventListener('beforeunload', (e) => {
-  if ([...mine.values()].some((p) => p.state === 'waiting')) (e.preventDefault(), (e.returnValue = ''));
+  if (reading.size || [...mine.values()].some((p) => p.state === 'waiting')) (e.preventDefault(), (e.returnValue = ''));
 });
 
 // ---- the box you write in -------------------------------------------------------------------------------------------
@@ -234,7 +243,15 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
     }
     place();
   };
-  async function add(files) {
+  function add(files) {
+    const now = { state: 'waiting' };
+    now.promise = put(files).finally(() => {
+      if (reading.get(area) === now) reading.delete(area);
+      changed();
+    });
+    reading.set(area, now);
+  }
+  async function put(files) {
     const at = range()?.cloneRange() || saved;
     saved = null;
     const bad = [];
@@ -245,7 +262,7 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
       else ready.push(p);
     }
     problem = bad.join(' ');
-    if (!area.isConnected) return;
+    if (!area.isConnected || !ready.length) return;
     area.focus({ preventScroll: true });
     if (at && area.contains(at.commonAncestorContainer) && !range()) (getSelection().removeAllRanges(), getSelection().addRange(at));
     else focus();
@@ -256,7 +273,6 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
       send(id);
       insert({ id, alt: '', width, height: Math.max(10, Math.round((width * p.height) / p.width)) }, mine.get(id).href);
     }
-    changed();
   }
 
   area.addEventListener('click', (e) => {

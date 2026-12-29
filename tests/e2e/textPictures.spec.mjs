@@ -224,10 +224,58 @@ test('still uploading: Enter and Save wait, leaving asks, a failed one can be tr
   const [row] = await sql(page, `select i.key, a.pm_item_id = i.id as its, a.pm_project_id from pm_items i, attachments a where i.title = 'With a picture' and strpos(i.description, a.picture::text) > 0`);
   expect(row).toMatchObject({ its: true, pm_project_id: null });
   await page.evaluate((k) => (location.hash = `#/projects/item/${k}`), row.key);
+  await page.locator('[data-desc] .rt-pic img').waitFor();
+  await page.reload();   // as everyone else gets it
   const img = page.locator('[data-desc] .rt-pic img');
   await loads(img);
-  expect(await img.evaluate((i) => i.naturalWidth)).toBeLessThanOrEqual(2000);   // a big photo is made smaller before it goes
+  expect(await img.evaluate((i) => i.naturalWidth)).toBe(1600);   // a big photo is made smaller before it goes
   expect(it.key).not.toBe(row.key);
+  expect(problems).toEqual([]);
+});
+
+test('Enter right after pasting a big photo takes it along; someone else saving meanwhile loses nobody\'s picture', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { problems, it } = await setUp(page);
+  await page.locator('[data-comment] .rt-area').click();
+  await page.keyboard.type('Quick');
+  // pasted and sent in the same breath, before the photo has even been read
+  await page.locator('[data-comment] .rt-area').evaluate(async (box) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 4000, height: 3000 });
+    c.getContext('2d').fillRect(0, 0, 4000, 3000);
+    const data = new DataTransfer();
+    data.items.add(new File([await new Promise((r) => c.toBlob(r, 'image/jpeg'))], 'photo.jpg', { type: 'image/jpeg' }));
+    box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    box.closest('form').requestSubmit();
+  });
+  await expect(page.locator('[data-feed] .rt-pic img')).toHaveCount(1);
+  const [{ body }] = await sql(page, `select body from pm_comments`);
+  expect(body).toMatch(/^Quick!\[\]\(picture:[0-9a-f-]{36} \d+x\d+\)$/);
+
+  // someone else saves the description while mine, with a picture, is open
+  await page.locator('[data-edit-desc]').click();
+  await page.locator('[data-desc] .rt-area').press('Control+End');
+  await give(page, '[data-desc] .rt-area', [[300, 200]]);
+  await expect(page.locator('[data-desc] .rt-area img')).toHaveCount(1);
+  await page.evaluate(async (id) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const [{ version }] = await window.fakeSql('select version from pm_items where id = $1', [id]);
+    const { error } = await supabase.rpc('pm_update_item', { p_id: id, p_version: version, p: { description: 'Theirs' } });
+    if (error) throw new Error(error.message);
+  }, it.id);
+  await page.locator('[data-desc] .rt-area').press('Control+Enter');
+  expect(await answer(page, false)).toContain('It now says: "Theirs"');
+  await expect(page.locator('[data-desc] .rt-area img')).toHaveCount(1);   // mine is still in the box, not over theirs
+  expect(await saved(page, it.id)).toBe('Theirs');
+  await page.locator('[data-desc] [type=submit]').click();
+  await answer(page, true);
+  await expect(page.locator('[data-desc] .pm-rich img')).toHaveCount(1);
+  expect(await saved(page, it.id)).toMatch(/^Words from before\.\nSecond line\.!\[\]/);
+  // and without anyone else in between it just saves
+  await page.locator('[data-edit-desc]').click();
+  await page.locator('[data-desc] .rt-area').press('Control+Home');
+  await page.keyboard.type('Again. ');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('[data-desc] .pm-rich')).toContainText('Again. Words');
   expect(problems).toEqual([]);
 });
 

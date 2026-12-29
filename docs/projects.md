@@ -483,8 +483,9 @@ original in Microsoft 365.
     Excel file, a person's AI (which gets its pictures back when it writes the text again: `os_pictures_back`).
   - The file is one of the item's attachments (`attachments.picture`), so whoever can open the item can open it, and nobody else. Whoever may
     comment may add one. A new item's pictures wait with its Space (`pm_project_id`) and move to the item when it's made. A copied item or
-    a template keeps its pictures if the person copying could open them (`pmx_keep_pictures`). An SVG isn't taken; a photo over 2,000 pixels
-    is made smaller first (`orders/js/textPictures.js`).
+    a template keeps its pictures if the person copying could open them (`pmx_keep_pictures`). An SVG isn't taken; a photo over 1,600
+    pixels, or a screenshot over 2,000, is made smaller first (`orders/js/textPictures.js`).
+  - A description or "done means" that someone else changed while you were writing: saving shows what it says now and asks before it's replaced.
   - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
     the item, to remove for good (`pm_remove_picture`).
 - **Waiting on…** next to the status is "blocked" with its reason; the reason shows on the card and in lists.
