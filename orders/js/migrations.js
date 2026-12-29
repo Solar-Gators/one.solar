@@ -156,4 +156,5 @@ export const MIGRATIONS = [
   '154_subsystem_names.sql',
   '155_more_details_expire.sql',
   '156_excuse_everyone.sql',
+  '157_easier_events.sql',
 ];

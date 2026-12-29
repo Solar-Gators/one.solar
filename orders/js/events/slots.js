@@ -69,6 +69,18 @@ export function daysLater(at, n, tz = TEAM_TZ) {
   const w = utcToZoned(Date.parse(at), tz);
   return new Date(zonedToUtc(plusDays(w.date, n), w.minutes, tz)).toISOString();
 }
+/** At most this many events made at once (ev_save_repeat, 157, has the same number). */
+export const REPEAT_MAX = 26;
+/** The same event every week, up to and including the day `until`: [{ day, starts_at, ends_at }], the first one first. */
+export function weeklyTimes({ starts_at, ends_at }, until) {
+  const out = [];
+  for (let i = 0; starts_at && until && out.length < REPEAT_MAX; i++) {
+    const at = daysLater(starts_at, 7 * i);
+    if (teamDay(at) > until) break;
+    out.push({ day: teamDay(at), starts_at: at, ends_at: ends_at ? daysLater(ends_at, 7 * i) : '' });
+  }
+  return out;
+}
 /**
  * When a shift is, from a day and two clock times (minutes after midnight; 1440: midnight at its end): { starts_at, ends_at }.
  * An end at or before the start is on the next day. was: the shift being changed. A time that reads the same as before

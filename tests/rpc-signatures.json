@@ -379,6 +379,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_ask_again": {
+  "args": "p_event uuid",
+  "returns": "integer",
+  "anon": false
+ },
  "ev_assign": {
   "args": "p_role uuid, p_user uuid, p_proposed boolean",
   "returns": "jsonb",
@@ -556,6 +561,11 @@
  },
  "ev_save_poll": {
   "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_repeat": {
+  "args": "p jsonb, p_times jsonb",
   "returns": "jsonb",
   "anon": false
  },
@@ -827,6 +837,11 @@
  "eval_visible_to_me": {
   "args": "s jsonb, p_status text, p_subject uuid, p_member uuid, p_inputs uuid[]",
   "returns": "boolean",
+  "anon": false
+ },
+ "evx_when_where": {
+  "args": "e ev_events",
+  "returns": "text",
   "anon": false
  },
  "finance_refunds": {
@@ -1255,6 +1270,11 @@
   "anon": false
  },
  "my_notice_updates_149": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_notice_updates_150": {
   "args": "",
   "returns": "jsonb",
   "anon": false
