@@ -97,7 +97,7 @@ Read: only through functions
 - `my_notice_updates_before_scope()` → jsonb · 159:578
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
-- `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
+- `my_today()` → jsonb · 167:8 · 103's my_today; new, for each event: asks (whether it wants an answer) and others: the names ev_going (166) g…
 - `my_updates()` → jsonb · 116:302
 - `my_updates_read(ids text[])` → void · 113:254
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64

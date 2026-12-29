@@ -136,6 +136,7 @@ it's answered; Undo brings it back.
 People invited to an event see the names of the others who answered **Going**, until it's over. Only that: not who said Maybe or
 Can't make it, no reasons, not who hasn't answered, and not who came. Whoever isn't on its list sees no names; someone with
 its link is on the list once they've joined. Someone a host excused isn't shown. Hosts and leads with *See attendance* still see every answer.
+The same names are on Home, in **Your week** (167): seven squares with a mark for an event and a ring for something of yours that is due, then your events of the next two weeks with **I'm coming** and **Can't**. An event you can answer there isn't also a line in Home's Waiting on you; the Inbox still has it.
 
 ### Stats
 

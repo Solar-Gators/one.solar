@@ -12,12 +12,12 @@ test('what needs you: one thing to start on, then late, your answers and what is
   const box = page.locator('#inbox');
   await expect(box).toBeVisible();
   await expect(box.locator('h2')).toContainText('Waiting on you');
-  await expect(box.locator('.inbox-n')).toHaveText('8');
+  await expect(box.locator('.inbox-n')).toHaveText('7, and 1 event');   // the event is answered in your week
   await expect(box.locator('.os-next')).toContainText(/Start here\s*5 days late\s*Pack thermal test plan/);
   const color = (sel) => page.locator(sel).first().evaluate((n) => getComputedStyle(n).backgroundColor);   // one orange button on the page: accepting people is white meanwhile
   await expect(box.locator('.btn-primary')).toHaveCount(1);
   expect(await color('#waiting .btn-primary')).not.toBe(await color('#inbox .btn-primary'));
-  await expect(box.locator('.inbox-row .today-title')).toHaveText(['Follow up with Acme Volts', '1 person wants to join the team', '3 requests to approve', 'Are you coming? General body meeting', 'Battery spot welder tips']);
+  await expect(box.locator('.inbox-row .today-title')).toHaveText(['Follow up with Acme Volts', '1 person wants to join the team', '3 requests to approve', 'Battery spot welder tips', 'Finish your self-evaluation']);
   await expect(box.locator('.inbox-row.is-urgent')).toHaveCount(1);
   await expect(box).not.toContainText('BAT-12');
   await expect(box.locator('.today-line', { hasText: 'spot welder' })).toContainText('Zara sent it back: These are for the old welder.');
@@ -27,15 +27,15 @@ test('what needs you: one thing to start on, then late, your answers and what is
   // your open requests: how far each is and who has it
   await expect(page.locator('#my-requests .today-req')).toContainText([/spot welder.*Back with you/s, /socket head.*On the way from McMaster-Carr/s, /Spare fuses.*Not sent yet/s]);
   await box.locator('#inbox-more').click();
-  await expect(box.locator('.inbox-row')).toHaveCount(7);
+  await expect(box.locator('.inbox-row')).toHaveCount(6);
   await expect(box.locator('.inbox-row', { hasText: '3 requests to approve' })).toHaveAttribute('href', /orders\/#\/approvals$/);
   await page.reload();
-  await expect(page.locator('#inbox .inbox-row')).toHaveCount(7);
+  await expect(page.locator('#inbox .inbox-row')).toHaveCount(6);
   await page.goto('about:blank');
   await page.goto('/index.html?fake=admin#waiting');   // from the Inbox: the list is on screen once it has loaded
   await expect(page.locator('#waiting')).toBeInViewport();
   await page.locator('[data-accept]').click();
-  await expect(box.locator('.inbox-n')).toHaveText('7');
+  await expect(box.locator('.inbox-n')).toHaveText('6, and 1 event');
   await expect(box).not.toContainText('to join the team');
   expect(problems).toEqual([]);
 });

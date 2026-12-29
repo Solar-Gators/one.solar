@@ -114,6 +114,21 @@ await test('nothing once it is over or cancelled, or when it asks for no answers
   await db.query('update ev_events set ask_rsvp = true, cancelled_at = now() where id = $1', [event]);
   assert.deepEqual(await going(mia), []);
 });
+await test('Home says the same names for each event of your week (167), and nobody sees more there than on the event itself', async () => {
+  await db.query('update ev_events set cancelled_at = null, ask_rsvp = true where id = $1', [event]);
+  const week = async (uid, more) => ((await as(uid, async () => (await db.query('select my_today() as r')).rows[0].r, more))?.coming || []).filter((e) => e.href.endsWith(event)).map((e) => [e.asks, e.others]);
+  assert.deepEqual(await week(mia), [[true, ['Max Member']]]);
+  assert.deepEqual(await week(max), [[true, []]], 'their own name isn\'t among the others');
+  assert.deepEqual(await week(mia, { client_id: 'some-ai' }), [[true, []]], 'an AI gets no names');
+  for (const id of [out, guest]) assert.deepEqual(await week(id), [], 'not invited: not even the event');
+  await role_(mia, 'alumni');
+  assert.deepEqual((await week(mia)).flatMap((e) => e[1]), [], 'a former member sees nobody');
+  await role_(mia, 'member');
+  await db.query('update ev_events set ask_rsvp = false where id = $1', [event]);
+  assert.deepEqual(await week(mia), [[false, []]], 'it asks for no answers');
+  await db.query('update ev_events set ask_rsvp = true where id = $1', [event]);
+  await assert.rejects(week(null), /permission denied/);
+});
 await test('whoever runs it reads the answers as before', async () => {
   const rows = await as(lee, async () => (await db.query('select user_id from ev_rsvps where event_id = $1', [event])).rows);
   assert.equal(rows.length, 4);
