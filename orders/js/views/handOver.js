@@ -9,6 +9,7 @@ import { auth } from '../auth.js';
 import { todayISO } from '../projects/schedule.js';
 import { formDialog, toast } from './projects/kit.js';
 import { openPicker } from './projects/pick.js';
+import { touched, kept } from '../../../shared/half-filled.js';
 
 const SHOWN = 5;       // lines of an open group before "Show more"
 const FEW = 8;         // up to this many things, the groups start open
@@ -196,6 +197,9 @@ export async function handOver(userId, name, { left = false, again = redraw } = 
     drawFoot();
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true });
   };
+  // the choices are buttons, so the pop-up is told when they differ from what it opened with
+  const opened = groups.map((g) => g.pick);
+  const mark = (dialog) => (groups.some((g, i) => g.pick !== opened[i] || g.own.size) ? touched : kept)(dialog);
   const choose = (anchor, g, now, except, label) => {
     const ids = g.among || held.people.map((p) => p.id);
     const row = (id, group) => ({ value: id, label: names.get(id), group, html: `<span class="os-avatar" aria-hidden="true">${esc(initials(names.get(id)))}</span> ${esc(names.get(id))}`, hint: id === g.to?.id ? reason(g.to, me) : '' });
@@ -240,6 +244,7 @@ export async function handOver(userId, name, { left = false, again = redraw } = 
           const g = groups[group];
           if (g.kind === 'builder') for (const x of groups) if (x.kind === 'making' && x.space === g.space && x.pick === g.pick) x.pick = to;
           g.pick = to;
+          mark(dialog);
           draw(`[data-group="${group}"]`);
         } else if (line) {
           const [i, j] = line.split('.');
@@ -248,6 +253,7 @@ export async function handOver(userId, name, { left = false, again = redraw } = 
           const to = await choose(b, g, goesTo(g, l), l.except_id, `Who takes ${lineText(l)}?`);
           if (to === undefined || !dialog.isConnected) return;
           if (to === g.pick) g.own.delete(l.id); else g.own.set(l.id, to);
+          mark(dialog);
           draw(`[data-line="${line}"]`);
         }
       });

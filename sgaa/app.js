@@ -18,6 +18,8 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { toast } from '../shared/toast.js';
 import { ask, askText } from '../shared/ask.js';
+import { closeAsking, topDialog } from '../shared/half-filled.js';
+import { guardLeaving, changedSince, releaseGuard, unsaved, askLeave } from '../orders/js/leaveGuard.js';
 import { shownMessage } from '../shared/shown-words.js';
 import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, fileSlug, isSchoolEmail, joinProblems,
@@ -36,6 +38,7 @@ const main = $('#main');
 
 // ---- state ------------------------------------------------------------------------------------------
 let user = null;      // the signed-in Supabase user, or null
+let myName = '';
 let hub = null;       // sgaa_hub(): { viewer, canEdit, settings, needs, contacts, updates, events }
 let flash = null;     // { kind, text } shown once at the top of the next page
 
@@ -75,7 +78,7 @@ async function renderTop() {
   let name = '', role = '';
   if (user) {
     const { data: p } = await sb.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
-    name = p?.full_name || user.email;
+    name = myName = p?.full_name || user.email;
     role = { team: 'Team', alum: 'Alum', pending: 'Alum (pending)', former: 'Former member', guest: 'Guest' }[hub?.viewer] || '';
   }
   renderAccount($('#account'), {
@@ -125,6 +128,7 @@ async function route() {
     const html = await page(rest, params);
     if (html !== undefined) main.innerHTML = flashHTML() + emailBanner() + html;
     if (section === 'directory') filterDirectory();
+    guardForm();
   } catch (err) {
     main.innerHTML = `<div class="alert alert-error">${esc(err.message)}</div>`;
   }
@@ -133,6 +137,12 @@ async function route() {
   // its message is at the top of the page: said where they are too, when that's out of view
   const said = main.querySelector(':scope > .flash');
   if (said && said.getBoundingClientRect().bottom < 0) toast(said.textContent, said.matches('.alert-error') ? 'bad' : 'ok');
+}
+
+/** Leaving a form with something new in it asks first. Joining isn't one: nothing there is lost by signing in instead. */
+function guardForm() {
+  const form = main.querySelector('form[data-form]:not([data-form^="join"])');
+  if (form) guardLeaving(form, changedSince(form));
 }
 
 function flashHTML() {
@@ -431,6 +441,7 @@ async function renderContact(_, params) {
 async function sendContact(form) {
   const f = new FormData(form);
   await rpc('sgaa_send_message', { p_contact: f.get('to') || null, p_need: f.get('need') || null, p_subject: f.get('subject') || '', p_body: f.get('body') || '' });
+  releaseGuard();
   // The scheduled job emails it within a few minutes. Someone on the team may also start the sender right away
   // (send-notifications only answers team members and the schedule).
   if (hub.viewer === 'team' && !FAKE) sb.functions?.invoke('send-notifications', { body: {} }).catch(() => {});
@@ -595,8 +606,20 @@ async function renderProfile() {
     </div>
     <label class="check"><input type="checkbox" name="listed"${me.listed ? ' checked' : ''}> Show me in the alumni directory</label>
     <div class="alert alert-error form-error" hidden></div>
+    <div class="alert alert-success" data-saved role="status" hidden></div>
     <div class="form-actions"><button class="btn btn-primary" type="submit">Save my card</button></div>
   </form></div>`;
+}
+
+/** They stay on the card. An alum who is listed gets a link to it in the directory. */
+function showSaved(form, listed) {
+  const box = form.querySelector('[data-saved]');
+  form.querySelector('.form-error').hidden = true;
+  box.innerHTML = `Your card is saved.${hub.viewer === 'alum' && listed ? ` <a href="#/directory?q=${encodeURIComponent(myName)}">See it in the directory</a>` : ''}`;
+  box.hidden = false;
+  box.scrollIntoView({ block: 'nearest' });
+  form.addEventListener('input', () => (box.hidden = true), { once: true });
+  guardForm();
 }
 
 async function saveProfile(f) {
@@ -765,7 +788,7 @@ function openRsvp(id) {
       ${left !== '' ? `<div class="hint">${left} spot${left === 1 ? '' : 's'} left (you and your guests count).</div>` : ''}</div>
     <div class="field"><label for="r-note">Note for the organizers</label><input id="r-note" name="note" maxlength="300" value="${esc(e.mine?.note || '')}" placeholder="Optional"></div>
     <div class="alert alert-error form-error" hidden></div>
-    <div class="form-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn-primary" type="submit">${e.mine ? 'Save' : 'I\'m going'}</button></div>
+    <div class="form-actions"><button type="button" class="btn" data-act="close" data-cancel>Cancel</button><button class="btn btn-primary" type="submit">${e.mine ? 'Save' : 'I\'m going'}</button></div>
   </form>`;
   dlg.showModal();
 }
@@ -906,6 +929,7 @@ function updateForm(u, imgs) {
   return `<a class="back-link" href="#/manage/updates">← Updates</a>
   <form class="card stack" data-form="update" data-id="${u?.id || ''}">
     <h2>${u ? 'Edit update' : 'New update'}</h2>
+    <p class="muted small">${u ? `${esc(u.author_name || 'The writer')} is named as its author` : 'Your name is shown as its author'}. Once it's public, anyone can see that name.</p>
     <div class="field"><label for="u-title">Title <span class="req">*</span></label><input id="u-title" name="title" maxlength="140" required value="${esc(v.title)}"></div>
     <div class="field"><label for="u-body">Text</label><textarea id="u-body" data-rich name="body" rows="8" maxlength="10000">${esc(v.body)}</textarea></div>
     <div class="field"><label>Photos (up to 12)</label>
@@ -1065,8 +1089,7 @@ async function onSubmit(form) {
         return;
       case 'profile':
         await saveProfile(f);
-        say('success', 'Your card is saved.');
-        location.hash = hub.viewer === 'pending' ? '#/' : '#/directory';
+        showSaved(form, f.get('listed') === 'on');
         return;
       case 'join-request':
         await requestAlum(Object.fromEntries(f));
@@ -1082,6 +1105,7 @@ async function onSubmit(form) {
           title: f.get('title'), summary: f.get('summary'), body: f.get('body'), photo: f.get('photo'), cost: f.get('cost'),
           quantity: f.get('quantity'), subsystem: f.get('subsystem'), kind: f.get('kind'), urgency: f.get('urgency'),
           contactId: f.get('contactId'), status: f.get('status'), metNote: f.get('metNote') } });
+        releaseGuard();
         say('success', 'Saved.');
         await loadHub();
         location.hash = `#/manage/needs/${saved}`;
@@ -1092,6 +1116,7 @@ async function onSubmit(form) {
         const images = [...form.querySelectorAll('.photo-item')].map((el) => ({ path: el.dataset.path, caption: el.querySelector('input').value }));
         const saved = await rpc('sgaa_save_update', { p_id: id, p: {
           title: f.get('title'), body: f.get('body'), needId: f.get('needId'), pinned: bool(f, 'pinned'), published: bool(f, 'published'), images } });
+        releaseGuard();
         say('success', 'Saved.');
         await loadHub();
         location.hash = `#/manage/updates/${saved}`;
@@ -1103,6 +1128,7 @@ async function onSubmit(form) {
           title: f.get('title'), location: f.get('location'), body: f.get('body'), startsAt: fromLocalInput(f.get('startsAt')),
           endsAt: fromLocalInput(f.get('endsAt')), capacity: f.get('capacity'), rsvpOpen: bool(f, 'rsvpOpen'),
           published: bool(f, 'published'), cancelled: bool(f, 'cancelled') } });
+        releaseGuard();
         say('success', 'Saved.');
         await loadHub();
         location.hash = `#/manage/events/${saved}`;
@@ -1113,12 +1139,14 @@ async function onSubmit(form) {
         await rpc('sgaa_save_contact', { p_id: id, p: {
           userId: f.get('userId'), title: f.get('title'), blurb: f.get('blurb'), active: bool(f, 'active'), sort: f.get('sort') || 100,
           topics: String(f.get('topics') || '').split(',').map((t) => t.trim()).filter(Boolean) } });
+        releaseGuard();
         say('success', 'Saved.');
         await loadHub();
         location.hash = '#/manage/contacts';
         return;
       case 'pages':
         await rpc('sgaa_save_settings', { p: { title: f.get('title'), intro: f.get('intro'), howToHelp: f.get('howToHelp'), giveUrl: f.get('giveUrl'), giveLabel: f.get('giveLabel') } });
+        releaseGuard();
         say('success', 'Saved.');
         await loadHub();
         await renderTop();
@@ -1138,6 +1166,8 @@ async function onAct(el) {
     switch (el.dataset.act) {
       case 'rsvp':
         return openRsvp(id);
+      case 'close':
+        return el.closest('dialog').close();
       case 'unrsvp':
         await rpc('sgaa_rsvp', { p_event: id, p_going: false, p_guests: 0, p_note: '' });
         say('info', 'Your RSVP is taken back.');
@@ -1146,24 +1176,28 @@ async function onAct(el) {
       case 'delete-need':
         if (!(await ask(el.textContent.trim() === 'Archive' ? { title: 'Archive this need?', text: 'It comes off the public page.', ok: 'Archive' } : { title: 'Delete this draft?', ok: 'Delete draft', danger: true }))) return;
         await rpc('sgaa_delete_need', { p_id: id });
+        releaseGuard();
         await loadHub();
         location.hash = '#/manage/needs';
         return;
       case 'delete-update':
         if (!(await ask({ title: 'Delete this update?', ok: 'Delete update', danger: true }))) return;
         await rpc('sgaa_delete_update', { p_id: id });
+        releaseGuard();
         await loadHub();
         location.hash = '#/manage/updates';
         return;
       case 'delete-event':
         if (!(await ask({ title: 'Delete this event?', ok: 'Delete event', danger: true }))) return;
         await rpc('sgaa_delete_event', { p_id: id });
+        releaseGuard();
         await loadHub();
         location.hash = '#/manage/events';
         return;
       case 'delete-contact':
         if (!(await ask({ title: 'Remove this contact?', text: 'Messages already sent stay in the log.', ok: 'Remove contact', danger: true }))) return;
         await rpc('sgaa_delete_contact', { p_id: id });
+        releaseGuard();
         await loadHub();
         location.hash = '#/manage/contacts';
         return;
@@ -1221,7 +1255,6 @@ async function onFile(input) {
 document.addEventListener('submit', (e) => {
   const form = e.target.closest('form[data-form]');
   if (!form) return;
-  if (e.submitter?.value === 'cancel') return;   // a dialog's Cancel
   e.preventDefault();
   onSubmit(form);
 });
@@ -1239,7 +1272,35 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'd-mentors') filterDirectory();
   if (e.target.matches('input[type=file][data-upload]')) onFile(e.target);
 });
-window.addEventListener('hashchange', route);
+let staying = null;   // the address is being put back: what to do once it is
+let asking = null;     // "Leave this page without saving?" is up: { from: the form's address, stop() }
+window.addEventListener('hashchange', async (e) => {
+  if (staying) {
+    staying();
+    staying = null;
+    return;
+  }
+  if ($('#dlg').open) {   // Back closes the pop-up, not the page
+    const top = topDialog();   // (its question, if that's up: Back takes only that away)
+    staying = () => closeAsking(top);
+    location.hash = new URL(e.oldURL).hash;
+    return;
+  }
+  if (asking) return void (location.hash === asking.from && asking.stop());   // back by themselves: nothing left to ask
+  if (unsaved()) {
+    const question = new AbortController();
+    asking = { from: new URL(e.oldURL).hash, stop: () => question.abort() };
+    const { from } = asking;
+    const leave = await askLeave(question.signal);
+    asking = null;
+    if (!leave) {
+      if (location.hash !== from) (staying = () => {}, location.hash = from);
+      return;
+    }
+    releaseGuard();
+  }
+  route();
+});
 // Signed out in another tab: this page was still showing that person's things. (Somebody else instead: person-lock.js.)
 signedOutElsewhere(() => location.reload());
 

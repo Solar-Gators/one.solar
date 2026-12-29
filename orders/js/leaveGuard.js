@@ -1,5 +1,5 @@
 /**
- * "You have unsaved changes" — for the request form and the Admin editors.
+ * "You have unsaved changes": for the request form, the Admin editors, Inventory's item form and the Alumni page's forms.
  * A page registers itself with guardLeaving(el, isDirty); the router checks
  * unsaved() and asks askLeave() before switching pages. Closing or reloading the
  * tab asks the browser's own question (browsers allow no other there). The guard
@@ -16,6 +16,14 @@ const active = () => (current && document.body.contains(current.el) ? current : 
 /** Ask before leaving `el`'s page while isDirty() is true. */
 export function guardLeaving(el, isDirty, { kept = false } = {}) {
   current = { el, isDirty, kept };
+}
+
+/** For guardLeaving: does this form say something else now than when it was drawn (or last saved: ask for a new one then)? */
+export function changedSince(form) {
+  const read = () => JSON.stringify([...form.querySelectorAll('input:not([type="file"]), select, textarea, [data-path]')].filter((f) => !f.closest('.rt-link'))
+    .map((f) => f.dataset.path ?? (['checkbox', 'radio'].includes(f.type) ? f.checked : f.value)));
+  const was = read();
+  return () => read() !== was;
 }
 
 /** Stop asking (e.g. right after saving, before navigating away). */

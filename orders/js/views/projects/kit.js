@@ -6,6 +6,7 @@
  */
 import { EXPIRED_TEXT, OFFLINE_TEXT, RETRY_TEXT } from '../../messages.js';
 import { whenShown } from '../../../../shared/filter-sheet.js';
+import { touched, kept } from '../../../../shared/half-filled.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
@@ -241,14 +242,14 @@ export function formDialog({ title, body, submit = 'Save', cancel = '', onSubmit
       <h2>${title}</h2>
       <div class="pm-dialog-error" aria-live="polite"></div>
       ${body}
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>${esc(cancel || 'Cancel')}</button>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" ${cancel ? 'data-no' : 'data-cancel'}>${esc(cancel || 'Cancel')}</button>
         ${submit ? `<button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-submit>${esc(submit)}</button>` : ''}</div>
     </form>`;
     document.body.append(dialog);
     const form = dialog.querySelector('form');
     let result = null;
     dialog.addEventListener('close', () => (dialog.remove(), resolve(result)));
-    dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+    dialog.querySelector('[data-cancel], [data-no]').onclick = () => dialog.close();   // data-no ("Don't post") is an answer: half-filled.js asks nothing more
     form.onsubmit = async (e) => {
       e.preventDefault();
       const btn = form.querySelector('[data-submit]');
@@ -492,6 +493,7 @@ export async function createItemDialog(b, cfg, given = {}) {
   };
   const request = isProcess(cfg, cfg.typeById.get(typeId));
   let boxes = [];   // 148: its file and picture questions
+  let sent = false;   // …though not every file made it: from here each one is saved as it's changed, and waits on the item's page
   const listening = new AbortController();
   let op = newId();   // sent again after a lost connection, it's still one item
   const res = await formDialog({
@@ -506,7 +508,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       const drawFields = () => {
         form.querySelector('[data-fields]').innerHTML = fields();
         bindOrgPickers(form);
-        boxes = [...form.querySelectorAll('[data-answer]')].map((n) => answerBox(n, cfg.fields.find((f) => f.key === n.dataset.answer)));
+        boxes = [...form.querySelectorAll('[data-answer]')].map((n) => answerBox(n, cfg.fields.find((f) => f.key === n.dataset.answer), { onChange: () => !sent && touched(form.closest('dialog')) }));   // pasted, dropped or taken off
         form.querySelectorAll('.pm-create-desc textarea').forEach((t) => ((t.placeholder = 'Add a description…'), t.addEventListener('input', grow)));
         grow();
       };
@@ -536,6 +538,9 @@ export async function createItemDialog(b, cfg, given = {}) {
       for (const x of boxes) left += await x.send(made);
       if (left) {
         // it's sent; only its files are still here, each with Try again
+        if (!sent) form.addEventListener('change', () => kept(form.closest('dialog')));
+        sent = true;
+        kept(form.closest('dialog'));
         form.querySelector('[data-submit]').hidden = true;
         form.querySelector('[data-cancel]').textContent = 'Close';
         form.querySelectorAll('.pm-create-head, .pm-create-again, .field:not(:has([data-answer]))').forEach((n) => (n.inert = true));
@@ -548,6 +553,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       toast(`Created ${made.key}. Type the next one.`);
       form.elements.title.value = '';
       form.querySelectorAll('.pm-create-desc textarea').forEach((t) => ((t.value = ''), (t.style.height = '')));
+      kept(form.closest('dialog'));
       form.elements.title.focus();
       throw Object.assign(new Error(''), { stay: true });
     },

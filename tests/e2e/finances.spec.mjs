@@ -1,6 +1,6 @@
 /** Finances → Budget (095): saving keeps the starting field and the total, and never undoes someone else's change. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp } from './helpers.mjs';
+import { watch, open, signUp, answer } from './helpers.mjs';
 
 const password = 'correct-horse-9';
 /** A downloaded workbook → { tab name: rows of plain values }. */
@@ -524,6 +524,7 @@ test('144: an order that was partly refunded and is then cancelled gives the mon
   await page.locator('dialog[open] [type="submit"]').click();
   await expect(page.locator('dialog[open]')).toContainText("That's more than the $160.00 that's left. It cost $210.00, and $50.00 was refunded already.");
   await page.keyboard.press('Escape');
+  await answer(page);   // an amount is typed: it asks first
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 
   await page.goto('/orders/#/requests/SG27-992');
