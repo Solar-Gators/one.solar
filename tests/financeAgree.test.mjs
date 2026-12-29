@@ -128,7 +128,7 @@ test("Funding's headline: received, still to come, more out than in, short of th
   assert.equal(cents(says.received + says.toCome), says.expected);
   assert.equal(says.onHand, cents(2500 - s.table.total.spent));
   assert.equal(says.short, cents(9800 - 9150));
-  assert.deepEqual(says.late, [{ source: 'ECE department', amount: 5400, days: 26 }]);
+  assert.deepEqual(says.late, [{ source: 'ECE department', amount: 5400, days: 26, got: 0, date: '2026-12-01' }]);
   const ins = moneyIn({ funds, payments: [], board: [{ amount: 500, paid: true, received_on: '2026-10-01' }] });
   const { months, none } = seasonMonths({ season: NOW, lines: s.lines, ins, due, today: '2026-12-27' });
   assert.equal(cents(add(months, (m) => m.in) + none.in), says.received, 'the months add up to what came in');

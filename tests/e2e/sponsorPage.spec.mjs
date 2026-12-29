@@ -90,28 +90,29 @@ test('a sponsor: read it first, change what you need', async ({ page }) => {
 
   // reads as a page: no boxes but the note, and the late follow-up is said first
   await expect(page.locator('.sp-page input:visible')).toHaveCount(0);
-  await expect(page.locator('.sp-next')).toContainText('Follow up was due');
-  await expect(page.locator('.sp-next')).toContainText('You are reaching out to Jamie Contact');
-  await expect(field('amount')).toContainText('$1,250.00');
+  await expect(page.locator('.sp-next')).toContainText('Follow up with Jamie Contact');
+  await expect(page.locator('.sp-next')).toContainText('3 days late');
+  await expect(page.locator('.sp-next')).toContainText('You are reaching out');
+  await expect(field('amount')).toContainText('$1,250');
   await expect(field('contact_email').getByRole('link')).toHaveAttribute('href', 'mailto:contact@example.com');
 
-  // a list saves when picked, and Undo puts it back
-  await field('stage').getByRole('button').click();
-  await page.locator('.pm-pick').getByRole('option', { name: 'In talks' }).click();
-  await expect(page.locator('.sp-head .badge')).toHaveText('In talks');
+  // a stage saves when pressed, and Undo puts it back
+  const stage = page.locator('.sp-way [aria-current="step"]');
+  await page.locator('.sp-way').getByRole('button', { name: 'In talks' }).click();
+  await expect(stage).toHaveText('In talks');
   await toast.locator('.os-toast-undo').click();
-  await expect(page.locator('.sp-head .badge')).toHaveText('Contacted');
+  await expect(stage).toHaveText('Contacted');
   expect((await row()).stage).toBe('contacted');
 
   // typing saves with Enter; Esc changes nothing; a refused value stays in the box with the reason
   await field('amount').getByRole('button').click();
   await field('amount').locator('input').fill('$2,500');
   await page.keyboard.press('Enter');
-  await expect(field('amount')).toContainText('$2,500.00');
+  await expect(field('amount')).toHaveText('$2,500');
   await field('amount').getByRole('button').click();
   await field('amount').locator('input').fill('9');
   await page.keyboard.press('Escape');
-  await expect(field('amount')).toContainText('$2,500.00');
+  await expect(field('amount')).toHaveText('$2,500');
   await field('amount').getByRole('button').click();
   await field('amount').locator('input').fill('lots');
   await page.keyboard.press('Enter');
@@ -143,7 +144,7 @@ test('a sponsor: read it first, change what you need', async ({ page }) => {
   // the follow-up date from the banner; rename under ⋯
   await page.locator('[data-next-date]').click();
   await page.locator('.pm-pick').getByRole('option', { name: 'In a week' }).click();
-  await expect(page.locator('.sp-next')).toContainText('Follow up on');
+  await expect(page.locator('.sp-next')).toContainText('In 7 days');
   await page.locator('.head-more summary').click();
   await page.locator('#rename-card').click();
   await page.locator('#ask-text').fill('Ford Motor');
@@ -152,8 +153,9 @@ test('a sponsor: read it first, change what you need', async ({ page }) => {
 
   // on a phone: the details are folded, and nothing goes off the side
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(field('amount')).toBeHidden();
+  await expect(field('follow_up')).toBeHidden();
   await page.locator('[data-fold]').click();
+  await expect(field('follow_up')).toBeVisible();
   await expect(field('amount')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -166,7 +168,7 @@ test('a sponsor: read it first, change what you need', async ({ page }) => {
   await sql(page, `alter table profile_roles enable trigger user`);
   await page.reload();   // (the same address: only a reload reads the new role)
   await expect(page.locator('.sp-page')).toBeVisible();
-  await expect(field('amount')).toContainText('$2,500.00');
+  await expect(field('amount')).toHaveText('$2,500');
   await expect(page.locator('.sp-page [data-f], [data-write-edit], [data-empty], [data-next-date], #delete-card, #log-contact')).toHaveCount(0);
   await expect(page.locator('#claim')).toBeVisible();
   await expect(page.locator('#comment')).toHaveCount(1);

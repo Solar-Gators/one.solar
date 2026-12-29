@@ -42,6 +42,7 @@ export const ICONS = {
   place: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.6 2.6 0 1 0 0 5.2A2.6 2.6 0 0 0 12 7z',
   tack: 'M9 4h6l-1 6l3 3v2H7v-2l3-3zM12 15v6',
   file: 'M7 3h7l4 4v14H7zM14 3v4h4',
+  screw: 'M7 3h10v4H7zM10 7v11l2 3l2-3V7M10 10.5l4 2M10 14.5l4 2',
   pencil: 'M4 20l1-4L16 5l3 3L8 19z',
   hand: 'M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8c0 4-2 7-6 7c-3 0-4.5-1.5-7-6c-.8-1.5 1.2-2.5 2.2-1.2z',
   printer: 'M4 20h16M5 20V4h14v16M9 4v4h6V4M12 8v3M8 20v-5h8v5',
@@ -49,6 +50,10 @@ export const ICONS = {
   send: 'M4 11l16-7l-6 16l-3-7zM11 13l9-9',
   shield: 'M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6z',
   cart: 'M4 5h2l2 10h9l2-7H7M9 19h.01M16 19h.01',
+  mail: 'M4 6h16v12H4zM4 7.5l8 6l8-6',
+  gift: 'M4 9h16v4H4zM6 13v7h12v-7M12 9v11M12 9c-3 0-5-1-4.5-3s3.5-1.5 4.5 3c1-4.5 4-5 4.5-3S15 9 12 9z',
+  cash: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5zM6 12h.01M18 12h.01',
+  promise: 'M12 19c-5-3.5-8-6.4-8-10a4 4 0 0 1 8-1a4 4 0 0 1 8 1c0 3.6-3 6.5-8 10z',
   eye: 'M2.5 12c5-8 14-8 19 0c-5 8-14 8-19 0zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z',
   // subsystems (look.js SUBSYSTEM_ICONS)
   battery: 'M3 8h15v8H3zM18 11h3v2h-3M7 10v4M11 10v4',

@@ -8,7 +8,7 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 
 | Page | What it's for |
 | --- | --- |
-| **What we have** (the first page) | Everything on the shelves with big **Used 1** and **Add 1** buttons, **All gone**, **Edit**, and **+ Add item**. **Undo** fixes a slip. Chemicals, Running low, or Everything. At the top: what **arrived but isn't on a shelf yet** (three, then **Show all**), and what is **still on the way**, folded to one line when there are more than three; open it for **Mark as received**. See [Made simple](#made-simple). |
+| **What we have** (the first page) | Everything on the shelves with big **Used 1** and **Add 1** buttons, **All gone**, **Edit**, and **+ Add item**. Each thing has its photo (or an icon for what it is) and a bar for how much is left, with a mark at the amount to keep; what is low or out says so and comes first, with **Order all** for everything that isn't on its way yet. **Undo** fixes a slip. Chemicals, Running low, or Everything. At the top: what **arrived but isn't on a shelf yet** (three, then **Show all**), and what is **still on the way**, folded to one line when there are more than three; open it for **Mark as received**. See [Made simple](#made-simple). |
 | **Count a shelf** | The first count: last time's items ([`presets.js`](../orders/js/inventory/presets.js)) as a checklist that only needs a number each, then anything else by name. What's usually in that place is listed to tap through. |
 | **More tools** | A list of the detailed pages below. |
 | **Overview** | Low or out of stock, deliveries waiting to be received, lots expiring, items due for a count, recent activity. "Start an Orders request" makes a **draft** Orders request for what's low (one per supplier); it's approved and ordered as usual. |
@@ -52,7 +52,7 @@ pages, so history, undo and permissions work the same ([`simple.js`](../orders/j
   [`place.js`](../orders/js/views/inventory/place.js)) and **Other…** to type one. Making a new place needs "Manage inventory".
 - **Edit** changes the name, amount, place, category and low level in one form ("Manage inventory"); a different amount is
   recorded as a correction, a different place as a move. Removing an item archives it, so its history stays.
-- **Low** means at the item's "reorder at" level (tap the Good / Low label to set it, with "Manage inventory"), or running
+- **Low** means at the item's "reorder at" level (the mark on its bar; tap the bar, or **Set a low level**, to change it, with "Manage inventory"), or running
   out within 21 days at the rate it was used over the last 90 (needs at least 3 uses over 2 weeks).
 - **Mark as received** (here, and on every ordered request in Orders: Home, Requests, Queue and its own page) puts the whole order into inventory and marks it Received. Something sold in packs is counted by the pack size saved with its supplier part number (2 packs of 100 add 200), and the window says so.
   A line matches an item by its link, the same part number, or exactly the same name; anything else becomes a new item, or

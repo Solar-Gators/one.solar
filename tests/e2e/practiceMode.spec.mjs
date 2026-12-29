@@ -37,7 +37,7 @@ test('the menu between apps stays on the pretend database: home, Solar Evals and
   await open(page, '/orders/', '#main-nav a');
   await page.locator('.os-side .os-places a', { hasText: 'Today' }).click();
   await expect(page).toHaveURL(/localhost:\d+\/(index\.html)?$/);
-  await expect(page.locator('#apps .app-main').first()).toBeVisible();
+  await expect(page.locator('#apps .app-chip').first()).toBeVisible();
   await expect(page.locator('#account-btn, .account-link').first()).toContainText('Practice');   // still the same person
   await page.locator('.os-side a', { hasText: 'Evals' }).first().click();
   await expect(page).toHaveURL(/\/evals\//);

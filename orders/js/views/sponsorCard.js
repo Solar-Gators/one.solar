@@ -1,6 +1,6 @@
 /**
- * One sponsor (#/sponsors/:id): a page to read first. What's next, notes and history, then the two write-ups; the
- * details sit beside them as plain text. Click one to change it: it saves by itself and offers Undo, as on a Workbench
+ * One sponsor (#/sponsors/:id): a page to read first. On top who they are and how far they are (press a stage to move them there),
+ * then what we owe them or when to write next, notes and history, and the two write-ups; the other details sit beside them as plain text. Click one to change it: it saves by itself and offers Undo, as on a Workbench
  * item. Boxes with nothing in them wait behind "Show N empty fields". People without sponsors.edit see the same page and
  * can add notes, take the lead and log contact, as before (027). The board and the rest of the app are in sponsors.js.
  * "What we promised" (111): one line per promise, ticked off when it's done; every open one is on the board's Promises tab.
@@ -8,11 +8,13 @@
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
-import { dateChip } from '../../../shared/look.js';
+import { dateChip, daysTo, face, kindTile, nextCard, noOwner, ring, stepPath } from '../../../shared/look.js';
+import { icon } from '../../../shared/icons.js';
+import { isInKind } from '../ledger.js';
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, personChip, askText, moreMenu } from '../ui.js';
+import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, askText, moreMenu } from '../ui.js';
 import { typingOn, typed, liveBox, saved, clearSent } from '../keepTyping.js';
 import { onceOpen } from '../once.js';
 import { enterPosts, enterHint } from '../enterPosts.js';
@@ -24,7 +26,7 @@ import { relatedPanel } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { openPicker, pickPerson, pickDate } from './projects/pick.js';
 import { followDate } from '../followDate.js';
-import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, promiseDue, setPromiseDone, canTick } from './sponsors.js';
+import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, setPromiseDone, canTick } from './sponsors.js';
 import '../textPictures.js';   // pictures in its texts
 
 const WRITE_UPS = {
@@ -62,6 +64,9 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   // Renewing makes sense once this season's ask is over (received, thanked, or not this year).
   const finished = ['received', 'done', 'lost'].includes(stages.find((s) => s.key === card.stage)?.kind);
   const working = isOpen(stages, card);
+  // "Log contact" on the board opens this page with the form ready; the address goes back to the page itself
+  const asked = params.query?.get('log') === '1';
+  if (asked) history.replaceState(history.state, '', `#/sponsors/${card.id}`);
   const editable = canEdit();
   const me = auth.user.id;
   const isLead = card.owner_id === me;
@@ -111,12 +116,11 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   // ---- The details: each knows how to show itself and how to be changed ----
   const pick = (options, blank) => (at, f) => openPicker(at, { label: f.label, value: String(card[f.key] ?? ''), options: [...options, ...(blank ? [{ value: '', label: blank }] : [])] });
   const same = (list) => [...new Set(list.filter(Boolean))].map((v) => ({ value: v, label: v }));
-  const overdue = working && card.follow_up && card.follow_up < today();
   const DETAILS = [
     { key: 'stage', label: 'Stage', html: esc(stageLabel(card.stage)), pick: pick(stages.map((s) => ({ value: s.key, label: s.label }))) },
     { key: 'amount', label: 'Amount', html: card.amount === null ? '' : fmtMoney(card.amount), attrs: 'inputmode="decimal" placeholder="e.g. 2500"', read: (v) => v.replace(/[$,\s]/g, '') },
     { key: 'season', label: 'Season', html: esc(card.season), attrs: 'maxlength="9" placeholder="e.g. 2026-2027"' },
-    { key: 'owner_id', label: 'Lead', html: card.owner_id ? personChip(nameOf(card.owner_id)) : '',
+    { key: 'owner_id', label: 'Lead', html: card.owner_id ? esc(nameOf(card.owner_id)) : '',
       pick: (at) => pickSponsorPerson(at, card.owner_id, 'Lead', 'Nobody yet') },
     { key: 'follow_up', label: 'Follow up', html: dateChip(card.follow_up, { what: 'Follow up', done: !working }), pick: (at) => pickDate(at, card.follow_up, { label: 'Follow up' }) },
     { key: 'kind', label: 'Type', html: esc(card.kind), pick: pick(same([...kinds, card.kind]), 'None') },
@@ -137,6 +141,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     { key: 'website', label: 'Website', attrs: 'type="url" placeholder="https://"', html: esc(card.website), link: /^https?:\/\//.test(card.website || '') && link(card.website, card.website.replace(/^https?:\/\/(www\.)?|\/$/g, ''), ' target="_blank" rel="noopener"') },
   ];
   const FIELDS = [...DETAILS, ...CONTACT];
+  const ON_TOP = ['stage', 'amount', 'kind', 'season', 'owner_id'];   // said at the top of the page, and changed there
+  const BESIDE = DETAILS.filter((f) => !ON_TOP.includes(f.key));
   /** Someone who can see Sponsors (they'd need to open it), or whoever has it now. */
   const pickSponsorPerson = (at, current, label, blank) => pickPerson(at, { me, people: people.filter((p) => p.id === current || viewers.some((v) => v.id === p.id)), personById: new Map(people.map((p) => [p.id, p])) }, current, { label, blank });
   const value = (f) => {
@@ -147,16 +153,55 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   };
   const rows = (list) => `<dl class="sp-dl">${list.map((f) => `<dt>${f.label}</dt><dd data-field="${f.key}">${value(f)}</dd>`).join('')}</dl>`;
   const filled = (list) => list.filter((f) => f.html);
-  const empty = FIELDS.filter((f) => !f.html);
+  const empty = [...BESIDE, ...CONTACT].filter((f) => !f.html);
 
-  // ---- What's next ----
-  const reaching = card.owner_id ? `${isLead ? 'You are' : `${esc(nameOf(card.owner_id))} is`} reaching out${card.contact_name ? ` to ${esc(card.contact_name)}` : ''}` : 'Nobody is reaching out yet';
-  const when = !card.follow_up ? '' : overdue ? `Follow up was due ${shortDate(card.follow_up)}` : card.follow_up === today() ? 'Follow up today' : `Follow up on ${shortDate(card.follow_up)}`;
-  const next = working ? `<section class="card sp-next${overdue ? ' is-late' : ''}">
-      <div>${when ? `<strong>${when}</strong><br>${reaching}` : `<strong>${reaching}</strong>`}</div>
-      ${card.owner_id ? '' : '<button type="button" class="btn btn-primary" id="claim" title="Become the lead, so nobody else emails them too">I\'ll reach out</button>'}
-      ${editable ? `<button type="button" class="btn" data-next-date>${card.follow_up ? 'Change date' : 'Set a follow-up date'}</button>` : ''}
-    </section>` : '';
+  // ---- The top: who they are, and how far ----
+  /** One fact on top: its icon and words; for someone who may change it a button, also when it's empty. */
+  const fact = (key, before, words, add) => {
+    const f = DETAILS.find((x) => x.key === key);
+    if (!f.html && !editable) return '';
+    const name = `Change ${f.label.toLowerCase()}`;
+    const inner = `${before}${f.html ? words : add}`;
+    return `<span class="sp-fact${key === 'amount' ? ' is-sum' : ''}" data-field="${key}">${editable ? `<button type="button" class="sp-v${f.html ? '' : ' is-empty'}" data-f="${key}" title="${esc(name)}">${inner}</button>` : inner}</span>`;
+  };
+  const lost = stages.find((s) => s.key === card.stage)?.kind === 'lost';
+  const facts = [
+    lost ? fact('stage', '<span class="os-shape is-stopped" aria-hidden="true"></span>', esc(stageLabel(card.stage))) : '',
+    fact('amount', '', card.amount === null ? '' : `<strong title="${esc(fmtMoney(card.amount))}">${fmtMoney(card.amount).replace(/\.00$/, '')}</strong>`, 'Add an amount'),
+    fact('kind', card.kind ? icon(isInKind(card.kind) ? 'gift' : 'cash', 15) : '', esc(card.kind), 'Add a type'),
+    fact('season', card.season ? icon('events', 14) : '', esc(card.season), 'Add a season'),
+    fact('owner_id', card.owner_id ? face(nameOf(card.owner_id), { alone: false }) : '', `${esc(nameOf(card.owner_id))} leads`, noOwner()),
+  ].join('');
+  // a sponsor who said no has no way to go: only the word, above
+  const way = stages.filter((s) => s.kind !== 'lost');
+  const path = lost || !way.some((s) => s.key === card.stage) ? '' : `<section class="card sp-way">${stepPath(way.map((s) => ({ id: s.key, name: s.label, press: editable })), card.stage, { label: 'Stage' })}</section>`;
+
+  // ---- What's next: a promise that is late, then who should hear from us ----
+  const lateOnes = promises.filter((p) => !p.done_at && p.due_on && daysTo(p.due_on, today()) < 0).sort((a, b) => a.due_on.localeCompare(b.due_on));
+  const owed = lateOnes[0];
+  const mayLog = editable || isLead;
+  const person = (name, said = name) => `<span class="sp-who">${face(name, { alone: false })} ${esc(said)}</span>`;
+  const owedCard = owed ? nextCard({
+    title: `We still owe them: ${owed.what}`, tileHtml: kindTile('promise', { name: '' }), chipHtml: dateChip(owed.due_on, { what: 'Promised by', today: today() }),
+    factsHtml: [owed.owner_id ? person(nameOf(owed.owner_id)) : '', lateOnes.length > 1 ? `<span class="muted">${lateOnes.length - 1} more ${lateOnes.length === 2 ? 'is' : 'are'} late</span>` : ''].filter(Boolean).join(''),
+    actionsHtml: canTick(owed) ? `<button type="button" class="btn btn-primary" data-keep="${esc(owed.id)}">Mark it done</button>` : '',
+  }) : '';
+  const followCard = () => {
+    if (!working) return '';
+    const them = card.contact_name || 'them';
+    const due = card.follow_up && daysTo(card.follow_up, today()) <= 0;
+    const title = !card.owner_id ? 'Nobody is reaching out yet' : card.follow_up ? `Follow up with ${them}` : `${isLead ? 'You are' : `${nameOf(card.owner_id)} is`} reaching out${card.contact_name ? ` to ${them}` : ''}`;
+    const chip = dateChip(card.follow_up, { what: 'Follow up', today: today() });
+    const facts1 = card.owner_id && card.follow_up ? person(nameOf(card.owner_id), isLead ? 'You are reaching out' : `${nameOf(card.owner_id)} is reaching out`) : '';
+    const date = editable ? `<button type="button" class="btn" data-next-date>${card.follow_up ? 'Change date' : 'Set a follow-up date'}</button>` : '';
+    const claim = (cls) => (card.owner_id ? '' : `<button type="button" class="btn${cls}" id="claim" title="Become the lead, so nobody else emails them too">I'll reach out</button>`);
+    // orange only when it's time, and nothing we owe them comes first
+    if (!owed && (!card.owner_id || (due && mayLog))) {
+      return nextCard({ title, tileHtml: kindTile('mail', { name: '' }), chipHtml: chip, factsHtml: facts1, actionsHtml: `${card.owner_id ? '<button type="button" class="btn btn-primary" data-log>Log contact</button>' : claim(' btn-primary')}${date}` });
+    }
+    return `<section class="card sp-plain"><div><strong>${esc(title)}</strong> ${chip}${facts1 ? `<div class="muted small">${facts1}</div>` : ''}</div>${claim('')}${date}</section>`;
+  };
+  const next = owedCard || working ? `<div class="sp-next">${owedCard}${followCard()}</div>` : '';
 
   // ---- What we promised (111) ----
   /** One promise being added (id '') or changed: what, by when, who. */
@@ -171,21 +216,25 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     </form>`;
   const promiseRow = (p) => {
     if (draft.promise?.id === p.id) return `<li>${promiseForm(draft.promise)}</li>`;
-    const about = p.done_at ? [`Done${p.done_by_name ? ` by ${esc(p.done_by_name)}` : ''} on ${shortDate(p.done_at)}`]
-      : [promiseDue(p, shortDate), p.owner_id && esc(nameOf(p.owner_id))].filter(Boolean);
+    const who = p.done_at ? p.done_by_name : p.owner_id && nameOf(p.owner_id);
+    const what = `<span class="sp-promise-what">${esc(p.what)}</span>`;
     return `<li class="${p.done_at ? 'is-done' : ''}">
       <input type="checkbox" data-promise-done="${esc(p.id)}" ${p.done_at ? 'checked' : ''} ${canTick(p) ? '' : 'disabled'} aria-label="Done: ${esc(p.what)}">
-      <div><span class="sp-promise-what">${esc(p.what)}</span>${about.length ? `<div class="muted small">${about.join(' · ')}</div>` : ''}</div>
-      ${editable ? `<button type="button" class="link-btn small" data-promise-edit="${esc(p.id)}" aria-label="Edit ${esc(p.what)}">Edit</button>` : ''}</li>`;
+      <div>${editable ? `<button type="button" class="sp-v" data-promise-edit="${esc(p.id)}" title="Change it" aria-label="Edit ${esc(p.what)}">${what}</button>` : what}</div>
+      ${p.done_at ? `<span class="sp-kept" title="${esc(`${p.done_by_name ? `By ${p.done_by_name}, ` : ''}${shortDate(p.done_at)}`)}">${icon('check', 13)} Done<span class="sr-only"> by ${esc(p.done_by_name || 'someone')} on ${esc(shortDate(p.done_at))}</span></span>` : dateChip(p.due_on, { what: 'Promised by', today: today() })}
+      ${who ? face(who) : '<span></span>'}</li>`;
   };
   const promisesHtml = () => {
     const list = [...promises.filter((p) => !p.done_at), ...promises.filter((p) => p.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at))];
     const adding = draft.promise && !draft.promise.id;
-    return `<h2>What we promised</h2>
+    // the late one on top of the page isn't said twice, unless it's being changed here
+    const others = list.filter((p) => p !== owed || draft.promise?.id === p.id);
+    const kept = promises.filter((p) => p.done_at).length;
+    return `<div class="sp-promised-head">${list.length ? ring(kept, list.length, { size: 42, inside: true, what: 'promises kept' }) : ''}<h2>What we promised</h2>
+        ${editable && !adding && !promisesFailed ? '<button type="button" class="btn btn-sm" data-promise-add>Add a promise</button>' : ''}</div>
       ${promisesFailed ? errorBox(promisesFailed) : `
-      ${list.length ? `<ul class="sp-promises">${list.map(promiseRow).join('')}</ul>` : adding ? '' : '<p class="muted small">Nothing written down yet.</p>'}
-      ${!editable ? ''
-        : adding ? promiseForm(draft.promise) : '<button type="button" class="btn btn-sm" data-promise-add>Add a promise</button>'}`}`;
+      ${others.length ? `<ul class="sp-promises">${others.map(promiseRow).join('')}</ul>` : adding || list.length ? '' : '<p class="muted small">Nothing written down yet.</p>'}
+      ${editable && adding ? promiseForm(draft.promise) : ''}`}`;
   };
 
   const writeUp = (key) => {
@@ -199,7 +248,6 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       <div class="rich rt-text">${card[key] ? renderRichText(card[key], { pictures: 'text' }) : '<p class="muted">Nothing written yet.</p>'}</div></section>`;
   };
 
-  const mayLog = editable || isLead;
   // ---- Follow up again? (in Log contact) draft.follow: { key, date } once something was picked ----
   const asksFollow = editable && working;
   const followHtml = () => {
@@ -214,18 +262,19 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     ${takeFlash()}
     <p class="sp-crumb muted"><a href="#/sponsors">Sponsors</a> / ${esc(card.name)}</p>
     <div class="page-header sp-head">
-      <div>
+      <div class="sp-top">${kindTile('sponsors', { size: 'lg', name: '' })}<div>
         <h1 data-crumb="${esc(card.name)}">${esc(card.name)}</h1>
-        <p class="subtitle"><span class="badge tone-blue">${esc(stageLabel(card.stage))}</span>
-          <span>${[card.amount === null ? '' : fmtMoney(card.amount), esc(card.season)].filter(Boolean).join(' · ')}</span>
+        <p class="subtitle">${facts}
           ${others.length ? '<span class="chip chip-return">↺ Returning sponsor</span>' : ''}
           ${renewedFrom ? `<span class="muted small">Renewed from ${link(`#/sponsors/${renewedFrom.id}`, whenOf(renewedFrom))}</span>` : ''}
           ${renewals.map((r) => `<span class="muted small">Renewed for ${link(`#/sponsors/${r.id}`, whenOf(r))}</span>`).join('')}</p>
-      </div>
+      </div></div>
       <div class="card-actions">
         ${editable && nextSeason && finished && !renewals.some((r) => r.season === nextSeason) ? `<button type="button" class="btn" id="renew">Renew for ${esc(nextSeason)}</button>` : ''}
         ${mayLog ? '<button type="button" class="btn btn-primary" id="log-contact">Log contact</button>' : ''}
         ${moreMenu([
+          editable && '<button type="button" id="change-stage">Change stage…</button>',
+          editable && owed && `<button type="button" data-promise-edit="${esc(owed.id)}">Change the late promise…</button>`,
           editable && '<button type="button" id="rename-card">Rename</button>',
           isLead && working && '<button type="button" id="unclaim">Stop reaching out</button>',
           editable && '<button type="button" class="danger-link" id="delete-card">Delete</button>',
@@ -233,7 +282,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       </div>
     </div>
     <div id="card-errors"></div>
-    ${mayLog ? `<form id="contact-form" class="card contact-box" ${typingOn(box('contact')) || typingOn(box('contact-date')) || draft.follow ? '' : 'hidden'} novalidate>
+    ${path}
+    ${mayLog ? `<form id="contact-form" class="card contact-box" ${typingOn(box('contact')) || typingOn(box('contact-date')) || draft.follow || asked ? '' : 'hidden'} novalidate>
       <h2>Log contact</h2>
       <p class="muted small">After emailing or calling them. It goes in Notes and history, sets the date contacted, and moves a card in ${esc(stages[0].label)} to ${esc(stageLabel(contactedStage(stages)))}.</p>
       <div class="form-grid">
@@ -274,7 +324,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         <section class="card sp-details${shown.details ? ' is-open' : ''}">
           <div class="card-head"><h2>Details</h2><button type="button" class="link-btn sp-fold" data-fold aria-expanded="${shown.details}">${shown.details ? 'Hide' : 'Show'}</button></div>
           <div class="sp-details-body">
-            ${rows(filled(DETAILS))}
+            ${rows(filled(BESIDE))}
             ${filled(CONTACT).length ? `<h3 class="sub-heading">Contact</h3>${rows(filled(CONTACT))}` : ''}
             ${editable && empty.length ? `<div id="sp-empty" ${shown.empty ? '' : 'hidden'}>${rows(empty.map((f) => (f.key === 'contact_name' ? { ...f, label: 'Contact name' } : f)))}</div>
             <button type="button" class="link-btn" data-empty aria-expanded="${shown.empty}" aria-controls="sp-empty">${shown.empty ? 'Hide' : 'Show'} ${empty.length} empty field${empty.length === 1 ? '' : 's'}</button>` : ''}
@@ -321,6 +371,14 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     hint: 'Add a logo, agreement or link',
   }).catch(() => {});
   guardLeaving(el, typing, { kept: true });
+  const logForm = (open) => {   // while it's open its own button is the orange one
+    const form = el.querySelector('#contact-form');
+    form.hidden = !open;
+    el.querySelectorAll('[data-log]').forEach((b) => (b.hidden = open));
+    if (open) (el.isConnected ? (act) => act() : setTimeout)(() => form.querySelector('#contact-note').focus());   // (just opened: once the page is on screen)
+  };
+  if (mayLog && !el.querySelector('#contact-form').hidden) el.querySelectorAll('[data-log]').forEach((b) => (b.hidden = true));
+  if (asked && mayLog) logForm(true);
 
   const fail = (err) => {
     const errors = (el.isConnected ? el : document).querySelector('#card-errors');   // (the page can have been drawn again meanwhile)
@@ -352,25 +410,31 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     return true;
   };
 
+  /** Another stage: pressed on the way at the top, or picked from the list. Money that came in is asked about first. */
+  const moveTo = async (stage) => {
+    let more = {};
+    if (stages.find((s) => s.key === stage)?.kind === 'received') {
+      try {
+        more = await askSponsorMoney(card, config);
+      } catch (err) {
+        return fail(err);
+      }
+      if (!more) return;
+    }
+    await save({ stage, ...more }, 'Stage');
+  };
+
   /** Change one detail where it shows: a list or date saves when picked; typing saves with Enter or Save, Esc puts it back. */
   const change = async (f, at) => {
     const was = f.text ?? String(card[f.key] ?? '');
     if (f.pick) {
       const v = await f.pick(at, f);
       if (v === undefined || v === was) return;
-      let more = {};
-      if (f.key === 'stage' && stages.find((s) => s.key === v)?.kind === 'received') {
-        try {
-          more = await askSponsorMoney(card, config);
-        } catch (err) {
-          return fail(err);
-        }
-        if (!more) return;
-      }
-      await save({ [f.key]: v, ...more }, f.label);
+      if (f.key === 'stage') return void await moveTo(v);
+      await save({ [f.key]: v }, f.label);
       return;
     }
-    const dd = at.closest('dd');
+    const dd = at.closest('[data-field]');
     if (dd.querySelector('form')) return;
     const old = [...dd.childNodes];
     const form = document.createElement('form');
@@ -578,6 +642,21 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         else draft.follow = { key, date: key === 'no' ? '' : followDate(key, today()) };
         return redrawFollow();
       }
+      if (btn.dataset.step) return await moveTo(btn.dataset.step);
+      if (btn.id === 'change-stage') {
+        const more = btn.closest('details');
+        if (more) more.open = false;
+        return await change(DETAILS[0], more?.querySelector('summary') || btn);
+      }
+      if (btn.dataset.keep) {
+        btn.disabled = true;
+        return await setPromiseDone(owed, true, rerender).catch((err) => { btn.disabled = false; throw err; });
+      }
+      if (btn.dataset.promiseEdit) {   // in ⋯ (the list has its own)
+        const more = btn.closest('details');
+        if (more) more.open = false;
+        return await promiseClick(btn);
+      }
       if (btn.dataset.f) return await change(FIELDS.find((f) => f.key === btn.dataset.f), btn);
       if (btn.closest('#sp-promised')) return await promiseClick(btn);
       if (btn.hasAttribute('data-next-date')) return await change(FIELDS.find((f) => f.key === 'follow_up'), btn);
@@ -611,15 +690,15 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         setFlash(btn.id === 'claim' ? `You're the lead for ${card.name}. Use "Log contact" once you've emailed them.` : `You're no longer the lead for ${card.name}.`);
         return rerender();
       }
-      if (btn.id === 'log-contact' || btn.id === 'contact-cancel') {
-        if (btn.id === 'log-contact') return (contactForm.hidden = false, contactForm.querySelector('#contact-note').focus());
+      if (btn.id === 'log-contact' || btn.hasAttribute('data-log') || btn.id === 'contact-cancel') {
+        if (btn.id !== 'contact-cancel') return logForm(true);
         if (draft.text.contact?.trim() && !(await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) return;
         delete draft.text.contact;
         delete draft.follow;
         if (asksFollow) el.querySelector('[data-follow-box]').innerHTML = followHtml();
         for (const key of ['contact', 'contact-date']) dropDraft(box(key));
         contactForm.reset();
-        contactForm.hidden = true;
+        logForm(false);
         return;
       }
       if (btn.dataset.unlink) {

@@ -32,8 +32,12 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
   await page.locator('.pm-pick input[type="date"]').fill('2026-01-15');
   await expect(box.locator('[data-promise-due]')).toContainText('By Jan 15');
   await box.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(row('Logo on the car')).toContainText('Was due Jan 15');
-  await expect(row('Logo on the car')).toContainText('Bea Coordinator');
+  // the late one is the highlighted card on top, and isn't said again in the list
+  const top = page.locator('.sp-next [data-next]');
+  await expect(top).toContainText('We still owe them: Logo on the car');
+  await expect(top).toContainText('days late');
+  await expect(top).toContainText('Bea Coordinator');
+  await expect(box.locator('.sp-promises > li')).toHaveCount(0);
 
   // Enter adds; a half-written one survives ticking another
   await box.getByRole('button', { name: 'Add a promise' }).click();
@@ -65,7 +69,7 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
 
   // the Inbox has the late one, the board says so, the Promises tab lists both and ticks one
   await open(page, '/inbox/', '.os-inbox-row');
-  await expect(page.locator('.os-inbox-row', { hasText: 'Promised to Ford: Logo on the car' })).toContainText('was due Jan 15');
+  await expect(page.locator('.os-inbox-row', { hasText: 'Promised to Ford: Logo on the car' })).toContainText(/\d+ days late/);
   await open(page, '/sponsors/', '.kcard');
   await expect(page.locator('.kcard', { hasText: 'Ford' })).toContainText('1 promise late');
   await page.getByRole('tab', { name: 'Promises' }).click();

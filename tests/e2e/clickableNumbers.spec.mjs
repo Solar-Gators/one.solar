@@ -162,9 +162,9 @@ test('Sponsors and people: a stage opens its sponsors, a number opens its tab', 
   for (const [name, stage, amount] of [['Volt Co', 'contacted', 500], ['Amp Inc', 'contacted', 250], ['Ohm Ltd', 'talks', 100]]) {
     await q(`insert into sponsor_cards (name, stage, season, amount, position) values ($1, $2, $3, $4, 1)`, [name, stage, season, amount]);
   }
-  await open(page, '/sponsors/#/sponsors', '.sp-funnel');
-  const step = page.locator('a.sp-funnel-row', { hasText: 'Contacted' });
-  await expect(step).toContainText('$750.00');
+  await open(page, '/sponsors/#/sponsors', '.sp-kanban');
+  await expect(page.locator('.sp-money')).toContainText('$750 asked or to ask');
+  const step = page.locator('.sp-kanban header a', { hasText: 'Contacted' });
   await step.click();
   const rows = page.locator('.sponsor-list tbody tr');
   await expect(rows).toHaveCount(2);
