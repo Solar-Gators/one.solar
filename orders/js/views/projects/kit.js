@@ -10,6 +10,7 @@ import { touched, kept } from '../../../../shared/half-filled.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
+import { icon } from '../../../../shared/icons.js';
 import { dateChip, initials, rememberSteps, statusPill } from '../../../../shared/look.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
@@ -124,6 +125,11 @@ export const priorityChip = (p) => {
   const hit = PRIORITIES.find(([k]) => k === p);
   return hit && p !== 'medium' ? `<span class="chip-tone tone-${hit[2]} pm-priority">${hit[1]}</span>` : '';
 };
+/** The same among quiet words, with an arrow: up for high and urgent, down for low; "" for medium. */
+export const priorityWord = (p) => {
+  const hit = PRIORITIES.find(([k]) => k === p);
+  return hit && p !== 'medium' ? `<span class="pm-pri is-${esc(p)}">${icon('up', 13)}${hit[1]}</span>` : '';
+};
 /** When it's due: the date chip (shared/look.js); a finished one shows only the date. */
 export const dueChip = (item) => dateChip(item.due_date, { done: item.category === 'done' });
 /** `crumb`: what the top bar calls this page, e.g. { name: 'Battery' } or { name: 'BATT-3', up: 'Battery', href: '#/projects/p/BATT' }. */
@@ -218,7 +224,7 @@ export function ieInner(b, cfg, i, field, look = '') {
     case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
     case 'due': return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
-    case 'priority': return priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
+    case 'priority': return (look === 'word' && priorityWord(i.priority)) || priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
     case 'type': return typeBadge(cfg?.typeById.get(i.type_id), look !== 'badge') || '<span class="muted">—</span>';
     case 'estimate': return i.estimate_hours === null || i.estimate_hours === undefined || i.estimate_hours === '' ? '<span class="muted">—</span>' : `${Number(i.estimate_hours)} h`;
     case 'progress': return `<progress max="100" value="${Number(i.progress) || 0}"></progress> ${Number(i.progress) || 0}%`;

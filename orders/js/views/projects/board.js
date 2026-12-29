@@ -4,7 +4,7 @@
  * the cards. Moving a card (dragging it, or the "Move" menu on the card for phones and keyboards) makes a
  * workflow move through the same rules as anywhere else: a move that needs fields, a comment or an approval
  * opens its dialog, and a move the workflow doesn't have is refused.
- * Cards show their parent (V8b, click it to see only that parent's items), have a menu on right-click or "⋯"
+ * The cards are card.js's. They show their parent (V8b, click it to see only that parent's items), have a menu on right-click or "⋯"
  * (V8c: move, assign, change parent, flag as blocked, copy link, relate, archive), and "Stand-up" walks the board one
  * person at a time (V9).
  */
@@ -14,14 +14,16 @@ import { touched } from '../../../../shared/half-filled.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, typeBadge, personName, ie, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, waitWords, foundLine } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, personName, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField } from './kit.js';
 import { refDialog } from './item.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { updateAfterStandup } from './updates.js';
 import { bindInline } from './inline.js';
-import { bindSelection, pickBox } from './select.js';
+import { bindSelection } from './select.js';
+import { itemCard, cardExtras, showPictures, saidOnCard } from './card.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { quickOf, quickFilter, quickCounts, quickBar, quickEmpty, bindQuick } from './quickFilters.js';
+import { statusShape, stepFills } from '../../../../shared/look.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
 
 const states = new Map();
@@ -53,11 +55,18 @@ export async function renderBoard(el, scope) {
   // V8b: each card's parent, also when the parent isn't on this board
   const showParent = !st.config.hide_parent && lane !== 'parent';
   const away = showParent ? [...new Set(items.map((i) => i.parent_id).filter((id) => id && !byId.has(id)))] : [];
-  const parentById = new Map([...found, ...(away.length ? await pm.itemsByIds(away).catch(() => []) : [])].map((p) => [p.id, p]));
+  // … and what the cards wait on, and their pictures: once for the whole board
+  const [parents, about] = await Promise.all([pm.itemsByIds(away).catch(() => []), cardExtras(items, { pictures: !st.config.hide_pictures })]);
+  const parentById = new Map([...found, ...parents].map((p) => [p.id, p]));
   // V9: stand-up, one person at a time
   if (st.tick) clearInterval(st.tick);
   const su = st.su;
   const suWho = su ? su.order[su.n] : null;
+  // each column's shape fills up by the board's own order
+  const shapes = stepFills(columns.map((c) => {
+    const kinds = c.status_ids.map((id) => scope.statuses.find((s) => s.id === id)?.category);
+    return { category: ['todo', 'done'].find((k) => kinds.length && kinds.every((x) => x === k)) || 'doing' };
+  }));
   const colOf = (i) => columns.findIndex((c) => c.status_ids.includes(i.status_id));
 
   const laneKey = (i) => (lane === 'owner' ? i.owner_id || '' : lane === 'subsystem' ? i.subsystem_id || i.division_id || '' : lane === 'priority' ? i.priority
@@ -71,8 +80,8 @@ export async function renderBoard(el, scope) {
   const extras = st.config.card_fields || [];
   const card = (i) => {
     const c = scope.cfgOf(i);
-    const drag = c && can(b, i.project_id, 'transition');
     const extra = extras.map((k) => {
+      if (saidOnCard(c, i, k)) return '';
       if (k === 'estimate_hours') return i.estimate_hours === null ? '' : `<span class="chip">${Number(i.estimate_hours)} h</span>`;
       if (k === 'labels') return (i.labels || []).map((l) => `<span class="chip">${esc(l)}</span>`).join('');
       if (k === 'subsystem') return b.subsystemById.get(i.subsystem_id) ? `<span class="chip">${esc(b.subsystemById.get(i.subsystem_id).name)}</span>` : '';
@@ -82,20 +91,7 @@ export async function renderBoard(el, scope) {
       if (toned) return toned;
       return v === undefined || v === '' ? '' : `<span class="chip" title="${esc(c?.fields.find((f) => f.key === k.slice(3))?.name || k)}">${esc(Array.isArray(v) ? v.join(', ') : v === true ? '✓' : v)}</span>`;
     }).join('');
-    const edit = mayEditItem(b, i);
-    const parent = showParent && i.parent_id ? parentById.get(i.parent_id) : null;
-    const dim = su && (i.owner_id || '') !== suWho;
-    const facts = `${i.due_date ? ie(b, c, i, 'due', 'short') : ''}${i.blocked && i.category !== 'done' ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}
-        ${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}
-        ${Number(i.steps) || Number(i.comments) || Number(i.children) ? `<span class="pm-card-ns">${Number(i.steps) ? `<span class="pm-card-n" title="Checklist steps that are done">☑ ${i.steps_done}/${i.steps}</span>` : ''}${Number(i.comments) ? `<span class="pm-card-n" title="Comments">💬 ${i.comments}</span>` : ''}${Number(i.children) ? `<span class="pm-card-n" title="Items under it that are done">↳ ${i.children_done}/${i.children}</span>` : ''}</span>` : ''}${extra}
-        ${parent ? `<button type="button" class="chip pm-parent-chip" data-parent-filter="${esc(parent.id)}" title="${esc(`Under ${parent.key} ${parent.title}. Click to see only the items under it.`)}">${esc(parent.title)}</button>` : ''}`;
-    return `<article class="kcard pm-card${dim ? ' is-dim' : ''}" data-card="${esc(i.id)}" ${drag ? 'draggable="true"' : ''} tabindex="-1">
-      <div class="kcard-head"><a class="kcard-name" href="${itemHref(i.key)}">${esc(i.title)}</a>
-        <button type="button" class="btn btn-sm btn-ghost pm-card-menu" data-card-menu="${esc(i.id)}" aria-label="More for ${esc(i.key)}">⋯</button></div>
-      ${foundLine(i)}${facts.trim() ? `<div class="kcard-tags">${facts}</div>` : ''}
-      <div class="kcard-meta pm-card-foot"><span>${pickBox(i)}${typeBadge(c?.typeById.get(i.type_id))} <a class="pm-keylink" href="${itemHref(i.key)}">${esc(i.key)}</a></span>
-        <span class="pm-card-end">${drag && i.category !== 'done' ? `<button type="button" class="pm-card-move" data-card-move="${esc(i.id)}" aria-haspopup="menu" aria-label="Move ${esc(i.key)}">Move <span aria-hidden="true">▾</span></button>` : ''}${i.priority !== 'medium' ? ie(b, c, i, 'priority', 'quiet') : ''}<span class="pm-card-owner${i.owner_id ? '' : ' is-empty'}">${ie(b, c, i, 'owner', 'avatar')}</span></span></div>
-    </article>`;
+    return itemCard(i, { b, c, waits: about.waits.get(i.id), picture: about.pictures.get(i.id), parent: showParent && i.parent_id ? parentById.get(i.parent_id) : null, extraHtml: extra, dim: !!su && (i.owner_id || '') !== suWho });
   };
   const column = (c, ci, laneId) => {
     const list = items.filter((i) => colOf(i) === ci && (!lane || laneKey(i) === laneId));
@@ -104,7 +100,7 @@ export async function renderBoard(el, scope) {
     const kind = c.status_ids.map((id) => scope.statuses.find((s) => s.id === id)?.category).every((x) => x === 'done') ? 'done' : 'open';
     const addable = project && can(b, project.id, 'create') && !project.archived_at && kind !== 'done';
     return `<section class="kanban-col kind-${kind}${list.length ? '' : ' is-empty'}${over ? ' is-over-wip' : ''}" aria-label="${esc(c.name)}">
-      ${laneId === lanes[0] ? `<header><h2>${esc(c.name)}</h2><span class="muted small" title="${c.wip ? `Limit: ${c.wip} at a time` : 'Cards in this column'}">${all}${c.wip ? ` / ${c.wip}` : ''}</span></header>
+      ${laneId === lanes[0] ? `<header><h2>${statusShape(shapes[ci])}${esc(c.name)}</h2><span class="muted small" title="${c.wip ? `Limit: ${c.wip} at a time` : 'Cards in this column'}">${all}${c.wip ? ` / ${c.wip}` : ''}</span></header>
         ${over ? `<p class="pm-wip-warn" role="status">Over the limit of ${c.wip}: finish something before starting more.</p>` : ''}` : ''}
       <div class="kanban-cards" data-drop="${ci}|${esc(laneId)}">${list.map(card).join('') || '<p class="kanban-empty muted small">Nothing here.</p>'}</div>
       ${addable ? quickAdd(b, { project_id: project.id, status_ids: c.status_ids, ...(lane === 'owner' && laneId ? { owner_id: laneId } : {}), ...(lane === 'priority' && laneId ? { priority: laneId } : {}), ...(lane === 'parent' && laneId ? { parent_id: laneId } : {}) },
@@ -207,6 +203,7 @@ export async function renderBoard(el, scope) {
     await pm.updateItem(id, null, patch).catch((err) => Object.keys(patch).length > 1 && toast(err.message, 'bad'));
     scope.rerender();
   };
+  showPictures(el);
   bindKanbanDnd(el, { onDrop: move });
   // change in place (a status change moves the card to its new column), several at once, add with a title
   bindInline(el, { b, itemOf: (id) => byId.get(id), cfgOf: scope.cfgOf, after: (i, keys) => keys.some((k) => ['status_id', 'owner_id', 'due_date'].includes(k)) && scope.rerender() });
@@ -278,6 +275,13 @@ export async function renderBoard(el, scope) {
       const r = t.getBoundingClientRect();
       if (moves.length) openMenu(r.left, r.bottom + 4, moves, `Move ${i.key} to`);
       else toast(`You can't move ${i.key} from here.`, 'bad', { undoLabel: 'Ask for access', undo: () => openAsk(`${can(b, i.project_id, 'edit') ? 'runs' : 'works'}:${i.project_id}`) });
+    } else if (t?.dataset.cardTake) {
+      const i = byId.get(t.dataset.cardTake);
+      const c = scope.cfgOf(i);
+      const tr = movesFor(c, i, c.who).find((x) => x.id === t.dataset.tr);
+      t.disabled = true;
+      if (tr && (await runMove(b, c, i, tr))) scope.rerender();
+      else t.disabled = false;
     } else if (t?.dataset.cardMenu) {
       const r = t.getBoundingClientRect();
       cardMenu(t.dataset.cardMenu, r.left, r.bottom + 4);
@@ -332,7 +336,7 @@ function boardSettings(scope, columns, config) {
     title: 'Columns and cards', submit: 'Apply', wide: true,
     body: `<p class="muted">A column can hold several statuses. A limit warns when a column has too much in it at once. Apply, then "Save changes" or "Save as a new board…" to keep it.</p>
       <div data-cols></div><p class="hint" data-missing></p><p><button type="button" class="btn btn-sm" data-add-col>+ Column</button></p>
-      <fieldset class="pm-section"><legend>Also show on each card</legend><div class="pm-checks"><label class="pm-check"><input type="checkbox" name="show_parent" ${config.hide_parent ? '' : 'checked'}> Parent</label><label class="pm-check"><input type="checkbox" name="show_top" ${config.show_top ? 'checked' : ''}> Top-level items (epics) as cards of their own</label>${extras.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="extra" value="${esc(k)}" ${(config.card_fields || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>`,
+      <fieldset class="pm-section"><legend>Also show on each card</legend><div class="pm-checks"><label class="pm-check"><input type="checkbox" name="show_parent" ${config.hide_parent ? '' : 'checked'}> Parent</label><label class="pm-check"><input type="checkbox" name="show_top" ${config.show_top ? 'checked' : ''}> Top-level items (epics) as cards of their own</label><label class="pm-check"><input type="checkbox" name="show_pictures" ${config.hide_pictures ? '' : 'checked'}> A picture from the item</label>${extras.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="extra" value="${esc(k)}" ${(config.card_fields || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>`,
     onOpen(form) {
       draw(form);
       form.addEventListener('input', (e) => {
@@ -363,7 +367,7 @@ function boardSettings(scope, columns, config) {
     },
     onSubmit(form) {
       if (!model.length) throw new Error('A board needs at least one column.');
-      return { ...config, columns: model.map((c) => ({ name: c.name.trim() || 'Column', wip: c.wip, status_ids: c.status_ids })), card_fields: [...form.querySelectorAll('[name=extra]:checked')].map((n) => n.value), hide_parent: !form.elements.show_parent.checked, show_top: form.elements.show_top.checked };
+      return { ...config, columns: model.map((c) => ({ name: c.name.trim() || 'Column', wip: c.wip, status_ids: c.status_ids })), card_fields: [...form.querySelectorAll('[name=extra]:checked')].map((n) => n.value), hide_parent: !form.elements.show_parent.checked, show_top: form.elements.show_top.checked, hide_pictures: !form.elements.show_pictures.checked };
     },
   });
 }

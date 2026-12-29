@@ -110,11 +110,10 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await page.locator('.pm-pins [data-go-comment]').click();   // from the history back to the comment itself
   await expect(page.locator('.pm-feed-comment.is-found')).toBeVisible();
 
-  // ---- the board: the card's reason and counts, and search in what's written
+  // ---- the board: the card's reason, and search in what's written
   await page.evaluate(() => { location.hash = '#/projects/p/PAK/board'; });
   const card = page.locator('.kcard', { hasText: 'Busbar test' });
   await expect(card).toContainText('Waiting on: Alex, until Friday');
-  await expect(card).toContainText('💬 1');
   await page.locator('[data-f="q"]').fill('MAIN FUSE');
   await expect(page.locator('.kcard')).toHaveCount(1);
   await expect(card.locator('.pm-found')).toContainText('In a pinned comment:');

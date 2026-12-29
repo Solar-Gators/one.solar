@@ -257,8 +257,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-kanban { margin-bottom: 14px; }
 .pm-kanban .kanban-col { flex: 1 0 220px; }
 .pm-kanban :is(.kanban-cards, .kcard) { grid-template-columns: minmax(0, 1fr); }   /* a long "Waiting on" is cut short, the card isn't */
-.pm-card .kcard-foot { justify-content: space-between; }
-.pm-card .pm-move { display: block; font-size: 12px; padding: 3px 6px; }
 .kanban-col.is-over-wip { outline: 2px solid var(--red); }
 .pm-wip-warn { color: var(--red); font-size: 12.5px; margin: 0 4px; }
 .pm-lane > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
@@ -837,13 +835,7 @@ html[data-theme="dark"] .pm-g-cycle { background: rgba(255, 255, 255, .03); bord
 @media (max-width: 860px) { .pm-cal-wrap { grid-template-columns: 1fr; } }
 
 /* V8b: the parent on a board card */
-.pm-parent-chip { border: 0; cursor: pointer; font: inherit; font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pm-parent-chip:hover { text-decoration: underline; }
 /* V8c: a card's menu button (shown on hover or focus; always on touch screens) and the menu itself */
-.pm-card-end { display: inline-flex; align-items: center; gap: 2px; }
-.pm-card-menu { opacity: 0; padding: 0 6px; line-height: 1.4; }
-.kcard:hover .pm-card-menu, .kcard:focus-within .pm-card-menu, .pm-card-menu:focus-visible { opacity: 1; }
-@media (hover: none) { .pm-card-menu { opacity: 1; } }
 .pm-float-menu { position: fixed; right: auto; top: auto; z-index: 60; }
 /* V9: stand-up */
 .pm-standup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 10px; }
@@ -990,21 +982,61 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-wf-more > summary { cursor: pointer; font-weight: 700; }
 @media (max-width: 900px) { .pm-wf-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 @media (max-width: 760px) { .pm-wf-dot { width: 38px; height: 38px; } .pm-wf-rule .btn, .pm-wf-cols .btn { min-height: 38px; } }
-/* W2: board cards, title first (like Jira): facts in the middle, type + key, priority and owner at the foot */
-.pm-card { gap: 5px; padding: 8px 10px; }
-.pm-card .kcard-head { display: flex; align-items: flex-start; gap: 4px; }
-.pm-card .kcard-head .kcard-name { flex: 1; min-width: 0; font-weight: 600; line-height: 1.3; }
-.pm-card .kcard-tags:empty { display: none; }
-.pm-card .pm-card-foot { margin: 0; font-size: 12px; }
-.pm-card .pm-parent-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Taking a card and moving it are on the card itself, there without pointing at it */
-.pm-card-foot .pm-card-end { gap: 6px; margin-left: auto; }
+/* Board cards (card.js). From the top: a picture, what it waits on, the title, then when, how far and who */
+.pm-card { position: relative; display: block; padding: 0; }
+.pm-card.is-overdue::before { content: ""; position: absolute; z-index: 1; inset: -1px auto -1px -1px; width: 4px; border-radius: 8px 0 0 8px; background: var(--red); }
+.pm-card-cover { display: block; width: 100%; height: 76px; object-fit: cover; border-radius: 7px 7px 0 0; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); }
+.is-build .pm-card-cover { height: 104px; }
+.pm-card-band { display: flex; gap: 6px; margin: 0; padding: 6px 10px; font-size: 12px; font-weight: 600; line-height: 1.35; }
+.pm-card-band:first-child { border-radius: 7px 7px 0 0; }
+.pm-card-band .os-ico { flex: none; margin-top: 1px; }
+.pm-card-band span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pm-card-band.is-after { background: var(--st-warning-bg); color: var(--st-warning-fg); }
+.pm-card-band.is-blocked { background: var(--st-danger-bg); color: var(--st-danger-fg); }
+.pm-card-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 9px 10px; }
+.pm-card .kcard-head { display: flex; align-items: flex-start; gap: 8px; }
+.pm-card .kcard-head > div { min-width: 0; }
+.pm-card .kcard-name { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.pm-card-asked { margin-top: 1px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.pm-card-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: -4px; color: var(--muted); font-size: 12px; }
+.pm-card-quiet .pm-ie { padding: 0; margin: 0; }
+.pm-pri { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.pm-pri.is-high { color: var(--orange-strong); }
+.pm-pri.is-urgent { color: var(--st-danger-fg); }
+.pm-pri.is-low .os-ico { transform: rotate(180deg); }
+.pm-card-parent { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.pm-card-parent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-card-parent:hover span { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.pm-card .pm-card-foot { flex-wrap: wrap; min-height: 26px; gap: 4px 8px; margin: 0; font-size: 12px; }
+.pm-card-facts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pm-card-facts .pm-ie { padding: 0; margin: 0; }
+.pm-card .os-date .yr { display: none; }
+.pm-card-n { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pm-card-end { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--muted); }
+.pm-card-owner .pm-ie { padding: 0; margin: 0; border-radius: 12px; }
 .pm-card-owner .pm-ie .pm-avatar.is-none { width: auto; height: 22px; padding: 0 8px; border-radius: 11px; border-color: var(--muted); background: none; font-size: 0; }
 .pm-card-owner .pm-ie .pm-avatar.is-none::after { content: '+ Owner'; font-size: 12px; font-weight: 600; }
 .pm-card-owner .pm-ie:hover .pm-avatar.is-none { border-style: solid; color: var(--navy); }
-.pm-card-move { height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: 11px; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pm-card-take { width: 100%; justify-content: center; }
+.pm-card-move { height: 22px; padding: 0 8px; border: 1px solid transparent; border-radius: 11px; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pm-card-move:hover { border-color: var(--navy); color: var(--navy); }
-@media (hover: none) { .pm-card-move, .pm-card-owner .pm-ie .pm-avatar.is-none { height: 32px; padding: 0 12px; border-radius: 16px; } }
+.pm-card-menu { padding: 0 6px; line-height: 1.4; }
+/* With a mouse its buttons come up over its top edge, so nothing moves */
+@media (hover: hover) {
+  .pm-card-tools { position: absolute; z-index: 2; top: -10px; right: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); font-size: 12px; opacity: 0; transition: opacity .1s; }
+  .pm-card:hover .pm-card-tools, .pm-card:focus-within .pm-card-tools, .has-picked .pm-card-tools { opacity: 1; }
+  .pm-kanban .kanban-cards { margin-top: -8px; padding-top: 12px; }
+}
+@media (hover: none) {
+  .pm-card-tools { display: inline-flex; align-items: center; gap: 6px; }
+  .pm-card-tools .pm-keylink { display: none; }
+  .pm-card-move, .pm-card-owner .pm-ie .pm-avatar.is-none { height: 32px; padding: 0 12px; border-radius: 16px; }
+  .pm-card-move { border-color: var(--border); }
+}
+/* The columns: how far a card there is, and what's finished steps back */
+.pm-kanban .kanban-col h2 { display: flex; align-items: center; gap: 7px; }
+.pm-kanban .kanban-col.kind-done { background: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
+.pm-kanban .kind-done .kcard:not(:hover, :focus-within) { opacity: .78; }
 
 /* W4: the New item form, short like Jira's */
 .pm-create .pm-create-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
@@ -1132,6 +1164,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-quick button:hover { background: var(--surface-2); }
 .pm-quick button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: var(--surface); }
 .pm-quick button[aria-pressed="true"] b { color: inherit; }
+.pm-quick .is-late:not([aria-pressed="true"]) .os-ico { color: var(--red); }
 .pm-quick-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 16px; }
 .pm-quick-row > p { margin: 6px 0 10px; }
 .pm-quick-row > .pm-subtabs { margin-bottom: 10px; }
@@ -1196,28 +1229,12 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 /* "‹ Workbench" above the name: only where the top bar has the logo instead of the app's name */
 .pm-up { display: none; }
 @media (max-width: 1023px) { .pm-up { display: table; } }
-/* a narrow card: icon and number stay together, and what doesn't fit goes on a line of its own, whole */
-.pm-card .pm-card-foot { flex-wrap: wrap; }
-.pm-card-foot > span:first-child { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.pm-card-foot .pm-card-end { flex-wrap: wrap; justify-content: flex-end; }
-/* A card's ⋯ takes no height of its own; with a mouse, the tick box comes up in place of the kind's icon */
-.kcard-head .pm-card-menu { margin: -4px -6px -6px 0; }
-@media (hover: hover) {
-  .kcard:not(:hover) .pm-card-foot .pm-pickbox:not(:checked, :focus-visible) { opacity: 0; }
-  .has-picked .pm-card-foot .pm-pickbox.pm-pickbox { opacity: 1; }
-  .pm-card-foot > span:first-child { position: relative; }
-  .pm-card-foot .pm-pickbox { position: absolute; z-index: 1; left: 2px; top: 50%; margin: 0; transform: translateY(-50%); }
-  .kcard:hover .pm-card-foot .pm-type, .has-picked .pm-card-foot .pm-type, .pm-card-foot .pm-pickbox:focus-visible ~ .pm-type, .pm-card-foot .pm-pickbox:checked ~ .pm-type { opacity: 0; }
-}
 /* 139: what people write in an item. "Found in" under a search result */
 .pm-found { color: var(--muted); font-size: 12.5px; font-weight: 400; line-height: 1.4; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pm-found mark { background: #ffe08a; color: #1c2733; border-radius: 2px; padding: 0 1px; }
-.kcard .pm-found { margin: 4px 0 6px; }
+.kcard .pm-found { margin: 0; }
 .pm-cmd-row .pm-found { display: block; white-space: nowrap; text-overflow: ellipsis; margin-top: 1px; }
-/* cards: what it waits on (one line), and quiet counts */
 .pm-card-wait { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
-.pm-card-n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pm-card-ns { display: inline-flex; gap: 10px; white-space: nowrap; }
 .pm-comment-form .form-actions { margin-top: 8px; }
 /* the item's header: the status stays on one line; on a phone, who / when / how urgent right under the title */
 .pm-status-btn { flex: none; }
@@ -1239,7 +1256,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-comment-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
 .pm-comment-tools button { border: 0; background: none; padding: 2px 0; font: inherit; color: var(--muted); cursor: pointer; }
 .pm-comment-tools button:hover { color: var(--text); text-decoration: underline; }
-.pm-comment-tools button[aria-pressed="true"] { color: var(--orange-text, var(--text)); font-weight: 600; }
+.pm-comment-tools button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 .pm-feed > li.is-found { background: color-mix(in srgb, var(--orange) 9%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--orange) 9%, transparent); border-radius: 4px; }
 /* files & links */
 .pm-files, .pm-photos { list-style: none; margin: 0; padding: 0; }
