@@ -1,5 +1,5 @@
 /**
- * Finances: three tabs, one question each, the ones opened most first. Each place has its own address.
+ * Finances: three tabs, one question each, in the order money moves: in, planned, spent. Each place has its own address.
  *   Purchases  — what did we buy, and what does each one need next? (financePurchases.js): every approved request, plus
  *                anything bought outside the site. #/finances/purchases
  *   Budget     — what's left? The pie beside its numbers (financeBudget.js), #/finances/budget; a category's own page, with its
@@ -41,7 +41,7 @@ import { addPurchase } from './financeAdd.js';
 import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack } from './financeSeason.js';
 import { drawCompare } from './financeCompare.js';
 
-const TABS = [['purchases', 'Purchases'], ['budget', 'Budget'], ['funding', 'Funding']];
+const TABS = [['funding', 'Funding'], ['budget', 'Budget'], ['purchases', 'Purchases']];
 /** The first part of an address → its tab, and whether it's the table for changing things. */
 const PLACES = { purchases: ['purchases'], budget: ['budget'], 'edit-budgets': ['budget', true], funding: ['funding'], sources: ['funding', true], compare: ['budget'],
   overview: ['funding'], cash: ['funding'], notes: ['funding'] };   // pages there used to be: where their content is now
