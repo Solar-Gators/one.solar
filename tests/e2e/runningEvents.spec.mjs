@@ -78,7 +78,6 @@ test.describe('running events is easier', () => {
     await page.fill('#ev-end', '');
     await page.fill('#ev-start', inDays(6, 'T17:00'));
     await expect(page.locator('#ev-end')).toHaveValue('');
-    await page.click('[data-draft-drop]').catch(() => {});
     await page.fill('#ev-title', 'No end');
     await page.click('[data-submit]');
     await expect(page.locator('.ev-head h1')).toHaveText('No end');
@@ -87,14 +86,14 @@ test.describe('running events is easier', () => {
 
   test('one button opens check-in and shows the code; hours before, it asks', async () => {
     const id = await add('Shop night', 0.02);
-    await open(page, `/events/#/events/${id}`, '.ev-head');
+    await open(page, `/events/#/events/e/${id}`, '.ev-head');
     await shots(page, '10-open-and-show', '.ev-head');
     await page.click('[data-open-screen]');
     await expect(page).toHaveURL(/\/screen$/);
     await expect(page.locator('main svg').first()).toBeVisible();
     expect((await sql(page, 'select checkin_open from ev_events where id = $1', [id]))[0].checkin_open).toBe(true);
     const later = await add('Next week', 170);
-    await open(page, `/events/#/events/${later}`, '.ev-head');
+    await open(page, `/events/#/events/e/${later}`, '.ev-head');
     await page.click('[data-open-screen]');
     await expect(page.locator('dialog[open]')).toContainText('Open check-in now?');
     await page.locator('dialog[open] [data-ask-cancel], dialog[open] [data-cancel]').first().click();
@@ -118,12 +117,12 @@ test.describe('running events is easier', () => {
 
   test('Copy link gives the address of the event', async () => {
     const [{ id }] = await sql(page, `select id from ev_events where title = 'Next week'`);
-    await open(page, `/events/#/events/${id}`, '.ev-head');
+    await open(page, `/events/#/events/e/${id}`, '.ev-head');
     await page.locator('.ev-head .ev-more summary').click();
     await shots(page, '11-copy-link', '.ev-head');
     await page.click('[data-copy-link]');
     await expect(page.locator('.os-toast')).toContainText('Link copied');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/events/#/events/${id}$`));
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/events/#/events/e/${id}$`));
   });
 
   test('two people put on a shift at once; no more than there are places', async () => {
@@ -132,7 +131,7 @@ test.describe('running events is easier', () => {
     const at = (h) => new Date(Date.now() + h * 36e5).toISOString();
     for (const h of [48, 72]) await rpc('ev_save_shift', { p_id: null, p: { schedule_id: s.id, starts_at: at(h), ends_at: at(h + 2), roles: [{ name: 'Helper', min: 1, max: 2 }] } });
     await rpc('ev_publish_schedule', { p_schedule: s.id, p_status: 'published' });
-    await open(page, `/events/#/events/schedule/${s.id}`, '.ev-cov');
+    await open(page, `/events/#/events/s/${s.id}`, '.ev-cov');
     await page.click('[data-show="all"]');
     await page.locator('[data-assign]').first().click();
     const dlg = page.locator('dialog[open]');
@@ -156,7 +155,7 @@ test.describe('running events is easier', () => {
       await rpc('ev_sign_up', { p_role: role });
     }
     await signIn(LEAD);
-    await open(page, `/events/#/events/schedule/${scheduleId}`, '.ev-cov');
+    await open(page, `/events/#/events/s/${scheduleId}`, '.ev-cov');
     await shots(page, '17-approve-all', '[data-approve-all]');
     // Zoe takes theirs back while the list is open.
     await sql(page, `delete from ev_commitments c using profiles p where p.id = c.user_id and p.email = $1 and c.role_id = $2`, [ZOE.email, role]);
