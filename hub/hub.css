@@ -165,7 +165,7 @@ label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: p
 .today-acts > .btn:last-child { margin-right: 44px; }   /* (the dots' place, so the buttons stand in a line) */
 .today-acts summary.btn { min-height: 0; width: 36px; height: 32px; padding: 0; justify-content: center; }
 .today-do .head-more-pop button { width: 100%; }
-.os-next .today-meta { white-space: normal; }
+.os-next .today-meta { white-space: normal; font-size: 14px; color: var(--text); }
 #inbox, .today-side { min-width: 0; }
 #inbox-more { margin-top: 10px; }
 .today-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; margin: 0 -6px; border-radius: var(--r, 6px); color: var(--text); text-decoration: none; min-width: 0; }

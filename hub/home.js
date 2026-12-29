@@ -342,7 +342,7 @@ function firstCard(r) {
 }
 
 function rowHTML(r) {
-  const acts = r.blocked && !r.did ? [] : actsOf(r);   // it can't go on: open it; what else can be done is under the dots
+  const acts = r.move?.blocked && !r.did ? [] : actsOf(r);   // someone said it can't go on: open it; what else can be done is under the dots
   const [label, href] = goOf(r);
   const to = r.kind === 'join' ? '#waiting' : appUrl(r.href);
   const rest = (acts.length ? acts.slice(1) : actsOf(r)).map((k) => actButton(r, k, ''));

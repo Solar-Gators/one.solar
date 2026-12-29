@@ -132,7 +132,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
   await expect(first).toContainText('Vent path drawing');   // the late one
   await expect(seen('Vent path drawing')).toHaveText(['Start', 'Stuck']);
   await expect(seen('Busbar drawing')).toHaveText(['Done']);
-  await expect(seen('Assemble module 5')).toHaveText(['Open']);   // it waits on the drawing
+  await expect(line('Assemble module 5')).toContainText('After Busbar drawing');
   const before = Number(await page.locator('.inbox-n').textContent());
   await line('Vent path drawing').getByRole('button', { name: /^Start/ }).click();
   await expect(line('Vent path drawing').locator('.today-meta')).toHaveText('Started just now');
