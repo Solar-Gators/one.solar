@@ -78,7 +78,7 @@ export function itemCard(i, { b, c, waits = [], picture = '', parent = null, ext
   // a request: who asked → who builds it. Without a builder there's a button to take it, for whoever may
   const asker = build && i.reporter_id && i.reporter_id !== i.owner_id ? `${face(personName(b, i.reporter_id))}${i.owner_id ? icon('arrow', 13) : ''}` : '';
   const take = build && !i.owner_id && i.category === 'todo' && drag ? movesFor(c, i, c.who).find((t) => t.from_status && c.statusById.get(t.to_status)?.category !== 'done') : null;   // not the requester's own "Withdraw"
-  const owner = build && !i.owner_id && take ? '' : `<span class="pm-card-owner${i.owner_id ? '' : ' is-empty'}">${ie(b, c, i, 'owner', 'avatar')}</span>`;
+  const owner = build && !i.owner_id ? '' : `<span class="pm-card-owner${i.owner_id ? '' : ' is-empty'}">${ie(b, c, i, 'owner', 'avatar')}</span>`;
   return `<article class="kcard pm-card${late ? ' is-overdue' : ''}${build ? ' is-build' : ''}${dim ? ' is-dim' : ''}" data-card="${esc(i.id)}" ${drag ? 'draggable="true"' : ''} tabindex="-1">
     ${picture && !done ? `<img class="pm-card-cover" data-cover="${esc(picture)}" alt="" decoding="async" draggable="false">` : ''}${band}
     <div class="pm-card-in"><div class="kcard-head">${build ? `${kindTile(workKind(type), { size: 'sm', name: type.name })}<div>${name}${asked ? `<div class="pm-card-asked">${esc(asked)}</div>` : ''}</div>` : name}</div>

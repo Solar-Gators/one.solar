@@ -49,7 +49,7 @@ export async function renderProjects(el, { config, rerender }) {
     // a Space without a subsystem has the icon its own name asks for
     const tile = subsystemTile(b.subsystemById.get(p.subsystem_id) || { name: p.name, division_id: divOf(p) });
     const chips = [updateChip(p, latest[p.id]), pr.overdue && chip('events', `${pr.overdue} late`, 'red'), pr.blocked && chip('stop', `${pr.blocked} blocked`, 'red'),
-      pr.unassigned && (p.key === MAKE ? chip('hand', `${pr.unassigned} without a builder`) : chip('hand', `${pr.unassigned} free to take`)), pr.nextMs && `<span class="pm-with-ico pm-next-ms">${icon('flag', 13)}${dateChip(pr.nextMs, { what: 'Next milestone' })}</span>`].filter(Boolean).join('');
+      pr.unassigned && (p.key === MAKE ? chip('me', `${pr.unassigned} without a builder`) : chip('me', `${pr.unassigned} free to take`)), pr.nextMs && `<span class="pm-with-ico pm-next-ms">${icon('flag', 13)}${dateChip(pr.nextMs, { what: 'Next milestone' })}</span>`].filter(Boolean).join('');
     return `<a class="card pm-project os-division-edge" href="${projectHref(p.key)}" data-project="${esc(p.key)}" data-division="${esc(divOf(p) || '')}">
       <div class="pm-project-top">${tile}<div><h3>${esc(p.name)}</h3><span class="muted small">${pr.total - pr.done} open${p.visibility === 'private' ? ' · Private' : ''}</span></div>${lead ? face(lead) : ''}</div>
       ${progressBar(pr)}${chips ? `<div class="pm-project-chips">${chips}</div>` : ''}${updateWords(p, latest[p.id])}</a>`;

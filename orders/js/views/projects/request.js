@@ -5,7 +5,7 @@
  */
 import { esc, fmtDate, plainText } from '../../ui.js';
 import { firstNames, layoutFor, movesFor } from '../../projects/core.js';
-import { dateChip, face, kindTile, nextCard, stepPath, workKind } from '../../../../shared/look.js';
+import { dateWords, face, kindTile, nextCard, stepPath, workKind } from '../../../../shared/look.js';
 import { icon } from '../../../../shared/icons.js';
 import { mayMoveItem, personName, rich } from './kit.js';
 
@@ -45,10 +45,15 @@ function whereItIs(b, cfg, item, { pending = false } = {}) {
     mine: !!forward && (handover ? item.reporter_id === b.me : item.owner_id ? item.owner_id === b.me : builds) };
 }
 
-const button = (t, main) => `<button type="button" class="btn${main ? ' btn-primary' : ''}" data-make-move="${esc(t.id)}">${esc(t.name)}</button>`;
+const button = (t, main) => `<button type="button" class="btn${main ? ' btn-primary' : ''}" data-make-move="${esc(t.id)}">${esc(/^doesn't fit$/i.test(t.name) ? 'It doesn\'t fit' : t.name)}</button>`;
+/** "Needed tomorrow", "Needed Jan 2": when, as one chip in the colors of every date. */
+function neededChip(item, over) {
+  const { text, tone } = dateWords(item.due_date, { done: over });
+  return text ? `<span class="os-date${tone ? ` is-${tone}` : ''}" title="${esc(`Needed by ${fmtDate(item.due_date)}`)}">${icon('events', 13)}<span>${esc(tone === 'late' ? text : `Needed ${/^[A-Z][a-z]{2} \d/.test(text) ? text : text.toLowerCase()}`)}</span></span>` : '';
+}
 
 /** The card at the top of a request's page. events: its history, newest first. */
-export function requestCard(b, cfg, item, { events = [], mayEdit = false, pending = false, holdHtml = '', dueHtml = '' } = {}) {
+export function requestCard(b, cfg, item, { events = [], mayEdit = false, pending = false, holdHtml = '' } = {}) {
   const at = whereItIs(b, cfg, item, { pending });
   const nameOf = firstNames(b.people);
   const asker = item.reporter_id === b.me ? 'you' : item.reporter_id ? nameOf(item.reporter_id) : 'someone';
@@ -77,9 +82,9 @@ export function requestCard(b, cfg, item, { events = [], mayEdit = false, pendin
   return `<section class="card pm-make${picture ? ' has-picture' : ''}" data-request aria-label="This request">
     ${picture ? `<div class="pm-make-pic">${picture}</div>` : ''}
     <div class="pm-make-main">${path}${say}${holdHtml}
-      <div class="pm-make-chips">${chip('orders', pieces)}${chip('sliders', madeOf)}<span class="pm-make-files" data-request-files></span>${item.due_date || dueHtml ? `<span class="pm-with-ico pm-make-due">Needed by ${dueHtml || dateChip(item.due_date, { done: at.done || at.stopped, what: 'Needed by' })}</span>` : ''}
+      <div class="pm-make-chips">${chip('orders', pieces)}${chip('sliders', madeOf)}<span class="pm-make-files" data-request-files></span>${neededChip(item, at.done || at.stopped)}
         ${!picture && mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-add-picture>${icon('camera', 14)} Add a picture</button>` : ''}</div>
-      <div class="pm-make-people">${item.owner_id ? who(item.owner_id, at.done || at.handover ? 'Made by' : 'Builder:') : ''}${item.reporter_id ? who(item.reporter_id, item.owner_id ? 'for' : 'Asked by') : ''}</div></div></section>`;
+      <div class="pm-make-people">${item.owner_id ? who(item.owner_id, at.done || at.handover ? 'Made by' : 'Builder:') : ''}${item.owner_id && item.reporter_id ? '<span aria-hidden="true">·</span>' : ''}${item.reporter_id ? who(item.reporter_id, item.owner_id ? 'for' : 'Asked by') : ''}</div></div></section>`;
 }
 /** Its files as chips, once they're known. */
 export const fileChips = (list) => list.map((a) => `<a class="chip pm-with-ico" href="${esc(a.href || '#')}" target="_blank" rel="noopener noreferrer" title="${esc(`Open ${a.file_name}`)}">${icon('file', 13)}<span>${esc(a.file_name)}</span></a>`).join('');

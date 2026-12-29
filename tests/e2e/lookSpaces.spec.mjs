@@ -191,6 +191,7 @@ test('wb-04, wb-05: a request says where it is and what to press, only to the pe
   await open(page, at, '[data-request]');
   await expect(card).toContainText('Waiting for a builder');
   await expect(card).toContainText('3 pieces');
+  await expect(card).toContainText('Needed tomorrow');
   await expect(card.locator('.pm-make-people')).toContainText(MEL.name);
   await expect(buttons).toHaveText(['Withdraw']);
   await expect(orange).toHaveCount(0);
@@ -199,6 +200,7 @@ test('wb-04, wb-05: a request says where it is and what to press, only to the pe
   await page.getByRole('button', { name: 'Show everything' }).click();
   await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
   await expect(page.locator('.pm-item-side')).toContainText('Requester');
+  await expect(page.locator('[data-answer^="model"]')).toBeVisible();   // the upload box is there, not in the way
   await open(page, '/projects/#/projects/p/MAKE/board', '.pm-card');
   await expect(page.locator('.kanban-add')).toHaveCount(0);
   await expect(page.locator('.pm-card-take')).toHaveCount(0);   // Mel doesn't build

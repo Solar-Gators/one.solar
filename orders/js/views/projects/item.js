@@ -172,9 +172,9 @@ export async function renderItem(el, { config, params, rerender }) {
     return col ? item[col] === null || item[col] === undefined || item[col] === '' : !read(k);
   };
   const prefs = itemPrefs();
-  const sections = viewLayout.map((s) => ({ title: s.title, rows: s.fields.map((f) => [f.key, INLINE[f.key] && !item.archived_at ? ie(b, cfg, item, INLINE[f.key], f.key === 'owner' ? 'name' : '') : read(f.key)]).filter(([, v]) => v !== null) }));
-  const allRows = sections.flatMap((s) => s.rows);
   const process = isProcess(cfg, type);   // 148: a request has a requester and a builder; its card (request.js) says who, when and what is next
+  const sections = viewLayout.map((s) => ({ title: s.title, rows: s.fields.map((f) => [f.key, INLINE[f.key] && !item.archived_at ? ie(b, cfg, item, INLINE[f.key], f.key === 'owner' ? 'name' : f.key === 'due_date' && process ? 'date' : '') : read(f.key)]).filter(([, v]) => v !== null) }));
+  const allRows = sections.flatMap((s) => s.rows);
   const all = !process || opened.has(`${item.id}:all`);
   if (!all) sections.splice(0, sections.length, { title: '', rows: allRows.filter(([k]) => !quietField(cfg, item, k)) });
   // who, when and how urgent are in the card under the title (itemTop.js), so not here too; nor a progress of 0% beside a checklist's own count
@@ -293,7 +293,7 @@ export async function renderItem(el, { config, params, rerender }) {
        <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
-    ${process ? requestCard(b, cfg, item, { events: x.events, mayEdit, pending: !!pending, holdHtml: holdLines(b, item, around(x, otherById)), dueHtml: item.archived_at || item.category === 'done' ? '' : ie(b, cfg, item, 'due', 'short') }) : itemTop(b, cfg, item, { rows: facts.map(([k]) => k), ownerWord: labelOf('owner'), steps: checks.steps(), x, otherById, pending: !!pending })}
+    ${process ? requestCard(b, cfg, item, { events: x.events, mayEdit, pending: !!pending, holdHtml: holdLines(b, item, around(x, otherById)) }) : itemTop(b, cfg, item, { rows: facts.map(([k]) => k), ownerWord: labelOf('owner'), steps: checks.steps(), x, otherById, pending: !!pending })}
     ${readOnly}
     ${pending ? `<div class="alert alert-info pm-approval"><strong>Waiting for approval:</strong> ${esc(personName(b, pending.requested_by))} asked for "${esc(cfg.transitions.find((t) => t.id === pending.transition_id)?.name || 'a move')}" ${esc(relDay(pending.requested_at))}.
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
@@ -379,7 +379,7 @@ export async function renderItem(el, { config, params, rerender }) {
   let boxes = [];
   const attached = api.listAttachments('item', item.id).then((list) => {
     questions = answersOf(cfg, item, layoutFor(cfg, item.type_id, 'create'), list || []).map((q) => ({ ...q, saved: (list || []).filter((a) => a.field_key === q.f.key) }));
-    const shown = questions.filter((q) => (q.saved.length && (mayEdit || !process || q.f.type === 'pictures')) || (mayEdit && q.asked));   // a request's files are in its card already
+    const shown = questions.filter((q) => (q.saved.length ? all || q.f.type === 'pictures' : mayEdit && q.asked));   // a request's files are in its card; "Show everything" has the boxes to change them
     const card = el.querySelector('[data-answers]');
     card.hidden = !shown.length;
     if (process) el.querySelector('[data-request-files]').innerHTML = fileChips(questions.filter(({ f }) => f.type === 'files').flatMap((q) => q.saved));
