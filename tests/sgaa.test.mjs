@@ -390,7 +390,7 @@ await test('sharing a work item makes a linked need: always a draft (156), and o
   assert.deepEqual(await by(ce, 'sgaa_shared_from_projects', proj.id, item.id), { id: need, status: 'draft' });
   await by(ce, 'sgaa_save_need', need, { status: 'open' });
   assert.equal(await by(senior, 'sgaa_shared_from_projects', proj.id, item.id), null, 'alumni don\'t see Projects');
-  assert.equal((await hub(null)).needs.find((x) => x.id === need).project, 'Array');
+  assert.equal((await hub(null)).needs.find((x) => x.id === need).project, undefined);   // 156: the Space's name isn't in the preview, so it doesn't go out
 
   // Done in Projects → met in SGAA; reopened → open.
   await db.query(`update pm_items set category = 'done' where id = $1`, [item.id]);

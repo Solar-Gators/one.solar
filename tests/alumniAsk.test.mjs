@@ -154,7 +154,7 @@ await test('a private Space: only somebody who may edit there, and it is never n
   assert.equal(await by(cleo, 'sgaa_ask_of', hush.id), null);
   await refused(cora, /can't see it/, 'sgaa_save_ask', hush.id, { ...words, status: 'open' });
   const id = await publish(ada, hush.id);
-  assert.equal((await seen(id)).project, null);
+  assert.equal((await seen(id)).project, undefined);
   assert.ok(!JSON.stringify(await hub()).includes('Secret array'));
 });
 
@@ -164,7 +164,7 @@ await test('a stranger gets the words of the page and nothing else: no names, ad
   const text = JSON.stringify(await hub());
   for (const gone of ['ufl.edu', 'Tester', item.key, 'Comment about', '$450', item.id, space, sol]) assert.ok(!text.includes(gone), `"${gone}" isn't there`);
   assert.deepEqual(Object.keys(await seen(id)).sort(), ['arrivedMoney', 'arrivedOther', 'blocker', 'body', 'contactId', 'cost', 'fallback', 'id', 'kind', 'metAt', 'metNote', 'missing',
-    'neededBy', 'outcome', 'photo', 'project', 'publishedAt', 'quantity', 'status', 'subsystem', 'summary', 'title', 'urgency', 'why']);
+    'neededBy', 'outcome', 'photo', 'publishedAt', 'quantity', 'status', 'subsystem', 'summary', 'title', 'urgency', 'why']);
   for (const t of ['sgaa_needs', 'sgaa_updates', 'sgaa_update_images', 'sgaa_events', 'sgaa_offers']) await assert.rejects(as(null, () => all(`select * from ${t}`)), /permission denied/, t);
   assert.equal((await as(alma, () => all(`select * from sgaa_needs`))).length, 0, 'an alum reads the page, not the table');
   assert.equal((await as(mia, () => all(`select * from sgaa_needs`))).length, 1);

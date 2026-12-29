@@ -184,7 +184,7 @@ function showError(err, host = main) {
 // ---- pieces ----------------------------------------------------------------------------------------------
 function needCard(n) {
   const photo = photoUrl(n.photo);
-  const meta = [n.subsystem, KINDS[n.kind], n.project ? `Project: ${n.project}` : ''].filter(Boolean);
+  const meta = [n.subsystem, KINDS[n.kind]].filter(Boolean);
   return `<a class="need-card${n.status === 'met' ? ' met' : ''}" href="#/need/${n.id}">
     ${photo ? `<img class="need-photo" src="${esc(photo)}" alt="" loading="lazy">` : `<div class="need-photo placeholder" aria-hidden="true">${{ parts: '🔧', money: '💵', expertise: '🧠', other: '☀️' }[n.kind] || '☀️'}</div>`}
     <div class="need-body">

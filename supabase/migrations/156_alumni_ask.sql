@@ -954,7 +954,7 @@ begin
         'why', n.why, 'blocker', n.blocker, 'missing', n.missing, 'neededBy', n.needed_by, 'fallback', n.fallback, 'outcome', n.outcome,
         'photo', n.photo_path, 'cost', n.cost_estimate, 'quantity', n.quantity, 'subsystem', n.subsystem, 'kind', n.kind,
         'urgency', n.urgency, 'status', n.status, 'contactId', n.contact_id, 'metNote', n.met_note, 'metAt', n.met_at,
-        'publishedAt', n.published_at, 'project', (select p.name from pm_projects p where p.id = n.pm_project_id and p.visibility = 'team')) || case when n.status = 'open' or n.outcome = 'helped' then (
+        'publishedAt', n.published_at) || case when n.status = 'open' or n.outcome = 'helped' then (
           select jsonb_build_object('arrivedMoney', coalesce(sum(coalesce(c.amount, o.amount)) filter (where o.kind = 'money'), 0), 'arrivedOther', count(*) filter (where o.kind <> 'money'))
           from sgaa_offers o left join sponsor_cards c on c.id = o.sponsor_card_id where o.need_id = n.id and sgaa_arrived(o)) else '{}' end
         order by (n.status = 'met'), case n.urgency when 'high' then 0 when 'normal' then 1 else 2 end, n.sort, n.published_at desc)

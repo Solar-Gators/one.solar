@@ -28,7 +28,7 @@ export function ideaHtml(n, { photo = '', h = 'h1', action = '', more = '' } = {
   const price = priceLine(n);
   return `<div class="need-detail idea">
     <article class="idea-story">
-      <div class="eyebrow">${esc([n.subsystem, n.project].filter(Boolean).join(' · ') || KINDS[n.kind] || '')}</div>
+      <div class="eyebrow">${esc(n.subsystem || KINDS[n.kind] || '')}</div>
       <${h}>${esc(n.title) || '<span class="muted">(needs a name)</span>'}</${h}>
       ${n.summary ? `<p class="lead">${esc(n.summary)}</p>` : ''}
       ${n.status === 'met' ? `<p>${endTag(n)}${n.outcome === 'helped' && n.metNote ? ` ${esc(n.metNote)}` : ''}</p>` : ''}

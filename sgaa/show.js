@@ -90,7 +90,7 @@ export async function showPage(ctx, itemId) {
     };
     const draw = () => {
       const v = value();
-      const idea = { ...v, status: 'open', subsystem: start.subsystem, cost: String(v.cost || '').replace(/[$,\s]/g, ''), project: null };
+      const idea = { ...v, status: 'open', subsystem: start.subsystem, cost: String(v.cost || '').replace(/[$,\s]/g, '') };
       if (!Number.isFinite(Number(idea.cost))) idea.cost = '';
       root.querySelector('[data-preview]').innerHTML = `<div inert>${ideaHtml(idea, { photo: pic?.src || '', h: 'h3', action: helpAction(idea) })}</div>`;
       const list = flags();

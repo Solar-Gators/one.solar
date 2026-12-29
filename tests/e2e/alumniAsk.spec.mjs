@@ -9,7 +9,8 @@ const made = (name, email, n) => ({ name, email, password: ['ask', 'fake', 'e2e'
 const LEAD = made('Lena Lead', 'ask-lead@ufl.edu', 1), OTHER = made('Otto Other', 'ask-other@ufl.edu', 2), MEMBER = made('Mel Member', 'ask-member@ufl.edu', 3), ADMIN = made('Ada Admin', 'ask-admin@ufl.edu', 4);
 
 async function signIn(page, who) {
-  await signOut(page);
+  await open(page, '/orders/', '#auth-form, #account-btn:visible');
+  if (!(await page.locator('#auth-form').count())) await signOut(page);
   await page.fill('#l-email', who.email);
   await page.fill('#l-pass', who.password);
   await page.locator('#auth-form [type="submit"]').click();
@@ -106,9 +107,17 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
     [need] = await sql(page, 'select id, status, photo_path from sgaa_needs');
     expect(need.status).toBe('draft');
     expect(need.photo_path).toMatch(/^needs\/[0-9a-f-]{36}\/photo\.jpg$/);
-    const bytes = await page.locator('.pic[aria-pressed="true"] img').evaluate(async (img) => new TextDecoder('latin1').decode(await (await fetch(img.src)).arrayBuffer()));
-    expect(bytes.length).toBeGreaterThan(100);
-    expect(bytes).not.toContain('SECRET-PLACE');
+    const [before, after] = await page.evaluate(async (bytes) => {
+      const { cleanPicture } = await import('/sgaa/picture.js');
+      const from = new File([new Uint8Array(bytes)], 'Lena at home.jpg', { type: 'image/jpeg' });
+      const made = await cleanPicture(from);
+      const words = async (f) => f.name + new TextDecoder('latin1').decode(await f.arrayBuffer());
+      return [await words(from), await words(made)];
+    }, await hidden(page));
+    expect(before).toContain('SECRET-PLACE');
+    expect(after).toMatch(/^photo\.jpg/);
+    expect(after.length).toBeGreaterThan(100);
+    expect(after).not.toMatch(/SECRET-PLACE|Lena/);
     await page.click('form[data-form="ask"] [type=submit]');
     await expect(page).toHaveURL(new RegExp(`#/need/${need.id}$`));
     await expect(page.locator('.alert-success')).toContainText('on the Alumni page');

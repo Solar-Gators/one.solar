@@ -34,7 +34,7 @@ label.check input { width: auto; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 
 /* The welcome block. */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; padding: 28px;
+.hero { padding: 28px;
   border-radius: 14px; background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%); border: 1px solid var(--border); box-shadow: var(--shadow); }
 .hero h1 { font-size: 32px; margin: 2px 0 8px; }
 .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
@@ -129,7 +129,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 @media (max-width: 860px) {
   .two-col, .need-detail { grid-template-columns: 1fr; }
   .need-side { position: static; }
-  .hero { grid-template-columns: 1fr; padding: 20px; }
+  .hero { padding: 20px; }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .form-grid .span-2 { grid-column: 1 / -1; }
 }
@@ -204,7 +204,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 
 /* "Show alumni": the form and the preview side by side */
 .show-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 14px; }
-.show-cols fieldset, .offer-form fieldset { border: 0; padding: 0; min-width: 0; }
+.show-cols fieldset, .offer-form fieldset { border: 0; padding: 0; margin-left: 0; margin-right: 0; min-width: 0; }
+.show-cols details > summary { margin: 14px 0 8px; cursor: pointer; font-weight: 600; }
 .show-cols legend, .offer-form legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .show-side > h2 { margin-top: 0; font-size: 18px; }
 .show-preview { border: 2px dashed var(--border); border-radius: 12px; padding: 16px; background: var(--bg); }
